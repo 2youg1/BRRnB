@@ -1,0 +1,27 @@
+{
+  "name": "home-sold-separately",
+  "private": true,
+  "license": "MPL-2.0",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "build": "bun tools/build.ts",
+    "build:native": "bun tools/build.ts --native",
+    "package": "bun run check && bun run build:native && python -B tools/package_build.py",
+    "test": "bun tools/test.ts",
+    "check": "tsc --noEmit && python -B tools/check.py && python -B tools/workspace-test.py",
+    "browser": "python -B tools/web-test.py && python -B tools/town-test.py && python -B tools/save-test.py",
+    "lint": "bun lint --no-script --type-aware --deny-warnings src native tools game",
+    "fmt": "bun fmt --no-script src native/*.ts tools/*.ts tools/*.js game/*.js game/*.css game/index.html package.json tsconfig.json",
+    "fmt:check": "bun run fmt --check",
+    "verify": "bun run check && bun run lint && bun run fmt:check && bun run test && bun run build && bun run browser"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  },
+  "devDependencies": {
+    "@solidjs/compiler": "2.0.2",
+    "@types/bun": "1.5.0",
+    "typescript": "6.0.3"
+  }
+}
