@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "calendar": {
+    "day_one": "2030-11-12",
+    "expected_dates": {
+      "43": "2030-12-24",
+      "51": "2031-01-01",
+      "65": "2031-01-15",
+      "72": "2031-01-22",
+      "73": "2031-01-23",
+      "85": "2031-02-04",
+      "87": "2031-02-06",
+      "100": "2031-02-19"
+    }
+  },
+  "layout": {
+    "tile_cm": 20,
+    "bed_length": 9,
+    "bed_modes": {
+      "flat": 3,
+      "folded": 1,
+      "removed": 0
+    },
+    "locker_edge": 2,
+    "locker_modes": [
+      "front",
+      "rear",
+      "none"
+    ],
+    "cargo": [
+      6,
+      4
+    ],
+    "vehicles": [
+      {
+        "id": "thin",
+        "floor": [
+          13,
+          8
+        ],
+        "expected": [
+          [
+            2,
+            1,
+            2
+          ],
+          [
+            2,
+            2,
+            3
+          ],
+          [
+            3,
+            3,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "insulated",
+        "floor": [
+          14,
+          7
+        ],
+        "expected": [
+          [
+            2,
+            0,
+            2
+          ],
+          [
+            3,
+            2,
+            3
+          ],
+          [
+            3,
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "long",
+        "floor": [
+          16,
+          9
+        ],
+        "expected": [
+          [
+            4,
+            3,
+            4
+          ],
+          [
+            5,
+            4,
+            5
+          ],
+          [
+            5,
+            4,
+            5
+          ]
+        ]
+      }
+    ]
+  },
+  "credit": {
+    "quotes": [
+      {
+        "day": 1,
+        "w21_yuan": 0,
+        "limit_yuan": 3600,
+        "rate_bp": 525
+      },
+      {
+        "day": 29,
+        "w21_yuan": 2100,
+        "limit_yuan": 2800,
+        "rate_bp": 660
+      },
+      {
+        "day": 57,
+        "w21_yuan": 0,
+        "limit_yuan": 0,
+        "rate_bp": null
+      },
+      {
+        "day": 57,
+        "w21_yuan": 4200,
+        "limit_yuan": 2100,
+        "rate_bp": 795
+      },
+      {
+        "day": 65,
+        "w21_yuan": 8400,
+        "limit_yuan": 2100,
+        "rate_bp": 795
+      }
+    ],
+    "term_days": 28,
+    "regular_bp": 2500,
+    "overdue_bp": 4000,
+    "settlements": [
+      {
+        "id": "first",
+        "debt_fen": 56000,
+        "events": [
+          [
+            1,
+            "job-a",
+            12000
+          ],
+          [
+            1,
+            "job-a",
+            12000
+          ]
+        ],
+        "expected": [
+          9000,
+          53000
+        ]
+      },
+      {
+        "id": "split",
+        "debt_fen": 56000,
+        "events": [
+          [
+            2,
+            "a",
+            1
+          ],
+          [
+            2,
+            "b",
+            2
+          ],
+          [
+            3,
+            "c",
+            3
+          ],
+          [
+            3,
+            "d",
+            11994
+          ]
+        ],
+        "expected": [
+          9000,
+          53000
+        ]
+      },
+      {
+        "id": "maturity",
+        "debt_fen": 56000,
+        "events": [
+          [
+            27,
+            "a",
+            12000
+          ],
+          [
+            28,
+            "b",
+            12000
+          ],
+          [
+            29,
+            "a",
+            12000
+          ]
+        ],
+        "expected": [
+          16200,
+          48200
+        ]
+      },
+      {
+        "id": "cap",
+        "debt_fen": 505,
+        "events": [
+          [
+            29,
+            "a",
+            12000
+          ],
+          [
+            30,
+            "b",
+            10000
+          ]
+        ],
+        "expected": [
+          21495,
+          0
+        ]
+      }
+    ]
+  },
+  "rain": {
+    "opening_yuan": 330,
+    "basket_yuan": 460,
+    "scheduled_gross_day68_yuan": 720,
+    "opening_debt_yuan": 560,
+    "liner_yuan": 70,
+    "repair_yuan": 95,
+    "stock_yuan": 100,
+    "stock_offset_yuan": 180,
+    "wash_yuan": 60,
+    "tool_sale_yuan": 90,
+    "jobs": {
+      "linen": {
+        "gross_yuan": 400,
+        "cost_yuan": 30
+      },
+      "sealed": {
+        "gross_yuan": 440,
+        "cost_yuan": 50
+      },
+      "market": {
+        "gross_yuan": 120,
+        "cost_yuan": 10
+      }
+    },
+    "routes": [
+      {
+        "actions": [],
+        "job": "market",
+        "expected_yuan": -50
+      },
+      {
+        "actions": [
+          "liner"
+        ],
+        "job": "linen",
+        "expected_yuan": 70
+      },
+      {
+        "actions": [
+          "repair"
+        ],
+        "job": "sealed",
+        "expected_yuan": 55
+      },
+      {
+        "actions": [
+          "stock"
+        ],
+        "job": "market",
+        "expected_yuan": 30
+      },
+      {
+        "actions": [
+          "sell_tool"
+        ],
+        "job": "market",
+        "expected_yuan": 40
+      },
+      {
+        "actions": [
+          "wash_open",
+          "wash"
+        ],
+        "job": "linen",
+        "expected_yuan": 80
+      }
+    ]
+  }
+}
