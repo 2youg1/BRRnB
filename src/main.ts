@@ -1,3 +1,4 @@
+import '../game/plain-text.js'
 import '../game/seeds.js'
 import '../game/districts.js'
 import '../game/road-art.js'

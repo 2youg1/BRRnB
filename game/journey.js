@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   function leg(s, min, api, km) {
     s.transit = true
     s.labor = s.journey.bus ? 'inside' : 'drive'
@@ -338,10 +339,7 @@
     )
     if (!entries.length) return ''
     const amount = entries.reduce((sum, e) => sum + e.amount, 0)
-    const label =
-      entries.length > 1
-        ? entries.length + ' 笔收支'
-        : entries[0].label.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    const label = entries.length > 1 ? entries.length + ' 笔收支' : htmlText(entries[0].label)
     const sign = amount < 0 ? '−' : amount > 0 ? '+' : ''
     const value = '¥' + (Math.abs(amount) / 100).toFixed(amount % 100 ? 2 : 0)
     return (

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const books = {
     history: '享平的随车日记',
     contacts: '街坊名簿',
@@ -15,11 +16,6 @@
     receipts: '收支凭证',
   }
   const handles = (k) => typeof k === 'string' && Object.hasOwn(books, k.split(':')[0])
-  const esc = (value) =>
-    String(value ?? '').replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-    )
   const number = (n) => String(n).padStart(2, '0')
   const dayOf = (t) => Math.floor(t / W.D) + 1
   const stamp = (n, caption) =>
@@ -168,7 +164,7 @@
         '　' +
         date.week +
         '</b><small>' +
-        esc(W.holidays[n] || items[0].title) +
+        htmlText(W.holidays[n] || items[0].title) +
         '</small></span><em>' +
         items.length +
         ' 则</em></summary>' +
@@ -178,9 +174,9 @@
               '<article><time>' +
               W.clock(r.at) +
               '</time><div><b>' +
-              esc(r.title) +
+              htmlText(r.title) +
               '</b>' +
-              ui.note(esc(r.text)) +
+              ui.note(htmlText(r.text)) +
               '</div></article>'
           )
           .join('') +
@@ -254,7 +250,7 @@
       ribbonLink()
     const pending = s.l.pending.length
       ? label('未入账') +
-        s.l.pending.map((r) => line(esc(r.label) + ' · ' + W.when(r.due), cash(r.amount))).join('')
+        s.l.pending.map((r) => line(htmlText(r.label) + ' · ' + W.when(r.due), cash(r.amount))).join('')
       : ''
     const tools =
       '<div class="fo-tools">' +
@@ -271,7 +267,7 @@
           '<div class="line fo-entry" data-side="' +
           (r.amount > 0 ? 'in' : r.amount < 0 ? 'out' : 'zero') +
           '"><span>' +
-          esc(r.label) +
+          htmlText(r.label) +
           '<small>' +
           W.when(r.at) +
           '</small></span><b>' +
@@ -355,5 +351,5 @@
     const face = key === 'person' && Faces.identity(s, a)
     return [face ? face.name || '街坊' : books[key], page(s, key, a, b, ui)]
   }
-  globalThis.Folio = { view, handles, esc }
+  globalThis.Folio = { view, handles }
 })()

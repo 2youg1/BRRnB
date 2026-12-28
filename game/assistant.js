@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const providers = ['c', 'm']
   const party = (k) => providers.includes(k)
   const member = (v) =>
@@ -18,11 +19,6 @@
     Object.keys(b).every((k) => k === 'id' || k === 'text') &&
     (!Object.hasOwn(b, 'id') || subject(b.id)) &&
     plain(b.text, 320)
-  const escape = (t) =>
-    String(t).replace(
-      /[<>&"']/g,
-      (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c]
-    )
   const blocked = '只收文字，别带网址、标签或控制字符。'
   const busy = (s) =>
     s.journey
@@ -217,7 +213,7 @@
     x
       ? '<span class="qd-subject">' +
         (x !== 'nose' && globalThis.Aisle ? Aisle.art(Provisions.item(x)) : '') +
-        escape(label(x)) +
+        htmlText(label(x)) +
         '</span>'
       : ''
   function pass(s, k, q, x) {
@@ -227,7 +223,7 @@
       '<div class="qd-pass">' +
       sphere(k) +
       '<div class="qd-intro"><small>' +
-      escape(W.zones[s.loc][0]) +
+      htmlText(W.zones[s.loc][0]) +
       '　' +
       W.clock(s.t) +
       '</small><h3>' +
@@ -238,7 +234,7 @@
       (x
         ? '<div class="qd-about">准备询问 ' + chip(x) + '</div>'
         : current.prompt
-          ? '<div class="qd-about">' + escape(current.prompt) + '</div>'
+          ? '<div class="qd-about">' + htmlText(current.prompt) + '</div>'
           : '') +
       '<section class="qd-order"><div><b>' +
       q.name +
@@ -255,7 +251,7 @@
       (q.banned ? '重新开通' : '开通服务') +
       caret +
       '</button>' +
-      (reason ? '<small>' + escape(reason) + '</small>' : '') +
+      (reason ? '<small>' + htmlText(reason) + '</small>' : '') +
       '</section>' +
       '<p class="qd-disclose">仅答上南泽的事。离线应答，信息以游戏内柜台为准。对话保存在本机。</p>'
     )
@@ -332,7 +328,7 @@
     '<h3>' +
     traits[k][0] +
     '</h3><p>' +
-    escape(W.zones[s.loc][0]) +
+    htmlText(W.zones[s.loc][0]) +
     ' · ' +
     W.clock(s.t) +
     '</p></div>' +
@@ -351,12 +347,12 @@
       btn('repeat:' + i, 'repeat', sendAgain, locked ? 'hidden disabled' : 'aria-label="把问题填回输入框"') +
       '<p>' +
       (who ? who + '<br>' : '') +
-      escape(row.question) +
+      htmlText(row.question) +
       '</p></div>' +
       '<div class="qd-reply">' +
       logo(k) +
       '<div><span class="qd-dots" aria-hidden="true"><i></i><i></i><i></i></span><p>' +
-      escape(row.answer) +
+      htmlText(row.answer) +
       '</p></div></div></article>'
     )
   }
@@ -366,9 +362,9 @@
     if (!d) return ''
     const links = d.links
       .filter((x) => routes.test(x.go))
-      .map((x) => '<button type="button" data-go="' + x.go + '">' + escape(x.title) + caret + '</button>')
+      .map((x) => '<button type="button" data-go="' + x.go + '">' + htmlText(x.title) + caret + '</button>')
       .join('')
-    const questions = d.suggestions.map((x, i) => btn('next:' + i, 'next', escape(x))).join('')
+    const questions = d.suggestions.map((x, i) => btn('next:' + i, 'next', htmlText(x))).join('')
     return '<div class="qd-links">' + links + '</div><div class="qd-continue">' + questions + '</div>'
   }
   let current
@@ -385,7 +381,7 @@
       suggestions(draft.id) +
       askAt(draft.id) +
       '<div class="qd-write"><input type="text" enterkeyhint="send" maxlength="320" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="给助手写消息" placeholder="想问点什么？" value="' +
-      escape(draft.text) +
+      htmlText(draft.text) +
       '">' +
       '<button type="button" data-go="ask:' +
       k +
@@ -408,7 +404,7 @@
       : ''
     const subjectChange = !!draft.id && draft.id !== a?.id
     const closing = subjectChange
-      ? '<div class="qd-from">新话题 · ' + escape(label(draft.id)) + '</div>'
+      ? '<div class="qd-from">新话题 · ' + htmlText(label(draft.id)) + '</div>'
       : shortcuts(current.more)
     const display = q.active
       ? turns

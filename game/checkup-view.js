@@ -1,10 +1,6 @@
 ;(() => {
   'use strict'
-  const safe = (value) =>
-    String(value).replace(
-      /[&<>"']/g,
-      (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]
-    )
+  if (!globalThis.htmlText) require('./plain-text.js')
   const fmt = (t) => W.date(t).year + ' 年 ' + W.when(t)
   const day = (t) => W.date(t).md.replace('月', '.').replace('日', '')
   const hours = (v) => W.hm(v.open) + '–' + W.hm(v.close)
@@ -18,7 +14,7 @@
   const clinic = (s, z) => Clinic.site(s, z).name
   const title = (label, detail = '') =>
     '<div class="ck-caption"><b>' + label + '</b><small>' + detail + '</small></div>'
-  const explain = (t) => '<p class="ck-note">' + safe(t) + '</p>'
+  const explain = (t) => '<p class="ck-note">' + htmlText(t) + '</p>'
   const cost = (q) => '¥' + q.price + ' · ' + q.min + ' 分钟'
   const arrow =
     '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="m2 2 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.65"/></svg>'
@@ -50,7 +46,7 @@
     )
   }
   function action(ui, id, label, q) {
-    const inner = '<span>' + safe(label) + '</span><strong>' + cost(q) + '</strong>'
+    const inner = '<span>' + htmlText(label) + '</span><strong>' + cost(q) + '</strong>'
     return ui.act('checkup:' + id, inner, 'ck-pay', q.issue ? 'disabled' : '') + (q.issue ? explain(q.issue) : '')
   }
   function directory(s, ui, here) {
@@ -62,7 +58,7 @@
         return ui.act(
           'nav:area:' + v.loc,
           '<span><b>' +
-            safe(v.name) +
+            htmlText(v.name) +
             '</b><small>' +
             detail +
             '</small><small>' +
@@ -89,7 +85,7 @@
   function symptoms(s) {
     const notes = Clinic.symptoms(s)
     return notes.length
-      ? '<div class="ck-complaint"><small>问诊时想说的</small><p>' + notes.map(safe).join(' ') + '</p></div>'
+      ? '<div class="ck-complaint"><small>问诊时想说的</small><p>' + notes.map(htmlText).join(' ') + '</p></div>'
       : ''
   }
   function registration(s, ui, v) {
@@ -108,7 +104,7 @@
       '　' +
       hours(v) +
       '</small><b>' +
-      safe(v.name) +
+      htmlText(v.name) +
       '</b></div></div>' +
       symptoms(s) +
       action(ui, 'visit', '挂号问诊', consult) +
@@ -203,7 +199,7 @@
       '<section class="ck-order">' +
       title(heading, type(v)) +
       '<div class="ck-ident"><b>' +
-      safe(v.name) +
+      htmlText(v.name) +
       '</b><span>' +
       W.when(Clinic.expires(o)) +
       ' 前</span></div>' +
@@ -216,14 +212,14 @@
     const r = Clinic.receipt(s)
     if (!r) return ''
     const rows = r.lines
-      .map((l) => '<div class="ck-ident"><b>' + safe(l.label) + '</b><span>¥' + l.price + '</span></div>')
+      .map((l) => '<div class="ck-ident"><b>' + htmlText(l.label) + '</b><span>¥' + l.price + '</span></div>')
       .join('')
     return (
       '<section class="ck-receipt">' +
       title('药房收据', W.when(r.t)) +
       rows +
       '<div class="ck-ident"><span>' +
-      safe(clinic(s, r.loc)) +
+      htmlText(clinic(s, r.loc)) +
       '</span><b>合计 ¥' +
       r.price +
       '</b></div></section>'
@@ -236,15 +232,15 @@
       '" style="--ck-index:' +
       i +
       '"><div><b>' +
-      safe(v.label) +
+      htmlText(v.label) +
       '</b>' +
       (v.flag ? '<span>留意</span>' : '') +
       '</div><strong>' +
-      safe(v.value) +
+      htmlText(v.value) +
       ' <small>' +
-      safe(v.unit) +
+      htmlText(v.unit) +
       '</small></strong>' +
-      (v.note ? '<p>' + safe(v.note) + '</p>' : '') +
+      (v.note ? '<p>' + htmlText(v.note) + '</p>' : '') +
       '</div>'
     )
   }
@@ -258,7 +254,7 @@
       '<div class="ck-head">' +
       sign +
       '<div><small>' +
-      safe(clinic(s, r.loc)) +
+      htmlText(clinic(s, r.loc)) +
       '</small><b>体检随访单</b></div>' +
       stamp +
       '</div>' +
@@ -332,7 +328,7 @@
               '<div><time>' +
               W.when(r.t) +
               '</time><b>' +
-              safe(v.value) +
+              htmlText(v.value) +
               '</b>' +
               (k === 'glucose' ? '<small>' + gap(r) + '</small>' : '') +
               '</div>'
@@ -342,11 +338,11 @@
           '<details class="ck-trend" data-metric="' +
           k +
           '"><summary><span><b>' +
-          safe(label) +
+          htmlText(label) +
           '</b><small>' +
           rows.length +
           ' 次 · ' +
-          safe(unit) +
+          htmlText(unit) +
           '</small></span><span class="ck-plot">' +
           graph(rows, k) +
           '<small><time>' +
@@ -388,7 +384,7 @@
             '<details class="ck-old"><summary><span><b>' +
             W.when(r.t) +
             '</b><small>' +
-            safe(clinic(s, r.loc)) +
+            htmlText(clinic(s, r.loc)) +
             '</small></span><span>' +
             Conditioning.items(r).length +
             ' 项</span>' +

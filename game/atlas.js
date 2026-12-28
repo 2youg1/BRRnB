@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
 
   const A = globalThis.AtlasArt
   const C = globalThis.Shangnanze
@@ -11,11 +12,6 @@
     ['避寒', 'snow'],
   ]
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-  const esc = (t) =>
-    String(t).replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-    )
   const num = (n) => String(n + 1).padStart(2, '0')
   const fee = (n) => '¥' + n
   const fare = (r) => (r.energy ? '折 ' + fee(r.energy.total) : fee(r.fee))
@@ -166,15 +162,15 @@
       '<button class="am-item" data-go="' +
       id +
       '" title="' +
-      esc(sub) +
+      htmlText(sub) +
       '">' +
       Icon(icon) +
       '<span>' +
-      esc(text) +
+      htmlText(text) +
       '<small>' +
-      esc(sub) +
+      htmlText(sub) +
       '</small></span><b>' +
-      esc(price) +
+      htmlText(price) +
       '</b></button>'
     const arrival = local ? '' : s.loaded ? '先交货' : d.arrival + ' 抵达'
     const command = local ? '走上街头' : '看街边'
@@ -194,7 +190,7 @@
       '<div class="am-name">' +
       Icon(logo) +
       '<b>' +
-      esc(d.name) +
+      htmlText(d.name) +
       '</b>' +
       (stall
         ? '<button class="lo-marker" data-go="nav:building:' + n + ':' + Lottery.site + '">旧市彩票站</button>'
@@ -203,7 +199,7 @@
       num(n) +
       '</small></div>' +
       '<div class="am-trip"><span>' +
-      esc(way) +
+      htmlText(way) +
       '</span><b>' +
       travel +
       '</b></div>' +
@@ -257,11 +253,11 @@
         '" class="am-list-row">' +
         Icon(d.icon) +
         '<span><b>' +
-        esc(d.name) +
+        htmlText(d.name) +
         '</b><small>' +
-        esc(sub) +
+        htmlText(sub) +
         '</small></span><span>' +
-        esc(eta) +
+        htmlText(eta) +
         '<small>' +
         (here(s, d.n) ? '' : d.r.min + ' 分 · ' + fare(d.r)) +
         '</small></span></button>'
@@ -278,7 +274,7 @@
     const actions = action('dispatch', 'tool', '劳务与回执') + action('winter', 'snow', '避寒登记')
     return (
       '<div class="atlas-index"><p>' +
-      esc(W.zones[s.loc][0]) +
+      htmlText(W.zones[s.loc][0]) +
       '　·　' +
       W.clock(s.t) +
       '　·　' +
@@ -324,7 +320,7 @@
           '<span class="sign">' +
           Icon(icon) +
           '<b>' +
-          esc(name) +
+          htmlText(name) +
           '</b><em></em></span><i></i>' +
           (label ? '<small>' + label + '</small>' : '') +
           '</button>'

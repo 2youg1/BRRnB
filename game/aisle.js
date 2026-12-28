@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const kinds = { meal: '便当', food: '食材', noodle: '泡面', snack: '零食', drink: '饮品', daily: '日用' }
   const ink = '#18192d',
     cream = '#fff1c7',
@@ -3177,7 +3178,7 @@
       '<select class="al-sorts" aria-label="排列顺序">' +
       choices.map(([id, text]) => option(id, text, sort === id)).join('') +
       '</select>'
-    const source = query.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+    const source = htmlText(query)
     const hint = bag ? '搜食袋' : '搜全店'
     const field =
       '<input type="search" value="' +

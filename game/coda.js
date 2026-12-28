@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const plates = {
     lost: ['末班车', '扶梯到了头，伞还一把一把往上来。', 70],
     frost: ['窗花', '对楼的灯亮了，隔着一层白。', 74],
@@ -21,7 +22,6 @@
     if (/睡|合眼|劳累|过劳|疲|缺觉|休息/.test(text)) return 'fatigue'
     return 'frost'
   }
-  const escape = (t) => String(t).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const balances = (s) => {
     const assets = Garage.position(s)
     const unpaid = Benefits.status(s).balance * 100
@@ -94,7 +94,7 @@
       image +
       '</p></div>' +
       '<p class="cd-cause">' +
-      escape(detail || '') +
+      htmlText(detail || '') +
       '</p>' +
       book(s, ui) +
       actions +

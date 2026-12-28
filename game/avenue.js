@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
 
   const streets = [
     [
@@ -503,11 +504,6 @@
     '<g class="av-arm">' +
     sleeve +
     '</g></g></svg>'
-  const esc = (value) =>
-    String(value).replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-    )
   const pct = (value, total = 836) => ((100 * value) / total).toFixed(3) + '%'
   function pawn(n, target) {
     const old = globalThis.document?.querySelector('.av-road[data-zone="' + n + '"] .av-pawn')
@@ -583,7 +579,7 @@
       [x, y] = row[i]
     const left = n === 4 && i === 4 ? 575 : i ? (row[i - 1][0] + x) / 2 : 0
     const right = n === 4 && i === 3 ? 575 : i === 5 ? 836 : (row[i + 1][0] + x) / 2
-    const label = esc(site)
+    const label = htmlText(site)
     const style =
       'left:' +
       pct(left) +

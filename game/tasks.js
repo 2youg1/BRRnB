@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
   const areas = [
@@ -1103,8 +1104,6 @@
     const ok = task.answer === i
     return { ok, reply: ok ? task.yes : task.no }
   }
-  const esc = (t) =>
-    String(t).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
   const html = (tag, cl, inner) => '<' + tag + ' class="' + cl + '">' + inner + '</' + tag + '>'
   const span = (cl, inner) => html('span', cl, inner)
   const box = (cl, inner) => html('div', cl, inner)
@@ -1134,7 +1133,7 @@
     r(x + 1, y + h - 2, w - 2, 2, bottom)
   const bars = (n, x = 5, y = 5) => many(11, (i) => r(x + 2 * i, y, bit(n, i % 9) + 1, 7, ink))
   const dial = (label, hint, icon = '') =>
-    box('jt-read', icon + span('jt-info', span('jt-caption', esc(hint)) + span('jt-digit', esc(label))))
+    box('jt-read', icon + span('jt-info', span('jt-caption', htmlText(hint)) + span('jt-digit', htmlText(label))))
   function picture(p, task) {
     const { pic, n } = p
     const face = (draw) => svg(draw)
@@ -1709,10 +1708,10 @@
     const head = shift(start * 86, 0, r(35, 2, 18, 10, mint) + r(39, 5, 10, 5, ink) + r(42, 6, 4, 3, snow))
     return (
       '<div class="jt-control jt-track" aria-label="' +
-      esc(t.ref.aria) +
+      htmlText(t.ref.aria) +
       '" role="img">' +
       svg(rails + route + head, 260, 58) +
-      span('jt-alt', esc(t.ref.aria) + '，从左起' + names.join('、')) +
+      span('jt-alt', htmlText(t.ref.aria) + '，从左起' + names.join('、')) +
       '</div>'
     )
   }
@@ -1726,9 +1725,9 @@
       '</div>' +
       span(
         'jt-info',
-        span('jt-caption', esc(v.hint)) +
-          span('jt-digit', esc(v.label)) +
-          (v.aria ? span('jt-alt', esc(v.aria)) : '')
+        span('jt-caption', htmlText(v.hint)) +
+          span('jt-digit', htmlText(v.label)) +
+          (v.aria ? span('jt-alt', htmlText(v.aria)) : '')
       ) +
       span('jt-grip', '拖放<br>或点选') +
       '</div>'
@@ -1801,8 +1800,8 @@
       return box(
         'jt-read jt-ref',
         picture(v, t) +
-          (v.aria ? span('jt-alt', esc(v.aria)) : '') +
-          span('jt-info', span('jt-caption', esc(v.hint || '对照件')) + span('jt-digit', esc(v.label)))
+          (v.aria ? span('jt-alt', htmlText(v.aria)) : '') +
+          span('jt-info', span('jt-caption', htmlText(v.hint || '对照件')) + span('jt-digit', htmlText(v.label)))
       )
     if (t.mode === 'window')
       return box(
@@ -1841,12 +1840,12 @@
   function view(t) {
     const buttons = t.items
       .map((p, i) => {
-        const caption = [p.label, p.hint].filter(Boolean).map(esc).join(' ')
+        const caption = [p.label, p.hint].filter(Boolean).map(htmlText).join(' ')
         return (
           '<button type="button" class="jt-pick" data-go="task:' +
           i +
           '" aria-label="' +
-          esc(p.aria || caption) +
+          htmlText(p.aria || caption) +
           '">' +
           picture(p, t) +
           (caption ? span('jt-label', caption) : '') +
@@ -1869,11 +1868,11 @@
             ).join('')
           )
         : ''
-    const badge = t.station ? span('jt-point', esc(t.station)) : ''
+    const badge = t.station ? span('jt-point', htmlText(t.station)) : ''
     return html(
       'section',
       'jobsim jt-' + t.mode + (t.station ? ' jt-mobile' : ''),
-      box('jt-tab', badge + esc(t.title)) + box('jt-brief', esc(t.prompt)) + before(t) + desk + after
+      box('jt-tab', badge + htmlText(t.title)) + box('jt-brief', htmlText(t.prompt)) + before(t) + desk + after
     )
   }
   globalThis.Tasks = { make, view, grade }

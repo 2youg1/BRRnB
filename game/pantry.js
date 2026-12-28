@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
   if (!globalThis.Metabolism) require('./metabolism.js')
@@ -412,7 +413,7 @@
       .filter((e) => e.at > s.t - 5 * D && e.at <= s.t)
       .sort((a, b) => a.at - b.at)
       .slice(-3)
-      .map((e) => String(e.label).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
+      .map((e) => htmlText(e.label))
     const memory = dishes.length ? label('记得最近吃过') + note(dishes.join('、')) : ''
     if (W.instrument(s, 'body') < 2) return memory
     const n = nutrition(s)

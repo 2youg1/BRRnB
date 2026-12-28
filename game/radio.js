@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
   const stations = [
     { name: '早港', dial: '88.6', program: '码头早班' },
@@ -27,7 +28,6 @@
   const pad = (n) => String(n).padStart(2, '0')
   const time = (n) => pad(Math.floor(n / 60)) + ':' + pad(Math.floor(n % 60))
   const channel = (id) => globalThis.Tracks?.[id - 1]?.station ?? 0
-  const safe = (str) => String(str).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const library = () =>
     (globalThis.Tracks || [])
       .filter((t) => Number.isInteger(t.id) && t.id >= 1 && t.src)
@@ -228,7 +228,7 @@
             ' aria-label="第 ' +
             (i + 1) +
             ' 乐章，' +
-            safe(p.title) +
+            htmlText(p.title) +
             '，' +
             time(p.start) +
             '"><span>' +
@@ -726,7 +726,7 @@
       .map(
         (t) =>
           `<button data-radio="track-${t.id}" ${selection(id === t.id)}>
-      <span>${t.id === id ? icon('play') : pad(t.id)}</span><b>${safe(t.title)}</b><span>${time(t.duration || 0)}</span></button>`
+      <span>${t.id === id ? icon('play') : pad(t.id)}</span><b>${htmlText(t.title)}</b><span>${time(t.duration || 0)}</span></button>`
       )
       .join('')
     const total = duration()
@@ -736,12 +736,12 @@
       <span class="bc-state" data-bc="state">${statusText()}</span><span>SNZ-30</span></div>
       <div class="bc-screen">
       ${display()}
-      <div class="bc-title"><span>${track ? pad(id) : '--'}</span><b>${safe(track?.title || '未收到音频信号')}</b>
+      <div class="bc-title"><span>${track ? pad(id) : '--'}</span><b>${htmlText(track?.title || '未收到音频信号')}</b>
       <span class="bc-bars" aria-hidden="true">${levels()
         .map((v) => `<i style="--bc-bar:${v}"></i>`)
         .join('')}</span></div>
-      <div class="bc-movement"><span data-bc="program">${safe(mode === 0 ? program : modes[mode])}</span><b data-bc="movement">${safe(movement())}</b></div>
-      <div class="bc-message" data-bc="info">${safe(bulletin())}</div></div>
+      <div class="bc-movement"><span data-bc="program">${htmlText(mode === 0 ? program : modes[mode])}</span><b data-bc="movement">${htmlText(movement())}</b></div>
+      <div class="bc-message" data-bc="info">${htmlText(bulletin())}</div></div>
       <div class="bc-progress"><span data-bc="position">${time(now)}</span>
       <input data-radio="seek" aria-label="播放进度" type="range" min="0" max="${total || 1}" value="${now}" step=".1" style="--bc-level:${total ? (now / total) * 100 : 0}%" ${off}>
       <span data-bc="duration">${time(total)}</span></div>

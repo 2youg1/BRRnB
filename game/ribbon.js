@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
 
   const kinds = {
     work: ['出工', '#ffbc5e'],
@@ -8,11 +9,6 @@
     meet: ['见面', '#f498a4'],
     life: ['日常', '#efe8d5'],
   }
-  const esc = (value) =>
-    String(value ?? '').replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-    )
   const money = (value) =>
     '¥' + (Math.abs(value) / 100).toLocaleString('zh-CN', { minimumFractionDigits: value % 100 ? 2 : 0 })
   const signed = (value) => (value < 0 ? '−' : value > 0 ? '+' : '') + money(value)
@@ -564,7 +560,7 @@
       signed(sum(week.rows, 'net')) +
       '</b></div>'
     const jobs = [...new Set(week.jobs.map((j) => j.label))]
-    const work = jobs.length ? jobs.map(esc).join('　') : week.n ? '旧工种未记名' : '这几天没有出勤记录'
+    const work = jobs.length ? jobs.map(htmlText).join('　') : week.n ? '旧工种未记名' : '这几天没有出勤记录'
     const days = repeat(7, (i) => {
       const d = (week.number - 1) * 7 + i + 1
       if (d < first || d > today) return '<i aria-hidden="true"></i>'
@@ -579,7 +575,7 @@
         '<button type="button" ' +
         go(100, d) +
         ' aria-label="' +
-        esc(hint) +
+        htmlText(hint) +
         '" aria-pressed="' +
         (d === row.day) +
         '" class="' +
@@ -605,7 +601,7 @@
               : stamp(dayAt(j.paid)) + ' 到账'
         return (
           '<div class="rb-shift"><span>' +
-          esc(j.label) +
+          htmlText(j.label) +
           '</span><b>' +
           money(j.gross * 100) +
           '</b><span>' +
@@ -620,9 +616,9 @@
           '<details><summary><time>' +
           time(e.at, row.day) +
           '</time> ' +
-          esc(e.title) +
+          htmlText(e.title) +
           '</summary><div>' +
-          esc(e.text) +
+          htmlText(e.text) +
           '</div></details>'
       )
       .join('')
@@ -681,7 +677,7 @@
           '<div><time>' +
           W.when(e.due) +
           '</time><span>' +
-          esc(e.label) +
+          htmlText(e.label) +
           '</span><b>' +
           money(e.amount) +
           '</b></div>'
@@ -734,7 +730,7 @@
           '<div><time>' +
           time(e.at, row.day) +
           '</time><span>' +
-          esc(e.label) +
+          htmlText(e.label) +
           '</span><b class="' +
           ink(e.amount) +
           '">' +
@@ -774,11 +770,11 @@
         return elapsed ? '<span style="--rb-tone:' + c + '">' + title + ' ' + duration(elapsed) + '</span>' : ''
       })
       .join('')
-    const place = (n) => esc(W.zones[n]?.[0] || '')
+    const place = (n) => htmlText(W.zones[n]?.[0] || '')
     const entries = row.trail
       .map((a) => {
         const route = place(a.from) + (a.from === a.to ? '' : ' → ' + place(a.to))
-        const label = esc(a.label || kinds[a.kind][0])
+        const label = htmlText(a.label || kinds[a.kind][0])
         return (
           '<li style="--rb-tone:' +
           kinds[a.kind][1] +

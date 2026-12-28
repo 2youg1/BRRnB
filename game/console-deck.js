@@ -1,12 +1,8 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const pad = (n) => String(n).padStart(2, '0')
   const marks = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
-  const xml = (t) =>
-    String(t).replace(
-      /[&<>"']/g,
-      (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x]
-    )
   const svg = (w, h, art) =>
     '<svg viewBox="0 0 ' +
     w +
@@ -116,7 +112,7 @@
       seed == null
         ? ''
         : '<div class="cd-seed"><div><small>世界种子</small><code id="world-seed">' +
-          xml(WorldSeed.code(seed)) +
+          htmlText(WorldSeed.code(seed)) +
           '</code></div>' +
           act('copyseed', '复制', 'cd-key', 'aria-label="复制世界种子" aria-describedby="world-seed"') +
           '</div>'
@@ -153,7 +149,7 @@
       label +
       '</span></div><i class="cd-grille" aria-hidden="true"></i></div>' +
       serial +
-      (storage ? '<p class="cd-issue" role="status">' + xml(storage) + '</p>' : '') +
+      (storage ? '<p class="cd-issue" role="status">' + htmlText(storage) + '</p>' : '') +
       '<div class="cd-pair cd-files">' +
       key('export', '完整备份', 'save', '', 'aria-label="完整备份，保留 AI 对话"' + (saved ? '' : ' disabled')) +
       act(
@@ -267,7 +263,7 @@
         byFamily,
         ([name, items]) =>
           '<details class="cd-family" name="cd-family"><summary><strong>' +
-          xml(name) +
+          htmlText(name) +
           '</strong>' +
           side(items.length + ' 首') +
           '<time>' +
@@ -281,7 +277,7 @@
                 '<li><span>' +
                 pad(t.id) +
                 '</span><b>' +
-                xml(t.title) +
+                htmlText(t.title) +
                 '</b><time>' +
                 duration(t.duration) +
                 '</time></li>'

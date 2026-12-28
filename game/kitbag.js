@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const titles = {
     rest: '在哪儿睡',
     care: '补给与休息',
@@ -991,9 +992,9 @@
       '<figcaption><small>' +
       name(s.loc) +
       '　／　' +
-      Folio.esc(event.title.slice('出门走走 · '.length)) +
+      htmlText(event.title.slice('出门走走 · '.length)) +
       '</small><p>' +
-      Folio.esc(event.text) +
+      htmlText(event.text) +
       '</p></figcaption></figure>'
     )
   }

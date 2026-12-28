@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
 
   const salary = 4000
   const monthly = 1000
@@ -257,11 +258,7 @@
   }
   function opening(q, ui) {
     const { act } = ui
-    const seed = String(q.seed ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('"', '&quot;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
+    const seed = htmlText(q.seed)
     const field =
       '<label class="ct-seed" for="start-seed"><b>世界种子</b>' +
       '<input type="text" id="start-seed" maxlength="48" autocomplete="off" autocapitalize="none" spellcheck="false" ' +

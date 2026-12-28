@@ -475,7 +475,7 @@
       'night'
     )
   }
-  const cabinet = () => {
+  const powerBankLink = () => {
     const r = Charging.status(s)
     if (r) return row('nav:battery', '归还充电宝', '已计 ¥' + r.fee, '退 ¥' + r.refund, 'battery')
     const q = Charging.tariff(s)
@@ -624,7 +624,7 @@
       case 'battery':
         return row('replace', '换新电池', '5000 mAh · 90 分钟', '¥499', 'battery')
       case 'charge':
-        return cabinet()
+        return powerBankLink()
       case 'walk':
         return Streetside.options(s, ui)
     }
@@ -681,7 +681,7 @@
       (n === 4 ? Lottery.link(s, ui) : '') +
       specific +
       soup() +
-      cabinet() +
+      powerBankLink() +
       label(store) +
       buyRows(shopKeys(s)) +
       provisions()

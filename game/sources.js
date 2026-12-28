@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
 
   if (!globalThis.CityEvidence) require('./evidence-city.js')
   if (!globalThis.BodyEvidence) require('./evidence-body.js')
@@ -58,16 +59,14 @@
       index,
     }))
   const related = (id) => catalog.filter((x) => x.ids.includes(id))
-  const escape = (text) =>
-    text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   function row(r) {
     return (
       '<div class="paper"><p>' +
-      escape(r.text) +
+      htmlText(r.text) +
       '</p><a href="' +
-      escape(r.url) +
+      htmlText(r.url) +
       '" rel="noopener noreferrer" target="_blank">' +
-      escape(r.title) +
+      htmlText(r.title) +
       '　↗</a></div>'
     )
   }

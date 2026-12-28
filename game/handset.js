@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   let serial = 0
   const list = (n, render) => Array.from({ length: n }, (_, i) => render(i)).join('')
   const svg = (cls, box, body) =>
@@ -1093,7 +1094,7 @@
               '<span><b>' +
               title +
               '</b>' +
-              (detail ? '<small>' + detail + '</small>' : '') +
+              (detail ? '<small>' + htmlText(detail) + '</small>' : '') +
               '</span>' +
               (value ? '<strong>' + value + '</strong>' : '')
             return (

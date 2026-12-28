@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
   const ink = '#0a1327'
@@ -10,11 +11,6 @@
   const light = '#fff4c4'
   const amber = '#ffb561'
   const lamps = '#ed7549'
-  const esc = (s) =>
-    String(s).replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-    )
   const many = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
   const path = (color, d) => '<path fill="' + color + '" d="' + d + '"/>'
   const r = (x, y, w, h, c) => path(c, 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'H' + x + 'Z')
@@ -33,7 +29,7 @@
     '" font-size="' +
     size +
     '" text-anchor="middle">' +
-    esc(str) +
+    htmlText(str) +
     '</text>'
   const mirror = (body) => g('transform="translate(400 0) scale(-1 1)"', body)
   const both = (body) => body + mirror(body)
@@ -480,7 +476,7 @@
       (arrival ? ' ra-arrival' : '') +
       '">' +
       '<svg viewBox="0 0 400 174" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
-      esc(label) +
+      htmlText(label) +
       '" shape-rendering="crispEdges"><defs>' +
       defs +
       '</defs>' +
@@ -839,7 +835,7 @@
       '<div class="ra-scene ra-side ra-' +
       (depart ? 'depart' : stage) +
       '"><svg viewBox="0 0 400 174" role="img" aria-label="' +
-      esc(label) +
+      htmlText(label) +
       '" shape-rendering="crispEdges"><defs>' +
       gradient(
         id,
@@ -930,7 +926,7 @@
       '<div class="ra-scene ra-chart"><svg viewBox="0 0 400 174" style="' +
       style +
       '" role="img" aria-label="' +
-      esc(stops.map(name).join('到') + (back ? '，折返' : '')) +
+      htmlText(stops.map(name).join('到') + (back ? '，折返' : '')) +
       '">' +
       r(0, 0, 400, 174, '#173752') +
       map +
@@ -976,7 +972,7 @@
     )
   }
   const reading = (main, sub) =>
-    '<div class="ra-reading"><strong>' + esc(main) + '</strong><span>' + esc(sub) + '</span></div>'
+    '<div class="ra-reading"><strong>' + htmlText(main) + '</strong><span>' + htmlText(sub) + '</span></div>'
   function freight(s, p) {
     const count = s.loaded ? s.job.count : 0
     const cut = Cargo.view(s.bed, s.locker, count, Garage.model(s))
