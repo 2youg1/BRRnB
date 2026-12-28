@@ -66,7 +66,10 @@ def test(browser, url, work):
     page.locator('[aria-label="预报时点"]').press("End")
     assert data() == old
     layout()
-    click("close","nav:cargo","nav:cabin","cabin:vent")
+    click("close","nav:cargo","nav:cabin")
+    if not game.button("air:vent").is_visible():
+        page.locator(".kb-console summary").click()
+    click("air:vent")
     assert data()['cabin']['vent']
     layout()
     seed(10, 0)
@@ -127,8 +130,11 @@ def test(browser, url, work):
     quote = page.evaluate('s=>W.sleepPlan(s,"park",0,360)',paid)
     click("sleep:park:360")
     text = page.locator(".confirm").inner_text()
-    for word in ("6 小时",quote["noise"],quote["feel"],"¥"+str(quote["fee"])):
-        assert word in text
+    sound = page.evaluate('s=>Repose.here(s,"park")',paid)
+    for word in ("6 小时",sound,quote["feel"],"¥"+str(quote["fee"])):
+        assert word in text, (word,text)
+    if quote["noise"] and quote["noise"] != sound:
+        assert quote["noise"] not in text, text
     layout()
     click("no")
     assert data()==paid

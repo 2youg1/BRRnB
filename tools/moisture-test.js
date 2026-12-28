@@ -59,6 +59,7 @@ const original = structuredClone(old)
 assert.ok(M.valid(old) && M.canCharge(old))
 assert.equal(M.warmth(old), 0)
 assert.match(M.view(old, ui), /cabin:vent/)
+assert.doesNotMatch(M.view(old, ui), /露点|正往窗上凝|容易积潮|晴天干得快/)
 assert.deepEqual(old, original)
 const raw = sample()
 for (const [key, v] of Object.entries({
@@ -202,3 +203,35 @@ console.table(
   }))
 )
 console.log('moisture: hourly replay, fabric response, maintenance, charge safety and recovery passed')
+
+function weatherSweep() {
+  const baseline = sample()
+  let checks = 0
+  for (const temp of [-50, -30, -20, -12, -5, 0, 5, 10, 20, 35])
+    for (const wind of [0, 4, 11])
+      for (const rh of [15, 65, 90])
+        for (const vent of [true, false])
+          for (const watts of [0, 375])
+            for (const motor of [0, 4, 12])
+              for (const type of ['thin', 'long', 'insulated']) {
+                const w = { temp, wind, rh, uv: 0, precip: 0 }
+                const s = { ...baseline, garage: { type }, asleep: true, lodging: 'park' }
+                const run = (seconds) => {
+                  const c = M.initial(w)
+                  c.vent = vent
+                  s.cabin = c
+                  for (let t = 0; t < 8 * H; t += seconds)
+                    M.exchangeAir(s, c, w, M.conditions(s, c, w, watts, motor), seconds)
+                  assert.ok(M.valid(s))
+                  return c
+                }
+                const one = run(60),
+                  quarter = run(900)
+                assert.ok(Math.abs(one.water - quarter.water) < 5)
+                assert.ok(Math.abs(one.temp - quarter.temp) < 0.1)
+                assert.ok(Math.abs(M.humidity(one) - M.humidity(quarter)) < 0.5)
+                checks++
+              }
+  console.log('车厢水汽及热量复核', checks, '组工况，一分钟与十五分钟步进均通过')
+}
+weatherSweep()

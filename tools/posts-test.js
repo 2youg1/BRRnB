@@ -121,6 +121,31 @@ const expired = { ...signed, subs: {} }
 assert.equal(T.freight(expired, { ...j, gross: 1000 }).gross, j.gross)
 assert.ok(Workdesk.job(expired, ui, j, true, 'remote').includes('已留单'))
 assert.ok(!Workdesk.job({ ...v, subs: {} }, ui, j, false, 'remote').includes(j.name))
+const posts = new Set()
+for (const { zone, name } of T.all) {
+  const fresh = at(2030, zone)
+  const tired = { ...fresh, strain: 96 }
+  assert.equal(T.plan(tired, zone).pressure, true)
+  const ad = Workdesk.trade(fresh, ui, zone)
+  assert.ok(ad.includes(name))
+  assert.doesNotMatch(ad, /容易出错|明早手上|返工风险|undefined/)
+  assert.equal(Workdesk.trade(tired, ui, zone), ad)
+  posts.add(ad.match(/([^。>]+。)返工扣件钱/)[1])
+}
+assert.equal(posts.size, T.all.length)
+try {
+  const depot = at(2030)
+  for (const snow of [false, true]) {
+    globalThis.W = {
+      ...W,
+      weather: () => ({ sky: snow ? '大雪' : '多云' }),
+      forecast: () => ({ sky: snow ? '晴' : '小雪', storm: !snow }),
+    }
+    assert.equal(Workdesk.depot(depot).includes('wd-flurry'), snow)
+  }
+} finally {
+  globalThis.W = W
+}
 const end = at(17, 0, 99, 480)
 const lock = W.orders(end).find((a) => a.type === 'lock' && a.from === 0)
 assert.match(T.freight(end, lock).payday, /季后应收/)

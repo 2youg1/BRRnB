@@ -344,7 +344,8 @@
     const market = id === 'market'
     const clearing = market && W.minute(s) >= (s.loc === 1 ? 15 : 13) * 60
     const record = today(s)
-    const drawLot = (n) => W.seedAt(s.seed, 970000 + record.day * 24576 + zone * 1024 + n)
+    const drawLot = (n) =>
+      W.seedAt(s.seed, 970000 + record.day * 24576 + zone * 1024 + n, 'shop.lot', record.day, zone, n)
     const lines = []
     const minute = W.minute(s)
     const scheduled = new Map()

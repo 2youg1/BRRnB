@@ -443,11 +443,14 @@ assert.doesNotMatch(Cargo.view('roll', 'rear', 0, 'none'), /<svg/)
 function microclimate(type, vent) {
   const s = { ...start(), t: 0, bed: 'bag', garage: { type }, asleep: true, lodging: 'park' }
   delete s.cabin
+  delete s.cabinAir
   const weather = () => ({ temp: -12, wind: 5, uv: 0, rh: 78, precip: 0 })
   Moisture.ensure(s, { weather }).vent = vent
   for (let i = 0; i < 10; i++) {
     s.t += W.H
     Moisture.tick(s, { weather })
+    assert.equal(s.cabinAir.at, s.t)
+    assert.ok(s.cabinAir.co2 > 420)
     assert.ok(Moisture.valid(s))
   }
   return s.cabin

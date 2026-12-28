@@ -906,7 +906,7 @@
       const familiar = local && topic === acquaintance && id === (topic === 0 ? 1 : topic * 3)
       const n = familiar ? 118 : local ? nearby.get(topic) || 0 : weights[topic] || 0
       const fresh = !lastTwo.includes(topic)
-      const points = n + (fresh ? 0 : -48) + (W.seedAt(s.seed, 840000 + d * total + id) % 1000) / 100
+      const points = n + (fresh ? 0 : -48) + (W.seedAt(s.seed, 840000 + d * total + id, 'news.post') % 1000) / 100
       if (points > score) {
         score = points
         best = id

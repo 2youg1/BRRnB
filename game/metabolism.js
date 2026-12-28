@@ -605,7 +605,8 @@
     if (entry?.hot || (!entry && !side && !['红豆面包', '便当'].includes(label)))
       p.spiceHeat = clamp(p.spiceHeat + 0.65)
     if (entry?.spicy) {
-      const roll = W.seedAt(s.seed, 1901237 + p.serial * 137 + s.t / 60) % 10000
+      const roll =
+        W.seedAt(s.seed, 1901237 + p.serial * 137 + s.t / 60, 'health.digestion', p.serial, s.t) % 10000
       if (!active(p, s.t) && !p.queued && roll < spiceChance(s, entry) * 10000) {
         p.crampAt = s.t + (38 + (roll % 65)) * 60
         p.crampEnd = p.crampAt + (128 + (roll % 56)) * 60

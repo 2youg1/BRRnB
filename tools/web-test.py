@@ -66,19 +66,12 @@ class Game:
             if action == "escape":
                 page.keyboard.press("Escape")
                 continue
-            starting = action == "begin" or (action == "yes" and page.locator("#scene .titlebox").count())
-            if starting:
-                page.evaluate("""() => {
-                    window.realDraw = Math.random
-                    Math.random = () => .020301
-                }""")
+            if action == "begin" and not page.locator("#start-seed").input_value():
+                page.locator("#start-seed").fill("BRR-0-2030")
             try:
                 self.button(action).click()
             except Exception as exc:
                 raise AssertionError((action, self.errors, page.locator("body").inner_text()[-580:])) from exc
-            finally:
-                if starting:
-                    page.evaluate("() => {Math.random = window.realDraw; delete window.realDraw}")
             if action == "atlas":
                 assert page.locator(".am-list-row").count() == 24
             if action.startswith("travel:"):

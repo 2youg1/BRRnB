@@ -87,7 +87,8 @@
   const stage = () => (!s ? 'title' : onStreet || s.prologue ? 'porch' : s.mode)
   const show = (t, warn = false) => {
     const box = $('#notice')
-    box.innerHTML = (warn ? I('warn') : I('check')) + '<span>' + t + '</span>'
+    box.innerHTML = (warn ? I('warn') : I('check')) + '<span></span>'
+    box.lastElementChild.textContent = t
     box.className = 'visible' + (warn ? ' rejected' : '')
     clearTimeout(toastId)
     toastId = setTimeout(() => (box.className = ''), 3900)
@@ -223,7 +224,7 @@
           (e) =>
             '<article>' +
             label(e.title) +
-            tag(e.major ? '约到 ' + date(e.until).md : '今天') +
+            tag(e.major ? date(e.at).md + ' 起' : '今天') +
             note(
               e.body +
                 (e.major
@@ -684,6 +685,47 @@
   const cabinLink = () =>
     !s.loaded ? row('nav:cabin', car() ? '车窗与寝具' : '手机维护', Moisture.summary(s), '', 'truck') : ''
   const handset = () => Handset.view(s, { ...ui, icon, buyRows, cabinLink, bank, cash, money, battery })
+  function resume() {
+    onStreet = false
+    s = structuredClone(slot.value)
+    path = s.mode === 'city' && (s.bench || s.shift) ? ['shift'] : []
+    render()
+  }
+  async function copySeed() {
+    const node = $('#world-seed')
+    if (!node || !slot.value) return
+    try {
+      await navigator.clipboard.writeText(WorldSeed.code((s ?? slot.value).seed))
+      show('世界种子已复制，开局时可粘贴到工资单。')
+    } catch {
+      if (!node.isConnected) return
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      show('已选中世界编号，请手动复制。')
+    }
+  }
+  function downloadSave(share) {
+    if (!slot.value) return
+    try {
+      const data = Slot.exportText(slot.value, share)
+      const file = new Blob([data], { type: 'application/json' })
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      const stamp = '第' + day(slot.value) + '天-' + clock(slot.value.t).replace(':', '')
+      link.download =
+        'BRRnB-' + (share ? '副本-' : '备份-') + stamp + '-' + WorldSeed.code(slot.value.seed) + '.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
+      if (file.size > Slot.limit) show('已请求下载。这份档案超过导入上限，请保留原进度。', true)
+      else show(share ? '正在下载分享副本，已略去问津对话。' : '正在下载完整备份，包含问津对话。')
+    } catch {
+      show('未能导出存档，请检查浏览器的下载设置。', true)
+    }
+  }
   function importSave() {
     const input = document.createElement('input')
     input.type = 'file'
@@ -691,19 +733,39 @@
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) return
+      if (file.size > Slot.limit) return show('文件超过 3 MB，请选择游戏导出的 JSON。', true)
       try {
-        if (file.size > 3000000) throw Error()
-        const state = Slot.decode(await file.text())
-        if (!state) throw Error()
-        ask('载入本地存档', when(state.t) + '　余额 ' + cash(state.l.cash) + '。将替换本机进度。', '载入', () => {
-          onStreet = false
-          s = state
-          path = s.mode === 'city' && (s.bench || s.shift) ? ['shift'] : []
-          persist(true)
-          render()
-        })
+        const { state, reason } = Slot.read(await file.text())
+        if (!state) return show(reason, true)
+        if (get() !== 'settings' || pending) return
+        const replacing = slot.value
+        const caption = when(state.t) + ' · ' + zones[state.loc][0] + ' · ' + cash(state.l.cash)
+        const action = replacing
+          ? '将替换本机第 ' + day(replacing) + ' 天 ' + clock(replacing.t) + ' 的进度。'
+          : '从这份存档继续。'
+        const body =
+          note(caption) +
+          note(WorldSeed.code(state.seed)) +
+          note(action) +
+          (replacing ? act('backuphere', '先下载当前进度', 'glass') : '')
+        ask(
+          '载入第 ' + day(state) + ' 天的存档？',
+          action,
+          '载入',
+          () => {
+            const result = slot.replaceImport(state)
+            if (!result.ok) {
+              drawPanel()
+              show(result.reason, true)
+              return
+            }
+            resume()
+          },
+          body,
+          'save-ticket'
+        )
       } catch {
-        show('读不到这份备份。请检查存档文件。', true)
+        show('读不到这份存档。原进度未变。', true)
       }
     }
     input.click()
@@ -1100,9 +1162,18 @@
     drawPanel()
   }
   function start(mode) {
+    let seed
+    try {
+      seed = mode === 'ice' ? 2030 : WorldSeed.parse(openingTerms.seed)
+    } catch {
+      $('#start-seed')?.focus()
+      show('世界编号不完整，请检查 BRR- 开头的种子。', true)
+      return
+    }
     const go = () => {
       onStreet = false
-      s = W.begin(mode === 'ice' ? 2030 : Math.floor(Math.random() * 100000), mode, openingTerms)
+      s = W.begin(seed, mode, openingTerms)
+      openingTerms = Benefits.setup()
       path = mode === 'ice' ? ['history'] : []
       persist(true)
       render()
@@ -1224,6 +1295,7 @@
       const wait = issue ? ' ' + issue.title + '，本次含 ' + issue.delay + ' 分钟等候。' : ''
       ask(name, body + wait, btn, () => run(args, next))
     }
+    if (k === 'backuphere' && pending?.style === 'save-ticket') return downloadSave(false)
     if (k === 'yes' && pending) {
       const fire = pending.callback
       pending = null
@@ -1278,7 +1350,7 @@
       return
     }
     if (k === 'contract') {
-      openingTerms = Benefits.setup({ ...openingTerms, [a]: +b })
+      openingTerms = { ...Benefits.setup({ ...openingTerms, [a]: +b }), seed: openingTerms.seed }
       Benefits.select(openingTerms, cfg.still)
       return
     }
@@ -1287,9 +1359,7 @@
       return
     }
     if (k === 'continue' && slot.value) {
-      s = structuredClone(slot.value)
-      path = s.mode === 'city' && (s.bench || s.shift) ? ['shift'] : []
-      render()
+      resume()
       return
     }
     if (k === 'home') {
@@ -1312,15 +1382,8 @@
       importSave()
       return
     }
-    if (k === 'export' && slot.value) {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(slot.value)], { type: 'application/json' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'BRRnB-第' + day(slot.value) + '天.json'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10000)
-      return
-    }
+    if (k === 'copyseed') return copySeed()
+    if (k === 'export' || k === 'share') return downloadSave(k === 'share')
     if (['sound', 'still', 'large', 'neutral'].includes(k)) {
       cfg[k === 'large' ? 'big' : k] = !cfg[k === 'large' ? 'big' : k]
       savePrefs()
@@ -1792,25 +1855,12 @@
               : a === 'rough'
                 ? '路边休息'
                 : '停好车休息'
-        const risk = plan.peril
-          ? s.cold >= 4
-            ? '已经冻醒好几次了。再受冻，怕是醒不过来了。'
-            : '风一直往里灌。睡着了，可能醒不过来。'
-          : plan.cold
-            ? '可能冻醒。'
-            : ''
-        const schedule =
-          (minutes ? '定时 ' + timeLeft(minutes) : '自然醒') +
-          (plan.estimate ? '，含入睡约 ' + timeLeft(plan.estimate) : '') +
-          '。'
-        const atmosphere =
-          [plan.feel, plan.noise].filter(Boolean).join(' · ') +
-          (plan.feel === '毫无睡意' ? '。硬躺容易失眠、心烦。' : '')
+        const schedule = minutes ? '闹钟 · ' + timeLeft(minutes) : '自然醒'
+        const atmosphere = [plan.feel, Repose.here(s, a)].filter(Boolean).join(' · ')
         const cost = '本次费用 ¥' + plan.fee + '。'
         const detail = [
           schedule,
           atmosphere,
-          risk,
           cost,
           plan.notice,
           Kitbag.moveHint(s, plan),
@@ -1843,10 +1893,11 @@
     clicked(value)
   })
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'start-seed') openingTerms.seed = e.target.value
     if (e.target.id === 'start-savings') {
       const input = e.target
       input.value = Benefits.savingsText(input.value)
-      openingTerms = Benefits.setup({ ...openingTerms, savings: +input.value })
+      openingTerms = { ...Benefits.setup({ ...openingTerms, savings: +input.value }), seed: openingTerms.seed }
       Benefits.select(openingTerms, cfg.still, true)
     }
     if (e.target.id === 'volume') {

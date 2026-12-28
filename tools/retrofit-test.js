@@ -189,11 +189,16 @@ function guards(raw) {
     v.retrofit.power = power
     const q = sleep(v)
     assert.ok(q.draw > 0 && q.draw < power && !q.peril && q.interruption)
-    assert.match(q.notice, /预计.*停热.*余电不足/)
+    const meter = Retrofit.plan(v, 'park', q.estimate, false, q)
+    assert.match(meter.shortfall, /预计.*停热.*余电不足/)
+    assert.doesNotMatch(
+      meter.text + q.notice + Retrofit.view(v, ui),
+      /预计.*停热|预计耗电|睡到自然醒|届时余电|最近的驻车电桩/
+    )
     const actual = go(v, 'sleep', 'park', 480)
     assert.equal(actual.dream.reason, 'air')
     assert.ok(actual.dream.minutes > 0 && actual.dream.minutes < 480)
-    assert.ok(q.notice.includes(W.when(actual.t)))
+    assert.ok(meter.shortfall.includes(W.when(actual.t)))
     assert.equal(power - actual.retrofit.power, Retrofit.plan(v, 'park', q.estimate, false, q).draw)
     assert.equal(actual.retrofit.lint, power - actual.retrofit.power)
     assert.equal(CabinAir.reserve(actual), 0)
@@ -269,7 +274,7 @@ function run(raw, z) {
   while (W.day(s) < last) {
     const kind = 'park'
     if (CabinAir.site(s).high) s = go(s, 'air', 'away')
-    if (/停热|余电|过冷/.test(W.sleepPlan(s, 'park', 0, 480).notice)) s = go(s, 'retrofit', 'charge')
+    if (CabinAir.reserve(s) < 375 * 10 * 3600) s = go(s, 'retrofit', 'charge')
     assert.equal(W.day(s), first - 1 + nights.length)
     const q = W.sleepPlan(s, kind, 0, 480)
 

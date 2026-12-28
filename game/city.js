@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
   if (!globalThis.Districts) require('./districts.js')
   const outer = [
     [
@@ -176,7 +177,7 @@
   opportunities.push(...Districts.all.map((q) => q.contract))
   function routes(d, wage, storm, seed) {
     return opportunities.flatMap(([name, from, to, open, close, count, gross, ...rest], i) =>
-      (i + seed + d) % 2 || (storm && [1, 7, 9].includes(i))
+      WorldSeed.at(seed, i + d, 'city.freight', i, d) % 2 || (storm && [1, 7, 9].includes(i))
         ? []
         : [[name, from, to, open, close, count, gross + wage, ...rest, i === 7 ? 'icebox' : 'outer']]
     )

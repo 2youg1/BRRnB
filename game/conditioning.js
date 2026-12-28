@@ -232,7 +232,8 @@
     const n = s.metabolism
     const gap = s.lastMeal == null ? -1 : clip(Math.floor((s.t - s.lastMeal) / 60), 0, 144000)
     const noise = (key, spread) =>
-      ((W.seedAt(s.seed, 840117 + Math.floor(s.t / (3 * H)) * 13 + key) % 2001) / 1000 - 1) * spread
+      ((W.seedAt(s.seed, 840117 + Math.floor(s.t / (3 * H)) * 13 + key, 'health.instrument') % 2001) / 1000 - 1) *
+      spread
     const pulse = clip((n?.wave || 0) - 0.42 * (n?.tail || 0), -13, 85)
     const transient = more(s.frost?.load || 0, 9, 55) * 4 + (n?.coffee > 80 ? 3 : 0)
     const sbp = Math.round(p.pressure + transient + noise(1, 4.5))

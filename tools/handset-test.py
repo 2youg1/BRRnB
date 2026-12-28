@@ -33,8 +33,8 @@ def exercise(browser, base):
             unit(k).click()
         assert not errors, errors
 
-    def seed(tier, flat=False):
-        page.evaluate("""([tier,flat,key])=>{
+    def seed(tier, cold_charge=None):
+        page.evaluate("""([tier,charge,key])=>{
           let s=W.step(W.create(2030,'easy'),'leave').s
           if(tier)for (const name of Object.keys(W.apps)) {
             const r=W.step(s,'subscribe',name,tier)
@@ -48,11 +48,15 @@ def exercise(browser, base):
             if(r.error)throw Error(r.error)
             s=r.s
           }
-          if(flat)s.p.charge=0
+          if(charge!=null){
+            s.p.charge=charge
+            s.handset={at:s.t,temp:-13}
+            if(W.power(s).usable||W.power(s).locked!==charge)throw Error('Bad cold battery fixture')
+          }
           if(!W.validSave(s))throw Error('Invalid save')
           localStorage[key]=JSON.stringify(s)
           localStorage['shangnanze.2030.pref.1']=JSON.stringify({sound:false,still:true,big:tier===3})
-        }""", [tier, flat, key])
+        }""", [tier, cold_charge, key])
         page.reload()
         go('continue', 'nav:phone')
 
@@ -163,10 +167,32 @@ def exercise(browser, base):
             go('phoneHome')
         go('nav:battery')
         fits()
-    seed(0, True)
-    assert page.locator('.hs-dead').count() == 1
-    go('nav:battery', 'nav:wallet')
-    assert unit('wallet:boost').count()
+    dark = []
+    for charge in [0, 50]:
+        seed(0, charge)
+        fits()
+        assert page.locator('.hs-dead').count() == 1
+        assert unit('warm').count()
+        phone = page.locator('.sheet.handset').inner_html()
+        go('nav:battery')
+        fits()
+        station = page.locator('.sheet.handset').inner_html()
+        for text in [phone, station]:
+            assert not any(k in text for k in ['hs-cell', 'hs-signal', 'hs-life', 'hs-power-top', 'mAh', '电池已经用尽'])
+        assert unit('charge:80').count() and unit('charge:100').count()
+        assert unit('nav:wallet').count() and unit('warm').count()
+        dark.append((phone, station))
+        before = data()
+        unit('warm').press('Enter')
+        assert data()['t'] == before['t'] + 1200 and data()['l']['cash'] == before['l']['cash']
+        assert bool(page.locator('.hs-life').count()) == bool(charge)
+        if charge:
+            assert 'mAh' in page.locator('.hs-battery').inner_text()
+            assert '暖意能留到' not in page.locator('.hs-battery').inner_text()
+        else:
+            go('nav:wallet')
+            assert unit('wallet:boost').count()
+    assert dark[0] == dark[1]
     price = page.evaluate("""key=>{
       let s
       for(let seed=1;seed<=256;seed++){

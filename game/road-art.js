@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   const ink = '#0a1327'
   const dusk = '#202d4b'
@@ -408,8 +409,8 @@
     const route = Math.max(1, zones.indexOf(target) + 1)
       .toString()
       .padStart(2, '0')
-    let seed = (s.seed || 0) + 301 * Number(route) + 11 * (1 + zones.indexOf(source))
-    const rand = (n) => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n
+    const seed = WorldSeed.at(s.seed || 0, 301 * Number(route) + 11 * (1 + zones.indexOf(source)), 'view.id')
+    const rand = WorldSeed.stream(s.seed, 'view.road', source, target)
     const prefix = 'ra' + seed + '-' + [high, bridge, bus, arrival].map((x) => Number(!!x)).join('') + '-'
     const ref = (k) => 'url(#' + prefix + k + ')'
     const aura = (k, c) =>
@@ -758,8 +759,7 @@
     const time = depart ? p.started : s.t
     const day = W.minute({ t: time }) >= 420 && W.minute({ t: time }) < 1020
     const local = depart ? p.wasWeather : p.weather
-    let seed = 1234 + z
-    const rand = (n) => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n
+    const rand = WorldSeed.stream(s.seed, 'view.street', z)
     const id = 'ra-lamp-' + z + (depart ? 'd' : 'x')
     const shine = 'url(#' + id + ')'
     const actual = load ? p.from : z

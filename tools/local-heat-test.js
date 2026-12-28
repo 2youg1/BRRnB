@@ -159,7 +159,18 @@ function devices(s) {
   const r = (m) => L.effect(water, water.t + m * 60).bonus
   assert.ok(r(0) === 0 && r(10) > r(60) && r(60) > r(180) && r(240) === 0)
   const both = use(water, 'patch:wear')
+  const labels = [0, 30, 180, 300].map((min) => L.options({ ...both, t: both.t + min * 60 }).label)
+  for (const label of labels) assert.doesNotMatch(label, /\d+:\d+|用尽/)
+  assert.match(labels[0], /暖贴正升温/)
+  assert.match(labels[0], /外套渐暖/)
+  assert.match(labels[1], /暖贴还热着/)
+  assert.match(labels[1], /水袋还热着/)
+  assert.match(labels[2], /水袋渐凉/)
+  assert.match(labels[3], /暖贴渐凉/)
+  assert.match(L.options(both).notice, /烫伤/)
   const combined = use(both, 'palm:high')
+  assert.ok(L.options(combined).label.includes('定时 ' + W.clock(both.t + 25 * 60)))
+
   const t = combined.t + 15 * 60
   const peak = L.effect(combined, t)
   assert.ok(peak.bonus > L.effect(both, t).bonus && peak.bonus < 4.75)

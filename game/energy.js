@@ -16,7 +16,14 @@
         ? 6800
         : Math.round(
             (capacity(p) *
-              (25 + (W.seedAt(s.seed, 47109 + (s.garage?.lot || 0) * 87 + (p.id.charCodeAt(2) || 0)) % 16))) /
+              (25 +
+                (W.seedAt(
+                  s.seed,
+                  47109 + (s.garage?.lot || 0) * 87 + (p.id.charCodeAt(2) || 0),
+                  'energy.tank',
+                  p.id
+                ) %
+                  16))) /
               100
           )
     return { id: order(s, p), raw: start, last: -1, prime: 0 }
@@ -32,8 +39,8 @@
     const low = hour >= 23 || hour < 6
     const day = W.day(s)
     const delta = ev
-      ? (W.seedAt(s.seed, 86209 + z) % 19) - 7
-      : (W.seedAt(s.seed, 18528 + Math.floor((day - 1) / 7)) % 39) - 18
+      ? (W.seedAt(s.seed, 86209 + z, 'energy.region') % 19) - 7
+      : (W.seedAt(s.seed, 18528 + Math.floor((day - 1) / 7), 'energy.week') % 39) - 18
     const stock = ev ? [0, 5, 14, 27] : [0, 8, 18, 32]
     const rate = (ev ? (low ? 84 : peak ? 155 : 119) : 667) + delta
     const price = Math.round((rate * (100 + stock[grade])) / 100) / 100
@@ -153,8 +160,10 @@
     if (!v || !int(count, 1, 4)) throw Error('请核对车辆和挪车次数。')
     const km = count / 2
     const used = count * (v.start + Math.ceil(v.rate / 2))
-    const blocked = !!s.job?.route || used > v.usable
-    const reason = s.job?.route ? '运单已锁定行车用量。' : v.ev ? '可用电量不够挪车。' : '余油不够挪车。'
+    const unfit = CabinAir.driveIssue(s)
+    const blocked = !!unfit || !!s.job?.route || used > v.usable
+    const reason =
+      unfit || (s.job?.route ? '运单已锁定行车用量。' : v.ev ? '可用电量不够挪车。' : '余油不够挪车。')
     const text = blocked
       ? reason + '移车板送到保管点，取车等 45 分钟。'
       : '挪车 ' + km + ' 公里，用掉 ' + units(used, v) + '。'
@@ -169,6 +178,8 @@
     Garage.drive(s, 2 * movement.count, movement.km)
   }
   function burn(s, q, api) {
+    const unfit = CabinAir.driveIssue(s)
+    api.assert(!unfit, unfit)
     const e = q.energy
     const v = status(s)
     api.assert(
@@ -298,15 +309,20 @@
       const fee = priceOf(v, n)
       const reason =
         blocked ||
-        (v.prime ? '电池已预热。' : v.temp > 4 ? '今天不用预热。' : s.l.cash < fee * 100 ? '余额不足。' : '')
-      const preview = status({ ...s, tank: { ...tank(s, Motorpool.profile(s)), prime: s.t + 90 * 60 } })
+        (v.prime
+          ? '电池已预热。'
+          : v.temp > 4
+            ? '本桩只在 4℃ 及以下提供预热。'
+            : s.l.cash < fee * 100
+              ? '余额不足。'
+              : '')
       return {
         name: '接桩预热',
         min,
         fee,
         n,
         reason,
-        detail: min + ' 分 · 此刻约多走 ' + (preview.range - v.range) + ' 公里，下次出发前保温 90 分。',
+        detail: min + ' 分 · 通电 ' + units(n, v) + '，停放保温时限 90 分。',
       }
     }
     if (key === 'cabin' && v.ev && s.retrofit?.installed?.cell) {
@@ -318,7 +334,7 @@
       const reason =
         blocked ||
         HousePower.issue(s, min, true) ||
-        (n && CabinAir.coldTransfer(s, min) ? '外放期间驻车电芯预计低于 5℃，先到驻车桩回温。' : '') ||
+        (n && CabinAir.coldTransfer(s, min) ? '外放温度保护，驻车电源座拒接。' : '') ||
         (r.power === cap ? '驻车电已满。' : !n ? '给返程留十公里，暂不能外放。' : '')
       return {
         name: '接驻车电源座',
@@ -413,7 +429,7 @@
       ? ui.row(
           'nav:energy',
           v.ev ? '电池与快充' : '油箱与加油',
-          units(v.usable, v) + ' · 折合 ' + amount(v.kmCost) + '/公里',
+          '表显可用 ' + units(v.usable, v),
           '约 ' + v.range + ' km',
           'truck'
         )
@@ -436,7 +452,7 @@
     const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
     const yard = repeat(18, (i) => {
       const x = i * 12,
-        h = (W.seedAt(s.seed, 87000 + s.loc * 19 + i) % 20) + 6
+        h = (W.seedAt(s.seed, 87000 + s.loc * 19 + i, 'energy.skyline') % 20) + 6
       const c = [horizon, '#283958', '#203657'][i % 3]
       return (
         rect(x, 57 - h, 12, h, c) +
@@ -468,7 +484,13 @@
       )
     })
     const glints = repeat(19, (i) =>
-      rect(W.seedAt(s.seed, 71108 + i) % 199, 65 + (i % 9), 3 + (i % 10), 1, i % 3 ? '#52657a' : '#708598')
+      rect(
+        W.seedAt(s.seed, 71108 + i, 'energy.docks') % 199,
+        65 + (i % 9),
+        3 + (i % 10),
+        1,
+        i % 3 ? '#52657a' : '#708598'
+      )
     )
     const snow = repeat(26, (i) => rect((i * 39 + 7) % 216, 2 + ((i * 19) % 71), 1 + (i % 2), 1, '#d5f2f4'))
     const lamp = (x) =>
@@ -598,7 +620,7 @@
     const reserve = v.ev
       ? '电池 ' + volume(v.capacity) + ' / 标称 ' + volume(v.nominal)
       : '油箱 ' + volume(v.capacity)
-    const reason = v.ev && v.locked ? '低温暂锁 ' + volume(v.locked) + '，回暖后可用。' : ''
+    const reason = v.ev && v.locked ? '电池限用 ' + volume(v.locked) + '。' : ''
     const transfer = v.ev && s.retrofit?.installed?.cell
     const one = offer(s, 'fill', 'small'),
       full = offer(s, 'fill', 'full')
@@ -625,8 +647,8 @@
       '</b> km</span><span>' +
       state +
       '<strong>' +
-      amount(v.kmCost) +
-      ' / km</strong></span></div>' +
+      Math.floor((100 * v.raw) / v.full) +
+      '%</strong></span></div>' +
       '<div class="en-meter"><i style="width:' +
       light.toFixed(3) +
       '%"></i><em style="width:' +
@@ -635,10 +657,9 @@
       '<div class="en-split"><span>可用 ' +
       volume(v.available) +
       '</span><span>' +
-      (v.ev ? '满电' : '满油') +
-      ' ' +
-      v.fullRange +
-      ' km</span></div></div>' +
+      '存量 ' +
+      volume(v.stored) +
+      '</span></div></div>' +
       (reason ? '<div class="en-warn">' + reason + '</div>' : '') +
       '<div class="en-pay">' +
       read(v.tariff + ' · 元 / ' + v.unit, amount(v.price)) +
@@ -658,8 +679,7 @@
       load +
       '沿途缺' +
       (v.ev ? '电' : '油') +
-      '会按需补给，出发前看票款。' +
-      (v.ev ? '低温充电慢，八成后降速。' : '') +
+      '按需补给，费用列在行程单上。' +
       '</div></section>'
     )
   }

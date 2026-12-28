@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   if (!globalThis.Cargo) require('./cargo.js')
   if (!globalThis.Moisture) require('./moisture.js')
@@ -73,12 +74,7 @@
     String(Math.floor(t / 60) % 60).padStart(2, '0')
   const ready = (s) => s.garage?.ad && s.t >= s.garage.ad.at && s.t < s.garage.ad.until
 
-  function draw(s, salt) {
-    let n = (s.seed ^ Math.imul(salt, 0x9e3779b1)) >>> 0
-    n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
-    n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
-    return (n ^ (n >>> 16)) >>> 0
-  }
+  const draw = (s, salt) => WorldSeed.at(s.seed, salt, 'garage.vehicle')
 
   function stock(s, type) {
     const salt = (state(s).sales?.[type] || 0) * 43 + types.indexOf(type) * 9 + 131

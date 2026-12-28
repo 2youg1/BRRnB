@@ -53,7 +53,7 @@
       const strain = heat
         ? Math.max(0, -wx.temp - 13) + wx.wind * 0.85
         : Math.min(85, link.min) * 0.34 + wx.gust * 0.75 + (link.bridge ? 15 : 0)
-      const draw = W.seedAt(s.seed, (heat ? 859000 : 862500) + d * 20 + i)
+      const draw = W.seedAt(s.seed, (heat ? 859000 : 862500) + d * 20 + i, 'grid.zone', type, d, i)
       candidates.push({ i, zones, source, link, wx, score: strain + (draw % 37) })
     }
     return candidates.sort((a, b) => b.score - a.score)[0]
@@ -68,7 +68,7 @@
     for (let d = 10; d <= 98; d++) {
       const f = W.forecast(s, d)
       const must = forced.includes(d)
-      const draw = W.seedAt(s.seed, (heat ? 865000 : 866000) + d)
+      const draw = W.seedAt(s.seed, (heat ? 865000 : 866000) + d, 'grid.date', type, d)
       if (!must) {
         if (d < clear || forced.some((v) => Math.abs(d - v) < 5)) continue
         const wet = f.storm ? 18 : f.sky === '小雪' ? 8 : 0
@@ -177,7 +177,7 @@
       const jam = freight(s, z, d).level / 2
       const station = stations.includes(z)
       const store = depots.includes(z)
-      const buffer = ((W.seedAt(s.seed, 931001 + z) % 15) - 7) / 100
+      const buffer = ((W.seedAt(s.seed, 931001 + z, 'grid.reserve') % 15) - 7) / 100
       const draw = load * (0.3 - buffer + (station ? 0.025 : 0)) + 0.08 * outage
       const power = clamp(
         1 - draw - 0.4 * (1 - before.fuel) - 0.12 * (1 - mate.power) - 0.09 * (1 - neighbors),

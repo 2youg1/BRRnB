@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   const name = 'A·1 学院夜班保安'
   const zone = 8
@@ -87,7 +88,7 @@
   const scene = (p) => (p.episode === patrols.length ? secret : patrols[p.episode])
   function episode(s, done) {
     if ((done + 1) % 9 === 0) return patrols.length
-    return ((s.seed >>> 0) + done - Math.floor(done / 9)) % patrols.length
+    return ((WorldSeed.at(s.seed, 0, 'academy.rotation') >>> 0) + done - Math.floor(done / 9)) % patrols.length
   }
 
   function canDoze(s) {

@@ -78,7 +78,7 @@
   function dayProfile(s, api, d) {
     const day = clamp(d, 1, 100)
     const daily = api.forecast(s, day)
-    const word = api.seedAt(s.seed, day)
+    const word = api.seedAt(s.seed, day, 'weather.profile')
     const phase = (word >>> 24) / 255
     const amplitude = ((word >>> 16) & 255) / 255
     const skew = ((word >>> 8) & 255) / 255

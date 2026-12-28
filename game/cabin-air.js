@@ -122,15 +122,17 @@
     if (noCar(s)) return ''
     const q = site(s)
     const a = read(s)
-    if (a.load >= 135) return '头痛乏力，刚接触过燃烧废气。立即离车求助，不要自行驾驶。'
+    if (a.load >= 135) return '头痛乏力，脚下有些发飘。立即离车求助，不要自行驾驶。'
     if (q.high && q.active) return '货棚排风故障，燃气叉车仍在作业。值守员催离，立即离场求助。'
     if (a.fan !== 'none' && reserve(s) > 0 && sensor(observe(s)) && a.co >= 28)
       return '一氧化碳报警。立即离车求助，开风口不能保证安全。'
-    if (residual(a)) return '车刚停过排烟异常的货棚，车内可能残留废气。先离车求助。'
+    if (residual(a)) return '值守员提醒，车里可能还有残留废气，立即离车求助。'
     if (q.high && q.start <= s.t + minutes * 60)
-      return W.when(q.start) + ' 加开燃气叉车班，棚顶排风停用。先挪到远场。'
+      return '货棚告示 · ' + W.when(q.start) + ' 加开燃气叉车班，棚顶排风停用。值守员要求移车。'
     if (q.start && q.start <= s.t + minutes * 60)
-      return (q.active ? '' : W.when(q.start) + ' ') + '装卸口有柴油货车候车，留意排气，尽量挪远。'
+      return q.active
+        ? '装卸口排着一队柴油车，发动机还在响。'
+        : '装卸排班牌 · ' + W.when(q.start) + ' 柴油货车进场候车。'
     return ''
   }
   function cookIssue(s) {
@@ -139,8 +141,7 @@
     const a = read(s)
     return a.load >= 135 || (q.high && q.active) || residual(a) ? warning(s) : ''
   }
-  const driveIssue = (s) =>
-    !noCar(s) && read(s).load >= 135 ? '接触废气后头痛乏力，停止驾驶，请值守员帮忙。' : ''
+  const driveIssue = (s) => (!noCar(s) && read(s).load >= 135 ? '头痛乏力，停止驾驶，请值守员帮忙。' : '')
   function wake(s, api, message, title) {
     if (!(s.recline || s.parked) || !Moisture.inVan(s) || s.airWake) return
     s.airWake = message
@@ -170,7 +171,7 @@
     const r = s.retrofit
     if (r?.ice >= 4) return '进风格栅结冰，暖器停机。'
     if (r?.lint >= 2880) return '滤芯灯亮，暖器停机。'
-    if (read(s).cell < -20) return '电芯过冷，驻车电池停止放电。请接桩回温。'
+    if (read(s).cell < -20) return '电芯过冷，驻车电池停止放电。'
     return ''
   }
   function allocation(s, a, wanted, seconds, availableNow, blower) {
@@ -237,7 +238,7 @@
       const blower = fanPower(a, c, usable > 0, occupied(s))
       const { watts, fanPower: flow } = consume(s, a, wanted, elapsed, usable, blower)
       const w = api.weather(s, mid, s.loc)
-      const p = Moisture.conditions(s, c, w, watts, flow)
+      const p = Moisture.conditions(s, c, w, watts, flow, blower)
       Moisture.exchangeAir(s, c, w, p, elapsed)
       if (pack && t >= pack.at) a.cell = change(a.cell, c.temp + watts * 0.03, 1 / 24, dt)
       if (a.fan !== 'none') {
@@ -249,7 +250,7 @@
               ? -14
               : 0
         a.ice = bound(a.ice + iceRate * dt, 0, 100)
-        if (old < 80 && a.ice >= 80) api.note?.(s, '排风格栅积霜', '风罩已挂满一圈冰。清理风罩，以免风机冻停。')
+        if (old < 80 && a.ice >= 80) api.note?.(s, '排风格栅积霜', '风罩边缘挂满了一圈冰。')
         if (old < 100 && a.ice >= 100) wake(s, api, '风机冻堵停转，清理风罩后才能再开。', '风机故障')
       }
       const q = site(s, mid)
@@ -258,7 +259,7 @@
       if (s.heaterRun) {
         s.heaterRun.at = next
         if (active && (watts < wanted || blocked(s) || !wanted || !live || available(a, r.power, cap) <= 0)) {
-          const issue = blocked(s) || (!live ? '租期已到，驻车供暖停用。' : '低温下可用余电不足，驻车供暖停机。')
+          const issue = blocked(s) || (!live ? '租期已到，驻车供暖停用。' : '余电不足，驻车供暖停机。')
           s.heaterRun.stop = issue
           if (next < s.heaterRun.until) wake(s, api, issue, '暖器停机')
         }
@@ -283,11 +284,13 @@
     const blower = fanPower(read(s), c, availableNow > 0, true)
     const wanted = s.heaterRun && !s.heaterRun.stop && !blocked(s) && availableNow > 0 ? heat(s, at) : 0
     const elapsed = bound((at - s.t) * 2, 1, 900)
-    const watts = allocation(s, read(s), wanted, elapsed, availableNow, blower).forHeat / elapsed
-    const p = Moisture.conditions(s, c, w, watts, blower)
+    const { bill, forHeat } = allocation(s, read(s), wanted, elapsed, availableNow, blower)
+    const watts = forHeat / elapsed
+    const flow = (bill - forHeat) / elapsed
+    const p = Moisture.conditions(s, c, w, watts, flow, blower)
     const air = change(c.temp, p.target, p.relax, bound((at - s.t) / H, 0, 0.25))
     const direct = (watts * 0.54) / (spread ? 10 : 16)
-    const draft = Moisture.penalty(s) + (loose ? (s.door >= 4 ? 4 : 2) : 0) + (blower >= 10 ? 1 : 0)
+    const draft = Moisture.penalty(s) + (loose ? (s.door >= 4 ? 4 : 2) : 0) + (blower >= 10 ? flow / blower : 0)
     const damp =
       bound(((s.cabin?.trim || 0) - 25) / 45, 0, 1) * 2 + bound(((s.physio?.wet || 0) - 30) / 55, 0, 1) * 2
     const ice = Math.min(3, s.retrofit?.ice || 0) * 0.55
@@ -330,7 +333,7 @@
   function coldTransfer(s, minutes) {
     const v = copy(s)
     const until = s.t + minutes * 60
-    if (read(v).cell >= 5 + 100 * -Math.expm1(-minutes / 1440)) return false
+    if (read(v).cell >= 5 + 75 * Math.expm1(minutes / 1440)) return false
     v.airCharging = true
     while (v.t < until) {
       const from = v.t
@@ -399,8 +402,7 @@
     const emergency = (q.high && q.active) || (!a.away && residual(a))
     if (!q.start && !emergency) return null
     const trip = emergency ? null : Energy.relocation(s)
-    if (trip && driveIssue(s)) trip.text = '接触过废气，不能自行驾驶。值守员可协助移车。'
-    const help = emergency || trip.blocked || !!driveIssue(s)
+    const help = emergency || trip.blocked
     return { q, trip, help, emergency, min: help ? 45 : 15 }
   }
   function panel(s) {
@@ -470,24 +472,18 @@
     const notice =
       incident ||
       (a.ice >= 100
-        ? '风机结冰停转。先清理风罩，玻璃上的霜要另擦。'
+        ? '风罩结了厚冰，叶片已经停转。'
         : heatIssue
           ? heatIssue + ' 暖器无法供热。'
           : seen && issue
             ? issue + '，排风与探头已停用。'
             : a.ice >= 80
-              ? '排风格栅挂满霜，清理后再休息。'
+              ? '排风格栅挂满了霜。'
               : crowded
-                ? '二氧化碳读数偏高，睡眠易受影响。换气能减轻积湿，也会散热。'
+                ? '二氧化碳探头的黄灯亮了。'
                 : seen && blockedProbe
-                  ? '探头' +
-                    blockedProbe +
-                    '，没有可信读数。' +
-                    (a.fan === 'auto' ? '有人时退回低排。' : '') +
-                    '留意周围排气。'
-                  : humid >= 85
-                    ? '厢里潮气重。换气会带走一部分热，严寒时仍会结霜。'
-                    : '呼吸会增加二氧化碳和水汽。换气会散热，电暖器只给铺位局部送暖。')
+                  ? '探头' + blockedProbe + '，读数栏变成了横线。'
+                  : Moisture.summary(s))
     const metrics = []
     const set = (name, value) => metrics.push({ name, value })
     set('舱温', c.temp.toFixed(1) + '℃')
@@ -515,7 +511,7 @@
     add(
       'air:vent',
       c.vent ? '关回通风口' : '打开通风口',
-      '不耗电。随风换气、散热，无法防止一氧化碳中毒。',
+      '手动拨片，不耗电。开风口不能防止一氧化碳中毒。',
       '5 分',
       s.loaded ? '先卸下车里的货。' : ''
     )
@@ -528,11 +524,11 @@
         fitIssue(s, block)
       )
     } else {
-      if (a.ice > 0) add('air:clear', '清理风机结霜', '取下风罩清理霜堵，潮冷天气运转还会结冰。', '15 分', block)
+      if (a.ice > 0) add('air:clear', '清理风机结霜', '取下风罩，清掉格栅和叶片上的霜。', '15 分', block)
       for (const [id, label, detail, value] of [
         ['auto', '自动换气', '按湿度和 CO₂ 调档，探头失效时有人低排、无人待机。', '1–12 W'],
         ['low', '调至低排', '持续低排。离车后仍耗电。', '4 W'],
-        ['high', '调至强排', '持续加强排湿，散热多，离车后仍耗电。', '12 W'],
+        ['high', '调至强排', '持续强排。离车后仍耗电。', '12 W'],
         ['off', '关闭排风', '风机停转，双探头继续待机。', '1 W'],
       ]) {
         if (a.fan !== id)

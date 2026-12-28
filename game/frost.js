@@ -20,8 +20,8 @@
   const severe = new WeakSet()
   const impaired = (s) => level(s) >= 3 || state(s).numb >= 80
   const body = ['暖意还在', '后背发冷', '肩膀打颤', '走路打晃', '脚下没了实感']
-  const fingers = ['指尖灵活', '指尖刺痛', '麻木加重', '冻伤', '冻伤加重']
-  const patches = ['没有红肿', '潮冷反复', '冻疮发痒', '冻疮肿痛', '冻疮反复肿痛']
+  const fingers = ['指尖灵活', '指尖刺痛', '指尖发麻', '指尖发白，像是冻伤', '手指僵白，疑似冻伤']
+  const patches = ['没有红肿', '潮冷反复', '手背发痒，像是冻疮', '手背红肿，像是冻疮', '手背又肿又痛，像是冻疮']
   const biteLevel = (f) => (f.bite > 0 ? (f.bite >= 72 ? 4 : 3) : f.numb >= 47 ? 2 : f.numb >= 20 ? 1 : 0)
   const patchLevel = (f) =>
     f.pernio > 0 ? (f.pernio >= 70 ? 4 : f.pernio >= 38 ? 3 : 2) : f.flare || f.damp >= 16 ? 1 : 0
@@ -208,8 +208,8 @@
     if (f.numb >= 100 && r.numb > 0) {
       f.bite = clamp(Math.max(45, f.bite) + (dose - 100) * 0.25)
       f.seen = false
-      if (!oldBite) api.note?.(s, '指尖冻伤', '指尖颜色发白，捏不住拉链头。')
-      else if (oldBite < 72 && f.bite >= 72) api.note?.(s, '冻伤加重', '拇指连纸边也掀不起来了。')
+      if (!oldBite) api.note?.(s, '指尖发白', '拉链头从手里滑了好几回。')
+      else if (oldBite < 72 && f.bite >= 72) api.note?.(s, '手指愈发僵硬', '拇指连纸边也掀不起来了。')
     } else if (f.bite && f.seen && !f.numb && r.load <= 0 && mode !== 'coldBed') {
       f.bite = clamp(f.bite - dt * recovery * (sheltered ? 0.64 : 0.25))
       if (!f.bite) {
@@ -233,10 +233,10 @@
       if (patchLevel(f) > before)
         api.note?.(
           s,
-          '手背的冻疮',
+          '手背发痒',
           before < 2
-            ? '在风口只觉得袖子发凉。隔了几个钟头，手背才鼓起几处发痒的红斑。潮冷的班先缓一缓。'
-            : '红肿又起来了，袖口蹭到都会痛。进屋躲一阵，找时间晾干衣物。'
+            ? '在风口只觉得袖子发凉。隔了几个钟头，手背才鼓起几处发痒的红斑。'
+            : '红肿又起来了，袖口蹭到都会痛。'
         )
     }
   }
@@ -328,7 +328,7 @@
   function condition(s) {
     const f = state(s)
     const row = (name, level, reading, n, detail) => ({ name, level, reading, value: n, detail, history: [] })
-    const score = (n) => Math.round(n) + ' / 100'
+    const score = (n) => '估算 ' + Math.round(n) + '/100'
     return [
       row(
         '全身失温风险',
@@ -338,8 +338,8 @@
         level(s) >= 3
           ? globalThis.Benefits?.reason(s)
             ? '到私营急诊站，或补缴后去避寒点。'
-            : '再挨冻可能倒下。去避寒点找值守员。'
-          : '连着受寒会消耗体力，缺餐欠觉和湿衣都会加重。进屋慢慢缓。'
+            : '脚步发飘。避寒点有值守员，可以求助。'
+          : '按近期受寒和衣物情况估算，不能代替体温测量。'
       ),
       row(
         '指尖受冻',
@@ -348,18 +348,18 @@
         (f.bite ? '伤势 ' : '麻木 ') + score(f.bite || f.numb),
         f.bite
           ? f.seen
-            ? '已经求助，往后几天尽量在暖和的地方做事。'
+            ? '处理伤处时嘱咐过，这几天尽量在暖和的地方做事。'
             : globalThis.Benefits?.reason(s)
               ? '私营急诊站还在接诊。'
-              : '冻伤需要求助，去避寒点找值守员。'
-          : '露天吹风会麻木，手套只挡得住一部分寒意。'
+              : '指尖发白又发僵，避寒点有值守员接应。'
+          : '结合近期受冷情况和指尖感觉估算。'
       ),
       row(
-        '冻疮',
+        '手背湿冷',
         patchLevel(f),
         patches[patchLevel(f)],
         (f.pernio ? '肿痛 ' : '潮冷 ') + score(f.pernio || f.damp),
-        '潮冷的日子也会起冻疮，过几个钟头才发痒。反复肿痛会影响手上的活，干爽暖和时慢慢消退。'
+        f.pernio ? '手背有红斑，袖口蹭着不舒服。单凭量表无法判断是不是冻疮。' : '根据近期潮冷暴露估算。'
       ),
     ]
   }

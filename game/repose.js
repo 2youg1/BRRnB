@@ -65,6 +65,7 @@
                 : '四周安静',
     }
   }
+  const here = (s, kind = 'park') => sound(s, kind, s.t).tag
   const preheat = 15
   const quarter = H / 4
   const nextStep = (at, end, start = Infinity, warm = Infinity) =>
@@ -296,6 +297,7 @@
       ...q,
       issue,
       draw: kit.draw,
+      heatNote,
       interruption: rehearsal.airWake || '',
       airRisk: rehearsal.ending === 'air',
       peril,
@@ -344,15 +346,9 @@
     }
     const ticket =
       duration === undefined && !W.daylight(s) && Garage.model(s) !== 'none' ? Parking.plan(s, 'park', min) : null
-    const label = expires > s.t ? '暖具渐凉 · ' + W.clock(expires) + ' 前后用尽' : ''
+    const label = pack ? '拆一片暖贴' : expires > s.t ? '暖具还热着' : ''
     const warning = CabinAir.warning(s, min)
-    const text = [
-      warning,
-      ticket?.loading?.extra ? ticket.text : '',
-      safe ? '避风' : '仍有失温风险',
-      label,
-      kit.text,
-    ]
+    const text = [warning, ticket?.loading?.extra ? ticket.text : '', here(s), label, kit.text]
       .filter(Boolean)
       .join(' · ')
     return {
@@ -401,7 +397,7 @@
     const ready = Physiology.fatigue(s)
     const sensitivity = clip(1.21 - ready.debt * 0.004 - 0.005 * ready.pressure, 0.53, 1.18)
     for (let slot = Math.floor(begin / H); slot <= Math.floor(last / H); slot++) {
-      const roll = W.seedAt(s.seed, 4419329 + slot * 29 + s.loc)
+      const roll = W.seedAt(s.seed, 4419329 + slot * 29 + s.loc, 'sleep.street')
       const minute = slot * H + (5 + ((roll >>> 16) % 50)) * 60
       if (minute < begin + 45 * 60 || minute >= last - 5 * 60) continue
       const q = sound(s, kind, minute)
@@ -417,7 +413,7 @@
     return { elapsed, reason }
   }
   function rest(s, plan, api, projection = false, alarm = false) {
-    const { kind, parking, hotel, room, late, estimate } = plan
+    const { kind, hotel, room, late, estimate } = plan
     const stop = projection ? { elapsed: estimate, reason: 'alarm' } : interruption(s, plan)
     if (stop.reason === 'natural' && alarm) stop.reason = 'alarm'
     const { elapsed } = stop
@@ -568,5 +564,16 @@
           d.minutes <= 570))
     )
   }
-  globalThis.Repose = Object.freeze({ drive, plan, shelter, standby, act, project, valid, presets, moveMinutes })
+  globalThis.Repose = Object.freeze({
+    here,
+    drive,
+    plan,
+    shelter,
+    standby,
+    act,
+    project,
+    valid,
+    presets,
+    moveMinutes,
+  })
 })()

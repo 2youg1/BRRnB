@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
   const list = {
     1: [
       0,
@@ -172,13 +173,15 @@
                 ? Admission.reading(s, id, at, busy, f.finish, f.min)
                 : !f.fee && at + f.min * 60 > gate.admission
                   ? '这张条剩的时间不够，换下一轮。'
-                  : f.kind === 'meal' && !fromDock && ((s.seed + z + d) % 4 === 0 || hour >= f.finish - 1)
+                  : f.kind === 'meal' &&
+                      !fromDock &&
+                      (WorldSeed.at(s.seed, z + d, 'blocks.meal', z, d) % 4 === 0 || hour >= f.finish - 1)
                     ? '最后一锅卖完了。今天还有货车来就再开一锅。'
                     : ''
     const seats = gate.publicDesk
       ? busy
         ? 0
-        : 1 + (W.seedAt(s.seed, 290028 + d * 48 + hour * 2 + id) % 4)
+        : 1 + (W.seedAt(s.seed, 290028 + d * 48 + hour * 2 + id, 'blocks.stock', d, hour, id) % 4)
       : null
     const text =
       gate.publicDesk && now !== id && !reason

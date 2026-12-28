@@ -77,7 +77,7 @@
     return { uptake: part.uptake, drying: part.drying * (1 - 0.62 * trapped) }
   }
 
-  function conditions(s, c, w, watts = 0, fanPower = 0) {
+  function conditions(s, c, w, watts = 0, fanPower = 0, rated = fanPower) {
     const type = model(s)
     const volume = volumes[type] || volumes.thin
     const sleep = inVan(s)
@@ -95,7 +95,7 @@
       damage * (0.32 + 0.055 * wind) -
       (i.seal ? 0.25 : 0)
     const openings = (s.tailgateOpen || s.airTow ? 15 + wind : 0) + (c.vent ? 1.65 + wind * 0.24 : 0)
-    const flow = fanPower >= 10 ? 26 : fanPower >= 4 ? 11 : 0
+    const flow = rated >= 4 ? (rated >= 10 ? 26 : 11) * Math.min(1, fanPower / rated) : 0
     const exchange = Math.max(0.36, passive) + openings + (drive ? 4.8 : 0) + flow / volume
     const wall =
       (type === 'insulated' ? 28 : type === 'long' ? 53 : 44) *
@@ -202,8 +202,7 @@
     connector(s, c, w, p)
     if (!api.note) return
     const notify = (title, body) => api.note(s, title, body)
-    if (c.fault && !previous.fault)
-      notify('接口自检失败', '充电柜认不出插头。把手机搁在通风的地方，干透了再自检。新湾数码也能检修。')
+    if (c.fault && !previous.fault) notify('接口自检失败', '充电柜认不出插头。手机屏幕上亮着检修标志。')
     else if (c.blocked && !previous.blocked && !c.fault)
       notify('充电口受潮', '接口旁亮了水滴灯。有线充电已断开，门厅有晾手机的通风架。')
     else if (!c.blocked && previous.blocked && !c.fault) notify('水滴灯熄了', '充电口又能接线了。')
@@ -268,7 +267,7 @@
       [
         'vent',
         c.vent ? '关上通风口' : '打开通风口',
-        c.vent ? '挡风，车里也容易积潮。' : '一直开到手动关上，会散热。不能防止一氧化碳中毒。',
+        c.vent ? '把通风口的拨片合上。' : '常开至手动关闭。不能防止一氧化碳中毒。',
         5,
       ],
       [
@@ -282,7 +281,7 @@
       [
         'air',
         '把寝具搭到雨棚下',
-        '早八点到下午四点前能挂出去，晴天干得快。',
+        '雨棚晾绳 08:00–16:00 开放。',
         60,
         0,
         !hasBed(s) || c.bedding < 1 ? '没有要晾的寝具。' : !service.air ? '雨棚的晾绳已收起。' : '',
@@ -370,7 +369,7 @@
         buttons +
         (c.fault ? note('新湾数码 09:00–20:00 可检修。') : '')
       )
-    const { rh, dew } = readings(c)
+    const rh = humidity(c)
     const gear = Fabrics.gear(s)
     const parts = [
       gear.mesh && '隔潮网垫在下面',
@@ -380,25 +379,20 @@
     return (
       label('后视镜温湿表') +
       line('厢内空气', c.temp.toFixed(1) + '℃ · ' + Math.round(rh) + '%') +
-      line('露点 / 窗玻璃', dew.toFixed(1) + '℃ / ' + c.glass.toFixed(1) + '℃') +
-      note(
-        pane(c) +
-          '。' +
-          (c.glass < dew ? '玻璃比露点冷，水汽正往窗上凝。' : '') +
-          (s.door >= 4 ? '尾门锁舌松了，雨水能钻进来。' : '')
-      ) +
+      line('窗玻璃', pane(c)) +
+      (s.door >= 4 ? note('尾门锁舌松了。') : '') +
       line('内饰软包', dryName(c.trim)) +
       (hasBed(s) ? line(Fabrics.bed(s).name + (openBed(s) ? '' : ' · 收起'), dryName(c.bedding)) : '') +
       (Fabrics.coat(s).warmth ? line(Fabrics.coat(s).name, dryName(wet(s))) : '') +
       line('手机', socket(c)) +
       (parts.length ? note(parts.join('，') + '。') : '') +
       (!canCharge(s)
-        ? note(c.fault ? '接口自检没过。晾干后再自检，或去新湾数码检修。' : '接口有水，暂时不能插线。')
+        ? note(c.fault ? '接口自检没过。新湾数码检修柜台 09:00–20:00 开放。' : '接口有水，暂时不能插线。')
         : '') +
       label('收拾车厢') +
       buttons +
       (hasBed(s) && c.bedding >= 1
-        ? note('雨棚晾绳 08:00–16:00。烘被可去沿河老城 07:00–19:00 或东站广场 06:00–21:00，东站停水时歇业。')
+        ? note('雨棚晾绳 08:00–16:00。烘被柜台 · 沿河老城 07:00–19:00 或东站广场 06:00–21:00，东站停水时歇业。')
         : '')
     )
   }

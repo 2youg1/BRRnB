@@ -107,6 +107,6 @@ assert.deepEqual(W.project(W.restore(structuredClone(s)), 'info'), view)
 assert.equal(W.project({ ...s, p: { ...s.p, charge: 0 } }, 'info'), null)
 assert.match(
   Projection.view(s, 'info', { note: (x) => x, line: (a, b) => a + b, label: (x) => x }),
-  /假设现在睡八小时/
+  /按当前铺法试睡八小时/
 )
 console.log('Seven observations, cold archive, three body projections and two window projections passed.')

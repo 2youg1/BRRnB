@@ -2811,7 +2811,9 @@
           !!q.reason
         )
         const ready = q.action === 'collect'
-        const meta = [q.express ? '专送' : '普通', capacityLabel(q), q.heat].filter(Boolean).join(' · ')
+        const meta = [q.express ? '专送' : '普通', capacityLabel(q), q.kind === 'meal' ? '封签打包' : '']
+          .filter(Boolean)
+          .join(' · ')
         return (
           '<article class="al-order-card' +
           (ready ? ' al-pick-ready' : '') +
@@ -2865,12 +2867,7 @@
       .map((q) => {
         const id = typeof q.entry === 'string' ? q.entry : q.entry?.id
         const picture = id && id.startsWith('t') ? imageOf({ id }) : heatmark
-        const info = [
-          q.hot ? '余温约至 ' + orderTimes(s, q.hotUntil) : q.heat,
-          q.condition,
-          (q.qty > 1 ? '每份 ' : '') + weight(q),
-          '最迟 ' + orderTimes(s, q.expires),
-        ]
+        const info = [q.heat, q.condition, (q.qty > 1 ? '每份 ' : '') + weight(q), '下单 ' + orderTimes(s, q.at)]
           .filter(Boolean)
           .join(' · ')
         const v = q.reheat
@@ -2930,7 +2927,7 @@
         '</b><small>' +
         d.min +
         ' 分钟</small>' +
-        (d.heat ? '<small>' + d.heat + '</small>' : ''),
+        (d.kind === 'meal' ? '<small>' + (express ? '单独保温袋' : '拼单配送') + '</small>' : ''),
       'al-speed',
       'aria-pressed="' + (store.express === express) + '"'
     )
@@ -2944,7 +2941,7 @@
       ' · 取件 ' +
       q.handling +
       ' 分钟' +
-      (q.kind === 'meal' ? ' · 保温至 ' + orderTimes(store.s, q.hotUntil) : q.large ? ' · 大件送货' : '')
+      (q.kind === 'meal' ? ' · 送到取餐架' : q.large ? ' · 大件送货' : '')
     return (
       mode +
       '<small class="al-mass">' +
@@ -3247,9 +3244,9 @@
   function slot(store, it, i) {
     const { s, bag } = store
     const qty = bag ? it.qty : store.items[it.id] || 0
-    const expiry = bag && it.until
+    const expiry = bag && it.printed
     const fresh = expiry
-      ? '余 ' + hours(s, it.until)
+      ? '标期余 ' + hours(s, it.printed)
       : it.days
         ? '标 ' + it.days + ' 天'
         : Provisions.packed(s, it.id)
@@ -3275,7 +3272,7 @@
     const sticker =
       (status
         ? '<span class="al-sticker' +
-          ((expiry && it.until - s.t < W.D) || (!bag && it.stock < 3) ? ' al-urgent' : '') +
+          ((expiry && it.printed - s.t < W.D) || (!bag && it.stock < 3) ? ' al-urgent' : '') +
           '">' +
           status +
           '</span>'
@@ -3334,7 +3331,7 @@
       )
     const rank = (it) => (it.name.toLowerCase().includes(needle) ? 0 : 1)
     list.sort((a, b) => {
-      if (bag) return sort === 'qty' ? b.qty - a.qty : (a.until || Infinity) - (b.until || Infinity)
+      if (bag) return sort === 'qty' ? b.qty - a.qty : (a.printed || Infinity) - (b.printed || Infinity)
       const out = Number(!a.stock) - Number(!b.stock)
       return (
         out ||
@@ -3433,14 +3430,13 @@
       parts.push('第 ' + item.batch + ' 批' + (item.condition ? ' · ' + item.condition : ''))
       if (item.opened != null)
         parts.push(W.when(item.opened) + ' 开瓶' + (item.qty > 1 ? ' · 另有 ' + (item.qty - 1) + ' 瓶未开' : ''))
-      if (item.printed !== item.until) parts.push('原标至 ' + W.when(item.printed))
     }
     if (item.id === 'v03') parts.push('每次倒 500 mL，开瓶后单独计时')
     const added = Provisions.powderWater(item)
     if (added) parts.push('另兑水 ' + added + ' mL')
     else if (item.steep && !item.kitchen)
       parts.push('冲泡后留水约 ' + Kitchen.blend([item.id], 'tap').water + ' mL')
-    if (item.days && item.days <= 3) parts.push('短保品，暖处会缩短留用时间')
+    if (item.days && item.days <= 3) parts.push('短保品')
     return parts.length
       ? '<div class="al-keep">' + parts.map((t) => '<small>' + t + '</small>').join('') + '</div>'
       : ''
@@ -3448,8 +3444,8 @@
   function detail(store, item) {
     const { bag } = store
     const freshness =
-      bag && item.until
-        ? '最迟 ' + W.when(item.until)
+      bag && item.printed
+        ? '标至 ' + W.when(item.printed)
         : item.days
           ? '标期 ' + item.days + ' 天'
           : item.category === 'bedding'

@@ -393,7 +393,7 @@
   const is = (id) => typeof id === 'string' && /^m[01]\d$/.test(id)
   const index = (id) => Number(id.slice(1))
   const fixed = (v, low, high) => Math.min(high, Math.max(low, v))
-  const rng = (s, i, b) => W.seedAt(s.seed, 5726400 + 32 * i + b)
+  const rng = (s, i, b) => W.seedAt(s.seed, 5726400 + 32 * i + b, 'garage.listing')
   const model = (id) => catalogue[index(id)][1]
   const current = (s) => motor(s)?.current || ''
   const taken = (s, id) => !!motor(s)?.sold.includes(id)
@@ -850,9 +850,9 @@
     checked: '看过',
   }
   const hints = {
-    thin: '冬夜铁皮凉，留意门扣。',
-    long: '能多装，夜里也容易漏暖。',
-    insulated: '夹层留暖，净宽窄一些。',
+    thin: '薄壁货厢。门板内侧露着铆钉。',
+    long: '长轴高顶。左右各有一排绑带扣。',
+    insulated: '双层厢板。轮拱内侧包着一圈硬衬。',
   }
   const batch = (type = 'thin') =>
     ({
@@ -982,14 +982,11 @@
           odor: p.odor,
           cabin: { ...s.cabin, trim: p.trim, vent: false, water: 0 },
         }
-    const weather = { ...car, bed, curtain: s.curtain ? { ...s.curtain, hung: false } : undefined }
-    const night = W.sleepPlan(weather, 'park')
-    const heated = LocalHeat.patchIssue(s) ? null : W.sleepPlan(weather, 'heat')
     const meter = globalThis.Energy?.status?.(car)
-    return { ...room, meter, night, heated }
+    return { ...room, meter }
   }
-  const verdict = (p) => (p.peril ? '恐失温' : p.cold ? '可能冻醒' : '保温尚可')
-  const sign = (p) => (p.peril || p.cold ? 'mp-warn' : 'mp-ok')
+  const seam = (p) => (p.door >= 4 ? '门缝透光' : p.door >= 2 ? '关门要使劲' : '压条贴合')
+  const lining = (p) => (p.trim >= 70 ? '按下去渗水' : p.trim >= 28 ? '摸着发潮' : '摸着干爽')
   const ran = (v) => (Number.isFinite(v) ? Math.floor(v) + ' km' : '—')
   const yuan = (v) => (Number.isFinite(v) ? '¥' + Number(v).toFixed(2) : '—')
   const routeCost = (q) => (q.meter ? yuan(q.meter.kmCost) : '—')
@@ -1081,31 +1078,22 @@
   function winter(s, p, q) {
     const title =
       '<div class="mp-label"><b>' +
-      (show(p) ? '现在试躺' : '厢型资料') +
+      (show(p) ? '车厢实看' : '厢型资料') +
       '</b><small>' +
       W.zones[s.loc][0] +
       '　' +
       W.temperature(s) +
       '°C</small></div>'
-    const line = (name, r) =>
-      '<div class="mp-night"><span>' +
-      name +
-      '</span><strong class="' +
-      sign(r) +
-      '">' +
-      verdict(r) +
-      '</strong></div>'
+    const line = (name, value) =>
+      '<div class="mp-night"><span>' + name + '</span><strong>' + value + '</strong></div>'
     const shelf =
       '<div class="mp-quick">' +
       statusLine('跑货 · 收铺', q.driving + ' 笼') +
       statusLine('铺开后', q.bed === 'removed' ? '没铺盖' : q.parked + ' 笼') +
       statusLine('厢内 cm', q.length + '×' + q.width) +
       '</div>'
-    const thermal = show(p) ? line('收费泊位', q.night) + (q.heated ? line('入睡前预热', q.heated) : '') : ''
-    const sheet =
-      '<small>' +
-      (show(p) ? '按现有衣被，铺开试躺。窗帘收起，新车不带旧改件。' : '验车后按现有衣被试算保温。') +
-      '</small>'
+    const thermal = show(p) ? line('关上尾门', seam(p)) + line('压一压内衬', lining(p)) : ''
+    const sheet = '<small>' + (show(p) ? '按随车铺盖量取。改装件另计。' : '车门、内衬需到场查验。') + '</small>'
     return (
       '<div class="mp-thermal">' + title + shelf + '<p>' + hints[p.type] + '</p>' + thermal + sheet + '</div>'
     )
@@ -1190,10 +1178,9 @@
     const room =
       pair('收铺', (p, q) => q.driving + ' 笼') +
       pair('铺开', (p, q) => (q.bed === 'removed' ? '没铺盖' : q.parked + ' 笼')) +
-      pair('尾门', (p) => known(p, p.door >= 4 ? '漏风' : p.door >= 2 ? '磨损' : '稳')) +
+      pair('尾门', (p) => known(p, seam(p))) +
       pair('积味', (p) => known(p, p.odor ? '有' : '无')) +
-      pair('试躺', (p, q) => (q.night ? verdict(q.night) : '未验')) +
-      (!LocalHeat.patchIssue(s) ? pair('暖贴预热', (p, q) => (q.heated ? verdict(q.heated) : '未验')) : '')
+      pair('内衬', (p) => known(p, lining(p)))
     const deal =
       pair('信用', (p) => (owner(p) ? '—' : p.who.score)) +
       pair('车况', (p) => point(p, owner(p))) +
@@ -1215,7 +1202,7 @@
       metrics +
       label('现在 · ' + W.temperature(s) + '°C') +
       room +
-      note('按现有衣被铺开、窗帘收起、停收费泊位试算。新接的车不带旧改件。') +
+      note('铺开后按随车寝具量取。新接的车不带旧改件。') +
       label('交割后') +
       deal +
       note('首期含当期手续费，每多一期加收差额的 7%。点车图查验、看原票或签单。') +

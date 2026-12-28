@@ -159,8 +159,7 @@
 .kb-block .row .icon:last-child {
   color: var(--kb-sub);
 }
-.kb .kb-attend,
-.kb .kb-danger {
+.kb .kb-attend {
   --kb-ink: #ffe6c6;
   --kb-sub: #ffdfbd;
   --kb-border: #a46d56;
@@ -217,18 +216,6 @@
     0 1px #78979b,
     inset 0 2px #fff3;
   background: #98cbbb;
-}
-.kb-rest .kb-night .row.kb-danger {
-  background: #563735;
-}
-.kb-rest .kb-night .row.kb-danger:before {
-  background: #ff8d69;
-}
-.kb-rest .kb-night .row.kb-risk:before {
-  background: #efbd78;
-}
-.kb-night .kb-risk small {
-  color: #ffda9d;
 }
 .kb-rest .kb-bunks {
   --kb-base: #273d4e;

@@ -186,7 +186,7 @@
       const high = Math.max(h.body, h.fingers)
       if (high >= alert && !h.warned) {
         h.warned = true
-        api.note(s, '一处暖得太久', '隔着衣物也会累积热量。收起暖具，让皮肤缓一缓。')
+        api.note(s, '一处暖得太久', '隔着衣服，有一块皮肤也开始发烫了。')
       } else if (high < alert / 2) h.warned = false
       stage(s, h, t, end, api)
       if (end === a || end === b) {
@@ -194,7 +194,7 @@
         h.body = Math.min(injury, h.body)
         h.fingers = Math.min(injury, h.fingers)
         release(s, h, end)
-        api.note(s, '暖具已收起', wound(s, end).note + '低温烫伤有时会晚些显出来。可以到门诊检查。')
+        api.note(s, '暖具已收起', wound(s, end).note + '门诊可以检查伤处。')
       }
       t = end
     }
@@ -322,22 +322,32 @@
     const own = h.cell !== null
     const numbers = []
     const pct = Math.round((charge(h, s.t) / capacity) * 100)
+    const felt = curve(s, s.t)
     if (hasPatch)
       numbers.push(
-        (s.t < s.packUntil - patchLife + 20 * minute ? '暖贴升温 · ' : '暖贴 ') + W.clock(s.packUntil) + ' 用尽'
+        s.t < s.packUntil - patchLife + 20 * minute ? '暖贴正升温' : felt.patch > 0.7 ? '暖贴还热着' : '暖贴渐凉'
       )
     else if (s.heat) numbers.push('暖贴 ' + s.heat + ' 片')
-    if (h.bottle) numbers.push(bottle ? '水袋至 ' + W.clock(filledUntil(h)) : '空水袋')
-    if (own)
+    if (h.bottle)
       numbers.push(
-        (hand ? (h.mode === 1 ? '省电档' : '强档') + '至 ' + W.clock(cellEnd(h)) + ' · ' : '暖手宝 ') + pct + '%'
+        !bottle
+          ? '空水袋'
+          : s.t < h.filled + 8 * minute
+            ? '水袋外套渐暖'
+            : felt.bottle > 0.45
+              ? '水袋还热着'
+              : '水袋渐凉'
       )
+    if (own) {
+      const timer = h.cell >= palmLife * h.mode ? '定时 ' + W.clock(cellEnd(h)) : '低电量'
+      numbers.push((hand ? (h.mode === 1 ? '省电档' : '强档') + ' · ' + timer + ' · ' : '暖手宝 ') + pct + '%')
+    }
     if (h.liner && numbers.length) numbers.push('已加隔层')
     let notice = ''
-    if (sore) notice = sore.note + (sore.dressed ? '' : '低温烫伤可能比看上去更深。门诊能检查伤处。')
-    else if (load >= alert) notice = '同一处暖得有点久。拿开后还有余热，皮肤需要休息。'
-    else if (hasPatch && bottle) notice = '腰侧的暖意重叠，长时间接触可能烫伤。'
-    else if (hand && h.mode === 2) notice = '强档已开，到时自动停。连续使用仍会积热。'
+    if (sore) notice = sore.note + (sore.dressed ? '' : '担心是烫伤，可以去门诊检查。')
+    else if (load >= alert) notice = device ? '隔着衣物，皮肤也有些发烫。' : '拿开暖具，原来那一块皮肤还热着。'
+    else if (hasPatch && bottle) notice = '腰侧两处暖意叠在一起。护套上写着“当心低温烫伤”。'
+    else if (hand && h.mode === 2) notice = '强档的指示灯亮着。护套上写着“当心低温烫伤”。'
     if (sore && !sore.dressed)
       rows.push({
         go: 'nav:checkup',
@@ -370,7 +380,7 @@
             : s.flask.sips < 2
               ? '还缺一壶热水。'
               : s.t + 4 * minute - s.flask.filled >= 6 * H
-                ? '壶水到时已经凉了。'
+                ? '壶里只剩一点温乎气。'
                 : ''
           add('fill:flask', '用壶里的热水', '用去两杯，套好外袋。', 4, 0, issue || unable)
         }
@@ -487,7 +497,7 @@
       ? '带套热水袋可在便利店、超市买，柜台能装水。壶里要有两杯还热的清水。'
       : /暖手宝/.test(q)
         ? '暖手宝会定时关，强档费电。柜台和独立储能箱能补电，接口潮了得先等干。'
-        : '暖贴拆后慢慢热，约六小时用尽。多件一起用，暖意只增加一点，同一处却更容易积热。'
+        : '暖贴慢慢发热，包装标称约六小时。多件叠着用，同一处反而容易烫伤。'
     return label + '。' + detail + '睡前收起暖具，躺下只有一阵余温。'
   }
   globalThis.LocalHeat = Object.freeze({

@@ -44,6 +44,7 @@ const ui = {
   label: (t) => t,
   travel: (n) => 'travel:' + n,
 }
+const foreknowledge = /余 ?[0-9]+ 次|修补后最多回到|还够用两次|余次|损耗偏快/
 const privateBill = /平台扣|手续费|卖家实收|卖方实收|净收|10%|rs-receipt/
 const market = (s) => R.view(s, ui).split('data-rs-rack="4"')[0]
 const card = (s, id) =>
@@ -192,7 +193,24 @@ function trade() {
   assert.equal(W.restore(legacy).history.at(-1).text, '已验。买入价 ¥22。')
   assert.equal(I.qty(acquired, id), 1)
   assert.equal(R.assess(acquired, id).condition, offer(inspected, id).condition)
-  assert.ok(I.tip(acquired, I.item(id)).includes('余'))
+  const wear = I.tip(acquired, I.item(id))
+  assert.ok(wear && wear === R.tip(acquired, id))
+  assert.doesNotMatch(wear, /[0-9]|可修|不收修|加固件|常规货|批次偏软/)
+  assert.match(card(inspected, id), /实测.*(可修一次|修过了|不收修)/)
+  for (const v of [inspected, acquired]) {
+    assert.doesNotMatch(R.view(v, ui), foreknowledge)
+    assert.doesNotMatch(JSON.stringify(v.history), foreknowledge)
+  }
+  legacy.history.push({
+    at: legacy.t,
+    title: '验货条 · ' + q.name,
+    text: '实测 44。常规货 · 余 9 次 · 可修一次。',
+  })
+  legacy.history.push({ at: legacy.t, title: '快磨穿了', text: q.name + ' · 还够用两次。旧货摊可以修。' })
+  const oldLines = W.restore(legacy).history.slice(-2)
+  assert.doesNotMatch(JSON.stringify(oldLines), foreknowledge)
+  assert.match(oldLines[0].text, /实测 44。常规货 · 可修一次/)
+
   refused(acquired, 'resale', 'buy', q.key)
   refused(acquired, 'grocer', 'mart', { items: { d11: 1 } })
   const fixed = step(acquired, 'resale', 'repair', id)
@@ -228,6 +246,9 @@ function trade() {
   assert.match(card(checked, 'd14'), /锅底不平/)
   const blind = buy(promised, 'd14')
   assert.doesNotMatch(market(blind), privateBill)
+  assert.doesNotMatch(R.view(blind, ui), foreknowledge)
+  assert.doesNotMatch(R.tip(blind, 'd14'), /锅底不平|[0-9]|可修|不收修|批次偏软/)
+  assert.doesNotMatch(JSON.stringify(blind.history), foreknowledge)
   assert.doesNotMatch(JSON.stringify(blind.history), privateBill)
   assert.deepEqual(R.assess(blind, 'd14'), R.assess(buy(checked, 'd14'), 'd14'))
   assert.ok(blind.l.cash > buy(checked, 'd14').l.cash)
@@ -259,11 +280,18 @@ function use() {
   assert.ok(wind.p.charge > s.p.charge)
   assert.ok(R.assess(wind, 'd08').condition < R.assess(s, 'd08').condition)
   let charges = 1
+  const log = []
   while (I.has(wind, 'd08') && charges < 40) {
-    R.use(wind, 'd08', { note() {} })
+    R.use(wind, 'd08', {
+      note(_state, title, text) {
+        log.push(title + text)
+      },
+    })
     charges++
   }
   assert.ok(charges >= 4 && charges < 20)
+  assert.doesNotMatch(log.join(''), foreknowledge)
+  assert.match(log.join(''), /磨损明显.*报废/)
   assert.equal(I.has(wind, 'd08'), false)
   assert.ok(W.validSave(wind))
   refused(wind, 'ration', 'd08', 'wind')

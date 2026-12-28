@@ -173,7 +173,7 @@
     s.parking.zone === s.loc &&
     s.parking.lot === serial(s) &&
     Energy.relocation(s).blocked
-  const retrieval = (s) => '车留在保管点。补给后开走，或办本区日票。原地过夜另收保管费 ¥' + dayRate(s) + '。'
+  const retrieval = (s) => '车留在保管点，持本区日票可取车。原地过夜另收保管费 ¥' + dayRate(s) + '。'
   const discount = (s, area) => (area.until > s.t ? area.credit : 0)
   const cover = (area) => Math.max(area.grace, area.permit)
   function ensure(s) {
@@ -248,7 +248,13 @@
     !!((s.bench?.job && ['trade', 'academy', 'local'].includes(s.bench.job.kind)) || (s.job && s.loaded))
   function patrol(s, p, z, t) {
     const [, chance, lot] = sites[z]
-    const draw = W.seedAt(s.seed, 91900 + Math.floor(t / (3 * H)) * 13 + z + (z >= 12 ? 100000 : 0))
+    const draw = W.seedAt(
+      s.seed,
+      91900 + Math.floor(t / (3 * H)) * 13 + z + (z >= 12 ? 100000 : 0),
+      'parking.inspect',
+      Math.floor(t / (3 * H)),
+      z
+    )
     const pressure = Math.min(3, p.moves)
     if (field(s) && lot && t >= p.yardUntil && draw % 100 < 18)
       return {
@@ -257,7 +263,7 @@
         min: 8,
         chill: 0,
         span: 120,
-        text: '看见' + lot + '。无主空地，绕行 8 分钟，可停 2 小时。',
+        text: '绕到' + lot + '，在空地上停好车。',
       }
     const roll = (draw >>> 9) % 100
     if (roll >= Math.min(98, chance + pressure * 8))
@@ -267,7 +273,7 @@
         min: 5,
         chill: 0,
         span: 90,
-        text: '路上没见警车。偷停找位 5 分钟，90 分钟后再巡。',
+        text: '路上没见警车，找到了一个空位。',
       }
     if (roll < Math.floor(chance / 4) + pressure * 7)
       return {
@@ -276,7 +282,7 @@
         min: 45,
         chill: 14,
         span: 60,
-        text: '警车旁有移车板。偷停会被挪到区内保管点，取车 45 分钟，寒意 +14。',
+        text: '车被挪到了区内保管点。排队取车时冻得直打哆嗦。',
       }
     return {
       id: 'move',
@@ -284,8 +290,29 @@
       min: 20,
       chill: 8,
       span: 60,
-      text: '警车正巡街。偷停会被劝离，绕行 20 分钟，寒意 +8。',
+      text: '巡查员敲了两下车窗。绕过街口时，手指已经发凉了。',
     }
+  }
+  function movementIssue(s, trip) {
+    if (!trip.blocked) return ''
+    if (CabinAir.driveIssue(s)) return '头痛乏力，无法自行挪车。'
+    if (s.job?.route) return '运单已锁定行车用量，无法另行挪车。'
+    return '找位需留半公里挪车余量。' + (Energy.status(s).ev ? '可用电量不足。' : '余油不足。')
+  }
+  const present = (s, p, z, t) =>
+    s.mode === 'city' &&
+    !s.journey &&
+    !s.transit &&
+    s.loc === z &&
+    p.zone === z &&
+    p.at >= 0 &&
+    p.at <= s.t &&
+    t === s.t
+  function sighting(s, p, z) {
+    if (s.t % D < 6 * H || s.t % D >= 18 * H) return false
+    const slot = Math.floor(s.t / (30 * 60))
+    const signal = W.seedAt(s.seed, 305149 + slot * 31 + z, 'parking.sighting', slot, z)
+    return signal % 100 < Math.floor(sites[z][1] / 2) + 4 * p.moves
   }
   function scout(s, z, arrivalTime = s.t) {
     if (!vehicle(s) || !sites[z]) return { text: '', high: false }
@@ -295,33 +322,31 @@
     const room = booking(s, z)
     if (room && room.until > arrivalTime)
       return { text: '房费含停车至 ' + deadline(s, room.until) + '。', high: false }
-    if (z === s.loc && impounded(s)) return { text: retrieval(s), high: true, blocked: true }
     if (until > arrivalTime) return { text: '本区已登记至 ' + deadline(s, until) + '。', high: false }
-    const actual = p.zone === z && p.at >= 0 && s.loc === z && s.t === arrivalTime
-    if (actual && p.position && p.next > s.t) return { text: position(s, p), high: false }
-    const notice = loading(s, z, arrivalTime)
-    const spot = patrol(s, p, z, actual ? p.scan : arrivalTime)
-    const shift = spot.id === 'move' || spot.id === 'yard'
-    const info = shift ? Energy.relocation({ ...s, loc: z, t: arrivalTime }) : null
-    return {
-      text:
-        (info?.blocked ? info.text + retrieval(s) : spot.text + (info?.text || '')) +
-        (notice.tag && arrivalTime < notice.end ? ' ' + notice.tag + '，' + notice.text : ''),
-      high: spot.high || !!info?.blocked,
-      blocked: !!info?.blocked,
-    }
+    const notice = loading(s, z)
+    const board = notice.tag && arrivalTime < notice.end ? ' ' + notice.tag + '，' + notice.text : ''
+    if (!present(s, p, z, arrivalTime))
+      return { text: sites[z][0] + ' · 挂牌夜泊 ¥' + baseRate({ ...s, loc: z }) + '。' + board, high: false }
+    if (impounded(s)) return { text: retrieval(s), high: false, blocked: true }
+    if (p.position && p.next > s.t) return { text: position(s, p), high: false }
+    const high = sighting(s, p, z)
+    const scene = high
+      ? '入口停着一辆巡查车，示廓灯亮着。'
+      : s.t % D < 6 * H || s.t % D >= 18 * H
+        ? '背街的路灯忽明忽暗。'
+        : '路边没有划停车线。'
+    const issue = movementIssue(s, Energy.relocation(s))
+    return { text: scene + (issue || '找位须留半公里挪车余量。') + board, high, blocked: !!issue }
   }
   function position(s, p) {
-    const end = deadline(s, p.next)
-    if (p.position === 'yard') return '无主空地可停至 ' + end
+    if (p.position === 'yard') return '车停在无主空地'
     if (p.position === 'impound') return impounded(s) ? retrieval(s) : '已能开车离场'
     const where = { move: '已被劝离', tow: '车被挪到保管点', quiet: '暂未见警车' }
-    return where[p.position] + ' · 无登记偷停，' + end + ' 再巡'
+    return where[p.position] + ' · 未登记'
   }
   function consequence(s, p, api, manual) {
     const found = patrol(s, p, s.loc, p.scan)
     const movement = found.id === 'move' || found.id === 'yard' ? Energy.relocation(s) : null
-    if (manual && movement?.blocked) api.assert(false, '车辆开不动，先补给或登记日票。')
     const spot = movement?.blocked
       ? {
           id: s.job?.route ? 'tow' : 'impound',
@@ -364,35 +389,68 @@
       s.loaded ||
       s.bench ||
       s.shift ||
+      s.journey ||
+      s.transit ||
       booking(s) ||
       impounded(s) ||
       cover(areaOf(s)) > s.t
     )
       return false
     const p = read(s)
-    return (p.zone !== s.loc || !p.position || s.t >= p.next) && !scout(s, s.loc).blocked
+    return (p.zone !== s.loc || !p.position || s.t >= p.next) && !Energy.relocation(s).blocked
   }
   function act(s, cmd, api) {
     api.assert(
-      cmd === 'stealth' && vehicle(s) && s.mode === 'city' && !s.loaded && !s.bench && !s.shift,
+      cmd === 'stealth' &&
+        vehicle(s) &&
+        s.mode === 'city' &&
+        !s.loaded &&
+        !s.bench &&
+        !s.shift &&
+        !s.journey &&
+        !s.transit,
       '现在不能在街边找位。'
     )
     api.assert(!booking(s) && cover(areaOf(s)) <= s.t, '本区已有登记。')
     api.assert(!impounded(s), retrieval(s))
     const p = ensure(s)
     api.assert(!p.position || s.t >= p.next, '已经找过地方，等下一轮巡查。')
+    const issue = movementIssue(s, Energy.relocation(s))
+    api.assert(!issue, issue)
     consequence(s, p, api, true)
   }
   function night(s, scheduled) {
+    const movement = Energy.relocation(s)
+    const issue = impounded(s) ? retrieval(s) : movementIssue(s, movement)
+    if (issue)
+      return {
+        name: '无法挪车',
+        patrols: 0,
+        fee: 0,
+        late: 0,
+        broken: true,
+        loss: 0,
+        quality: 0.15,
+        movement,
+        text: issue,
+        issue,
+      }
     const n = shiftDay(s.t)
     const p = read(s)
     const recent = p.history.filter((x) => n - shiftDay(x.at) < 7)
     const local = recent.filter((x) => x.zone === s.loc)
     const rank = Math.min(5, recent.length + Math.min(2, local.length))
-    const draw = W.seedAt(s.seed, 81900 + 17 * n + s.loc + (s.loc >= 12 ? 100000 : 0))
+    const draw = W.seedAt(s.seed, 81900 + 17 * n + s.loc + (s.loc >= 12 ? 100000 : 0), 'parking.patrol', n, s.loc)
     const [, chance, lot] = site(s)
     const yard =
-      field(s) && lot && !scheduled && s.t >= p.yardUntil && !local.length && recent.length < 3 && draw % 100 < 29
+      present(s, p, s.loc, s.t) &&
+      field(s) &&
+      lot &&
+      !scheduled &&
+      s.t >= p.yardUntil &&
+      !local.length &&
+      recent.length < 3 &&
+      draw % 100 < 29
     const checks = Math.min(3, p.moves)
     const guarded =
       !yard && (scheduled || local.length > 0 || recent.length >= 2 || (draw >>> 9) % 100 < chance + 8 * checks)
@@ -401,35 +459,11 @@
       : guarded
         ? Math.min(4, 1 + Math.floor((rank + checks) / 2) + Number(!!scheduled))
         : 0
-    const loss = yard ? 1 : Math.min(4, 1 + Math.min(2, rank) + Number(patrols > 1))
-    const late = yard ? 15 : guarded ? 20 + 20 * patrols + 5 * checks : 10
-    const quality = yard
-      ? 0.88
-      : guarded
-        ? Math.max(0.15, 0.75 - 0.1 * rank - 0.06 * patrols - 0.03 * checks)
-        : 0.84
-    const name = yard ? lot : guarded ? '绕到背街挪车' : '趁无人时偷停'
-    const body = yard
-      ? '无主空地今晚能进。背风处已经停满，天亮前要收拾铺盖。'
-      : guarded
-        ? (scheduled ? '装卸通道要清场。' : '') + '巡查员可能敲窗劝离，得起来挪车。'
-        : '这会儿没人看守，睡时还得留意脚步声。'
-    const movement = Energy.relocation(s, Number(!!patrols || !!yard))
-    if (impounded(s) || movement?.blocked) {
-      const issue = impounded(s) ? retrieval(s) : '余量不够今晚挪车。先补给，或在本区办夜泊。'
-      return {
-        name: '无法挪车',
-        patrols,
-        fee: 0,
-        late,
-        broken: true,
-        loss,
-        quality: 0.15,
-        movement,
-        text: issue,
-        issue,
-      }
-    }
+    const loss = yard ? 1 : Math.min(4, 1 + Math.min(2, rank) + Number(!!scheduled || rank >= 2))
+    const late = yard ? 15 : Math.min(20, 10 + 5 * rank + 5 * checks + 10 * Number(!!scheduled))
+    const quality = yard ? 0.88 : Math.max(0.15, 0.84 - 0.14 * rank - 0.03 * checks - 0.12 * Number(!!scheduled))
+    const name = yard ? lot : '路边临停'
+    const body = yard ? '空地入口没上锁。' : scheduled ? '装卸通道贴了清场告示。' : '背街没有划停车线。'
     return {
       name,
       patrols,
@@ -440,7 +474,7 @@
       quality: Math.round(quality * 100) / 100,
       yard: !!yard,
       movement,
-      text: name + '。' + body + (yard ? movement?.text || '' : patrols ? '临时挪车需留够半公里的余量。' : ''),
+      text: name + '。' + body + (yard ? movement?.text || '' : ''),
     }
   }
   function plan(s, kind, minutes) {
@@ -660,32 +694,7 @@
   function board(s, ui) {
     const shift = loading(s)
     if (!shift.tag || s.t >= shift.end) return ''
-    const { label, note, row, fee } = ui
-    let text = label(shift.tag + ' · ' + (shift.active ? '正在装车' : '今晚排班')) + note(shift.text)
-    if (!shift.extra || s.loaded || s.shift || s.bench || s.journey) return text
-    const nearby = Shangnanze.network(W.zones, false)[s.loc]
-    const other = nearby
-      .map((r, z) => ({ z, r }))
-      .filter((v) => v.z !== s.loc)
-      .sort((a, b) => a.r.min - b.r.min)
-      .slice(0, 4)
-      .map(({ z }) => {
-        const road = W.road(s, s.loc, z)
-        const at = s.t + road.min * 60
-        const price = plan({ ...s, t: at, loc: z }, 'park').fee
-        const travel = road.energy?.total ?? road.fee
-        return { z, min: road.min, price, travel }
-      })
-      .filter((v) => v.price < nightRate(s) && s.t + v.min * 60 < W.end)
-      .sort((a, b) => a.price + a.travel - b.price - b.travel)[0]
-    if (other)
-      text += row(
-        'nav:area:' + other.z,
-        '另看' + sites[other.z][0],
-        W.zones[other.z][0] + ' · 单程 ' + other.min + ' 分钟 · 路耗约 ' + fee(other.travel),
-        '夜泊约 ' + fee(other.price)
-      )
-    return text
+    return ui.label(shift.tag + ' · ' + (shift.active ? '正在装车' : '今晚排班')) + ui.note(shift.text)
   }
   function view(s, ui) {
     if (!vehicle(s)) return ''
@@ -706,11 +715,10 @@
           fee(dayRate(s))
         )
     const hide = watch.blocked
-      ? row('nav:energy', '去补给站', watch.text)
+      ? note(watch.text)
       : canStealth(s)
         ? row('stealth', '试着在附近找位', watch.text, '¥0')
         : ''
-    const guarded = !!r.patrols || watch.high
     const state = marked ? '已登记' : impounded(s) ? '已代管' : vacant ? '无主空地' : '未登记'
     const night = plan(s, 'park').fee
     const receipt =
@@ -750,16 +758,8 @@
         ? line('已抵 · ' + deadline(s, area.until) + ' 前有效', '−' + fee(saved))
         : note('线下消费可临停。满 ¥' + threshold(s) + ' 起抵一次本区夜泊，取最高一张。')) +
       label('不登记留宿') +
-      note(
-        r.issue ||
-          (r.yard
-            ? '能绕去' + r.name + '，要开半公里。'
-            : r.patrols || watch.high
-              ? '入口有巡查车，睡着了也可能要挪车。'
-              : '有人沿着车位看车窗，钥匙得放在手边。')
-      ) +
-      '<div class="lb-values"><div><small>路侧</small><b>不计时</b></div><div><small>遮蔽</small><b>背街</b></div><div><small>巡查</small><b>' +
-      (guarded ? '频繁' : '不定时') +
+      note(r.issue || (r.yard ? '能绕去' + r.name + '，要开半公里。' : '路边没划停车线，挪车需留半公里余量。')) +
+      '<div class="lb-values"><div><small>路侧</small><b>不计时</b></div><div><small>遮蔽</small><b>背街</b></div><div><small>巡查</small><b>不定时' +
       '</b></div></div></div>'
     )
   }

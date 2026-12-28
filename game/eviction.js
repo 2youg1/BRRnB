@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   const ink = '#10182d',
     coal = '#17243b',
@@ -33,7 +34,8 @@
     str +
     '</text>'
   const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-  const mod = (i, n) => (Math.imul(1664525, i * 13 + 39) >>> 5) % n
+  const silhouette = WorldSeed.parse('北岸精工')
+  const mod = (i, n) => WorldSeed.at(silhouette, i, 'art.office') % n
   const duration = 4320
 
   function industry() {

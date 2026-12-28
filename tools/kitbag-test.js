@@ -15,7 +15,7 @@ function step(s, ...params) {
   return result.s
 }
 const act = (id, text, cls = '') => '<button data-go="' + id + '" class="' + cls + '">' + text + '</button>'
-const row = (id, text, detail = '', amount = '') => act(id, text + detail + amount)
+const row = (id, text, detail = '', amount = '', _icon = '', cls = '') => act(id, text + detail + amount, cls)
 const join = (...parts) => parts.join('')
 const ui = {
   row,
@@ -66,6 +66,12 @@ for (const h of [5, 6, 10, 18, 23])
       }
       if (key === 'rest') {
         assert.ok(body.includes('sleep:park'))
+        assert.ok(body.includes(Repose.here(s)))
+        assert.ok(body.includes(Repose.drive(s).feel))
+        assert.doesNotMatch(
+          body,
+          /可能冻醒|已接连受寒|可能醒不过来|有失温危险|kb-danger|kb-risk|估时含入睡|提前醒|容易失眠|绕到背街挪车|趁无人时偷停/
+        )
         const rough = W.sleepPlan(s, 'rough')
         if (rough.parking.patrols && !rough.issue && !rough.parkingIssue) {
           moves++
@@ -78,6 +84,46 @@ for (const h of [5, 6, 10, 18, 23])
     }
   }
 assert.ok(moves > 0)
+const fog = fixture(3, 10, 0)
+fog.cabin = Moisture.initial({ ...W.weather(fog), temp: 4, rh: 99 })
+fog.cabin.glass = -5
+assert.ok(Moisture.meter(fog).glass < Moisture.meter(fog).dew)
+assert.doesNotMatch(view(fog, 'rest'), /kb-glass-wet/)
+fog.cabin.water = 50
+fog.cabin.glass = 12
+assert.ok(Moisture.meter(fog).glass > Moisture.meter(fog).dew)
+assert.match(view(fog, 'rest'), /kb-glass-wet/)
+assert.match(view(fog, 'rest'), /窗上挂着水珠/)
+for (const day of [2, 65]) {
+  const s = fixture(day, 22, 2)
+  s.lastRest -= 14 * W.H
+  s.heat = 2
+  const observed = view(s, 'rest')
+  assert.ok(observed.includes(W.sleepPlan(s, 'heat').heatNote))
+  assert.ok(observed.indexOf('sleep:park') < observed.indexOf('sleep:heat'))
+  try {
+    globalThis.W = {
+      ...W,
+      sleepPlan(...args) {
+        const p = W.sleepPlan(...args)
+        return {
+          ...p,
+          cold: !p.cold,
+          peril: !p.peril,
+          noise: '未出现的异响',
+          feel: '隐含睡意',
+          estimate: 997,
+          airRisk: !p.airRisk,
+          interruption: '未来警报',
+          parking: { ...p.parking, patrols: p.parking.patrols ? 0 : 3 },
+        }
+      },
+    }
+    assert.ok(view(s, 'rest') === observed, '切换后台预演不应改变界面')
+  } finally {
+    globalThis.W = W
+  }
+}
 for (const hours of [8, 13, 21])
   for (const n of [90, 180, 360, 480, 540]) {
     const base = fixture(3, hours, 2)

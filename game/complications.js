@@ -59,17 +59,16 @@
       return why + (level(s) >= 3 ? '连走到门口都难。该去门诊看看了。' : '')
     }
     const needs = [
-      r.thirsty && '口渴',
-      r.hungry && '缺餐',
-      r.cold && '受寒',
-      r.skin && (r.burn ? '烫伤未处理' : '手上带伤'),
-      r.ill && '正不舒服',
-      r.sore && '腰手吃力',
-      r.tired && '缺觉',
+      r.thirsty && ((s.thirst || 0) >= 65 ? '嘴里发干' : '喝了水还是发乏'),
+      r.hungry && (age(s, s.lastMeal) >= 15 ? '肚子空落落的' : '走路没劲'),
+      r.cold && '身上发冷',
+      r.skin && (r.burn ? '水疱蹭着疼' : '手上带伤'),
+      r.ill && (sick(s) ? '嗓子发紧' : '肚子不舒服'),
+      r.sore && '干活时腰手发酸',
+      r.tired && '没睡够',
     ].filter(Boolean)
     const today = needs.length ? needs.join('、') + '。' : '这阵子总算松动了一点。'
-    const rest = level(s) >= 3 ? '再撑可能倒下。' : ''
-    return today + rest + '进屋吃喝，留时间睡觉。'
+    return today + (level(s) >= 3 ? '站着也得找地方扶一把。' : '')
   }
   function tick(s, api = {}) {
     if (s.mode !== 'city' || s.failure || s.t % H || s.complications?.at >= s.t) return
@@ -166,7 +165,7 @@
     const rank = level(s)
     if (!rank) return ''
     if (Conditioning.deterioration(s) > 0) return names[rank] + (rank >= 3 ? '，门诊的地址记在哪儿来着？' : '。')
-    return names[rank] + (rank >= 3 ? '，再硬撑可能倒下。去补给与休息。' : '。先缓一缓，补上饭和觉。')
+    return names[rank] + (rank >= 3 ? '，得找人帮忙了。' : '。')
   }
   function observe(s) {
     const rank = level(s)

@@ -112,7 +112,7 @@
     const rows = catalog.filter(
       (x) => x.tags.some((t) => tags.includes(t)) && (!body || !x.ids[0].startsWith('e'))
     )
-    const index = W.seedAt(s.seed, W.day(s) * 100 + s.loc * 2 + Number(body))
+    const index = W.seedAt(s.seed, W.day(s) * 100 + s.loc * 2 + Number(body), 'library.counter')
     return rows[index % rows.length] || catalog[index % catalog.length]
   }
   globalThis.Sources = { catalog, related, row, notes, choose }

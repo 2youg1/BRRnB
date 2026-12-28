@@ -177,7 +177,11 @@
     const mark = Pantry.condition(lot)
     const opened = lot?.left ? '开瓶后还剩 ' + lot.left + ' mL。' : ''
     const ttl = lot
-      ? opened + '手上这批最迟留到 ' + W.when(lot.until) + '。' + (mark ? mark + '，口感可能有变化。' : '')
+      ? opened +
+        '按存放情况估计，这批可能留到 ' +
+        W.when(lot.until) +
+        '。' +
+        (mark ? mark + '，口感可能有变化。' : '')
       : '食袋里没有这一款。'
     const aid =
       x.id === 'v03'
@@ -455,7 +459,7 @@
     d20: '放在行李里减缓干货损耗。做干粮、加调味料时会磨损。',
     d31: '借灶没自带筷勺时会拆一包，省一元租餐具的钱。',
     d32: '开伙时能盛饭，没饭盒也不用再付配盒费。',
-    d33: '借灶时可以省下餐具租费。使用后记得查剩余次数。',
+    d33: '借灶时可以省下餐具租费。用过可以翻面看看磨损。',
     d34: '洗锅时一起用，省六分钟。',
     d35: '洗锅时用掉一瓶，省下三元清洁剂钱。',
     d36: '洗锅能省三分钟，也可以拿去擦窗槽。一张只能用一次。',
@@ -895,26 +899,71 @@
           q
         )
       ) && !/陪我|闲聊|讲个故事|讲个笑话/.test(q)
+    const urgentCold = /失温|低体温|说话含糊|不停发抖/.test(q)
+    const frozen = /冻伤|手指发白|指尖发白|指尖麻木|手指发木|手指僵硬|冻出水疱/.test(q)
+    if (urgentCold || frozen || /冻疮|手脚红痒|手背发痒/.test(q)) {
+      const severe = urgentCold || Frost.impaired(s)
+      const advice = severe
+        ? (frozen ? '冻伤发生在局部，失温会影响全身。' : '') +
+          '受冷后发抖、动作笨拙、说话含糊或意识模糊都要警惕。疑似失温要立即寻求急救，别独自睡过去。'
+        : frozen
+          ? '受冻后皮肤发白、发硬或失去知觉，可能是冻伤。尽快到温暖处寻求医疗帮助，别揉搓，也别拿暖贴直接烤。'
+          : '冻疮可能在离开湿冷环境数小时后才开始痒、肿或发烫。单凭感觉不能确诊，持续不退或起疱请及时就医。'
+      const observation = Frost.canShelter(s) ? Frost.summary(s) : ''
+      return reply([
+        observation + advice,
+        ['最近的门诊在哪？', '暖贴能撑过夜吗？'],
+        [self, clinic, link('西山图书馆', 'hub:8:4')],
+      ])
+    }
     if (
-      /暖手宝|热水袋|暖水袋|低温烫伤|暖具/.test(q) ||
+      /暖手宝|热水袋|暖水袋|烫伤|烫红|暖具|(?:手|皮肤|脚|腿|身上|背上|胳膊).*起(?:了)?(?:泡|水疱|水泡)|^水疱/.test(
+        q
+      ) ||
       ((choice === 'd06' || /暖贴|暖包/.test(q)) &&
         /怎么用|如何用|使用|过夜|睡|叠|烫|保暖|能用多久|贴多久|发热/.test(q))
     ) {
       return reply(
         [
-          LocalHeat.guidance(s, q.replace('暖水袋', '热水袋')),
+          LocalHeat.guidance(s, q.replace('暖水袋', '热水袋').replace(/水泡|起了泡/, '水疱')),
           ['暖手宝怎么充电？', '低温烫伤怎么办？'],
           [link('随身暖具', 'care'), clinic],
         ],
         choice === 'd06' ? 'd06' : ''
       )
     }
-    if (/一氧化碳|二氧化碳|车内通风|排风扇|车厢通风|尾气|装卸棚|探头/.test(q)) {
+    if (!direct && /晾被|晾晒|烘被|晾.*寝具|被子怎么干/.test(q)) {
+      const air = Moisture.meter(s).actions.find((a) => a.id === 'air')
+      const now = air ? '此刻可以借雨棚晾绳。' : '雨棚的晾绳每天八点到下午四点开放。'
+      return reply([
+        now + '沿河洗护和东站有烘被机，去之前先看看停水公告。被角里头比外面干得慢。',
+        ['车窗为什么会起雾？'],
+        [link('车窗与寝具', 'cabin'), link('沿河老城', 'area:2')],
+      ])
+    }
+    if (!direct && /结露|冷凝水|露点|玻璃.*(?:湿|雾|水)|窗.*(?:起雾|结水)|被子.*(?:湿|潮)/.test(q)) {
+      const wet = !!(s.cabin?.water >= 1)
+      const summary = wet ? '窗槽里的水得先擦掉。' : '车玻璃会比车里的空气更凉。'
+      return reply([
+        summary +
+          '呼出的水汽碰到足够冷的玻璃会凝成水，顺着窗框流进被角。排风也会带走热量。西山馆有篇《玻璃上的鱼》。',
+        ['车内通风怎么做？', '怎么晾被子？'],
+        [link('看窗边', 'cabin'), link('西山图书馆', 'hub:8:4')],
+      ])
+    }
+    if (
+      !direct &&
+      /一氧化碳|二氧化碳|车内通风|排风扇|车厢通风|尾气|装卸棚|货棚排烟|探头|(^|[^a-z])co[₂2]?([^a-z]|$)/.test(q)
+    ) {
       const warning = CabinAir.warning(s, 480)
-      const help = /一氧化碳|尾气|装卸棚/.test(q)
+      const help = /一氧化碳|尾气|装卸棚|货棚排烟|(^|[^a-z])co([^a-z2₂]|$)/.test(q)
         ? '电暖器和呼吸不会产生一氧化碳。遇到装卸棚排烟，先离车求助。开窗和排风都不能保证安全。'
         : '人呼出的水汽和二氧化碳会积在车厢里。排风能带走湿气，也会散热。探头过冷、结露或停电时，读数靠不住。'
-      return reply([warning || help, ['暖贴能撑过夜吗？', '车里怎么保暖？'], [link('车窗与寝具', 'cabin'), rest]])
+      return reply([
+        [warning, help].filter(Boolean).join(' '),
+        ['暖贴能撑过夜吗？', '车里怎么保暖？'],
+        [link('车窗与寝具', 'cabin'), rest],
+      ])
     }
     if (askHealth) {
       const prior =
@@ -1056,7 +1105,7 @@
             : pending
               ? '外卖还没签收。'
               : ''
-      const stamp = row ? row.name + '最迟留到 ' + W.when(row.expires) + '。' : ''
+      const stamp = row ? row.name + '估计可留到 ' + W.when(row.expires) + '。' : ''
       return reply([
         stamp + where + '共享灶开放时，凉下来的饭盒或外卖主食能回热一次，每份 ¥2。同批一起热，原期限不延长。',
         ['食袋里还剩什么？'],
@@ -1154,7 +1203,7 @@
                 (v.offer &&
                   '挂牌 ¥' + v.offer + '，扣一成手续费后净收 ¥' + (v.settlement.net / 100).toFixed(2) + '。') ||
                 '这件已没人收。'),
-            ['还能用几次？', '新品多少钱？'],
+            ['磨损怎么样？', '新品多少钱？'],
             [old, food],
           ],
           x.id
@@ -1248,11 +1297,14 @@
         ['车上做饭要哪些工具？'],
         [link('选借灶', 'kitchen:bench')],
       ])
-    if (x && (direct || describe || !q || q === x.id || /几份|还剩|还有几|有多少|多少片/.test(q))) {
+    if (
+      x &&
+      (direct || describe || !q || q === x.id || /几份|还剩|还有几|有多少|多少片|磨损|成色|能用几次/.test(q))
+    ) {
       if (price.test(q) && !making.test(q)) return reply(budget(s, q, lines), x.id)
       if (shelf.test(q)) return reply(storage(s, x), x.id)
       if (nutritionQ.test(q)) return reply(nutrition(s, lines, q), x.id)
-      if (/还剩|还有几|有多少|几份|多少片|能用几次|余次/.test(q))
+      if (/还剩|还有几|有多少|几份|多少片|能用几次|余次|磨损|成色/.test(q))
         return reply(
           [
             x.name + '，手上 ' + Provisions.qty(s, x.id) + ' 件。' + Resale.tip(s, x.id),
@@ -1282,7 +1334,7 @@
       ])
     if (/旧货|卖东西|二手|验货/.test(q))
       return reply([
-        '06–22 时联系卖家，再按约到场。信用低的卖家更可能高报成色，验货后能看余次和能否修补。东站和红砖里 08–18 时收货。',
+        '06–22 时联系卖家，再按约到场。信用低的卖家更可能高报成色，见面时看看瑕疵，问清能否修补。东站和红砖里 08–18 时收货。',
         ['怎么买车？'],
         [old],
       ])

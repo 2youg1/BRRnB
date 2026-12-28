@@ -62,7 +62,7 @@ function compact(q) {
 function study(seeds = [2030], modes = policies, options = {}) {
   const rows = []
   for (const seed of seeds) {
-    assert.ok(Number.isSafeInteger(seed))
+    assert.ok(WorldSeed.valid(seed))
     for (const policy of modes) {
       const result = simulate(seed, policy, options)
       delete result.s
@@ -86,7 +86,7 @@ if (require.main === module) {
   const args = process.argv.slice(2)
   const get = (key) => args.find((a) => a.startsWith('--' + key + '='))?.split('=')[1]
   const list = get('policies')?.split(',') ?? policies
-  const seeds = (get('seeds') || '2030').split(',').map(Number)
+  const seeds = (get('seeds') || 'BRR-0-2030').split(',').map((v) => WorldSeed.parse(v))
   const json = args.includes('--json')
   const params = {
     days: args.includes('--days'),

@@ -147,7 +147,7 @@
     )
   }
   function skyline(s, y, night) {
-    const seed = (i) => W.seedAt(s.seed, s.loc * 1739 + i + 113000)
+    const seed = (i) => W.seedAt(s.seed, s.loc * 1739 + i + 113000, 'view.window', s.loc, i)
     const lamp = night ? 'e3ac69' : 'd3e2df'
     const shapes = repeat(17, (i) => {
       const x = i * 12 - 2,
@@ -279,7 +279,6 @@
       const v = c.actions.find((a) => a.id === id)
       return v ? row('cabin:' + id, v.title, v.detail, (v.fee ? '¥' + v.fee + ' · ' : '') + v.min + ' 分') : ''
     }
-    const condense = c.glass < c.dew
     const cloth =
       garment(s, '内饰软包', c.soft, c.trim) +
       (s.bed !== 'removed' ? garment(s, cover.name + (W.spread(s.bed) ? '' : ' · 收起'), c.bed, c.bedding) : '') +
@@ -294,15 +293,10 @@
       stats([
         metric('厢内', c.temp.toFixed(1) + '℃'),
         metric('湿度', Math.round(c.rh) + '%'),
-        metric('露点', c.dew.toFixed(1) + '℃'),
-        metric('窗玻璃', c.glass.toFixed(1) + '℃', condense),
+        metric('窗面', c.window),
+        metric('门锁', s.door >= 4 ? '压不紧' : s.door >= 2 ? '卡涩' : '合拢'),
       ]) +
-      '<p class="lb-alert">' +
-      c.window +
-      '。' +
-      (condense ? '玻璃比露点冷，水汽正往上凝。' : '') +
-      (s.door >= 4 ? '尾门锁舌松了，雨水能钻进来。' : '') +
-      '</p></div>' +
+      '</div>' +
       control('wipe') +
       label('潮气') +
       '<div class="lb-rack">' +

@@ -56,7 +56,7 @@
     )
   function street(s, w, h) {
     const early = W.daylight(s),
-      sky = W.forecast(s).sky,
+      sky = W.weather(s).sky,
       wet = sky.includes('雨'),
       snow = sky.includes('雪')
     const air = early ? '#86b2cc' : '#1e3459'
@@ -127,7 +127,7 @@
       )
     const meter = Moisture.meter(s)
     const condensation =
-      meter.glass < meter.dew
+      meter.water >= 1
         ? repeat(2, (j) =>
             group(
               16 + j * 92,
@@ -136,8 +136,11 @@
                 repeat(31, (i) => {
                   const y = 14 + ((i * 7 + j) % 19)
                   const x = 2 + ((i * 23 + j * 15) % 85)
-                  return block(x, y, 1, 2, '#defdf9a8') + block(x, y + 2, 1, 1, '#49778788')
-                })
+                  return meter.glass < 0
+                    ? block(x, y + 1, 3, 1, '#defdf9a8') + block(x + 1, y, 1, 3, '#defdf9a8')
+                    : block(x, y, 1, 2, '#defdf9a8') + block(x, y + 2, 1, 1, '#49778788')
+                }),
+              'kb-glass-wet'
             )
           )
         : ''
@@ -170,7 +173,7 @@
           block(0, 35, shade, 1, '#dec397')
       )
     const berth = W.spread(s.bed)
-      ? bed(65, 40, 106, s.heat ? '#a35040' : '#486384')
+      ? bed(65, 40, 106, '#486384')
       : block(132, 33, 32, 18, ink) +
         block(135, 35, 26, 17, '#5b7281') +
         block(122, 48, 47, 9, slate) +
@@ -536,8 +539,8 @@
     )
   }
   function moveHint(s, p) {
-    if (p.kind !== 'rough' || !p.parking?.movement || p.parkingIssue) return ''
-    if (!p.parking.patrols) return p.parking.movement.text
+    if (p.kind !== 'rough' || p.parkingIssue) return ''
+    if (p.parking?.yard) return p.parking.movement.text
     return '若被劝离，另花 ' + Repose.moveMinutes + ' 分钟。' + Energy.relocation(s).text
   }
   function rest(s, ui, a) {
@@ -583,8 +586,7 @@
         )
       : ''
     const shelter = Winter.emergency(s)
-    const sample = read(here?.kind || (car(s) ? 'park' : 'hotel'))
-    const climate = '室外 ' + W.temperature(s) + '°C'
+    const climate = W.weather(s).sky
     const header = '<div class="kb-window">' + cabin(s) + bar(name(s.loc), climate) + '</div>'
     const keys = presets
       .map((n) => {
@@ -607,10 +609,11 @@
       '</span><strong>' +
       setting +
       '</strong></div><b>' +
-      (sample.feel || '') +
+      Repose.drive(s).feel +
       '</b></div>'
-    const guidance =
-      sample.feel === '毫无睡意' ? '现在硬躺，容易失眠，还会心烦。' : '估时含入睡。嘈杂地段可能提前醒。'
+    const guidance = [Repose.here(s, here?.kind), car(s) && !here && Moisture.meter(s).window]
+      .filter(Boolean)
+      .join(' · ')
     const alarm =
       '<section class="kb-alarm">' +
       reading +
@@ -624,17 +627,13 @@
       const p = read(kind)
       const reason = p.issue || p.parkingIssue || (p.stay && !p.stay.open ? p.stay.reason : '')
       if (reason) return note(what + ' · ' + reason) + (p.parkingIssue ? Energy.link(s, ui) : '')
-      const risk = p.peril ? (s.cold >= 4 ? '已接连受寒，可能醒不过来' : '有失温危险') : p.cold ? '可能冻醒' : ''
-      const detail = [p.estimate ? '约 ' + timeLeft(p.estimate) : '', p.noise, risk, p.notice, moveHint(s, p)]
-        .filter(Boolean)
-        .join(' · ')
+      const detail = [p.notice, moveHint(s, p)].filter(Boolean).join(' · ')
       return row(
         'sleep:' + kind + suffix,
         what,
         detail,
         p.stay?.covered ? '已付' : fee(p.fee),
-        kind === 'heat' ? 'jacket' : 'night',
-        p.peril ? 'kb-danger' : p.cold ? 'kb-risk' : ''
+        kind === 'heat' ? 'jacket' : 'night'
       )
     }
     const roomChoice = (kind, offer) => {
@@ -707,18 +706,14 @@
         ui.dealer()
       )
     }
-    const hot = s.heat && read('heat').heat ? read('heat') : null
     const normal = option('park', read('park').fee ? '车内 · 收费泊位' : '车内 · 已有泊位')
-    const warm = hot ? option('heat', '泊位 · 自备暖贴') : ''
-    const night =
-      (hot && read('park').cold ? warm + normal : normal + warm) + option('rough', read('rough').parking.name)
+    const warm = s.heat && !(s.packUntil > s.t) ? option('heat', '泊位 · 自备暖贴') : ''
+    const rough = read('rough').parking
+    const night = normal + warm + option('rough', rough.yard ? rough.name : '路边 · 不办夜泊')
     const prices = dept(bar(W.bedName(s), '暖贴 × ' + s.heat), night, 'kb-night')
     const front = dept(bar('车内避寒', '保持清醒'), ui.shelterRows(), 'kb-knobs')
     const indoors = here?.kind === 'hotel' ? rooms + agency : agency + rooms
-    const choices =
-      here || (read('park').peril && (active || refuge || local.open))
-        ? indoors + prices
-        : prices + rooms + agency
+    const choices = here ? indoors + prices : prices + rooms + agency
     const equipment =
       row('nav:parking', '停车', Parking.summary(s), '', 'truck') +
       row('nav:cargo', '整理货厢', ui.odorText(), '', 'truck') +

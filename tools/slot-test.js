@@ -83,6 +83,186 @@ memory.set(key, '{}')
 assert.ok(!open().value)
 memory.set('shangnanze.2030.pref.1', '{"big":true,"sound":null,"extra":7,"neutral":false}')
 assert.deepEqual(open().preferences(), { big: true, neutral: false })
+function parser() {
+  assert.equal(Slot.limit, 3000000)
+  const text = Slot.exportText(start)
+  assert.equal(text, JSON.stringify(start))
+  same(Slot.read('\ufeff' + text).state, start)
+  assert.equal(Slot.read(text).reason, '')
+  for (const [raw, pattern] of [
+    ['', /空/],
+    ['{"x":', /JSON/],
+    ['{}', /版本/],
+    [JSON.stringify({ ...start, schema_version: 2 }), /更新/],
+    [JSON.stringify({ ...start, schema_version: 0 }), /版本/],
+    [JSON.stringify({ ...start, mode: '内部标记甲乙丙' }), /记录/],
+  ]) {
+    const r = Slot.read(raw)
+    assert.equal(r.state, null)
+    assert.match(r.reason, pattern)
+    assert.doesNotMatch(r.reason, /内部标记甲乙丙/)
+    assert.equal(Slot.decode(raw), null)
+  }
+  const exact = text.padEnd(text.length + Slot.limit - Buffer.byteLength(text), ' ')
+  assert.equal(Buffer.byteLength(exact), Slot.limit)
+  assert.ok(exact.length < Slot.limit)
+  same(Slot.read(exact).state, start)
+  assert.match(Slot.read(exact + ' ').reason, /3 MB/)
+  assert.equal(Slot.decode(exact + ' '), null)
+  memory.clear()
+  memory.set(key, exact + ' ')
+  same(open().value, start)
+  const legacy = { ...start, t: start.t + 240, items: { ...start.items, photo: true }, photos: true }
+  const migrated = Slot.read(JSON.stringify(legacy))
+  assert.equal(migrated.reason, '')
+  assert.equal(migrated.state.items.photo, undefined)
+  assert.equal(migrated.state.photos, undefined)
+}
+function sharing() {
+  const left = W.step(W.create(2030), 'leave').s
+  const paid = W.step(left, 'aiPlan', 'c').s
+  const marker = '临时聊天原句青铜鞋带'
+  const asked = W.step(paid, 'ask', 'c', { id: '', text: marker })
+  assert.equal(asked.error, undefined)
+  const before = structuredClone(asked.s)
+  const full = Slot.exportText(asked.s)
+  const reduced = Slot.exportText(asked.s, true)
+  assert.ok(full.includes(marker) && !reduced.includes(marker))
+  assert.deepEqual(asked.s, before)
+  const original = Slot.decode(full),
+    shared = Slot.decode(reduced)
+  assert.ok(original.chats.c.length)
+  assert.equal(shared.chats, undefined)
+  assert.deepEqual(shared.aiAccount, original.aiAccount)
+  assert.deepEqual(shared.l, original.l)
+  const fullNext = W.step(original, 'wait', 30)
+  const shareNext = W.step(shared, 'wait', 30)
+  assert.equal(fullNext.error, undefined)
+  assert.equal(shareNext.error, undefined)
+  assert.equal(Slot.exportText(fullNext.s, true), Slot.exportText(shareNext.s))
+}
+function refused(slot, state, why) {
+  const diskBefore = new Map(memory)
+  const old = slot.value
+  const result = slot.replaceImport(state)
+  assert.equal(result.ok, false)
+  assert.match(result.reason, why)
+  assert.equal(slot.value, old)
+  assert.deepEqual(memory, diskBefore)
+}
+function imports() {
+  memory.clear()
+  const local = open()
+  assert.deepEqual(local.replaceImport(start), { ok: true, reason: '' })
+  assert.equal(memory.size, 1)
+  assert.ok(local.write(packed))
+  const stale = open()
+  const fresh = structuredClone(other)
+  assert.deepEqual(local.replaceImport(fresh), { ok: true, reason: '' })
+  fresh.t++
+  same(local.value, other)
+  same(open().value, other)
+  assert.equal(memory.get(backup), JSON.stringify(packed))
+  assert.equal(memory.size, 2)
+  refused(stale, start, /窗口/)
+  refused(local, { ...start, mode: 'wrong' }, /记录/)
+  refused(local, { ...start, schema_version: 9 }, /更新/)
+  assert.ok(local.replaceImport(other).ok)
+  assert.equal(memory.get(backup), JSON.stringify(packed))
+  assert.ok(local.write(begin))
+  assert.equal(memory.get(backup), JSON.stringify(other))
+  spare = true
+  refused(local, start, /备份/)
+  spare = false
+  full = true
+  refused(local, start, /备份/)
+  full = false
+  const rejectMain = Slot.open(() => ({
+    ...disk,
+    setItem(k, v) {
+      if (k === key) throw quota()
+      disk.setItem(k, v)
+    },
+  }))
+  refused(rejectMain, start, /备份/)
+  memory.delete(backup)
+  refused(rejectMain, start, /备份/)
+  assert.ok(local.write(start))
+  const draft = Slot.open(() => ({
+    ...disk,
+    setItem(k, v) {
+      if (k === key) throw Error('storage locked')
+      disk.setItem(k, v)
+    },
+  }))
+  assert.equal(draft.write(packed), false)
+  refused(draft, other, /还没有保存/)
+  assert.equal(Slot.exportText(draft.value), JSON.stringify(packed))
+  blocked = true
+  refused(local, other, /本机无法保存/)
+  const closed = open()
+  assert.equal(closed.write(start), false)
+  refused(closed, other, /本机无法保存/)
+  assert.equal(Slot.exportText(closed.value), JSON.stringify(start))
+  blocked = false
+  memory.clear()
+  memory.set(key, '{')
+  const damaged = open()
+  assert.equal(damaged.value, null)
+  assert.ok(damaged.replaceImport(start).ok)
+  assert.equal(damaged.notice, '')
+  same(open().value, start)
+}
+function interrupted() {
+  memory.clear()
+  memory.set(key, JSON.stringify(start))
+  memory.set(backup, JSON.stringify(begin))
+  let locked = false
+  const local = Slot.open(() => ({
+    ...disk,
+    setItem(k, v) {
+      if (k === key) locked = true
+      if (locked) throw quota()
+      disk.setItem(k, v)
+    },
+  }))
+  assert.equal(local.replaceImport(other).ok, false)
+  assert.equal(memory.get(key), JSON.stringify(start))
+  same(local.value, start)
+  same(open().value, start)
+  assert.equal(memory.get(backup), JSON.stringify(begin))
+  assert.equal(memory.size, 2)
+}
+function competing() {
+  memory.clear()
+  memory.set(key, JSON.stringify(start))
+  memory.set(backup, JSON.stringify(begin))
+  const original = open()
+  let moved = false
+  const here = Slot.open(() => ({
+    ...disk,
+    setItem(k, v) {
+      disk.setItem(k, v)
+      if (k === backup && !moved) {
+        moved = true
+        assert.ok(original.write(packed))
+      }
+    },
+  }))
+  const result = here.replaceImport(other)
+  assert.equal(result.ok, false)
+  assert.ok(moved)
+  assert.match(result.reason, /窗口/)
+  same(here.value, start)
+  same(open().value, packed)
+  assert.equal(memory.get(backup), JSON.stringify(start))
+  assert.equal(memory.size, 2)
+}
+parser()
+competing()
+sharing()
+imports()
+interrupted()
 console.log(
-  'One local slot: ordered writes, denial, quota, recovery, new season, duplicate tabs, imports and preferences passed.'
+  'One local slot: legacy saves, UTF-8 import limit, private chats, backup rotation, failed imports, recovery, quota and duplicate tabs passed.'
 )

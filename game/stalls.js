@@ -85,7 +85,7 @@
     let last = 0
     return stops.map(([z, spot, time, duration, shift, covered], i) => {
       const id = stamp(d, z)
-      const rnd = W.seedAt(s.seed, 936141 + d * 197 + z)
+      const rnd = W.seedAt(s.seed, 936141 + d * 197 + z, 'stalls.stock', d, z)
       const market = Market.signal(s, z, d)
       const run = i ? network[stops[i - 1][0]][z].min + 15 : 0
       const delayed = [4, 12, 16].includes(z)

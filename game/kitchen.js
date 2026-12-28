@@ -814,8 +814,8 @@
           ' · ' +
           q.heat +
           (q.vessel ? ' · 留锅' : '') +
-          '</b><small>最迟 ' +
-          W.when(q.expires) +
+          '</b><small>出锅 ' +
+          W.when(q.at) +
           ' · ' +
           q.entry.grams +
           ' 克' +

@@ -536,7 +536,7 @@
     assert(p && p.zone === z && [0, 1].includes(api.index(a)))
     const j = all[z],
       o = options(s)[+a],
-      hit = seedAt(s.seed, roll(p.day, z)) % 100 < o.risk
+      hit = seedAt(s.seed, roll(p.day, z), 'work.accident') % 100 < o.risk
     p.hit = hit
     Bench.start(s, cmd, +a, o.min + (hit ? o.late : 0), { kind: 'trade', zone: z, name: j.name })
   }

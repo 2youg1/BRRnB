@@ -126,9 +126,10 @@
     const limited = Math.abs(d - peak) <= 4
     const u = utility(s, z, d)
     const locked =
-      (u.water === 3 && u.cold >= 2) || (limited && (d === peak || d === peak + 1) && (z + s.seed + d) % 2 === 0)
+      (u.water === 3 && u.cold >= 2) ||
+      (limited && (d === peak || d === peak + 1) && W.seedAt(s.seed, z + d, 'winter.kitchen', z, d) % 2 === 0)
     const price = (limited ? Math.max(4, 10 - 2 * Math.abs(d - peak)) : 0) + (u.water >= 2 ? 3 : 0)
-    const morning = W.seedAt(s.seed, 60400 + 7 * z + d) % 3
+    const morning = W.seedAt(s.seed, 60400 + 7 * z + d, 'winter.queue', z, d) % 3
     const start = limited ? 9 + morning : 0
     const finish = limited ? 15 + morning : 24
     const claimed = limited && s.soupStubs?.[z] === d
@@ -217,7 +218,7 @@
     return booking?.zone === z ? booking : null
   }
   const route = [2, 4, 7, 8, 10, 14, 19]
-  const station = (s, d) => route[W.seedAt(s.seed, 76801 + d) % route.length]
+  const station = (s, d) => route[W.seedAt(s.seed, 76801 + d, 'winter.station') % route.length]
   function tariff(s, kind, z) {
     const day = overnight(s)
     const low = W.forecast(s, Math.min(100, day)).low
@@ -228,7 +229,7 @@
       ? Shangnanze.rooms[z] || 0
       : dorm
         ? point(z)?.[2] || 0
-        : 218 + (W.seedAt(s.seed, 71500 + day) % 8) * 6
+        : 218 + (W.seedAt(s.seed, 71500 + day, 'winter.charge') % 8) * 6
     const name = hotel ? (base ? Shangnanze.lodging(z) : '旅店') : dorm ? title(z) || '宿舍' : '急转床'
     const indoors = room(s, z, kind)
     const extra = hotel && base ? indoors.price + (Pressures.has(s, 'rent') ? 38 : 0) : 0
@@ -444,7 +445,7 @@
   }
   function restore(s) {
     const b = s?.berth
-    if (s && s.pressureTable === undefined && Number.isSafeInteger(s.seed) && Number.isSafeInteger(s.t)) {
+    if (s && s.pressureTable === undefined && WorldSeed.valid(s.seed) && Number.isSafeInteger(s.t)) {
       s.pressureTable = []
       if (
         !b &&
@@ -678,9 +679,7 @@
       const name = kind === 'quilt' ? '宿舍 · 先暖一暖' : '宿舍 · 自然醒'
       const issue = plan.issue || (!plan.stay?.open && plan.stay?.reason)
       if (issue) return note(name + ' · ' + issue)
-      const detail = [plan.estimate ? '约 ' + plan.estimate + ' 分钟' : '', plan.noise, plan.notice]
-        .filter(Boolean)
-        .join(' · ')
+      const detail = [plan.feel, Repose.here(s, kind), plan.notice].filter(Boolean).join(' · ')
       return row('sleep:' + kind, name, detail, plan.stay?.covered ? '已付' : '¥' + plan.fee)
     }
     const sleep = q.open

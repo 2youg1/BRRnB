@@ -82,7 +82,7 @@
     })
   function rate(s, loc) {
     const p = places[loc]
-    const queue = (W.seedAt(s.seed, 18470 + W.day(s) * 24 + loc) % 5) * (p.public ? 6 : 3)
+    const queue = (W.seedAt(s.seed, 18470 + W.day(s) * 24 + loc, 'clinic.wait') % 5) * (p.public ? 6 : 3)
     return { ...p, tests: p.tests.slice(), loc, queue, noseMin: p.noseMin + queue }
   }
   function blocked(s, v, min, price) {
@@ -116,7 +116,7 @@
     return { ...v, ...q, issue, noseIssue: blocked(s, v, v.noseMin, v.nose) }
   }
   function requested(s, v) {
-    const roll = W.seedAt(s.seed, 469947 + Math.floor(s.t / D) * 37 + v.loc) % 100
+    const roll = W.seedAt(s.seed, 469947 + Math.floor(s.t / D) * 37 + v.loc, 'clinic.exams') % 100
     const repeat = roll >= (v.public ? 90 : 34)
     const full = roll >= (v.public ? 93 : 30)
     const lipid = roll >= (v.public ? 80 : 15)
@@ -130,7 +130,7 @@
   const sites = (s) => [9, 19, 3].map((z) => site(s, z))
   function shelf(s, o) {
     const v = places[o.loc]
-    const pick = W.seedAt(s.seed, 713000 + Math.floor(o.opened / D) * 41 + o.loc) % 100
+    const pick = W.seedAt(s.seed, 713000 + Math.floor(o.opened / D) * 41 + o.loc, 'clinic.script') % 100
     const [core, other, group] = supply[o.kind]
     const list = [{ key: 'core', label: core, group, price: v.med }]
     if (pick < (v.public ? 12 : 51)) list.push({ key: 'other', label: other, group, price: 2 * v.med + 2 })

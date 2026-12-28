@@ -200,12 +200,12 @@
     const keys = Object.keys(types)
     for (let i = 0; i < months.length; i++) {
       const [first, last, odds] = months[i]
-      if (rand(seed, 397706 + i) % 100 >= odds) continue
+      if (rand(seed, 397706 + i, 'pressures.chance') % 100 >= odds) continue
       const eligible = keys.filter((k) => types[k][1] || !result.some((e) => e.permanent))
-      let ticket = rand(seed, 41579 + i) % eligible.reduce((n, k) => n + types[k][0], 0)
+      let ticket = rand(seed, 41579 + i, 'pressures.type') % eligible.reduce((n, k) => n + types[k][0], 0)
       const key = eligible.find((k) => (ticket -= types[k][0]) < 0)
       keys.splice(keys.indexOf(key), 1)
-      const start = first + (rand(seed, 475120 + i) % (last - first + 1))
+      const start = first + (rand(seed, 475120 + i, 'pressures.date') % (last - first + 1))
       const at = (start - 1) * D + 6 * H
       const days = types[key][1]
       result.push({ key, at, until: days ? at + days * D : 100 * D, permanent: !days })

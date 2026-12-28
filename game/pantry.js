@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   if (!globalThis.Metabolism) require('./metabolism.js')
   const H = 3600
@@ -21,8 +22,9 @@
   const bounded = (n) => Math.max(0, Math.min(1, n))
   const whole = (n) => Number.isSafeInteger(n) && n >= 0
   const order = (a, b) => a.until - b.until || a.id - b.id
-  const shortLife = (s, t = s.t) => 1 + ((((s.seed + 17 * Math.floor(t / D)) % 3) + 3) % 3)
-  const expiry = (lot) => W.when(lot.until)
+  const shortLife = (s, t = s.t) =>
+    1 + (((WorldSeed.at(s.seed, 17 * Math.floor(t / D), 'pantry.days') % 3) + 3) % 3)
+  const expiry = (lot) => W.when(lot.printed)
   const stock = (p, key, t) => p.lots.reduce((n, x) => n + (x.key === key && x.until > t ? x.qty : 0), 0)
 
   function receive(p, t, key, qty, days) {
@@ -317,13 +319,18 @@
       }
       p.lots.sort(order)
       expire(s, api)
-      const due = p.lots.filter((x) => !x.warned && x.until <= s.t + 12 * H)
+      const due = p.lots
+        .filter((x) => !x.warned && x.printed <= s.t + 12 * H)
+        .sort((a, b) => a.printed - b.printed)
       for (const lot of due) lot.warned = true
       if (due.length)
         api.note(
           s,
           '食袋里的日期',
-          due.map((x) => type(x.key).name + ' × ' + x.qty).join('、') + '。最早一批到 ' + expiry(due[0]) + '。'
+          due.map((x) => type(x.key).name + ' × ' + x.qty).join('、') +
+            '。包装上最早的日期是 ' +
+            expiry(due[0]) +
+            '。'
         )
     }
     p.snacks = p.snacks.filter((x) => x.at > s.t - 5 * D)
@@ -388,10 +395,10 @@
 
   function summary(s) {
     const p = state(s)
-    const first = p.lots.find((x) => x.until > s.t)
+    const first = p.lots.filter((x) => x.until > s.t).sort((a, b) => a.printed - b.printed)[0]
     if (!first) return '食袋空着。'
     const sides = p.lots.reduce((n, l) => n + (l.key !== 'meal' && l.until > s.t ? l.qty : 0), 0)
-    return '便当 ' + stock(p, 'meal', s.t) + ' 份，其他 ' + sides + ' 份。最早到 ' + expiry(first) + '。'
+    return '便当 ' + stock(p, 'meal', s.t) + ' 份，其他 ' + sides + ' 份。最早标期 ' + expiry(first) + '。'
   }
 
   function view(s, { label, line, note, row }) {
@@ -407,7 +414,10 @@
       .map((lot) =>
         line(
           '第 ' + lot.id + ' 批 · ' + type(lot.key).name + ' × ' + lot.qty,
-          expiry(lot) + (lot.until < lot.printed ? ' 提前' : '') + (condition(lot) ? ' · ' + condition(lot) : '')
+          '标至 ' +
+            expiry(lot) +
+            (lot.opened != null ? ' · 已开封' : '') +
+            (condition(lot) ? ' · ' + condition(lot) : '')
         )
       )
       .join('')
@@ -417,7 +427,7 @@
         source +
           '。' +
           (protectedBy.length ? '已用' + protectedBy.join('、') + '。' : '') +
-          '冷热和潮气会缩短期限。同类先吃快到期的。'
+          '所列日期照包装抄录。'
       ) +
       (table || (live.length ? '' : note('没有存粮。'))) +
       (p.waste ? line('累计到期回收', p.waste + ' 份') : '') +

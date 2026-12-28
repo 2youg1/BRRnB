@@ -68,7 +68,7 @@
       : ''
   }
   function staffing(s, z, d) {
-    const daily = W.seedAt(s.seed, d * 107 + 324000 + z + z * 128)
+    const daily = W.seedAt(s.seed, d * 107 + 324000 + z + z * 128, 'work.demand')
     const cycle = Market.signal(s, z, d)
     if (d >= 6 && daily % 100 < Math.min(48, Math.max(7, 22 - cycle.rate * 0.6)))
       return cycle.title + '，今天不加人。'
@@ -142,7 +142,7 @@
     const salt = { drive: 46, local: 51, academy: 54 }[kind] ?? z
     const start = 1 + Math.floor((d - 1) / term) * term
     const end = Math.min(start + term - 1, 100)
-    const seed = W.seedAt(s.seed, 231250 + salt * 73 + start)
+    const seed = W.seedAt(s.seed, 231250 + salt * 73 + start, 'work.hours')
     const per = kind === 'academy' ? 3 : shared ? 3 : seed % 3 ? 2 : 3
     const capacity = Math.max(
       1,
@@ -286,7 +286,7 @@
         const j = Trades.all[z]
         const gross = Market.quote(s, z, j.pay, d).price
         const fee = Math.ceil(gross * office[2])
-        const rank = W.seedAt(s.seed, 478000 + d * 53 + s.loc * 1009 + z)
+        const rank = W.seedAt(s.seed, 478000 + d * 53 + s.loc * 1009 + z, 'work.nearby', d, s.loc, z)
         const pay = gross - fee
         const { bonusPay, supplies } = Trades.record(s, z)
         return {

@@ -1,18 +1,16 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   const monthStarts = [1, 20, 51, 82]
 
-  function picker(seed, stream) {
-    let random = Math.imul(seed ^ stream, 0x9e3779b1)
-    return (low, high) => {
-      random = (Math.imul(random, 1664525) + 1013904223) >>> 0
-      return low + Math.floor(((high - low + 1) * random) / 4294967296)
-    }
+  function picker(seed, channel) {
+    const draw = WorldSeed.stream(seed, channel)
+    return (low, high) => low + draw(high - low + 1)
   }
 
   function schedule(seed) {
-    const pick = picker(seed, 0x5f6b23a1)
+    const pick = picker(seed, 'incidents.major')
     const deck = ['plow', 'tire', 'pipes', 'check', 'grid', 'detour', 'screen', 'spill', 'ramp', 'kitchen']
     const count = pick(8, 9)
     let day = pick(4, 12)
@@ -33,7 +31,7 @@
   }
 
   function weekly(seed) {
-    const pick = picker(seed, 0x4a8c27e3)
+    const pick = picker(seed, 'incidents.minor')
     const types = ['van', 'water', 'line', 'lot', 'paper', 'drawer', 'road']
     const count = 14
     let day = pick(2, 7)

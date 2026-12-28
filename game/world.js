@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   if (!globalThis.Provisions) require('./provisions.js')
   if (!globalThis.Disruption) require('./disruption.js')
@@ -195,16 +196,12 @@
   const bills = (s) => s.l.pending.reduce((n, b) => n + b.amount, 0)
   const period = (s) => Math.floor(s.t / D) * D
   const level = (s, k) => (s.subs[k]?.until > s.t ? s.subs[k].tier : 0)
-  const seedAt = (n, k) => {
-    let x = Math.imul(n + 13331, k * 293 + 17)
-    x = Math.imul(x ^ (x >>> 15), 0x45d9f3b)
-    return (x ^ (x >>> 16)) >>> 0
-  }
+  const seedAt = WorldSeed.at
   function forecast(s, d = day(s)) {
-    const phase = (s.seed % 11) - 5
+    const phase = (seedAt(s.seed, 0, 'weather.phase') % 11) - 5
     const frost = Math.max(0, 1 - Math.abs(d - 65 - phase) / 9)
     const cycle = Math.cos((d + phase) / 2.8)
-    const sky = seedAt(s.seed, d) % 100
+    const sky = seedAt(s.seed, d, 'weather.sky') % 100
     const baseHigh = Math.round(
       6 - 18 * Math.sin(((d - 1) / 125) * Math.PI) + cycle * 4 - frost * 11 + (sky % 5) - 2
     )
@@ -212,7 +209,7 @@
     const distance = Math.abs(d - coldest)
     const high = distance < 5 ? Math.min(baseHigh, [-29, -27, -25, -24, -21][distance]) : baseHigh
     const storm = (sky < 15 && high < -5) || (s.scenario === 'ice' && d === 65)
-    const washClosed = storm || (d > 1 && high < -16 && seedAt(s.seed, d - 1) % 100 < 15)
+    const washClosed = storm || (d > 1 && high < -16 && seedAt(s.seed, d - 1, 'weather.sky') % 100 < 15)
     const low = distance < 5 ? [-47, -43, -41, -38, -36][distance] : high - 8
     return {
       high,
@@ -266,9 +263,9 @@
       .concat(Incidents.weekly(seed))
       .map((e, i) => {
         const at = (e.day - 1) * D
-        const span = e.major ? 2 + (seedAt(seed, e.day + 209) % 2) : 1
+        const span = e.major ? 2 + (seedAt(seed, e.day + 209, 'incidents.duration') % 2) : 1
         const deck = (decks[e.type] ??= stories[e.type].map((_, i) => i))
-        const [variant] = deck.splice(seedAt(seed, i + 500) % deck.length, 1)
+        const [variant] = deck.splice(seedAt(seed, i + 500, 'incidents.variant') % deck.length, 1)
         return { key: e.day + '-' + e.type, type: e.type, variant, major: !!e.major, at, until: at + span * D }
       })
       .sort((a, b) => a.at - b.at)
@@ -365,7 +362,8 @@
   function begin(seed, scenario = 'start', settings) {
     return create(seed, scenario, true, settings)
   }
-  function create(seed = 2030, scenario = 'start', opening = false, settings) {
+  function create(input = 2030, scenario = 'start', opening = false, settings) {
+    const seed = WorldSeed.parse(input)
     const ice = scenario === 'ice'
     const t = ice ? 64 * D + 6 * H : (opening ? openingMinutes.morning : officeStart) * 60
     const s = {
@@ -690,7 +688,7 @@
   const orders = (s) => {
     const d = day(s),
       w = forecast(s)
-    const wage = (seedAt(s.seed, d + 300) % 41) - 20
+    const wage = (seedAt(s.seed, d + 300, 'work.wage') % 41) - 20
     const holiday = d === 72 || d === 73
     const batch = [
       ['海产返箱', 1, 5, 6, 17, 2, 165 + wage, 25, 0, 140, '筐底带冰水，回程空箱。', 'fish'],
@@ -962,7 +960,7 @@
         spill +
         (j.count && s.door === 4 ? '锁扣弹了一下，又摔了一次门才关上。' : '')
     )
-    if ((j.type === 'local' || j.type === 'fish') && seedAt(s.seed, day(s) + 811) % 3 === 0) {
+    if ((j.type === 'local' || j.type === 'fish') && seedAt(s.seed, day(s) + 811, 'work.carry') % 3 === 0) {
       pleasant(s)
       note(
         s,
@@ -1614,6 +1612,46 @@
       for (const event of s.history) if (event?.title === '夜航来信') event.title = '林檎来信'
     return Winter.restore(s)
   }
+  function journalValid(s) {
+    const time = (at) => Number.isSafeInteger(at) && at >= 0 && at <= s.t
+    const location = (z) => Number.isInteger(z) && !!zones[z]
+    return (
+      Array.isArray(s.history) &&
+      s.history.every((e) => e && time(e.at) && typeof e.title === 'string' && typeof e.text === 'string') &&
+      (s.trail === undefined ||
+        (Array.isArray(s.trail) &&
+          s.trail.every(
+            (r) =>
+              r &&
+              time(r.start) &&
+              time(r.end) &&
+              r.start < r.end &&
+              location(r.from) &&
+              location(r.to) &&
+              typeof r.label === 'string' &&
+              ['meet', 'work', 'drive', 'rest', 'life'].includes(r.kind)
+          ))) &&
+      Array.isArray(s.schedule) &&
+      s.schedule.every(
+        (e) =>
+          e &&
+          Object.hasOwn(stories, e.type) &&
+          Number.isInteger(e.variant ?? 0) &&
+          !!stories[e.type][e.variant ?? 0] &&
+          typeof e.major === 'boolean' &&
+          Number.isInteger(e.at) &&
+          e.at >= 0 &&
+          e.at < W.end &&
+          Number.isInteger(e.until) &&
+          e.until > e.at &&
+          e.until <= W.end + D &&
+          typeof e.key === 'string' &&
+          /^[0-9]+-[a-z]+$/.test(e.key)
+      ) &&
+      Array.isArray(s.cleared) &&
+      s.cleared.every((k) => typeof k === 'string')
+    )
+  }
   function validSave(state) {
     try {
       if (
@@ -1623,21 +1661,14 @@
         !Number.isInteger(state.t) ||
         state.t < 0 ||
         state.t > W.end ||
-        !Number.isInteger(state.seed) ||
+        !WorldSeed.valid(state.seed) ||
         !Number.isInteger(state.loc) ||
         !zones[state.loc] ||
         !['office', 'city', 'end'].includes(state.mode) ||
         !Number.isSafeInteger(state.l?.cash) ||
-        !Array.isArray(state.history) ||
-        !Array.isArray(state.schedule) ||
-        !Array.isArray(state.cleared) ||
-        state.schedule.some(
-          (e) =>
-            !Object.hasOwn(stories, e.type) ||
-            !Number.isInteger(e.variant ?? 0) ||
-            !stories[e.type][e.variant ?? 0] ||
-            !/^[0-9]+-[a-z]+$/.test(e.key)
-        ) ||
+        !journalValid(state) ||
+        (state.mode !== 'end' && (state.t === W.end || !!state.failure)) ||
+        (state.failure !== undefined && typeof state.failure !== 'string') ||
         !state.subs ||
         typeof state.subs !== 'object' ||
         Array.isArray(state.subs) ||

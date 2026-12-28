@@ -142,12 +142,11 @@
   }
 
   function context(s) {
-    if (s.warmUntil > s.t) return '暖意能留到 ' + W.clock(s.warmUntil) + ' 左右，之后机身会慢慢变凉。'
     const temp = temperature(s, W.temperature)
-    const [target] = surroundings(s, W.temperature(s))
-    if (target - temp >= 3) return '机身还凉着。留在暖处，等电量慢慢回到屏幕上。'
-    if (temp - target >= 3) return '机身还留着余温。再吹一阵冷风，可用电量会往下掉。'
-    return temp < 5 ? '进屋、坐进开着暖风的驾驶室，或把手机放进内袋。' : '现在能用上电芯里的全部余电。'
+    if (temp <= -7) return '背壳冰得拿不住，换只手才按得下侧键。'
+    if (temp < 5) return '金属边框凉得硌手。'
+    if (s.warmUntil > s.t) return '后盖还留着余温。'
+    return temp < 15 ? '后盖摸着有些凉。' : '机身摸着不凉。'
   }
 
   const api = Object.freeze({

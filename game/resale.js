@@ -95,7 +95,7 @@
   const number = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max
   const plain = (p) => p && typeof p === 'object' && !Array.isArray(p)
   const period = (s) => Math.floor((W.day(s) - 1) / 4)
-  const seed = (s, k) => W.seedAt(s.seed, 3850000 + k)
+  const seed = (s, k) => W.seedAt(s.seed, 3850000 + k, 'resale.stall')
   function settlement(gross) {
     if (!Number.isSafeInteger(gross) || gross < 0) throw Error('成交额应按分填写。')
     const fee = Math.round(gross / 10)
@@ -143,13 +143,19 @@
   const category = (id) => racks.findIndex((rack) => rack.includes(id))
   const possible = (q) => q.quality > 0 && !sealed.includes(q.id) && !q.fixed
   const wear = (q) => [9, 5, 3][q.quality] + Number(category(q.id) === 0)
-  const uses = (q) => Math.ceil(q.condition / wear(q))
-  const report = (q) =>
-    quality[q.quality] +
-    ' · 余 ' +
-    uses(q) +
-    ' 次 · ' +
-    (possible(q) ? '可修一次' : q.fixed ? '修过了' : '不收修')
+  const report = (q) => quality[q.quality] + ' · ' + (possible(q) ? '可修一次' : q.fixed ? '修过了' : '不收修')
+  const signs = [
+    ['外壳只有浅划痕', '外壳多处掉漆', '壳缝有些松', '外壳已经开裂'],
+    ['边沿还很平整', '握处磨得发亮', '磕碰的地方有些变形', '边口已经豁了'],
+    ['缝线还齐整', '边缝起毛', '几处线脚松了', '接缝磨穿了'],
+    ['只有浅浅的擦痕', '边角磨白', '边角有些起皮', '边缘已经磨破'],
+  ]
+  const surface = (q) => {
+    const n = q.condition
+    if (!n) return '已经破损，收起后报废'
+    if (n === 100) return '看不出使用痕迹'
+    return signs[category(q.id)][n > 75 ? 0 : n > 45 ? 1 : n > 20 ? 2 : 3]
+  }
   const sample = (s, cycle, id, salt) => seed(s, 200000 + cycle * 1600 + stock.indexOf(id) * 32 + salt)
   function lots(s, k, cycle, legacy) {
     const rack = racks[k]
@@ -240,7 +246,7 @@
   }
   const offers = (s) => listings(s).map(visible)
   const meeting = (q) => stalls[Number(q.zone === 14)][0] + ' · ' + q.start + '–' + q.finish + ' 时'
-  const inspectText = (q) => (q.defect ? q.defect + '，损耗偏快。' : '') + report(q) + '。'
+  const inspectText = (q) => (q.defect ? q.defect + '。' : '') + report(q) + '。'
   function contact(s, q) {
     const signal = Ledger.network(s).extra
     const min = 5 + Math.floor(signal / 2),
@@ -310,7 +316,7 @@
   const inventory = (s) => stock.map((id) => assess(s, id)).filter(Boolean)
   function tip(s, id) {
     const q = assess(s, id)
-    return q ? (q.condition ? '成色 ' + q.condition + ' · ' + report(q) : '最后一次，用完报废。') : ''
+    return q ? surface(q) + '。' : ''
   }
   function discard(s, id, api) {
     if (!Provisions.remove(s, id)) return
@@ -328,8 +334,12 @@
     p.goods[id] = { condition, quality: q.quality, paid: q.paid, fixed: q.fixed }
     if (!condition && !q.locked) discard(s, id, api)
     else if (!condition) api.note(s, '最后一回', q.name + ' · 这次用完就得扔掉。')
-    else if (uses(q) === 3)
-      api.note(s, '快磨穿了', q.name + ' · 还够用两次。' + (possible(q) ? '旧货摊可以修。' : '这款不收修。'))
+    else if (q.condition > 20 && condition <= 20)
+      api.note(
+        s,
+        '磨损明显',
+        q.name + ' · ' + surface({ id, condition }) + '。' + (possible(q) ? '旧货摊可以修。' : '这款不收修。')
+      )
   }
   function tick(s, api) {
     if (!s.resale) return
@@ -390,7 +400,7 @@
       note(
         s,
         a === 'inspect' ? '验货条 · ' + q.name : '交接 · ' + q.name,
-        (a === 'inspect' || q.checked ? measured : '没验就收了，拆包后再看余次。') +
+        (a === 'inspect' || q.checked ? measured : '没验就收了，拆包时再看成色。') +
           (a === 'buy' ? '买入价 ' + money(q.settlement.gross) + '。' : '')
       )
     } else {
@@ -609,19 +619,9 @@
       )
     }
     const sell = (q) => {
-      const title = clip(
-        q,
-        q.offer ? '净收 ' + money(q.settlement.net) : '不收',
-        '成色 ' + q.condition + ' · 余 ' + uses(q) + ' 次'
-      )
+      const title = clip(q, q.offer ? '净收 ' + money(q.settlement.net) : '不收', surface(q))
       const info =
-        gauge(q.condition) +
-        '<p>' +
-        report(q) +
-        '。' +
-        (q.service === '不收修。' ? '' : q.service || '修补后最多回到 92。') +
-        '</p>' +
-        (q.offer ? settlementLine(q.settlement) : '')
+        '<p>' + (q.service || '摊主接修。每件只修一次。') + '</p>' + (q.offer ? settlementLine(q.settlement) : '')
       const repair = q.service ? '' : action('repair', q.id, '修补 ¥' + q.repair + ' · 32 分', 32)
       const extra = ['d17', 'd83'].includes(q.id) ? '<p>电量随货交出，不另计价。</p>' : ''
       const sale =
@@ -690,9 +690,15 @@
   function restore(s) {
     if (!Array.isArray(s.history)) return
     for (const line of s.history) {
-      if (typeof line?.title === 'string' && line.title.startsWith('交接 · ') && typeof line.text === 'string') {
-        line.text = line.text.replace(/成交 (¥[\d.]+)，手续费 ¥[\d.]+，卖家实收 ¥[\d.]+。$/, '买入价 $1。')
+      if (typeof line?.title !== 'string' || typeof line.text !== 'string') continue
+      if (line.title.startsWith('交接 · ') || line.title.startsWith('验货条 · ')) {
+        line.text = line.text
+          .replace(/成交 (¥[\d.]+)，手续费 ¥[\d.]+，卖家实收 ¥[\d.]+。$/, '买入价 $1。')
+          .replace(/余 \d+ 次 · /, '')
+          .replace('，损耗偏快。', '。')
+          .replace('拆包后再看余次。', '拆包时再看成色。')
       }
+      if (line.title === '快磨穿了') line.text = line.text.replace('还够用两次。', '磨损明显。')
     }
   }
   globalThis.Resale = Object.freeze({

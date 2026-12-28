@@ -257,6 +257,17 @@
   }
   function opening(q, ui) {
     const { act } = ui
+    const seed = String(q.seed ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+    const field =
+      '<label class="ct-seed" for="start-seed"><b>世界种子</b>' +
+      '<input type="text" id="start-seed" maxlength="48" autocomplete="off" autocapitalize="none" spellcheck="false" ' +
+      'placeholder="留空随机" title="最多 48 字，可填中文、英文、数字或 BRR 编号" value="' +
+      seed +
+      '"></label>'
     const stamp =
       '<svg viewBox="0 0 50 50" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 2h48v46H1zm3 3v40h42V5zm4 6h6v22h4V11h5v28H8zm19 0h15v5h-9v6h9v5h-9v6h9v6H27z"/></svg>'
     const ring =
@@ -293,7 +304,9 @@
       '</b></div><div>实发工资<b>' +
       format(takeHome) +
       '</b></div></div>' +
-      '<div class="ct-file"><i></i><small>转账凭证</small><span>已入账</span></div></div>' +
+      '<div class="ct-file"><i aria-hidden="true"></i>' +
+      field +
+      '<span>已入账</span></div></div>' +
       '<div class="ct-cut" aria-hidden="true"></div>' +
       '<div class="ct-book"><div class="ct-bar"><b>现有存款</b><label for="start-savings">自填　¥ <input type="text" inputmode="numeric" maxlength="' +
       savingsDigits +

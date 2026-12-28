@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
   const stations = [
     { name: '早港', dial: '88.6', program: '码头早班' },
     { name: '环线', dial: '92.4', program: '沿江干线' },
@@ -304,7 +305,8 @@
       noise?.stop()
       const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.21), ctx.sampleRate)
       const data = buffer.getChannelData(0)
-      for (let n = 0; n < data.length; n++) data[n] = Math.random() * 2 - 1
+      const draw = WorldSeed.stream(scene.seed, 'sound.dial', id)
+      for (let n = 0; n < data.length; n++) data[n] = draw(65536) / 32768 - 1
       noise = ctx.createBufferSource()
       noise.buffer = buffer
       const band = ctx.createBiquadFilter()
@@ -508,7 +510,10 @@
   }
   function sync(next) {
     const { world, ...info } = next
-    if (world) info.signals = signals(world)
+    if (world) {
+      info.signals = signals(world)
+      info.seed = world.seed
+    }
     scene = { ...scene, ...info }
     const special =
       mode !== 0

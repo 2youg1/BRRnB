@@ -41,6 +41,11 @@
     24,
     '<path d="M2 11V14M7 7V18M12 2V22M17 9V17M22 5V20M27 10V14" stroke="currentColor" stroke-width="2.8"/>'
   )
+  const duplicate = svg(
+    24,
+    24,
+    '<path d="M4 17H2V2H14V5M7 7H17L22 12V22H7ZM16 7V13H22M10 16H18M10 19H15" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
+  )
   const motion = svg(
     24,
     24,
@@ -106,6 +111,15 @@
         'role="switch" aria-checked="' + on + '"' + (id === 'still' ? ' aria-label="减少动态效果"' : '')
       )
     const live = saved ? '第 ' + W.day(saved) + ' 天' : '空白磁带'
+    const seed = (s ?? saved)?.seed
+    const serial =
+      seed == null
+        ? ''
+        : '<div class="cd-seed"><div><small>世界种子</small><code id="world-seed">' +
+          xml(WorldSeed.code(seed)) +
+          '</code></div>' +
+          act('copyseed', '复制', 'cd-key', 'aria-label="复制世界种子" aria-describedby="world-seed"') +
+          '</div>'
     const label = saved ? when(saved.t) : '暂无存档'
     const key = (id, text, ico, style = '', attr = '') =>
       act(id, I(ico) + '<span>' + text + '</span>', 'cd-key ' + style, attr)
@@ -138,11 +152,18 @@
       '</b><span>' +
       label +
       '</span></div><i class="cd-grille" aria-hidden="true"></i></div>' +
+      serial +
       (storage ? '<p class="cd-issue" role="status">' + xml(storage) + '</p>' : '') +
-      '<div class="cd-pair">' +
-      key('export', '导出存档', 'save', '', saved ? '' : 'disabled') +
-      key('import', '载入备份', 'down', '', 'aria-label="载入本地备份，选择 JSON 存档"') +
-      '</div></section>' +
+      '<div class="cd-pair cd-files">' +
+      key('export', '完整备份', 'save', '', 'aria-label="完整备份，保留 AI 对话"' + (saved ? '' : ' disabled')) +
+      act(
+        'share',
+        duplicate + '<span>分享副本</span>',
+        'cd-key cd-share',
+        'aria-describedby="cd-share-note"' + (saved ? '' : ' disabled')
+      ) +
+      key('import', '载入存档', 'down', '', 'aria-label="载入存档，选择本地 JSON 文件"') +
+      '</div><p id="cd-share-note">副本不含 AI 对话，只下载不上传。</p></section>' +
       act(
         'nav:credits',
         '<i class="cd-mini" aria-hidden="true"></i><span>制作与原声</span>' +

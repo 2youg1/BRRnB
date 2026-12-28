@@ -85,7 +85,7 @@
     const kin = q.kin + Number(!!chat)
     const extra = Ledger.network(s).extra
     const key = 1009 * slot(s.t) + serial + (k === 'c' ? 90103 : 50317)
-    const roll = W.seedAt(s.seed, key)
+    const roll = W.seedAt(s.seed, key, 'assistant.query', k, slot(s.t), serial)
     const minutes = chat
       ? Math.min(24, 12 + (roll % 13) + Math.floor(extra / 2))
       : Math.min(5, 3 + (roll % 3) + Number(extra >= 5))
@@ -147,7 +147,7 @@
     if (nightStartSec < dawn - 12 * 3600 || (s.t < dawn && s.t !== 100 * day)) return false
     if (r.last < r.at || r.last > nightStartSec || slot(r.last) !== index || a.checked === index) return false
     a.checked = index
-    if (api.seedAt(s.seed ^ 0x2ce21547, 89107 + index) / 4294967296 >= 0.05 || r.until <= s.t) return false
+    if (api.seedAt(s.seed, 89107 + index, 'assistant.review') / 4294967296 >= 0.05 || r.until <= s.t) return false
     r.banned = true
     r.until = s.t
     api.note(s, providers.m[0] + ' · 账号已封', '昨晚用过的账号已停用，剩余天数作废。若要继续，需重新开通。')

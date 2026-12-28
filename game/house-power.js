@@ -40,18 +40,18 @@
     const start = midnight + 11 * W.H
     const until = start + 4 * W.H
     const issued = midnight - D + 6 * W.H
-    const road = Shangnanze.network(W.zones, W.forecast(s, day).storm)[zone]
+    const road = Shangnanze.network(W.zones, false)[zone]
     const alternate = docks.filter((z) => z !== zone).sort((a, b) => road[a].min - road[b].min || a - b)[0]
     return { day, zone, start, until, issued, alternate }
   }
   function rotationText(q) {
     return (
       W.zones[q.zone][0] +
-      '优先供暖，驻车桩轮停检修。' +
+      '驻车桩检修公告 · ' +
       W.when(q.start) +
       ' 至 ' +
       W.clock(q.until) +
-      ' 暂停补电，可改去' +
+      ' 暂停补电。临时接待点 · ' +
       W.zones[q.alternate][0] +
       '。'
     )
@@ -77,7 +77,8 @@
   function shipment(s, z) {
     const { depot, rail } = Disruption.links(z)
     const road = Shangnanze.network(W.zones, false)[depot][z]
-    const stages = 2 + Number(road.min > 30) + Number(W.seedAt(s.seed, 51933 + z) % 3 === 2 || road.min > 45)
+    const stages =
+      2 + Number(road.min > 30) + Number(W.seedAt(s.seed, 51933 + z, 'cell.delivery') % 3 === 2 || road.min > 45)
     const start = W.day(s)
     let left = stages * 100,
       d = start
@@ -181,7 +182,7 @@
     if (!pack) return '电源座还空着，先领取驻车电池。'
     if (pack.until && (s.t >= pack.until || s.t + minutes * 60 + Number(charging) > pack.until))
       return '租期不够，先归还电池。'
-    if (charging && !dock && s.cabinAir?.cell < 5) return '驻车电芯低于 5℃，暂停车辆外放。请到驻车桩回温。'
+    if (charging && !dock && s.cabinAir?.cell < 5) return '驻车电芯低于 5℃，外放保护已启动。'
     return ''
   }
   function exitIssue(s) {
@@ -500,7 +501,7 @@
           line(
             '电芯温度 / 可用电量',
             Math.round(s.cabinAir?.cell ?? 20) + '℃ · ' + (CabinAir.reserve(s) / 3600000).toFixed(2) + ' kWh'
-          ) + note('严寒会暂时锁住部分电量。低于 −20℃ 停止放电，低于 5℃ 不能用行车电池转充。驻车桩可先回温。')
+          ) + note('电池铭牌 · 放电下限 −20℃，车辆转充下限 5℃。')
       if (pack.until)
         out +=
           line(live ? '到期停供' : '已停供', W.when(pack.until)) +
@@ -519,7 +520,7 @@
     } else if (pack?.kind === 'used') out += action('upgrade')
     else if (!pack && Garage.model(s) !== 'none')
       out +=
-        note('预付抵尾款。撤单扣 ¥20，到货后扣 ¥60。寒潮和停运会拖慢到货。') +
+        note('预付抵尾款。撤单扣 ¥20，到货后扣 ¥60。') +
         action('order-used') +
         action('order-new') +
         action('order-rent')

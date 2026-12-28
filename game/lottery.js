@@ -24,7 +24,7 @@
     if (!cached || cached.seed !== s.seed) {
       const leaves = Array.from({ length: 10000 }, (_, i) => i)
       for (let i = leaves.length - 1; i > 0; i--) {
-        const j = W.seedAt(s.seed, 6320000 + i) % (i + 1)
+        const j = W.seedAt(s.seed, 6320000 + i, 'lottery.book') % (i + 1)
         const swap = leaves[j]
         leaves[j] = leaves[i]
         leaves[i] = swap

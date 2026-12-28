@@ -379,7 +379,7 @@
         api.note(s, '避寒点 · 冻伤', '值守员联络了巡诊队。手指还使不上劲，接下来几天尽量留在室内。')
     } else if (a === 'warm') {
       s.chill = clamp((s.chill || 0) * (0.28 + utility(s).cold * 0.15))
-      if (s.thermalReserve < 0.45) api.note(s, '还没暖透', '手指又能活动了。身上还发冷，下一趟试试找个室内工位。')
+      if (s.thermalReserve < 0.45) api.note(s, '还没暖透', '手指能动了，后背的寒意还没退。')
     }
     if (a === 'rest') s.pauseUntil = s.t + 6 * hour
     const eased = skipWater

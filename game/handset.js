@@ -347,7 +347,7 @@
     const tariff = W.pressures(s).find((e) => e.key === 'tariff')
     const quote = (k, tier) => planPrice({ ...s, subs: {} }, k, tier)
     const total = active.reduce((sum, k) => sum + quote(k, level(s, k)), 0)
-    const health = phoneTemp(s)
+    const temp = phoneTemp(s)
     const low = p.percent <= 20
     const wet = !Moisture.canCharge(s)
     const state = wet ? '接口受潮' : !p.usable ? '电量不足' : low ? '低电量' : p.locked >= 1 ? '低温限电' : ''
@@ -355,7 +355,9 @@
       '<div class="hs-title"><h3>' + name + '</h3><span>' + value + '</span></div>'
     const envelope = (body, tier = 0, key = '') =>
       '<div class="hs-view hs-tier' + tier + ' hs-view-' + key + '">' + body + '</div>'
+    const pocket = () => (temp < 5 ? row('warm', '放进内袋捂热', '20 分钟') : '')
     function status(key) {
+      if (!p.usable) return '<div class="hs-status" aria-hidden="true"><div class="hs-island"><i></i></div></div>'
       const [view, k] = key.split(':')
       const tier = k && ['app', 'plan', 'weather', 'vitals'].includes(view) ? level(s, k) : 0
       const home = key === 'phone'
@@ -434,9 +436,9 @@
           '<div class="hs-dead">' +
             ring(0, bolt) +
             '<b>屏幕没有反应</b>' +
-            note(p.locked ? '低温暂时锁住了 ' + Math.round(p.locked) + ' mAh。' : '电池已经用尽。') +
-            primary('nav:battery', '查看电池与充电柜') +
-            (p.locked ? row('warm', '放进内袋捂热', '20 分钟') : '') +
+            note(Power.context(s)) +
+            primary('nav:battery', '查看充电柜') +
+            pocket() +
             '</div>'
         )
       const t = date(s.t)
@@ -715,29 +717,29 @@
     }
     function batteryPage() {
       const split = (key) => ((100 * p[key]) / p.capacity).toFixed(3) + '%'
-      const charge =
-        '<div class="hs-battery' +
-        (low ? ' hs-low' : '') +
-        '"><div class="hs-power-top"><strong>' +
-        p.percent +
-        '<small>%</small></strong><span>机身 ' +
-        health +
-        '°C<br>剩余 ' +
-        Math.floor(p.charge) +
-        ' mAh</span></div>' +
-        '<div class="hs-charge"><i style="width:' +
-        split('usable') +
-        '"></i><i style="width:' +
-        split('locked') +
-        '"></i></div>' +
-        '<div class="hs-key"><span>可用 ' +
-        Math.floor(p.usable) +
-        ' mAh</span><span>低温锁定 ' +
-        Math.round(p.locked) +
-        ' mAh</span></div><p>' +
-        Power.context(s) +
-        '</p></div>'
-      const warm = p.locked ? row('warm', '放进内袋捂热', '20 分钟 · 暖约一小时') : ''
+      const charge = !p.usable
+        ? note('屏幕没亮。' + Power.context(s))
+        : '<div class="hs-battery' +
+          (low ? ' hs-low' : '') +
+          '"><div class="hs-power-top"><strong>' +
+          p.percent +
+          '<small>%</small></strong><span>机身 ' +
+          temp +
+          '°C<br>剩余 ' +
+          Math.floor(p.charge) +
+          ' mAh</span></div>' +
+          '<div class="hs-charge"><i style="width:' +
+          split('usable') +
+          '"></i><i style="width:' +
+          split('locked') +
+          '"></i></div>' +
+          '<div class="hs-key"><span>可用 ' +
+          Math.floor(p.usable) +
+          ' mAh</span><span>低温锁定 ' +
+          Math.round(p.locked) +
+          ' mAh</span></div><p>' +
+          Power.context(s) +
+          '</p></div>'
       const cabinet = [80, 100].filter((v) => p.charge + 0.000003 < (p.capacity * v) / 100)
       const station = Ledger.network(s).station
       const refill = wet
@@ -764,26 +766,27 @@
         !wet && !Purse.chargeable(s)
           ? row('nav:wallet', '钱包 · 插卡应急', '付款码无法点亮，可用银行卡应急充电')
           : ''
-      const life =
-        '<section class="hs-life">' +
-        ring(p.health, bolt) +
-        '<span><b>电池健康度 ' +
-        p.health.toFixed(2) +
-        '%</b><small>满充容量 ' +
-        p.capacity.toFixed(1) +
-        ' / ' +
-        p.design +
-        ' mAh</small></span></section>'
+      const life = !p.usable
+        ? ''
+        : title('电芯状态') +
+          '<section class="hs-life">' +
+          ring(p.health, bolt) +
+          '<span><b>电池健康度 ' +
+          p.health.toFixed(2) +
+          '%</b><small>满充容量 ' +
+          p.capacity.toFixed(1) +
+          ' / ' +
+          p.design +
+          ' mAh</small></span></section>' +
+          line('充电记录', p.cycles + ' 次 · 充满 ' + p.fullCharges + ' 次')
       return envelope(
         charge +
-          warm +
+          pocket() +
           title('补充电量', zones[s.loc][0]) +
           (station ? note(station) : '') +
           emergency +
           refill +
-          title('电芯状态') +
           life +
-          line('充电记录', p.cycles + ' 次 · 充满 ' + p.fullCharges + ' 次') +
           replace,
         0,
         'power'

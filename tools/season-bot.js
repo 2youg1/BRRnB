@@ -1272,7 +1272,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
 module.exports = { simulate, policies, cashflow }
 if (require.main === module) {
   const policy = process.argv[2] || 'prepared'
-  const seed = Number(process.argv[3] || 2030)
+  const seed = WorldSeed.parse(process.argv[3] || 'BRR-0-2030')
   const trace = process.argv.includes('--trace')
     ? (s, a, r) => console.error(W.day(s), W.clock(s.t), s.loc, s.l.cash / 100, a.join(' '), r.error || '')
     : null

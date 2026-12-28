@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.WorldSeed) require('./seeds.js')
 
   const areas = [
     '北岸',
@@ -72,8 +73,7 @@
     const goods = cargo[zone]
     const segment = s.bench?.segments || 3
     const last = stage === segment - 1
-    let index = (s.seed || 0) + 17 * zone
-    for (const ch of String(j.id || j.name)) index = (index * 31 + ch.charCodeAt(0)) >>> 0
+    const index = WorldSeed.at(s.seed, zone, 'tasks.route', j.id || j.name)
     const take = ['manifest', 'clasp', 'bands']
     const route = ['switchyard', 'clearance', 'checkpoint']
     const drop = ['unload', 'collection', 'padding', 'emptycage']
@@ -420,13 +420,7 @@
   function make(s, job, stage = 0) {
     const { kind, zone, name } = job
     const phase = stage % 2
-    const key = [s.seed, Math.floor((s.t || 0) / 86400), name, zone, stage, kind].join('/')
-    let seed = 517
-    for (const c of key) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0
-    const rnd = (n) => {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-      return Math.floor((seed * n) / 4294967296)
-    }
+    const rnd = WorldSeed.stream(s.seed, 'tasks.stage', Math.floor((s.t || 0) / 86400), name, zone, stage, kind)
     const pick = (a) => a[rnd(a.length)]
     const mix = (a) => {
       const v = a.slice()

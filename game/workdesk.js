@@ -302,7 +302,7 @@
       join(4, (i) => rect(37 + i * 34, 27, 12, 1, '#fffbd9')) +
       rect(208, 41, 2, 1, '#ffae4f') +
       '</g>'
-    const flakes = W.forecast(s).sky.includes('雪') || W.forecast(s).storm
+    const flakes = W.weather(s).sky.includes('雪')
     return svg(
       224,
       66,
@@ -492,6 +492,32 @@
       (r.energy?.add ? pair('含补给 ' + short(r.energy.delay), '临时补给 ' + yen(r.energy.purchase)) : '')
     )
   }
+  const duties = [
+    '在检验台逐筐复测螺帽，交回量规。',
+    '冰台过秤，冻虾连筐搬上搬下。',
+    '站在熨平机尾接布草，折好装车。',
+    '挪模特、装灯箱，按图布置橱窗。',
+    '核对失物袋，按件登记颜色和件数。',
+    '坐调度台，逐车核对回单与去向。',
+    '靠着船壳拓编号，纸样交到工棚。',
+    '端盘走两厅，照席号上菜。',
+    '旧刊拆线、补页，按期号装订。',
+    '沿校车坡道铲雪，清出车轮走的两道。',
+    '在转盘旁核行李条码，逐件翻签。',
+    '登梯装展灯，逐台对焦。',
+    '站在扶梯口核车票，带队换乘。',
+    '粮仓收空袋，扛到磅房按捆交清。',
+    '蹲在老楼门洞配砖，照花样补齐。',
+    '逐层收票据，回柜台分抬头装袋。',
+    '在客运场叫号，按候补单补座。',
+    '沿编组线抄车号，回来对两份表。',
+    '搬木样板，按船号清点舷窗。',
+    '推书车走两栋楼，逐册登记借还。',
+    '迎着灯一张张看幻灯片，按课目装盒。',
+    '抬果筐、挑碰伤果，按级别重新装筐。',
+    '在收货口抄温度表，核对箱号签回单。',
+    '隔着门玻璃核字样，按正反面分包。',
+  ]
   function trade(s, ui, z) {
     const q = Trades.trip(s, z)
     const { j, local, post } = q
@@ -549,14 +575,7 @@
       deductions(s) +
       '</p>'
     const form = ledger(head + body + status + timetable, 'wd-form')
-    const note = ui.note(
-      (j.load >= 290 ? '重活，明早手上可能还发酸。' : j.load > 155 ? '站着干活，记得留些力气。' : '手头细活。') +
-        (local
-          ? (j.weather ? '风雪大，返工风险高。' : '') +
-            (j.pressure ? '连续出工，容易出错。' : '') +
-            '返工会扣件钱，交班也会晚。'
-          : '到场点名才认人。')
-    )
+    const note = ui.note(duties[z] + (local ? '返工扣件钱，做完再交班。' : '到场点名才认人。'))
     const pass =
       z === 10 && !s.badge && !j.inside && local
         ? ui.row('badge', '办场内临时证', '实操培训 · 55 分钟', '¥28')

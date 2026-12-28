@@ -108,7 +108,7 @@
     const freight = Disruption.freight(s, 5)
     return Object.keys(beds).map((id, i) => {
       const sold = s.grocer?.day === W.day(s) ? s.grocer.sold['5/' + id] || 0 : 0
-      const lot = W.seedAt(s.seed, 892000 + W.day(s) * 8 + i)
+      const lot = W.seedAt(s.seed, 892000 + W.day(s) * 8 + i, 'delivery.offer')
       const available = lot % 9 > Math.max(0, freight.level * 2 - 1) && !sold
       const price = Fabrics.catalog[id][1]
       const reason =
@@ -204,7 +204,7 @@
     return ''
   }
   const needed = (s, line) =>
-    W.seedAt(s.seed, 385000 + W.day(s) * 1024 + Grocer.stockCode(line)) % 3 === 0 ? 3 : 4
+    W.seedAt(s.seed, 385000 + W.day(s) * 1024 + Grocer.stockCode(line), 'delivery.cost') % 3 === 0 ? 3 : 4
   function deal(s, line) {
     if (bulky(line.id) || line.kind === 'daily' || line.group === '临期' || line.stock === 0) return null
     const n = needed(s, line)
@@ -312,7 +312,7 @@
       express,
       hotUntil,
       hot,
-      heat: meal ? (hot ? '到手还热' : '到手可能凉了') : '',
+      heat: meal ? (express ? '单独保温袋' : '拼单配送') : '',
       bundle,
       voucher,
       offer: savings.join(' · '),
@@ -381,7 +381,7 @@
       const status = ready ? '已到站' : '配送中'
       const action = ready ? 'collect' : 'wait'
       const hot = meal && Math.max(s.t, v.due) + v.handling * 60 < v.hotUntil
-      const heat = meal ? (hot ? '取到还热' : '已过保温时段') : ''
+      const heat = meal ? (v.express ? '单独保温袋' : '拼单配送') : ''
       const label = ready ? (meal ? '取餐' : '搬回包裹') : '等到送达'
       const wait = Math.max(0, Math.ceil((v.due - s.t) / 60))
       const reason =
@@ -488,7 +488,7 @@
       s,
       '第 ' + v.id + ' 单签收',
       v.lines.map((l) => l.name + ' × ' + l.qty).join('、') +
-        (v.kind === 'meal' ? '。' + v.heat + '，留到 ' + W.when(v.expires) + '。' : '。')
+        (v.kind === 'meal' ? (v.hotUntil > s.t ? '。盒底还热着。' : '。隔着袋子摸了摸，已经凉了。') : '。')
     )
   }
   function act(s, cmd, a, b, api) {

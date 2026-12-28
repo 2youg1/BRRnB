@@ -1,10 +1,10 @@
 ;(() => {
   'use strict'
   const parts = {
-    floor: ['隔热底板', 118, 95, '床脚与钢板之间垫一层硬毡，迟些才觉出凉。'],
-    seal: ['尾门压条', 82, 55, '整修锁扣，重做压条。重载几趟后还得检查松紧。'],
-    pane: ['夹层内窗', 95, 70, '车窗多一层，减轻冷辐射。擦水时别漏掉槽底。'],
-    liner: ['断桥衬条', 81, 55, '包住梁柱接缝，脚垫边不易返潮。'],
+    floor: ['隔热底板', 118, 95, '床脚与钢板之间垫一层硬毡。'],
+    seal: ['尾门压条', 82, 55, '整修锁扣，重做压条。'],
+    pane: ['夹层内窗', 95, 70, '原车窗内加一层透明板，沿窗槽压紧。'],
+    liner: ['断桥衬条', 81, 55, '用衬条包住梁柱接缝和脚垫边。'],
     cell: ['驻车电源座（空座）', 109, 65, '只装接口，电池另计。可接固定暖器和排风设备。'],
     unit: ['翻修驻车电暖器', 122, 60, '靠铺位送暖。滤芯与进风格栅需要常清理。'],
   }
@@ -50,7 +50,7 @@
       : s.heaterRun?.stop ||
         HousePower.issue(s, wake) ||
         CabinAir.blocked(s) ||
-        (!CabinAir.reserve(s) ? '暖器余电不足，未启动。先到驻车桩补电或回温。' : '')
+        (!CabinAir.reserve(s) ? '暖器余电不足，未启动。' : '')
     return { heater: demand && !stop, stop }
   }
   function plan(s, kind, wake, _pack = false, timing) {
@@ -65,7 +65,7 @@
       return {
         bonus: 0,
         draw,
-        text: draw ? '离车后排风和探头仍耗电，预计 ' + (draw / 200).toFixed(2) + ' kWh。' : '',
+        text: CabinAir.reserve(s) > 0 ? '排风面板仍通电。' : '',
         air: 0,
         heater: false,
       }
@@ -78,26 +78,27 @@
     const estimate =
       heater || useFan ? CabinAir.estimate(s, kind, wake, heater, timing) : { draw: 0, shortfall: '' }
     const draw = estimate.draw
-    const leak = s.door >= 3
-    const issue = leak
-      ? '尾门没压紧。'
-      : s.cabin?.vent
-        ? '通风口开着，会散热。'
-        : damp(s)
-          ? '潮气重，先晾干寝具。'
-          : r.ice >= 2
-            ? '窗沿积霜。'
-            : ''
-    const use = draw
-      ? (heater ? (useFan ? '暖器和排风' : '暖器') : '排风和探头') +
-        '预计耗电 ' +
-        (draw / 200).toFixed(2) +
-        ' kWh。'
-      : ''
-    const text = [stop, use, estimate.shortfall, issue].filter(Boolean).join('')
+    const issue =
+      s.door >= 3
+        ? '尾门没压紧。'
+        : s.cabin?.vent
+          ? '通风口开着。'
+          : damp(s)
+            ? '车里摸着潮。'
+            : r.ice >= 2
+              ? '格栅积霜。'
+              : ''
+    const text = [stop, heater ? '暖器开关 · ' + states[r.mode] + '。' : '', issue].filter(Boolean).join('')
     const activeState = heater && !s.heaterRun ? { ...s, heaterRun: {} } : s
     const bonus = CabinAir.comfort(activeState, s.t) - W.weather(s).temp
-    return { draw, bonus, text, heater, air: heater ? CabinAir.heat(s, s.t) * 0.46 : 0 }
+    return {
+      draw,
+      bonus,
+      text,
+      shortfall: estimate.shortfall,
+      heater,
+      air: heater ? CabinAir.heat(s, s.t) * 0.46 : 0,
+    }
   }
   function enter(s, kind, wake) {
     if (s.heaterRun || !startup(s, kind, wake)?.heater) return
@@ -121,9 +122,8 @@
     const before = r.ice
     if (c.glass < 0 && c.water >= (r.fresh ? 95 : 65) && !running && r.ice < 4) r.ice++
     else if ((c.glass > 2 || c.water < 8) && r.ice) r.ice--
-    if (before < 2 && r.ice === 2)
-      api?.note?.(s, '窗槽积霜', '冰沿着暖器格栅爬。把窗槽擦干，或去做一次除霜保养。')
-    if (before < 4 && r.ice === 4) api?.note?.(s, '暖器保护', '格栅冻住了。先去除霜，今晚再开。')
+    if (before < 2 && r.ice === 2) api?.note?.(s, '窗槽积霜', '窗槽里的冰爬到了暖器格栅上。')
+    if (before < 4 && r.ice === 4) api?.note?.(s, '暖器保护', '格栅冻住了，暖器保护灯亮了。')
   }
   function offer(s, a) {
     if (HousePower.handles(a)) return HousePower.offer(s, a)
@@ -173,7 +173,7 @@
           (warm.min ? '含回温 ' + warm.min + ' 分钟，费用 ¥' + warm.fee + '。' : '') +
           '补入 ' +
           (due / 200).toFixed(2) +
-          ' kWh，冷天可用电量会减少。' +
+          ' kWh。' +
           grid.station,
         reason,
       }
@@ -477,13 +477,12 @@
       return '<div class="rf-kit' + (q.reason ? ' is-locked' : '') + '">' + icon + inner + '</div>'
     }
     const routes = (zones) =>
+      '<details><summary>街区一览</summary>' +
       zones
         .filter((z) => z !== s.loc)
-        .map((z) => ({ z, time: W.road(s, s.loc, z).min }))
-        .sort((a, b) => a.time - b.time)
-        .slice(0, 2)
-        .map((v) => travel(v.z))
-        .join('')
+        .map((z) => travel(z))
+        .join('') +
+      '</details>'
     let out =
       '<div class="rf-panel"><div class="rf-top"><div><small>改装工单　' +
       (types.length - todo.length) +
@@ -531,25 +530,12 @@
             )
             .join('') +
           '</div>'
-        const sleep = W.sleepPlan(s, 'park')
-        const overnight = Math.min(sleep.estimate || sleep.wish || 480, (W.end - s.t) / 60)
-        const cold = W.instrument(s, 'info') === 3 && overnight > 0 ? '，约低至 ' + sleep.low + '°C' : ''
-        const run = plan(s, 'park', overnight, false, sleep)
-        out += note(
-          '若现在睡到自然醒，按约 ' +
-            Math.ceil(overnight) +
-            ' 分钟估算' +
-            cold +
-            '。' +
-            (run.text || '暖器待命。') +
-            (run.draw ? '届时余电约 ' + pct(s, r.power - run.draw) + '。' : '')
-        )
+        const issue = CabinAir.blocked(s)
+        if (issue) out += note(issue)
       }
       if (r.power < capacity || HousePower.preheat(s).min) out += item('charge')
       if (unit && (r.lint || r.ice)) out += item('service')
-      if (!HousePower.openDocks(s).includes(s.loc))
-        out += label('最近的驻车电桩') + routes(HousePower.openDocks(s))
-      if (unit) out += note('滤芯用尽，下一次取暖前要更换。潮气结成冰会卡住格栅，清早擦净窗槽有助于除霜。')
+      if (!docks.includes(s.loc)) out += label('驻车桩名录') + routes(docks)
     }
     out += HousePower.view(s, ui)
     if (!s.loaded && (i.pane || unit)) out += row('nav:cabin', '照看车窗与寝具', Moisture.summary(s), '', 'truck')
@@ -563,14 +549,9 @@
         )
       if (q.reason) out += note(q.reason)
       out += todo.map(item).join('') + item('unit-new')
-      if (!station(s)) out += label('附近可安装') + routes(installers)
+      if (!station(s)) out += label('改装工坊名录') + routes(installers)
     }
-    return (
-      out +
-      note(
-        '暖器向铺位送暖，额定 300 至 375 W。电暖和人体呼吸不产生一氧化碳。避开装卸棚尾气，开风口不能保证安全。固定件随车交割。'
-      )
-    )
+    return out + note('电暖器朝铺位送风，额定 300 至 375 W。开风口不能防止一氧化碳中毒。固定件随车交割。')
   }
   globalThis.Retrofit = Object.freeze({ plan, enter, finish, tick, swap, valid, offer, act, air, link, view })
 })()

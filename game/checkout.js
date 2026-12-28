@@ -11,7 +11,7 @@
     ['大周', 'locker', 'gloves', 'bag'],
   ]
   function order(seed) {
-    const draw = (key) => W.seedAt(seed, 609031 + key)
+    const draw = (key) => W.seedAt(seed, 609031 + key, 'office.staff')
     const seats = staff.map((_, id) => id).sort((a, b) => draw(a) - draw(b))
     const keys = Object.keys(W.offices).filter((k) => shared.includes(W.offices[k][3]))
     const duration = W.officeClosing - W.officeStart

@@ -60,7 +60,7 @@
       const output = globalThis.Pressures?.has(s, 'catering') && ['veg', 'fruit'].includes(k) ? 0.5 : 1
       for (let z = 0; z < count; z++) {
         const i = id(k, z),
-          rand = W.seedAt(s.seed, 51420 + d * 163 + i)
+          rand = W.seedAt(s.seed, 51420 + d * 163 + i, 'supply.lot', d, i)
         const pulse = Market.signal(s, z, d)
         const freeze = k === 'heat' ? Math.max(0, -f.low - 8) * 0.044 : 0
         const disruption = stops[z].level
@@ -86,7 +86,7 @@
           p.bins[i] += make
         }
       }
-      const first = W.seedAt(s.seed, d + 4277) % count
+      const first = W.seedAt(s.seed, d + 4277, 'supply.truck') % count
       for (let step = 0; step < count; step++) {
         const z = (first + step) % count
         if (source(k, z) || stops[z].level === 2) continue
@@ -206,7 +206,11 @@
         for (const from of origins) {
           if (p.bins[id(k, from)] < demand * 2) continue
           const priority =
-            1 - stock / limit(k, z) + (W.seedAt(s.seed, 9600 + d * 201 + id(k, z) + from * 67) % 30) / 100
+            1 -
+            stock / limit(k, z) +
+            (W.seedAt(s.seed, 9600 + d * 201 + id(k, z) + from * 67, 'supply.substitute', d, id(k, z), from) %
+              30) /
+              100
           const key = d + ':supply:' + from
           if (!s.done.includes(key) && (!best || priority > best.priority))
             best = { id: key, name: name + '补货', key: k, from, to: z, qty: demand, priority }

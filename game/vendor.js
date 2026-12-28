@@ -22,7 +22,7 @@
   const noisy = (s) => Exposure.warning(s) || (Metabolism.locked(s) ? Metabolism.stop(s) : '')
   const blank = () => ({ cards: {}, book: [], shift: null })
   const token = (s, k, t = s.t, z = s.loc) =>
-    W.seedAt(s.seed, 4631000 + 128 * serial(t) + z * 4 + keys.indexOf(k))
+    W.seedAt(s.seed, 4631000 + 128 * serial(t) + z * 4 + keys.indexOf(k), 'vendor.ticket')
   const paper = (k) => roles[k][0] + ' · ' + roles[k][6]
   const cardName = (k) => roles[k][0] + ' · ' + roles[k][2]
   const flag = (test, text) => (test ? text : '')
@@ -361,7 +361,7 @@
     const { q, picks } = shift,
       step = picks.length
     const id = token(s, q.k, q.at, q.z),
-      hash = W.seedAt(id, 625 + step)
+      hash = W.seedAt(s.seed, 625 + step, 'vendor.challenge', id)
     const digit = 10 + (hash % 87),
       pin = 1100 + ((hash >>> 8) % 8700),
       low = 2 + ((hash >>> 16) % 4)

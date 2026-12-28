@@ -12,9 +12,9 @@
   const assignment = [0, 1, 2, 5, 3, 3, 1, 2, 4, 4, 3, 5, 3, 1, 4, 5, 3, 3, 0, 2, 4, 4, 3, 5]
   function signal(s, zone, d = W.day(s)) {
     const category = assignment[zone]
-    const cycle = W.seedAt(s.seed, 34150 + category) % 3
+    const cycle = W.seedAt(s.seed, 34150 + category, 'market.cycle') % 3
     const lot = Math.floor((d - 1 + cycle) / 3)
-    const ticket = W.seedAt(s.seed, 39700 + category * 100 + lot) % 100
+    const ticket = W.seedAt(s.seed, 39700 + category * 100 + lot, 'market.ticket') % 100
     const commuter = category === 3 && d >= 68 && d <= 76
     const index = commuter ? 2 : ticket < 18 ? 1 : ticket < 55 ? 0 : ticket < 88 ? 2 : 3
     const [group, ...names] = sectors[category]

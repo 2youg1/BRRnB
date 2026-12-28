@@ -182,6 +182,7 @@ function patrol() {
 }
 function roads() {
   const outcomes = new Set()
+  const observed = [new Set(), new Set()]
   const cases = { move: [20, 8], tow: [45, 14], quiet: [5, 0], yard: [8, 0] }
   for (let z = 0; z < 24; z++)
     for (let d = 0; d < 12; d++) {
@@ -189,7 +190,11 @@ function roads() {
       const arrival = enRoute.t + 2 * H
       const before = copy(enRoute)
       const report = P.scout(enRoute, z, arrival)
-      assert.ok(report.text)
+      assert.match(report.text, /挂牌夜泊/)
+      assert.equal(report.high, false)
+      assert.doesNotMatch(report.text, /警车|巡查|劝离|移车板|无主空地|挪车|寒意/)
+      assert.equal(P.scout(enRoute, enRoute.loc, arrival).high, false)
+      assert.equal(P.scout({ ...enRoute, transit: true }, z).high, false)
       assert.deepEqual(enRoute, before)
       if (z >= districts) continue
       enRoute.transit = true
@@ -197,7 +202,10 @@ function roads() {
       delete enRoute.transit
       transfer(enRoute, z)
       const here = P.scout(enRoute, z)
-      assert.deepEqual(here, report)
+      assert.notEqual(here.text, report.text)
+      assert.equal(here.high, here.text.includes('巡查车'))
+      assert.equal(here.high, P.view(enRoute, ui).includes('lb-patrol'))
+      assert.doesNotMatch(here.text, /会被|寒意|预计|再巡|取车|绕行|移车板|\d+ 分钟/)
       assert.ok(P.view(enRoute, ui).includes(here.text))
       enRoute.l.cash = 0
       assert.ok(P.canStealth(enRoute))
@@ -208,8 +216,8 @@ function roads() {
       const id = enRoute.parking.position
       const [min, cold] = cases[id]
       outcomes.add(id)
-      assert.equal(here.high, cold > 0)
-      assert.ok(here.text.includes(min + ' 分钟'))
+      observed[Number(here.high)].add(id)
+      assert.ok(enRoute.history.at(-1).text.includes('已用 ' + min + ' 分钟'))
       assert.equal(enRoute.t, arrival + min * 60)
       assert.equal(enRoute.chill, cold)
       assert.equal(enRoute.l.cash, 0)
@@ -219,6 +227,7 @@ function roads() {
       assert.ok(P.valid(enRoute))
     }
   assert.deepEqual(outcomes, new Set(Object.keys(cases)))
+  for (const seen of observed) assert.ok(seen.has('quiet') && seen.has('move') && seen.has('tow'))
   const paid = state()
   P.buy(paid, api)
   assert.ok(!P.canStealth(paid))
@@ -238,7 +247,7 @@ function nights() {
       assert.deepEqual(s, before)
       assert.ok(r.fee === 0 && r.broken && r.quality >= 0.15 && r.quality < 1)
       assert.ok(r.late >= 0 && r.loss >= 0 && r.loss <= 4)
-      const type = r.text.includes('无主') ? 'vacant' : r.patrols ? 'patrol' : 'empty'
+      const type = r.yard ? 'vacant' : r.patrols ? 'patrol' : 'empty'
       modes.add(type)
       if (type === 'vacant') vacant = copy(s)
       const html = P.view(s, ui)
@@ -269,7 +278,11 @@ function nights() {
 function movement() {
   const dry = (s) => ({ ...copy(s), tank: { id: 'thin-0', raw: 0, last: -1, prime: 0 } })
   const spots = Array.from({ length: 24 }, (_, z) => state(z))
-  const base = spots.find((s) => P.scout(s, s.loc).text.includes('会被劝离'))
+  const base = spots.find((s) => {
+    const v = copy(s)
+    P.act(v, 'stealth', api)
+    return v.parking.position === 'move'
+  })
   assert.ok(base)
   const before = copy(base)
   const cost = Energy.relocation(before)
@@ -291,7 +304,7 @@ function movement() {
   P.tick(automatic, api)
   assert.equal(automatic.garage.distance, 0.5)
   const low = dry(base)
-  assert.throws(() => P.act(low, 'stealth', api), /补给/)
+  assert.throws(() => P.act(low, 'stealth', api), /挪车/)
   advance(low, 60)
   assert.equal(low.parking.position, 'impound')
   assert.equal(low.parking.delay, 45)
@@ -485,7 +498,8 @@ function freight() {
   assert.equal(P.loading(s, 5, schedule.end).active, false)
   const earlier = { ...s, t: 12 * H }
   assert.match(P.view(earlier, ui), /装卸班|夜间装卸/)
-  assert.match(P.view(earlier, ui), /另看/)
+  assert.match(P.view(earlier, ui), /张运单.*组货/)
+  assert.doesNotMatch(P.view(earlier, ui), /另看|路耗约|夜泊约/)
   assert.equal(P.plan(earlier, 'park', 180).fee, C.parking[5])
   const frozen = P.plan(s, 'park', 450)
   assert.equal(frozen.fee, C.parking[5] + schedule.extra)
@@ -508,3 +522,127 @@ function freight() {
 clocks()
 freight()
 console.log('日票边界、休息收据、提前醒来与实际挪车、装卸排班与凭证通过')
+
+function curbPrivacy() {
+  const visits = new Map()
+  let checks = 0
+  for (const hour of [9, 21])
+    for (let d = 0; d < 8; d++)
+      for (let z = 0; z < districts; z++) {
+        const sample = state(z, d * D + hour * H)
+        const movement = Energy.relocation(sample)
+        const meter = (raw) => ({ ...copy(sample), tank: { id: 'thin-0', raw, prime: 0, last: -1 } })
+        const low = meter(movement.used - 1)
+        const exact = meter(movement.used)
+        const posted = P.scout(sample, z)
+        const future = P.scout(sample, z, sample.t + 3 * H)
+        const remote = P.scout(sample, (z + 1) % districts)
+        for (const r of [
+          future,
+          remote,
+          P.scout({ ...sample, transit: true }, z),
+          P.scout({ ...sample, journey: { to: z } }, z),
+        ]) {
+          assert.equal(r.high, false)
+          assert.equal(r.blocked, undefined)
+          assert.match(r.text, /挂牌夜泊/)
+          assert.doesNotMatch(r.text, /警车|移车板|劝离|巡查|寒意|找位|半公里/)
+        }
+        if (hour === 21) assert.equal(posted.high, false)
+        assert.equal(P.canStealth(low), false)
+        assert.equal(P.scout(low, z).blocked, true)
+        assert.equal(P.scout(low, z).high, posted.high)
+        const denied = P.plan(low, 'rough')
+        assert.ok(denied.issue && denied.movement.blocked)
+        assert.equal(denied.patrols, 0)
+        assert.equal(denied.search, 0)
+        assert.doesNotMatch(P.view(low, ui), /stealth|预计挪车|寒意 \+|会被劝离/)
+        const backup = copy(low)
+        assert.throws(() => P.act(low, 'stealth', api), /半公里/)
+        assert.throws(() => P.enter(low, 'rough', api), /半公里/)
+        assert.deepEqual(copy(low), backup)
+        assert.ok(P.canStealth(exact))
+        assert.deepEqual(P.scout(exact, z), posted)
+        assert.match(P.view(exact, ui), /stealth/)
+        const night = P.plan(exact, 'rough')
+        assert.equal(night.movement.count, 1)
+        assert.ok(!night.issue)
+        const nearby = copy(exact)
+        nearby.empty = 34
+        nearby.meals = 0
+        nearby.thirst = 70
+        nearby.lastMeal = 0
+        nearby.l.cash = 0
+        nearby.p.charge = 0
+        assert.equal(P.canStealth(nearby), true)
+        assert.deepEqual(P.scout(nearby, z), posted)
+        assert.deepEqual(P.plan(nearby, 'rough'), night)
+        const parked = copy(exact)
+        P.enter(parked, 'rough', api)
+        assert.equal(Energy.status(parked).raw, night.yard ? 0 : movement.used)
+        P.act(exact, 'stealth', api)
+        const outcome = exact.parking.position
+        assert.equal(Energy.status(exact).raw, ['yard', 'move'].includes(outcome) ? 0 : movement.used)
+        assert.doesNotMatch(P.summary(exact), /再巡|巡查时刻/)
+        const key = hour + '-' + outcome
+        visits.set(key, (visits.get(key) || 0) + 1)
+        checks++
+      }
+  for (const hour of [9, 21])
+    for (const id of ['yard', 'move', 'quiet', 'tow']) assert.ok(visits.has(hour + '-' + id))
+  const street = state(1, 21 * H)
+  const kinds = new Set()
+  let visible
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = { ...street, seed }
+    const plan = P.plan(s, 'rough')
+    assert.ok(!plan.yard)
+    kinds.add(!!plan.patrols)
+    const frame = {
+      name: plan.name,
+      text: plan.text,
+      late: plan.late,
+      search: plan.search,
+      loss: plan.loss,
+      quality: plan.quality,
+      issue: plan.issue,
+      scout: P.scout(s, s.loc),
+    }
+    if (visible) assert.deepEqual(frame, visible)
+    else visible = frame
+  }
+  assert.equal(kinds.size, 2)
+  console.log('停车现场与远程信息隔离、昼夜半公里余量边界', checks, '组，夜间巡查对照', 60, '组')
+}
+curbPrivacy()
+
+function parkedCommands() {
+  const results = new Set(),
+    wakes = new Set()
+  for (const seed of [0, 2, 6, 7]) {
+    const current = fixture(seed)
+    const reserve = Energy.relocation(current).used
+    const low = copy(current)
+    low.tank.raw = reserve - 1
+    assert.ok(W.validSave(low))
+    const before = copy(low)
+    for (const cmd of [['stealth'], ['sleep', 'rough', 180]]) {
+      const r = W.step(low, ...cmd)
+      assert.match(r.error, /半公里/)
+      assert.equal(r.s, low)
+      assert.deepEqual(copy(low), before)
+    }
+    const exact = copy(current)
+    exact.tank.raw = reserve
+    const after = act(exact, 'stealth')
+    results.add(after.parking.position)
+    const moved = ['move', 'yard'].includes(after.parking.position)
+    assert.equal(after.tank.raw, moved ? 0 : reserve)
+    const slept = act(exact, 'sleep', 'rough', 180)
+    wakes.add(slept.dream.reason)
+    if (slept.dream.reason === 'alarm') assert.equal(slept.tank.raw, reserve)
+  }
+  assert.deepEqual(results, new Set(['quiet', 'move', 'tow', 'yard']))
+  assert.ok(wakes.has('alarm') && wakes.has('relocate'))
+}
+parkedCommands()

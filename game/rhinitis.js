@@ -4,7 +4,7 @@
   const H = 3600,
     D = 86400
   const limit = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
-  const onset = (s) => (6 + (W.seedAt(s.seed, 91201) % 2)) * D + 6 * H
+  const onset = (s) => (6 + (W.seedAt(s.seed, 91201, 'health.rhinitis') % 2)) * D + 6 * H
   const books = ['r01', 'r02', 'r03', 'r04', 'r05', 'r06']
   const known = (s) => s.rhinitis?.learned || s.noseNote || books.some((id) => Library.has(s, id))
   function initial(s, time, legacy) {

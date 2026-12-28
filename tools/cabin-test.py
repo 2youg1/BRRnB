@@ -67,7 +67,10 @@ def test_warmers(browser, url, _work):
     assert before["l"]["cash"] - data()["l"]["cash"] == 6800
     assert data()["t"] - before["t"] == 4 * 60 and data()["localHeat"]["cell"] > 0
     assert page.locator("[data-kb-fold][open]").count() == 2
-    go("heatkit:palm:high")
+    go("heatkit:liner:on")
+    assert data()["localHeat"]["liner"] and "已加隔层" in heat.inner_text()
+    go("heatkit:liner:off", "heatkit:palm:high")
+    assert not data()["localHeat"]["liner"]
     assert data()["localHeat"]["mode"] == 2
     assert page.locator(".kb-heat .kb-air-news").is_visible()
     heat.press("ArrowLeft")
@@ -151,15 +154,19 @@ def test_workshop(browser, url, _work):
         s.cabin.glass=-6
     """)
     go("nav:rest")
+    assert not page.locator(".kb-window .kb-glass-wet").count()
     assert "凝露" in meter.locator("summary").inner_text()
     meter.locator("summary").click()
     assert "ppm" not in meter.inner_text()
     dimensions(g)
     restore(g, """
         s.cabinAir.ice=100
+        s.cabin.water=60
     """)
     go("nav:rest")
-    assert "结冰" in meter.locator("summary").inner_text()
+    assert page.locator(".kb-window .kb-glass-wet").count() == 2
+    assert "白霜" in page.locator(".kb-bedtime").inner_text()
+    assert "风机冻堵" in meter.locator("summary").inner_text()
     meter.locator("summary").click()
     assert not g.button("air:high").count()
     go("air:clear")
@@ -207,6 +214,8 @@ def test_incidents(browser, url, _work):
         if(!CabinAir.site(s).high)throw Error('没有触发货棚故障')
     """)
     go("nav:rest")
+    assert not page.locator(".kb-night :is(.kb-risk,.kb-danger)").count()
+    assert page.evaluate("s=>Repose.here(s)", data()) in page.locator(".kb-bedtime").inner_text()
     console = page.locator(".kb-console")
     assert "货棚" in console.inner_text() and "求助" in console.inner_text()
     assert g.button("air:away").count()
