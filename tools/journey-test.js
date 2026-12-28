@@ -56,6 +56,44 @@ for (const base of [start, ice]) {
   }
 }
 const trip = next(start, 'travel', 9)
+function roadside() {
+  const j = trip.journey
+  const arrival = trip.t + j.left * 60
+  const scout = globalThis.Parking.scout(trip, j.to, arrival)
+  assert.ok(scout.text)
+  const visible = render(trip, 'view')
+  assert.ok(visible.includes(j.via) && visible.includes(scout.text))
+  assert.ok(visible.includes(W.clock(arrival) + ' 到'))
+  assert.doesNotMatch(visible, /体感\s*-?\d/)
+  try {
+    globalThis.W = {
+      ...W,
+      weather(s, at, z) {
+        assert.ok(at !== arrival || z !== j.to, '途中不读取抵达时的目的地气象')
+        return W.weather(s, at, z)
+      },
+    }
+    assert.equal(render(trip, 'view'), visible)
+  } finally {
+    globalThis.W = W
+  }
+  const stuck = structuredClone(trip)
+  stuck.frost.load = 61
+  stuck.packUntil = stuck.t + 13 * 60
+  assert.ok(W.validSave(stuck))
+  const shoulder = render(stuck, 'view')
+  assert.match(shoulder, /手脚僵得不听使唤/)
+  assert.match(shoulder, /drive:park 靠边等一阵 .*暖具还热着.*30 分钟/)
+  assert.doesNotMatch(shoulder, /drive:on|drive:heat|分钟后取暖包用尽|13 分钟/)
+  assert.equal(render({ ...stuck, packUntil: stuck.t + 17 * 60 }, 'view'), shoulder)
+  assert.ok(W.step(stuck, 'drive', 'on').error)
+  const waited = next(stuck, 'drive', 'park')
+  assert.equal(waited.t, stuck.t + 30 * 60)
+  assert.ok(waited.packUntil <= waited.t)
+  assert.ok(W.validSave(waited))
+  assert.deepEqual(next(W.restore(JSON.parse(JSON.stringify(stuck))), 'drive', 'park'), waited)
+}
+roadside()
 const due = structuredClone(start)
 assert.ok(globalThis.Ledger.earn(due.l, 'road-transfer', '复检工资', 25850, trip.t + 60))
 const onTime = next(next(due, 'travel', 9), 'drive', 'on')
@@ -72,6 +110,7 @@ assert.match(render(back, 'curb'), /已折返/)
 const sold = next(next(start, 'garage', 'review', 'sell'), 'garage', 'sell')
 const bus = next(sold, 'travel', 2)
 assert.match(render(bus, 'view'), /公交前窗/)
+assert.doesNotMatch(render(bus, 'view'), /方向盘摸着冰凉|体感\s*-?\d/)
 assert.doesNotMatch(render(bus, 'view'), /货厢/)
 assert.doesNotMatch(render(next(bus, 'drive', 'on'), 'curb'), /货厢/)
 const job = W.orders(start).find((j) => j.count && j.from === start.loc && !j.pro)

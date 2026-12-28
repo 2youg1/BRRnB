@@ -78,6 +78,7 @@ function samples() {
     const base = id === 'd54' ? go(s, 'd53', 'wear') : s
     const offers = actions(base, id)
     assert.ok(offers.length, id)
+    for (const q of offers) assert.doesNotMatch(q.title + q.reason, /\d+\s*小时|\d{2}:\d{2}/)
     assert.ok(
       offers.every(
         (q) => Number.isInteger(q.minutes) && Number.isInteger(q.cost) && q.cost >= 0 && q.minutes >= 0
@@ -91,6 +92,8 @@ function samples() {
     assert.ok(q, id + JSON.stringify(offers))
     const key = q.go.split(':')[2]
     const v = go(base, id, key)
+    for (const active of actions(v, id))
+      assert.doesNotMatch(active.title + active.reason, /\d+\s*小时|\d{2}:\d{2}/)
     reachable.push(id)
     if (O.unique(id)) assert.equal(P.qty(v, id), 1)
     else assert.equal(P.qty(v, id), 0, id)
@@ -100,6 +103,38 @@ function samples() {
   assert.deepEqual(before, clone(s))
   assert.equal(reachable.length, 42)
   return s
+}
+function observations(s) {
+  for (const [id, price, grams] of [
+    ['d52', 23, 125],
+    ['d85', 5, 59],
+  ]) {
+    const item = P.item(id)
+    assert.doesNotMatch(item.detail, /叠加|效果|较好|取最好/)
+    assert.equal(item.price, price)
+    assert.equal(item.grams, grams)
+  }
+  const wearing = go(s, 'd53', 'wear')
+  assert.equal(wearing.t - s.t, 3 * 60)
+  const until = wearing.outfit.until.d53
+  assert.equal(until - wearing.t, 8 * hour)
+  const current = actions(wearing, 'd53')[0]
+  assert.equal(current.title, '戴棉手套')
+  assert.match(current.reason, /还戴着/)
+  const restored = W.restore(clone(wearing))
+  assert.deepEqual(actions(restored, 'd53')[0], current)
+  const last = { ...restored, t: until - 1 }
+  assert.equal(O.effects(last).gloves, true)
+  assert.deepEqual(actions(last, 'd53')[0], current)
+  blocked(last, 'd53', 'wear')
+  const expired = { ...restored, t: until }
+  assert.equal(O.effects(expired).gloves, false)
+  assert.equal(actions(expired, 'd53')[0].reason, '')
+  const scarf = { ...s, items: { ...s.items, scarf: true } }
+  assert.match(actions(scarf, 'd52')[0].reason, /围巾/)
+  blocked(scarf, 'd52', 'wear')
+  const ice = actions(s, 'd86')[0]
+  assert.ok(ice.minutes >= 8 && ice.cost >= 3)
 }
 function protection(s) {
   let v = s
@@ -192,6 +227,7 @@ function stores() {
   }
 }
 const all = samples()
+observations(all)
 stores()
 protection(all)
 console.log('44 件日用品 · 42 种实用操作、2 件厨房衔接、库存扣除、冷却与跨时段、存读档通过')

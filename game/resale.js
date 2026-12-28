@@ -296,7 +296,7 @@
     const reason = occupied
       ? '还盛着一份饭。'
       : locked
-        ? '正在使用，到 ' + W.when(active(s, id)) + '。'
+        ? '正在使用，暂时交不出来。'
         : !q.condition
           ? '已经报废。'
           : ''

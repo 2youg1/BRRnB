@@ -221,7 +221,7 @@
               : weather.gust >= 14
                 ? '阵风较强'
                 : '')
-    return RoadArt.film(s, {
+    const film = RoadArt.film(s, {
       from,
       to,
       stage,
@@ -238,10 +238,11 @@
       was: part,
       ...cut,
     })
+    return { film, weather }
   }
   function loaded(s) {
     if (!s.loaded || !s.job?.count) return ''
-    return scene(s, { ...s.job, started: s.t }, 0, 'load')
+    return scene(s, { ...s.job, started: s.t }, 0, 'load').film
   }
   function shoulder(s, { note, row }) {
     const j = s.journey
@@ -255,8 +256,7 @@
       out += row('care:warm', '借座 · ' + gate.where, '最后一张休息条 · 35 分钟', '¥' + gate.fee, 'jacket')
     }
     if (!stuck) return out
-    const min = s.packUntil > s.t ? Math.min(30, Math.ceil((s.packUntil - s.t) / 60)) : 30
-    const plain = W.shelter(s, false, min).text + (min < 30 ? ' · ' + min + ' 分钟后取暖包用尽' : '')
+    const plain = W.shelter(s, false, 30).text
     out += row('drive:park', '靠边等一阵', plain, '30 分钟', 'truck')
     if (canPack(s))
       out += row(
@@ -280,24 +280,35 @@
       out += note('换班车队到 ' + W.when(s.reliefAt + 7 * W.D) + ' 再来。')
     return out
   }
+  function roadFeel(s, weather) {
+    const bus = s.journey.bus
+    const rider = { ...s, transit: true, labor: bus ? 'inside' : 'drive' }
+    const cold = Frost.sensation(rider, { weather: () => weather })
+    if (Frost.impaired(s)) return '手脚僵得不听使唤'
+    if (cold >= 3) return '身上直打颤'
+    if (cold >= 2) return '肩背阵阵发冷'
+    if (cold) return '袖口透着凉意'
+    if (!bus && (s.cabin?.temp ?? weather.temp) < 0) return '方向盘摸着冰凉'
+    return '手脚还算暖和'
+  }
   function view(s, { note, row, line, primary, fee }) {
     const j = s.journey
     const arrival = s.t + j.left * 60
     const scout = Parking.scout(s, j.to, arrival)
-    const dest = W.weather(s, arrival, j.to)
+    const { film, weather } = scene(
+      s,
+      j,
+      (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)),
+      j.stopped ? 'rest' : 'road',
+      scout.high
+    )
     const warn = shoulder(s, { note, row })
     const hold = s.job?.from === j.to ? line('登记截止', W.clock(s.job.deadline)) : ''
     const clue = Dispatch.clue(s, j.to)
     return (
       line(place(j.from) + ' → ' + place(j.to), W.clock(s.t)) +
-      scene(
-        s,
-        j,
-        (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)),
-        j.stopped ? 'rest' : 'road',
-        scout.high
-      ) +
-      line(j.via, place(j.to) + '　体感 ' + dest.feel + '°C') +
+      film +
+      line(j.via, roadFeel(s, weather)) +
       (j.bus ? '' : note(scout.text)) +
       (clue ? note(clue) : '') +
       warn +
@@ -358,7 +369,7 @@
         cut?.back ? 0 : 1,
         cut?.unload ? 'unload' : 'arrive',
         scout.high
-      ) +
+      ).film +
       enRoute(s, cut) +
       Frost.banner(s, { note, row }) +
       (!bus
@@ -385,7 +396,7 @@
     const arrival = s.t + (b.duration - Math.floor((b.duration * b.step) / b.segments)) * 60
     const r = Parking.scout(s, j.to, arrival)
     return (
-      scene(s, road, progress(b), 'haul', r.high) +
+      scene(s, road, progress(b), 'haul', r.high).film +
       '<small class="route-caption">' +
       (b.step === 0 ? route.via + '　→　' + place(j.to) : r.text) +
       '</small>'

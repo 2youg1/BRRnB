@@ -137,6 +137,36 @@ function limits() {
   assert.ok(!P.valid({ ...s, provisions: { ...s.provisions, goods: { d01: { qty: 13 } } } }))
   assert.ok(P.valid({}))
 }
+function suppliesInUse() {
+  for (const id of ['d05', 'd07', 'd12', 'd24', 'd27', 'd29', 'd30', 'd38', 'd40']) {
+    const s = base()
+    const pack = ['d05', 'd29', 'd30'].includes(id)
+    const action = pack ? 'pack' : 'care'
+    if (id === 'd05') s.bed = 'bag'
+    if (id === 'd38') s.cabin.water = 100
+    add(s, id, pack ? 2 : 1)
+    const menu = (v) => P.bag(v).find((q) => q.id === id).actions[0]
+    const before = menu(s)
+    const r = W.step(s, 'ration', id, action)
+    assert.equal(r.error, undefined, id)
+    assert.equal(r.s.t - s.t, before.minutes * 60)
+    assert.equal(P.qty(r.s, id), 1)
+    const used = W.restore(clone(r.s))
+    assert.ok(W.validSave(used))
+    const active = menu(used)
+    assert.ok(active.reason)
+    assert.doesNotMatch(active.reason, /\d{2}:\d{2}|小时|分钟|等到/)
+    assert.equal(active.cost, before.cost)
+    const repeat = W.step(used, 'ration', id, action)
+    assert.equal(repeat.error, active.reason)
+    assert.equal(repeat.s, used)
+    const until = used.provisions.timers[id]
+    assert.ok(until > used.t)
+    assert.deepEqual(menu({ ...used, t: until - 1 }), active)
+    assert.equal(P.packed({ ...used, t: until }, id), false)
+    assert.equal(menu({ ...used, t: until }).reason, '')
+  }
+}
 function batches() {
   const s = base()
   add(s, 'b01', 2)
@@ -208,6 +238,7 @@ function books() {
 }
 catalog()
 limits()
+suppliesInUse()
 batches()
 books()
 console.log('Provisions: capacity, batch order, expiry, reading unlocks, source links and saves passed.')

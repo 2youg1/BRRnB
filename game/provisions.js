@@ -2289,9 +2289,19 @@
       'd35',
       'd37',
     ].includes(id)
-  const till = (s, id) => s.provisions?.timers[id] || 0
-  const packed = (s, id) => till(s, id) > s.t
-  const tooSoon = (s, id) => (packed(s, id) ? '等到 ' + W.when(till(s, id)) + '。' : '')
+  const packed = (s, id) => (s.provisions?.timers[id] || 0) > s.t
+  const inUse = {
+    d05: '被子外面还套着袋子。',
+    d07: '毛巾摸着还潮。',
+    d12: '换下来的袜子还在晾。',
+    d24: '浴巾还在晾。',
+    d27: '衣物刷上还沾着泥。',
+    d29: '食袋外层已经放了干燥剂。',
+    d30: '干衣服还封在袋子里。',
+    d38: '海绵里还有水。',
+    d40: '换下来的内衬还在晾。',
+  }
+  const tooSoon = (s, id) => (packed(s, id) ? inUse[id] || '这件还在用。' : '')
   const fluid = (s) => globalThis.Disruption?.grid?.(s)?.water ?? 1
   const carOnly = (s, ids, id) => (ids.includes(id) && !vehicle(s) ? '车还在车行。' : '')
   function actions(s, entry) {

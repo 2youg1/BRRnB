@@ -8,7 +8,7 @@
     ['雨披', '折在塑料包里，穿上能少淋湿外套。', 25, 0, 220, '出行'],
     ['防滑冰爪', '扣在鞋外。冻天出门搬货，落脚更稳。', 39, 0, 290, '出行'],
     ['护耳帽', '绒布翻边放下来，遮住两只耳朵。', 34, 0, 150, '衣着'],
-    ['针织脖套', '压进衣领。围巾已经围上时，挡风效果不叠加。', 23, 0, 125, '衣着'],
+    ['针织脖套', '针脚细密，翻下来的那截正好压进衣领。', 23, 0, 125, '衣着'],
     ['棉手套', '手上少受寒。搬货防磨还得找劳保手套。', 16, 0, 122, '衣着'],
     ['防水外手套', '套在棉手套或劳保手套外，挡住雪水。', 29, 0, 148, '衣着'],
     ['暖手袋', '带隔套，装一杯保温壶里的温水。', 26, 0, 138, '出行'],
@@ -41,7 +41,7 @@
     ['备用充电线', '配便携充电宝省去借线的工夫。', 12, 0, 42, '电子'],
     ['便携充电宝', '空电交货。去充电柜存两格电，随时给手机补电。', 89, 0, 244, '电子'],
     ['收纳网兜', '拎住一点零碎食物，配捆扎带额外加固。', 22, 0, 192, '容器'],
-    ['保鲜膜', '小卷，包紧干货盒。和食袋干燥剂取效果较好的一种。', 5, 0, 59, '容器'],
+    ['保鲜膜', '小卷，拉开能绕干货盒一圈，沿盒口压紧。', 5, 0, 59, '容器'],
     ['保冷冰袋', '需到冷柜换冰，减缓短保食品受热损耗。', 18, 0, 240, '容器'],
     ['便携筷勺组', '扣在一起的旅行餐具，到灶台省配餐费。', 17, 0, 62, '厨具'],
     ['手动开罐器', '带转柄，吃罐头和备餐时省工夫。', 16, 0, 140, '厨具'],
@@ -114,15 +114,15 @@
     d54: ['套上防水层', 2, 6, '袖口套在手套外面，少进些雪水。'],
     d55: ['装一杯壶里的温水', 4, 2, '隔着绒套，掌心先觉出一点热。'],
     d56: ['找张长椅坐一会儿', 18, 4, '长椅只空着一截，垫子折起来还能坐。'],
-    d68: ['系绳晾挂', 6, 10, '挂绳绷紧了，晾在上头的旧布再等一会儿就行。'],
+    d68: ['系绳晾挂', 6, 10, '挂绳绷紧了，湿布能摊开了。'],
     d69: ['撑开衣服晾一阵', 20, 4, '肩线撑开，袖口也翻了出来。'],
-    d72: ['在脚垫旁拆封', 3, 24, '把盒盖拉开一格，软包返潮会慢些。'],
+    d72: ['在脚垫旁拆封', 3, 24, '把盒盖拉开一格，露出一层吸湿珠。'],
     d73: ['擦一遍玻璃', 7, 8, '窗沿那圈水珠不容易往下淌了。'],
     d75: ['垫到铺盖底下', 6, 12, '垫子摊平，翻身时窸窸窣窣地响。'],
     d76: ['补车厢内衬边', 9, 24, '接缝压住了。尾门锁扣得另修。'],
     d78: ['扫净车顶积雪', 8, 8, '车头和车顶的雪扫干净了。'],
     d79: ['铲开车位前的积雪', 13, 8, '车场出口铲出两道轮印。'],
-    d85: ['裹紧干货盒', 4, 18, '干货收妥。货架期限照旧往前走。'],
+    d85: ['裹紧干货盒', 4, 18, '薄膜绷紧了，盒盖上的日期还看得清。'],
   }
   const care = {
     d57: ['擦润唇膏', 2, 0, 7],
@@ -152,7 +152,33 @@
     d86: 8,
   }
   const busy = (s) => s.shift || s.bench || s.journey
-  const time = (s, id) => (live(s, id) ? '到 ' + W.when(s.outfit.until[id]) + ' 后再用。' : '')
+  const inUse = {
+    d45: '鞋垫还在靴子里。',
+    d46: '羊毛袜还穿着。',
+    d47: '速干内衣还穿着。',
+    d48: '护膝还扣着。',
+    d49: '雨披还披着。',
+    d50: '冰爪还扣在鞋底。',
+    d51: '帽耳还放着。',
+    d52: '脖套还围着。',
+    d53: '棉手套还戴着。',
+    d54: '防水层还套在外面。',
+    d55: '暖手袋摸着还有温度。',
+    d68: '挂绳还绷着。',
+    d69: '衣服还晾在架上。',
+    d72: '脚垫旁的盒子已经拆封。',
+    d73: '玻璃刚擦过。',
+    d74: '布还湿着。',
+    d75: '垫子还铺在底下。',
+    d76: '胶带还粘得牢。',
+    d77: '网兜还扎得很紧。',
+    d78: '车顶刚扫过。',
+    d79: '车位前刚铲过雪。',
+    d80: '手电筒还亮着。',
+    d85: '干货盒已经裹好了。',
+    d86: '冰袋摸着还凉。',
+  }
+  const activeReason = (s, id) => (live(s, id) ? inUse[id] || '刚用过，先歇一会儿。' : '')
   const grid = (s) => globalThis.Disruption?.grid?.(s) || {}
   const warmFlask = (s) => s.flask?.sips && s.t - s.flask.filled < 6 * H
   const towel = (s) => s.cabin?.water >= 1 || s.cabin?.trim >= 1
@@ -194,7 +220,7 @@
         return !s.pantry?.lots.some((l) => l.until > s.t && Provisions.item(l.key)?.days > 3)
           ? '食袋里没有长保干货。'
           : Provisions.packed(s, 'd29')
-            ? '已放干燥剂，不必再裹。'
+            ? '干货盒里已经放了干燥剂。'
             : ''
       default:
         return ''
@@ -208,9 +234,8 @@
       out.push({ go: 'ration:' + id + ':' + key, title, minutes, reason: stop || reason, cost })
     const nav = (to, title) => out.push({ go: 'nav:' + to, title, reason: stop, cost: 0, minutes: 0 })
     if (gear[id]) {
-      const [title, min, duration] = gear[id]
-      const detail = id === 'd56' || id === 'd69' ? '' : ' · ' + duration + ' 小时'
-      add('wear', title + detail, min, time(s, id) || gearReason(s, id))
+      const [title, min] = gear[id]
+      add('wear', title, min, activeReason(s, id) || gearReason(s, id))
       if (id === 'd73' && s.cabin?.water > 35) nav('cabin', '先擦净窗槽')
       if (id === 'd75' && !['mat', 'bag', 'flat'].includes(s.bed)) nav('cargo', '先铺床')
     } else if (care[id]) {
@@ -218,7 +243,7 @@
       const soap = id === 'd70'
       const slow = ['d63', 'd66', 'd70'].includes(id) && grid(s).water < 0.7
       const reason =
-        time(s, id) ||
+        activeReason(s, id) ||
         (soap && !owned(s, 'd26') && !owned(s, 'd09')
           ? '需要洗衣液或洗衣皂。'
           : (soap || id === 'd63') && water(s)
@@ -237,15 +262,22 @@
         'brush',
         '刷牙 · 用一条牙膏',
         6,
-        time(s, 'd59') || pair(s, 'd59', 'd60') || (water(s) && !s.flask?.sips ? '水压低，壶里也没水。' : '')
+        activeReason(s, 'd59') ||
+          pair(s, 'd59', 'd60') ||
+          (water(s) && !s.flask?.sips ? '水压低，壶里也没水。' : '')
       )
     } else if (id === 'd74') {
-      add('pane', '擦净窗槽', 5, time(s, id) || (!vehicle(s) ? '车不在这里。' : !towel(s) ? '没有积水。' : ''))
-      add('cloth', '擦干袖子', 5, time(s, id) || (!wet(s) ? '衣服还干爽。' : ''))
+      add(
+        'pane',
+        '擦净窗槽',
+        5,
+        activeReason(s, id) || (!vehicle(s) ? '车不在这里。' : !towel(s) ? '没有积水。' : '')
+      )
+      add('cloth', '擦干袖子', 5, activeReason(s, id) || (!wet(s) ? '衣服还干爽。' : ''))
     } else if (id === 'd77' || id === 'd84') {
-      add('tie', '固定网兜 · 加挂 300 克', 5, time(s, 'd77') || pair(s, 'd84', 'd77'))
+      add('tie', '固定网兜 · 加挂 300 克', 5, activeReason(s, 'd77') || pair(s, 'd84', 'd77'))
     } else if (usePair(id, 'd80', 'd81')) {
-      add('lamp', '装电池 · 照明 8 小时', 3, time(s, 'd80') || pair(s, 'd80', 'd81'))
+      add('lamp', '给手电筒装电池', 3, activeReason(s, 'd80') || pair(s, 'd80', 'd81'))
     } else if (usePair(id, 'd82', 'd83')) {
       const units = s.outfit?.cells || 0
       const noBank = !owned(s, 'd83') ? '还缺便携充电宝。' : ''
@@ -269,7 +301,7 @@
       if (!Moisture.canCharge(s)) nav('cabin', '先晾手机')
     } else if (id === 'd86') {
       const q = Ledger.network(s)
-      add('ice', '冷柜换冰 · 保冷 8 小时', 8 + q.delay, time(s, id), 3 + q.fee)
+      add('ice', '冷柜换冰', 8 + q.delay, activeReason(s, id), 3 + q.fee)
     } else if (id === 'd87' || id === 'd88') nav('kitchen', id === 'd87' ? '带餐具去开伙' : '带开罐器去开伙')
     return out
   }
