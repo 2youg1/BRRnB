@@ -1883,6 +1883,7 @@
       now - lastPick < 280 &&
       recent === value &&
       value !== 'back' &&
+      value !== 'import' &&
       value !== 'atlas'
     )
       return

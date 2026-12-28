@@ -30,9 +30,9 @@ def disk(page, slot=key):
     return page.evaluate("k => JSON.parse(localStorage.getItem(k))", slot)
 
 
-def download(page, work, name):
+def download(page, work, name, action="export"):
     with page.expect_download() as event:
-        click(page, "export")
+        click(page, action)
     path = work / (name + ".json")
     event.value.save_as(path)
     content = json.loads(path.read_text(encoding="utf-8"))
@@ -149,5 +149,99 @@ def exercise(browser, url, work):
     print("Denied access still allows play and export", flush=True)
 
 
+def transfer(browser, url, work):
+    errors = []
+
+    def open_game(width):
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.grant_permissions(["clipboard-read", "clipboard-write"], origin=url.rstrip("/"))
+        context.on("page", lambda page: page.on("pageerror", lambda e: errors.append(str(e))))
+        context.add_init_script("""if(location.protocol==='http:')localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({still:true,sound:false}))""")
+        return visit(context, url)
+
+    def load_to(page, name):
+        with page.expect_file_chooser() as chooser:
+            click(page, "import")
+        chooser.value.set_files(work / (name + ".json"))
+
+    first = open_game(390)
+    click(first, "start")
+    field = first.locator("#start-seed")
+    field.fill("BRR-123")
+    click(first, "begin")
+    assert disk(first) is None and field.is_visible()
+    field.fill("上南泽")
+    first.locator("#start-savings").fill("99999")
+    assert first.locator("#start-savings").input_value() == "9999"
+    click(first, "contract:savings:3000", "contract:months:1", "contract:months:2")
+    assert field.input_value() == "上南泽"
+    click(first, "begin", "opening:skip", "leave", "yes", "opening:skip", "nav:settings")
+    opening = disk(first)
+    code = first.locator("#world-seed").inner_text()
+    assert code == opening["seed"] == "BRR-6B5E-631B-B073-51F7" and opening["l"]["cash"] == 1000000
+    click(first, "copyseed")
+    first.wait_for_function("async code => await navigator.clipboard.readText() === code",arg=code)
+    click(first, "close", "nav:phone", "nav:assistant")
+    assert not first.locator(".qd-compose").count()
+    click(first, "aiPlan:c", "yes")
+    member = disk(first)
+    assert member["l"]["cash"] == opening["l"]["cash"] - 19900
+    question = "小窗 321 这里玻璃上都是水，怎么办？"
+    write = first.locator(".qd-compose input")
+    write.fill(question)
+    assert disk(first) == member
+    write.press("Enter")
+    first.wait_for_function("k=>!!JSON.parse(localStorage[k]).chats",arg=key)
+    click(first, "close", "nav:settings")
+    full = download(first, work, "full-world")
+    shared = download(first, work, "share-world", "share")
+    assert full == disk(first) and full["t"] > member["t"]
+    assert full["p"]["charge"] < member["p"]["charge"]
+    assert question == full["chats"]["c"][-1]["question"]
+    assert "玻璃上的鱼" in full["chats"]["c"][-1]["answer"]
+    assert "小窗 321" not in json.dumps(shared,ensure_ascii=False)
+    assert shared == {k:v for k,v in full.items() if k != "chats"}
+    first.context.close()
+
+    other = open_game(1280)
+    click(other, "nav:settings")
+    load_to(other, "share-world")
+    assert code in other.locator(".save-ticket").inner_text()
+    assert disk(other) is None and not other.locator('[data-go="backuphere"]').count()
+    click(other, "yes")
+    assert disk(other) == shared
+    click(other, "nav:phone", "nav:assistant")
+    assert other.locator(".qd-compose").is_visible()
+    click(other, "close", "nav:settings", "home", "start")
+    other.locator("#start-seed").fill("  " + code.lower() + "  ")
+    click(other, "begin", "yes", "opening:skip", "leave", "yes", "opening:skip", "nav:settings")
+    assert disk(other) == opening
+    load_to(other, "full-world")
+    assert code in other.locator(".save-ticket").inner_text()
+    assert download(other, work, "before-restore", "backuphere") == opening
+    click(other, "no")
+    assert disk(other) == opening
+    load_to(other, "full-world")
+    click(other, "yes")
+    assert disk(other) == full and disk(other, spare) == opening
+    other.reload(wait_until="domcontentloaded")
+    click(other, "continue", "nav:phone", "nav:assistant")
+    assert question in other.locator(".sheet").inner_text()
+    click(other, "close", "nav:settings")
+    for text, message in [
+        ("{", "JSON"),
+        (json.dumps({"schema_version": 2}), "更新的游戏版本"),
+        ("雪"*1000001,"3 MB"),
+    ]:
+        (work / "invalid.json").write_text(text,encoding="utf-8")
+        load_to(other, "invalid")
+        other.wait_for_function("text=>document.getElementById('notice').textContent.includes(text)",arg=message)
+        assert not other.locator(".save-ticket").count()
+        assert disk(other) == full and disk(other, spare) == opening
+    other.context.close()
+    assert not errors, errors
+    print("Seed replay, paid knowledge, full backup, private copy, preview, rollback and cross-profile transfer passed",flush=True)
+
+
 if __name__ == "__main__":
-    web["check"](exercise)
+    web["check"](exercise, transfer)
