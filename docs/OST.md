@@ -1,4 +1,4 @@
-# HOME SOLD SEPARATELY · 上南泽电台
+# BRR&B · 上南泽电台
 
 [整碟播放列表](../game/ost/上南泽.m3u8) · [曲名、频道与分章](../game/tracks.js) · [音源与编排清单](../fixtures/score.json) · [逐曲检测](../fixtures/audio-checks.json)
 

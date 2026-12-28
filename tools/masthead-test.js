@@ -20,7 +20,17 @@ const check=(s,expected)=>{
   const data=fs.readFileSync(path.join(__dirname,'../game/',a.src))
   assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[1672,941])
   assert.equal((html.match(/class="mh-key/g)||[]).length,3)
-  assert.ok(html.includes('aria-label="HOME SOLD SEPARATELY"'))
+{
+  const sign=html.match(/<svg\b[^>]*class="logo"[\s\S]*?<\/svg>/)?.[0]||''
+  assert.match(sign,/aria-label="BRR&amp;B"/)
+  assert.match(sign,/role="img"/)
+  assert.match(sign,/viewBox="0 0 300 211"/)
+  assert.doesNotMatch(sign,/<(script|audio|image|animate|foreignObject|text)\b|undefined|NaN/)
+  const nodes=[...sign.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+  assert.equal(nodes.length,new Set(nodes).size)
+  for(const [,target] of sign.matchAll(/(?:href="|url\()#([\w-]+)/g))assert.ok(nodes.includes(target),target)
+  for(const k of ['brr','trim','lamps','aura','vacancy','red'])assert.ok(sign.includes('class="mh-'+k+'"'))
+}
   for(const link of ['start','ice','nav:settings'])assert.ok(html.includes('data-go="'+link+'"'))
   assert.equal(html.includes('data-go="continue"'),!!s)
   assert.equal(html.includes('查看结局'),s?.mode==='end')

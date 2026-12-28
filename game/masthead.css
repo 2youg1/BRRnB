@@ -26,15 +26,10 @@
   width:clamp(219px,min(25.8vw,43vh),458px);align-items:stretch;gap:clamp(32px,6.6vh,84px)
 }
 #scene.title .titlemark {
-  position:relative;width:100%;margin:0;isolation:isolate;
+  position:relative;width:100%;margin:0;isolation:isolate;pointer-events:none;
   filter:drop-shadow(0 5px 0 #030e1de8) drop-shadow(0 8px 15px #030b1fb0);
 }
-#scene.title .titlemark .logo {display:block;filter:none;width:100%;height:auto}
-#scene.title .titlemark::after {
-  content:"";position:absolute;inset:auto 0 -5% 0;height:2px;
-  background:linear-gradient(90deg,#ffb758 0 67%,transparent 67% 70%,#ffb758 70% 83%,transparent 83% 86%,#ffb758 86% 90%,transparent 90% 93%,#ffb758 93% 97%,transparent 97% 99%,#ffb758 99%);
-  opacity:.72
-}
+#scene.title .titlemark .logo {display:block;filter:none;width:100%;height:auto;overflow:visible}
 #scene.title .menu {
   position:relative;inset:auto;width:100%;margin:0;transform:none;
   display:grid;grid-template-columns:minmax(0,1fr);gap:var(--mh-gap)
@@ -162,8 +157,6 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   body:not(.still) #art.title:not([data-printing]) {transition:opacity .4s ease-out}
-  body:not(.still) #scene.title [data-intro] .titlemark {animation:mh-title .68s var(--mf-slide) backwards}
-  body:not(.still) #scene.title [data-intro] .titlemark:after {animation:mh-rule .55s .17s var(--mf-slide) backwards;transform-origin:0 50%}
   body:not(.still) #scene.title [data-intro] .mh-key {animation:mh-key .43s .16s var(--mf-slide) backwards}
   body:not(.still) #scene.title [data-intro] .mh-key:nth-child(2) {animation-delay:.23s}
   body:not(.still) #scene.title [data-intro] .mh-key:nth-child(3) {animation-delay:.30s}
@@ -175,6 +168,55 @@ body.still #scene.title .menu .mh-key:not(:active):hover {translate:none}
   #scene.title .mh-key,#scene.title .mh-arrow {transition:none}
 }
 @keyframes mh-ink {from{opacity:0}to{opacity:1}}
-@keyframes mh-rule {from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes mh-title {from{opacity:.32;translate:0 10px}to{opacity:1;translate:none}}
 @keyframes mh-key {from{opacity:.23;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+#scene.title .titlemark .mh-brr{transform-box:view-box;transform-origin:150px 20px}
+#scene.title .titlemark .mh-vacancy{transform-box:view-box;transform-origin:150px 166px}
+#scene.title .titlemark .mh-snow-left,#scene.title .titlemark .mh-snow-right{opacity:0}
+#scene.title .titlemark .mh-lamps{filter:drop-shadow(0 0 3px #ff9f3494)}
+#scene.title .titlemark .mh-red{filter:drop-shadow(0 0 2px #ff492a)}
+#scene.title .titlemark .mh-trim{filter:drop-shadow(0 0 2px #ffa735cf)}
+@keyframes mh-shiver{
+  0%,11%{transform:none}
+  19%{transform:translate(-2.7px,1.2px) rotate(-1.6deg)}
+  26%{transform:translate(1.5px,-.6px) rotate(.78deg)}
+  34%{transform:translate(-.5px,.4px) rotate(-.26deg)}
+  38%{transform:none}
+  46%{transform:translate(3.75px,1.8px) rotate(2.15deg)}
+  53%{transform:translate(-2px,-.8px) rotate(-1.04deg)}
+  62%{transform:translate(.9px,.55px) rotate(.45deg)}
+  74%{transform:translate(-.4px,.24px) rotate(-.2deg)}
+  88%,100%{transform:none}
+}
+@keyframes mh-hang{
+  0%,18%{transform:none}
+  26%{transform:rotate(3.25deg) translateX(1px)}
+  36%{transform:rotate(-1.25deg)}
+  47%{transform:rotate(.33deg)}
+  54%{transform:rotate(-4deg) translateX(-1.5px)}
+  65%{transform:rotate(1.86deg)}
+  79%{transform:rotate(-.67deg)}
+  92%,100%{transform:none}
+}
+@keyframes mh-powder{
+  0%{opacity:0;transform:none}
+  7%{opacity:.92}
+  43%{opacity:.92;transform:translate(var(--edge),5px)}
+  100%{opacity:0;transform:translate(calc(var(--edge) * 1.8),55px)}
+}
+@keyframes mh-filament{
+  0%{opacity:0}
+  33%{opacity:.19}
+  59%{opacity:.76}
+  100%{opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-brr{animation:mh-shiver 1.24s cubic-bezier(.29,.04,.33,.99) both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-vacancy{animation:mh-hang 1.24s cubic-bezier(.32,.05,.31,.97) both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-snow-left{--edge:-7px;animation:mh-powder .48s .24s linear both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-snow-right{--edge:9px;animation:mh-powder .54s .56s linear both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-trim{animation:mh-filament .34s .63s both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-lamps{animation:mh-filament .44s .75s both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-aura{animation:mh-filament .61s .74s both}
+  body:not(.still) #scene.title [data-intro] .titlemark .mh-red{animation:mh-filament .31s .97s both}
+}

@@ -1,4 +1,4 @@
-# HOME SOLD SEPARATELY
+# BRR&B
 
 上南泽，2030 年冬。享平出门时还在担心迟到。等他抱着纸箱回家，公寓已经换了锁。
 
@@ -26,7 +26,7 @@ bun run build
 | 模拟回归，或只跑一个模块 | `bun run test` 或 `node tools/credit-test.js` |
 | 网页操作与自动保存 | 构建后运行 `bun run browser`，需要 Python Playwright 和 Chromium |
 | 串行跑完上述检查 | `bun run verify` |
-| 在本机试用原生启动器 | `bun run build:native` 后执行 `./dist/HomeSoldSeparately` |
+| 在本机试用原生启动器 | `bun run build:native` 后执行 `./dist/BRRnB` |
 | 打包给本地试玩 | `bun run package` 在 `exports/` 生成离线包、对应源码与校验值 |
 
 试玩期间游戏不需要联网。原生启动器只提供本机网页服务，浏览器执行游戏。原创源码按 [MPL-2.0](LICENSE) 提供。

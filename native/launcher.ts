@@ -128,7 +128,7 @@ function main() {
     process.exit(1)
   }
   const url = origin + '/'
-  console.log('HOME SOLD SEPARATELY\n' + url + '\n游戏期间请保留本窗口。退出时按 Ctrl+C。')
+  console.log('BRR&B\n' + url + '\n游戏期间请保留本窗口。退出时按 Ctrl+C。')
   if (!process.argv.includes('--no-open')) openBrowser(url)
 }
 

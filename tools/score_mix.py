@@ -163,7 +163,7 @@ def encode(x, target, number, title, family, ceiling=-2.35, gain=0.0):
              f'alimiter=limit={factor(ceiling):.6f}:attack=6:release=180:level=0:latency=1,aresample=48000')
     cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', 'pipe:0',
            '-af', chain, '-map_metadata', '-1', '-metadata', f'title={title}', '-metadata', f'track={number}',
-           '-metadata', 'album=HOME SOLD SEPARATELY · 上南泽', '-metadata', f'grouping={family}',
+           '-metadata', 'album=BRR&B · 上南泽', '-metadata', f'grouping={family}',
            '-id3v2_version', '3', '-c:a', 'libmp3lame', '-q:a', '2', '-write_xing', '1', str(target)]
     subprocess.run(cmd, input=x.astype('<f4', copy=False).tobytes(), check=True, timeout=300)
     return master.measure(target)

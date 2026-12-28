@@ -37,7 +37,7 @@ try {
   const bundle = join(web, "game.js")
   await Bun.write(bundle, result.outputs[0])
   if (native) {
-    const exe = join(target, "HomeSoldSeparately"+(process.platform==="win32"?".exe":""))
+    const exe = join(target, "BRRnB"+(process.platform==="win32"?".exe":""))
     const res = spawnSync(process.execPath,["compile","native/launcher.ts","--aot-harden=proof-checks,bounds-checks","--outfile",exe],{stdio:"inherit"})
     if (res.status!==0)throw new Error("AOT compilation failed")
   }

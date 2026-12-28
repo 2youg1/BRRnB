@@ -83,7 +83,7 @@ def main():
         t['spectrum'] = meter['data']
     if len({c['sha256'] for c in checks}) != len(checks):
         raise ValueError('Repeated audio file')
-    m3u = ['#EXTM3U', '#PLAYLIST:HOME SOLD SEPARATELY · 上南泽']
+    m3u = ['#EXTM3U', '#PLAYLIST:BRR&B · 上南泽']
     for t in tracks:
         m3u.extend([f"#EXTINF:{t['duration']:.3f},{t['id']:02d} · {t['title']}", Path(t['src']).name])
     write(args.dest / 'game' / 'ost' / '上南泽.m3u8', '\n'.join(m3u) + '\n')

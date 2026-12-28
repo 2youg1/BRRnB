@@ -54,7 +54,7 @@ def preview(album, dest):
         f.writeframes(np.rint(result * 32767).astype('<i2').tobytes())
     subprocess.run([
         'ffmpeg', '-y', '-nostdin', '-v', 'error', '-xerror', '-i', str(wav),
-        '-metadata', 'title=上南泽 · 收音机里的冬天', '-metadata', 'album=HOME SOLD SEPARATELY',
+        '-metadata', 'title=上南泽 · 收音机里的冬天', '-metadata', 'album=BRR&B',
         '-c:a', 'libmp3lame', '-q:a', '1', '-write_xing', '1', str(mp3),
     ], check=True)
     for path in [wav, mp3]:

@@ -8,7 +8,7 @@ from pathlib import Path
 from workspace import ROOT, source_files, web_assets
 
 
-LAUNCHER = "HomeSoldSeparately" + (".exe" if os.name == "nt" else "")
+LAUNCHER = "BRRnB" + (".exe" if os.name == "nt" else "")
 STAMP = ".build.json"
 WEB = "web/"
 PACKAGE_LICENSES = ("solid-js", "@solidjs/signals", "@solidjs/web", "seroval", "seroval-plugins")
@@ -39,7 +39,7 @@ def prepare(stage, native):
     (stage / "开始游戏.html").write_text(entry, encoding="utf-8")
     manual = (ROOT / "docs/PLAY.md").read_text(encoding="utf-8")
     if not native:
-        manual = manual.replace("Linux x64 上可在游戏目录运行 ./HomeSoldSeparately，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。", "")
+        manual = manual.replace("Linux x64 上可在游戏目录运行 ./BRRnB，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。", "")
     manual = manual.replace("# ", "").replace("#", "").strip()
     (stage / "先读我.txt").write_text(manual + "\n", encoding="utf-8-sig")
     print(f"Staged {len(plan)} files")

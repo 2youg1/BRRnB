@@ -36,7 +36,7 @@ def package():
         raise ValueError("run bun run build:native first")
     sources = source_files()
     runtime = validate(dist, sources, True)
-    name = "Home-Sold-Separately"
+    name = "BRRnB"
     output = ROOT / "exports"
     if output.is_symlink():
         raise ValueError("exports must be a local directory")

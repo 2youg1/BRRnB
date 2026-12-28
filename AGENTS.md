@@ -1,4 +1,4 @@
-# HOME SOLD SEPARATELY · 仓库工作约定
+# BRR&B · 仓库工作约定
 
 适用于本项目。先看[首页](README.md)、[技术边界与机制索引](docs/ARCHITECTURE.md)和工作区已有修改。
 

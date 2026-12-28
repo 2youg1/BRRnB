@@ -19,6 +19,7 @@ def check():
         "artifacts/replays/snapshot.json", "tmp/preview.html", "dist/web/game.js",
         "out/draft.pdf", "reports/profile.heapsnapshot", "exports/bundle.zip",
         "profiles/Default/Bookmarks", "bench/results/report.csv", "captures/screen.png",
+        "BRRnB", "BRRnB.exe", "BRRnB-第11天.json",
         "Home-Sold-Separately-Motorpool.mp4", "HomeSoldSeparately-第11天.json",
         "享平-第3天.json", ".env", ".env.prod", "game/.env.local", "tools/bun.log.2",
         "docs/.DS_Store", "tools/__pycache__/check.pyc", "src/.vscode/settings.json",

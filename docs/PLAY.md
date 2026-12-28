@@ -1,6 +1,6 @@
 # 享平的第一夜
 
-完整解压后双击「开始游戏.html」，也可以直接打开 web/index.html。Linux x64 上可在游戏目录运行 ./HomeSoldSeparately，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。第一次点击后启用声音。
+完整解压后双击「开始游戏.html」，也可以直接打开 web/index.html。Linux x64 上可在游戏目录运行 ./BRRnB，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。第一次点击后启用声音。
 
 ## 早班
 

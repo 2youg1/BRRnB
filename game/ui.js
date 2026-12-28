@@ -348,7 +348,7 @@
       case 'shift':return ['当班工牌',Workdesk.shift(s,ui,card()+(s.bench?Bench.view(s,ui):(s.shift?.academy?Academy.view(s,ui):town.shift())+(s.shift?Complications.panel(s,ui)+Exposure.view(s,ui)+Physiology.buttons(s,ui)+row('retire','提前收工','放弃当班收入'):'')))]
       case 'drawer':return Desk.drawer(s,ui,a)
       case 'settings':return ['游戏设置',ConsoleDeck.settings(deck())]
-      case 'credits':return ['HOME SOLD SEPARATELY',ConsoleDeck.credits(deck())]
+      case 'credits':return ['BRR&B',ConsoleDeck.credits(deck())]
       case 'atlas':return ['上南泽街区',Atlas.directory(s)]
       case 'area':return [zones[+a][0],area(+a)]
       case 'building':return [C.streets[a][b],area(+a,+b)]
@@ -538,7 +538,7 @@
     if(k==='export'&&slot.value) {
       const url=URL.createObjectURL(new Blob([JSON.stringify(slot.value)],{type:'application/json'}))
       const link=document.createElement('a')
-      link.href=url;link.download='HomeSoldSeparately-第'+day(slot.value)+'天.json';link.click()
+      link.href=url;link.download='BRRnB-第'+day(slot.value)+'天.json';link.click()
       setTimeout(()=>URL.revokeObjectURL(url),10000)
       return
     }
