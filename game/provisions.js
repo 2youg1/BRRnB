@@ -2427,7 +2427,7 @@
       }
       if (id === 'd21') Metabolism.relieve?.(s)
       if (['d36', 'd38', 'd39'].includes(id)) {
-        s.cabin.water = Math.max(0, s.cabin.water - { d36: 35, d38: 66, d39: 120 }[id])
+        Moisture.wipe(s.cabin, { d36: 35, d38: 66, d39: 120 }[id])
         s.cabin.trim = Math.max(0, s.cabin.trim - { d36: 12, d38: 8, d39: 0 }[id])
         if (id === 'd39' && s.retrofit) s.retrofit.ice = Math.max(0, s.retrofit.ice - 1)
       }

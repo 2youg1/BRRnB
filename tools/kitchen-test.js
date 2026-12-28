@@ -148,8 +148,14 @@ function van() {
   assert.equal(charged.provisions.cells, 185)
   assert.equal(charged.l.cash, empty.l.cash - 900)
   const saturated = clone(s)
-  saturated.cabin.water = 150
+  Object.assign(saturated.cabin, { water: 150, frost: 0 })
   refuse(saturated, 'kitchen', 'start', 'van-n01')
+  saturated.cabin.frost = 65
+  refuse(saturated, 'kitchen', 'start', 'van-n01')
+  saturated.cabin.frost = 66
+  assert.ok(!K.plan(saturated, 'van', ['n01']).reason)
+  saturated.cabin.trim = 70
+  assert.match(K.plan(saturated, 'van', ['n01']).reason, /内衬/)
   refuse({ ...s, loaded: true }, 'kitchen', 'start', 'van-n01')
   assert.ok(K.plan({ ...s, garage: { type: 'none' } }, 'van', ['n01']).reason)
 }

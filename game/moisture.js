@@ -32,6 +32,24 @@
       ? Math.min(3, 1 + Number(s.cabin.wind >= 4) + Number(s.cabin.wind >= 10 || s.door >= 4))
       : 0
   const canCharge = (s) => !s.cabin?.fault && !s.cabin?.blocked && (s.cabin?.port || 0) < 50
+  const frozen = (c) => c?.frost ?? (c?.glass < 0 ? c.water : 0)
+  const liquid = (c) => (c?.water ?? 0) - frozen(c)
+  function wipe(c, grams = c.water) {
+    if (!(grams > 0)) return 0
+    const ice = frozen(c)
+    const removed = Math.min(grams, c.water)
+    c.water -= removed
+    c.frost = Math.min(ice, c.water)
+    return removed
+  }
+  function deposit(c, grams) {
+    if (!(grams > 0)) return 0
+    const ice = frozen(c)
+    const added = Math.min(grams, 220 - c.water)
+    c.water += added
+    c.frost = c.glass < 0 ? Math.min(c.water, ice + added) : ice
+    return added
+  }
 
   function initial(w) {
     return {
@@ -41,6 +59,7 @@
       glass: w.temp,
       vapor: Math.max(0.00001, (density(w.temp) * (w.rh ?? 70)) / 100),
       water: 0,
+      frost: 0,
       trim: 0,
       bedding: 0,
       port: 0,
@@ -67,6 +86,7 @@
       within(c.wind, 0, 100) &&
       within(c.vapor, 0.00001, Math.max(legacyDensity(c.temp), density(c.temp)) + 1e-7) &&
       within(c.water, 0, 220) &&
+      (c.frost === undefined || within(c.frost, 0, c.water)) &&
       ['trim', 'bedding', 'port'].every((key) => within(c[key], 0, 100))
     )
   }
@@ -123,14 +143,37 @@
     }
   }
 
+  function changeGlass(c, target, dt) {
+    const rate = 2.7
+    const gramsPerDegreeHour = 6
+    const next = relax(c.glass, target, rate * dt)
+    let ice = frozen(c)
+    const change = (from, to, hours) => {
+      const degreeHours = target * hours + (from - to) / rate
+      ice = clamp(ice - gramsPerDegreeHour * degreeHours, c.water)
+    }
+    if (c.glass * next < 0) {
+      const crossing = Math.log1p(-c.glass / target) / rate
+      change(c.glass, 0, crossing)
+      change(0, next, dt - crossing)
+    } else change(c.glass, next, dt)
+    c.glass = next
+    c.frost = ice
+  }
+
   function exchangeAir(s, c, w, p, seconds) {
     const dt = seconds / H
     const { volume, exchange } = p
-    c.wind = w.wind || 0
-    c.temp = relax(c.temp, p.target, p.relax * dt)
+    const temp = relax(c.temp, p.target, p.relax * dt)
     const pane =
-      w.temp + (c.temp - w.temp) * (s.retrofit?.installed?.pane ? 0.74 : p.drive ? 0.66 : 0.36) + p.sun * 2
-    c.glass = relax(c.glass, pane, 2.7 * dt)
+      w.temp + (temp - w.temp) * (s.retrofit?.installed?.pane ? 0.74 : p.drive ? 0.66 : 0.36) + p.sun * 2
+    if (seconds > 60 && c.glass * pane < 0) {
+      for (let left = seconds; left > 0; left -= 60) exchangeAir(s, c, w, p, Math.min(left, 60))
+      return
+    }
+    c.wind = w.wind || 0
+    c.temp = temp
+    changeGlass(c, pane, dt)
     const ceiling = density(c.temp)
     const surface = density(c.glass, c.temp)
     const limit = Math.min(ceiling, 0.65 * surface + 0.35 * ceiling)
@@ -141,12 +184,14 @@
     const wetHours =
       mixed > limit && excess > 0 ? Math.max(0, dt - Math.log1p((limit - start) / excess) / exchange) : 0
     const transfer = (c.vapor - start + wetHours * excess * exchange) * volume
-    const evaporation = Math.min(
-      c.water,
-      volume * Math.max(0, Math.min(limit, surface) - mixed) * -Math.expm1(-dt * (c.glass < 0 ? 0.18 : 1.45))
-    )
-    c.vapor = Math.max(0.00001, Math.min(limit, mixed) + evaporation / volume)
-    c.water = clamp(c.water + transfer - evaporation, 220)
+    const room = volume * Math.max(0, Math.min(limit, surface) - mixed)
+    const evaporation = Math.min(liquid(c), room * -Math.expm1(-dt * (c.glass < 0 ? 0.18 : 1.45)))
+    const sublimation = Math.min(c.frost, Math.max(0, room * -Math.expm1(-dt * 0.18) - evaporation))
+    const returned = evaporation + sublimation
+    c.vapor = Math.max(0.00001, Math.min(limit, mixed) + returned / volume)
+    c.water = Math.max(0, c.water - returned)
+    c.frost = Math.min(c.water, c.frost - sublimation)
+    deposit(c, transfer)
   }
 
   function upholstery(s, c, w, p) {
@@ -154,8 +199,12 @@
     const rain = p.leak * w.precip
     const dampAir = clamp((humidity(c) - 72) / 28, 1)
     const gear = globalThis.Outfit?.effects(s)
-    const runoff = (gear?.glass ?? 1) * clamp((c.water - 32) / 88, 1) * (c.glass < 0 ? 0.38 : 1)
-    if (!p.sleep) c.water *= Math.exp(-0.05 - 0.05 * p.exchange)
+    const runoff = (gear?.glass ?? 1) * clamp((liquid(c) - 32) / 88, 1) * (c.glass < 0 ? 0.38 : 1)
+    if (!p.sleep) {
+      const keep = Math.exp(-0.05 - 0.05 * p.exchange)
+      c.frost = frozen(c) * keep
+      c.water *= keep
+    }
     const airing = 0.6 + 0.38 * p.exchange + 1.2 * p.sun + (p.drive ? 0.8 : 0)
     const dry = Math.max(0.12, 1 - humidity(c) / 108) * airing
     const soak = (gear?.trim ?? 1) * (1.1 * runoff + 0.23 * dampAir + 2.5 * rain) + (s.odor === 1 ? 1.4 : 0)
@@ -180,7 +229,7 @@
     const { pouch } = Fabrics.gear(s)
     const spray = outside(s) ? Math.min(15, w.precip * (s.labor === 'outside' ? 14 : 2.4)) : 0
     const sleeve = Math.max(0, wet(s) - 42) * 0.095
-    const drips = p.sleep ? clamp((c.water - 80) / 90, 1) * clamp((c.trim - 25) / 50, 1) * 4 : 0
+    const drips = p.sleep ? clamp((liquid(c) - 80) / 90, 1) * clamp((c.trim - 25) / 50, 1) * 4 : 0
     const exposure = (spray + sleeve + drips) * (pouch ? 0.12 : 1)
     const drying = exposure > 1 ? 0.026 : outside(s) ? 0.085 : p.sleep ? 0.055 : 0.2
     c.port = clamp(relax(c.port, 0, drying) + exposure)
@@ -211,7 +260,7 @@
     if (c.bedding >= 30 && previous.bedding < 30)
       notify('被窝不再蓬松', '靠车底的那一面沉了，身子压上去有股凉气。')
     if (c.trim >= 52 && previous.trim < 52)
-      notify('门边的水印', '侧板软包按下去慢慢弹回来。窗槽里流下的水已经洇到脚垫。')
+      notify('门边的水印', '侧板软包按下去慢慢弹回来，摸过的地方留下了指印。')
   }
 
   function readings(c) {
@@ -224,8 +273,11 @@
 
   function pane(c) {
     if (c.water < 1) return '玻璃干净'
-    if (c.glass < 0) return c.water < 55 ? '窗角结霜' : '内侧结了一层白霜'
-    return c.water < 30 ? '玻璃起雾' : c.water < 85 ? '窗上挂着水珠' : '水沿窗槽往下淌'
+    const ice = frozen(c)
+    const drops = liquid(c)
+    if (ice >= 1 && drops >= 1) return drops >= 85 ? '霜下的水沿窗槽往下淌' : '窗角的霜边挂着水珠'
+    if (ice > drops) return ice < 55 ? '窗角结霜' : '内侧结了一层白霜'
+    return drops < 30 ? '玻璃起雾' : drops < 85 ? '窗上挂着水珠' : '水沿窗槽往下淌'
   }
 
   const socket = (c) =>
@@ -273,7 +325,13 @@
       [
         'wipe',
         '擦净窗槽',
-        cloth ? '吸水布连窗框一块擦干。' : '用旧报纸吸去大半水迹。',
+        frozen(c) >= 1
+          ? cloth
+            ? '刮掉浮霜，用吸水布擦净窗框。'
+            : '折起旧报纸刮去大半浮霜。'
+          : cloth
+            ? '吸水布连窗框一块擦干。'
+            : '用旧报纸吸去大半水迹。',
         cloth ? 5 : 15,
         0,
         c.water < 1 ? '窗上没有积水。' : '',
@@ -326,6 +384,7 @@
     api.assert(!action.error, action.error)
     if (action.fee) api.pay(s, action.title, action.fee)
     if (a === 'vent') c.vent = !c.vent
+    if (a === 'port' || a === 'repair') Charging.disconnect(s)
     const w = api.weather(s)
     api.advance(s, action.min)
     if (s.failure) return
@@ -333,9 +392,16 @@
     if (a === 'vent') text = c.vent ? '一丝风从窗边钻进来。' : '拨片合上，风声小了。'
     if (a === 'wipe') {
       const cloth = Fabrics.gear(s).cloth
-      c.water *= cloth ? 0 : 0.28
+      const icy = frozen(c) >= 1
+      wipe(c, cloth ? c.water : c.water * 0.72)
       c.trim = clamp(c.trim - (cloth ? 12 : 3))
-      text = cloth ? '布角拧出一股水，窗槽也见底了。' : '报纸湿透了，边角还留着一点水。'
+      text = icy
+        ? cloth
+          ? '擦去碎霜，窗槽也见底了。'
+          : '碎霜落在报纸上，窗角还有一点白。'
+        : cloth
+          ? '布角拧出一股水，窗槽也见底了。'
+          : '报纸湿透了，边角还留着一点水。'
     }
     if (a === 'air') {
       const sunlight = clamp(w.uv / 3, 1)
@@ -401,6 +467,7 @@
     const c = s.cabin || initial(W.weather(s))
     return {
       ...c,
+      frost: frozen(c),
       ...readings(c),
       window: pane(c),
       socket: socket(c),
@@ -413,6 +480,10 @@
   globalThis.Moisture = {
     tick,
     initial,
+    frozen,
+    liquid,
+    wipe,
+    deposit,
     humidity,
     inVan,
     conditions,

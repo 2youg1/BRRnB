@@ -162,6 +162,7 @@ def test_workshop(browser, url, _work):
     restore(g, """
         s.cabinAir.ice=100
         s.cabin.water=60
+        s.cabin.frost=60
     """)
     go("nav:rest")
     assert page.locator(".kb-window .kb-glass-wet").count() == 2
@@ -171,6 +172,18 @@ def test_workshop(browser, url, _work):
     assert not g.button("air:high").count()
     go("air:clear")
     assert data()["cabinAir"]["ice"] == 0
+    restore(g, """
+        Object.assign(s.cabin,{water:80,frost:54,glass:3})
+    """)
+    go("nav:cargo", "nav:cabin")
+    pane = page.locator(".lb-pane")
+    assert "霜边挂着水珠" in pane.get_attribute("aria-label")
+    assert pane.locator(".lb-frost path").count() and pane.locator(".lb-drops g").count()
+    animations = "el=>el.getAnimations({subtree:true}).map(a=>a.animationName)"
+    assert "lb-drip" not in pane.evaluate(animations)
+    page.emulate_media(reduced_motion="no-preference")
+    assert {"lb-drip", "lb-crystal"}.issubset(pane.evaluate(animations))
+    dimensions(g)
     g.close()
     print("Workshop, power source, probes, fan control, deicing and reduced motion passed")
 

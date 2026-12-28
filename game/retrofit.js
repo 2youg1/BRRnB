@@ -117,11 +117,12 @@
     const c = s.cabin
     if (r.installed.liner && c.trim > 0) c.trim = Math.max(0, c.trim - (s.parked || s.asleep ? 0.31 : 0.09))
     const running = s.heaterRun && !s.heaterRun.stop
-    if (r.installed.pane && c.water > 30) c.water = Math.max(0, c.water - (running ? 3 : 1))
+    if (r.installed.pane && c.water > 30) Moisture.wipe(c, running ? 3 : 1)
     if (!r.installed.unit) return
     const before = r.ice
-    if (c.glass < 0 && c.water >= (r.fresh ? 95 : 65) && !running && r.ice < 4) r.ice++
-    else if ((c.glass > 2 || c.water < 8) && r.ice) r.ice--
+    const frost = Moisture.frozen(c)
+    if (c.glass < 0 && frost >= (r.fresh ? 95 : 65) && !running && r.ice < 4) r.ice++
+    else if ((c.glass > 2 || frost < 8) && r.ice) r.ice--
     if (before < 2 && r.ice === 2) api?.note?.(s, '窗槽积霜', '窗槽里的冰爬到了暖器格栅上。')
     if (before < 4 && r.ice === 4) api?.note?.(s, '暖器保护', '格栅冻住了，暖器保护灯亮了。')
   }
@@ -235,7 +236,7 @@
       r.ice = 0
       r.lint = 0
       if (s.cabinAir) s.cabinAir.filter = 0
-      if (s.cabin) s.cabin.water = 0
+      if (s.cabin) Moisture.wipe(s.cabin)
     } else r.mode = a
     if (q.min) api.note(s, q.name, q.detail)
   }

@@ -95,6 +95,10 @@ fog.cabin.glass = 12
 assert.ok(Moisture.meter(fog).glass > Moisture.meter(fog).dew)
 assert.match(view(fog, 'rest'), /kb-glass-wet/)
 assert.match(view(fog, 'rest'), /窗上挂着水珠/)
+fog.cabin.frost = 22
+assert.match(view(fog, 'rest'), /窗角的霜边挂着水珠/)
+fog.cabin.frost = 50
+assert.match(view(fog, 'rest'), /窗角结霜/)
 for (const day of [2, 65]) {
   const s = fixture(day, 22, 2)
   s.lastRest -= 14 * W.H

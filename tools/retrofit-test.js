@@ -250,7 +250,12 @@ function guards(raw) {
     assert.equal(paused.heaterRun, undefined)
   }
   const iced = copy(auto)
-  Object.assign(iced.cabin, { glass: -10, water: 160 })
+  Object.assign(iced.cabin, { glass: -10, water: 160, frost: 160 })
+  const drips = copy(iced)
+  drips.cabin.frost = 0
+  drips.t = Math.floor(auto.t / D) * D + 17 * H
+  Retrofit.tick(drips, { note: () => assert.fail('liquid alone should not block the intake') })
+  assert.equal(drips.retrofit.ice, 0)
   const notes = []
   for (let n = 0; n < 4; n++) {
     iced.t = Math.floor(auto.t / D) * D + (17 + n) * H
@@ -260,7 +265,7 @@ function guards(raw) {
   assert.deepEqual(notes, ['窗槽积霜', '暖器保护'])
   assert.equal(Retrofit.plan(iced, 'heat', 720).draw, 0)
   const dry = go(iced, 'retrofit', 'service')
-  assert.equal(dry.retrofit.ice + dry.retrofit.lint + dry.cabin.water, 0)
+  assert.equal(dry.retrofit.ice + dry.retrofit.lint + dry.cabin.water + dry.cabin.frost, 0)
   assert.equal(dry.retrofit.power, iced.retrofit.power)
 }
 function run(raw, z) {

@@ -50,6 +50,7 @@
     const plan = Repose.project(copy, api, 480)
     return {
       water: Math.round(c.water),
+      frost: Math.round(Moisture.frozen(c)),
       wet: Math.round(c.bedding),
       penalty: Moisture.penalty(copy),
       cold: plan.cold,
@@ -96,8 +97,8 @@
               : open.cold
                 ? '留缝会多散热。换处背风的泊位，先检查暖器和排风。'
                 : open.water + 10 < shut.water
-                  ? '留缝能减少窗边积水。收车前摸一摸被角。'
-                  : '两种做法的积水差距不大。留意排风和窗槽。'))
+                  ? '留缝能减少窗边的水和霜。收车前摸一摸被角。'
+                  : '两种做法的水霜总量相近。留意排风和窗槽。'))
     return { open, shut, advice }
   }
   function view(s, k, { label, line, note }) {
@@ -107,14 +108,14 @@
     let html =
       label('Ultra　·　车宿推演') +
       note('按当前铺法试睡八小时。遇到警报或停热提前结束，未计车声和挪车。') +
-      line('风口', '窗边积水 · 寝具潮湿度')
+      line('风口', '水 / 霜（克） · 寝具潮度')
     for (const [name, r] of [
       ['关闭', p.shut],
       ['留缝', p.open],
     ]) {
       html += line(
         name + ' · ' + r.at + (r.interruption ? ' 中断' : r.cold ? ' 易冻醒' : ''),
-        r.water + ' 克　' + r.wet + ' / 100'
+        r.water - r.frost + ' / ' + r.frost + '　' + r.wet + ' / 100'
       )
     }
     html += line('留缝挡风损失', p.open.penalty + ' 点')

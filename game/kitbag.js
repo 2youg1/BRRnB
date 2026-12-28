@@ -127,6 +127,7 @@
           block(106, 53, 110, 1, frost)
       )
     const meter = Moisture.meter(s)
+    const crystals = meter.water >= 1 ? Math.round((31 * Moisture.frozen(meter)) / meter.water) : 0
     const condensation =
       meter.water >= 1
         ? repeat(2, (j) =>
@@ -137,7 +138,7 @@
                 repeat(31, (i) => {
                   const y = 14 + ((i * 7 + j) % 19)
                   const x = 2 + ((i * 23 + j * 15) % 85)
-                  return meter.glass < 0
+                  return (i * 17 + j * 7) % 31 < crystals
                     ? block(x, y + 1, 3, 1, '#defdf9a8') + block(x + 1, y, 1, 3, '#defdf9a8')
                     : block(x, y, 1, 2, '#defdf9a8') + block(x, y + 2, 1, 1, '#49778788')
                 }),

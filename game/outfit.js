@@ -225,7 +225,7 @@
       case 'd69':
         return !wet(s) && !Object.values(s.rack || {}).some((v) => v > 0) ? '衣服还干爽。' : ''
       case 'd73':
-        return (s.cabin?.water || 0) > 35 ? '先擦掉窗槽积水。' : ''
+        return (s.cabin?.water || 0) > 35 ? '先擦净窗槽。' : ''
       case 'd75':
         return !['mat', 'bag', 'flat'].includes(s.bed) ? '先把寝具铺开。' : ''
       case 'd78':
@@ -408,7 +408,7 @@
     if (k === 'd74') {
       if (key === 'cloth') dry(14)
       else if (s.cabin) {
-        s.cabin.water = Math.max(0, s.cabin.water - 84)
+        Moisture.wipe(s.cabin, 84)
         s.cabin.trim = Math.max(0, s.cabin.trim - 9)
       }
     }

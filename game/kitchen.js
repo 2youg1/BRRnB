@@ -154,7 +154,8 @@
         if (!has(s, 'd13') || !has(s, 'd17')) return '车内只用随车电煮锅和独立储能箱，禁用明火与怠速。'
         const danger = CabinAir.cookIssue(s)
         if (danger) return danger
-        if (s.cabin?.water >= 85 || s.cabin?.trim >= 70) return '车窗在淌水，先收拾湿气。'
+        if (Moisture.liquid(s.cabin) >= 85) return '车窗在淌水，先收拾湿气。'
+        if (s.cabin?.trim >= 70) return '内衬湿透了，先收拾湿气。'
         if ((s.provisions?.cells || 0) < 30) return '独立储能不足 30 格，先到补电站续电。'
       } else {
         if (!outdoor.includes(s.loc)) return '仅限露天灶位，北岸、城南、松岭等处有。'
@@ -459,11 +460,11 @@
     if (van) {
       const c = Moisture.ensure(s, api)
       c.temp = Math.min(70, c.temp + 1.25)
-      c.water = Math.min(220, c.water + (c.vent ? 2 : 6) + Math.max(delta, 0))
+      Moisture.deposit(c, (c.vent ? 2 : 6) + Math.max(delta, 0))
       c.trim = Math.min(100, c.trim + (c.vent ? 1 : 3))
       p.warm = s.t + 45 * 60
     }
-    const stopped = (van && s.cabin.water >= 85) || (['pan', 'pot'].includes(q.mode) && closure(s))
+    const stopped = (van && Moisture.liquid(s.cabin) >= 85) || (['pan', 'pot'].includes(q.mode) && closure(s))
     if (stopped || q.score > 5) {
       delete s.cooking
       api.note(

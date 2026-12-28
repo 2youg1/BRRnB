@@ -46,7 +46,7 @@
     let minutes = Power.minutes(cell, watts, to, limit)
     for (let i = 0; i < 4; i++) {
       projected.charge = cell.charge
-      Power.idle(projected, (setup + minutes) * standby * 60, W.phoneTemp(s))
+      Power.idle(projected, (setup + minutes) * standby * 60)
       const next = Power.minutes(projected, watts, to, limit)
       if (next === minutes) break
       minutes = next
@@ -149,7 +149,7 @@
       const ticket = receipt(s)
       const refund = q.refund * 100
       const notes = Math.min(refund, -(ticket.notes || 0))
-      const channel = notes === refund ? 'paper' : notes ? 'mix' : 'mobile'
+      const channel = Purse.method(notes, refund)
       api.assert(
         Ledger.post(s.l, 'return/' + ticket.id, release, refund, s.t, notes, channel),
         '请核对取件小票。'
@@ -186,6 +186,7 @@
     api.advance(s, q.minutes + last)
     if (s.mode === 'end') return
     if (dry && !reason(s)) Power.transfer(s.p, shared, q.minutes, capacity, q.to)
+    const reading = W.power(s)
     api.note(
       s,
       '已归还充电宝',
@@ -196,8 +197,11 @@
         '。' +
         (!dry || reason(s)
           ? '水滴灯亮了。'
-          : W.power(s).usable
-            ? '手机显示 ' + W.power(s).percent + '%。'
+          : reading.usable
+            ? (reading.locked ? '电芯 ' + Math.round((100 * reading.charge) / reading.capacity) + '% · ' : '') +
+              '可用 ' +
+              reading.percent +
+              '%。'
             : '屏幕没亮。')
     )
   }
@@ -210,9 +214,16 @@
       api.assert(s.p.charge < s.p.capacity, '已经充满了。')
       api.assert(bank.spent < capacity * 1000, '这台已经没电了。')
     }
-    bank.plugged = on
-    bank.started = false
+    if (on) bank.plugged = true
+    else disconnect(s)
     api.advance(s, 1)
+  }
+  function disconnect(s) {
+    const bank = s.borrowedPower
+    if (bank) {
+      bank.plugged = false
+      bank.started = false
+    }
   }
   function live(s, seconds) {
     const bank = s.borrowedPower
@@ -231,10 +242,12 @@
         bank.spent = Math.min(capacity * 1000, bank.spent + Math.round(amount * 1000))
       }
     }
-    if (!Moisture.canCharge(s) || bank.spent >= capacity * 1000 || s.p.charge >= s.p.capacity) {
-      bank.plugged = false
-      bank.started = false
-    }
+    check(s)
+  }
+  function check(s) {
+    const bank = s.borrowedPower
+    if (bank?.plugged && (!Moisture.canCharge(s) || bank.spent >= capacity * 1000 || s.p.charge >= s.p.capacity))
+      disconnect(s)
   }
   function valid(s) {
     let ticket
@@ -249,7 +262,8 @@
           (e.began - e.at) % 60 ||
           e.kind !== 'cash' ||
           !whole(-e.amount / 100 - deposit, 6) ||
-          !whole(-(e.notes || 0), -e.amount)
+          !whole(-e.notes, -e.amount) ||
+          e.channel !== Purse.method(-e.notes, -e.amount)
         )
           return false
         ticket = e
@@ -261,7 +275,8 @@
           e.at < ticket.began ||
           e.kind !== 'cash' ||
           e.amount !== 100 * (deposit - rent(e.at - ticket.began, price(ticket.station))) ||
-          (e.notes || 0) !== Math.min(e.amount, -(ticket.notes || 0))
+          e.notes !== Math.min(e.amount, -ticket.notes) ||
+          e.channel !== Purse.method(e.notes, e.amount)
         )
           return false
         ticket = null
@@ -300,6 +315,8 @@
     act,
     plug,
     live,
+    check,
+    disconnect,
     valid,
   })
 })()

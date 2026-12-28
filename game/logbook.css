@@ -262,8 +262,46 @@
   .lb-vapor {
     animation: lb-smoke 5.4s steps(9, end) infinite;
   }
+  body:not(.still) .lb-drops > g:nth-child(5n + 1) {
+    animation: lb-drip 6.8s steps(7, end) infinite;
+  }
+  body:not(.still) .lb-drops > g:nth-child(10n + 1) {
+    animation-delay: -2.8s;
+    animation-duration: 8.5s;
+  }
+  body:not(.still) .lb-drops > g:nth-child(15n + 1) {
+    animation-delay: -4.5s;
+  }
+  body:not(.still) .lb-frost path:nth-child(7n + 2) {
+    animation: lb-crystal 9.2s steps(4, end) -3.2s infinite;
+  }
   .lb-pane {
     animation: lb-open 0.3s ease-out;
+  }
+}
+@keyframes lb-drip {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  13%,
+  54% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  88%,
+  100% {
+    transform: translateY(7px);
+  }
+}
+@keyframes lb-crystal {
+  0%,
+  66%,
+  100% {
+    opacity: 0.52;
+  }
+  80% {
+    opacity: 1;
   }
 }
 @keyframes lb-read {

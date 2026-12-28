@@ -134,6 +134,12 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.match(ask(used, '我的便携充电宝还有几格？').text, /还剩 1 格.*借线 ¥1/)
   I.receive(used, I.item('d82'), 1)
   assert.match(ask(used, '我的充电宝怎么用？').text, /带着备用充电线.*不用借线.*20 W/)
+  const rim = { ...used, cabin: { ...used.cabin, glass: 2, water: 70, frost: 70 } }
+  assert.match(ask(rim, '窗上的霜怎么处理？').text, /白霜还挂在窗上.*玻璃上的鱼/)
+  rim.cabin.frost = 39
+  assert.match(ask(rim, '为什么车玻璃上有冰？').text, /先擦掉窗槽里的水，再刮掉.*霜/)
+  rim.cabin.frost = 0
+  assert.match(ask(rim, '车窗为什么会起雾？').text, /窗槽里的水得先擦掉/)
   const wet = { ...used, cabin: { ...used.cabin, blocked: true } }
   for (const q of ['我要给手机充电', '插卡应急怎么用？', '公用插座能充吗？', '旧充电宝能用吗？']) {
     const r = ask(wet, q)

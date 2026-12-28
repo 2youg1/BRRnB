@@ -306,7 +306,7 @@ for (const [s, lint, ice] of [
   assert.equal(run.retrofit.lint, lint)
   assert.equal(run.retrofit.power, 1160)
   run.t = Math.ceil(run.t / H) * H
-  Object.assign(run.cabin, { glass: -4, water: 76 })
+  Object.assign(run.cabin, { glass: -4, water: 76, frost: 76 })
   Retrofit.tick(run)
   assert.equal(run.retrofit.ice, ice)
 }

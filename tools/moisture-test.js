@@ -62,6 +62,117 @@ assert.match(M.view(old, ui), /cabin:vent/)
 assert.doesNotMatch(M.view(old, ui), /露点|正往窗上凝|容易积潮|晴天干得快/)
 assert.deepEqual(old, original)
 const raw = sample()
+assert.equal(raw.cabin.frost, 0)
+for (const frost of [-1, 31, Infinity, NaN, null, '8']) {
+  const bad = W.create(2030, 'ice')
+  Object.assign(M.ensure(bad, W), { water: 30, frost })
+  assert.equal(M.valid(bad), false)
+  assert.equal(W.validSave(bad), false)
+}
+for (const glass of [-12, 0, 8]) {
+  const saved = W.create(2030, 'ice')
+  const c = M.ensure(saved, W)
+  Object.assign(c, { water: 64, glass })
+  delete c.frost
+  const ice = glass < 0 ? 64 : 0
+  const legacy = W.restore(copy(saved))
+  assert.ok(W.validSave(legacy))
+  assert.equal(M.frozen(legacy.cabin), ice)
+  assert.equal(M.liquid(legacy.cabin), 64 - ice)
+  assert.equal(M.meter(legacy).frost, ice)
+  assert.equal(Object.hasOwn(legacy.cabin, 'frost'), false)
+  c.frost = ice
+  const after = step(legacy, 'wait', 30)
+  assert.deepEqual(after.cabin, step(saved, 'wait', 30).cabin)
+  assert.deepEqual(W.restore(copy(after)).cabin, after.cabin)
+  assert.ok(W.validSave(after))
+}
+const coating = { water: 48, glass: -3 }
+assert.equal(M.deposit(coating, 8), 8)
+assert.equal(M.frozen(coating), 56)
+coating.glass = 4
+assert.equal(M.deposit(coating, 220), 164)
+assert.equal(M.liquid(coating), 164)
+assert.equal(M.wipe(coating, 100), 100)
+assert.equal(M.frozen(coating), 56)
+assert.equal(M.wipe(coating, 80), 80)
+assert.equal(M.frozen(coating), 40)
+assert.equal(M.liquid(coating), 0)
+assert.equal(M.wipe(coating), 40)
+assert.equal(M.wipe(coating, 10), 0)
+assert.equal(coating.frost + coating.water, 0)
+
+function settled(temp, rh, water, frost) {
+  const s = sample()
+  const w = { temp, wind: 0, rh, uv: 0, precip: 0 }
+  const c = Object.assign(M.initial(w), { water, frost })
+  const p = M.conditions(s, c, w)
+  s.cabin = c
+  const advance = (seconds) => M.exchangeAir(s, c, w, p, seconds)
+  const mass = () => c.water + p.volume * c.vapor
+  return { s, c, p, advance, mass }
+}
+for (const temp of [-10, 10]) {
+  const ice = temp < 0
+  const film = settled(temp, 100, 100, ice ? 0 : 100)
+  const before = film.mass()
+  film.advance(900)
+  assert.ok(Math.abs(film.c.frost - (ice ? 15 : 85)) < 1e-8)
+  assert.ok(Math.abs(film.mass() - before) < 1e-8)
+  assert.match(M.meter(film.s).window, /霜.*水/)
+  film.advance(2 * H)
+  assert.equal(film.c.frost, ice ? film.c.water : 0)
+  const breath = settled(temp, 100, 0, 0)
+  breath.p.vapor = 26
+  const start = breath.mass()
+  breath.advance(H)
+  assert.ok(Math.abs(breath.mass() - start - 26) < 1e-8)
+  assert.equal(breath.c.frost, ice ? breath.c.water : 0)
+  const dryAir = settled(temp, 40, 40, ice ? 40 : 0)
+  const total = dryAir.mass()
+  dryAir.advance(900)
+  assert.ok(dryAir.c.water < 40)
+  assert.ok(Math.abs(total - dryAir.mass()) < 1e-8)
+  const crossing = settled(temp, 100, 80, ice ? 0 : 80)
+  crossing.c.glass = ice ? 9 : -9
+  delete crossing.c.frost
+  crossing.advance(900)
+  const fine = settled(temp, 100, 80, ice ? 0 : 80)
+  fine.c.glass = ice ? 9 : -9
+  for (let i = 0; i < 15; i++) fine.advance(60)
+  for (const field of ['glass', 'water', 'frost', 'vapor'])
+    assert.ok(Math.abs(crossing.c[field] - fine.c[field]) < 1e-8, field)
+  assert.equal(crossing.c.glass < 0, ice)
+  assert.ok(ice ? crossing.c.frost < 1 : crossing.c.frost > 79)
+  assert.ok(M.valid(crossing.s))
+}
+const pause = settled(0, 100, 110, 37)
+pause.advance(H)
+assert.equal(pause.c.frost, 37)
+function spill(water, frost) {
+  const s = sample()
+  s.asleep = true
+  s.lodging = 'park'
+  CabinAir.reset(s)
+  Object.assign(s.cabin, { water, frost, trim: 65 })
+  M.tick(s, api)
+  return [s.cabin.trim, s.cabin.bedding, s.cabin.port]
+}
+assert.deepEqual(spill(200, 200), spill(0, 0))
+assert.deepEqual(spill(200, 150), spill(50, 0))
+const drops = spill(200, 0)
+assert.ok(spill(200, 200).every((n, i) => n < drops[i]))
+const frosted = W.create(2030, 'ice')
+Object.assign(M.ensure(frosted, W), { water: 120, frost: 120 })
+const scraped = step(frosted, 'cabin', 'wipe')
+assert.ok(scraped.cabin.water < 120 && scraped.cabin.water > 0)
+assert.equal(scraped.cabin.frost, scraped.cabin.water)
+assert.match(scraped.history.at(-1).text, /霜/)
+Fabrics.buy(frosted, 'cloth')
+const clear = step(frosted, 'cabin', 'wipe')
+assert.equal(clear.cabin.water + clear.cabin.frost, 0)
+assert.ok(W.validSave(clear))
+reject(clear, 'cabin', 'wipe')
 for (const [key, v] of Object.entries({
   at: raw.t + H,
   temp: NaN,
@@ -228,6 +339,8 @@ function weatherSweep() {
                 const one = run(60),
                   quarter = run(900)
                 assert.ok(Math.abs(one.water - quarter.water) < 5)
+                assert.ok(Math.abs(one.frost - quarter.frost) < 5)
+                assert.ok(Math.abs(M.liquid(one) - M.liquid(quarter)) < 5)
                 assert.ok(Math.abs(one.temp - quarter.temp) < 0.1)
                 assert.ok(Math.abs(M.humidity(one) - M.humidity(quarter)) < 0.5)
                 checks++

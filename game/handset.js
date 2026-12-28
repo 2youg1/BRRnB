@@ -822,10 +822,10 @@
             v === 10
               ? '只充 10 分钟'
               : v === 80
-                ? '充到八成'
+                ? '电芯目标 80%'
                 : offer.dark || offer.limited
-                  ? '充到断电或充满'
-                  : '充满手机'
+                  ? '尽量充满电芯'
+                  : '电芯目标 100%'
           return act(
             'charge:' + v,
             '<span><b>' +
@@ -875,7 +875,7 @@
           let shown = false
           for (const [v, q] of offers) {
             if (!q.dark && q.issue) continue
-            const target = v === 80 ? '八成' : '充满'
+            const target = '电芯 ' + v + '%'
             lines.push(
               row(
                 'fastCharge:' + k + ':' + v,

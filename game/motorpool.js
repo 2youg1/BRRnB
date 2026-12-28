@@ -980,7 +980,7 @@
           cabinAir: undefined,
           door: p.door,
           odor: p.odor,
-          cabin: { ...s.cabin, trim: p.trim, vent: false, water: 0 },
+          cabin: { ...s.cabin, trim: p.trim, vent: false, water: 0, frost: 0 },
         }
     const meter = globalThis.Energy?.status?.(car)
     return { ...room, meter }

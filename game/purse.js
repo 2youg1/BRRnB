@@ -6,6 +6,7 @@
   const kiosk = (z) => [0, 2, 3, 4, 5, 8, 10, 12, 15, 17, 19, 22].includes(z)
   const scanCost = (s) => scan + Ledger.network(s).extra
   const chargeable = (s) => W.power(s).usable >= scanCost(s)
+  const method = (paper, amount) => (paper === amount ? 'paper' : paper ? 'mix' : 'mobile')
   function paperPart(s, amount, online = false) {
     const useNotes = !online && (s.tender === 'paper' || !chargeable(s))
     return useNotes ? Math.min(notes(s), amount) : Math.max(0, amount - digital(s))
@@ -23,7 +24,7 @@
     const paper = paperPart(s, amount, online)
     if (paper < amount && !Power.use(s.p, scan + network.extra, W.phoneTemp(s)))
       throw Error('付款码没亮，现金也不够。钱包里有插卡应急线。')
-    return { paper, channel: paper ? (paper === amount ? 'paper' : 'mix') : 'mobile' }
+    return { paper, channel: method(paper, amount) }
   }
   function pay(s, title, yuan, online = false) {
     if (yuan === 0) return
@@ -283,6 +284,7 @@
     notes,
     pay,
     tender,
+    method,
     kiosk,
     act,
     view,

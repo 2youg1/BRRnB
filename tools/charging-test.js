@@ -90,6 +90,8 @@ for (const [s, channel, notes] of [
   assert.equal(Ledger.quote(returned.l, returned.t).limit, Ledger.quote(s.l, s.t).limit)
   reject(returned, 'charge', 'return')
   invalid(returned, (v) => v.l.entries.at(-1).amount++)
+  invalid(returned, (v) => (v.l.entries.at(-1).channel = 'auto'))
+  invalid(taken, (v) => (v.l.entries.at(-1).channel = channel === 'paper' ? 'mobile' : 'paper'))
   invalid(returned, (v) => (v.l.entries.at(-1).id = 'return/pay78'))
   invalid(returned, (v) => (v.borrowedPower = taken.borrowedPower))
 }
@@ -128,11 +130,36 @@ assert.equal(replugged.p.cycles, 2)
 const wet = clone(replugged)
 wet.cabin.blocked = true
 wet.cabin.port = 75
+const oldWet = restore(wet)
+assert.ok(!Charging.status(oldWet).plugged && !oldWet.borrowedPower.started)
+assert.equal(oldWet.borrowedPower.spent, wet.borrowedPower.spent)
+assert.equal(Charging.status(wet).fee, Charging.status(oldWet).fee)
+invalid(wet, (v) => (v.borrowedPower.plugged = 'true'))
 assert.equal(step(wet, 'charge', 'return').l.cash, cell.l.cash - 600)
 const damp = clone(unplugged)
 damp.cabin.blocked = true
 damp.cabin.port = 75
 reject(damp, 'bankPlug', 'on')
+const dampSleeve = dark(0, true)
+dampSleeve.t += (30 - Charging.quote(dampSleeve, 'take').duration) * 60
+dampSleeve.handset.at = dampSleeve.t
+dampSleeve.cabin.port = 49
+dampSleeve.physio.wet = 96
+const humid = step(dampSleeve, 'charge', 'take')
+assert.equal(W.clock(humid.t), '10:30')
+assert.ok(Charging.connected(humid))
+const aired = step(humid, 'cabin', 'port')
+assert.equal(aired.borrowedPower.spent, 0)
+assert.ok(!Charging.connected(aired))
+const interrupted = step(humid, 'wait', 30)
+assert.equal(W.clock(interrupted.t), '11:00')
+assert.equal(interrupted.borrowedPower.spent, 540000)
+assert.ok(!Charging.connected(interrupted) && interrupted.cabin.blocked)
+reject(interrupted, 'bankPlug', 'on')
+const dry = step(step(interrupted, 'wait', 30), 'cabin', 'port')
+assert.ok(!Charging.connected(dry) && !dry.cabin.blocked)
+assert.equal(dry.borrowedPower.spent, 540000)
+assert.equal(step(dry, 'bankPlug', 'on').borrowedPower.spent, 558000)
 const exhausted = step(loan, 'wait', 360)
 assert.equal(exhausted.borrowedPower.spent, 4500000)
 assert.equal(exhausted.p.cycles, 1)
@@ -189,6 +216,42 @@ assert.equal(Charging.short(cell, 10).fee, 3)
 assert.equal(Charging.short(cell, 80).minutes, 223)
 assert.equal(step(cell, 'charge', 100).p.charge, 4500)
 assert.equal(step(cell, 'charge', 10).p.charge, 180)
+for (const [charge, fresh, target] of [
+  [80, false, 80],
+  [600, true, 100],
+]) {
+  const frozen = dark(charge, fresh)
+  frozen.handset.temp = -20
+  const after = step(frozen, 'charge', target)
+  assert.ok(Math.abs((100 * after.p.charge) / after.p.capacity - target) < 0.00001)
+}
+let thaw = W.create('小雪的第一站', 'ice')
+for (const minutes of [60, 60, 30]) thaw = step(thaw, 'wait', minutes)
+for (let i = 0; i < 16; i++) thaw = step(thaw, 'open', 'info')
+const topped = step(thaw, 'charge', 80)
+assert.ok(Math.abs((100 * topped.p.charge) / topped.p.capacity - 80) < 0.00001)
+assert.ok(W.power(topped).percent < 80)
+const sealed = step(step(W.create(2030, 'ice'), 'wait', 60), 'charge', 100)
+assert.equal(sealed.p.charge, sealed.p.capacity)
+assert.equal(W.power(sealed).percent, 66)
+const overnight = step(W.create(701), 'leave')
+const midnight = overnight.schedule.find((e) => e.type === 'screen').at
+overnight.t = overnight.lastMeal = overnight.lastRest = midnight - W.H
+Supply.tick(overnight)
+Power.replace(overnight.p)
+overnight.p.charge = 2200
+overnight.handset = { at: overnight.t, temp: 18 }
+const noIncident = clone(overnight)
+noIncident.schedule = noIncident.schedule.filter((e) => e.type !== 'screen')
+const offer = Charging.short(overnight, 100, true)
+assert.deepEqual(offer, Charging.short(noIncident, 100, true))
+const changed = step(overnight, 'charge', 100)
+assert.equal(changed.t - overnight.t, offer.duration * 60)
+assert.equal(overnight.l.cash - changed.l.cash, offer.fee * 100)
+assert.equal(W.extra(changed, 'screen'), 4)
+assert.ok(changed.p.charge < changed.p.capacity && changed.p.fullCharges === 0)
+assert.match(changed.history.at(-1).text, /电芯 99% · 可用 67%/)
+assert.equal(step(noIncident, 'charge', 100).p.fullCharges, 1)
 const queued = clone(begin)
 queued.schedule = [
   { key: '1-grid', type: 'grid', major: true, at: 0, until: W.D * 2 },

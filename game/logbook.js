@@ -195,23 +195,40 @@
   }
   function windowArt(s, c) {
     const night = W.minute(s) >= 1080 || W.minute(s) < 360
-    const ice = c.glass < 0
+    const ice = Moisture.frozen(c)
+    const water = Moisture.liquid(c)
     const wet = c.water >= 1
     const ink = '101f32',
       steel = '466077'
-    const droplets = wet
-      ? repeat(Math.min(63, Math.ceil(c.water * 0.85) + 7), (i) => {
-          const x = 11 + ((i * 127) % 169),
-            y = 9 + ((i * 89) % 37)
-          return ice
-            ? path('M' + x + ' ' + y + 'h2v-2h1v2h2v1h-2v2h-1v-2h-2z', 'e0eef1')
-            : rect(x, y, 1, 3 + (i % 3), '9bbccc') + rect(x, y + 2 + (i % 3), 2, 1, 'd8eef0')
-        })
-      : ''
+    const droplets =
+      water >= 1
+        ? group(
+            'drops',
+            repeat(Math.min(53, Math.ceil(water * 0.67) + 5), (i) => {
+              const x = 11 + ((i * 127) % 169),
+                y = 8 + ((i * 89) % 33)
+              return (
+                '<g>' + rect(x, y, 1, 3 + (i % 3), '9bbccc') + rect(x, y + 2 + (i % 3), 2, 1, 'd8eef0') + '</g>'
+              )
+            })
+          )
+        : ''
     const frost =
-      wet && ice
-        ? repeat(52, (i) =>
-            rect(8 + i * 3.35, 49 - (i % 4) - c.water / 13, 4, 5 + (i % 4) + c.water / 13, 'c0d5de')
+      ice >= 1
+        ? group(
+            'frost',
+            repeat(Math.min(56, Math.ceil(ice * 0.65) + 4), (i) => {
+              const x = 9 + ((i * 61 + 18) % 170)
+              const y = 46 - Math.floor((((i * 67 + 3) % 113) / 113) * Math.min(37, 8 + ice / 2))
+              return path('M' + x + ' ' + y + 'h2v-2h1v2h2v1h-2v2h-1v-2h-2z', 'e0eef1')
+            }) +
+              repeat(52, (i) => {
+                const height = 1 + ((i * 31) % 7) * Math.min(1, ice / 80) + ice / 16
+                return (
+                  rect(8 + i * 3.35, 54 - height, 4, height, 'c0d5de') +
+                  rect(8 + i * 3.35, 54 - height, 3, 1, 'e9f2f0')
+                )
+              })
           )
         : ''
     const scarf = repeat(5, (i) => rect(9 + i * 4, 58, 3, 11, '6a4947') + rect(9 + i * 4, 63, 3, 1, 'e8b36e'))

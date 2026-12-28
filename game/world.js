@@ -551,6 +551,7 @@
         Physiology.tick(s, physical)
         Workload.tick(s, physical)
         Moisture.tick(s, physical)
+        Charging.check(s)
         Retrofit.tick(s, physical)
         Pantry.tick(s, physical)
         Dispatch.age(s, physical)
