@@ -126,6 +126,8 @@ def exercise(browser, base):
                     assert page.locator('.mc-key span').all_text_contents()[-4:] == ['总水分', '满意度', '游离糖', '饱和脂肪']
                     assert '含食物水分' in page.locator('.mc-hydration').inner_text()
                     assert '营养估算' in page.locator('.mc-choice time').inner_text()
+                    assert not page.locator('.mc-key').nth(8).inner_text().strip().endswith('分')
+                    assert '/ 100' not in page.locator('.mc-now').inner_text()
                     assert page.locator('.mc-key b').all_text_contents()[-2:] == [str(today['freeSugar']), str(today['saturatedFat'])]
                     if tier == 2:
                         assert today['freeSugar'] > 0 and today['saturatedFat'] > 0
@@ -151,6 +153,10 @@ def exercise(browser, base):
                 fits()
                 assert page.locator('.vitals > .gauge > button > span:first-child').all_text_contents()[:len(fields)] == fields
                 assert page.locator('.prediction').count() == int(tier == 3)
+                assert '/ 100' not in page.locator('.vitals').inner_text()
+                if tier >= 2:
+                    assert '°C' in page.locator('.vitals').inner_text()
+                    assert not page.locator('.gauge .bands[aria-label]').count()
                 if tier == 3:
                     page.locator('.uDelta button').first.click()
                     page.locator('.uSegments button').nth(2).press('Enter')

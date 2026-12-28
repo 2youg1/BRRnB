@@ -477,13 +477,13 @@
       : row(
           'stall:half:' + q.id,
           '拆售一盒便当',
-          '5 分 · ' + Pantry.tag(s) + ' · 余 ' + q.left + ' 盒',
+          '5 分钟 · ' + Pantry.tag(s) + ' · 余 ' + q.left + ' 盒',
           fee(q.unitPrice),
           'food'
         )
     const pour = q.flaskReason
       ? ''
-      : row('stall:flask:' + q.id, '保温壶续热苹果水', '8 分 · 两杯' + extra, fee(q.pourPrice), 'cup')
+      : row('stall:flask:' + q.id, '保温壶续热苹果水', '8 分钟 · 两杯' + extra, fee(q.pourPrice), 'cup')
     const suggestions = preview(s)
       ? next(s, W.day(s))
           .filter((p) => p.z !== s.loc)

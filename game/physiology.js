@@ -476,18 +476,18 @@
       current = levels(s, api)
     const first = p.frames.length === 7 ? p.frames[0] : ''
     const limit = tier >= 2 ? scales.length : 7
-    const index = (n) => Math.round(bound(n || 0)) + ' / 100'
-    const values =
+    const index = (n) => Math.round(bound(n || 0))
+    const scores =
       tier >= 2
         ? [
-            elapsed(s, 'lastMeal').toFixed(1) + ' 小时',
+            null,
             index(s.thirst),
             index(s.chill),
             index(f.sleepy),
             index(f.fatigue),
-            Math.round((s.strain || 0) + Math.max(0, (s.effort || 0) - 240)) + ' 点',
-            (s.blue || 0) + ' / 8',
-            (s.empty || 0).toFixed(1) + ' / 48',
+            Math.round((s.strain || 0) + Math.max(0, (s.effort || 0) - 240)),
+            s.blue || 0,
+            s.empty || 0,
             index((s.cold || 0) * 20),
             index(p.debt),
             index(p.wet),
@@ -512,7 +512,8 @@
           detail: thin ? '手才暖了一会儿，又凉了。' : sensations.split('|')[level],
         }
         if (tier >= 2) {
-          row.value = values[i]
+          if (i === 0) row.detail += '距上顿饭 ' + elapsed(s, 'lastMeal').toFixed(1) + ' 小时。'
+          else row.score = scores[i]
           row.history = p.frames.map((frame) => Number(frame[i]))
           if (i === 9 && p.sleep.length === 24)
             row.detail += '近一天有效睡眠约 ' + p.sleep.reduce((a, b) => a + b, 0).toFixed(1) + ' 小时。'

@@ -10,7 +10,7 @@
     vitamin: ['维 C', 'mg', '#fdd75e', '维生素 C'],
     salt: ['钠', 'mg', '#c3b2ff', '钠负荷'],
     water: ['总水分', 'mL', '#86dbff', '口渴'],
-    taste: ['满意度', '分', '#77e0c9', '心情'],
+    taste: ['满意度', '', '#77e0c9', '心情'],
     freeSugar: ['游离糖', 'g', '#ffb490', '游离糖'],
     saturatedFat: ['饱和脂肪', 'g', '#d4baff', '饱和脂肪'],
   }
@@ -24,13 +24,17 @@
   }
   const keys = Object.keys(measures)
   const expected = new Set(['餐后波动', '胃肠反应', '体重趋势', ...keys.map((k) => measures[k][3])])
+  const tasteBand = (n) => (n < 30 ? 0 : n < 50 ? 1 : n < 65 ? 2 : n < 84 ? 3 : 4)
   const format = (k, n) =>
-    Number(Number(n).toFixed(['kcal', 'water', 'taste', 'salt'].includes(k) ? 0 : 1)).toLocaleString('zh-CN')
+    k === 'taste'
+      ? ['难吃', '不合口', '一般', '合口', '很喜欢'][tasteBand(n)]
+      : Number(Number(n).toFixed(['kcal', 'water', 'salt'].includes(k) ? 0 : 1)).toLocaleString('zh-CN')
   const date = (day) => W.date((day - 1) * W.D)
   const tasted = (r) => (r.tasted ?? r.portions) > 0
   const has = (r, k) => Number.isFinite(r[k]) && (k !== 'taste' || tasted(r))
   const number = (k, r) => (has(r, k) ? format(k, r[k]) : '—')
-  const spoken = (k, r) => measures[k][0] + ' ' + (has(r, k) ? number(k, r) + ' ' + measures[k][1] : '暂无记录')
+  const spoken = (k, r) =>
+    measures[k][0] + ' ' + (has(r, k) ? (number(k, r) + ' ' + measures[k][1]).trim() : '暂无记录')
   const arrow =
     '<svg class="mc-arrow" viewBox="0 0 18 18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m6 3 6 6-6 6"/></svg>'
   const bowl =
@@ -104,7 +108,7 @@
     const average = past.length ? past.reduce((sum, d) => sum + d[m.key], 0) / past.length : null
     const info = baseline
       ? '<span class="mc-burn">消耗 <b>' + format('kcal', r.burn) + '</b></span>'
-      : average === null
+      : average === null || m.key === 'taste'
         ? ''
         : '<span>此前 ' + past.length + ' 日均值 <b>' + format(m.key, average) + '</b></span>'
     return (
@@ -177,9 +181,9 @@
   function drawing(m) {
     const { rows, key, ultra } = m
     if (rows.length === 1) return firstDay(m)
-    const values = rows.map((r) => (has(r, key) ? r[key] : 0))
+    const values = rows.map((r) => (has(r, key) ? (key === 'taste' ? tasteBand(r[key]) : r[key]) : 0))
     const burn = key === 'kcal'
-    const yMax = key === 'taste' ? 100 : Math.max(...values, ...(burn ? rows.map((r) => r.burn) : []), 1)
+    const yMax = key === 'taste' ? 4 : Math.max(...values, ...(burn ? rows.map((r) => r.burn) : []), 1)
     const y = (n) => +(136 - (118 * n) / yMax).toFixed(1)
     const dots = values.map((n, i) => [point(rows.length, i), y(n)])
     const segments = [[]]
@@ -336,9 +340,7 @@
     return (
       water +
       (target
-        ? '<button class="mc-state" data-go="nav:vitals:body"><span><small>此刻身体 · ' +
-          target.value +
-          '</small><b>' +
+        ? '<button class="mc-state" data-go="nav:vitals:body"><span><small>此刻身体</small><b>' +
           target.name +
           '　' +
           target.reading +

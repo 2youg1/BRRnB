@@ -327,14 +327,13 @@
 
   function condition(s) {
     const f = state(s)
-    const row = (name, level, reading, n, detail) => ({ name, level, reading, value: n, detail, history: [] })
-    const score = (n) => '估算 ' + Math.round(n) + '/100'
+    const row = (name, level, reading, score, detail) => ({ name, level, reading, score, detail, history: [] })
     return [
       row(
         '全身失温风险',
         level(s),
         body[level(s)],
-        score(f.load),
+        f.load,
         level(s) >= 3
           ? globalThis.Benefits?.reason(s)
             ? '到私营急诊站，或补缴后去避寒点。'
@@ -345,7 +344,7 @@
         '指尖受冻',
         biteLevel(f),
         f.seen ? '冻伤恢复中' : fingers[biteLevel(f)],
-        (f.bite ? '伤势 ' : '麻木 ') + score(f.bite || f.numb),
+        f.bite || f.numb,
         f.bite
           ? f.seen
             ? '处理伤处时嘱咐过，这几天尽量在暖和的地方做事。'
@@ -358,7 +357,7 @@
         '手背湿冷',
         patchLevel(f),
         patches[patchLevel(f)],
-        (f.pernio ? '肿痛 ' : '潮冷 ') + score(f.pernio || f.damp),
+        f.pernio || f.damp,
         f.pernio ? '手背有红斑，袖口蹭着不舒服。单凭量表无法判断是不是冻疮。' : '根据近期潮冷暴露估算。'
       ),
     ]

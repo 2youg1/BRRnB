@@ -64,8 +64,10 @@ for (const [tier, count] of [7, 7, 17, 17].entries()) {
   for (const row of rows) {
     assert.ok(Number.isInteger(row.level) && row.level >= 0 && row.level <= 4)
     assert.ok(row.reading.length && row.detail.length)
-    if (tier >= 2) assert.match(row.value, /^[0-9]+/)
-    else assert.ok(!('value' in row))
+    assert.ok(!('value' in row))
+    if (tier < 2) assert.ok(!('score' in row))
+    else if (row.name === '饥饿') assert.match(row.detail, /距上顿饭 \d+\.\d 小时/)
+    else assert.ok(Number.isFinite(row.score))
   }
   assert.equal(P.environment(start, tier, api).length, [2, 2, 5, 5][tier])
   assert.equal(P.environment(start, tier, severe).length, 5)
@@ -156,7 +158,12 @@ function access(s, env) {
         assert.doesNotMatch(row.reading + row.detail, /\d|趋势|六小时前|再熬|再挨冻/)
       }
     } else {
-      assert.ok(rows.every((r) => r.value))
+      assert.ok(street.every((r) => r.value))
+      for (const r of body) {
+        assert.ok(!('value' in r))
+        if (r.name === '饥饿') assert.match(r.detail, /距上顿饭 \d+\.\d 小时/)
+        else assert.ok(Number.isFinite(r.score))
+      }
       assert.ok(body.every((r) => Array.isArray(r.history)))
     }
   }

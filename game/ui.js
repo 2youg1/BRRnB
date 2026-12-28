@@ -250,6 +250,11 @@
     const unread = Pressures.recent(s, Math.max(0, s.t - W.D)) || news.some((e) => e.at > s.t - W.D)
     return (
       hud() +
+      '<div class="field-tools">' +
+      Kitbag.feelings(s, { act, I }) +
+      Atlas.key('pin') +
+      act('nav:maptools', I('list') + '更多' + (unread ? '<i class="journal-dot"></i>' : ''), 'map-more') +
+      '</div>' +
       Atlas.view(s) +
       '<div class="bottom">' +
       (s.bench || s.shift
@@ -629,6 +634,18 @@
         return Streetside.options(s, ui)
     }
   }
+  function destination(n) {
+    const place = Places.get(s.waypoint)
+    if (place?.zone !== n) return ''
+    const address = htmlText(place.name)
+    const hours =
+      place.kind === 'bar'
+        ? '18:00–02:00'
+        : Grocer.channels({ ...s, loc: n }).find((c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id)
+            ?.hours
+    const link = n === s.loc ? row(place.go, address, hours, '前往', 'pin') : line(address, hours) + travel(n)
+    return '<div class="am-address">' + link + act('unmark', '移除标记') + '</div>'
+  }
   function area(n, selected = -1) {
     const [name, , , , desc] = zones[n],
       sites = C.streets[n],
@@ -657,16 +674,20 @@
         facility(n, selected) +
         row('site:all', '返回街区总览', name, '', 'back')
       )
-    if (!here) return street + note(desc) + travel(n) + town.frontage(n)
+    const marked = destination(n)
+    if (!here) return marked + street + note(desc) + (marked ? '' : travel(n)) + town.frontage(n)
     const specific = C.roles[n]
       .map((key, i) =>
         ['fix', 'repair', 'wash', 'battery', 'hotel', 'bank', 'sell'].includes(key) ? facility(n, i) : ''
       )
       .join('')
     return (
+      marked +
       street +
       Parking.claim(s, ui) +
-      (Habits.bars[n] ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒', '酒单', 'cup') : '') +
+      (Habits.bars[n] && s.waypoint !== 'bar-' + n
+        ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒', '酒单', 'cup')
+        : '') +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
       (!s.parking?.hold && Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
@@ -893,7 +914,7 @@
       case 'journey':
         return ['途中', Journey.view(s, ui)]
       case 'curb':
-        return ['街口', Journey.curb(s, ui)]
+        return ['街口', destination(s.loc) + Journey.curb(s, ui)]
       case 'parking':
         return ['停车', Parking.view(s, ui)]
       case 'energy':
@@ -981,6 +1002,14 @@
         return ['游戏设置', ConsoleDeck.settings(deck())]
       case 'credits':
         return ['BRR&B', ConsoleDeck.credits(deck())]
+      case 'maptools':
+        return [
+          '地图与工具',
+          Atlas.tools(s, ui) +
+            row('nav:history', '日记', '', '', 'list') +
+            row('nav:time', '等候', '', '', 'clock') +
+            row('nav:radio', '车载电台', Radio.status().playing ? Radio.status().title : '', '', 'sound'),
+        ]
       case 'atlas':
         return ['上南泽街区', Atlas.directory(s)]
       case 'area':
@@ -1156,6 +1185,7 @@
                 (b) =>
                   !b.closest('[inert]') &&
                   !b.disabled &&
+                  b.offsetWidth &&
                   (b.dataset.go === focusKey || b.dataset.go === counterpart)
               )
             : null
@@ -1164,6 +1194,7 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (get().startsWith('quick:') && k.startsWith('quick:')) path.pop()
     if (get().startsWith('kitchen') && k.startsWith('kitchen:')) path.pop()
     if (/^rest(:|$)/.test(get()) && /^rest(:|$)/.test(k)) path.pop()
     if (k.startsWith('app:') && !level(s, k.slice(4))) k = 'plan:' + k.slice(4)
@@ -1226,13 +1257,14 @@
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
     s = r.s
     Journey.prepare?.(old, s, args)
-    if (s.mode === 'end') path = []
+    if (s.mode === 'end' || args[0] === 'mark') path = []
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
     else if (old.journey || old.loc !== s.loc) path = ['curb']
     else if (s.bench || s.shift) path = ['shift']
+    else if (oldPanel.startsWith('quick:')) path = []
     else if (next === 'same' && s.job === null && get() === 'job') path = []
     else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
     if (s.mode === 'office' && args[0] === 'take') path = oldPanel.startsWith('drawer:') ? [oldPanel] : []
@@ -1280,11 +1312,13 @@
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
     const setback = r.events.find((e) => /· (退件记录|空班记录)/.test(e.title))
+    const sensation = Kitbag.feedback(old, s, args)
     const blackout = r.events.find((e) => e.title === '回过神来')
     if (blackout && s.mode === 'city') show(blackout.text, true)
     else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
       show(Habits.sensation(s))
     else if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
+    else if (sensation) show(sensation)
     else if (
       !quiet &&
       last &&
@@ -1348,6 +1382,16 @@
       if (k === 'back') path.pop()
       else path = []
       drawPanel()
+      return
+    }
+    if (k === 'unmark' || (k === 'nav' && a === 'mark')) {
+      if (!s) return
+      const id = k === 'unmark' ? '' : b
+      const zone = Places.get(id)?.zone ?? s.loc
+      beforePanel = 'nav:area:' + zone
+      const repeat = id && id === s.waypoint
+      run(['mark', id])
+      if (repeat) Atlas.adjust('waypoint')
       return
     }
     if (k === 'nav') {
@@ -1521,6 +1565,11 @@
         onStreet = false
         path = ['area:0']
         render()
+        break
+      case 'map':
+        path = []
+        drawPanel()
+        Atlas.adjust(a, b)
         break
       case 'atlas':
         nav('atlas')

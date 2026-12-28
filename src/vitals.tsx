@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js'
 
-import { ForecastView, type Forecast } from './forecast'
+import { ForecastView, intensity, type Forecast } from './forecast'
 
 const pairs = [
   ['wet', '衣湿', '湿衣在风里更难保暖。'],
@@ -33,14 +33,15 @@ function Warmth(props: { source: HeatLog; ultra: boolean }) {
   const delta = () => {
     const diff = change()
     if (diff === null) return ''
-    return diff === 0 ? '持平' : (diff > 0 ? '+' : '') + diff
+    return diff === 0 ? '持平' : diff > 0 ? '加重' : '减轻'
   }
   const x = (i: number) => (last ? 11 + (258 * (rows[i].t - rows[0].t)) / (rows[last].t - rows[0].t) : 140)
   const max = () => Math.max(20, Math.ceil(Math.max(...rows.map((r) => Math.max(r.debt, r[field()]))) / 20) * 20)
   const y = (v: number) => 98 - (82 * v) / max()
   const line = (k: HeatKey | 'debt') =>
     rows.map((r, i) => (i && r.t - rows[i - 1].t <= 3600 ? 'L' : 'M') + x(i) + ' ' + y(r[k])).join(' ')
-  const text = () => stamp() + '　热债 ' + point().debt + '　' + pairs[metric()][1] + ' ' + point()[field()]
+  const text = () =>
+    stamp() + '　热债 ' + intensity(point().debt) + '　' + pairs[metric()][1] + ' ' + intensity(point()[field()])
   function nearest(t: number) {
     let i = 0
     for (let j = 1; j <= last; j++) if (Math.abs(rows[j].t - t) < Math.abs(rows[i].t - t)) i = j
@@ -90,8 +91,7 @@ function Warmth(props: { source: HeatLog; ultra: boolean }) {
         </span>
         <span class="ht-name">
           <b>
-            热债 <strong>{point().debt}</strong>
-            <small> / 100</small>
+            热债 <strong>{intensity(point().debt)}</strong>
           </b>
           <small>{stamp()}</small>
         </span>
@@ -129,7 +129,7 @@ function Warmth(props: { source: HeatLog; ultra: boolean }) {
           {pairs.map(([k, name], i) => (
             <button type="button" aria-pressed={i === metric() ? 'true' : 'false'} onClick={() => pick(i)}>
               <span>{name}</span>
-              <b>{point()[k]}</b>
+              <b>{intensity(point()[k])}</b>
             </button>
           ))}
         </div>
@@ -138,7 +138,7 @@ function Warmth(props: { source: HeatLog; ultra: boolean }) {
             <div class="ht-legend">
               <span>热债</span>
               <span>{pairs[metric()][1]}</span>
-              <small>0–{max()}</small>
+              <small>轻 → 重</small>
               <time>{point().at.slice(-5)}</time>
             </div>
             <div class="ht-graph">
@@ -232,7 +232,7 @@ function Gauge(props: { data: Measure; graded?: boolean }) {
       >
         <span>{r.name}</span>
         {props.graded && (
-          <span class="bands" aria-label={'关注程度 ' + (r.level + 1) + ' / 5'}>
+          <span class="bands" aria-hidden="true">
             {Array.from({ length: 5 }, (_, i) => (
               <i class={i <= r.level ? 'on' : ''} />
             ))}

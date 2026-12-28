@@ -60,7 +60,7 @@
         name: '慢性鼻炎',
         level: p.burden < 20 ? 0 : p.burden < 33 ? 1 : p.burden < 51 ? 2 : p.burden < 70 ? 3 : 4,
         reading: symptom(p),
-        value: '不适 ' + Math.round(p.burden) + ' / 100',
+        score: p.burden,
         detail: symptom(p) + '。' + suffix,
         history: p.record.map((n) => Math.round(n)),
       },

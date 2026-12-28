@@ -108,17 +108,17 @@
     let html =
       label('Ultra　·　车宿推演') +
       note('按当前铺法试睡八小时。遇到警报或停热提前结束，未计车声和挪车。') +
-      line('风口', '水 / 霜（克） · 寝具潮度')
+      line('风口', '水 / 霜（克） · 寝具')
     for (const [name, r] of [
       ['关闭', p.shut],
       ['留缝', p.open],
     ]) {
       html += line(
         name + ' · ' + r.at + (r.interruption ? ' 中断' : r.cold ? ' 易冻醒' : ''),
-        r.water - r.frost + ' / ' + r.frost + '　' + r.wet + ' / 100'
+        r.water - r.frost + ' / ' + r.frost + '　' + Moisture.dryName(r.wet)
       )
     }
-    html += line('留缝挡风损失', p.open.penalty + ' 点')
+    html += line('留缝时', ['没有穿堂风', '有点漏风', '风往里灌', '很难挡住风'][p.open.penalty])
     return '<div class="prediction">' + html + note(p.advice) + '</div>'
   }
   globalThis.Projection = { project, view }

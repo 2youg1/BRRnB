@@ -527,7 +527,7 @@
   overscroll-behavior: contain;
 }
 .qd-topic {
-  flex: 1;
+  flex: 1 0 auto;
   padding: 8px 4px;
   position: relative;
   font-size: 0.87em;
@@ -917,4 +917,36 @@
   .qd-thread {
     gap: 10px;
   }
+}
+.qd-places {
+  margin: 6px 0 0 34px;
+  border-radius: 9px;
+  background: var(--qd-page);
+  border: 1px solid var(--qd-rim);
+}
+.qd-places button {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 0.9em;
+  gap: 5px;
+  color: var(--qd);
+}
+.qd-places button + button {
+  border-top: 1px solid var(--qd-rim);
+}
+.qd-places button:is(:hover, :focus-visible) {
+  background-color: var(--qd-tint);
+}
+.qd-places span {
+  flex: 1;
+  color: var(--qd-pale);
+}
+.qd-places small {
+  display: block;
+  text-align: left;
+  color: var(--qd-muted);
+}
+.qd-places .qd-line {
+  width: 15px;
 }

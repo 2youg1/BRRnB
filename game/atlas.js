@@ -294,15 +294,16 @@
     )
   }
 
-  function key() {
+  function key(icon = 'list') {
     return (
       '<button class="change-map" data-go="atlas" aria-label="全部街区，按车程排序" title="全部街区 · M">' +
-      Icon('list') +
+      Icon(icon) +
       '<span>全城</span></button>'
     )
   }
 
   function pins(s) {
+    const place = Places.get(s.waypoint)
     const selected = target(s)
     return W.zones
       .map(([name, icon], n) => {
@@ -323,7 +324,11 @@
           Icon(icon) +
           '<b>' +
           htmlText(name) +
-          '</b><em></em></span><i></i>' +
+          '</b><em></em></span>' +
+          (place?.zone === n
+            ? '<span class="am-destination">' + Icon('pin') + htmlText(place.name) + '</span>'
+            : '') +
+          '<i></i>' +
           (label ? '<small>' + label + '</small>' : '') +
           '</button>'
         )
@@ -331,6 +336,30 @@
       .join('')
   }
 
+  function tools(s, { act, row }) {
+    const place = Places.get(s.waypoint)
+    const job = target(s)
+    const layersMenu = layers
+      .map(([name, icon], i) =>
+        act('map:layer:' + i, Icon(icon) + name, '', 'aria-pressed="' + (i === layer) + '"')
+      )
+      .join('')
+    return (
+      '<div class="am-toolbox"><div role="group" aria-label="地图图层">' +
+      layersMenu +
+      '</div><div>' +
+      act('map:minus', '− 缩小') +
+      act('map:home', Icon('pin') + '回到原地') +
+      act('map:plus', '＋ 放大') +
+      '</div></div>' +
+      (place
+        ? row('map:waypoint', htmlText(place.name), place.district, '定位', 'pin') +
+          row('unmark', '移除标记', '', '', 'close')
+        : '') +
+      (job != null && job !== s.loc ? row('map:target', W.zones[job][0], '', '定位委托', 'box') : '')
+    )
+  }
+  const adjust = (key, value) => active?.adjust(key, value)
   function view(s) {
     const buttons = layers
       .map(
@@ -349,10 +378,12 @@
     const control = (action, text, icon) =>
       '<button data-camera="' + action + '" aria-label="' + text + '" title="' + text + '">' + icon + '</button>'
     const job = target(s)
+    const place = Places.get(s.waypoint)
     return (
       '<section class="board atlas" aria-label="上南泽市地图">' +
       '<div class="am-view" tabindex="-1" role="group" aria-label="街区，方向键移动，加减键缩放，Home 回到原地">' +
       '<svg class="am-guide" aria-hidden="true"><path/><path/><path/></svg>' +
+      (place ? '<svg class="am-guide am-route" aria-hidden="true"><path/><path/><path/></svg>' : '') +
       pins(s) +
       '</div>' +
       '<div class="am-layers" role="group" aria-label="地图图层">' +
@@ -362,6 +393,7 @@
       control('plus', '放大', '+') +
       control('minus', '缩小', '−') +
       control('home', '回到所在街区', Icon('pin')) +
+      (place ? control('waypoint', '定位标记 · ' + htmlText(place.name), Icon('pin')) : '') +
       (job != null && job !== s.loc ? control('target', '定位目的地', Icon('box')) : '') +
       '</div>' +
       '<aside class="am-card" aria-label="街区信息"></aside></section>'
@@ -400,6 +432,7 @@
     const view = board.querySelector('.am-view')
     const card = board.querySelector('.am-card')
     const goal = target(s)
+    const place = Places.get(s.waypoint)
     const winter = W.winter(s)
     const frost = winter.stage === 'lock' || W.forecast(s).storm
     document.body.dataset.atlasWeather = frost ? 'ice' : W.forecast(s).sky
@@ -425,9 +458,13 @@
       kMax = 2
     let path = []
     const same = prior && prior.loc === s.loc && prior.seed === s.seed
-    if (!same || focus < 0) focus = s.loc
+    const changedMark = prior?.waypoint !== s.waypoint
+    if (!same || focus < 0 || changedMark) focus = place?.zone ?? s.loc
     const hasDock = () => card.offsetWidth > 0
-    const pathNodes = view.querySelectorAll('.am-guide path')
+    const pathNodes = view.querySelectorAll('.am-guide:not(.am-route) path')
+    const routeNodes = view.querySelectorAll('.am-route path')
+    const markedPath = place ? route(s, s.loc, place.zone) : []
+    const trace = (points) => (points.length > 1 ? 'M' + points.map((q) => screen(q).join(' ')).join(' L') : '')
     const screen = ([x, y]) => [Math.round(camera.x + x * camera.k), Math.round(camera.y + y * camera.k)]
     const world = ([x, y]) => [(x - camera.x) / camera.k, (y - camera.y) / camera.k]
     const collisions = (p, q, gap) =>
@@ -447,13 +484,17 @@
       if (controller.signal.aborted || !board.isConnected) return
       const { x, y, k } = camera
       art.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) scale(' + k + ')'
-      const line = path.length > 1 ? 'M' + path.map((q) => screen(q).join(' ')).join(' L') : ''
+      const line = trace(path)
+      if (place) {
+        const marked = trace(markedPath)
+        for (const el of routeNodes) el.setAttribute('d', marked)
+      }
       for (const el of pathNodes) el.setAttribute('d', line)
       const activeNode = elements.indexOf(document.activeElement)
       const protectedNode = activeNode >= 0 && elements[activeNode].matches(':focus-visible') ? activeNode : -1
       const slots = occupied.slice()
       const seen = new Set()
-      for (const n of [protectedNode, focus, goal, s.loc, ...elements.keys()]) {
+      for (const n of [protectedNode, focus, place?.zone, goal, s.loc, ...elements.keys()]) {
         if (n == null || n < 0 || n >= elements.length || seen.has(n)) continue
         seen.add(n)
         const el = elements[n]
@@ -513,7 +554,7 @@
       kMax = Math.max(kMin * 2.2, 2.8)
       limit = clamp(Math.min(room / 780, height / 545), mobile ? 0.75 : 0.95, 2.8)
       const regions =
-        '.hudblock,.rightside,.am-layers,.am-actions,.am-card,.dock,.activejob,.change-map,.cornerTools,.radiolink'
+        '.hudblock,.rightside,.feelings,.field-tools,.am-layers,.am-actions,.am-card,.dock,.activejob,.change-map,.cornerTools,.radiolink'
       occupied = Array.from(block.querySelectorAll(regions))
         .map((el) => el.getBoundingClientRect())
         .filter((q) => q.width && q.height)
@@ -521,7 +562,7 @@
       sizes = elements.map((el) => [el.offsetWidth, el.offsetHeight])
       if (reset) {
         locate(focus, limit)
-        if (s.loc === 0 && goal == null && width > 760 && height > 630) {
+        if (!place && s.loc === 0 && goal == null && width > 760 && height > 630) {
           const k = camera.k
           move(center[0] - 610 * k, center[1] - 404 * k, k)
         }
@@ -530,14 +571,15 @@
         move(center[0] - before[0] * k, center[1] - before[1] * k, k)
       }
       draw()
-      if (elements[focus].hidden && (reset || (changed && follow))) ensureVisible(focus)
+      if (changed && place && elements[place.zone].hidden) recenter(place.zone)
+      else if (elements[focus].hidden && (reset || (changed && follow))) ensureVisible(focus)
     }
 
     function select(n, force = false) {
       if (n === focus && !force) return
       focus = n
       for (const [i, el] of elements.entries()) el.classList.toggle('am-selected', n === i)
-      path = route(s, s.loc, n)
+      path = n === place?.zone ? [] : route(s, s.loc, n)
       card.innerHTML = highlight(s, n)
       schedule()
     }
@@ -569,7 +611,8 @@
             ' ' +
             value +
             (layer === 2 ? '，' + d.meal + '，' + d.tip : '') +
-            (n === s.loc ? '，所在街区' : '')
+            (n === s.loc ? '，所在街区' : '') +
+            (n === place?.zone ? '，标记 · ' + place.name : '')
         )
       })
       select(focus, true)
@@ -690,12 +733,16 @@
       }
       if (!btn) return
       if (btn.dataset.zone != null) select(+btn.dataset.zone)
-      if (btn.dataset.layer != null) {
-        updateLayer(+btn.dataset.layer)
+      adjustView(btn.dataset.layer != null ? 'layer' : btn.dataset.camera, btn.dataset.layer, e.detail === 0)
+    }
+
+    function adjustView(k, index, keyboard = false) {
+      if (k === 'layer') {
+        updateLayer(+index)
         measure()
       }
-      const k = btn.dataset.camera
       if (k === 'home') recenter(s.loc, true)
+      if (k === 'waypoint' && place) recenter(place.zone, true, keyboard)
       if (k === 'target' && goal != null) recenter(goal)
       if (k === 'plus' || k === 'minus') zoom(k === 'plus' ? 1.22 : 1 / 1.22)
     }
@@ -714,7 +761,7 @@
     }
 
     updateLayer(layer)
-    measure(!same)
+    measure(!same || changedMark)
     if (same && elements[focus].hidden && focus === s.loc) recenter(s.loc)
     on(window, 'resize', () => measure())
     on(
@@ -758,10 +805,12 @@
     }
     document.fonts?.ready.then(arrived)
     active = {
+      adjust: adjustView,
       reduced,
       center: () => center,
       loc: s.loc,
       seed: s.seed,
+      waypoint: s.waypoint,
       dusk: !W.daylight(s),
       cold: frost,
       close() {
@@ -790,5 +839,5 @@
   function paint(g, t, sky) {
     if (active && !active.reduced()) A.paint(g, camera, t, active.dusk, sky, active.cold)
   }
-  globalThis.Atlas = { itinerary, route, detail, key, view, directory, mount, ride, paint }
+  globalThis.Atlas = { itinerary, route, detail, key, view, directory, mount, ride, paint, tools, adjust }
 })()

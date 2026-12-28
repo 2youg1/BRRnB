@@ -792,3 +792,77 @@ body[data-atlas-weather='ice'] .neighborhood .av-road:after {
 .am-thumb[data-sky='gold']:before {
   background: linear-gradient(153deg, #f4895390, #efbb852d 56%, transparent);
 }
+.am-destination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: #63304a;
+  border: 1px solid #ffadbc;
+  color: #fff3df;
+  box-shadow: var(--atlas-frame);
+}
+.am-destination .icon,
+.am-actions button[data-camera='waypoint'] {
+  color: #ffadbc;
+}
+.am-destination .icon {
+  width: 17px;
+  height: 17px;
+}
+.atlas .pin:has(.am-destination) i {
+  --mt: #ffadbc;
+  --mn: #ffadbc;
+}
+.am-address {
+  padding: 8px 12px;
+  background: #38293d;
+  border-left: 3px solid #ffadbc;
+  margin: 0 0 12px;
+}
+.am-address .line > span {
+  min-width: 3em;
+}
+.am-address [data-go='unmark'] {
+  min-height: 36px;
+  margin-left: auto;
+  color: #ffc0cd;
+  font-size: 0.92em;
+}
+.am-route path:nth-child(2) {
+  stroke: #fb8fa7;
+}
+.am-route path:last-child {
+  stroke: #ffe9e2;
+}
+.am-toolbox {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.am-toolbox > div {
+  display: flex;
+  gap: 4px;
+}
+.am-toolbox button {
+  flex: 1 1 auto;
+  gap: 5px;
+  min-height: 48px;
+  padding: 6px 3px;
+  background: #1c354d;
+  border: 1px solid #4d647c;
+  border-radius: 4px;
+  font-size: 0.89em;
+}
+.am-toolbox button[aria-pressed] {
+  flex-direction: column;
+}
+.am-toolbox button[aria-pressed='true'] {
+  color: #132637;
+  background: var(--gold);
+}
+.am-toolbox .icon {
+  height: 21px;
+  width: 21px;
+}

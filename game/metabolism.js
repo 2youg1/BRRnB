@@ -689,6 +689,13 @@
     if (burden(p) > 0.55) return '胃里撑得慌，想松开腰带。'
     return ''
   }
+  function fullness(s) {
+    if (burden(view(s)) > 0.22) return '吃得有点撑，想松一松腰带。'
+    const full = satiety(s)
+    if (full >= 0.8) return '吃得挺饱。'
+    if (full >= 0.4) return '肚子里有底了。'
+    return '垫了垫肚子，还想再吃点。'
+  }
   function aftertaste(s, entry) {
     const p = view(s)
     if (entry.alcohol) return entry.detail || entry.flavor
@@ -757,15 +764,15 @@
     ]
     const weight = Number(p.delta.toFixed(1))
     const values = [
-      Math.round(clamp(p.bank / 48, 0, 100)) + ' / 100',
+      Math.round(clamp(p.bank / 48, 0, 100)),
       Math.round(p.glycogen) + ' g',
-      Math.round(sugar(p)) + ' 点',
+      Math.round(sugar(p)),
       Math.round(p.protein) + ' g / 日',
       Math.round(p.fat) + ' g / 日',
       Math.round(p.fiber) + ' g / 日',
-      Math.round(p.store / 14) + ' / 100',
+      Math.round(p.store / 14),
       Math.round(p.salt) + ' mg / 日',
-      Math.round(gut(p, s.t) * 100) + ' / 100',
+      Math.round(gut(p, s.t) * 100),
       (weight > 0 ? '+' : '') + weight.toFixed(1) + ' kg',
       ...['freeSugar', 'saturatedFat'].map(
         (k) => Math.round(p[k] || 0) + ' g / 日 · ' + Math.round(share(p, k)) + '% 供能'
@@ -797,7 +804,15 @@
             : words.split('|')[level]
       const history = p.frames.filter((frame) => i < frame.length).map((frame) => Number(frame[i]))
       const note = records[i] + (tier >= 3 && level ? detail : '')
-      return { name, level, reading, value: values[i], detail: note, history }
+      const value = values[i]
+      return {
+        name,
+        level,
+        reading,
+        ...(typeof value === 'number' ? { score: value } : { value }),
+        detail: note,
+        history,
+      }
     })
   }
   function advice(s) {
@@ -903,6 +918,8 @@
     guidance: Palate.suggestion,
     hunger,
     satiety,
+    fullness,
+    liquid,
     appetite,
     pack,
     filling,

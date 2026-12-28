@@ -178,6 +178,7 @@
     return true
   }
 
+  const stores = (z) => ({ shop: shops[z], market: markets[z], mart: marts[z] })
   function channels(s) {
     const z = s.loc,
       f = W.forecast(s),
@@ -674,6 +675,7 @@
     return true
   }
   globalThis.Grocer = Object.freeze({
+    stores,
     channels,
     list,
     quote,

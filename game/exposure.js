@@ -408,7 +408,19 @@
     return label('照顾自己') + blocked + (alert && note ? note(alert) : '') + boost + bank + buttons.join('')
   }
 
-  const api = Object.freeze({ integrate, tick, warning, status, act, view, valid, series, indicators })
+  const api = Object.freeze({
+    integrate,
+    tick,
+    warning,
+    status,
+    cup,
+    choices,
+    act,
+    view,
+    valid,
+    series,
+    indicators,
+  })
   globalThis.Exposure = api
   if (typeof module !== 'undefined' && module.exports) module.exports = api
 })()

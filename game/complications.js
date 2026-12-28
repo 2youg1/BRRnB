@@ -175,7 +175,6 @@
         name: '病伤恢复',
         level: rank,
         reading: names[rank],
-        value: '第 ' + rank + ' 档',
         detail: message(s, factors(s)),
         history: [],
       },

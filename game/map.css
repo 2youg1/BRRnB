@@ -753,3 +753,136 @@
     font-size: 12px;
   }
 }
+.feelings {
+  position: absolute;
+  top: calc(var(--map-y) + 75px);
+  left: var(--map-x);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 316px;
+  z-index: 3;
+  color: #f0f5e9;
+  background: var(--m-glass);
+  box-shadow: var(--m-frame), var(--m-shadow);
+  border: 1px solid #55738c;
+  border-radius: 4px;
+}
+.feelings button {
+  flex-direction: column;
+  min-height: 54px;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.feelings button + button {
+  border-left: 1px solid #415970;
+}
+.feelings .icon {
+  width: 23px;
+  height: 23px;
+}
+.feelings .uneasy {
+  color: #ffcf82;
+  background: #b576221c;
+}
+.feelings .urgent {
+  color: #ffab93;
+  background: #b94d3b3d;
+}
+.feelings button:is(:hover, :focus-visible) {
+  background-color: #38607b;
+  color: #fff;
+}
+.large .feelings button {
+  font-size: 16px;
+}
+
+.field-tools {
+  display: contents;
+}
+.field-tools > :is(.change-map, .map-more, .feel-summary),
+.kb .feelings {
+  display: none;
+}
+@media (max-width: 940px), (max-height: 460px) {
+  #scene.city :is(.am-layers, .am-actions, .radiolink, .cornerTools, .feelings) {
+    display: none;
+  }
+  .field-tools {
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--map-y) + 64px);
+    left: var(--map-x);
+    display: flex;
+    gap: 8px;
+    width: min(348px, calc(100% - var(--map-x) - var(--map-r)));
+  }
+  #scene.city .field-tools > :is(.change-map, .map-more, .feel-summary) {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    padding: 0 6px;
+    gap: 6px;
+    height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--m-glass);
+    border: 1px solid #55738c;
+    box-shadow: var(--m-frame), var(--m-shadow);
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  #scene.city .field-tools > .feel-summary {
+    flex: 1.65;
+  }
+  .field-tools button.urgent {
+    color: #ffad93;
+  }
+  .field-tools button.uneasy {
+    color: #ffcf82;
+  }
+  .field-tools .icon {
+    width: 19px;
+    height: 19px;
+  }
+  .feel-summary .icon:last-child {
+    width: 13px;
+  }
+  #scene.city .bottom .activejob {
+    margin-bottom: 0;
+    margin-left: 0;
+    min-height: 44px;
+  }
+  .kb .feelings {
+    display: grid;
+    position: static;
+    width: 100%;
+    color: var(--kb-ink);
+    background: var(--kb-base);
+    border-color: var(--kb-border);
+    box-shadow: none;
+  }
+  .kb .feelings button {
+    gap: 4px;
+    font-size: clamp(12px, 4.5cqw, 16px);
+    padding: 4px 0;
+  }
+  .kb .feelings [aria-pressed='true'] {
+    background: #335166;
+    box-shadow: inset 0 -3px var(--kb-accent);
+  }
+}
+@media (max-height: 620px) {
+  .field-tools {
+    top: calc(var(--map-y) + 57px);
+  }
+}
+@media (max-width: 940px), (max-height: 460px) {
+  #world:has(#scene.city) + #panels:not(:has(.sheet, .confirm)) + #notice {
+    top: auto;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
