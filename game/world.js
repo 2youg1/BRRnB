@@ -1591,6 +1591,7 @@
       for (const row of s.trail) if (row.label === '合照背面') row.label = '歇了一会儿'
     delete s.photos
     delete s.photoDay
+    if (s.sleep === undefined) s.sleep = []
     Ledger.restore(s.l, s.t)
     Benefits.restore(s)
     Garage.restore(s)
@@ -1615,7 +1616,24 @@
   function journalValid(s) {
     const time = (at) => Number.isSafeInteger(at) && at >= 0 && at <= s.t
     const location = (z) => Number.isInteger(z) && !!zones[z]
+    const dated = (d) => Number.isInteger(d) && d >= 1 && d <= day(s)
+    const meal = (e) => e && time(e.at) && typeof e.label === 'string'
     return (
+      Array.isArray(s.sleep) &&
+      s.sleep.every((r) => r && time(r.at) && dated(r.d) && typeof r.text === 'string') &&
+      Array.isArray(s.workDays) &&
+      s.workDays.every(dated) &&
+      Array.isArray(s.eaten) &&
+      s.eaten.every(meal) &&
+      Array.isArray(s.readings) &&
+      s.readings.every(meal) &&
+      Array.isArray(s.done) &&
+      s.done.every((id) => typeof id === 'string') &&
+      (s.punches === undefined ||
+        (Array.isArray(s.punches) &&
+          s.punches.every(
+            (r) => r && time(r.at) && dated(r.day) && location(r.zone) && Number.isFinite(r.gross)
+          ))) &&
       Array.isArray(s.history) &&
       s.history.every((e) => e && time(e.at) && typeof e.title === 'string' && typeof e.text === 'string') &&
       (s.trail === undefined ||
@@ -1662,12 +1680,15 @@
         state.t < 0 ||
         state.t > W.end ||
         !WorldSeed.valid(state.seed) ||
+        !Number.isSafeInteger(state.seq) ||
+        state.seq < 0 ||
+        state.seq === Number.MAX_SAFE_INTEGER ||
         !Number.isInteger(state.loc) ||
         !zones[state.loc] ||
         !['office', 'city', 'end'].includes(state.mode) ||
         !Number.isSafeInteger(state.l?.cash) ||
         !journalValid(state) ||
-        (state.mode !== 'end' && (state.t === W.end || !!state.failure)) ||
+        (state.mode === 'end') !== (state.t === W.end || !!state.failure) ||
         (state.failure !== undefined && typeof state.failure !== 'string') ||
         !state.subs ||
         typeof state.subs !== 'object' ||
@@ -1675,10 +1696,7 @@
         typeof state.loaded !== 'boolean' ||
         (state.loaded && !state.job) ||
         !Array.isArray(state.l.entries) ||
-        !Array.isArray(state.workDays) ||
-        !Array.isArray(state.eaten) ||
         !Array.isArray(state.l.pending) ||
-        !Array.isArray(state.readings) ||
         !Object.keys(state.items).every((k) => Object.hasOwn(offices, k) || k === 'curtain') ||
         !Number.isFinite(power(state).usable) ||
         (state.job &&
@@ -1819,8 +1837,6 @@
           !Number.isInteger(parcel.until) ||
           state.faces?.[parcel.id]?.[0]?.status !== 'carrying')
       )
-        return false
-      if ((state.trail && !Array.isArray(state.trail)) || (state.punches && !Array.isArray(state.punches)))
         return false
       for (const [id, actions] of Object.entries(state.faces || {})) {
         const p = Faces.all[id]

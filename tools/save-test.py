@@ -231,6 +231,7 @@ def transfer(browser, url, work):
     for text, message in [
         ("{", "JSON"),
         (json.dumps({"schema_version": 2}), "更新的游戏版本"),
+        (json.dumps({**full, "sleep": {}}), "缺少必要记录"),
         ("雪"*1000001,"3 MB"),
     ]:
         (work / "invalid.json").write_text(text,encoding="utf-8")

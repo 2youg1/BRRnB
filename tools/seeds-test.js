@@ -106,7 +106,19 @@ for (const s of worlds) {
   assert.ok(day >= 60 && day <= 70)
   assert.equal(W.weather(s, (day - 1) * W.D + 2 * W.H, 21).temp, -50)
 }
+const old = structuredClone(first)
+delete old.sleep
+assert.deepEqual(Slot.decode(JSON.stringify(old)).sleep, [])
 for (const damage of [
+  (s) => (s.mode = 'end'),
+  (s) => delete s.seq,
+  (s) => (s.seq = -1),
+  (s) => (s.sleep = {}),
+  (s) => (s.sleep = [null]),
+  (s) => (s.readings = [{}]),
+  (s) => (s.punches = [null]),
+  (s) => (s.workDays = [101]),
+  (s) => (s.done = null),
   (s) => (s.seed = '已损坏'),
   (s) => (s.history = null),
   (s) => (s.history[0].at = s.t + 1),
