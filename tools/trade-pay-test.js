@@ -103,6 +103,52 @@ for (const [i, o] of T.options(clocked).entries()) {
   assert.equal(T.record(done, z).supplies, 0)
   assert.equal(T.record(done, 14).supplies, 0)
 }
+{
+  const screen = { ...ui, line: (a, b) => a + '｜' + b, timeLeft: (min) => min + ' 分钟' }
+  const render = (s) => Workdesk.shift(s, screen, Bench.view(s, screen))
+  const play = (s, ...args) => {
+    const r = W.step(s, ...args)
+    assert.equal(r.error, undefined)
+    const saved = JSON.parse(JSON.stringify(r.s))
+    assert(W.validSave(saved))
+    return W.restore(saved)
+  }
+  const headers = []
+  for (const [seed, hit] of [
+    [2030, true],
+    [2032, false],
+  ]) {
+    const early = play(play(W.create(seed), 'leave'), 'clockin', 0)
+    assert.match(render(early), /第 1 段，共 1 段｜本段 120 分钟/)
+    const handoff = play(early, 'task', early.bench.task.answer)
+    const offer = T.options(handoff)[1]
+    const pending = play(handoff, 'clockout', 1)
+    assert.equal(pending.shift.hit, hit)
+    const card = render(pending)
+    headers.push(card.split('<section class="jobsim')[0])
+    assert.match(card, /待复核｜常规 120 分钟/)
+    assert.match(card, /class="workline" aria-hidden="true"><i class="now"><\/i><\/div>/)
+    assert.doesNotMatch(card, /wd-punch|本段|退回|aria-valuemax/)
+    const other = structuredClone(pending)
+    other.shift.hit = !hit
+    other.bench.duration = offer.min + (hit ? 0 : offer.late)
+    other.bench.segments = Bench.segments(other.bench.duration)
+    assert(W.validSave(other))
+    assert.equal(render(other), card)
+    let paid = play(pending, 'task', pending.bench.task.answer)
+    if (hit) {
+      const posted = render(paid)
+      assert.match(posted, /第 2 段，共 2 段｜本段 88 分钟/)
+      assert.match(posted, /复核单退回，返工多留 55 分钟/)
+      paid = play(paid, 'task', paid.bench.task.answer)
+    }
+    assert.equal(paid.bench, null)
+    assert.equal(paid.t - handoff.t, (hit ? 175 : 120) * 60)
+    assert.equal(paid.workMinutes - handoff.workMinutes, hit ? 175 : 120)
+    assert.equal(paid.punches.at(-1).gross, (hit ? offer.bad : offer.good).gross)
+  }
+  assert.equal(headers[0], headers[1])
+}
 const other = [
   { job: 'drive', zone: z },
   { job: 'local', zone: z },

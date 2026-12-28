@@ -774,7 +774,7 @@
       'shift',
       '<div class="wd-strap">' +
         strip(s, bench ? '出工凭证' : '交接班', W.date(s.t).md) +
-        mark(stage, n) +
+        (Bench.reviewing(bench) ? '' : mark(stage, n)) +
         '</div>' +
         content
     )

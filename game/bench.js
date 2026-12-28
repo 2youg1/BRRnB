@@ -218,6 +218,7 @@
   }
   const chunk = (b) =>
     Math.floor((b.duration * (b.step + 1)) / b.segments) - Math.floor((b.duration * b.step) / b.segments)
+  const reviewing = (b) => b?.command === 'clockout' && b.step === 0
   function environment(b) {
     if (b.job.kind === 'drive') return 'drive'
     if (b.job.kind === 'academy') return b.command === 'patrol' && b.step === 0 ? 'outside' : 'inside'
@@ -284,15 +285,23 @@
     const { note, row, line, timeLeft } = ui
     const warning = Exposure.warning(s)
     const jobLabel = { outside: '露天', inside: '室内', drive: '在途' }[environment(b)]
+    const pending = reviewing(b)
+    const offer = b.command === 'clockout' ? Trades.options(s)[b.a] : null
     const status =
       line(b.job.name, W.when(s.t)) +
-      '<div class="workline">' +
+      '<div class="workline" aria-hidden="true">' +
       Array.from(
-        { length: b.segments },
+        { length: pending ? 1 : b.segments },
         (_, i) => '<i class="' + (i < b.step ? 'past' : i === b.step ? 'now' : '') + '"></i>'
       ).join('') +
       '</div>' +
-      line(jobLabel + '　' + (b.step + 1) + ' / ' + b.segments, '本段 ' + timeLeft(chunk(b))) +
+      (pending
+        ? line(jobLabel + '　待复核', '常规 ' + timeLeft(offer.min))
+        : line(
+            jobLabel + '　第 ' + (b.step + 1) + ' 段，共 ' + b.segments + ' 段',
+            '本段 ' + timeLeft(chunk(b))
+          )) +
+      (offer && !pending && s.shift.hit ? note('复核单退回，返工多留 ' + offer.late + ' 分钟。') : '') +
       (b.feedback ? note(b.feedback) : '')
     return (
       status +
@@ -309,6 +318,7 @@
     start,
     act,
     view,
+    reviewing,
     environment,
     segments,
     current,
