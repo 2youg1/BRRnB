@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "brrnb",
+      "name": "@2youg1/brrnb",
       "dependencies": {
         "@solidjs/web": "2.0.6",
         "solid-js": "2.0.6",

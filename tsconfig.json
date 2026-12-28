@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["src", "native", "tools/build.ts", "tools/test.ts"]
+  "include": ["src", "native", "tools/build.ts", "tools/npm-pack.ts", "tools/test.ts"]
 }
