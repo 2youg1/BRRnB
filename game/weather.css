@@ -1,117 +1,541 @@
-.wx{
-  --ice:#86ecdb;
-  --light:#ffbf68;
-  --thin:#385269;
-  --text:#d4e6ed;
-  --dim:#a6bdce;
-  --glass:#10283b;
-  --digits:"Beicang Sans","Noto Sans CJK SC",sans-serif;
-  position:relative;
-  isolation:isolate;
-  width:100%;
-  margin:4px 0 16px;
-  border:1px solid #456275;
-  color:var(--text);
-  background:radial-gradient(ellipse at 100% 0,#27556766,transparent 52%),linear-gradient(#10273b,#0c1c2d 73%);
-  box-shadow:0 3px #061523,inset 0 1px #9ee4f013;
-  line-height:1.46;
-  font-size:14px;
-  font-variant-numeric:tabular-nums;
-  container:wx / inline-size;
-  animation:wx-show .35s ease-out
+.wx {
+  --ice: #86ecdb;
+  --light: #ffbf68;
+  --thin: #385269;
+  --text: #d4e6ed;
+  --dim: #a6bdce;
+  --glass: #10283b;
+  --digits: "Beicang Sans","Noto Sans CJK SC",sans-serif;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  margin: 4px 0 16px;
+  border: 1px solid #456275;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 100% 0, #27556766, transparent 52%), linear-gradient(#10273b, #0c1c2d 73%);
+  box-shadow:
+    0 3px #061523,
+    inset 0 1px #9ee4f013;
+  line-height: 1.46;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  container: wx / inline-size;
+  animation: wx-show 0.35s ease-out;
 }
-.wx button,.wx input{touch-action:manipulation}
-.wx button{font-size:inherit;line-height:1.2;letter-spacing:0;min-width:0;min-height:40px;gap:4px}
-.wx button:focus-visible,.wx input:focus-visible{outline:2px solid var(--ice);outline-offset:-2px}
-.wx .wx-head,.wx .wx-name,.wx .wx-sky,.wx .wx-summary,.wx .wx-pressure,.wx .wx-channel,.wx .wx-channel span,.wx .wx-cursor{display:flex;align-items:center}
-.wx .wx-head{gap:6px;justify-content:space-between;padding:10px 14px 9px;font-size:13px;border-bottom:1px solid var(--thin);background:#061b2987}
-.wx .wx-name{gap:8px;color:var(--ice);font-weight:600;letter-spacing:.08em}
-.wx .wx-name i{width:6px;height:6px;background:currentColor;border-radius:50%;box-shadow:0 0 0 3px #5affdf26,0 0 9px #6bffebb5;animation:wx-pulse 3.2s ease-in-out infinite}
-.wx .wx-when{color:#c1d4df;white-space:nowrap;font-size:12px}
-.wx .wx-summary{justify-content:space-between;position:relative;padding:14px 18px 10px;gap:8px}
-.wx .wx-summary:before{content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 17px,#78989d0f 17px 18px),repeating-linear-gradient(0deg,transparent 0 17px,#78989d0f 17px 18px);mask-image:linear-gradient(90deg,transparent,#000)}
-.wx .wx-temp{color:#ffefd8;font:650 clamp(41px,16cqi,66px)/1 var(--digits);letter-spacing:-.075em;text-shadow:0 2px #091728}
-.wx .wx-temp small{display:inline-block;font-size:.36em;vertical-align:top;margin:.22em 0 0 .35em;color:var(--light);letter-spacing:0}
-.wx .wx-sky{flex-wrap:wrap;gap:4px 12px;margin-top:13px;color:var(--dim);font-size:14px}
-.wx .wx-sky b{color:var(--text);font-size:17px;letter-spacing:.07em}
-.wx .wx-sky span{color:var(--ice)}
-.wx .wx-harbor,.wx .wx-vane{width:clamp(82px,31cqi,124px);flex:none}
-.wx .wx-harbor{overflow:visible;margin:6px 0}
-.wx .wx-air{animation:wx-wind 6s ease-in-out infinite}
-.wx .wx-flurry{animation:wx-snow 4s ease-in-out infinite}
-.wx .wx-vane{position:relative;text-align:center;padding-bottom:3px}
-.wx .wx-vane svg{display:block;width:100%;overflow:visible}
-.wx .wx-vane span{display:block;margin-top:4px;font-weight:600;font-size:13px;line-height:1.25;color:var(--light)}
-.wx .wx-cardinal{font-size:10px}
-.wx .wx-speed{font-size:19px;font-weight:650}
-.wx .wx-swivel{transform-origin:60px 60px;transition:transform .35s ease}
-.wx .wx-advice{display:flex;align-items:baseline;gap:10px;background:#263444;padding:10px 12px;border-left:3px solid var(--light);font-size:14px;line-height:1.65;color:#ede5d6}
-.wx .wx-advice b{color:var(--light);white-space:nowrap;font-weight:650;letter-spacing:.04em}
-.wx .wx-loc{margin:12px 13px 14px;font-size:13px;color:var(--dim);line-height:1.65}
-.wx .wx-loc b{color:#e9f3f0;font-weight:500;display:inline-block;padding-right:10px}
-.wx .wx-plot{margin:0 10px 12px;background:#0a1d2c;border:1px solid #345066}
-.wx .wx-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#30495b;padding-bottom:1px}
-.wx .wx-switch button{color:#c2d7e5;background:#183247;font-size:14px}
-.wx .wx-switch button[aria-pressed="true"]{background:#94e6d6;color:#092532;font-weight:700;box-shadow:inset 0 -3px #4faca6}
-.wx .wx-channel{min-height:51px;gap:4px 18px;flex-wrap:wrap;padding:10px 12px 6px}
-.wx .wx-channel span{font-size:13px;color:var(--ice);gap:6px}
-.wx .wx-channel b{font-size:15px;font-weight:650}
-.wx .wx-channel i{width:12px;height:2px;background:currentColor}
-.wx .wx-channel .wx-other{color:var(--light)}
-.wx .wx-other i{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}
-.wx .wx-graph{display:flex;padding:0 16px 0 8px;height:clamp(95px,33cqi,134px);gap:9px;align-items:stretch}
-.wx .wx-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:12px;color:#a8c1d0;padding:4px 0}
-.wx .wx-track{position:relative;flex:1;color:var(--ice);cursor:crosshair;touch-action:pan-y}
-.wx .wx-track svg{width:100%;height:100%;overflow:visible;display:block}
-.wx .wx-line{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2;vector-effect:non-scaling-stroke}
-.wx .wx-solid{stroke:var(--ice);animation:wx-draw .65s ease-out}
-.wx .wx-dashed{stroke:var(--light);stroke-dasharray:4 6;stroke-width:1.7}
-.wx .wx-probe{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff6d9;border:2px solid #3baa9c;box-shadow:0 0 0 4px #99fce62c,0 0 11px #7affd999;transform:translate(-50%,-50%);pointer-events:none;transition:top .1s ease,left .1s ease}
-.wx .wx-track input{position:absolute;appearance:none;margin:0;inset:0;width:100%;height:100%;padding:0;background:transparent;cursor:crosshair;touch-action:pan-y}
-.wx .wx-track input::-webkit-slider-thumb{appearance:none;width:1px;height:30px;background:transparent;border:0}
-.wx .wx-track input::-moz-range-thumb{width:1px;height:30px;background:transparent;border:0}
-.wx .wx-track input::-moz-range-track{background:transparent}
-.wx .wx-stops{display:flex;align-items:stretch;justify-content:space-between;gap:2px;padding:0 5px 4px}
-.wx .wx-stops button{display:flex;flex-direction:column;min-width:42px;gap:1px;font-size:12px;line-height:1.14;color:#d0e4eb}
-.wx .wx-stops button small{font-size:11px;color:var(--dim)}
-.wx .wx-stops button[aria-pressed="true"],.wx .wx-stops button[aria-pressed="true"] small{color:var(--ice)}
-.wx .wx-cursor{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;border-top:1px solid var(--thin)}
-.wx .wx-cursor button{background:#132b40;font-size:26px;min-height:48px;color:var(--ice)}
-.wx .wx-cursor .wx-reset{flex-wrap:wrap;align-content:center;gap:2px 10px;background:#0f263a;font-size:14px;font-weight:600;color:#fbf1d9;line-height:1.25}
-.wx .wx-reset small{font-size:12px;font-weight:400;color:var(--dim)}
-.wx .wx-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 12px;margin:8px 0}
-.wx .wx-stats>div{display:grid;gap:3px;align-content:start;padding:7px 6px;border-left:1px solid var(--thin)}
-.wx .wx-stats>div:nth-child(3n+1){padding-left:0;border:0}
-.wx .wx-stats span,.wx .wx-pressure span{font-size:12px;color:var(--dim)}
-.wx .wx-stats b,.wx .wx-pressure b{font-size:14px;font-weight:600;color:#f3ebdd}
-.wx .wx-pressure{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;border-top:1px solid var(--thin);margin:2px 12px 0;padding:12px 0}
-.wx .wx-pressure b{white-space:nowrap}
-.wx .wx-pressure span{display:grid;gap:2px}
-@container wx (max-width:310px){
-  .wx .wx-head{padding:10px;gap:4px;flex-wrap:wrap}
-  .wx .wx-name{letter-spacing:0;gap:6px}
-  .wx .wx-summary{padding:14px 11px 12px}
-  .wx .wx-temp{font-size:clamp(36px,15cqi,45px)}
-  .wx .wx-sky{display:grid;gap:2px;margin-top:6px}
-  .wx .wx-plot{margin:0 6px 10px}
-  .wx .wx-channel{padding:8px 6px;gap:3px 9px}
-  .wx .wx-channel span{font-size:12px;gap:4px}
-  .wx .wx-channel b{font-size:13px}
-  .wx .wx-channel i{width:7px}
-  .wx .wx-stats{padding:0 7px}
-  .wx .wx-stats b{font-size:13px}
-  .wx .wx-stats>div{padding-right:1px}
-  .wx .wx-pressure{margin:0 7px}
-  .wx .wx-pressure span{display:grid;gap:2px}
+.wx button,
+.wx input {
+  touch-action: manipulation;
 }
-@media(hover:hover){
-  .wx button:not(:disabled):not([aria-pressed="true"]):hover{background:#244359;color:#fff0cd}
+.wx button {
+  font-size: inherit;
+  line-height: 1.2;
+  letter-spacing: 0;
+  min-width: 0;
+  min-height: 40px;
+  gap: 4px;
 }
-@keyframes wx-show{from{opacity:0;transform:translateY(5px)}}
-@keyframes wx-pulse{50%{box-shadow:0 0 0 5px #5affdf0c,0 0 14px #6bffeb8f}}
-@keyframes wx-wind{50%{transform:translateX(9px)}}
-@keyframes wx-snow{0%,100%{opacity:0}30%,70%{opacity:1}100%{transform:translate(-10px,9px)}}
-@keyframes wx-draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-@media(prefers-reduced-motion:reduce){
-  .wx,.wx *,.wx *:before,.wx *:after{animation:none!important;transition:none!important}
+.wx button:focus-visible,
+.wx input:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: -2px;
+}
+.wx .wx-head,
+.wx .wx-name,
+.wx .wx-sky,
+.wx .wx-summary,
+.wx .wx-pressure,
+.wx .wx-channel,
+.wx .wx-channel span,
+.wx .wx-cursor {
+  display: flex;
+  align-items: center;
+}
+.wx .wx-head {
+  gap: 6px;
+  justify-content: space-between;
+  padding: 10px 14px 9px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--thin);
+  background: #061b2987;
+}
+.wx .wx-name {
+  gap: 8px;
+  color: var(--ice);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.wx .wx-name i {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #5affdf26,
+    0 0 9px #6bffebb5;
+  animation: wx-pulse 3.2s ease-in-out infinite;
+}
+.wx .wx-when {
+  color: #c1d4df;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.wx .wx-summary {
+  justify-content: space-between;
+  position: relative;
+  padding: 14px 18px 10px;
+  gap: 8px;
+}
+.wx .wx-summary:before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 17px, #78989d0f 17px 18px),
+    repeating-linear-gradient(0deg, transparent 0 17px, #78989d0f 17px 18px);
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.wx .wx-temp {
+  color: #ffefd8;
+  font: 650 clamp(41px, 16cqi, 66px)/1 var(--digits);
+  letter-spacing: -0.075em;
+  text-shadow: 0 2px #091728;
+}
+.wx .wx-temp small {
+  display: inline-block;
+  font-size: 0.36em;
+  vertical-align: top;
+  margin: 0.22em 0 0 0.35em;
+  color: var(--light);
+  letter-spacing: 0;
+}
+.wx .wx-sky {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 13px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.wx .wx-sky b {
+  color: var(--text);
+  font-size: 17px;
+  letter-spacing: 0.07em;
+}
+.wx .wx-sky span {
+  color: var(--ice);
+}
+.wx .wx-harbor,
+.wx .wx-vane {
+  width: clamp(82px, 31cqi, 124px);
+  flex: none;
+}
+.wx .wx-harbor {
+  overflow: visible;
+  margin: 6px 0;
+}
+.wx .wx-air {
+  animation: wx-wind 6s ease-in-out infinite;
+}
+.wx .wx-flurry {
+  animation: wx-snow 4s ease-in-out infinite;
+}
+.wx .wx-vane {
+  position: relative;
+  text-align: center;
+  padding-bottom: 3px;
+}
+.wx .wx-vane svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.wx .wx-vane span {
+  display: block;
+  margin-top: 4px;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--light);
+}
+.wx .wx-cardinal {
+  font-size: 10px;
+}
+.wx .wx-speed {
+  font-size: 19px;
+  font-weight: 650;
+}
+.wx .wx-swivel {
+  transform-origin: 60px 60px;
+  transition: transform 0.35s ease;
+}
+.wx .wx-advice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  background: #263444;
+  padding: 10px 12px;
+  border-left: 3px solid var(--light);
+  font-size: 14px;
+  line-height: 1.65;
+  color: #ede5d6;
+}
+.wx .wx-advice b {
+  color: var(--light);
+  white-space: nowrap;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.wx .wx-loc {
+  margin: 12px 13px 14px;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.65;
+}
+.wx .wx-loc b {
+  color: #e9f3f0;
+  font-weight: 500;
+  display: inline-block;
+  padding-right: 10px;
+}
+.wx .wx-plot {
+  margin: 0 10px 12px;
+  background: #0a1d2c;
+  border: 1px solid #345066;
+}
+.wx .wx-switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: #30495b;
+  padding-bottom: 1px;
+}
+.wx .wx-switch button {
+  color: #c2d7e5;
+  background: #183247;
+  font-size: 14px;
+}
+.wx .wx-switch button[aria-pressed='true'] {
+  background: #94e6d6;
+  color: #092532;
+  font-weight: 700;
+  box-shadow: inset 0 -3px #4faca6;
+}
+.wx .wx-channel {
+  min-height: 51px;
+  gap: 4px 18px;
+  flex-wrap: wrap;
+  padding: 10px 12px 6px;
+}
+.wx .wx-channel span {
+  font-size: 13px;
+  color: var(--ice);
+  gap: 6px;
+}
+.wx .wx-channel b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.wx .wx-channel i {
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+}
+.wx .wx-channel .wx-other {
+  color: var(--light);
+}
+.wx .wx-other i {
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);
+}
+.wx .wx-graph {
+  display: flex;
+  padding: 0 16px 0 8px;
+  height: clamp(95px, 33cqi, 134px);
+  gap: 9px;
+  align-items: stretch;
+}
+.wx .wx-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font-size: 12px;
+  color: #a8c1d0;
+  padding: 4px 0;
+}
+.wx .wx-track {
+  position: relative;
+  flex: 1;
+  color: var(--ice);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.wx .wx-track svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+.wx .wx-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.wx .wx-solid {
+  stroke: var(--ice);
+  animation: wx-draw 0.65s ease-out;
+}
+.wx .wx-dashed {
+  stroke: var(--light);
+  stroke-dasharray: 4 6;
+  stroke-width: 1.7;
+}
+.wx .wx-probe {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff6d9;
+  border: 2px solid #3baa9c;
+  box-shadow:
+    0 0 0 4px #99fce62c,
+    0 0 11px #7affd999;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition:
+    top 0.1s ease,
+    left 0.1s ease;
+}
+.wx .wx-track input {
+  position: absolute;
+  appearance: none;
+  margin: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.wx .wx-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 30px;
+  background: transparent;
+  border: 0;
+}
+.wx .wx-track input::-moz-range-thumb {
+  width: 1px;
+  height: 30px;
+  background: transparent;
+  border: 0;
+}
+.wx .wx-track input::-moz-range-track {
+  background: transparent;
+}
+.wx .wx-stops {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 0 5px 4px;
+}
+.wx .wx-stops button {
+  display: flex;
+  flex-direction: column;
+  min-width: 42px;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.14;
+  color: #d0e4eb;
+}
+.wx .wx-stops button small {
+  font-size: 11px;
+  color: var(--dim);
+}
+.wx .wx-stops button[aria-pressed='true'],
+.wx .wx-stops button[aria-pressed='true'] small {
+  color: var(--ice);
+}
+.wx .wx-cursor {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
+  border-top: 1px solid var(--thin);
+}
+.wx .wx-cursor button {
+  background: #132b40;
+  font-size: 26px;
+  min-height: 48px;
+  color: var(--ice);
+}
+.wx .wx-cursor .wx-reset {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 10px;
+  background: #0f263a;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fbf1d9;
+  line-height: 1.25;
+}
+.wx .wx-reset small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.wx .wx-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 12px;
+  margin: 8px 0;
+}
+.wx .wx-stats > div {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding: 7px 6px;
+  border-left: 1px solid var(--thin);
+}
+.wx .wx-stats > div:nth-child(3n + 1) {
+  padding-left: 0;
+  border: 0;
+}
+.wx .wx-stats span,
+.wx .wx-pressure span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.wx .wx-stats b,
+.wx .wx-pressure b {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f3ebdd;
+}
+.wx .wx-pressure {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  border-top: 1px solid var(--thin);
+  margin: 2px 12px 0;
+  padding: 12px 0;
+}
+.wx .wx-pressure b {
+  white-space: nowrap;
+}
+.wx .wx-pressure span {
+  display: grid;
+  gap: 2px;
+}
+@container wx (max-width:310px) {
+  .wx .wx-head {
+    padding: 10px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .wx .wx-name {
+    letter-spacing: 0;
+    gap: 6px;
+  }
+  .wx .wx-summary {
+    padding: 14px 11px 12px;
+  }
+  .wx .wx-temp {
+    font-size: clamp(36px, 15cqi, 45px);
+  }
+  .wx .wx-sky {
+    display: grid;
+    gap: 2px;
+    margin-top: 6px;
+  }
+  .wx .wx-plot {
+    margin: 0 6px 10px;
+  }
+  .wx .wx-channel {
+    padding: 8px 6px;
+    gap: 3px 9px;
+  }
+  .wx .wx-channel span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .wx .wx-channel b {
+    font-size: 13px;
+  }
+  .wx .wx-channel i {
+    width: 7px;
+  }
+  .wx .wx-stats {
+    padding: 0 7px;
+  }
+  .wx .wx-stats b {
+    font-size: 13px;
+  }
+  .wx .wx-stats > div {
+    padding-right: 1px;
+  }
+  .wx .wx-pressure {
+    margin: 0 7px;
+  }
+  .wx .wx-pressure span {
+    display: grid;
+    gap: 2px;
+  }
+}
+@media (hover: hover) {
+  .wx button:not(:disabled):not([aria-pressed='true']):hover {
+    background: #244359;
+    color: #fff0cd;
+  }
+}
+@keyframes wx-show {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes wx-pulse {
+  50% {
+    box-shadow:
+      0 0 0 5px #5affdf0c,
+      0 0 14px #6bffeb8f;
+  }
+}
+@keyframes wx-wind {
+  50% {
+    transform: translateX(9px);
+  }
+}
+@keyframes wx-snow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-10px, 9px);
+  }
+}
+@keyframes wx-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wx,
+  .wx *,
+  .wx *:before,
+  .wx *:after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

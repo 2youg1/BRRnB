@@ -135,29 +135,29 @@ function guards(raw) {
     if (part === 'cell') delete v.retrofit.installed.unit
     assert.equal(W.sleepPlan(v, 'heat').peril, true, part)
   }
-  for (const fault of [{ power: plan.draw-1 }, { mode: 'off' }, { lint: 2880 }, { ice: 4 }]) {
+  for (const fault of [{ power: plan.draw - 1 }, { mode: 'off' }, { lint: 2880 }, { ice: 4 }]) {
     const v = copy(peak)
     Object.assign(v.retrofit, fault)
     assert.equal(Retrofit.plan(v, 'heat', 720).draw, 0)
     assert.equal(W.sleepPlan(v, 'heat').peril, true)
   }
-  const expected=(s,mins)=>{
-    let weighted=0
-    for(let at=s.t;at<s.t+mins*60;){
-      const to=Math.min((Math.floor(at/H)+1)*H,s.t+mins*60)
-      const t=W.weather(s,(at+to)/2).temp
-      weighted+=(to-at)*(t<=-40?125:t< -25?110:100)
-      at=to
+  const expected = (s, mins) => {
+    let weighted = 0
+    for (let at = s.t; at < s.t + mins * 60;) {
+      const to = Math.min((Math.floor(at / H) + 1) * H, s.t + mins * 60)
+      const t = W.weather(s, (at + to) / 2).temp
+      weighted += (to - at) * (t <= -40 ? 125 : t < -25 ? 110 : 100)
+      at = to
     }
-    return Math.ceil(weighted/6000)
+    return Math.ceil(weighted / 6000)
   }
-  assert.equal(Retrofit.plan(peak,'heat',720).draw,expected(peak,720))
+  assert.equal(Retrofit.plan(peak, 'heat', 720).draw, expected(peak, 720))
   const delayed = copy(peak)
   delayed.parking.delay = 90
   const long = W.sleepPlan(delayed, 'heat')
   assert.ok(long.late >= 90)
-  assert.equal(long.draw,expected(delayed,long.estimate))
-  assert.ok(long.draw>plan.draw)
+  assert.equal(long.draw, expected(delayed, long.estimate))
+  assert.ok(long.draw > plan.draw)
   const low = copy(delayed)
   low.retrofit.power = long.draw - 1
   const stop = W.sleepPlan(low, 'heat')
@@ -167,11 +167,11 @@ function guards(raw) {
   const exact = copy(delayed)
   exact.retrofit.power = long.draw
   const discharged = go(exact, 'sleep', 'heat')
-  const used=expected(exact,(discharged.t-exact.t)/60)
-  assert.equal(discharged.retrofit.power,long.draw-used)
-  assert.equal(discharged.retrofit.lint,used)
-  assert.ok(discharged.t-exact.t<=long.estimate*60)
-  if(discharged.retrofit.power)assert.equal(discharged.dream.reason,'noise')
+  const used = expected(exact, (discharged.t - exact.t) / 60)
+  assert.equal(discharged.retrofit.power, long.draw - used)
+  assert.equal(discharged.retrofit.lint, used)
+  assert.ok(discharged.t - exact.t <= long.estimate * 60)
+  if (discharged.retrofit.power) assert.equal(discharged.dream.reason, 'noise')
   const auto = go(raw, 'retrofit', 'auto')
   const copyAuto = copy(auto)
   const min = W.shelter(auto).min
@@ -244,11 +244,11 @@ function run(raw, z) {
     assert.equal(quote.draw, q.draw)
     assert.ok(quote.draw > 0)
     assert.ok(quote.air > 0)
-    const start=s
+    const start = s
     s = go(s, 'sleep', kind)
-    const used=Retrofit.plan(start,kind,(s.t-start.t)/60)
+    const used = Retrofit.plan(start, kind, (s.t - start.t) / 60)
     assert.equal(s.retrofit.power, before - used.draw)
-    assert.ok(used.draw<=quote.draw)
+    assert.ok(used.draw <= quote.draw)
     assert.equal(s.heaterRun, undefined)
     assert.equal(Frost.level(s), 0)
     assert.equal(s.l.cash, start.l.cash - q.fee * 100)

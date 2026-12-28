@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const Power = require('../game/power.js')
-const clone = p => JSON.parse(JSON.stringify(p))
+const clone = (p) => JSON.parse(JSON.stringify(p))
 
 function initialAndCold() {
   const phone = Power.create()
@@ -81,7 +81,7 @@ function charging() {
   Power.fill(direct)
   assert.equal(direct.capacity, repeated.capacity)
   assert.equal(Power.replace(repeated), repeated)
-  assert.deepEqual(repeated, {...Power.create(), capacity: 5000, charge: 5000})
+  assert.deepEqual(repeated, { ...Power.create(), capacity: 5000, charge: 5000 })
   assert.equal(Power.info(repeated, 12).health, 100)
 }
 
@@ -102,13 +102,13 @@ function winter(temperature, swapDay, restore) {
     }
     assert.ok(Power.fill(phone))
   }
-  return {phone, topUps}
+  return { phone, topUps }
 }
 
 initialAndCold()
 idleAndRestore()
 charging()
-const winterTemperature = day => Math.max(-15, 5 - (day - 1) * 0.33)
+const winterTemperature = (day) => Math.max(-15, 5 - (day - 1) * 0.33)
 const cold = winter(winterTemperature)
 assert.deepEqual(cold, winter(winterTemperature, null, true))
 assert.ok(cold.topUps[0] >= 60 && cold.topUps[0] <= 80)
@@ -118,4 +118,6 @@ assert.deepEqual(winter(winterTemperature, 60).topUps, [])
 const warm = winter(() => 12)
 assert.deepEqual(warm.topUps, [])
 assert.equal(cold.phone.capacity, warm.phone.capacity)
-console.log(`Power: 720 mAh/day, cold first extra charge D${cold.topUps[0]}, ${cold.topUps.length} extra charges. Warm or D60 replacement: none.`)
+console.log(
+  `Power: 720 mAh/day, cold first extra charge D${cold.topUps[0]}, ${cold.topUps.length} extra charges. Warm or D60 replacement: none.`
+)

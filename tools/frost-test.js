@@ -276,15 +276,15 @@ function lateNights() {
     Supply.tick(night)
     const plan = W.sleepPlan(night, 'park')
     assert.ok(plan.peril)
-    assert.equal(plan.wake,Repose.drive(night).wish)
+    assert.equal(plan.wake, Repose.drive(night).wish)
     assert.ok(plan.cold && plan.comfort < -17)
     const lost = step(night, 'sleep', 'park')
-    if(lost.mode==='end'){
-      assert.equal(lost.ending,'frost')
-      assert.match(lost.failure,/没能醒来/)
-    }else{
-      assert.equal(lost.dream.reason,'noise')
-      assert.ok(lost.dream.minutes<plan.wake&&lost.frost.load>0)
+    if (lost.mode === 'end') {
+      assert.equal(lost.ending, 'frost')
+      assert.match(lost.failure, /没能醒来/)
+    } else {
+      assert.equal(lost.dream.reason, 'noise')
+      assert.ok(lost.dream.minutes < plan.wake && lost.frost.load > 0)
     }
     assert.ok(lost.t - night.t <= (plan.wake + plan.late) * 60)
   }

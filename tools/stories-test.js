@@ -2,18 +2,33 @@
 
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const {W, Stories} = globalThis
+const { W, Stories } = globalThis
 const majors = new Set(['plow', 'tire', 'pipes', 'check', 'grid', 'detour', 'screen', 'spill', 'ramp', 'kitchen'])
-const minor = {van:'travel', water:'eat', line:'charge', lot:'sleep', paper:'load', drawer:'move', road:'deliver'}
-const restore = s => JSON.parse(JSON.stringify(s))
+const minor = {
+  van: 'travel',
+  water: 'eat',
+  line: 'charge',
+  lot: 'sleep',
+  paper: 'load',
+  drawer: 'move',
+  road: 'deliver',
+}
+const restore = (s) => JSON.parse(JSON.stringify(s))
 const count = Object.fromEntries(Object.entries(Stories).map(([type, rows]) => [type, rows.map(() => 0)]))
 const seeds = 5000
 
 assert.deepEqual(new Set(Object.keys(Stories)), new Set([...majors, ...Object.keys(minor)]))
-assert.equal(new Set(Object.values(Stories).flat().map(row => row[0])).size, 80)
+assert.equal(
+  new Set(
+    Object.values(Stories)
+      .flat()
+      .map((row) => row[0])
+  ).size,
+  80
+)
 let overlaps = 0
 for (let seed = 0; seed < seeds; seed++) {
-  const {schedule} = W.create(seed)
+  const { schedule } = W.create(seed)
   if (seed < 50) assert.deepEqual(restore(schedule), W.create(seed).schedule)
   const titles = new Set()
   for (const e of schedule) {
@@ -23,62 +38,77 @@ for (let seed = 0; seed < seeds; seed++) {
     assert.ok(!titles.has(row[0]))
     titles.add(row[0])
     count[e.type][e.variant]++
-    if (!e.major && schedule.some(b => b.major && b.at <= e.at && e.at < b.until)) overlaps++
+    if (!e.major && schedule.some((b) => b.major && b.at <= e.at && e.at < b.until)) overlaps++
   }
 }
 assert.ok(overlaps > 0)
 
 function act(s, ...args) {
-  const {s:next, error} = require('./play-work.js')(s, ...args)
+  const { s: next, error } = require('./play-work.js')(s, ...args)
   assert.equal(error, undefined, [...args, error].join(' '))
   return next
 }
 
 function trigger(s, type) {
   switch (type) {
-    case 'plow': case 'tire': case 'van': return act(s, 'travel', 2)
-    case 'water': case 'kitchen': return act(s, 'eat', 'hot')
-    case 'pipes': return act({...s, loc:2, odor:2}, 'wash')
-    case 'grid': case 'line': return act(s, 'charge', 100)
-    case 'lot': return act(s, 'sleep', 'park')
-    case 'drawer': return act({...s, bed:'roll'}, 'move', 'bed')
-    case 'screen': return act(s, 'wait', 60)
+    case 'plow':
+    case 'tire':
+    case 'van':
+      return act(s, 'travel', 2)
+    case 'water':
+    case 'kitchen':
+      return act(s, 'eat', 'hot')
+    case 'pipes':
+      return act({ ...s, loc: 2, odor: 2 }, 'wash')
+    case 'grid':
+    case 'line':
+      return act(s, 'charge', 100)
+    case 'lot':
+      return act(s, 'sleep', 'park')
+    case 'drawer':
+      return act({ ...s, bed: 'roll' }, 'move', 'bed')
+    case 'screen':
+      return act(s, 'wait', 60)
     default: {
-      const job = W.orders(s).find(j => j.type === 'lock' && !j.pro)
+      const job = W.orders(s).find((j) => j.type === 'lock' && !j.pro)
       const loaded = act(act(s, 'reserve', job.id), 'load')
       return ['check', 'ramp', 'paper'].includes(type) ? loaded : act(loaded, 'deliver')
     }
   }
 }
 
-const base = {...act(W.create(), 'leave'), schedule:[]}
-const job = W.orders(base).find(j => j.type === 'lock' && !j.pro)
-const local = W.orders(base).find(j => j.type === 'local')
+const base = { ...act(W.create(), 'leave'), schedule: [] }
+const job = W.orders(base).find((j) => j.type === 'lock' && !j.pro)
+const local = W.orders(base).find((j) => j.type === 'local')
 for (const [type, rows] of Object.entries(Stories)) {
   const major = majors.has(type)
-  const event = {key:type, type, major, at:0, until:(major ? 2 : 1) * W.D}
+  const event = { key: type, type, major, at: 0, until: (major ? 2 : 1) * W.D }
   assert.equal(rows.length, major ? 3 : type === 'van' ? 8 : 7)
-  assert.equal(W.issues({...base, schedule:[event]})[0].title, rows[0][0])
+  assert.equal(W.issues({ ...base, schedule: [event] })[0].title, rows[0][0])
   const normal = trigger(base, type)
-  const average = count[type].reduce((a,b) => a + b) / rows.length
+  const average = count[type].reduce((a, b) => a + b) / rows.length
   for (const [variant, row] of rows.entries()) {
     assert.ok(Math.abs(count[type][variant] - average) < average * 0.15, row[0])
-    const s = {...base, schedule:[{...event, variant}]}
+    const s = { ...base, schedule: [{ ...event, variant }] }
     const [e] = W.issues(restore(s))
     const effect = row[major ? 6 : 2]
     assert.equal(W.extra(s, type), effect)
-    assert.equal(W.extra({...s, t:event.until}, type), 0)
+    assert.equal(W.extra({ ...s, t: event.until }, type), 0)
     assert.ok(e.price > 0 && e.min > 0 && effect > 0)
     if (major) {
-      assert.deepEqual([e.title,e.body,e.remedy,e.price,e.min,e.result,e.extra], row.slice(0,7))
+      assert.deepEqual([e.title, e.body, e.remedy, e.price, e.min, e.result, e.extra], row.slice(0, 7))
       assert.equal(row[7], type === 'tire' || type === 'screen')
       assert.equal(W.loadMin(s, local), W.loadMin(base, local))
       assert.equal(W.haulMinutes(s, local) - W.haulMinutes(base, local), type === 'spill' ? effect : 0)
       assert.equal(W.bowlPrice(s) - W.bowlPrice(base), type === 'pipes' ? 8 : 0)
-      const past = act({...s, t:event.until - 60, lastMeal:event.until - 60, lastRest:event.until - 60}, 'wait', 30)
-      assert.ok(past.history.some(entry => entry.title === e.title))
+      const past = act(
+        { ...s, t: event.until - 60, lastMeal: event.until - 60, lastRest: event.until - 60 },
+        'wait',
+        30
+      )
+      assert.ok(past.history.some((entry) => entry.title === e.title))
     } else {
-      assert.deepEqual([e.title,e.cmd,e.delay,e.body,e.remedy,e.price], row)
+      assert.deepEqual([e.title, e.cmd, e.delay, e.body, e.remedy, e.price], row)
       assert.equal(e.cmd, minor[type])
       assert.ok(e.delay < 12 * 60)
     }
@@ -96,7 +126,7 @@ for (const [type, rows] of Object.entries(Stories)) {
     assert.ok(require('./play-work.js')(solved, 'resolve', type, 'cash').error)
     if (major && row[7]) {
       assert.ok(require('./play-work.js')(s, 'resolve', type, 'self').error)
-      const fixed = act({...s, items:{tool:true}}, 'resolve', type, 'self')
+      const fixed = act({ ...s, items: { tool: true } }, 'resolve', type, 'self')
       assert.equal(fixed.l.cash, s.l.cash)
       assert.equal(fixed.t - s.t, 155 * 60)
       assert.deepEqual(W.issues(fixed), [])
@@ -104,15 +134,27 @@ for (const [type, rows] of Object.entries(Stories)) {
   }
 }
 
-const evening = {...base, t:20 * W.H + 37 * 60, schedule:[
-  {key:'k', type:'kitchen', major:true, variant:0, at:0, until:2 * W.D},
-  {key:'w', type:'water', major:false, variant:3, at:0, until:W.D}
-]}
+const evening = {
+  ...base,
+  t: 20 * W.H + 37 * 60,
+  schedule: [
+    { key: 'k', type: 'kitchen', major: true, variant: 0, at: 0, until: 2 * W.D },
+    { key: 'w', type: 'water', major: false, variant: 3, at: 0, until: W.D },
+  ],
+}
 const late = act(evening, 'eat', 'hot')
 assert.equal(late.t, W.D + 22 * 60)
 assert.equal(late.l.cash, evening.l.cash - W.bowlPrice(evening) * 100)
 assert.deepEqual(late.cleared, ['w'])
 assert.equal(act(restore(late), 'eat', 'hot').t - late.t, (80 + 15) * 60)
 const totals = Object.values(count).flat()
-console.log(seeds + ' winters, 30 major and 50 minor stories, ' + overlaps + ' overlaps, ' +
-  Math.min(...totals) + '–' + Math.max(...totals) + ' draws per story. All effects and remedies passed.')
+console.log(
+  seeds +
+    ' winters, 30 major and 50 minor stories, ' +
+    overlaps +
+    ' overlaps, ' +
+    Math.min(...totals) +
+    '–' +
+    Math.max(...totals) +
+    ' draws per story. All effects and remedies passed.'
+)

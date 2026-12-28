@@ -1,350 +1,438 @@
-import clipmorning from "./art/foley/morning.mp3" with {type:"base64"}
-import clipoffice from "./art/foley/office.mp3" with {type:"base64"}
-import clipcommute from "./art/foley/commute.mp3" with {type:"base64"}
-import clipreturn from "./art/foley/return.mp3" with {type:"base64"}
-import clipclick from "./art/foley/click.mp3" with {type:"base64"}
-import clipshutter from "./art/foley/shutter.mp3" with {type:"base64"}
-import clipslide from "./art/foley/slide.mp3" with {type:"base64"}
-import cliptape from "./art/foley/tape.mp3" with {type:"base64"}
-import clipdrop from "./art/foley/drop.mp3" with {type:"base64"}
-import clipstamp from "./art/foley/stamp.mp3" with {type:"base64"}
-import clipthrow from "./art/foley/throw.mp3" with {type:"base64"}
-import clipstep from "./art/foley/step.mp3" with {type:"base64"}
-import clipsnow from "./art/foley/snow.mp3" with {type:"base64"}
-import cliplock from "./art/foley/lock.mp3" with {type:"base64"}
-import cliprattle from "./art/foley/rattle.mp3" with {type:"base64"}
-import clippaper from "./art/foley/paper.mp3" with {type:"base64"}
-import clipshut from "./art/foley/shut.mp3" with {type:"base64"}
-const samples={morning:clipmorning,office:clipoffice,commute:clipcommute,return:clipreturn,click:clipclick,shutter:clipshutter,slide:clipslide,tape:cliptape,drop:clipdrop,stamp:clipstamp,throw:clipthrow,step:clipstep,snow:clipsnow,lock:cliplock,rattle:cliprattle,paper:clippaper,shut:clipshut}
-const buffers=new Map()
-let context,master,channel,playing='',station='',ambient,paused=false,enabled=false
-let cueGroup=0,lastTouch=-Infinity,lastBrowse=-Infinity,lastError=-Infinity,uiSerial=0
-let uiBus,uiGroup=0,volumePref=.42,releasing=[]
-function cutTail(){
-  for(const bus of releasing)bus.disconnect()
-  releasing=[]
+import clipmorning from './art/foley/morning.mp3' with { type: 'base64' }
+import clipoffice from './art/foley/office.mp3' with { type: 'base64' }
+import clipcommute from './art/foley/commute.mp3' with { type: 'base64' }
+import clipreturn from './art/foley/return.mp3' with { type: 'base64' }
+import clipclick from './art/foley/click.mp3' with { type: 'base64' }
+import clipshutter from './art/foley/shutter.mp3' with { type: 'base64' }
+import clipslide from './art/foley/slide.mp3' with { type: 'base64' }
+import cliptape from './art/foley/tape.mp3' with { type: 'base64' }
+import clipdrop from './art/foley/drop.mp3' with { type: 'base64' }
+import clipstamp from './art/foley/stamp.mp3' with { type: 'base64' }
+import clipthrow from './art/foley/throw.mp3' with { type: 'base64' }
+import clipstep from './art/foley/step.mp3' with { type: 'base64' }
+import clipsnow from './art/foley/snow.mp3' with { type: 'base64' }
+import cliplock from './art/foley/lock.mp3' with { type: 'base64' }
+import cliprattle from './art/foley/rattle.mp3' with { type: 'base64' }
+import clippaper from './art/foley/paper.mp3' with { type: 'base64' }
+import clipshut from './art/foley/shut.mp3' with { type: 'base64' }
+const samples = {
+  morning: clipmorning,
+  office: clipoffice,
+  commute: clipcommute,
+  return: clipreturn,
+  click: clipclick,
+  shutter: clipshutter,
+  slide: clipslide,
+  tape: cliptape,
+  drop: clipdrop,
+  stamp: clipstamp,
+  throw: clipthrow,
+  step: clipstep,
+  snow: clipsnow,
+  lock: cliplock,
+  rattle: cliprattle,
+  paper: clippaper,
+  shut: clipshut,
+}
+const buffers = new Map()
+let context,
+  master,
+  channel,
+  playing = '',
+  station = '',
+  ambient,
+  paused = false,
+  enabled = false
+let cueGroup = 0,
+  lastTouch = -Infinity,
+  lastBrowse = -Infinity,
+  lastError = -Infinity,
+  uiSerial = 0
+let uiBus,
+  uiGroup = 0,
+  volumePref = 0.42,
+  releasing = []
+function cutTail() {
+  for (const bus of releasing) bus.disconnect()
+  releasing = []
 }
 
-function init(){
-  const Audio=globalThis.AudioContext||globalThis.webkitAudioContext
-  if(context||!Audio)return
-  try{
-    context=new Audio({latencyHint:'interactive'})
-    master=context.createGain()
+function init() {
+  const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
+  if (context || !Audio) return
+  try {
+    context = new Audio({ latencyHint: 'interactive' })
+    master = context.createGain()
     master.connect(context.destination)
-  }catch{context=undefined}
+  } catch {
+    context = undefined
+  }
 }
-function buffer(id){
-  if(!buffers.has(id)){
-    const bytes=Uint8Array.from(atob(samples[id]),s=>s.charCodeAt(0))
-    buffers.set(id,context.decodeAudioData(bytes.buffer).catch(()=>null))
+function buffer(id) {
+  if (!buffers.has(id)) {
+    const bytes = Uint8Array.from(atob(samples[id]), (s) => s.charCodeAt(0))
+    buffers.set(
+      id,
+      context.decodeAudioData(bytes.buffer).catch(() => null)
+    )
   }
   return buffers.get(id)
 }
-function fade(bus){
-  if(!bus)return
-  const now=context.currentTime
+function fade(bus) {
+  if (!bus) return
+  const now = context.currentTime
   bus.gain.cancelScheduledValues(now)
-  bus.gain.setTargetAtTime(0,now,.021)
-  setTimeout(()=>bus.disconnect(),168)
+  bus.gain.setTargetAtTime(0, now, 0.021)
+  setTimeout(() => bus.disconnect(), 168)
 }
-function group(){
-  const bus=context.createGain()
+function group() {
+  const bus = context.createGain()
   bus.connect(master)
   return bus
 }
-function play(id,delay=0,volume=.65,rate=1,offset=0,length=0,gesture=false){
-  if(!context||!enabled||paused)return
-  const bus=gesture?(uiBus??=group()):channel
-  if(!bus)return
-  const at=context.currentTime+delay+.026
-  const turn=gesture?uiGroup:cueGroup
-  buffer(id).then(track=>{
-    if(!track||turn!==(gesture?uiGroup:cueGroup)||!enabled||paused||volumePref<=0||gesture&&context.currentTime-at>(id==='paper'?.72:.26))return
-    const source=context.createBufferSource()
-    const gain=context.createGain()
-    source.buffer=track
-    source.playbackRate.value=rate
+function play(id, delay = 0, volume = 0.65, rate = 1, offset = 0, length = 0, gesture = false) {
+  if (!context || !enabled || paused) return
+  const bus = gesture ? (uiBus ??= group()) : channel
+  if (!bus) return
+  const at = context.currentTime + delay + 0.026
+  const turn = gesture ? uiGroup : cueGroup
+  buffer(id).then((track) => {
+    if (
+      !track ||
+      turn !== (gesture ? uiGroup : cueGroup) ||
+      !enabled ||
+      paused ||
+      volumePref <= 0 ||
+      (gesture && context.currentTime - at > (id === 'paper' ? 0.72 : 0.26))
+    )
+      return
+    const source = context.createBufferSource()
+    const gain = context.createGain()
+    source.buffer = track
+    source.playbackRate.value = rate
     source.connect(gain).connect(bus)
-    gain.gain.value=volume
-    const begin=Math.max(at,context.currentTime)
-    const end=Math.min(track.duration-offset,length||Infinity)/rate
-    if(offset>0){gain.gain.setValueAtTime(0,begin);gain.gain.linearRampToValueAtTime(volume,begin+.005)}
-    if(length)gain.gain.setTargetAtTime(0,begin+Math.max(.01,end-.06),.014)
-    source.start(begin,offset,end*rate)
-    source.onended=()=>gain.disconnect()
+    gain.gain.value = volume
+    const begin = Math.max(at, context.currentTime)
+    const end = Math.min(track.duration - offset, length || Infinity) / rate
+    if (offset > 0) {
+      gain.gain.setValueAtTime(0, begin)
+      gain.gain.linearRampToValueAtTime(volume, begin + 0.005)
+    }
+    if (length) gain.gain.setTargetAtTime(0, begin + Math.max(0.01, end - 0.06), 0.014)
+    source.start(begin, offset, end * rate)
+    source.onended = () => gain.disconnect()
   })
 }
-function bed(id){
-  if(id===station)return
-  if(ambient){
-    const a=ambient
+function bed(id) {
+  if (id === station) return
+  if (ambient) {
+    const a = ambient
     fade(a.bus)
-    a.source.stop(context.currentTime+.18)
-    ambient=null
+    a.source.stop(context.currentTime + 0.18)
+    ambient = null
   }
-  station=id
-  if(!id)return
-  buffer(id).then(track=>{
-    if(!track||station!==id||ambient)return
-    const bus=group()
-    bus.gain.value=0
-    bus.gain.setTargetAtTime(id==='morning'?.7:.5,context.currentTime,.24)
-    const source=context.createBufferSource()
-    source.buffer=track
-    source.loop=true
+  station = id
+  if (!id) return
+  buffer(id).then((track) => {
+    if (!track || station !== id || ambient) return
+    const bus = group()
+    bus.gain.value = 0
+    bus.gain.setTargetAtTime(id === 'morning' ? 0.7 : 0.5, context.currentTime, 0.24)
+    const source = context.createBufferSource()
+    source.buffer = track
+    source.loop = true
     source.connect(bus)
     source.start()
-    ambient={bus,source}
+    ambient = { bus, source }
   })
 }
-function animate(phase,items,still){
-  if(phase==='ticket1')play('paper',still?0:.19,.32,1.1,0,.72)
-  if(phase==='ticket2'){
-    play('paper',0,.43,.9)
-    if(!still)play('paper',.42,.19,1.53,0,.72)
+function animate(phase, items, still) {
+  if (phase === 'ticket1') play('paper', still ? 0 : 0.19, 0.32, 1.1, 0, 0.72)
+  if (phase === 'ticket2') {
+    play('paper', 0, 0.43, 0.9)
+    if (!still) play('paper', 0.42, 0.19, 1.53, 0, 0.72)
   }
-  if(['commute','return'].includes(phase))play(phase,0,.83)
-  if(['meeting','agenda','roster','result'].includes(phase))play(phase==='agenda'?'shutter':'click',0,.72)
-  if(phase==='result'&&!still){play('paper',.47,.36,1.04);play('paper',.82,.27,1.32)}
-  if(phase==='door')play('snow',0,.38)
-  if(phase==='locked'){
-    play('lock',0,.86)
-    if(!still)play('rattle',.55,.75)
+  if (['commute', 'return'].includes(phase)) play(phase, 0, 0.83)
+  if (['meeting', 'agenda', 'roster', 'result'].includes(phase))
+    play(phase === 'agenda' ? 'shutter' : 'click', 0, 0.72)
+  if (phase === 'result' && !still) {
+    play('paper', 0.47, 0.36, 1.04)
+    play('paper', 0.82, 0.27, 1.32)
   }
-  if(phase==='kick'){
-    if(still){play('drop');return}
-    play('tape',.19,.68)
-    play('stamp',.52,.75)
-    play('slide',.85,.52,1.25,0,.97)
-    play('drop',1.2,1,.81)
-    play('paper',1.36,.66,1.6)
-    play(items.cup?'click':'tape',1.67,.42,1.4)
-    play('step',1.78,.59,1.13)
-    play('snow',1.96,.63,1.21)
-    play('step',2.15,.52,1.26)
-    play('throw',2.06,.67,1.78)
-    play('click',2.38,.35,1.46)
-    play('click',2.59,.17,1.75)
-    play('slide',2.72,.76,1,2.71)
-    play('shut',3.02,.76,1.5)
-    play('slide',3.56,.39,1.45,0,.41)
-    play('paper',3.65,.68,2.12,0,.77)
-    play('slide',4.01,.43,1.27,2.75)
+  if (phase === 'door') play('snow', 0, 0.38)
+  if (phase === 'locked') {
+    play('lock', 0, 0.86)
+    if (!still) play('rattle', 0.55, 0.75)
+  }
+  if (phase === 'kick') {
+    if (still) {
+      play('drop')
+      return
+    }
+    play('tape', 0.19, 0.68)
+    play('stamp', 0.52, 0.75)
+    play('slide', 0.85, 0.52, 1.25, 0, 0.97)
+    play('drop', 1.2, 1, 0.81)
+    play('paper', 1.36, 0.66, 1.6)
+    play(items.cup ? 'click' : 'tape', 1.67, 0.42, 1.4)
+    play('step', 1.78, 0.59, 1.13)
+    play('snow', 1.96, 0.63, 1.21)
+    play('step', 2.15, 0.52, 1.26)
+    play('throw', 2.06, 0.67, 1.78)
+    play('click', 2.38, 0.35, 1.46)
+    play('click', 2.59, 0.17, 1.75)
+    play('slide', 2.72, 0.76, 1, 2.71)
+    play('shut', 3.02, 0.76, 1.5)
+    play('slide', 3.56, 0.39, 1.45, 0, 0.41)
+    play('paper', 3.65, 0.68, 2.12, 0, 0.77)
+    play('slide', 4.01, 0.43, 1.27, 2.75)
   }
 }
-function sync(s,on,volume,still){
-  const showing=s?.mode==='city'&&s.rhinitis?.scene&&globalThis.Rhinitis?.pending(s)
-  const phase=s?.mode==='office'?s.prologue||'office':showing?'ticket'+s.rhinitis.scene:s?.mode==='city'?'street':''
-  const active=on&&volume>0&&(!!phase||!s)
-  if(active&&s)init()
-  volumePref=on?volume:0
-  if(!context)return
-  if(!on||volume<=0||s?.mode!=='end')cutTail()
-  if(!active&&!enabled&&!playing)return
-  if(s?.mode==='end'&&enabled&&on&&volume>0){
-    const release=globalThis.Coda?.key(s)==='spring'?.19:.11
+function sync(s, on, volume, still) {
+  const showing = s?.mode === 'city' && s.rhinitis?.scene && globalThis.Rhinitis?.pending(s)
+  const phase =
+    s?.mode === 'office'
+      ? s.prologue || 'office'
+      : showing
+        ? 'ticket' + s.rhinitis.scene
+        : s?.mode === 'city'
+          ? 'street'
+          : ''
+  const active = on && volume > 0 && (!!phase || !s)
+  if (active && s) init()
+  volumePref = on ? volume : 0
+  if (!context) return
+  if (!on || volume <= 0 || s?.mode !== 'end') cutTail()
+  if (!active && !enabled && !playing) return
+  if (s?.mode === 'end' && enabled && on && volume > 0) {
+    const release = globalThis.Coda?.key(s) === 'spring' ? 0.19 : 0.11
     cueGroup++
     uiGroup++
-    const old=[channel,uiBus,ambient?.bus].filter(Boolean)
-    const at=context.currentTime
-    const source=ambient?.source
-    station=''
-    ambient=channel=uiBus=null
-    playing=''
-    enabled=false
-    for(const bus of old){
+    const old = [channel, uiBus, ambient?.bus].filter(Boolean)
+    const at = context.currentTime
+    const source = ambient?.source
+    station = ''
+    ambient = channel = uiBus = null
+    playing = ''
+    enabled = false
+    for (const bus of old) {
       bus.gain.cancelScheduledValues(at)
-      bus.gain.setTargetAtTime(0,at,release)
+      bus.gain.setTargetAtTime(0, at, release)
     }
-    if(source)source.stop(at+release*6)
-    releasing=old
-    setTimeout(()=>{if(releasing===old)cutTail()},release*6100)
+    if (source) source.stop(at + release * 6)
+    releasing = old
+    setTimeout(() => {
+      if (releasing === old) cutTail()
+    }, release * 6100)
     return
   }
-  if(!active)hush()
-  enabled=active
-  volumeMix(active?volume:0)
-  if(active&&!paused&&context.state!=='running')context.resume().catch(()=>{})
-  const id=active?phase:''
-  if(id===playing)return
+  if (!active) hush()
+  enabled = active
+  volumeMix(active ? volume : 0)
+  if (active && !paused && context.state !== 'running') context.resume().catch(() => {})
+  const id = active ? phase : ''
+  if (id === playing) return
   cueGroup++
   fade(channel)
-  channel=active?group():null
-  playing=id
-  bed(id==='morning'?'morning':['meeting','agenda','roster','result','office'].includes(id)?'office':'')
-  if(!id)return
-  animate(phase,s.items,still)
-  if(id==='morning'||id==='office')for(const k of Object.keys(samples))buffer(k)
+  channel = active ? group() : null
+  playing = id
+  bed(
+    id === 'morning'
+      ? 'morning'
+      : ['meeting', 'agenda', 'roster', 'result', 'office'].includes(id)
+        ? 'office'
+        : ''
+  )
+  if (!id) return
+  animate(phase, s.items, still)
+  if (id === 'morning' || id === 'office') for (const k of Object.keys(samples)) buffer(k)
 }
-function pause(hold){
-  if(!context||paused===hold)return
-  paused=hold
-  if(hold){cutTail();hush();context.suspend().catch(()=>{})}
-  if(!hold&&enabled)context.resume().catch(()=>{})
-}
-function pack(k,leaving=[]){
-  if(playing!=='office')return
-  for(const [i,p] of leaving.slice(-2).entries()){
-    play('paper',.08+i*.41,.17,1+p.id*.083,0,.62)
-    play('step',.6+i*.41,.22,1.12-p.id*.035)
+function pause(hold) {
+  if (!context || paused === hold) return
+  paused = hold
+  if (hold) {
+    cutTail()
+    hush()
+    context.suspend().catch(() => {})
   }
-  const soft=['scarf','jacket','towel','bag','gloves','cloth','mesh','curtain'].includes(k)
-  if(k==='coin')play('click',.23,.7,1.62)
-  else if(['slip','book'].includes(k))play('paper',.04,.56,1.5)
-  else if(soft)play('snow',.28,.27,.94)
-  else play(k==='tool'?'throw':'drop',k==='tool'?0:.29,.49,k==='bank'?1.3:1)
+  if (!hold && enabled) context.resume().catch(() => {})
 }
-function hush(){
+function pack(k, leaving = []) {
+  if (playing !== 'office') return
+  for (const [i, p] of leaving.slice(-2).entries()) {
+    play('paper', 0.08 + i * 0.41, 0.17, 1 + p.id * 0.083, 0, 0.62)
+    play('step', 0.6 + i * 0.41, 0.22, 1.12 - p.id * 0.035)
+  }
+  const soft = ['scarf', 'jacket', 'towel', 'bag', 'gloves', 'cloth', 'mesh', 'curtain'].includes(k)
+  if (k === 'coin') play('click', 0.23, 0.7, 1.62)
+  else if (['slip', 'book'].includes(k)) play('paper', 0.04, 0.56, 1.5)
+  else if (soft) play('snow', 0.28, 0.27, 0.94)
+  else play(k === 'tool' ? 'throw' : 'drop', k === 'tool' ? 0 : 0.29, 0.49, k === 'bank' ? 1.3 : 1)
+}
+function hush() {
   uiGroup++
-  if(uiBus)uiBus.disconnect()
-  uiBus=null
+  if (uiBus) uiBus.disconnect()
+  uiBus = null
 }
-const gestures={
-  page:['paper',.29,1.24,.675,.32],
-  pencil:['paper',.29,1.73,.073,.18],
-  fold:['paper',.36,1.06,.676,.53],
-  punch:['stamp',.18,1.18,.021,.26],
-  clasp:['lock',.24,1.53,.09,.27],
-  latch:['shut',.29,1.12,.1,.29],
-  tap:['click',.15,1.44,.053,.15],
-  dial:['click',.15,1.71,.069,.135],
-  pocket:['tape',.095,1.52,.055,.18],
-  canvas:['snow',.075,1.42,.094,.27],
-  bench:['slide',.12,1.72,.083,.32],
-  hand:['drop',.085,1.33,.063,.22],
-  step:['step',.1,1.33,.044,.32],
-  mist:['snow',.058,.94,.109,.46],
-  pin:['rattle',.082,1.55,.056,.18],
-  motor:['lock',.27,1.08,.084,.51]
+const gestures = {
+  page: ['paper', 0.29, 1.24, 0.675, 0.32],
+  pencil: ['paper', 0.29, 1.73, 0.073, 0.18],
+  fold: ['paper', 0.36, 1.06, 0.676, 0.53],
+  punch: ['stamp', 0.18, 1.18, 0.021, 0.26],
+  clasp: ['lock', 0.24, 1.53, 0.09, 0.27],
+  latch: ['shut', 0.29, 1.12, 0.1, 0.29],
+  tap: ['click', 0.15, 1.44, 0.053, 0.15],
+  dial: ['click', 0.15, 1.71, 0.069, 0.135],
+  pocket: ['tape', 0.095, 1.52, 0.055, 0.18],
+  canvas: ['snow', 0.075, 1.42, 0.094, 0.27],
+  bench: ['slide', 0.12, 1.72, 0.083, 0.32],
+  hand: ['drop', 0.085, 1.33, 0.063, 0.22],
+  step: ['step', 0.1, 1.33, 0.044, 0.32],
+  mist: ['snow', 0.058, 0.94, 0.109, 0.46],
+  pin: ['rattle', 0.082, 1.55, 0.056, 0.18],
+  motor: ['lock', 0.27, 1.08, 0.084, 0.51],
 }
-function gesture(tone,delay=0,weight=1,rate=1){
-  const [id,gain,pitch,at,len]=gestures[tone]
-  play(id,delay,gain*weight,pitch*rate,at,len,true)
+function gesture(tone, delay = 0, weight = 1, rate = 1) {
+  const [id, gain, pitch, at, len] = gestures[tone]
+  play(id, delay, gain * weight, pitch * rate, at, len, true)
 }
-const browse={
-  page:'winter lottery jobs dispatch job vendor shift history sleeve books library leaves garage motorpool resale bedroom office storage cargo ledger timelog report schedule receipt shelf pages calendar envelope drawer notebook career rates market',
-  pencil:'atlas ribbon contacts people weather map building jobsheet area task recruitment floor hub library catalog all duties floorplan stalls meals',
-  canvas:'retrofit wear fabrics bedding cabin closet pantry goods equipment care tools laundry cart bag stocked supply sleep',
-  latch:'curb energy shelter parking motel station hotel journey',
-  mist:'rest',
-  pocket:'items',
-  dial:'time',
-  hand:'kitchen cooker food shop field meal grocer aisle',
-  tap:'settings save load archive export import'
+const browse = {
+  page: 'winter lottery jobs dispatch job vendor shift history sleeve books library leaves garage motorpool resale bedroom office storage cargo ledger timelog report schedule receipt shelf pages calendar envelope drawer notebook career rates market',
+  pencil:
+    'atlas ribbon contacts people weather map building jobsheet area task recruitment floor hub library catalog all duties floorplan stalls meals',
+  canvas:
+    'retrofit wear fabrics bedding cabin closet pantry goods equipment care tools laundry cart bag stocked supply sleep',
+  latch: 'curb energy shelter parking motel station hotel journey',
+  mist: 'rest',
+  pocket: 'items',
+  dial: 'time',
+  hand: 'kitchen cooker food shop field meal grocer aisle',
+  tap: 'settings save load archive export import',
 }
-const surfaces=new Map(Object.entries(browse).flatMap(([tone,names])=>names.split(' ').map(n=>[n,tone])))
-function touch(value,s,still=false){
-  if(!volumePref||paused||typeof value!=='string')return
-  const [k,a]=value.split(':')
-  let tone=''
-  if(k==='start')tone='page'
-  else if(k==='contract')tone=a==='months'?'punch':'pencil'
-  else if(k==='begin'||k==='ice')tone='fold'
-  else if(k==='continue')tone='clasp'
-  else if(k==='nav')tone=surfaces.get(a)
-  else if(['site','local','visit','atlas','chooseFloor','ribbon'].includes(k))tone='pencil'
-  else if(k==='filter')tone=a==='scrape'?'pencil':a==='reveal'?'punch':'tap'
-  else if(['still','neutral','large','full','export','import'].includes(k))tone='tap'
-  if(!tone||s?.prologue||s?.rhinitis?.scene&&globalThis.Rhinitis?.pending(s))return
-  if(!context)init()
-  if(!context)return
-  if(!enabled&&!s){enabled=true;volumeMix(volumePref)}
-  if(!enabled)return
-  if(context.state!=='running')context.resume().catch(()=>{})
-  const now=context.currentTime
-  const form=['begin','ice','start','contract'].includes(k)
-  if(!form&&!(k==='filter'&&['scrape','reveal'].includes(a))&&(now-lastBrowse<(k==='filter'?.27:.19)||now-lastTouch<.22))return
-  if(k==='contract'&&now-lastBrowse<.095)return
-  lastBrowse=now
-  const pitch=[1,1.046,.971,1.03,.988][uiSerial++%5]
-  gesture(tone,0,(form?1:.69)*(still?.83:1),pitch)
-  if(k==='begin'&&!still)gesture('pin',.13,.63,.83)
+const surfaces = new Map(
+  Object.entries(browse).flatMap(([tone, names]) => names.split(' ').map((n) => [n, tone]))
+)
+function touch(value, s, still = false) {
+  if (!volumePref || paused || typeof value !== 'string') return
+  const [k, a] = value.split(':')
+  let tone = ''
+  if (k === 'start') tone = 'page'
+  else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
+  else if (k === 'begin' || k === 'ice') tone = 'fold'
+  else if (k === 'continue') tone = 'clasp'
+  else if (k === 'nav') tone = surfaces.get(a)
+  else if (['site', 'local', 'visit', 'atlas', 'chooseFloor', 'ribbon'].includes(k)) tone = 'pencil'
+  else if (k === 'filter') tone = a === 'scrape' ? 'pencil' : a === 'reveal' ? 'punch' : 'tap'
+  else if (['still', 'neutral', 'large', 'full', 'export', 'import'].includes(k)) tone = 'tap'
+  if (!tone || s?.prologue || (s?.rhinitis?.scene && globalThis.Rhinitis?.pending(s))) return
+  if (!context) init()
+  if (!context) return
+  if (!enabled && !s) {
+    enabled = true
+    volumeMix(volumePref)
+  }
+  if (!enabled) return
+  if (context.state !== 'running') context.resume().catch(() => {})
+  const now = context.currentTime
+  const form = ['begin', 'ice', 'start', 'contract'].includes(k)
+  if (
+    !form &&
+    !(k === 'filter' && ['scrape', 'reveal'].includes(a)) &&
+    (now - lastBrowse < (k === 'filter' ? 0.27 : 0.19) || now - lastTouch < 0.22)
+  )
+    return
+  if (k === 'contract' && now - lastBrowse < 0.095) return
+  lastBrowse = now
+  const pitch = [1, 1.046, 0.971, 1.03, 0.988][uiSerial++ % 5]
+  gesture(tone, 0, (form ? 1 : 0.69) * (still ? 0.83 : 1), pitch)
+  if (k === 'begin' && !still) gesture('pin', 0.13, 0.63, 0.83)
 }
-function reject(args,s,still=false){
-  if(!enabled||!context||paused||volumePref<=0||s?.prologue||args?.[0]==='take')return
-  const now=context.currentTime
-  if(now-lastError<.56)return
-  lastError=now
-  gesture('tap',0,.82,.7)
-  if(!still)gesture('pocket',.089,.67,.84)
+function reject(args, s, still = false) {
+  if (!enabled || !context || paused || volumePref <= 0 || s?.prologue || args?.[0] === 'take') return
+  const now = context.currentTime
+  if (now - lastError < 0.56) return
+  lastError = now
+  gesture('tap', 0, 0.82, 0.7)
+  if (!still) gesture('pocket', 0.089, 0.67, 0.84)
 }
-const actions={
-  punch:'clockin academy patrol load permit badge winter',
-  clasp:'clockout reserve book deliver drop pass locker replace',
-  page:'read meet record resolve tenant civic retire leave export',
-  fold:'wallet borrow repay buy charge grocer benefits claim',
-  bench:'move retrofit cabin repair wash mend',
-  step:'walk floor',
-  mist:'air sleep shelter stealth warm',
-  canvas:'wear curtain tend care dress',
-  hand:'eat pantry ration stall platform kitchen',
-  pencil:'task cancel wait dispatch'
+const actions = {
+  punch: 'clockin academy patrol load permit badge winter',
+  clasp: 'clockout reserve book deliver drop pass locker replace',
+  page: 'read meet record resolve tenant civic retire leave export',
+  fold: 'wallet borrow repay buy charge grocer benefits claim',
+  bench: 'move retrofit cabin repair wash mend',
+  step: 'walk floor',
+  mist: 'air sleep shelter stealth warm',
+  canvas: 'wear curtain tend care dress',
+  hand: 'eat pantry ration stall platform kitchen',
+  pencil: 'task cancel wait dispatch',
 }
-const marks=new Map(Object.entries(actions).flatMap(([tone,names])=>names.split(' ').map(n=>[n,tone])))
-function action(old,s,args,still=false){
-  if(!enabled||paused||playing!=='street'||s?.mode!=='city'||!context||volumePref<=0)return
-  const [cmd,key]=args
-  const pocket=cmd==='rhinitis'&&key==='pocket'
-  const now=context.currentTime
-  const payment=cmd==='aiPlan'||cmd==='subscribe'
-  if(!pocket&&!payment&&now-lastTouch<(cmd==='task'?.135:.115))return
-  if(pocket){
-    play('paper',.02,.29,1.32,0,.76)
-    if(!still)play('drop',.31,.13,1.4)
-  }else if(payment){
-    play('click',.029,.14,1.35,0,.2)
-  }else if(cmd==='energy'&&key==='fill'){
-    play('lock',0,.17,1.3,0,.46)
-    if(!still)play('click',.48,.12,.92)
-  }else if(cmd==='energy'&&key==='cabin'){
-    gesture('pin',.025,.85,.72)
-  }else if(cmd==='energy'&&key==='shift'){
-    gesture('bench',.03,.91,.78)
-  }else if(cmd==='energy'&&key==='prime'){
-    gesture('tap',0,.87,.81)
-  }else if(cmd==='kitchen'&&key==='start'&&s.cooking){
-    play('drop',0,.19,1.18)
-  }else if(cmd==='travel'&&s.journey&&!s.journey.bus){
-    play('shut',0,.19,.94)
-    if(!still)play('commute',.13,.12,.96,0,2.5)
-  }else if(cmd==='travel'||cmd==='drive'){
-    gesture(cmd==='travel'?'page':'latch')
-  }else if(cmd==='garage'||cmd==='resale'){
-    if(key==='contact'){
+const marks = new Map(Object.entries(actions).flatMap(([tone, names]) => names.split(' ').map((n) => [n, tone])))
+function action(old, s, args, still = false) {
+  if (!enabled || paused || playing !== 'street' || s?.mode !== 'city' || !context || volumePref <= 0) return
+  const [cmd, key] = args
+  const pocket = cmd === 'rhinitis' && key === 'pocket'
+  const now = context.currentTime
+  const payment = cmd === 'aiPlan' || cmd === 'subscribe'
+  if (!pocket && !payment && now - lastTouch < (cmd === 'task' ? 0.135 : 0.115)) return
+  if (pocket) {
+    play('paper', 0.02, 0.29, 1.32, 0, 0.76)
+    if (!still) play('drop', 0.31, 0.13, 1.4)
+  } else if (payment) {
+    play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'energy' && key === 'fill') {
+    play('lock', 0, 0.17, 1.3, 0, 0.46)
+    if (!still) play('click', 0.48, 0.12, 0.92)
+  } else if (cmd === 'energy' && key === 'cabin') {
+    gesture('pin', 0.025, 0.85, 0.72)
+  } else if (cmd === 'energy' && key === 'shift') {
+    gesture('bench', 0.03, 0.91, 0.78)
+  } else if (cmd === 'energy' && key === 'prime') {
+    gesture('tap', 0, 0.87, 0.81)
+  } else if (cmd === 'kitchen' && key === 'start' && s.cooking) {
+    play('drop', 0, 0.19, 1.18)
+  } else if (cmd === 'travel' && s.journey && !s.journey.bus) {
+    play('shut', 0, 0.19, 0.94)
+    if (!still) play('commute', 0.13, 0.12, 0.96, 0, 2.5)
+  } else if (cmd === 'travel' || cmd === 'drive') {
+    gesture(cmd === 'travel' ? 'page' : 'latch')
+  } else if (cmd === 'garage' || cmd === 'resale') {
+    if (key === 'contact') {
       gesture('dial')
-      if(!still)gesture('tap',.128,.67,.88)
-    }else if(['sell','offer','buy','finance','finance2','finance3','finance4'].includes(key)){
-      gesture(cmd==='garage'?'motor':'clasp')
-    }else if(['inspect','check'].includes(key)){
+      if (!still) gesture('tap', 0.128, 0.67, 0.88)
+    } else if (['sell', 'offer', 'buy', 'finance', 'finance2', 'finance3', 'finance4'].includes(key)) {
+      gesture(cmd === 'garage' ? 'motor' : 'clasp')
+    } else if (['inspect', 'check'].includes(key)) {
       gesture('punch')
-      if(cmd==='garage'&&!still)gesture('pin',.21,.83,.82)
-    }else if(key==='papers'||key==='review'||key==='list')gesture('page')
-    else if(key==='repay'||key==='arrears'||key==='repair')gesture('fold')
-    else if(key==='cancel')gesture('pencil')
+      if (cmd === 'garage' && !still) gesture('pin', 0.21, 0.83, 0.82)
+    } else if (key === 'papers' || key === 'review' || key === 'list') gesture('page')
+    else if (key === 'repay' || key === 'arrears' || key === 'repair') gesture('fold')
+    else if (key === 'cancel') gesture('pencil')
     else return
-  }else if(cmd==='scratch'){
-    gesture('pocket',0,.87,.86)
-  }else if(cmd==='vendor'){
-    if(key==='card')gesture('punch')
-    else if(key==='choose')gesture(s.vendor?.shift?'pin':'clasp')
-    else gesture(key==='drop'?'pencil':'page')
-  }else if(cmd==='dispatch'&&key==='book')gesture('clasp')
-  else if(cmd==='task'&&!s.bench||cmd==='deliver'&&!s.bench)gesture('clasp')
-  else if(cmd==='task')gesture(old.bench?.task?.stage%2?'pin':'pencil',0,.86)
-  else if(cmd==='curtain'||cmd==='move'&&key!=='locker')gesture('canvas')
-  else if(marks.has(cmd))gesture(marks.get(cmd),0,still?.8:1,[1,.98,1.031][uiSerial++%3])
+  } else if (cmd === 'scratch') {
+    gesture('pocket', 0, 0.87, 0.86)
+  } else if (cmd === 'vendor') {
+    if (key === 'card') gesture('punch')
+    else if (key === 'choose') gesture(s.vendor?.shift ? 'pin' : 'clasp')
+    else gesture(key === 'drop' ? 'pencil' : 'page')
+  } else if (cmd === 'dispatch' && key === 'book') gesture('clasp')
+  else if ((cmd === 'task' && !s.bench) || (cmd === 'deliver' && !s.bench)) gesture('clasp')
+  else if (cmd === 'task') gesture(old.bench?.task?.stage % 2 ? 'pin' : 'pencil', 0, 0.86)
+  else if (cmd === 'curtain' || (cmd === 'move' && key !== 'locker')) gesture('canvas')
+  else if (marks.has(cmd)) gesture(marks.get(cmd), 0, still ? 0.8 : 1, [1, 0.98, 1.031][uiSerial++ % 3])
   else return
-  lastTouch=now
+  lastTouch = now
 }
-function volumeMix(volume){
-  volumePref=volume
-  if(!context||!master)return
-  if(volume<=0){cutTail();hush()}
-  const now=context.currentTime
+function volumeMix(volume) {
+  volumePref = volume
+  if (!context || !master) return
+  if (volume <= 0) {
+    cutTail()
+    hush()
+  }
+  const now = context.currentTime
   master.gain.cancelScheduledValues(now)
-  if(!enabled||volume<=0)master.gain.setValueAtTime(0,now)
-  else master.gain.setTargetAtTime(Math.min(1,volume),now,.017)
+  if (!enabled || volume <= 0) master.gain.setValueAtTime(0, now)
+  else master.gain.setTargetAtTime(Math.min(1, volume), now, 0.017)
 }
-globalThis.Foley=Object.freeze({sync,pause,pack,action,volumeMix,touch,reject})
-
+globalThis.Foley = Object.freeze({ sync, pause, pack, action, volumeMix, touch, reject })

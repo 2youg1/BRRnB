@@ -2,13 +2,16 @@
 
 const assert = require('node:assert/strict')
 for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
-const {W} = globalThis
-const restore = s => JSON.parse(JSON.stringify(s))
+const { W } = globalThis
+const restore = (s) => JSON.parse(JSON.stringify(s))
 
 function act(s, ...args) {
   const result = require('./play-work.js')(s, ...args)
   assert.equal(result.error, undefined, [...args, result.error].join(' '))
-  assert.equal(result.s.l.cash, result.s.l.entries.reduce((total, row) => total + row.amount, 0))
+  assert.equal(
+    result.s.l.cash,
+    result.s.l.entries.reduce((total, row) => total + row.amount, 0)
+  )
   return result.s
 }
 
@@ -23,8 +26,8 @@ function reject(s, ...args) {
 
 function city(major, minor) {
   const s = act(W.create(), 'leave')
-  s.schedule = [{key: major, type: major, major: true, at: 0, until: W.D * 2}]
-  if (minor) s.schedule.push({key: minor, type: minor, major: false, at: 0, until: W.D})
+  s.schedule = [{ key: major, type: major, major: true, at: 0, until: W.D * 2 }]
+  if (minor) s.schedule.push({ key: minor, type: minor, major: false, at: 0, until: W.D })
   return s
 }
 
@@ -34,14 +37,14 @@ for (let seed = 0; seed < 32; seed++) {
   const s = W.create(seed)
   assert.deepEqual(W.issues(s), [])
   for (const e of s.schedule) {
-    const active = t => W.issues({...s, t}).some(row => row.key === e.key)
+    const active = (t) => W.issues({ ...s, t }).some((row) => row.key === e.key)
     assert.ok(!active(e.at - 1) && active(e.at) && active(e.until - 1) && !active(e.until))
     if (e.major) lengths.add((e.until - e.at) / W.D)
     else {
       assert.equal(e.until - e.at, W.D)
-      const present = W.issues({...s, t: e.at})
-      assert.ok(present.find(x => x.key === e.key).delay < 720)
-      if (present.some(x => x.major)) overlaps++
+      const present = W.issues({ ...s, t: e.at })
+      assert.ok(present.find((x) => x.key === e.key).delay < 720)
+      if (present.some((x) => x.major)) overlaps++
     }
   }
 }
@@ -79,7 +82,10 @@ poor.items.tool = true
 const fixed = act(poor, 'resolve', 'tire', 'self')
 assert.equal(fixed.l.cash, poor.l.cash)
 assert.equal(fixed.t - poor.t, 155 * 60)
-assert.deepEqual(W.issues(fixed).map(e => e.type), ['van'])
+assert.deepEqual(
+  W.issues(fixed).map((e) => e.type),
+  ['van']
+)
 assert.equal(W.road(poor, 0, 2).min - W.road(fixed, 0, 2).min, 75)
 
 const plow = city('plow', 'van')
@@ -92,7 +98,7 @@ assert.equal(W.road(there, 2, 0).min, road.min + 55)
 assert.deepEqual(there.cleared, ['van'])
 
 const dispatch = city('check', 'paper')
-const job = W.orders(dispatch).find(j => j.type === 'lock' && !j.pro)
+const job = W.orders(dispatch).find((j) => j.type === 'lock' && !j.pro)
 const reserved = act(dispatch, 'reserve', job.id)
 const loaded = act(reserved, 'load')
 const loadMinutes = 18 + 9 * job.count + 65 + 110
@@ -109,7 +115,7 @@ reject(delivered, 'deliver')
 
 const queue = city('detour', 'road')
 queue.loc = 2
-const linen = W.orders(queue).find(j => j.type === 'clean')
+const linen = W.orders(queue).find((j) => j.type === 'clean')
 const truck = act(act(queue, 'reserve', linen.id), 'load')
 const signed = act(restore(truck), 'deliver')
 const trip = linen.duration + W.road(truck, linen.from, linen.to, true).min + 95 + 120
@@ -142,7 +148,7 @@ assert.equal(bed.t - drawer.t, (95 + 10) * 60)
 assert.equal(act(restore(bed), 'move', 'bed').t - bed.t, 10 * 60)
 const lot = city('ramp', 'lot')
 lot.t = 18 * W.H
-const plain = {...lot, schedule: []}
+const plain = { ...lot, schedule: [] }
 assert.equal(W.sleepPlan(lot, 'rough').estimate, W.sleepPlan(plain, 'rough').estimate)
 const night = act(lot, 'sleep', 'park')
 assert.equal(night.t - act(plain, 'sleep', 'park').t, 100 * 60)
@@ -150,13 +156,15 @@ assert.deepEqual(night.cleared, ['lot'])
 console.log('Incident effects passed: 2–3 day windows, overlapping delays, fees, remedies, dispatch and replay')
 
 const badgeDay = city('spill', 'paper')
-badgeDay.schedule.forEach(e => { e.key = '1-' + e.type })
+badgeDay.schedule.forEach((e) => {
+  e.key = '1-' + e.type
+})
 badgeDay.schedule[1].variant = 1
 const stamp = W.delayFor(badgeDay, 'clockin')
 assert.equal(stamp.delay, 25)
 assert.equal(W.delayFor(badgeDay, 'load').delay, 65)
 assert.equal(Trades.plan(badgeDay, 0).extraTime, 55)
-const baseBadge = {...badgeDay, schedule: []}
+const baseBadge = { ...badgeDay, schedule: [] }
 const firstShift = W.step(badgeDay, 'clockin', '0')
 assert.ok(!firstShift.error)
 assert.equal(firstShift.s.bench.duration, Trades.plan(baseBadge, 0).first + 55)
@@ -171,20 +179,25 @@ assert.equal(finishBadge.shift.price, sameJob.shift.price)
 assert.equal(finishBadge.l.cash, sameJob.l.cash)
 assert.deepEqual(finishBadge, act(restore(badgeDay), 'clockin', '0'))
 assert.ok(W.validSave(finishBadge))
-const closed = {...badgeDay, t: 3*W.H}
+const closed = { ...badgeDay, t: 3 * W.H }
 reject(closed, 'clockin', '0')
 assert.equal(W.delayFor(closed, 'clockin').delay, 25)
-for (const [variant, extra] of [[1,25],[2,20]]) {
-  const busy = {...badgeDay, schedule:[{...badgeDay.schedule[0], variant}]}
+for (const [variant, extra] of [
+  [1, 25],
+  [2, 20],
+]) {
+  const busy = { ...badgeDay, schedule: [{ ...badgeDay.schedule[0], variant }] }
   assert.equal(Trades.plan(busy, 0).extraTime, 0)
   assert.equal(Trades.plan(busy, 6).extraTime, extra)
 }
-for (const kind of ['hotel','rough','berth']) assert.equal(W.delayFor(lot, 'sleep', kind), null)
+for (const kind of ['hotel', 'rough', 'berth']) assert.equal(W.delayFor(lot, 'sleep', kind), null)
 assert.equal(W.delayFor(lot, 'sleep', 'park').delay, 100)
-const foot = {...poor, garage:{type:'none'}}
-const fare = W.road(foot,0,2)
+const foot = { ...poor, garage: { type: 'none' } }
+const fare = W.road(foot, 0, 2)
 assert.ok(fare.bus)
-assert.deepEqual(fare, W.road({...foot,schedule:[]},0,2))
+assert.deepEqual(fare, W.road({ ...foot, schedule: [] }, 0, 2))
 assert.deepEqual(W.issues(foot), [])
-assert.equal(W.issues({...badgeDay, garage:{type:'none'}}).length, 2)
-console.log('Ordinary shift checks passed with prepaid paperwork, off-vehicle routes, nightly permits, time-only costs and reload')
+assert.equal(W.issues({ ...badgeDay, garage: { type: 'none' } }).length, 2)
+console.log(
+  'Ordinary shift checks passed with prepaid paperwork, off-vehicle routes, nightly permits, time-only costs and reload'
+)

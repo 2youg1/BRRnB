@@ -1,13 +1,13 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-const {layout} = require('../fixtures/winter.json')
+const { layout } = require('../fixtures/winter.json')
 require('../game/cargo.js')
-const {plan, view} = globalThis.Cargo
+const { plan, view } = globalThis.Cargo
 
-function checkLoading({length, width, bed, locker, cages, free}) {
+function checkLoading({ length, width, bed, locker, cages, free }) {
   const occupied = new Set()
-  function mark({x, y, w, h}, sliding) {
+  function mark({ x, y, w, h }, sliding) {
     assert.ok(x >= 0 && y >= 0 && x + w <= length && y + h <= width)
     for (let row = y; row < y + h; row++) {
       for (let col = x; col < (sliding ? length : x + w); col++) {
@@ -29,7 +29,7 @@ function checkLoading({length, width, bed, locker, cages, free}) {
 const baseline = Object.keys(layout.bed_modes)
 const modes = [...baseline, 'mat', 'upright', 'bag', 'roll']
 let verified = 0
-for (const {id, floor, expected} of layout.vehicles) {
+for (const { id, floor, expected } of layout.vehicles) {
   for (const [i, mode] of modes.entries()) {
     for (const [j, locker] of layout.locker_modes.entries()) {
       const empty = plan(mode, locker, 0, id)

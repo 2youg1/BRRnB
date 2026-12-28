@@ -1,272 +1,349 @@
 'use strict'
 
-const assert=require('node:assert/strict')
-const Tasks=require('../game/tasks.js')
-const {make,view,grade}=Tasks
+const assert = require('node:assert/strict')
+const Tasks = require('../game/tasks.js')
+const { make, view, grade } = Tasks
 require('../game/district-trades.js')
-const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5))
-const nums=s=>s.match(/-?\d+/g).map(Number)
+const min = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+const nums = (s) => s.match(/-?\d+/g).map(Number)
 
-function solve(t){
-  const {items,ref,prompt}=t
-  const find=predicate=>{
-    const matches=items.map((p,i)=>predicate(p,i)?i:-1).filter(i=>i>=0)
-    assert.equal(matches.length,1,t.mode+' '+prompt)
+function solve(t) {
+  const { items, ref, prompt } = t
+  const find = (predicate) => {
+    const matches = items.map((p, i) => (predicate(p, i) ? i : -1)).filter((i) => i >= 0)
+    assert.equal(matches.length, 1, t.mode + ' ' + prompt)
     return matches[0]
   }
-  switch(t.mode){
-    case 'gauge':{
-      const [lo,hi]=ref.label.split(' ~ ').map(parseFloat)
-      return find(v=>(+v.label>=lo&&+v.label<=hi)===prompt.includes('入库'))
+  switch (t.mode) {
+    case 'gauge': {
+      const [lo, hi] = ref.label.split(' ~ ').map(parseFloat)
+      return find((v) => (+v.label >= lo && +v.label <= hi) === prompt.includes('入库'))
     }
-    case 'scale':{
-      const n=parseInt(ref.label)-Number(ref.hint.match(/\d+/)[0])
-      return find(v=>parseInt(v.label)===n)
+    case 'scale': {
+      const n = parseInt(ref.label) - Number(ref.hint.match(/\d+/)[0])
+      return find((v) => parseInt(v.label) === n)
     }
-    case 'linen':return find(v=>v.aria.endsWith('卷边'))
-    case 'window':return find(v=>v.label===ref.labels[4-ref.labels.indexOf('空位')])
-    case 'pair':return find(v=>v.hint===ref.hint&&v.label!==ref.label)
-    case 'dispatch':{
-      const ready=items.filter(v=>prompt.includes(v.label)).sort((a,b)=>a.hint.localeCompare(b.hint))
-      assert.equal(ready.length,2)
-      return items.indexOf(ready[prompt.includes('最早')?0:1])
+    case 'linen':
+      return find((v) => v.aria.endsWith('卷边'))
+    case 'window':
+      return find((v) => v.label === ref.labels[4 - ref.labels.indexOf('空位')])
+    case 'pair':
+      return find((v) => v.hint === ref.hint && v.label !== ref.label)
+    case 'dispatch': {
+      const ready = items.filter((v) => prompt.includes(v.label)).sort((a, b) => a.hint.localeCompare(b.hint))
+      assert.equal(ready.length, 2)
+      return items.indexOf(ready[prompt.includes('最早') ? 0 : 1])
     }
-    case 'rubbing':{
-      const t0=ref.n.match(/.../g)
-      const wanted=prompt.includes('上下')?t0.reverse():t0.map(r=>[...r].reverse().join(''))
-      return find(v=>v.n===wanted.join(''))
+    case 'rubbing': {
+      const t0 = ref.n.match(/.../g)
+      const wanted = prompt.includes('上下') ? t0.reverse() : t0.map((r) => [...r].reverse().join(''))
+      return find((v) => v.n === wanted.join(''))
     }
-    case 'banquet':{
-      const main=find(v=>v.label==='主桌')
-      const shift={上:-3,下:3,左:-1,右:1}[prompt.match(/主桌(.)边/)[1]]
-      const seat=main+shift
-      if(Math.abs(shift)===1)assert.equal(Math.floor(seat/3),Math.floor(main/3))
+    case 'banquet': {
+      const main = find((v) => v.label === '主桌')
+      const shift = { 上: -3, 下: 3, 左: -1, 右: 1 }[prompt.match(/主桌(.)边/)[1]]
+      const seat = main + shift
+      if (Math.abs(shift) === 1) assert.equal(Math.floor(seat / 3), Math.floor(main / 3))
       return seat
     }
-    case 'paper':return find(v=>v.n.every((d,i)=>d===ref.n[i]))
-    case 'snow':return find(v=>v.aria.startsWith('校车')&&v.aria.endsWith('雪堆'))
-    case 'tags':return find(v=>ref.label===v.label+' · '+v.hint.slice(2))
-    case 'lights':return ref.aim+(prompt.includes('左')?1:-1)*Number(prompt.match(/\d+/)[0])
-    case 'transfer':{
-      const gate=min(ref.label)+nums(prompt)[0]
-      const first=Math.min(...items.map(v=>min(v.label)).filter(t=>t>=gate))
-      return find(v=>min(v.label)===first)
+    case 'paper':
+      return find((v) => v.n.every((d, i) => d === ref.n[i]))
+    case 'snow':
+      return find((v) => v.aria.startsWith('校车') && v.aria.endsWith('雪堆'))
+    case 'tags':
+      return find((v) => ref.label === v.label + ' · ' + v.hint.slice(2))
+    case 'lights':
+      return ref.aim + (prompt.includes('左') ? 1 : -1) * Number(prompt.match(/\d+/)[0])
+    case 'transfer': {
+      const gate = min(ref.label) + nums(prompt)[0]
+      const first = Math.min(...items.map((v) => min(v.label)).filter((t) => t >= gate))
+      return find((v) => min(v.label) === first)
     }
-    case 'bundle':return find(v=>nums(v.aria)[0]+nums(prompt)[0]===nums(ref.label)[0])
-    case 'rosette':{
-      const names=prompt.includes('逆')?'上左下右':'上右下左'
-      return find(v=>v.aria.at(-1)===names[(names.indexOf(ref.aria.at(-1))+1)%4])
+    case 'bundle':
+      return find((v) => nums(v.aria)[0] + nums(prompt)[0] === nums(ref.label)[0])
+    case 'rosette': {
+      const names = prompt.includes('逆') ? '上左下右' : '上右下左'
+      return find((v) => v.aria.at(-1) === names[(names.indexOf(ref.aria.at(-1)) + 1) % 4])
     }
-    case 'voucher':return find(v=>nums(v.label)[0]+nums(prompt).reduce((a,b)=>a+b)===nums(ref.label)[0])
-    case 'seats':return find(v=>v.aria.includes((prompt.includes('右侧')?'右':'左')+'侧空空'))
-    case 'formation':{
-      const parts=ref.label.split(' · ')
-      if(prompt.includes('另一头'))parts.reverse()
+    case 'voucher':
+      return find((v) => nums(v.label)[0] + nums(prompt).reduce((a, b) => a + b) === nums(ref.label)[0])
+    case 'seats':
+      return find((v) => v.aria.includes((prompt.includes('右侧') ? '右' : '左') + '侧空空'))
+    case 'formation': {
+      const parts = ref.label.split(' · ')
+      if (prompt.includes('另一头')) parts.reverse()
       else parts.unshift(parts.pop())
-      return find(v=>v.label===parts.join(' · '))
+      return find((v) => v.label === parts.join(' · '))
     }
-    case 'porthole':return find(v=>v.n.split('1').length-1===nums(prompt)[0]+(prompt.includes('多')?1:-1))
-    case 'bookcart':{
-      const [begin,end]=ref.label.split(' – ').map(min)
-      return find(v=>min(v.label)>=begin&&min(v.label)+nums(prompt)[0]<=end)
+    case 'porthole':
+      return find((v) => v.n.split('1').length - 1 === nums(prompt)[0] + (prompt.includes('多') ? 1 : -1))
+    case 'bookcart': {
+      const [begin, end] = ref.label.split(' – ').map(min)
+      return find((v) => min(v.label) >= begin && min(v.label) + nums(prompt)[0] <= end)
     }
-    case 'slides':{
-      const [box,n]=nums(ref.label)
-      return find(v=>nums(v.label)[0]===box&&nums(v.hint)[0]===n+(prompt.includes('前一张')?-1:1))
+    case 'slides': {
+      const [box, n] = nums(ref.label)
+      return find((v) => nums(v.label)[0] === box && nums(v.hint)[0] === n + (prompt.includes('前一张') ? -1 : 1))
     }
-    case 'orchard':{
-      const ranks=items.map(v=>v.aria.split('碰伤').length-1)
-      const best=(prompt.includes('果酱')?Math.max:Math.min)(...ranks)
-      return find((_,i)=>ranks[i]===best)
+    case 'orchard': {
+      const ranks = items.map((v) => v.aria.split('碰伤').length - 1)
+      const best = (prompt.includes('果酱') ? Math.max : Math.min)(...ranks)
+      return find((_, i) => ranks[i] === best)
     }
-    case 'coldbox':{
-      const [lo,hi]=nums(ref.label)
-      return find(v=>(parseInt(v.label)<lo||parseInt(v.label)>hi)===prompt.includes('超出'))
+    case 'coldbox': {
+      const [lo, hi] = nums(ref.label)
+      return find((v) => (parseInt(v.label) < lo || parseInt(v.label) > hi) === prompt.includes('超出'))
     }
-    case 'letters':return find(v=>v.label===(prompt.includes('背贴')?[...ref.label].reverse().join(''):ref.label))
-    case 'entry':return find(v=>ref.label.replace('A ','A')===v.label+' · '+v.hint)
-    case 'patrol':return find(v=>v.hint==='亮灯'&&!prompt.includes(v.label))
-    case 'keys':return find(v=>!ref.row.includes(String(v.n)))
-    case 'sign':return find(v=>prompt.includes(v.label))
-    case 'park':{
-      const slot=ref.row.indexOf(Number(prompt.match(/\d+/)[0]))
-      assert.notEqual(slot,ref.closed)
-      return 2-slot
+    case 'letters':
+      return find((v) => v.label === (prompt.includes('背贴') ? [...ref.label].reverse().join('') : ref.label))
+    case 'entry':
+      return find((v) => ref.label.replace('A ', 'A') === v.label + ' · ' + v.hint)
+    case 'patrol':
+      return find((v) => v.hint === '亮灯' && !prompt.includes(v.label))
+    case 'keys':
+      return find((v) => !ref.row.includes(String(v.n)))
+    case 'sign':
+      return find((v) => prompt.includes(v.label))
+    case 'park': {
+      const slot = ref.row.indexOf(Number(prompt.match(/\d+/)[0]))
+      assert.notEqual(slot, ref.closed)
+      return 2 - slot
     }
-    case 'dock':return find(v=>v.aria.endsWith(['左边','中间','右边'][ref.crate]))
-    case 'count':return find(v=>v.n===Number(prompt.match(/\d+/)[0]))
-    case 'lots':return find(v=>v.n===(prompt.includes('从小')?Math.min:Math.max)(...items.map(i=>i.n)))
-    case 'rack':return find(v=>prompt.includes(v.label+v.hint))
-    case 'manifest':return find(v=>ref.label===v.label+' · '+v.hint)
-    case 'bands':return find(v=>v.n===ref.n)
-    case 'barcode':return find(v=>[...v.n].reverse().join('')===ref.n)
-    case 'clasp':return find(v=>v.aria.endsWith('打开'))
-    case 'switchyard':{
-      let lane=ref.n.start
-      for(const i of ref.n.ties){
-        if(lane===i)lane++
-        else if(lane===i+1)lane--
+    case 'dock':
+      return find((v) => v.aria.endsWith(['左边', '中间', '右边'][ref.crate]))
+    case 'count':
+      return find((v) => v.n === Number(prompt.match(/\d+/)[0]))
+    case 'lots':
+      return find((v) => v.n === (prompt.includes('从小') ? Math.min : Math.max)(...items.map((i) => i.n)))
+    case 'rack':
+      return find((v) => prompt.includes(v.label + v.hint))
+    case 'manifest':
+      return find((v) => ref.label === v.label + ' · ' + v.hint)
+    case 'bands':
+      return find((v) => v.n === ref.n)
+    case 'barcode':
+      return find((v) => [...v.n].reverse().join('') === ref.n)
+    case 'clasp':
+      return find((v) => v.aria.endsWith('打开'))
+    case 'switchyard': {
+      let lane = ref.n.start
+      for (const i of ref.n.ties) {
+        if (lane === i) lane++
+        else if (lane === i + 1) lane--
       }
       return lane
     }
-    case 'clearance':{
-      const h=parseInt(ref.label)
-      const bays=items.map(v=>parseInt(v.label)).filter(a=>a>h)
-      return find(v=>parseInt(v.label)===Math.min(...bays))
+    case 'clearance': {
+      const h = parseInt(ref.label)
+      const bays = items.map((v) => parseInt(v.label)).filter((a) => a > h)
+      return find((v) => parseInt(v.label) === Math.min(...bays))
     }
-    case 'checkpoint':{
-      const [place,when]=ref.label.split(' · ')
-      const read=s=>min(s.slice(-5))+(s.startsWith('次日')?1440:0)
-      const turns=items.filter(v=>v.label===place&&read(v.hint)>=read(when))
-      const first=Math.min(...turns.map(v=>read(v.hint)))
-      return find(v=>v.label===place&&read(v.hint)===first)
+    case 'checkpoint': {
+      const [place, when] = ref.label.split(' · ')
+      const read = (s) => min(s.slice(-5)) + (s.startsWith('次日') ? 1440 : 0)
+      const turns = items.filter((v) => v.label === place && read(v.hint) >= read(when))
+      const first = Math.min(...turns.map((v) => read(v.hint)))
+      return find((v) => v.label === place && read(v.hint) === first)
     }
-    case 'unload':return find(v=>v.aria.includes('空'.repeat(parseInt(ref.label))))
-    case 'collection':return find(v=>ref.label===v.label+' · '+v.hint)
-    case 'padding':return find(v=>nums(ref.label).join()===v.n.join())
-    case 'emptycage':return find(v=>v.aria.includes('遗留'))
-    case 'topup':return find(v=>v.n+nums(ref.hint)[0]===nums(ref.label)[0])
-    case 'defect':return find(v=>v.aria.endsWith('破损'))
-    case 'shelffit':return find(v=>v.n.every((n,i)=>n+ref.n[i]===4))
-    case 'batching':{
-      const nearest=Math.min(...items.filter(v=>v.label===ref.label).map(v=>nums(v.hint)[0]))
-      return find(v=>v.label===ref.label&&nums(v.hint)[0]===nearest)
+    case 'unload':
+      return find((v) => v.aria.includes('空'.repeat(parseInt(ref.label))))
+    case 'collection':
+      return find((v) => ref.label === v.label + ' · ' + v.hint)
+    case 'padding':
+      return find((v) => nums(ref.label).join() === v.n.join())
+    case 'emptycage':
+      return find((v) => v.aria.includes('遗留'))
+    case 'topup':
+      return find((v) => v.n + nums(ref.hint)[0] === nums(ref.label)[0])
+    case 'defect':
+      return find((v) => v.aria.endsWith('破损'))
+    case 'shelffit':
+      return find((v) => v.n.every((n, i) => n + ref.n[i] === 4))
+    case 'batching': {
+      const nearest = Math.min(...items.filter((v) => v.label === ref.label).map((v) => nums(v.hint)[0]))
+      return find((v) => v.label === ref.label && nums(v.hint)[0] === nearest)
     }
-    case 'rotatebox':return find(v=>v.n===(ref.n+(prompt.includes('逆')?3:1))%4)
-    case 'shortlist':return find(v=>!nums(ref.label).includes(+v.label))
-    default:assert.fail('unrecognized mode '+t.mode)
+    case 'rotatebox':
+      return find((v) => v.n === (ref.n + (prompt.includes('逆') ? 3 : 1)) % 4)
+    case 'shortlist':
+      return find((v) => !nums(ref.label).includes(+v.label))
+    default:
+      assert.fail('unrecognized mode ' + t.mode)
   }
 }
 
-const modes=new Set()
-let count=0
-const seen=Array.from({length:24},()=>new Set())
-assert.equal(DistrictTrades.length,12)
-assert.equal(new Set(DistrictTrades.map(j=>j[1])).size,12)
-for(const j of DistrictTrades){
-  assert.equal(j.length,17)
-  assert.equal(j[0],0)
-  assert.ok(j[2]<j[3]&&j[4]>0&&j[5]>0&&j[6]>=0)
-  for(const k of [1,10,11,12,15,16])assert.ok(j[k].length)
+const modes = new Set()
+let count = 0
+const seen = Array.from({ length: 24 }, () => new Set())
+assert.equal(DistrictTrades.length, 12)
+assert.equal(new Set(DistrictTrades.map((j) => j[1])).size, 12)
+for (const j of DistrictTrades) {
+  assert.equal(j.length, 17)
+  assert.equal(j[0], 0)
+  assert.ok(j[2] < j[3] && j[4] > 0 && j[5] > 0 && j[6] >= 0)
+  for (const k of [1, 10, 11, 12, 15, 16]) assert.ok(j[k].length)
 }
-const replay=require('node:crypto').createHash('sha256')
-for(const kind of ['trade','academy','local','drive'])for(let zone=0;zone<12;zone++)for(let seed=1;seed<=16;seed++)for(let stage=0;stage<6;stage++) {
-  const task=make({seed,t:seed*87631},{kind,zone,name:'旧城回放',...(seed%2?{to:(zone+1)%12}:{})},stage)
-  replay.update(JSON.stringify(task))
-}
-assert.equal(replay.digest('hex'),'5c36f877ff39c9c94c8b684f2e95a32cae452874c5071434a8262c51064761e3')
-for(const kind of ['trade','academy','local','drive']){
-  const zones=kind==='academy'?[8]:Array.from({length:24},(_,i)=>i)
-  for(const zone of zones){
-    for(let seed=1;seed<=16;seed++){
-      const state=Object.freeze({seed,t:seed*87631})
-      const job=Object.freeze({kind,zone,name:kind==='trade'&&zone>=12?DistrictTrades[zone-12][1]:'工作台 <script>',...(seed%2?{to:(zone+1)%24}:{})})
-      for(let stage=0;stage<6;stage++){
-        const t=make(state,job,stage)
-        const saved=JSON.stringify(t)
-        const task=JSON.parse(saved)
+const replay = require('node:crypto').createHash('sha256')
+for (const kind of ['trade', 'academy', 'local', 'drive'])
+  for (let zone = 0; zone < 12; zone++)
+    for (let seed = 1; seed <= 16; seed++)
+      for (let stage = 0; stage < 6; stage++) {
+        const task = make(
+          { seed, t: seed * 87631 },
+          { kind, zone, name: '旧城回放', ...(seed % 2 ? { to: (zone + 1) % 12 } : {}) },
+          stage
+        )
+        replay.update(JSON.stringify(task))
+      }
+assert.equal(replay.digest('hex'), '5c36f877ff39c9c94c8b684f2e95a32cae452874c5071434a8262c51064761e3')
+for (const kind of ['trade', 'academy', 'local', 'drive']) {
+  const zones = kind === 'academy' ? [8] : Array.from({ length: 24 }, (_, i) => i)
+  for (const zone of zones) {
+    for (let seed = 1; seed <= 16; seed++) {
+      const state = Object.freeze({ seed, t: seed * 87631 })
+      const job = Object.freeze({
+        kind,
+        zone,
+        name: kind === 'trade' && zone >= 12 ? DistrictTrades[zone - 12][1] : '工作台 <script>',
+        ...(seed % 2 ? { to: (zone + 1) % 24 } : {}),
+      })
+      for (let stage = 0; stage < 6; stage++) {
+        const t = make(state, job, stage)
+        const saved = JSON.stringify(t)
+        const task = JSON.parse(saved)
         modes.add(t.mode)
-        if(kind==='local')seen[zone].add(t.mode)
-        assert.deepEqual(make(state,job,stage),task)
-        const html=view(task)
+        if (kind === 'local') seen[zone].add(t.mode)
+        assert.deepEqual(make(state, job, stage), task)
+        const html = view(task)
         assert.ok(!html.includes('<script>'))
-        assert.ok(!/undefined|NaN/.test(html),t.mode)
-        assert.equal((html.match(/data-go="task:/g)||[]).length,t.items.length)
-        assert.equal(new Set(t.items.map(v=>JSON.stringify(v))).size,t.items.length)
-        const correct=solve(task)
-        const results=t.items.map((_,i)=>{
-          assert.ok(html.includes('data-go="task:'+i+'"'))
-          const score=grade(task,i)
-          assert.deepEqual(score,grade(task,String(i)))
-          assert.equal(score.ok,i===correct,t.mode)
+        assert.ok(!/undefined|NaN/.test(html), t.mode)
+        assert.equal((html.match(/data-go="task:/g) || []).length, t.items.length)
+        assert.equal(new Set(t.items.map((v) => JSON.stringify(v))).size, t.items.length)
+        const correct = solve(task)
+        const results = t.items.map((_, i) => {
+          assert.ok(html.includes('data-go="task:' + i + '"'))
+          const score = grade(task, i)
+          assert.deepEqual(score, grade(task, String(i)))
+          assert.equal(score.ok, i === correct, t.mode)
           assert.ok(score.reply.length)
           return score.ok
         })
-        assert.equal(results.filter(Boolean).length,1)
-        for(const bad of [null,false,undefined,NaN,Infinity,-1,'-1','',t.items.length,0.5,'0.5','1e0','x',{}])assert.equal(grade(task,bad),null)
-        assert.equal(JSON.stringify(task),saved)
+        assert.equal(results.filter(Boolean).length, 1)
+        for (const bad of [
+          null,
+          false,
+          undefined,
+          NaN,
+          Infinity,
+          -1,
+          '-1',
+          '',
+          t.items.length,
+          0.5,
+          '0.5',
+          '1e0',
+          'x',
+          {},
+        ])
+          assert.equal(grade(task, bad), null)
+        assert.equal(JSON.stringify(task), saved)
         count++
       }
     }
   }
 }
-assert.equal(modes.size,33)
-assert.ok(seen.every(z=>z.size===3))
-console.log(count+' work tasks verified across '+modes.size+' modes, with save/load, answer validation and direct controls.')
+assert.equal(modes.size, 33)
+assert.ok(seen.every((z) => z.size === 3))
+console.log(
+  count +
+    ' work tasks verified across ' +
+    modes.size +
+    ' modes, with save/load, answer validation and direct controls.'
+)
 
-const positions=new Map()
-for(const kind of ['drive','local'])for(let zone=0;zone<24;zone++){
-  for(let seed=1;seed<=12;seed++){
-    const name='库台样本 <script>'
-    const to=(zone+seed)%24
-    const job={kind,zone,to,name,edition:2}
-    const contract={name,id:zone+'-'+seed,type:['move','supply','fish','lock'][seed%4],count:kind==='drive'?seed%2+2:0,gross:178+seed,delay:seed%8}
-    const segments=2+seed%4
-    const state={seed,job:contract,bench:{segments},t:seed%2?86400*seed-330:87631*seed}
-    for(let step=0;step<segments;step++){
-      const task=make(state,job,step)
-      const saved=JSON.stringify(task)
-      modes.add(task.mode)
-      const rendered=view(JSON.parse(saved))
-      assert.doesNotMatch(rendered,/<script>|undefined|NaN/)
-      assert.equal((rendered.match(/data-go="task:/g)||[]).length,task.items.length)
-      assert.equal((rendered.match(/aria-label=/g)||[]).length>=task.items.length,true)
-      const answer=solve(task)
-      for(const [i] of task.items.entries())assert.equal(grade(task,String(i)).ok,i===answer)
-      assert.equal(grade(task,'-1'),null)
-      assert.equal(grade(task,task.items.length),null)
-      assert.equal(grade(task,'0.0'),null)
-      assert.equal(JSON.stringify(make(state,job,step)),saved)
-      if(task.station){
-        if(!positions.has(task.mode))positions.set(task.mode,new Set())
-        positions.get(task.mode).add(answer)
+const positions = new Map()
+for (const kind of ['drive', 'local'])
+  for (let zone = 0; zone < 24; zone++) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const name = '库台样本 <script>'
+      const to = (zone + seed) % 24
+      const job = { kind, zone, to, name, edition: 2 }
+      const contract = {
+        name,
+        id: zone + '-' + seed,
+        type: ['move', 'supply', 'fish', 'lock'][seed % 4],
+        count: kind === 'drive' ? (seed % 2) + 2 : 0,
+        gross: 178 + seed,
+        delay: seed % 8,
       }
-      count++
+      const segments = 2 + (seed % 4)
+      const state = { seed, job: contract, bench: { segments }, t: seed % 2 ? 86400 * seed - 330 : 87631 * seed }
+      for (let step = 0; step < segments; step++) {
+        const task = make(state, job, step)
+        const saved = JSON.stringify(task)
+        modes.add(task.mode)
+        const rendered = view(JSON.parse(saved))
+        assert.doesNotMatch(rendered, /<script>|undefined|NaN/)
+        assert.equal((rendered.match(/data-go="task:/g) || []).length, task.items.length)
+        assert.equal((rendered.match(/aria-label=/g) || []).length >= task.items.length, true)
+        const answer = solve(task)
+        for (const [i] of task.items.entries()) assert.equal(grade(task, String(i)).ok, i === answer)
+        assert.equal(grade(task, '-1'), null)
+        assert.equal(grade(task, task.items.length), null)
+        assert.equal(grade(task, '0.0'), null)
+        assert.equal(JSON.stringify(make(state, job, step)), saved)
+        if (task.station) {
+          if (!positions.has(task.mode)) positions.set(task.mode, new Set())
+          positions.get(task.mode).add(answer)
+        }
+        count++
+      }
     }
   }
-}
-assert.equal(modes.size,50)
-assert.equal(positions.size,17)
-for(const [key,v] of positions)assert.ok(v.size>=2,key+' has fixed answer')
-console.log(count+' tasks verified across '+modes.size+' modes. All 17 new stations vary answer position.')
-for(const file of ['cargo','power','ledger','incidents','city','world'])require('../game/'+file+'.js')
-const {W,Bench}=globalThis
-function run(s,...args){
-  const result=W.step(s,...args)
-  assert.equal(result.error,undefined,result.error)
+assert.equal(modes.size, 50)
+assert.equal(positions.size, 17)
+for (const [key, v] of positions) assert.ok(v.size >= 2, key + ' has fixed answer')
+console.log(count + ' tasks verified across ' + modes.size + ' modes. All 17 new stations vary answer position.')
+for (const file of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world']) require('../game/' + file + '.js')
+const { W, Bench } = globalThis
+function run(s, ...args) {
+  const result = W.step(s, ...args)
+  assert.equal(result.error, undefined, result.error)
   assert.ok(W.validSave(JSON.parse(JSON.stringify(result.s))))
   return result.s
 }
-const initial=run(W.create(2030,'easy'),'leave')
-for(const local of [true,false]){
-  const j=W.orders(initial).find(j=>j.from===initial.loc&&!j.pro&&(local?!j.count:!!j.count))
-  const staged=run(run(initial,'reserve',j.id),'load')
-  const start=run(staged,'deliver')
-  assert.equal(start.bench.job.edition,2)
-  const old=structuredClone(start)
+const initial = run(W.create(2030, 'easy'), 'leave')
+for (const local of [true, false]) {
+  const j = W.orders(initial).find((j) => j.from === initial.loc && !j.pro && (local ? !j.count : !!j.count))
+  const staged = run(run(initial, 'reserve', j.id), 'load')
+  const start = run(staged, 'deliver')
+  assert.equal(start.bench.job.edition, 2)
+  const old = structuredClone(start)
   delete old.bench.job.edition
-  old.bench.task=Bench.current(old,old.bench)
-  assert.equal(old.bench.task.station,undefined)
+  old.bench.task = Bench.current(old, old.bench)
+  assert.equal(old.bench.task.station, undefined)
   assert.ok(W.validSave(JSON.parse(JSON.stringify(old))))
-  for(const first of [old,start]){
-    const bad=structuredClone(first)
-    bad.bench.task.answer=(bad.bench.task.answer+1)%bad.bench.task.items.length
-    assert.equal(W.validSave(bad),false)
-    const wrong=run(first,'task',(solve(first.bench.task)+1)%first.bench.task.items.length)
-    const right=run(first,'task',solve(first.bench.task))
-    assert.equal(wrong.t-right.t,900)
-    assert.equal(wrong.bench.misses,1)
-    assert.ok(wrong.effort>right.effort)
-    const paused=JSON.parse(JSON.stringify(first))
-    let s=paused
-    while(s.bench)s=run(s,'task',solve(s.bench.task))
-    assert.ok(!s.loaded&&!s.job)
-    assert.equal(s.loc,j.to)
-    assert.deepEqual(require('./play-work.js')(first,'task',solve(first.bench.task)).s,s)
-    const quit=run(first,'retire')
-    assert.equal(quit.loaded,false)
-    assert.ok(!quit.bench&&!quit.job)
-    assert.equal(quit.workMinutes,first.workMinutes)
+  for (const first of [old, start]) {
+    const bad = structuredClone(first)
+    bad.bench.task.answer = (bad.bench.task.answer + 1) % bad.bench.task.items.length
+    assert.equal(W.validSave(bad), false)
+    const wrong = run(first, 'task', (solve(first.bench.task) + 1) % first.bench.task.items.length)
+    const right = run(first, 'task', solve(first.bench.task))
+    assert.equal(wrong.t - right.t, 900)
+    assert.equal(wrong.bench.misses, 1)
+    assert.ok(wrong.effort > right.effort)
+    const paused = JSON.parse(JSON.stringify(first))
+    let s = paused
+    while (s.bench) s = run(s, 'task', solve(s.bench.task))
+    assert.ok(!s.loaded && !s.job)
+    assert.equal(s.loc, j.to)
+    assert.deepEqual(require('./play-work.js')(first, 'task', solve(first.bench.task)).s, s)
+    const quit = run(first, 'retire')
+    assert.equal(quit.loaded, false)
+    assert.ok(!quit.bench && !quit.job)
+    assert.equal(quit.workMinutes, first.workMinutes)
   }
 }
-console.log('Local and freight shifts pass versioned save validation, retries, retirement, direct and assisted play.')
+console.log(
+  'Local and freight shifts pass versioned save validation, retries, retirement, direct and assisted play.'
+)

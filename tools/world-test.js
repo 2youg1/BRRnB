@@ -2,16 +2,16 @@
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + part + '.js')
-const {W} = globalThis
-const {calendar}=require('../fixtures/winter.json')
-const dateOf=day=>{
-  const {year,md}=W.date((day-1)*W.D)
-  return year+'-'+md.replace('月','-').replace('日','')
+const { W } = globalThis
+const { calendar } = require('../fixtures/winter.json')
+const dateOf = (day) => {
+  const { year, md } = W.date((day - 1) * W.D)
+  return year + '-' + md.replace('月', '-').replace('日', '')
 }
-assert.equal(dateOf(1),calendar.day_one)
-for(const [day,date] of Object.entries(calendar.expected_dates))assert.equal(dateOf(Number(day)),date)
-const restore = s => JSON.parse(JSON.stringify(s))
-const order = (s, type) => W.orders(s).find(j => j.type === type && !j.pro)
+assert.equal(dateOf(1), calendar.day_one)
+for (const [day, date] of Object.entries(calendar.expected_dates)) assert.equal(dateOf(Number(day)), date)
+const restore = (s) => JSON.parse(JSON.stringify(s))
+const order = (s, type) => W.orders(s).find((j) => j.type === type && !j.pro)
 
 function act(s, ...args) {
   const result = require('./play-work.js')(s, ...args)
@@ -30,31 +30,35 @@ function refused(s, ...args) {
   assert.deepEqual(s, before)
 }
 
-function reach(s,target) {
-  for(let turn=0;s.t<target&&turn<70&&s.mode==='city';turn++){
-    const minutes=(target-s.t)/60
-    const n=[360,180,60,30].find(n=>n<=minutes)||30
-    if(s.thirst>=50)s=act(s,'care','water')
-    else if(Winter.current(s))s=act(s,'room',n)
-    else if(W.daylight(s)&&s.t+W.shelter(s).min*60<=target)s=act(s,'shelter',!W.shelter(s).safe&&s.heat&&!W.shelter(s).warm?'heat':'plain')
-    else s=act(s,'wait',n)
+function reach(s, target) {
+  for (let turn = 0; s.t < target && turn < 70 && s.mode === 'city'; turn++) {
+    const minutes = (target - s.t) / 60
+    const n = [360, 180, 60, 30].find((n) => n <= minutes) || 30
+    if (s.thirst >= 50) s = act(s, 'care', 'water')
+    else if (Winter.current(s)) s = act(s, 'room', n)
+    else if (W.daylight(s) && s.t + W.shelter(s).min * 60 <= target)
+      s = act(s, 'shelter', !W.shelter(s).safe && s.heat && !W.shelter(s).warm ? 'heat' : 'plain')
+    else s = act(s, 'wait', n)
   }
-  assert.ok(s.t>=target||s.mode==='end')
+  assert.ok(s.t >= target || s.mode === 'end')
   return s
 }
 
-function nextDay(s,kind,minutes=480) {
-  const day=W.day(s)
-  s=reach(s,(day-1)*W.D+21*W.H)
-  if(s.mode==='end')return s
-  s=act(s,'sleep',kind,minutes)
-  return reach(s,day*W.D+6*W.H)
+function nextDay(s, kind, minutes = 480) {
+  const day = W.day(s)
+  s = reach(s, (day - 1) * W.D + 21 * W.H)
+  if (s.mode === 'end') return s
+  s = act(s, 'sleep', kind, minutes)
+  return reach(s, day * W.D + 6 * W.H)
 }
 
 function reconcile(s) {
   const entries = s.l.entries
-  assert.equal(s.l.cash, entries.reduce((sum, e) => sum + e.amount, 0))
-  assert.equal(new Set(entries.map(e => e.id)).size, entries.length)
+  assert.equal(
+    s.l.cash,
+    entries.reduce((sum, e) => sum + e.amount, 0)
+  )
+  assert.equal(new Set(entries.map((e) => e.id)).size, entries.length)
   assert.ok(entries.every((e, i) => !i || e.at >= entries[i - 1].at))
   assert.equal(new Set(s.done).size, s.done.length)
 }
@@ -62,7 +66,13 @@ function reconcile(s) {
 function deferredJob() {
   let s = W.create()
   assert.equal(s.l.cash, 1000000)
-  assert.deepEqual(s.l.entries.map(e => [e.id,e.amount]), [['savings',300000],['office',700000]])
+  assert.deepEqual(
+    s.l.entries.map((e) => [e.id, e.amount]),
+    [
+      ['savings', 300000],
+      ['office', 700000],
+    ]
+  )
   assert.equal(W.create(2030, 'easy').l.cash, 720000)
   assert.equal(W.clock(s.t), '09:00')
   s = act(s, 'take', 'bag')
@@ -108,14 +118,14 @@ function deferredJob() {
   assert.ok(extra.workMinutes > s.workMinutes)
   assert.equal(s.l.cash, cash - j.cost * 100)
   assert.equal(W.bills(s), j.gross * 100)
-  assert.ok(!W.orders(s).some(o => o.id === j.id))
+  assert.ok(!W.orders(s).some((o) => o.id === j.id))
   refused(s, 'deliver')
   s = act(s, 'move', 'bed')
   s = act(s, 'buy', 'heat')
   for (let d = 0; d < j.delay; d++) {
     while (W.minute(s) < 1080) s = act(s, 'wait', 180)
     s = act(s, 'eat', 'hot')
-    s = nextDay(s, s.heat?'heat':'park')
+    s = nextDay(s, s.heat ? 'heat' : 'park')
   }
   const previousCash = s.l.cash
   const debt = s.l.debt
@@ -135,7 +145,7 @@ function deferredJob() {
 function routingAndCleaning() {
   const start = act(W.create(), 'leave')
   let s = act(start, 'subscribe', 'jobs', 1)
-  const special = W.orders(s).find(j => j.pro)
+  const special = W.orders(s).find((j) => j.pro)
   refused(s, 'reserve', special.id, 'remote')
   s = act(s, 'subscribe', 'jobs', 2)
   const hold = act(s, 'reserve', special.id, 'remote')
@@ -165,7 +175,7 @@ function routingAndCleaning() {
       truck = act(truck, 'air')
       assert.equal(truck.odor, 2)
       refused(truck, 'load')
-      truck = act(reach(truck,(W.day(truck)-1)*W.D+7*W.H), 'wash')
+      truck = act(reach(truck, (W.day(truck) - 1) * W.D + 7 * W.H), 'wash')
       assert.equal(truck.odor, 0)
     }
     assert.equal(act(truck, 'load').loaded, true)
@@ -177,49 +187,54 @@ function restAndSupplies() {
   for (const minutes of [360, 360, 360, 60, 30]) late = act(late, 'wait', minutes)
   late = act(late, 'eat', 'hot')
   assert.equal(W.clock(late.t), '05:45')
-  const short = act(late, 'sleep', 'park',180)
+  const short = act(late, 'sleep', 'park', 180)
   assert.ok(short.t - late.t >= W.H * 3)
   assert.ok(W.tired(short))
   assert.ok(!short.failure)
 
   const stocked = W.create(2030, 'ice')
-  Object.assign(stocked, {bed: 'mat', odor: 0, door: 0, heat: 21, meals: 14})
+  Object.assign(stocked, { bed: 'mat', odor: 0, door: 0, heat: 21, meals: 14 })
   stocked.items.jacket = true
-  assert.ok(Ledger.post(stocked.l,'cash','预留七夜寒潮住宿费',700000,stocked.t))
-  let rested = act(stocked,'travel',8)
-  let chilly=0
-  assert.ok(!W.step(rested,'sleep','heat',90).error)
+  assert.ok(Ledger.post(stocked.l, 'cash', '预留七夜寒潮住宿费', 700000, stocked.t))
+  let rested = act(stocked, 'travel', 8)
+  let chilly = 0
+  assert.ok(!W.step(rested, 'sleep', 'heat', 90).error)
   for (let i = 0; i < 7; i++) {
-    rested = act(rested,'eat','meals')
-    if (Winter.current(rested)) refused(rested,'permit')
-    else rested=act(rested,'permit')
-    while(W.daylight(rested)){
-      if (rested.thirst>=50) rested=act(rested,'care','water')
-      if (Winter.current(rested)) rested=act(rested,'room',180)
-      else rested=act(rested,'shelter',!W.shelter(rested).safe&&!(rested.packUntil>rested.t)?'heat':'plain')
+    rested = act(rested, 'eat', 'meals')
+    if (Winter.current(rested)) refused(rested, 'permit')
+    else rested = act(rested, 'permit')
+    while (W.daylight(rested)) {
+      if (rested.thirst >= 50) rested = act(rested, 'care', 'water')
+      if (Winter.current(rested)) rested = act(rested, 'room', 180)
+      else
+        rested = act(
+          rested,
+          'shelter',
+          !W.shelter(rested).safe && !(rested.packUntil > rested.t) ? 'heat' : 'plain'
+        )
     }
-    rested = act(rested,'eat','meals')
-    if(W.power(rested).usable<480)rested=act(rested,'charge',100)
-    const day=W.day(rested)
-    rested=reach(rested,(day-1)*W.D+20*W.H)
-    if(Winter.current(rested))rested=act(rested,'room',180)
-    const kind=W.sleepPlan(rested,'heat',0,540).peril?'berth':'heat'
-    const plan=W.sleepPlan(rested,kind,0,540)
-    if(!i)assert.equal(act(rested,'sleep','heat').mode,'end')
-    const next=act(rested,'sleep',kind,540)
+    rested = act(rested, 'eat', 'meals')
+    if (W.power(rested).usable < 480) rested = act(rested, 'charge', 100)
+    const day = W.day(rested)
+    rested = reach(rested, (day - 1) * W.D + 20 * W.H)
+    if (Winter.current(rested)) rested = act(rested, 'room', 180)
+    const kind = W.sleepPlan(rested, 'heat', 0, 540).peril ? 'berth' : 'heat'
+    const plan = W.sleepPlan(rested, kind, 0, 540)
+    if (!i) assert.equal(act(rested, 'sleep', 'heat').mode, 'end')
+    const next = act(rested, 'sleep', kind, 540)
     assert.equal(rested.heat - next.heat, plan.heat)
     assert.equal(rested.meals, next.meals)
     assert.equal(next.mode, 'city')
-    if(plan.cold)chilly++
-    assert.ok(next.cold>=0&&next.cold<5)
-    if(kind==='berth')assert.ok(next.cold<=rested.cold)
-    rested = reach(restore(next),day*W.D+6*W.H)
+    if (plan.cold) chilly++
+    assert.ok(next.cold >= 0 && next.cold < 5)
+    if (kind === 'berth') assert.ok(next.cold <= rested.cold)
+    rested = reach(restore(next), day * W.D + 6 * W.H)
   }
-  assert.ok(chilly<=3)
-  assert.ok(rested.l.entries.some(r=>r.label===W.winter(rested).name))
+  assert.ok(chilly <= 3)
+  assert.ok(rested.l.entries.some((r) => r.label === W.winter(rested).name))
   assert.equal(W.day(rested), 72)
   assert.deepEqual(rested.workDays, [])
-  assert.ok(rested.heat>=0&&rested.heat<stocked.heat)
+  assert.ok(rested.heat >= 0 && rested.heat < stocked.heat)
   assert.equal(rested.meals, 0)
   const walked = act(rested, 'walk')
   assert.equal(walked.t - rested.t, 2700)
@@ -227,8 +242,8 @@ function restAndSupplies() {
   assert.ok(walked.blue < rested.blue)
   refused(walked, 'walk')
   let unheated = stocked
-  unheated=act(unheated,'eat','meals')
-  for (let i=0;i<20&&unheated.mode!=='end';i++) unheated=act(unheated,'sleep','park',540)
+  unheated = act(unheated, 'eat', 'meals')
+  for (let i = 0; i < 20 && unheated.mode !== 'end'; i++) unheated = act(unheated, 'sleep', 'park', 540)
   assert.ok(unheated.failure && unheated.cold)
   assert.equal(unheated.mode, 'end')
   assert.ok(unheated.meals > 0)
@@ -239,9 +254,9 @@ function restAndSupplies() {
   sparse = act(sparse, 'travel', 5)
   sparse = act(sparse, 'move', 'bed')
   for (let i = 0; i < 30 && sparse.mode !== 'end'; i++) {
-    if(W.power(sparse).usable<465)sparse=act(sparse,'charge',100)
+    if (W.power(sparse).usable < 465) sparse = act(sparse, 'charge', 100)
     sparse = act(sparse, 'eat', 'hot')
-    if(sparse.mode==='city')sparse = nextDay(sparse, 'park')
+    if (sparse.mode === 'city') sparse = nextDay(sparse, 'park')
   }
   assert.equal(sparse.mode, 'end')
   assert.ok(sparse.failure && sparse.empty > 0)
@@ -273,26 +288,32 @@ function exertionAndRecovery() {
   const double = work(long, order(long, 'local'))
   assert.ok(W.loadMin(double, freight) > usualLoad)
   assert.ok(W.haulMinutes(double, freight) > usualTrip)
-  assert.ok(double.history.some(entry => entry.title.startsWith('签收') && entry.text.includes('分钟')))
+  assert.ok(double.history.some((entry) => entry.title.startsWith('签收') && entry.text.includes('分钟')))
   s = act(double, 'move', 'bed')
   s = act(s, 'eat', 'hot')
   s = nextDay(s, 'park')
   assert.ok(W.loadMin(s, freight) > usualLoad)
   const shorter = work(s, order(s, 'local'))
-  const recoveredSome = nextDay(act(shorter, 'eat', 'hot'),'park')
+  const recoveredSome = nextDay(act(shorter, 'eat', 'hot'), 'park')
   assert.ok(recoveredSome.strain < s.strain)
   s = act(s, 'buy', 'meals')
   s = act(s, 'walk')
   s = nextDay(restore(s), 'park')
   s = act(s, 'eat', 'meals')
-  if(s.strain>0){
-    assert.ok(s.strain<recoveredSome.strain)
-    s=act(s,'eat','hot')
-    s=nextDay(s,'park')
+  if (s.strain > 0) {
+    assert.ok(s.strain < recoveredSome.strain)
+    s = act(s, 'eat', 'hot')
+    s = nextDay(s, 'park')
   }
   assert.equal(s.strain, 0)
-  assert.equal(W.loadMin(s, freight), usualLoad+(W.tired(s)?25:0))
-  assert.equal(W.haulMinutes(s, freight), freight.duration + W.road(s, freight.from, freight.to, true).min + Physiology.workDelay(s)+(W.tired(s)?30:0))
+  assert.equal(W.loadMin(s, freight), usualLoad + (W.tired(s) ? 25 : 0))
+  assert.equal(
+    W.haulMinutes(s, freight),
+    freight.duration +
+      W.road(s, freight.from, freight.to, true).min +
+      Physiology.workDelay(s) +
+      (W.tired(s) ? 30 : 0)
+  )
 }
 
 function dampAndRepeat() {
@@ -303,9 +324,9 @@ function dampAndRepeat() {
   s = act(loaded, 'deliver')
   s = act(s, 'move', 'bed')
   s = act(s, 'eat', 'hot')
-  s=reach(s,20*W.H)
-  const dry = act(act(s, 'air'), 'sleep', 'park',480)
-  const wet = act(act(s, 'wait',30), 'sleep', 'park',480)
+  s = reach(s, 20 * W.H)
+  const dry = act(act(s, 'air'), 'sleep', 'park', 480)
+  const wet = act(act(s, 'wait', 30), 'sleep', 'park', 480)
   assert.equal(dry.odor, 0)
   assert.equal(wet.odor, 2)
   assert.ok(wet.t > dry.t)
@@ -314,7 +335,7 @@ function dampAndRepeat() {
   for (let i = 0; i < 3; i++) late = act(late, 'wait', 360)
   late = act(late, 'care', 'snack')
   if (late.thirst >= 60) late = act(late, 'care', 'water')
-  if(Exposure.warning(late))late=act(late,'care','warm')
+  if (Exposure.warning(late)) late = act(late, 'care', 'warm')
   late = act(late, 'deliver')
   if (late.thirst >= 55) late = act(late, 'care', 'water')
   const hotel = act(late, 'travel', 2)
@@ -338,41 +359,49 @@ function coldAndPhone() {
   const sold = act(start, 'sell')
   assert.equal(sold.l.cash, start.l.cash + 9000)
   refused(sold, 'fix', 'self')
-  let pending = {...start,items:{...start.items,jacket:true},bed:'mat',odor:0,door:0,heat:6,meals:6}
-  assert.ok(Ledger.post(pending.l,'winter-fund','预留三夜寒潮住宿费',400000,pending.t))
-  pending=act(pending,'travel',8)
-  for(let night=1;night<=3;night++){
-    pending=act(pending,'eat','meals')
-    if (Winter.current(pending)) refused(pending,'permit')
-    else pending=act(pending,'permit')
-    while(W.daylight(pending)&&pending.mode==='city'){
-      if (pending.thirst>=50) pending=act(pending,'care','water')
+  let pending = {
+    ...start,
+    items: { ...start.items, jacket: true },
+    bed: 'mat',
+    odor: 0,
+    door: 0,
+    heat: 6,
+    meals: 6,
+  }
+  assert.ok(Ledger.post(pending.l, 'winter-fund', '预留三夜寒潮住宿费', 400000, pending.t))
+  pending = act(pending, 'travel', 8)
+  for (let night = 1; night <= 3; night++) {
+    pending = act(pending, 'eat', 'meals')
+    if (Winter.current(pending)) refused(pending, 'permit')
+    else pending = act(pending, 'permit')
+    while (W.daylight(pending) && pending.mode === 'city') {
+      if (pending.thirst >= 50) pending = act(pending, 'care', 'water')
       if (Winter.current(pending)) {
-        pending=act(pending,'room',180)
+        pending = act(pending, 'room', 180)
         continue
       }
-      const pack=!W.shelter(pending).safe&&!(pending.packUntil>pending.t)
-      pending=act(pending,'shelter',pack?'heat':'plain')
+      const pack = !W.shelter(pending).safe && !(pending.packUntil > pending.t)
+      pending = act(pending, 'shelter', pack ? 'heat' : 'plain')
     }
-    refused(pending,'eat','hot')
-    pending=act(pending,'eat','meals')
-    if(W.power(pending).usable<480)pending=act(pending,'charge',100)
-    const day=W.day(pending)
-    pending=reach(pending,(day-1)*W.D+20*W.H)
-    if(Winter.current(pending))pending=act(pending,'room',180)
-    const quote=W.sleepPlan(pending,'berth',0,540)
-    assert.ok(quote.stay.open&&quote.fee>0)
-    const before=pending.l.entries.length
-    pending=act(pending,'sleep','berth',540)
-    const receipt=pending.l.entries.slice(before).find(r=>r.stay?.kind==='berth')
-    assert.equal(receipt.amount,-quote.fee*100)
-    assert.equal(receipt.stay.start,quote.stay.start)
-    pending=reach(pending,day*W.D+6*W.H)
+    refused(pending, 'eat', 'hot')
+    pending = act(pending, 'eat', 'meals')
+    if (W.power(pending).usable < 480) pending = act(pending, 'charge', 100)
+    const day = W.day(pending)
+    pending = reach(pending, (day - 1) * W.D + 20 * W.H)
+    if (Winter.current(pending)) pending = act(pending, 'room', 180)
+    const quote = W.sleepPlan(pending, 'berth', 0, 540)
+    assert.ok(quote.stay.open && quote.fee > 0)
+    const before = pending.l.entries.length
+    pending = act(pending, 'sleep', 'berth', 540)
+    const receipt = pending.l.entries.slice(before).find((r) => r.stay?.kind === 'berth')
+    assert.equal(receipt.amount, -quote.fee * 100)
+    assert.equal(receipt.stay.start, quote.stay.start)
+    pending = reach(pending, day * W.D + 6 * W.H)
   }
-  assert.equal(pending.l.debt,49000)
-  assert.equal(pending.l.entries.filter(r=>r.amount===-7000&&r.label.includes('账单')).length,1)
-  assert.ok(pending.t<67*W.D+8*W.H)
-  const payout=act(restore(pending),'wait',180)
+  assert.equal(pending.l.debt, 49000)
+  assert.equal(pending.l.entries.filter((r) => r.amount === -7000 && r.label.includes('账单')).length, 1)
+  assert.ok(pending.t < 67 * W.D + 8 * W.H)
+  const payout = act(restore(pending), 'wait', 180)
   assert.equal(W.bills(payout), 0)
   assert.equal(payout.l.cash - pending.l.cash, 54000)
   assert.equal(pending.l.debt - payout.l.debt, 18000)
@@ -403,11 +432,11 @@ function coldAndPhone() {
   s = act(s, 'replace')
   assert.equal(W.power(s).health, 100)
   assert.equal(s.p.charge, 5000)
-  const expiry=start.subs.jobs.until
-  s = {...start,t:expiry-1800,lastMeal:expiry-3600,lastRest:expiry-7200}
-  assert.equal(W.level(s,'jobs'),1)
-  s=act(s,'wait',30)
-  assert.equal(s.t,expiry)
+  const expiry = start.subs.jobs.until
+  s = { ...start, t: expiry - 1800, lastMeal: expiry - 3600, lastRest: expiry - 7200 }
+  assert.equal(W.level(s, 'jobs'), 1)
+  s = act(s, 'wait', 30)
+  assert.equal(s.t, expiry)
   assert.equal(W.level(s, 'jobs'), 0)
   refused(s, 'open', 'jobs')
   for (let i = 0; i < 6 && s.mode !== 'end'; i++) s = act(s, 'wait', 360)
@@ -418,7 +447,7 @@ function coldAndPhone() {
 
 function seasonBoundary(s) {
   while (W.minute(s) < 14 * 60) s = act(s, 'wait', 60)
-  const shift = W.orders(s).find(j => j.from === s.loc && j.type === 'move')
+  const shift = W.orders(s).find((j) => j.from === s.loc && j.type === 'move')
   s = act(s, 'reserve', shift.id)
   let late = s
   while (W.minute(late) < 20 * 60 + 30) late = act(late, 'wait', 30)
@@ -427,8 +456,8 @@ function seasonBoundary(s) {
   s = act(s, 'load')
   s = act(s, 'wait', 360)
   s = act(s, 'wait', 60)
-  if(s.chill>=75)s=act(s,'care','warm')
-  if(s.thirst>=75)s=act(s,'care','water')
+  if (s.chill >= 75) s = act(s, 'care', 'warm')
+  if (s.thirst >= 75) s = act(s, 'care', 'water')
   const last = act(s, 'deliver')
   assert.equal(last.mode, 'end')
   assert.equal(last.t, W.end)
@@ -437,24 +466,35 @@ function seasonBoundary(s) {
 }
 
 function workingWinter() {
-  const q=require('./season-bot.js').simulate(2030,'prepared',{restoreEvery:10})
-  const s=q.s
-  assert.ok(q.finished,q.failure)
-  assert.equal(s.mode,'end')
-  assert.equal(s.t,W.end)
-  assert.ok(s.workDays.length>=30&&s.workDays.length<=70)
-  assert.ok(q.occupations>=10)
-  assert.ok(s.workMinutes>s.travelMinutes&&s.travelMinutes>0)
-  assert.ok(s.nights>=90)
-  assert.ok(s.p.cycles>=10)
-  assert.ok(s.p.capacity<1000)
-  assert.ok(q.severeOff>=5)
+  const q = require('./season-bot.js').simulate(2030, 'prepared', { restoreEvery: 10 })
+  const s = q.s
+  assert.ok(q.finished, q.failure)
+  assert.equal(s.mode, 'end')
+  assert.equal(s.t, W.end)
+  assert.ok(s.workDays.length >= 30 && s.workDays.length <= 70)
+  assert.ok(q.occupations >= 10)
+  assert.ok(s.workMinutes > s.travelMinutes && s.travelMinutes > 0)
+  assert.ok(s.nights >= 90)
+  assert.ok(s.p.cycles >= 10)
+  assert.ok(s.p.capacity < 1000)
+  assert.ok(q.severeOff >= 5)
   reconcile(s)
   assert.ok(W.validSave(restore(s)))
-  const base=act(W.create(2030,'easy'),'leave')
-  const morning=W.end-W.D+10*W.H
-  seasonBoundary({...base,t:morning,lastRest:morning,lastMeal:morning,started:morning,loc:3,bed:'removed',locker:'none',schedule:[],pressureTable:[]})
-  console.log('Full winter',q.work,q.occupations,s.l.cash/100,s.p.capacity)
+  const base = act(W.create(2030, 'easy'), 'leave')
+  const morning = W.end - W.D + 10 * W.H
+  seasonBoundary({
+    ...base,
+    t: morning,
+    lastRest: morning,
+    lastMeal: morning,
+    started: morning,
+    loc: 3,
+    bed: 'removed',
+    locker: 'none',
+    schedule: [],
+    pressureTable: [],
+  })
+  console.log('Full winter', q.work, q.occupations, s.l.cash / 100, s.p.capacity)
 }
 
 deferredJob()

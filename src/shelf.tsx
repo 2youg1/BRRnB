@@ -1,63 +1,129 @@
-import {createSignal} from "solid-js"
+import { createSignal } from 'solid-js'
 
-type Book={id:string,section:string,series:string,title:string,text:string,read:boolean}
-export type Catalog={notes:boolean,reason:string,count:number,total:number,groups:string[],rows:Book[]}
-const clean=(s:string)=>s.toLowerCase().replace(/\s/g,'')
-const topics=["蛋白质","停车","夜班","保暖"]
-export function Shelf(props:{model:Catalog}){
-  const m=props.model
-  const [key,filter]=createSignal("")
-  const [group,select]=createSignal("")
-  const source=m.rows.map(row=>({row,index:clean([row.id,row.title,row.series,row.section,row.text].join(" ")),heading:clean(row.title)}))
-  const choices=m.notes?[]:topics.filter(t=>source.some(x=>x.index.includes(t)))
-  const rows=()=>{
-    const q=clean(key())
-    const subset=source.filter(x=>(!group()||x.row.section===group())&&(!q||x.index.includes(q)))
-    if(q){
-      const rank=(x:typeof source[number])=>Number(x.row.id===q)*2+Number(x.heading.includes(q))
-      subset.sort((a,b)=>rank(b)-rank(a))
+type Book = { id: string; section: string; series: string; title: string; text: string; read: boolean }
+export type Catalog = {
+  notes: boolean
+  reason: string
+  count: number
+  total: number
+  groups: string[]
+  rows: Book[]
+}
+const clean = (s: string) => s.toLowerCase().replace(/\s/g, '')
+const topics = ['蛋白质', '停车', '夜班', '保暖']
+export function Shelf(props: { model: Catalog }) {
+  const m = props.model
+  const [key, filter] = createSignal('')
+  const [group, select] = createSignal('')
+  const source = m.rows.map((row) => ({
+    row,
+    index: clean([row.id, row.title, row.series, row.section, row.text].join(' ')),
+    heading: clean(row.title),
+  }))
+  const choices = m.notes ? [] : topics.filter((t) => source.some((x) => x.index.includes(t)))
+  const rows = () => {
+    const q = clean(key())
+    const subset = source.filter((x) => (!group() || x.row.section === group()) && (!q || x.index.includes(q)))
+    if (q) {
+      const rank = (x: (typeof source)[number]) => Number(x.row.id === q) * 2 + Number(x.heading.includes(q))
+      subset.sort((a, b) => rank(b) - rank(a))
     }
-    return subset.map(x=>x.row)
+    return subset.map((x) => x.row)
   }
-  const topic=(name:string)=>{
-    const next=key()===name?"":name
-    select("")
+  const topic = (name: string) => {
+    const next = key() === name ? '' : name
+    select('')
     filter(next)
   }
-  const department=(btn:HTMLButtonElement,name:string)=>{
+  const department = (btn: HTMLButtonElement, name: string) => {
     select(name)
-    const list=btn.closest("details")
-    if(list){
-      list.open=false
-      list.querySelector("summary")?.focus({preventScroll:true})
-      list.scrollIntoView({block:"nearest"})
+    const list = btn.closest('details')
+    if (list) {
+      list.open = false
+      list.querySelector('summary')?.focus({ preventScroll: true })
+      list.scrollIntoView({ block: 'nearest' })
     }
   }
-  const entry=(r:Book)=><button class={"spine "+r.id[0]} data-go={r.read?"nav:leaf:"+r.id:"read:"+r.id} disabled={!r.read&&!!m.reason}>
-    <i>{r.id.toUpperCase()}</i><span><small>{r.series}</small><b>{r.title}</b></span><strong>{r.read?"重读":"1 小时"}</strong>
-  </button>
-  const quantity=(k:string)=>k?source.filter(x=>x.row.section===k).length:source.length
-  return <section class="shelf">
-    <div class="bookplate">
-      <div><b>{m.notes?"享平的随车本":"上南泽冬日文库"}</b><small>抄录　{m.count} / {m.total} 篇</small></div>
-      <div aria-hidden="true" class="books">{Array.from({length:9},()=> <i/>)}</div>
-    </div>
-    <p>{m.notes?"夹在日记里的篇目，随时可以重读。":m.reason||"每篇借阅一小时。暖气开到闭馆，桌边没有插座。"}</p>
-    <div class="fo-search">
-      <input type="search" aria-label="搜馆藏" placeholder="书名、关键词或索书号" value={key()} onInput={e=>filter(e.currentTarget.value)}/>
-      <output aria-live="polite">{rows().length} 篇</output>
-    </div>
-    {choices.length>0&&<div class="fo-topics" aria-label="常用关键词">
-      {choices.map(t=><button type="button" aria-pressed={key()===t?"true":"false"} onClick={()=>topic(t)}>{t}</button>)}
-    </div>}
-    <details class="fo-catalog">
-      <summary><b>按主题</b><em>{group()||"全部"}</em></summary>
-      <div class="catalogTabs">
-        {["",...m.groups].map(name=><button type="button" aria-pressed={name===group()?"true":"false"} disabled={!!name&&!quantity(name)} onClick={e=>department(e.currentTarget,name)}>{name||"全部"}<small>{quantity(name)}</small></button>)}
+  const entry = (r: Book) => (
+    <button
+      class={'spine ' + r.id[0]}
+      data-go={r.read ? 'nav:leaf:' + r.id : 'read:' + r.id}
+      disabled={!r.read && !!m.reason}
+    >
+      <i>{r.id.toUpperCase()}</i>
+      <span>
+        <small>{r.series}</small>
+        <b>{r.title}</b>
+      </span>
+      <strong>{r.read ? '重读' : '1 小时'}</strong>
+    </button>
+  )
+  const quantity = (k: string) => (k ? source.filter((x) => x.row.section === k).length : source.length)
+  return (
+    <section class="shelf">
+      <div class="bookplate">
+        <div>
+          <b>{m.notes ? '享平的随车本' : '上南泽冬日文库'}</b>
+          <small>
+            抄录　{m.count} / {m.total} 篇
+          </small>
+        </div>
+        <div aria-hidden="true" class="books">
+          {Array.from({ length: 9 }, () => (
+            <i />
+          ))}
+        </div>
       </div>
-    </details>
-    <div class="libraryList">
-      {rows().length?rows().map(entry):<p>{m.notes&&!m.count?"去西山图书馆二楼或五楼看看。":"没找到，试试别的词。"}</p>}
-    </div>
-  </section>
+      <p>
+        {m.notes
+          ? '夹在日记里的篇目，随时可以重读。'
+          : m.reason || '每篇借阅一小时。暖气开到闭馆，桌边没有插座。'}
+      </p>
+      <div class="fo-search">
+        <input
+          type="search"
+          aria-label="搜馆藏"
+          placeholder="书名、关键词或索书号"
+          value={key()}
+          onInput={(e) => filter(e.currentTarget.value)}
+        />
+        <output aria-live="polite">{rows().length} 篇</output>
+      </div>
+      {choices.length > 0 && (
+        <div class="fo-topics" aria-label="常用关键词">
+          {choices.map((t) => (
+            <button type="button" aria-pressed={key() === t ? 'true' : 'false'} onClick={() => topic(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      <details class="fo-catalog">
+        <summary>
+          <b>按主题</b>
+          <em>{group() || '全部'}</em>
+        </summary>
+        <div class="catalogTabs">
+          {['', ...m.groups].map((name) => (
+            <button
+              type="button"
+              aria-pressed={name === group() ? 'true' : 'false'}
+              disabled={!!name && !quantity(name)}
+              onClick={(e) => department(e.currentTarget, name)}
+            >
+              {name || '全部'}
+              <small>{quantity(name)}</small>
+            </button>
+          ))}
+        </div>
+      </details>
+      <div class="libraryList">
+        {rows().length ? (
+          rows().map(entry)
+        ) : (
+          <p>{m.notes && !m.count ? '去西山图书馆二楼或五楼看看。' : '没找到，试试别的词。'}</p>
+        )}
+      </div>
+    </section>
+  )
 }

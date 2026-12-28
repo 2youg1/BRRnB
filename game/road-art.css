@@ -1,314 +1,692 @@
 .ra-scene {
-  display:block;
-  isolation:isolate;
-  width:100%;
-  aspect-ratio:400/174;
-  overflow:hidden;
-  flex:none;
-  background:#17284a;
-  box-shadow:0 0 0 1px #587694,0 3px #07182c;
-  pointer-events:none;
+  display: block;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 400/174;
+  overflow: hidden;
+  flex: none;
+  background: #17284a;
+  box-shadow:
+    0 0 0 1px #587694,
+    0 3px #07182c;
+  pointer-events: none;
 }
 .ra-scene svg {
-  display:block;
-  width:100%;
-  height:auto;
-  stroke:none;
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke: none;
 }
 .ra-scene text {
-  font-family:"Fusion Pixel SC","Beicang Sans",sans-serif;
-  font-variant-numeric:tabular-nums;
-  text-rendering:geometricPrecision;
+  font-family: 'Fusion Pixel SC', 'Beicang Sans', sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-rendering: geometricPrecision;
 }
-.ra-scene .ra-flow,.ra-scene .ra-lamp,.ra-scene .ra-oncoming,.ra-scene .ra-wiper {transform-origin:0 0}
-.ra-scene .ra-flow,.ra-scene .ra-lamp {transform:scale(var(--ra-size))}
-.ra-scene .ra-oncoming {transform:scale(.88)}
-.ra-scene .ra-wiper {transform:rotate(-1deg)}
-.ra-scene .ra-blue {opacity:.95}
-.ra-scene .ra-red {opacity:.85}
+.ra-scene .ra-flow,
+.ra-scene .ra-lamp,
+.ra-scene .ra-oncoming,
+.ra-scene .ra-wiper {
+  transform-origin: 0 0;
+}
+.ra-scene .ra-flow,
+.ra-scene .ra-lamp {
+  transform: scale(var(--ra-size));
+}
+.ra-scene .ra-oncoming {
+  transform: scale(0.88);
+}
+.ra-scene .ra-wiper {
+  transform: rotate(-1deg);
+}
+.ra-scene .ra-blue {
+  opacity: 0.95;
+}
+.ra-scene .ra-red {
+  opacity: 0.85;
+}
 @keyframes ra-approach {
-  0% {transform:scale(.07);opacity:0}
-  10% {opacity:1}
-  30% {transform:scale(.16)}
-  56% {transform:scale(.28)}
-  76% {transform:scale(.51)}
-  90% {transform:scale(.88)}
-  100% {transform:scale(1.42)}
+  0% {
+    transform: scale(0.07);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  30% {
+    transform: scale(0.16);
+  }
+  56% {
+    transform: scale(0.28);
+  }
+  76% {
+    transform: scale(0.51);
+  }
+  90% {
+    transform: scale(0.88);
+  }
+  100% {
+    transform: scale(1.42);
+  }
 }
 @keyframes ra-overtake {
-  0% {transform:scale(.13);opacity:0}
-  17% {opacity:1}
-  45% {transform:scale(.34)}
-  70% {transform:scale(.71)}
-  84% {transform:scale(1.1)}
-  100% {transform:scale(2.6)}
+  0% {
+    transform: scale(0.13);
+    opacity: 0;
+  }
+  17% {
+    opacity: 1;
+  }
+  45% {
+    transform: scale(0.34);
+  }
+  70% {
+    transform: scale(0.71);
+  }
+  84% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(2.6);
+  }
 }
 @keyframes ra-roll {
-  0% {transform:translate(0,0)}
-  55% {transform:translate(1px,-1px)}
-  100% {transform:translate(-2px,0)}
+  0% {
+    transform: translate(0, 0);
+  }
+  55% {
+    transform: translate(1px, -1px);
+  }
+  100% {
+    transform: translate(-2px, 0);
+  }
 }
 @keyframes ra-flare {
-  from {opacity:.47}
-  to {opacity:1}
+  from {
+    opacity: 0.47;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes ra-sweep {
-  0%,50%,100% {transform:rotate(-1deg)}
-  72%,74% {transform:rotate(46deg)}
+  0%,
+  50%,
+  100% {
+    transform: rotate(-1deg);
+  }
+  72%,
+  74% {
+    transform: rotate(46deg);
+  }
 }
 @keyframes ra-flurries {
-  from {transform:translate(0,0)}
-  to {transform:translate(-30px,178px)}
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(-30px, 178px);
+  }
 }
 @keyframes ra-rising {
-  from {transform:translate(0,0);opacity:.9}
-  to {transform:translate(6px,-5px);opacity:.45}
+  from {
+    transform: translate(0, 0);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(6px, -5px);
+    opacity: 0.45;
+  }
 }
-@media (prefers-reduced-motion:no-preference) {
-  body:not(.still) .ra-scene:not(.ra-arrival) .ra-flow {animation:ra-approach 3.43s linear var(--ra-offset) infinite}
-  body:not(.still) .ra-scene:not(.ra-arrival) .ra-lamp {animation:ra-approach 6.84s linear var(--ra-offset) infinite}
-  body:not(.still) .ra-scene:not(.ra-arrival) .ra-oncoming {animation:ra-overtake 5.7s linear -4.5s infinite}
-  body:not(.still) .ra-scene:not(.ra-arrival) .ra-cruise {animation:ra-roll 3.7s steps(10) infinite alternate}
-  body:not(.still) .ra-scene .ra-blue,body:not(.still) .ra-scene .ra-red {animation:ra-flare 1.15s ease-in-out infinite alternate}
-  body:not(.still) .ra-scene .ra-red {animation-delay:-1.15s}
-  body:not(.still) .ra-scene .ra-smoke {animation:ra-rising 3.9s steps(10) infinite alternate}
-  body:not(.still) .ra-scene .ra-fall {animation:ra-flurries 4.7s linear infinite}
-  body:not(.still) .ra-scene .ra-fall:nth-child(2) {animation-duration:3.3s;animation-delay:-1.1s}
-  body:not(.still) .ra-scene .ra-fall:nth-child(3) {animation-duration:2.7s;animation-delay:-.6s}
-  body:not(.still) .ra-scene .ra-rain .ra-fall {animation-duration:.94s}
-  body:not(.still) .ra-scene :is(.ra-rain,.ra-flakes) ~ g .ra-wiper {animation:ra-sweep 4.2s steps(22) infinite}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .ra-scene:not(.ra-arrival) .ra-flow {
+    animation: ra-approach 3.43s linear var(--ra-offset) infinite;
+  }
+  body:not(.still) .ra-scene:not(.ra-arrival) .ra-lamp {
+    animation: ra-approach 6.84s linear var(--ra-offset) infinite;
+  }
+  body:not(.still) .ra-scene:not(.ra-arrival) .ra-oncoming {
+    animation: ra-overtake 5.7s linear -4.5s infinite;
+  }
+  body:not(.still) .ra-scene:not(.ra-arrival) .ra-cruise {
+    animation: ra-roll 3.7s steps(10) infinite alternate;
+  }
+  body:not(.still) .ra-scene .ra-blue,
+  body:not(.still) .ra-scene .ra-red {
+    animation: ra-flare 1.15s ease-in-out infinite alternate;
+  }
+  body:not(.still) .ra-scene .ra-red {
+    animation-delay: -1.15s;
+  }
+  body:not(.still) .ra-scene .ra-smoke {
+    animation: ra-rising 3.9s steps(10) infinite alternate;
+  }
+  body:not(.still) .ra-scene .ra-fall {
+    animation: ra-flurries 4.7s linear infinite;
+  }
+  body:not(.still) .ra-scene .ra-fall:nth-child(2) {
+    animation-duration: 3.3s;
+    animation-delay: -1.1s;
+  }
+  body:not(.still) .ra-scene .ra-fall:nth-child(3) {
+    animation-duration: 2.7s;
+    animation-delay: -0.6s;
+  }
+  body:not(.still) .ra-scene .ra-rain .ra-fall {
+    animation-duration: 0.94s;
+  }
+  body:not(.still) .ra-scene :is(.ra-rain, .ra-flakes) ~ g .ra-wiper {
+    animation: ra-sweep 4.2s steps(22) infinite;
+  }
 }
 .ra-film {
-  display:block;
-  min-width:0;
-  margin:10px 0;
-  background:#101c30;
-  color:#ebf3fa;
-  border:1px solid #536680;
-  box-shadow:0 3px 0 #07182c;
-  font-variant-numeric:tabular-nums;
-  container:road / inline-size;
+  display: block;
+  min-width: 0;
+  margin: 10px 0;
+  background: #101c30;
+  color: #ebf3fa;
+  border: 1px solid #536680;
+  box-shadow: 0 3px 0 #07182c;
+  font-variant-numeric: tabular-nums;
+  container: road / inline-size;
 }
-.ra-film [data-ra-shot][hidden] {display:none!important}
-.ra-film .ra-modes {display:flex;align-items:stretch;gap:2px;padding:3px}
+.ra-film [data-ra-shot][hidden] {
+  display: none !important;
+}
+.ra-film .ra-modes {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+}
 .ra-film .ra-modes button {
-  display:flex;
-  flex:1;
-  justify-content:center;
-  align-items:center;
-  gap:6px;
-  min-height:42px;
-  font-size:.89em;
-  color:#c7d6e9;
-  white-space:nowrap;
-  padding:0 6px;
-  background:#23354a;
-  border:1px solid transparent;
-  border-radius:1px;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 0.89em;
+  color: #c7d6e9;
+  white-space: nowrap;
+  padding: 0 6px;
+  background: #23354a;
+  border: 1px solid transparent;
+  border-radius: 1px;
 }
-.ra-film .ra-modes button[aria-pressed=true] {
-  color:#18263b;
-  background:#ffd58b;
-  border-color:#fff2c6;
-  box-shadow:inset 0 -2px #e89b4b;
+.ra-film .ra-modes button[aria-pressed='true'] {
+  color: #18263b;
+  background: #ffd58b;
+  border-color: #fff2c6;
+  box-shadow: inset 0 -2px #e89b4b;
 }
-.ra-film .ra-modes button:hover:not([aria-pressed=true]) {background:#365368;color:white}
-.ra-film .ra-modes button:active {filter:brightness(.86)}
-.ra-film .ra-modes button:focus-visible {outline:2px solid #9aebd9;outline-offset:-2px}
+.ra-film .ra-modes button:hover:not([aria-pressed='true']) {
+  background: #365368;
+  color: white;
+}
+.ra-film .ra-modes button:active {
+  filter: brightness(0.86);
+}
+.ra-film .ra-modes button:focus-visible {
+  outline: 2px solid #9aebd9;
+  outline-offset: -2px;
+}
 .ra-film .ra-modes button svg {
-  height:17px;
-  width:17px;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.6;
-  stroke-linejoin:round;
+  height: 17px;
+  width: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
 }
-.ra-film .ra-modes .ra-replay {flex:.7;color:#85decf;background:transparent}
-.ra-shot {isolation:isolate;position:relative}
-.onroad .ra-film .ra-scene,.ra-film .ra-scene {position:relative;margin:0;box-shadow:none}
-.ra-film .ra-scene image {image-rendering:pixelated}
-.ra-film .ra-cut {display:grid;align-items:center;background:radial-gradient(#324660,#223044 67%,#182436)}
-.ra-film .ra-cut .cargo-cutaway {width:74%}
-.ra-film .ra-cut .cargo-cutaway>div {display:none}
+.ra-film .ra-modes .ra-replay {
+  flex: 0.7;
+  color: #85decf;
+  background: transparent;
+}
+.ra-shot {
+  isolation: isolate;
+  position: relative;
+}
+.onroad .ra-film .ra-scene,
+.ra-film .ra-scene {
+  position: relative;
+  margin: 0;
+  box-shadow: none;
+}
+.ra-film .ra-scene image {
+  image-rendering: pixelated;
+}
+.ra-film .ra-cut {
+  display: grid;
+  align-items: center;
+  background: radial-gradient(#324660, #223044 67%, #182436);
+}
+.ra-film .ra-cut .cargo-cutaway {
+  width: 74%;
+}
+.ra-film .ra-cut .cargo-cutaway > div {
+  display: none;
+}
 .ra-film .ra-reading {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:baseline;
-  justify-content:space-between;
-  gap:2px 10px;
-  min-height:35px;
-  padding:7px 10px;
-  font-size:.89em;
-  line-height:1.4;
-  background:#16293f;
-  color:#d6e7fa;
-  border-top:1px solid #385576;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  min-height: 35px;
+  padding: 7px 10px;
+  font-size: 0.89em;
+  line-height: 1.4;
+  background: #16293f;
+  color: #d6e7fa;
+  border-top: 1px solid #385576;
 }
-.ra-film .ra-reading strong {color:#95ecdc;font-weight:500}
-.ra-film .ra-reading span {min-width:0;word-break:keep-all;overflow-wrap:anywhere}
-.ra-film .ra-chart .ra-trace {stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--ra-part))}
-.ra-film .ra-chart .ra-lead {offset-rotate:0deg;offset-distance:var(--ra-end)}
-.ra-film .ra-shot .ra-depart {position:absolute;inset:0;display:none}
-.ra-film .ra-side .ra-pass {transform:translate(0,0)}
-.ra-film .ra-side .ra-rim {transform-origin:0 0}
-.ra-film .ra-load .ra-crate {transform:translate(70px,0)}
-.ra-film .ra-load .ra-porter {transform:translate(40px,0)}
-.ra-film .ra-side :is(.ra-leg-a,.ra-leg-b) {transform-origin:0 -11px}
+.ra-film .ra-reading strong {
+  color: #95ecdc;
+  font-weight: 500;
+}
+.ra-film .ra-reading span {
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ra-film .ra-chart .ra-trace {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--ra-part));
+}
+.ra-film .ra-chart .ra-lead {
+  offset-rotate: 0deg;
+  offset-distance: var(--ra-end);
+}
+.ra-film .ra-shot .ra-depart {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.ra-film .ra-side .ra-pass {
+  transform: translate(0, 0);
+}
+.ra-film .ra-side .ra-rim {
+  transform-origin: 0 0;
+}
+.ra-film .ra-load .ra-crate {
+  transform: translate(70px, 0);
+}
+.ra-film .ra-load .ra-porter {
+  transform: translate(40px, 0);
+}
+.ra-film .ra-side :is(.ra-leg-a, .ra-leg-b) {
+  transform-origin: 0 -11px;
+}
 @container road (max-width:345px) {
-  .ra-film .ra-modes button {font-size:.83em;gap:3px;padding:0 2px}
-  .ra-film .ra-modes button svg {width:15px;height:15px}
-  .ra-film .ra-modes .ra-replay {flex:0 0 42px}
-  .ra-film .ra-replay span {display:none}
-  .ra-film .ra-reading {padding:7px;font-size:.83em}
+  .ra-film .ra-modes button {
+    font-size: 0.83em;
+    gap: 3px;
+    padding: 0 2px;
+  }
+  .ra-film .ra-modes button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .ra-film .ra-modes .ra-replay {
+    flex: 0 0 42px;
+  }
+  .ra-film .ra-replay span {
+    display: none;
+  }
+  .ra-film .ra-reading {
+    padding: 7px;
+    font-size: 0.83em;
+  }
 }
 @container road (max-width:245px) {
-  .ra-film .ra-modes button[aria-pressed] svg {display:none}
+  .ra-film .ra-modes button[aria-pressed] svg {
+    display: none;
+  }
 }
 @keyframes ra-out {
-  0%,18% {transform:translateX(0)}
-  36% {transform:translateX(14px)}
-  60% {transform:translateX(61px)}
-  100% {transform:translateX(315px)}
+  0%,
+  18% {
+    transform: translateX(0);
+  }
+  36% {
+    transform: translateX(14px);
+  }
+  60% {
+    transform: translateX(61px);
+  }
+  100% {
+    transform: translateX(315px);
+  }
 }
 @keyframes ra-in {
-  0% {transform:translateX(-284px)}
-  45% {transform:translateX(-80px)}
-  70% {transform:translateX(-19px)}
-  90% {transform:translateX(-1px)}
-  100% {transform:none}
+  0% {
+    transform: translateX(-284px);
+  }
+  45% {
+    transform: translateX(-80px);
+  }
+  70% {
+    transform: translateX(-19px);
+  }
+  90% {
+    transform: translateX(-1px);
+  }
+  100% {
+    transform: none;
+  }
 }
 @keyframes ra-cut-to-road {
-  0%,85% {opacity:1;visibility:visible}
-  100% {opacity:0;visibility:hidden}
+  0%,
+  85% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 @keyframes ra-turn {
-  from {transform:rotate(0deg)}
-  to {transform:rotate(1560deg)}
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(1560deg);
+  }
 }
 @keyframes ra-go-by {
-  0%,17% {transform:translateX(-30px)}
-  56%,100% {transform:translateX(490px)}
+  0%,
+  17% {
+    transform: translateX(-30px);
+  }
+  56%,
+  100% {
+    transform: translateX(490px);
+  }
 }
 @keyframes ra-blink {
-  35%,100% {opacity:.25}
-  0%,34% {opacity:1}
+  35%,
+  100% {
+    opacity: 0.25;
+  }
+  0%,
+  34% {
+    opacity: 1;
+  }
 }
 @keyframes ra-exhaust {
-  from {transform:none;opacity:.9}
-  to {transform:translate(-20px,-10px);opacity:0}
+  from {
+    transform: none;
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(-20px, -10px);
+    opacity: 0;
+  }
 }
 @keyframes ra-push {
-  0%,12% {transform:none}
-  87%,100% {transform:translateX(70px)}
+  0%,
+  12% {
+    transform: none;
+  }
+  87%,
+  100% {
+    transform: translateX(70px);
+  }
 }
 @keyframes ra-release {
-  0%,12% {transform:none}
-  87%,90% {transform:translateX(70px)}
-  100% {transform:translateX(40px)}
+  0%,
+  12% {
+    transform: none;
+  }
+  87%,
+  90% {
+    transform: translateX(70px);
+  }
+  100% {
+    transform: translateX(40px);
+  }
 }
 @keyframes ra-walk {
-  from {transform:rotate(-28deg)}
-  to {transform:rotate(28deg)}
+  from {
+    transform: rotate(-28deg);
+  }
+  to {
+    transform: rotate(28deg);
+  }
 }
 @keyframes ra-tracing {
-  from {stroke-dashoffset:calc(1 - var(--ra-prev))}
-  to {stroke-dashoffset:calc(1 - var(--ra-part))}
+  from {
+    stroke-dashoffset: calc(1 - var(--ra-prev));
+  }
+  to {
+    stroke-dashoffset: calc(1 - var(--ra-part));
+  }
 }
 @keyframes ra-navigate {
-  from {offset-distance:var(--ra-start)}
-  to {offset-distance:var(--ra-end)}
+  from {
+    offset-distance: var(--ra-start);
+  }
+  to {
+    offset-distance: var(--ra-end);
+  }
 }
 @keyframes ra-seat {
-  from {transform:translateX(19px);opacity:.45}
-  to {transform:none;opacity:1}
+  from {
+    transform: translateX(19px);
+    opacity: 0.45;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
-.still .ra-film .ra-modes .ra-replay {display:none}
-@media (prefers-reduced-motion:reduce) {
-  .ra-film .ra-modes .ra-replay {display:none}
+.still .ra-film .ra-modes .ra-replay {
+  display: none;
 }
-@media (prefers-reduced-motion:no-preference) {
+@media (prefers-reduced-motion: reduce) {
+  .ra-film .ra-modes .ra-replay {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
   body:not(.still) .ra-film {
-    .ra-shot .ra-depart {display:block;animation:ra-cut-to-road 1.9s both}
-    .ra-depart .ra-motor {animation:ra-out 1.78s linear both}
-    .ra-depart .ra-rim {animation:ra-turn 1.48s ease-in .3s both}
-    :is(.ra-arrive,.ra-rest) .ra-motor {animation:ra-in 1.52s linear both}
-    .ra-unload .ra-motor {animation:ra-backing 1.26s linear both}
-    :is(.ra-arrive,.ra-rest,.ra-unload) .ra-rim {animation:ra-turn 1.32s ease-out both}
-    .ra-side .ra-pass {animation:ra-go-by 7s linear -1.6s infinite}
-    .ra-side .ra-vapor {animation:ra-exhaust 1.23s steps(13) var(--v) infinite}
-    .ra-side .ra-blinker {animation:ra-blink 1.07s linear infinite}
-    .ra-load .ra-crate {animation:ra-push 1.81s linear both}
-    .ra-load .ra-porter {animation:ra-release 1.81s linear both}
-    .ra-unload .ra-crate {animation:ra-push 1.81s linear 1.26s reverse both,ra-unpack 1.26s both}
-    .ra-unload .ra-porter {animation:ra-release 1.81s linear 1.26s reverse both}
-    .ra-leg-a {animation:ra-walk .2s steps(3) .2s alternate 8}
-    .ra-leg-b {animation:ra-walk .2s steps(3) .2s alternate-reverse 8}
-    .ra-unload :is(.ra-leg-a,.ra-leg-b) {animation-delay:1.46s}
-    .ra-trace {animation:ra-tracing 1.45s cubic-bezier(.5,.12,.28,1) both}
-    .ra-lead {animation:ra-navigate 1.45s cubic-bezier(.5,.12,.28,1) both}
-    .ra-cut .crate {animation:ra-seat .64s steps(13) both}
+    .ra-shot .ra-depart {
+      display: block;
+      animation: ra-cut-to-road 1.9s both;
+    }
+    .ra-depart .ra-motor {
+      animation: ra-out 1.78s linear both;
+    }
+    .ra-depart .ra-rim {
+      animation: ra-turn 1.48s ease-in 0.3s both;
+    }
+    :is(.ra-arrive, .ra-rest) .ra-motor {
+      animation: ra-in 1.52s linear both;
+    }
+    .ra-unload .ra-motor {
+      animation: ra-backing 1.26s linear both;
+    }
+    :is(.ra-arrive, .ra-rest, .ra-unload) .ra-rim {
+      animation: ra-turn 1.32s ease-out both;
+    }
+    .ra-side .ra-pass {
+      animation: ra-go-by 7s linear -1.6s infinite;
+    }
+    .ra-side .ra-vapor {
+      animation: ra-exhaust 1.23s steps(13) var(--v) infinite;
+    }
+    .ra-side .ra-blinker {
+      animation: ra-blink 1.07s linear infinite;
+    }
+    .ra-load .ra-crate {
+      animation: ra-push 1.81s linear both;
+    }
+    .ra-load .ra-porter {
+      animation: ra-release 1.81s linear both;
+    }
+    .ra-unload .ra-crate {
+      animation:
+        ra-push 1.81s linear 1.26s reverse both,
+        ra-unpack 1.26s both;
+    }
+    .ra-unload .ra-porter {
+      animation: ra-release 1.81s linear 1.26s reverse both;
+    }
+    .ra-leg-a {
+      animation: ra-walk 0.2s steps(3) 0.2s alternate 8;
+    }
+    .ra-leg-b {
+      animation: ra-walk 0.2s steps(3) 0.2s alternate-reverse 8;
+    }
+    .ra-unload :is(.ra-leg-a, .ra-leg-b) {
+      animation-delay: 1.46s;
+    }
+    .ra-trace {
+      animation: ra-tracing 1.45s cubic-bezier(0.5, 0.12, 0.28, 1) both;
+    }
+    .ra-lead {
+      animation: ra-navigate 1.45s cubic-bezier(0.5, 0.12, 0.28, 1) both;
+    }
+    .ra-cut .crate {
+      animation: ra-seat 0.64s steps(13) both;
+    }
   }
 }
 
 .ra-film .ra-wipe {
-  position:absolute;
-  z-index:1;
-  bottom:0;
-  right:2%;
-  width:10%;
-  height:17%;
-  min-width:44px;
-  min-height:44px;
-  padding:0;
-  display:grid;
-  place-items:center;
-  color:#fdd694;
-  background:transparent;
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  right: 2%;
+  width: 10%;
+  height: 17%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #fdd694;
+  background: transparent;
 }
 .ra-film .ra-wipe svg {
-  width:55%;
-  min-width:22px;
-  stroke:currentColor;
-  fill:#183151;
-  stroke-width:1.7;
-  stroke-linecap:round;
-  filter:drop-shadow(0 1px 2px #0b2035);
+  width: 55%;
+  min-width: 22px;
+  stroke: currentColor;
+  fill: #183151;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 2px #0b2035);
 }
-.ra-film .ra-wipe:hover {color:white}
-.ra-film .ra-wipe:active {transform:scale(.92)}
-.ra-film .ra-wipe:focus-visible {outline:2px solid #9aebd9}
-.still .ra-film .ra-wipe {display:none}
-@media (prefers-reduced-motion:reduce) {
-  .ra-film .ra-wipe {display:none}
+.ra-film .ra-wipe:hover {
+  color: white;
+}
+.ra-film .ra-wipe:active {
+  transform: scale(0.92);
+}
+.ra-film .ra-wipe:focus-visible {
+  outline: 2px solid #9aebd9;
+}
+.still .ra-film .ra-wipe {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ra-film .ra-wipe {
+    display: none;
+  }
 }
 @keyframes ra-backing {
-  0% {transform:translateX(245px)}
-  58% {transform:translateX(48px)}
-  90% {transform:translateX(3px)}
-  100% {transform:none}
+  0% {
+    transform: translateX(245px);
+  }
+  58% {
+    transform: translateX(48px);
+  }
+  90% {
+    transform: translateX(3px);
+  }
+  100% {
+    transform: none;
+  }
 }
 @keyframes ra-checkpoint {
-  0% {transform:scale(.3);opacity:0}
-  9% {opacity:1}
-  19% {transform:scale(.58)}
-  26% {transform:scale(1)}
-  28% {transform:scale(1.2)}
-  32%,100% {transform:scale(4)}
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  9% {
+    opacity: 1;
+  }
+  19% {
+    transform: scale(0.58);
+  }
+  26% {
+    transform: scale(1);
+  }
+  28% {
+    transform: scale(1.2);
+  }
+  32%,
+  100% {
+    transform: scale(4);
+  }
 }
 @keyframes ra-unpack {
-  0%,99.9% {visibility:hidden}
-  100% {visibility:visible}
+  0%,
+  99.9% {
+    visibility: hidden;
+  }
+  100% {
+    visibility: visible;
+  }
 }
 @keyframes ra-wiper-key {
-  0%,92% {opacity:0;visibility:hidden}
-  100% {opacity:1;visibility:visible}
+  0%,
+  92% {
+    opacity: 0;
+    visibility: hidden;
+  }
+  100% {
+    opacity: 1;
+    visibility: visible;
+  }
 }
-@media (prefers-reduced-motion:no-preference) {
-  body:not(.still) .ra-film .ra-unload .ra-rim {animation-direction:reverse}
-  body:not(.still) .ra-film .ra-police {transform-origin:200px 82px;animation:ra-checkpoint 22s linear -2.7s infinite}
-  body:not(.still) .ra-film .ra-depart~.ra-wipe {animation:ra-wiper-key 1.88s both}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .ra-film .ra-unload .ra-rim {
+    animation-direction: reverse;
+  }
+  body:not(.still) .ra-film .ra-police {
+    transform-origin: 200px 82px;
+    animation: ra-checkpoint 22s linear -2.7s infinite;
+  }
+  body:not(.still) .ra-film .ra-depart ~ .ra-wipe {
+    animation: ra-wiper-key 1.88s both;
+  }
 }
-.ra-ledger{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:42px;margin:10px 0 4px;padding:7px 10px;gap:7px;text-align:left;font-size:.88em;color:#d3e4ed;background:#14343f;border-left:3px solid #76dcca}
-.ra-ledger b{color:#a4ebdc;flex:none;font-weight:600}
-.ra-ledger span{overflow-wrap:anywhere}
-.ra-ledger:hover{background:#204658}
+.ra-ledger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  margin: 10px 0 4px;
+  padding: 7px 10px;
+  gap: 7px;
+  text-align: left;
+  font-size: 0.88em;
+  color: #d3e4ed;
+  background: #14343f;
+  border-left: 3px solid #76dcca;
+}
+.ra-ledger b {
+  color: #a4ebdc;
+  flex: none;
+  font-weight: 600;
+}
+.ra-ledger span {
+  overflow-wrap: anywhere;
+}
+.ra-ledger:hover {
+  background: #204658;
+}

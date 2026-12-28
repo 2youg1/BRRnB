@@ -191,10 +191,10 @@ function overnightAndRepairs() {
       assert.equal(stay.l.entries.at(-1).label, city.lodging(n))
       assert.equal(stay.nights, 1)
       assert.equal(stay.cold, 0)
-      if(stay.dream.reason==='noise'||plan.broken)assert.equal(stay.rest,-1)
-      else assert.equal(stay.rest,1)
-      assert.equal(stay.dream.kind,'hotel')
-      assert.ok(stay.dream.minutes>0&&stay.dream.minutes<=plan.wish)
+      if (stay.dream.reason === 'noise' || plan.broken) assert.equal(stay.rest, -1)
+      else assert.equal(stay.rest, 1)
+      assert.equal(stay.dream.kind, 'hotel')
+      assert.ok(stay.dream.minutes > 0 && stay.dream.minutes <= plan.wish)
     }
     if (![0, 6].includes(n)) denied(storm, 'fix', 'shop')
   }
@@ -266,7 +266,7 @@ function visits() {
       if (role === 'meal') {
         meals++
         assert.deepEqual([plan.title, plan.fee], city.stalls[n])
-        const dining=next.t-Math.min(15,plan.min)*60
+        const dining = next.t - Math.min(15, plan.min) * 60
         assert.equal(next.lastMeal, dining)
         assert.deepEqual(next.eaten.at(-1), { at: dining, label: plan.title })
         assert.equal(next.breakDay, undefined)

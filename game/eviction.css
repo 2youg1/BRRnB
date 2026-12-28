@@ -1,63 +1,80 @@
 .eviction {
-  position:absolute;
-  inset:0;
-  overflow:hidden;
-  background:#b8d6db;
-  pointer-events:none;
-  isolation:isolate;
-  container-type:size;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #b8d6db;
+  pointer-events: none;
+  isolation: isolate;
+  container-type: size;
 }
 .eviction .ev-frame {
-  position:absolute;
-  width:clamp(158cqh,246cqw,485cqh);
-  height:auto;
-  aspect-ratio:13/10;
-  top:70%;
-  left:50%;
-  max-width:none;
-  transform:translate(-50%,-68.75%);
-  overflow:visible;
-  image-rendering:pixelated;
+  position: absolute;
+  width: clamp(158cqh, 246cqw, 485cqh);
+  height: auto;
+  aspect-ratio: 13/10;
+  top: 70%;
+  left: 50%;
+  max-width: none;
+  transform: translate(-50%, -68.75%);
+  overflow: visible;
+  image-rendering: pixelated;
 }
-.eviction .ev-frame>svg {
-  position:absolute;
-  top:0;
-  left:0;
-  width:100%;
-  height:100%;
-  pointer-events:none;
+.eviction .ev-frame > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.eviction .ev-frame>.ev-cast {
-  top:50%;
-  left:37.5%;
-  width:25%;
-  height:22.5%;
-  contain:strict;
-  transform:translateZ(0);
+.eviction .ev-frame > .ev-cast {
+  top: 50%;
+  left: 37.5%;
+  width: 25%;
+  height: 22.5%;
+  contain: strict;
+  transform: translateZ(0);
 }
 .eviction text {
-  font-family:"Fusion Pixel SC",monospace;
-  letter-spacing:0;
+  font-family: 'Fusion Pixel SC', monospace;
+  letter-spacing: 0;
 }
 .eviction .ev-time {
-  transform:var(--ev-end);
-  opacity:var(--ev-alpha);
+  transform: var(--ev-end);
+  opacity: var(--ev-alpha);
 }
 .eviction:after {
-  content:"";
-  position:absolute;
-  inset:0;
-  background:linear-gradient(0deg,#0a1730dc,transparent 31%,transparent 82%,#13223933),linear-gradient(90deg,#13223922,transparent 20% 77%,#13223922);
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #0a1730dc, transparent 31%, transparent 82%, #13223933),
+    linear-gradient(90deg, #13223922, transparent 20% 77%, #13223922);
 }
 @container (max-aspect-ratio: 5/4) {
-  .eviction .ev-frame {width:min(295cqh,452cqw);top:65%}
+  .eviction .ev-frame {
+    width: min(295cqh, 452cqw);
+    top: 65%;
+  }
 }
 @container (max-aspect-ratio: 1/2) {
-  .eviction .ev-frame {top:62%}
+  .eviction .ev-frame {
+    top: 62%;
+  }
 }
-@media (prefers-reduced-motion:no-preference) {
-  body:not(.still) .eviction .ev-time {animation:var(--ev-name) 4320ms linear both}
-  body:not(.still) .eviction .ev-flake {animation:ev-drift 4320ms linear both}
-  html:has(#scene[inert]) .eviction * {animation-play-state:paused}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .eviction .ev-time {
+    animation: var(--ev-name) 4320ms linear both;
+  }
+  body:not(.still) .eviction .ev-flake {
+    animation: ev-drift 4320ms linear both;
+  }
+  html:has(#scene[inert]) .eviction * {
+    animation-play-state: paused;
+  }
 }
-@keyframes ev-drift {to{transform:translate3d(-43px,138px,0)}}
+@keyframes ev-drift {
+  to {
+    transform: translate3d(-43px, 138px, 0);
+  }
+}

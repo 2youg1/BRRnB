@@ -40,16 +40,17 @@
     delete s.heaterRun
   }
   function interval(s, minutes) {
-    let low = Infinity, energy = 0
-    const end = s.t+minutes*60
-    for(let at=s.t;at<end;){
-      const next=Math.min(end,(Math.floor(at/3600)+1)*3600)
-      const cold=W.weather(s,Math.floor((at+next)/2)).temp
-      low=Math.min(low,cold)
-      energy+=(next-at)*(cold<=-40?125:cold< -25?110:100)
-      at=next
+    let low = Infinity,
+      energy = 0
+    const end = s.t + minutes * 60
+    for (let at = s.t; at < end;) {
+      const next = Math.min(end, (Math.floor(at / 3600) + 1) * 3600)
+      const cold = W.weather(s, Math.floor((at + next) / 2)).temp
+      low = Math.min(low, cold)
+      energy += (next - at) * (cold <= -40 ? 125 : cold < -25 ? 110 : 100)
+      at = next
     }
-    return {low,required:Math.ceil(energy/6000)}
+    return { low, required: Math.ceil(energy / 6000) }
   }
   function plan(s, kind, wake, pack = false, local) {
     const none = { bonus: 0, draw: 0, text: '', air: 0 }
@@ -58,11 +59,12 @@
     if (!r || model(s) === 'none' || !['day', 'park', 'heat', 'rough', 'doze'].includes(kind) || !(wake > 0))
       return none
     const i = r.installed
-    const range = local===undefined ? interval(s,wake) : null
-    const cold = local??range.low
+    const range = local === undefined ? interval(s, wake) : null
+    const cold = local ?? range.low
     const severe = cold <= -40
     const leak = s.door >= 3
-    const packed = local!==undefined ? pack : pack || s.packUntil>s.t || (!day && kind==='heat'&&s.heat>0)
+    const packed =
+      local !== undefined ? pack : pack || s.packUntil > s.t || (!day && kind === 'heat' && s.heat > 0)
     const complete = i.floor && i.seal && i.pane && i.liner
     const spread = ['mat', 'flat', 'bag'].includes(s.bed)
     const rate = severe ? 125 : cold < -25 ? 110 : 100
@@ -82,7 +84,7 @@
               : r.power < required
                 ? '暖器至少要 ' + Math.ceil((100 * required) / full(s)) + '% 电，余电不足，未启动。'
                 : ''
-    const draw = demand && !stop && !(local!==undefined&&s.recline&&!s.heaterRun) ? required : 0
+    const draw = demand && !stop && !(local !== undefined && s.recline && !s.heaterRun) ? required : 0
     const issue = leak
       ? '尾门没压紧。'
       : s.cabin?.vent
@@ -130,7 +132,7 @@
     const run = s.heaterRun
     if (!run) return
     const r = key(s)
-    const used = Math.min(run.draw,interval({...s,t:run.start},Math.max(0,s.t-run.start)/60).required)
+    const used = Math.min(run.draw, interval({ ...s, t: run.start }, Math.max(0, s.t - run.start) / 60).required)
     r.power = Math.max(0, r.power - used)
     r.lint = Math.min(2880, r.lint + (r.fresh ? Math.ceil(used * 0.7) : used))
     delete s.heaterRun
@@ -183,7 +185,7 @@
       const reason =
         blocked ||
         HousePower.issue(s, min, true) ||
-        (!due ? '电已充满。' : !docks.includes(s.loc) ? '本区没有车用充电位。' : HousePower.chargeIssue(s,min))
+        (!due ? '电已充满。' : !docks.includes(s.loc) ? '本区没有车用充电位。' : HousePower.chargeIssue(s, min))
       return {
         a,
         name: '补足驻车电',
@@ -540,10 +542,13 @@
           '</div>'
         const sleep = W.sleepPlan(s, s.heat ? 'heat' : 'park')
         const overnight = Math.min(sleep.estimate || sleep.wish || 480, (W.end - s.t) / 60)
-        const cold = W.instrument(s, 'info') === 3 && overnight > 0 ? '，约低至 ' + interval(s, overnight).low + '°C' : ''
+        const cold =
+          W.instrument(s, 'info') === 3 && overnight > 0 ? '，约低至 ' + interval(s, overnight).low + '°C' : ''
         const run = plan(s, s.heat ? 'heat' : 'park', overnight)
         out += note(
-          '若现在睡到自然醒，按约 ' + Math.ceil(overnight) + ' 分钟估算' +
+          '若现在睡到自然醒，按约 ' +
+            Math.ceil(overnight) +
+            ' 分钟估算' +
             cold +
             '。' +
             (run.text || '暖器待命。') +
@@ -552,7 +557,8 @@
       }
       if (r.power < capacity) out += item('charge')
       if (unit && (r.lint || r.ice)) out += item('service')
-      if (!HousePower.openDocks(s).includes(s.loc)) out += label('最近的驻车电桩') + routes(HousePower.openDocks(s))
+      if (!HousePower.openDocks(s).includes(s.loc))
+        out += label('最近的驻车电桩') + routes(HousePower.openDocks(s))
       if (unit) out += note('滤芯用尽，下一次取暖前要更换。潮气结成冰会卡住格栅，清早擦净窗槽有助于除霜。')
     }
     out += HousePower.view(s, ui)

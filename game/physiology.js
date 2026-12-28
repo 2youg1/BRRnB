@@ -2,46 +2,105 @@
   'use strict'
 
   const H = 3600
-  const bound = x => Math.max(0, Math.min(100, x))
+  const bound = (x) => Math.max(0, Math.min(100, x))
   const relax = (x, target, rate) => target + (x - target) * Math.exp(-rate)
-  const rank = (x, a, b, c, d) => x >= d ? 4 : x >= c ? 3 : x >= b ? 2 : x >= a ? 1 : 0
-  const grade = x => rank(x, 20, 40, 65, 85)
+  const rank = (x, a, b, c, d) => (x >= d ? 4 : x >= c ? 3 : x >= b ? 2 : x >= a ? 1 : 0)
+  const grade = (x) => rank(x, 20, 40, 65, 85)
   const elapsed = (s, key) => Math.max(0, (s.t - (s[key] ?? s.t)) / H)
   const initial = (s, offset = 0) => ({
-    at: -1, pressure: relax(12, 100, Math.max(0, elapsed(s, 'lastRest') - offset) / 18.2),
-    debt: bound((s.sleepDebt || 0) * 1.5), reserve: 96, boost: 0, danger: 0, drift: 0,
-    wet: 0, grit: 0, stiff: 0, eyes: 0, quiet: 0,
-    sleep: [], frames: [], breaks:[], window:0, clock:-1
+    at: -1,
+    pressure: relax(12, 100, Math.max(0, elapsed(s, 'lastRest') - offset) / 18.2),
+    debt: bound((s.sleepDebt || 0) * 1.5),
+    reserve: 96,
+    boost: 0,
+    danger: 0,
+    drift: 0,
+    wet: 0,
+    grit: 0,
+    stiff: 0,
+    eyes: 0,
+    quiet: 0,
+    sleep: [],
+    frames: [],
+    breaks: [],
+    window: 0,
+    clock: -1,
   })
-  const state = s => s.physio || initial(s)
-  const ensure = s => s.physio ||= initial(s)
-  const repetition = s => globalThis.Palate?.level(s) || 0
-  const fields = ['pressure', 'debt', 'reserve', 'boost', 'danger', 'drift', 'wet', 'grit', 'stiff', 'eyes', 'quiet']
+  const state = (s) => s.physio || initial(s)
+  const ensure = (s) => (s.physio ||= initial(s))
+  const repetition = (s) => globalThis.Palate?.level(s) || 0
+  const fields = [
+    'pressure',
+    'debt',
+    'reserve',
+    'boost',
+    'danger',
+    'drift',
+    'wet',
+    'grit',
+    'stiff',
+    'eyes',
+    'quiet',
+  ]
 
   function valid(s) {
     const p = s.physio
     if (p === undefined) return true
-    if(p?.clock!==undefined){
-      if(!Number.isSafeInteger(p.clock)||p.clock< -1||p.clock>s.t||!Number.isFinite(p.window)||p.window<0||p.window>1)return false
-      if(!Array.isArray(p.breaks)||p.breaks.length>240||p.breaks.some((v,i)=>!Array.isArray(v)||v.length!==2||!Number.isInteger(v[0])||v[0]<0||v[0]>s.t||i>0&&v[0]<=p.breaks[i-1][0]||!Number.isFinite(v[1])||v[1]<0||v[1]>570))return false
+    if (p?.clock !== undefined) {
+      if (
+        !Number.isSafeInteger(p.clock) ||
+        p.clock < -1 ||
+        p.clock > s.t ||
+        !Number.isFinite(p.window) ||
+        p.window < 0 ||
+        p.window > 1
+      )
+        return false
+      if (
+        !Array.isArray(p.breaks) ||
+        p.breaks.length > 240 ||
+        p.breaks.some(
+          (v, i) =>
+            !Array.isArray(v) ||
+            v.length !== 2 ||
+            !Number.isInteger(v[0]) ||
+            v[0] < 0 ||
+            v[0] > s.t ||
+            (i > 0 && v[0] <= p.breaks[i - 1][0]) ||
+            !Number.isFinite(v[1]) ||
+            v[1] < 0 ||
+            v[1] > 570
+        )
+      )
+        return false
     }
-    return !!p && fields.every(k => Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100) &&
-      Number.isInteger(p.at) && (p.at === -1 || p.at >= 0 && p.at % H === 0 && p.at <= s.t) &&
-      Array.isArray(p.sleep) && p.sleep.length <= 24 && p.sleep.every(x => Number.isFinite(x) && x >= 0 && x <= 1) &&
-      Array.isArray(p.frames) && p.frames.length <= 7 && p.frames.every(x => typeof x === 'string' && /^[0-4]{17}$/.test(x))
+    return (
+      !!p &&
+      fields.every((k) => Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100) &&
+      Number.isInteger(p.at) &&
+      (p.at === -1 || (p.at >= 0 && p.at % H === 0 && p.at <= s.t)) &&
+      Array.isArray(p.sleep) &&
+      p.sleep.length <= 24 &&
+      p.sleep.every((x) => Number.isFinite(x) && x >= 0 && x <= 1) &&
+      Array.isArray(p.frames) &&
+      p.frames.length <= 7 &&
+      p.frames.every((x) => typeof x === 'string' && /^[0-4]{17}$/.test(x))
+    )
   }
 
   function fatigue(s) {
-    const {pressure, debt, reserve, boost, wet, stiff, eyes, drift} = state(s)
-    const angle = (s.t / H - 4) * Math.PI / 12
+    const { pressure, debt, reserve, boost, wet, stiff, eyes, drift } = state(s)
+    const angle = ((s.t / H - 4) * Math.PI) / 12
     const phase = 13 * Math.cos(angle) + 3 * Math.cos(2 * angle)
-    const breakBoost = bound(((s.pauseUntil || 0) - s.t) / H * 30 - 100)
-    const mask = (globalThis.Metabolism?.mask?.(s)||0)*(.96-debt*.007)+.22 * Math.max(boost, breakBoost) * (1 - .007 * debt) * (.45 + .0055 * reserve)
-    const sleepy = bound(pressure + phase + .15 * debt + .06 * drift - mask - 12)
+    const breakBoost = bound((((s.pauseUntil || 0) - s.t) / H) * 30 - 100)
+    const mask =
+      (globalThis.Metabolism?.mask?.(s) || 0) * (0.96 - debt * 0.007) +
+      0.22 * Math.max(boost, breakBoost) * (1 - 0.007 * debt) * (0.45 + 0.0055 * reserve)
+    const sleepy = bound(pressure + phase + 0.15 * debt + 0.06 * drift - mask - 12)
     const task = Math.max(0, stiff - 55, eyes - 55, wet - 55)
-    const fatigue = bound(.86 * (100 - reserve) + .55 * debt + .8 * Math.max(0, pressure - 63) + .22 * task)
+    const fatigue = bound(0.86 * (100 - reserve) + 0.55 * debt + 0.8 * Math.max(0, pressure - 63) + 0.22 * task)
     const level = grade(Math.max(fatigue, sleepy, debt))
-    return {pressure, phase, reserve, mask, debt, fatigue, sleepy, level}
+    return { pressure, phase, reserve, mask, debt, fatigue, sleepy, level }
   }
 
   function tired(s) {
@@ -55,9 +114,14 @@
   }
 
   function workDelay(s) {
-    const p = state(s), f = fatigue(s)
+    const p = state(s),
+      f = fatigue(s)
     const load = Math.max(f.fatigue, f.sleepy, p.eyes, p.stiff, p.wet)
-    return (load >= 88 ? 20 : load >= 70 ? 10 : 0)+(globalThis.Metabolism?.slower?.(s)||0)+(globalThis.Rhinitis?.drag?.(s)||0)
+    return (
+      (load >= 88 ? 20 : load >= 70 ? 10 : 0) +
+      (globalThis.Metabolism?.slower?.(s) || 0) +
+      (globalThis.Rhinitis?.drag?.(s) || 0)
+    )
   }
 
   function sleepDelay(s) {
@@ -71,8 +135,16 @@
     if (w) return w
     const f = api.forecast?.(s) || {}
     const temp = api.temperature?.(s) ?? f.low ?? 0
-    return {temp, feel:temp, wind:0, gust:0, rh:60, visibility:15, sky:f.sky,
-      precip:f.storm ? 1.5 : f.sky === '小雪' ? .3 : 0}
+    return {
+      temp,
+      feel: temp,
+      wind: 0,
+      gust: 0,
+      rh: 60,
+      visibility: 15,
+      sky: f.sky,
+      precip: f.storm ? 1.5 : f.sky === '小雪' ? 0.3 : 0,
+    }
   }
 
   function shelter(s) {
@@ -83,115 +155,138 @@
     return s.labor === 'inside' || s.inside || s.mode === 'office' ? '室内' : ''
   }
 
-  function lift(s,count){
-    if(!count)return
-    const p=ensure(s)
-    const demand=(.033*count+.005*count**2)*(s.items.gloves?.87:1)*(1+.005*p.debt+.003*p.stiff)*Frost.hand(s)*(globalThis.Conditioning?.exertion(s)??1)
-    p.reserve=relax(p.reserve,0,demand)
-    p.stiff=relax(p.stiff,100,.6*demand)
-    s.thirst=bound((s.thirst||0)+2*count)
+  function lift(s, count) {
+    if (!count) return
+    const p = ensure(s)
+    const demand =
+      (0.033 * count + 0.005 * count ** 2) *
+      (s.items.gloves ? 0.87 : 1) *
+      (1 + 0.005 * p.debt + 0.003 * p.stiff) *
+      Frost.hand(s) *
+      (globalThis.Conditioning?.exertion(s) ?? 1)
+    p.reserve = relax(p.reserve, 0, demand)
+    p.stiff = relax(p.stiff, 100, 0.6 * demand)
+    s.thirst = bound((s.thirst || 0) + 2 * count)
   }
-  const sleeping=s=>!!s.asleep
-  function qualityOf(s,p){
-    return (globalThis.Rhinitis?.sleep?.(s)??1)*(globalThis.Metabolism?.sleep?.(s)??1)*(s.sleepQuality??1)*(1-.15*Number(s.rest<0)-.0008*p.drift-.0007*p.wet)
+  const sleeping = (s) => !!s.asleep
+  function qualityOf(s, p) {
+    return (
+      (globalThis.Rhinitis?.sleep?.(s) ?? 1) *
+      (globalThis.Metabolism?.sleep?.(s) ?? 1) *
+      (s.sleepQuality ?? 1) *
+      (1 - 0.15 * Number(s.rest < 0) - 0.0008 * p.drift - 0.0007 * p.wet)
+    )
   }
-  function integrate(s,seconds){
-    if(!(seconds>0))return
-    const p=s.physio??=initial(s,seconds/H)
-    if(p.clock===s.t)return
-    const began=s.t-seconds
-    if(p.clock!==began)p.window=0
-    p.clock=s.t
-    p.breaks??=[]
-    const span=seconds/H
-    const quality=sleeping(s)?qualityOf(s,p):0
-    if(s.recline&&sleeping(s))s.restored=(s.restored||0)+quality*seconds/60
-    p.window=Math.min(1,(p.window||0)+quality*span)
-    p.pressure=sleeping(s)?relax(p.pressure,0,quality*span/4.2):relax(p.pressure,100,span/18.2)
-    if(quality>0){
-      const ceiling=100-30*(s.conditioning?.difficulty||0)
-      const recovery=.17*(globalThis.Metabolism?.restore?.(s)??1)*(globalThis.Pantry?.recovery(s)??1)*quality*(1-.005*p.debt)*(1-.001*repetition(s))
-      p.reserve=relax(p.reserve,ceiling,recovery*span)
+  function integrate(s, seconds) {
+    if (!(seconds > 0)) return
+    const p = (s.physio ??= initial(s, seconds / H))
+    if (p.clock === s.t) return
+    const began = s.t - seconds
+    if (p.clock !== began) p.window = 0
+    p.clock = s.t
+    p.breaks ??= []
+    const span = seconds / H
+    const quality = sleeping(s) ? qualityOf(s, p) : 0
+    if (s.recline && sleeping(s)) s.restored = (s.restored || 0) + (quality * seconds) / 60
+    p.window = Math.min(1, (p.window || 0) + quality * span)
+    p.pressure = sleeping(s) ? relax(p.pressure, 0, (quality * span) / 4.2) : relax(p.pressure, 100, span / 18.2)
+    if (quality > 0) {
+      const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
+      const recovery =
+        0.17 *
+        (globalThis.Metabolism?.restore?.(s) ?? 1) *
+        (globalThis.Pantry?.recovery(s) ?? 1) *
+        quality *
+        (1 - 0.005 * p.debt) *
+        (1 - 0.001 * repetition(s))
+      p.reserve = relax(p.reserve, ceiling, recovery * span)
     }
   }
-  function record(s,start,minutes){
-    if(minutes<15)return false
-    const p=ensure(s)
-    const times=(p.breaks||[]).filter(x=>x[0]>s.lastRest&&s.t-x[0]<=18*H)
-    const long=(s.t-start)/60
-    times.push([s.t,Math.min(long,minutes)])
-    const rested=times.reduce((n,x)=>n+x[1],0)>=270
-    p.breaks=rested?[]:times
-    if(rested)s.lastRest=s.t
+  function record(s, start, minutes) {
+    if (minutes < 15) return false
+    const p = ensure(s)
+    const times = (p.breaks || []).filter((x) => x[0] > s.lastRest && s.t - x[0] <= 18 * H)
+    const long = (s.t - start) / 60
+    times.push([s.t, Math.min(long, minutes)])
+    const rested = times.reduce((n, x) => n + x[1], 0) >= 270
+    p.breaks = rested ? [] : times
+    if (rested) s.lastRest = s.t
     return rested
   }
-  const sleepHours=s=>(s.physio?.window||0)+(s.physio?.sleep||[]).reduce((a,b)=>a+b,0)
+  const sleepHours = (s) => (s.physio?.window || 0) + (s.physio?.sleep || []).reduce((a, b) => a + b, 0)
   function sleepCycle(s, p) {
-    if(p.clock!==s.t)integrate(s,H)
-    const quality=p.window
-    p.window=0
+    if (p.clock !== s.t) integrate(s, H)
+    const quality = p.window
+    p.window = 0
     p.sleep.push(quality)
     if (p.sleep.length > 24) p.sleep.shift()
     const slept = p.sleep.reduce((a, b) => a + b, 0)
     const gap = p.sleep.length < 24 ? 0 : Math.max(0, 1 - slept / 7.5)
     if (sleeping(s)) {
-      p.debt = relax(p.debt, 0, quality * (.026 + .006 * Math.min(4, Math.max(0, slept - 6))))
+      p.debt = relax(p.debt, 0, quality * (0.026 + 0.006 * Math.min(4, Math.max(0, slept - 6))))
     } else if (gap) {
-      p.debt = relax(p.debt, 100, .042 * gap ** 1.5 * (1 + .008 * p.debt))
-    } else if (slept >= 7.5) p.debt = relax(p.debt, 0, .006)
+      p.debt = relax(p.debt, 100, 0.042 * gap ** 1.5 * (1 + 0.008 * p.debt))
+    } else if (slept >= 7.5) p.debt = relax(p.debt, 0, 0.006)
     const danger = p.debt >= 78 && p.pressure >= 72 && slept < 4
     p.danger = bound(p.danger + (sleeping(s) ? -3 : danger ? 1 : -1))
-    const hour = s.t / H % 24
+    const hour = (s.t / H) % 24
     const offCycle = sleeping(s) ? hour >= 10 && hour <= 17 : hour >= 1 && hour <= 5
-    p.drift = offCycle ? relax(p.drift, 100, .055) : relax(p.drift, 0, .013)
+    p.drift = offCycle ? relax(p.drift, 100, 0.055) : relax(p.drift, 0, 0.013)
   }
 
   function exertion(s, p, w) {
     const working = !sleeping(s) && !!s.labor
     const outside = !shelter(s)
-    const open = outside ? s.labor === 'outside' ? 1 : .18 : 0
+    const open = outside ? (s.labor === 'outside' ? 1 : 0.18) : 0
     const gear = globalThis.Outfit?.effects(s)
-    const damp = open * (gear?.rain??1) * (globalThis.Provisions?.packed(s,'d30')?.76:1)* Math.min(.27, w.precip * .18 + (w.precip > 0 ? .04 : 0))
-    const drying = (gear?.drying??1) * (sleeping(s) ? .06 : !open ? .14 : w.rh < 70 ? .08 : .025)
-    const cloth = globalThis.Moisture?.sorption(s) || {uptake:1, drying:1}
+    const damp =
+      open *
+      (gear?.rain ?? 1) *
+      (globalThis.Provisions?.packed(s, 'd30') ? 0.76 : 1) *
+      Math.min(0.27, w.precip * 0.18 + (w.precip > 0 ? 0.04 : 0))
+    const drying = (gear?.drying ?? 1) * (sleeping(s) ? 0.06 : !open ? 0.14 : w.rh < 70 ? 0.08 : 0.025)
+    const cloth = globalThis.Moisture?.sorption(s) || { uptake: 1, drying: 1 }
     p.wet = damp ? relax(p.wet, 100, damp * cloth.uptake) : relax(p.wet, 0, drying * cloth.drying)
-    const friction = p.wet * .00045 + open * (.012 + Math.max(0, 45 - w.rh) * .001)
-    p.grit = friction > .006 ? relax(p.grit, 100, friction) : relax(p.grit, 0, .018)
+    const friction = p.wet * 0.00045 + open * (0.012 + Math.max(0, 45 - w.rh) * 0.001)
+    p.grit = friction > 0.006 ? relax(p.grit, 100, friction) : relax(p.grit, 0, 0.018)
     const drive = working && s.labor === 'drive'
-    const focus = s.reading || working && s.labor !== 'outside'
-    const dark = s.t / H % 24 < 7 || s.t / H % 24 > 17
-    p.stiff = working ? relax(p.stiff, 100, drive ? .18 : .09) : relax(p.stiff, 0, sleeping(s) ? .075 : .045)
-    p.eyes = focus ? relax(p.eyes, 100, .105 + (dark ? .06 : 0) + (drive && w.visibility < 3 ? .05 : 0)) :
-      relax(p.eyes, 0, sleeping(s) ? .2 : .095)
-    const need = Math.max(s.chill || 0, s.thirst || 0, 2 * (s.empty || 0), p.wet * .8) / 100
-    const load = (working ? outside ? .085 : drive ? .053 : .066 : 0) + .025 * need ** 2
-    const burden = (1 + .6 * need ** 2 + (p.debt / 100) ** 2 + .35 * (p.pressure / 100) ** 3)*(globalThis.Conditioning?.exertion(s)??1)
-    const ceiling=100-30*(s.conditioning?.difficulty||0)
-    if(!sleeping(s)){
+    const focus = s.reading || (working && s.labor !== 'outside')
+    const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
+    p.stiff = working ? relax(p.stiff, 100, drive ? 0.18 : 0.09) : relax(p.stiff, 0, sleeping(s) ? 0.075 : 0.045)
+    p.eyes = focus
+      ? relax(p.eyes, 100, 0.105 + (dark ? 0.06 : 0) + (drive && w.visibility < 3 ? 0.05 : 0))
+      : relax(p.eyes, 0, sleeping(s) ? 0.2 : 0.095)
+    const need = Math.max(s.chill || 0, s.thirst || 0, 2 * (s.empty || 0), p.wet * 0.8) / 100
+    const load = (working ? (outside ? 0.085 : drive ? 0.053 : 0.066) : 0) + 0.025 * need ** 2
+    const burden =
+      (1 + 0.6 * need ** 2 + (p.debt / 100) ** 2 + 0.35 * (p.pressure / 100) ** 3) *
+      (globalThis.Conditioning?.exertion(s) ?? 1)
+    const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
+    if (!sleeping(s)) {
       p.reserve = relax(p.reserve, 0, load * burden)
-      if (!working) p.reserve = relax(p.reserve, ceiling, .02 * (1 - .008 * p.debt))
+      if (!working) p.reserve = relax(p.reserve, ceiling, 0.02 * (1 - 0.008 * p.debt))
     }
-    p.boost = relax(p.boost, 0, sleeping(s) ? 1.6 : .58)
-    if (working) p.boost = Math.max(p.boost, .45 * p.reserve)
+    p.boost = relax(p.boost, 0, sleeping(s) ? 1.6 : 0.58)
+    if (working) p.boost = Math.max(p.boost, 0.45 * p.reserve)
   }
 
   function connection(s, p) {
     const last = s.trail?.at(-1)
     const conversation = last?.kind === 'meet' && last.end > p.at && last.end <= s.t
     const changed = s.brightAt > p.at && s.brightAt <= s.t
-    if (conversation) p.quiet *= .35
-    else if (changed) p.quiet *= .78
-    else if (!s.asleep) p.quiet = relax(p.quiet, 100, .012)
+    if (conversation) p.quiet *= 0.35
+    else if (changed) p.quiet *= 0.78
+    else if (!s.asleep) p.quiet = relax(p.quiet, 100, 0.012)
     if (changed && !s.asleep) {
       p.boost = Math.max(p.boost, 45)
-      p.stiff *= .8
-      p.eyes *= .8
+      p.stiff *= 0.8
+      p.eyes *= 0.8
     }
   }
 
   function tick(s, api = {}) {
     if (s.t % H || s.physio?.at === s.t) return
-    const p = s.physio ||= initial(s, 1)
+    const p = (s.physio ||= initial(s, 1))
     const previous = p.frames.at(-1)
     sleepCycle(s, p)
     exertion(s, p, weather(s, api))
@@ -205,7 +300,11 @@
       if (next[index] >= '3' && (!previous || previous[index] < '3')) api.note(s, title, text)
     }
     if (next[9] === '4' && previous?.[9] !== '4') {
-      api.note(s, '好几晚没歇够', '刚才已经核过一遍的单子，又从头看起。再这么熬下去，可能会倒下。要留出几晚补觉。')
+      api.note(
+        s,
+        '好几晚没歇够',
+        '刚才已经核过一遍的单子，又从头看起。再这么熬下去，可能会倒下。要留出几晚补觉。'
+      )
     }
   }
 
@@ -215,24 +314,34 @@
     [10, '袖口湿透', '袖口沉甸甸的，手背也开始发凉。找个门厅晾一晾。'],
     [11, '肩膀发紧', '拿随车本的时候，转身都得侧着挪。不妨停下伸个懒腰。'],
     [14, '看串了行', '回单末尾那串小字看了两遍，还是容易串行。抬眼看看远处。'],
-    [16, '衣领磨得慌', '衣领一碰脖子就发痒。找水池洗把脸，擦一擦领口。']
+    [16, '衣领磨得慌', '衣领一碰脖子就发痒。找水池洗把脸，擦一擦领口。'],
   ]
 
   function levels(s, api) {
-    const p = state(s), f = fatigue(s)
+    const p = state(s),
+      f = fatigue(s)
     const burden = (s.strain || 0) + Math.max(0, (s.effort || 0) - 240)
     const arms = api.soreness?.(s) ?? rank(burden, 90, 180, 300, 361)
     const hungry = elapsed(s, 'lastMeal')
     const appetite = globalThis.Metabolism?.appetite(s) || 0
     return [
-      Math.max(rank(hungry, 6, 12, 18, 24), rank(appetite,.37,.63,.87,.99)),
+      Math.max(rank(hungry, 6, 12, 18, 24), rank(appetite, 0.37, 0.63, 0.87, 0.99)),
       rank(s.thirst, 25, 50, 75, 90),
       rank(s.chill, 25, 50, 75, 90),
       Math.max(grade(f.sleepy), rank(elapsed(s, 'lastRest'), 16, 21, 30, 46)),
-      grade(f.fatigue), Math.max(arms, burden >= 360 ? 4 : 0), rank(s.blue, 1, 3, 6, 8),
-      rank(s.empty, 4, 12, 24, 36), rank(s.cold, 1, 2, 3, 4),
-      rank(p.debt, 12, 28, 48, 72), grade(p.wet), grade(p.stiff),
-      grade(repetition(s)), grade(p.drift), grade(p.eyes), grade(p.quiet), grade(p.grit)
+      grade(f.fatigue),
+      Math.max(arms, burden >= 360 ? 4 : 0),
+      rank(s.blue, 1, 3, 6, 8),
+      rank(s.empty, 4, 12, 24, 36),
+      rank(s.cold, 1, 2, 3, 4),
+      rank(p.debt, 12, 28, 48, 72),
+      grade(p.wet),
+      grade(p.stiff),
+      grade(repetition(s)),
+      grade(p.drift),
+      grade(p.eyes),
+      grade(p.quiet),
+      grade(p.grit),
     ]
   }
 
@@ -241,72 +350,172 @@
     ['口渴', '还好|抿了抿嘴|口干|嗓子发涩|得先喝水', '接水或吃随车便当都能解渴。'],
     ['日间受寒', '手是暖的|指尖微凉|手背发冷|指节不灵|得先暖手', '门厅能回暖。过夜保温另算。'],
     ['困意', '清醒|打了个哈欠|眼皮发沉|直犯困|几乎睁不开眼', '受清醒时长和昼夜节律影响。短歇只能暂时提神。'],
-    ['疲劳', '有劲|想坐一会儿|动作慢了|提不起劲|很难集中', '劳动、缺餐和欠觉都会消耗余力。班间歇脚，给下一晚留时间。'],
+    [
+      '疲劳',
+      '有劲|想坐一会儿|动作慢了|提不起劲|很难集中',
+      '劳动、缺餐和欠觉都会消耗余力。班间歇脚，给下一晚留时间。',
+    ],
     ['手臂负担', '轻松|手心发酸|系绳慢了|常要停手|举手都费劲', '搬抬和返工会累积。换个轻班或休班，次日再看。'],
     ['心情', '松快|有点闷|不想动|心里堵得慌|翻来覆去', '收工后走走，或找一处喜欢的地方歇脚。'],
-    ['连日缺餐', '吃得够|有几顿凑合|皮带松了|腿脚发软|快撑不住', '看最近几天的饭量。互助餐只能顶一阵，接下来的几顿也得吃。'],
-    ['夜间受冻', '睡处还暖|一夜冻醒|被角总凉|几晚挨冻|再挨冻会出事', '睡前查看泊位和取暖包，下一晚优先安排暖和的睡处。'],
-    ['睡眠积欠', '歇得够|少睡了些|积下几晚|醒来也累|再熬会倒下', '短歇不能抵消少睡。连续几晚留足睡觉时间，负担才会逐渐退下去。'],
+    [
+      '连日缺餐',
+      '吃得够|有几顿凑合|皮带松了|腿脚发软|快撑不住',
+      '看最近几天的饭量。互助餐只能顶一阵，接下来的几顿也得吃。',
+    ],
+    [
+      '夜间受冻',
+      '睡处还暖|一夜冻醒|被角总凉|几晚挨冻|再挨冻会出事',
+      '睡前查看泊位和取暖包，下一晚优先安排暖和的睡处。',
+    ],
+    [
+      '睡眠积欠',
+      '歇得够|少睡了些|积下几晚|醒来也累|再熬会倒下',
+      '短歇不能抵消少睡。连续几晚留足睡觉时间，负担才会逐渐退下去。',
+    ],
     ['衣物潮湿', '干爽|袖口微潮|摸着湿|袖口沉重|里外湿透', '雨雪天露天干活容易打湿衣袖，进门厅晾衣。'],
     ['肩背僵硬', '灵活|有点紧|拧身发紧|转身费劲|坐不住了', '久坐和重复操作都会累积。放下手里的活，活动肩背。'],
-    ['饭菜重复', '有变化|又是这份|有些吃腻|连吃了好几顿|闻到就腻', '想想近几天最常吃的配菜和酱汁。换个味道试试。'],
-    ['作息错位', '日夜分明|偶尔熬夜|白天犯困|昼夜颠倒|很难定时睡', '凌晨清醒和白天补觉都会留下痕迹。连着几晚规律休班能缓解。'],
+    [
+      '饭菜重复',
+      '有变化|又是这份|有些吃腻|连吃了好几顿|闻到就腻',
+      '想想近几天最常吃的配菜和酱汁。换个味道试试。',
+    ],
+    [
+      '作息错位',
+      '日夜分明|偶尔熬夜|白天犯困|昼夜颠倒|很难定时睡',
+      '凌晨清醒和白天补觉都会留下痕迹。连着几晚规律休班能缓解。',
+    ],
     ['用眼负担', '看得轻松|有点涩|字看着累|容易串行|反复看错行', '室内细活和夜间行车容易累眼，停下来看看远处。'],
-    ['独处感', '有人说话|车里很安静|想找人说话|几天没聊过天|想听个熟声', '找街坊聊聊，或写几行字。这里记录享平自己的感受。'],
-    ['衣领摩擦', '没感觉|有点痒|领口发涩|磨得不舒服|碰着就难受', '衣物潮湿和露天劳动会加重摩擦，洗漱和晾衣能缓解。']
+    [
+      '独处感',
+      '有人说话|车里很安静|想找人说话|几天没聊过天|想听个熟声',
+      '找街坊聊聊，或写几行字。这里记录享平自己的感受。',
+    ],
+    [
+      '衣领摩擦',
+      '没感觉|有点痒|领口发涩|磨得不舒服|碰着就难受',
+      '衣物潮湿和露天劳动会加重摩擦，洗漱和晾衣能缓解。',
+    ],
   ]
 
   function observe(s, tier = 0, api = {}) {
-    const p = state(s), f = fatigue(s), current = levels(s, api)
+    const p = state(s),
+      f = fatigue(s),
+      current = levels(s, api)
     const first = p.frames.length === 7 ? p.frames[0] : ''
     const extra = [
-      '距上顿约 ' + Math.floor(elapsed(s, 'lastMeal')) + ' 小时。', '',
-      s.thermalReserve < .35 ? '刚暖过手，出门还容易再冷。' : '',
+      '距上顿约 ' + Math.floor(elapsed(s, 'lastMeal')) + ' 小时。',
+      '',
+      s.thermalReserve < 0.35 ? '刚暖过手，出门还容易再冷。' : '',
       f.mask >= 5 ? '眼下提了神，欠觉还在。' : f.phase > 6 ? '正值容易犯困的时段。' : '',
       workDelay(s) ? '货运多用 ' + workDelay(s) + ' 分钟，岗位更易返工。' : '',
-      '', '', '', s.cold?'翻身时，我下意识地把手藏进了袖子。':'',
-      p.sleep.length === 24 ? '近一天睡过约 ' + p.sleep.reduce((a,b)=>a+b,0).toFixed(1) + ' 小时。' : '还没记满一天。'
+      '',
+      '',
+      '',
+      s.cold ? '翻身时，我下意识地把手藏进了袖子。' : '',
+      p.sleep.length === 24
+        ? '近一天睡过约 ' + p.sleep.reduce((a, b) => a + b, 0).toFixed(1) + ' 小时。'
+        : '还没记满一天。',
     ]
     const limit = tier >= 2 ? scales.length : 7
-    const index = n => Math.round(bound(n || 0)) + ' / 100'
-    const values = tier >= 2 ? [
-      elapsed(s, 'lastMeal').toFixed(1) + ' 小时', index(s.thirst), index(s.chill),
-      index(f.sleepy), index(f.fatigue),
-      Math.round((s.strain || 0) + Math.max(0, (s.effort || 0) - 240)) + ' 点',
-      (s.blue || 0) + ' / 8', (s.empty || 0).toFixed(1) + ' / 48', index((s.cold||0)*20),
-      index(p.debt), index(p.wet), index(p.stiff), index(repetition(s)), index(p.drift),
-      index(p.eyes), index(p.quiet), index(p.grit)
-    ] : []
-    return scales.flatMap(([name, labels, help], i) => {
-      const level = current[i]
-      if (i >= limit && level < 3) return []
-      const change = level - Number(first[i])
-      const trend = tier < 2 ? '' : !first ? '趋势待记。' :
-        change === 0 ? '与六小时前同档。' : change > 0 ? '比六小时前加重。' : '比六小时前好转。'
-      const reading = i === 2 && s.thermalReserve < .35 && level < 2 ? '暖意留不住' : labels.split('|')[level]
-      const detail = (tier >= 1 ? extra[i] || '' : '') + help + trend
-      const row = {name, level, reading, detail}
-      if (tier >= 2) {
-        row.value = values[i]
-        row.history = p.frames.map(frame => Number(frame[i]))
-      }
-      return [row]
-    }).sort((a, b) => b.level - a.level)
+    const index = (n) => Math.round(bound(n || 0)) + ' / 100'
+    const values =
+      tier >= 2
+        ? [
+            elapsed(s, 'lastMeal').toFixed(1) + ' 小时',
+            index(s.thirst),
+            index(s.chill),
+            index(f.sleepy),
+            index(f.fatigue),
+            Math.round((s.strain || 0) + Math.max(0, (s.effort || 0) - 240)) + ' 点',
+            (s.blue || 0) + ' / 8',
+            (s.empty || 0).toFixed(1) + ' / 48',
+            index((s.cold || 0) * 20),
+            index(p.debt),
+            index(p.wet),
+            index(p.stiff),
+            index(repetition(s)),
+            index(p.drift),
+            index(p.eyes),
+            index(p.quiet),
+            index(p.grit),
+          ]
+        : []
+    return scales
+      .flatMap(([name, labels, help], i) => {
+        const level = current[i]
+        if (i >= limit && level < 3) return []
+        const change = level - Number(first[i])
+        const trend =
+          tier < 2
+            ? ''
+            : !first
+              ? '趋势待记。'
+              : change === 0
+                ? '与六小时前同档。'
+                : change > 0
+                  ? '比六小时前加重。'
+                  : '比六小时前好转。'
+        const reading = i === 2 && s.thermalReserve < 0.35 && level < 2 ? '暖意留不住' : labels.split('|')[level]
+        const detail = (tier >= 1 ? extra[i] || '' : '') + help + trend
+        const row = { name, level, reading, detail }
+        if (tier >= 2) {
+          row.value = values[i]
+          row.history = p.frames.map((frame) => Number(frame[i]))
+        }
+        return [row]
+      })
+      .sort((a, b) => b.level - a.level)
   }
 
   function environment(s, tier = 0, api = {}) {
-    const w = weather(s, api), place = shelter(s)
+    const w = weather(s, api),
+      place = shelter(s)
     const under = place ? place + '，此刻避开了室外风雨。' : '在外停留越久，越难保持干爽。'
     const rows = [
-      ['室外寒意', rank(-w.feel, 0, 8, 16, 25), '温和|有凉意|冷风刺脸|刺骨|冷得难熬', w.feel + '°C', under + '体感只描述室外。'],
-      ['雨雪沾衣', rank(w.precip, .05, .4, 1, 2), '干爽|零星飘落|袖口易潮|容易湿透|雨雪很密', w.precip + ' 毫米/时', under + '露天工位比短暂停留更容易打湿衣服。'],
-      ['阵风', rank(w.gust, 4, 7, 11, 16), '风轻|吹动纸角|吹乱围巾|风吹得紧|迎面难走', w.gust + ' 米/秒', place ? place + '，这里只记外面的风。' : '看好风向，再决定要不要接露天班。'],
-      ['街面视距', rank(-w.visibility, -10, -5, -2, -1), '看得远|远处模糊|看不清街尾|灯光散开|只见近处', w.visibility + ' 公里', '看的是街面远处。行车时视距短，用眼更累。'],
-      ['晾衣条件', rank(w.rh + (w.precip > 0 ? 40 : 0), 55, 70, 85, 100), '容易干|慢一点|干得慢|不易干|仍在沾湿', w.rh + '% 相对湿度', '看湿度与雨雪。进门厅晾衣比露天等候快，保温帘另算。']
+      [
+        '室外寒意',
+        rank(-w.feel, 0, 8, 16, 25),
+        '温和|有凉意|冷风刺脸|刺骨|冷得难熬',
+        w.feel + '°C',
+        under + '体感只描述室外。',
+      ],
+      [
+        '雨雪沾衣',
+        rank(w.precip, 0.05, 0.4, 1, 2),
+        '干爽|零星飘落|袖口易潮|容易湿透|雨雪很密',
+        w.precip + ' 毫米/时',
+        under + '露天工位比短暂停留更容易打湿衣服。',
+      ],
+      [
+        '阵风',
+        rank(w.gust, 4, 7, 11, 16),
+        '风轻|吹动纸角|吹乱围巾|风吹得紧|迎面难走',
+        w.gust + ' 米/秒',
+        place ? place + '，这里只记外面的风。' : '看好风向，再决定要不要接露天班。',
+      ],
+      [
+        '街面视距',
+        rank(-w.visibility, -10, -5, -2, -1),
+        '看得远|远处模糊|看不清街尾|灯光散开|只见近处',
+        w.visibility + ' 公里',
+        '看的是街面远处。行车时视距短，用眼更累。',
+      ],
+      [
+        '晾衣条件',
+        rank(w.rh + (w.precip > 0 ? 40 : 0), 55, 70, 85, 100),
+        '容易干|慢一点|干得慢|不易干|仍在沾湿',
+        w.rh + '% 相对湿度',
+        '看湿度与雨雪。进门厅晾衣比露天等候快，保温帘另算。',
+      ],
     ]
     const limit = tier >= 2 ? 5 : 2
-    return rows.flatMap(([name, level, text, value, detail], i) => i < limit || level >= 3 ?
-      [{name, level, reading:tier > 0 ? value : text.split('|')[level], detail}] : []).sort((a, b) => b.level - a.level)
+    return rows
+      .flatMap(([name, level, text, value, detail], i) =>
+        i < limit || level >= 3
+          ? [{ name, level, reading: tier > 0 ? value : text.split('|')[level], detail }]
+          : []
+      )
+      .sort((a, b) => b.level - a.level)
   }
 
   const actions = [
@@ -314,23 +523,30 @@
     ['stretch', '活动肩背', 15, '松一松肩膀，暂时提神', 'gloves', '把袖口捋上去，肩膀总算松开了一点。'],
     ['look', '停下望远', 10, '歇眼，暂时提神', 'bag', '从小字上挪开眼，数了数远处亮着的窗。'],
     ['dry', '借门厅晾衣', 35, '晾干袖口和衣角', 'jacket', '衣袖搭在椅背上，水印缩成了一道细边。'],
-    ['talk', '写几句近况', 20, '缓一缓独处的闷劲', 'bag', '写到“我这里也下雪了”，想起上次看雪的那个人。没有寄出去。']
+    [
+      'talk',
+      '写几句近况',
+      20,
+      '缓一缓独处的闷劲',
+      'bag',
+      '写到“我这里也下雪了”，想起上次看雪的那个人。没有寄出去。',
+    ],
   ]
 
   function care(s, cmd, a, b, api) {
     if (cmd !== 'tend') return false
-    const action = actions.find(row => row[0] === a)
+    const action = actions.find((row) => row[0] === a)
     api.assert(action, '没有这项休息安排。')
     const [, title, min, , , text] = action
     const labor = s.labor
     const warming = s.warming
     if (labor) delete s.labor
     if (a === 'dry') {
-      globalThis.Admission?.rest(s,'晾衣',api)
+      globalThis.Admission?.rest(s, '晾衣', api)
       s.warming = true
     }
     try {
-      api.advance(s, min, a==='stretch'?'exercise':undefined)
+      api.advance(s, min, a === 'stretch' ? 'exercise' : undefined)
     } finally {
       if (labor) s.labor = labor
       if (warming === undefined) delete s.warming
@@ -338,29 +554,54 @@
     }
     if (s.mode === 'end' || s.failure) return true
     const p = ensure(s)
-    if (a === 'rinse') p.grit *= .25
+    if (a === 'rinse') p.grit *= 0.25
     if (a === 'stretch') {
-      p.stiff *= .43
+      p.stiff *= 0.43
       p.boost = Math.max(70, p.boost)
     }
     if (a === 'look') {
-      p.eyes *= .4
+      p.eyes *= 0.4
       p.boost = Math.max(55, p.boost)
     }
-    if (a === 'dry') p.wet *= Math.pow(.23, globalThis.Moisture?.sorption(s).drying ?? 1)
-    if (a === 'talk') p.quiet *= .65
+    if (a === 'dry') p.wet *= Math.pow(0.23, globalThis.Moisture?.sorption(s).drying ?? 1)
+    if (a === 'talk') p.quiet *= 0.65
     api.note(s, title, text)
     return true
   }
 
-  function buttons(s, {row}) {
+  function buttons(s, { row }) {
     const gate = globalThis.Admission?.breakPlan(s)
-    return actions.filter(([id])=>id!=='dry'||gate?.open!==false).map(([id, name, min, effect, icon]) =>
-      row('tend:' + id, id==='dry'&&gate?'借'+gate.where+'晾衣':name, effect + ' · ' + min + ' 分钟', '¥'+(id==='dry'?gate?.fee||0:0), icon)).join('')
+    return actions
+      .filter(([id]) => id !== 'dry' || gate?.open !== false)
+      .map(([id, name, min, effect, icon]) =>
+        row(
+          'tend:' + id,
+          id === 'dry' && gate ? '借' + gate.where + '晾衣' : name,
+          effect + ' · ' + min + ' 分钟',
+          '¥' + (id === 'dry' ? gate?.fee || 0 : 0),
+          icon
+        )
+      )
+      .join('')
   }
 
-  const model = Object.freeze({integrate,record,sleepHours,lift,tick, care, observe, environment, buttons, fatigue, valid, tired,
-    exhausted, workDelay, sleepDelay})
+  const model = Object.freeze({
+    integrate,
+    record,
+    sleepHours,
+    lift,
+    tick,
+    care,
+    observe,
+    environment,
+    buttons,
+    fatigue,
+    valid,
+    tired,
+    exhausted,
+    workDelay,
+    sleepDelay,
+  })
   globalThis.Physiology = model
   if (typeof module !== 'undefined' && module.exports) module.exports = model
 })()

@@ -1,20 +1,122 @@
-#rime,#rime canvas,#rime:before,#rime:after{position:absolute;inset:0;pointer-events:none;overflow:hidden;width:100%;height:100%}
-#rime{isolation:isolate;transition:opacity .9s var(--pop)}
-#rime:before,#rime:after{content:"";opacity:0}
-#rime canvas{image-rendering:pixelated;opacity:0;transform-origin:center;transform:scale(1.06);transition:opacity 1.45s,transform 1.6s cubic-bezier(.17,.65,.24,1)}
-#rime:before{background:radial-gradient(ellipse at center,transparent 33%,#78badf2e 59%,#79c3f091 78%,#c1e7faee 97%);transition:opacity .8s ease-out}
-#rime:after{opacity:0;background:radial-gradient(ellipse 21% 76% at 100% 74%,#bbe6ff82,transparent 90%),radial-gradient(ellipse 25% 64% at 0 74%,#addeff85,transparent);transition:opacity .65s ease-out}
-body[data-cold="1"]{--frost-veil:.24;--frost-curve:saturate(.90) contrast(.99) brightness(.98) hue-rotate(3deg);--glint:0;--crystals:1.07}
-body[data-cold="2"]{--frost-veil:.46;--frost-curve:saturate(.77) contrast(.99) brightness(.96) hue-rotate(7deg);--glint:.4;--crystals:1.028}
-body[data-cold="3"]{--frost-veil:.68;--frost-curve:saturate(.62) contrast(1.04) brightness(.91) hue-rotate(11deg);--glint:.71;--crystals:1.01}
-body[data-cold="4"]{--frost-veil:.9;--frost-curve:saturate(.39) contrast(1.12) brightness(.84) hue-rotate(16deg);--glint:1;--crystals:1}
-body[data-cold] #rime:before{opacity:var(--frost-veil)}
-body[data-cold] #rime canvas{opacity:var(--glint);transform:scale(var(--crystals))}
-body[data-cold="4"] #rime:after,body[data-cold="3"] #rime:after{opacity:.66}
-body[data-cold="4"]:not(.still):not(:has(#scene[inert])) #rime:after{animation:ap-breath 4.3s ease-in-out infinite}
-#art.city{transition:filter 1.1s ease}
-body[data-cold] #art.city,body[data-cold] .ra-scene>svg,body[data-cold] .neighborhood .av-back,body[data-cold] .ta-cutaway>svg{filter:var(--frost-curve)}
-body[data-cold="3"] .mood .xp,body[data-cold="4"] .mood .xp{filter:saturate(.58) brightness(.95)}
-body[data-cold] .ra-scene,body[data-cold] .av-road{position:relative}
-body[data-cold] .ra-scene:after,body[data-cold] .av-road:before{content:"";pointer-events:none;position:absolute;inset:0;z-index:2;opacity:var(--frost-veil);background:radial-gradient(ellipse at 50% 40%,transparent 42%,#84ceff38 78%,#ccecffba 110%)}
-@keyframes ap-breath{0%,95%,100%{opacity:.28}27%,35%{opacity:.72}41%{opacity:.66}51%{opacity:.83}}
+#rime,
+#rime canvas,
+#rime:before,
+#rime:after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+#rime {
+  isolation: isolate;
+  transition: opacity 0.9s var(--pop);
+}
+#rime:before,
+#rime:after {
+  content: '';
+  opacity: 0;
+}
+#rime canvas {
+  image-rendering: pixelated;
+  opacity: 0;
+  transform-origin: center;
+  transform: scale(1.06);
+  transition:
+    opacity 1.45s,
+    transform 1.6s cubic-bezier(0.17, 0.65, 0.24, 1);
+}
+#rime:before {
+  background: radial-gradient(ellipse at center, transparent 33%, #78badf2e 59%, #79c3f091 78%, #c1e7faee 97%);
+  transition: opacity 0.8s ease-out;
+}
+#rime:after {
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 21% 76% at 100% 74%, #bbe6ff82, transparent 90%),
+    radial-gradient(ellipse 25% 64% at 0 74%, #addeff85, transparent);
+  transition: opacity 0.65s ease-out;
+}
+body[data-cold='1'] {
+  --frost-veil: .24;
+  --frost-curve: saturate(.90) contrast(.99) brightness(.98) hue-rotate(3deg);
+  --glint: 0;
+  --crystals: 1.07;
+}
+body[data-cold='2'] {
+  --frost-veil: .46;
+  --frost-curve: saturate(.77) contrast(.99) brightness(.96) hue-rotate(7deg);
+  --glint: .4;
+  --crystals: 1.028;
+}
+body[data-cold='3'] {
+  --frost-veil: .68;
+  --frost-curve: saturate(.62) contrast(1.04) brightness(.91) hue-rotate(11deg);
+  --glint: .71;
+  --crystals: 1.01;
+}
+body[data-cold='4'] {
+  --frost-veil: .9;
+  --frost-curve: saturate(.39) contrast(1.12) brightness(.84) hue-rotate(16deg);
+  --glint: 1;
+  --crystals: 1;
+}
+body[data-cold] #rime:before {
+  opacity: var(--frost-veil);
+}
+body[data-cold] #rime canvas {
+  opacity: var(--glint);
+  transform: scale(var(--crystals));
+}
+body[data-cold='4'] #rime:after,
+body[data-cold='3'] #rime:after {
+  opacity: 0.66;
+}
+body[data-cold='4']:not(.still):not(:has(#scene[inert])) #rime:after {
+  animation: ap-breath 4.3s ease-in-out infinite;
+}
+#art.city {
+  transition: filter 1.1s ease;
+}
+body[data-cold] #art.city,
+body[data-cold] .ra-scene > svg,
+body[data-cold] .neighborhood .av-back,
+body[data-cold] .ta-cutaway > svg {
+  filter: var(--frost-curve);
+}
+body[data-cold='3'] .mood .xp,
+body[data-cold='4'] .mood .xp {
+  filter: saturate(0.58) brightness(0.95);
+}
+body[data-cold] .ra-scene,
+body[data-cold] .av-road {
+  position: relative;
+}
+body[data-cold] .ra-scene:after,
+body[data-cold] .av-road:before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: var(--frost-veil);
+  background: radial-gradient(ellipse at 50% 40%, transparent 42%, #84ceff38 78%, #ccecffba 110%);
+}
+@keyframes ap-breath {
+  0%,
+  95%,
+  100% {
+    opacity: 0.28;
+  }
+  27%,
+  35% {
+    opacity: 0.72;
+  }
+  41% {
+    opacity: 0.66;
+  }
+  51% {
+    opacity: 0.83;
+  }
+}

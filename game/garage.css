@@ -1,56 +1,312 @@
-.gr-cover{display:block;position:relative;isolation:isolate;background:#14283e;border:1px solid #4b6978;overflow:hidden;margin:0 0 15px}
-.gr-folio{display:flex;align-items:center;justify-content:space-between;gap:9px;line-height:1.38;background:#162e43;padding:10px 13px;color:#f1ede1;border-bottom:1px solid #516473}
-.gr-folio span,.gr-folio small{display:block;color:#a9c4d9;font-size:.82em}
-.gr-folio strong{display:block;font-weight:700;font-size:1.16em}
-.gr-folio em{padding:3px 8px;font-style:normal;font-size:.86em;border:1px solid #7cb9c8;color:#bfe6ed;letter-spacing:.08em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.gr-stats{display:flex;flex-wrap:wrap;justify-content:space-between;background:#13293d;border-top:1px solid #56717d}
-.gr-stats>div{flex:1;padding:8px;text-align:center}
-.gr-stats>div+div{border-left:1px solid #3b5369}
-.gr-stats small,.gr-stats b{font-size:.86em;display:block;color:#a9c4d9;white-space:nowrap;line-height:1.52}
-.gr-stats b{font-size:1em;color:#ebeeee}
-.gr-stats .gr-issue{color:#ffc579}
-.gr-cover .mp-bay{border:0;margin:0;padding-top:10px;max-height:none}
-.gr-cover .mp-sketch{width:80%;max-width:268px}
-.gr-units{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;font-size:.85em;color:#c7d8df;padding:10px 12px}
-.gr-units b{color:#a2ead4;font-weight:600}
-.gr-slip{position:relative;isolation:isolate;border:1px solid #b5b1a3;background:#e8e1c8;padding:10px 13px 13px;margin:13px 0;color:#243342;box-shadow:0 4px #0a1422}
-.gr-slip .line{color:#395067;border-bottom-color:#a5a28e;font-size:.92em}
-.gr-slip .line b{color:#152f40}
-.gr-slip>.line:last-child{font-size:1.07em;font-weight:700;border:0;color:#243342;padding-bottom:0}
-.gr-slip .note,.gr-slip small{color:#43525b;font-size:.85em;margin:8px 0 4px}
-.gr-slip .note:empty{display:none}
-.gr-slip .mp-bay{margin:9px 0}
-.gr-counter{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #243342;padding:3px 0 9px;margin-bottom:3px;line-height:1.32;gap:10px}
-.gr-counter b{font-size:1.03em;font-weight:800}
-.gr-counter small{margin:0;white-space:nowrap;color:#1d4356}
-.gr-match{display:flex;gap:9px;align-items:center;justify-content:space-between;background:#183745;padding:12px;margin:15px 0;border:1px solid #477b80;color:#e8f8ed}
-.gr-match strong{display:block;font-size:1.19em;color:#a0f0d6}
-.gr-match small{font-size:.83em;color:#b0cdd3;display:block}
-.gr-contract .note{font-size:.9em}
-.gr-contract .primary{margin-top:5px}
-.gr-inventory{display:grid;grid-template-columns:minmax(86px,42%) 1fr;align-items:center;gap:10px;margin-top:14px;background:#152e42;padding:9px;border-top:2px solid #7692a7}
-.gr-inventory .mp-sketch{width:100%;margin:0}
-.gr-inventory b,.gr-inventory strong{display:block;font-size:1.03em;line-height:1.5}
-.gr-inventory b{color:#ffca79}
-.gr-ticket{padding:12px 14px;margin:10px 0;border:1px dashed #597b8a;border-left:5px solid #87d9bd;background:#143346;color:#b9f3dc}
-.gr-ticket small{display:block;font-size:.85em;color:#b4cedd;line-height:1.7}
-@media (prefers-reduced-motion:no-preference){
- .gr-contract .gr-slip,.gr-ticket{animation:gr-issue .24s ease-out both}
- .gr-cover .mp-sketch{animation:gr-travel .44s cubic-bezier(.19,1,.3,1) backwards}
+.gr-cover {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  background: #14283e;
+  border: 1px solid #4b6978;
+  overflow: hidden;
+  margin: 0 0 15px;
 }
-@keyframes gr-issue{from{opacity:.1;transform:translateY(-8px)}}
-@keyframes gr-travel{from{opacity:.65;transform:translateX(10%)}}
-.gr-plans{margin:12px 0;padding:9px 9px 3px;background:#102237;border:1px solid #3b536a}
-.gr-plans>small{display:block;font-size:.83em;letter-spacing:.04em;color:#b0cdd3}
-.gr-plans .row{margin:6px 0;padding:8px}
-.gr-plans .row strong{color:#ffcc7f;font-size:.96em}
-.gr-calendar{color:#c5dce6;background:#12263b;border-left:3px solid #6ab1ad;margin:9px 0;padding:0 10px}
-.gr-date{border-bottom:1px dotted #578297;padding:7px 0;font-variant-numeric:tabular-nums}
-.gr-date:last-child{border:none}
-.gr-date>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 6px}
-.gr-date b{color:#f8e0aa;font-weight:600}
-.gr-date span,.gr-date b{font-size:.92em}
-.gr-date.gr-paid b{color:#91d9c1}
-.gr-date small,.gr-slip .gr-date small{font-size:.82em;color:#abc8d6;margin:0}
-.gr-slip .gr-date{font-size:1em}
-@media(prefers-reduced-motion:no-preference){.gr-date{animation:gr-issue .19s ease-out backwards}.gr-date:nth-child(2){animation-delay:.05s}.gr-date:nth-child(3){animation-delay:.1s}.gr-date:nth-child(4){animation-delay:.15s}}
+.gr-folio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  line-height: 1.38;
+  background: #162e43;
+  padding: 10px 13px;
+  color: #f1ede1;
+  border-bottom: 1px solid #516473;
+}
+.gr-folio span,
+.gr-folio small {
+  display: block;
+  color: #a9c4d9;
+  font-size: 0.82em;
+}
+.gr-folio strong {
+  display: block;
+  font-weight: 700;
+  font-size: 1.16em;
+}
+.gr-folio em {
+  padding: 3px 8px;
+  font-style: normal;
+  font-size: 0.86em;
+  border: 1px solid #7cb9c8;
+  color: #bfe6ed;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gr-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  background: #13293d;
+  border-top: 1px solid #56717d;
+}
+.gr-stats > div {
+  flex: 1;
+  padding: 8px;
+  text-align: center;
+}
+.gr-stats > div + div {
+  border-left: 1px solid #3b5369;
+}
+.gr-stats small,
+.gr-stats b {
+  font-size: 0.86em;
+  display: block;
+  color: #a9c4d9;
+  white-space: nowrap;
+  line-height: 1.52;
+}
+.gr-stats b {
+  font-size: 1em;
+  color: #ebeeee;
+}
+.gr-stats .gr-issue {
+  color: #ffc579;
+}
+.gr-cover .mp-bay {
+  border: 0;
+  margin: 0;
+  padding-top: 10px;
+  max-height: none;
+}
+.gr-cover .mp-sketch {
+  width: 80%;
+  max-width: 268px;
+}
+.gr-units {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.85em;
+  color: #c7d8df;
+  padding: 10px 12px;
+}
+.gr-units b {
+  color: #a2ead4;
+  font-weight: 600;
+}
+.gr-slip {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid #b5b1a3;
+  background: #e8e1c8;
+  padding: 10px 13px 13px;
+  margin: 13px 0;
+  color: #243342;
+  box-shadow: 0 4px #0a1422;
+}
+.gr-slip .line {
+  color: #395067;
+  border-bottom-color: #a5a28e;
+  font-size: 0.92em;
+}
+.gr-slip .line b {
+  color: #152f40;
+}
+.gr-slip > .line:last-child {
+  font-size: 1.07em;
+  font-weight: 700;
+  border: 0;
+  color: #243342;
+  padding-bottom: 0;
+}
+.gr-slip .note,
+.gr-slip small {
+  color: #43525b;
+  font-size: 0.85em;
+  margin: 8px 0 4px;
+}
+.gr-slip .note:empty {
+  display: none;
+}
+.gr-slip .mp-bay {
+  margin: 9px 0;
+}
+.gr-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #243342;
+  padding: 3px 0 9px;
+  margin-bottom: 3px;
+  line-height: 1.32;
+  gap: 10px;
+}
+.gr-counter b {
+  font-size: 1.03em;
+  font-weight: 800;
+}
+.gr-counter small {
+  margin: 0;
+  white-space: nowrap;
+  color: #1d4356;
+}
+.gr-match {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  background: #183745;
+  padding: 12px;
+  margin: 15px 0;
+  border: 1px solid #477b80;
+  color: #e8f8ed;
+}
+.gr-match strong {
+  display: block;
+  font-size: 1.19em;
+  color: #a0f0d6;
+}
+.gr-match small {
+  font-size: 0.83em;
+  color: #b0cdd3;
+  display: block;
+}
+.gr-contract .note {
+  font-size: 0.9em;
+}
+.gr-contract .primary {
+  margin-top: 5px;
+}
+.gr-inventory {
+  display: grid;
+  grid-template-columns: minmax(86px, 42%) 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  background: #152e42;
+  padding: 9px;
+  border-top: 2px solid #7692a7;
+}
+.gr-inventory .mp-sketch {
+  width: 100%;
+  margin: 0;
+}
+.gr-inventory b,
+.gr-inventory strong {
+  display: block;
+  font-size: 1.03em;
+  line-height: 1.5;
+}
+.gr-inventory b {
+  color: #ffca79;
+}
+.gr-ticket {
+  padding: 12px 14px;
+  margin: 10px 0;
+  border: 1px dashed #597b8a;
+  border-left: 5px solid #87d9bd;
+  background: #143346;
+  color: #b9f3dc;
+}
+.gr-ticket small {
+  display: block;
+  font-size: 0.85em;
+  color: #b4cedd;
+  line-height: 1.7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gr-contract .gr-slip,
+  .gr-ticket {
+    animation: gr-issue 0.24s ease-out both;
+  }
+  .gr-cover .mp-sketch {
+    animation: gr-travel 0.44s cubic-bezier(0.19, 1, 0.3, 1) backwards;
+  }
+}
+@keyframes gr-issue {
+  from {
+    opacity: 0.1;
+    transform: translateY(-8px);
+  }
+}
+@keyframes gr-travel {
+  from {
+    opacity: 0.65;
+    transform: translateX(10%);
+  }
+}
+.gr-plans {
+  margin: 12px 0;
+  padding: 9px 9px 3px;
+  background: #102237;
+  border: 1px solid #3b536a;
+}
+.gr-plans > small {
+  display: block;
+  font-size: 0.83em;
+  letter-spacing: 0.04em;
+  color: #b0cdd3;
+}
+.gr-plans .row {
+  margin: 6px 0;
+  padding: 8px;
+}
+.gr-plans .row strong {
+  color: #ffcc7f;
+  font-size: 0.96em;
+}
+.gr-calendar {
+  color: #c5dce6;
+  background: #12263b;
+  border-left: 3px solid #6ab1ad;
+  margin: 9px 0;
+  padding: 0 10px;
+}
+.gr-date {
+  border-bottom: 1px dotted #578297;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+.gr-date:last-child {
+  border: none;
+}
+.gr-date > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 6px;
+}
+.gr-date b {
+  color: #f8e0aa;
+  font-weight: 600;
+}
+.gr-date span,
+.gr-date b {
+  font-size: 0.92em;
+}
+.gr-date.gr-paid b {
+  color: #91d9c1;
+}
+.gr-date small,
+.gr-slip .gr-date small {
+  font-size: 0.82em;
+  color: #abc8d6;
+  margin: 0;
+}
+.gr-slip .gr-date {
+  font-size: 1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gr-date {
+    animation: gr-issue 0.19s ease-out backwards;
+  }
+  .gr-date:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .gr-date:nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .gr-date:nth-child(4) {
+    animation-delay: 0.15s;
+  }
+}

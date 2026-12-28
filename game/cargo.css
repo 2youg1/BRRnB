@@ -31,7 +31,7 @@
 
 .cargo-cutaway > div > span:nth-child(2)::before,
 .cargo-cutaway > div > span:nth-child(2)::after {
-  content: "";
+  content: '';
   flex: 1;
   height: 1px;
   background: #3a5365;

@@ -1,4 +1,24 @@
-@font-face{font-family:"Zeyin Serif";src:url("fonts/zeyin-serif.woff2") format("woff2");font-weight:200 900;font-display:swap}
-@font-face{font-family:"Zeyin Mono";src:url("fonts/zeyin-mono.woff2") format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"Beigang Sign";src:url("fonts/beigang-sign.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"River Dot";src:url("fonts/river-dot.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face {
+  font-family: 'Zeyin Serif';
+  src: url('fonts/zeyin-serif.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Zeyin Mono';
+  src: url('fonts/zeyin-mono.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Beigang Sign';
+  src: url('fonts/beigang-sign.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'River Dot';
+  src: url('fonts/river-dot.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}

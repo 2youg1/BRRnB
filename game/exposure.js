@@ -51,15 +51,26 @@
   function heatBudget(s, api, w, hours) {
     const temp = w?.feel ?? api.temperature(s)
     const coat = globalThis.Moisture?.coat(s) ?? (s.items?.jacket ? 5 : 0)
-    const mode=Frost.environment(s)
-    const protectedSpace=mode==='bed'||mode==='inside'
-    const u = mode==='inside' && s.mode === 'city' && s.warming !== 'shelter' ? utility(s).cold : 0
-    const comfort=s.bedComfort??(s.cabin?.temp??temp)+coat
-    const rate = mode==='bed' ? s.lodging==='hotel'?-16*(s.sleepQuality??1):-16
-      : mode==='inside'?-14+u*3
-      : mode==='drive'?temp<=-18&&!coat?1:-3
-      : mode==='vehicle'||mode==='coldBed'?comfort>=-6?-9:Math.min(16,.47*(-comfort-6))
-      : outsideRate(s,temp,coat,w,api)*(mode==='porch'?.45:1)
+    const mode = Frost.environment(s)
+    const protectedSpace = mode === 'bed' || mode === 'inside'
+    const u = mode === 'inside' && s.mode === 'city' && s.warming !== 'shelter' ? utility(s).cold : 0
+    const comfort = s.bedComfort ?? (s.cabin?.temp ?? temp) + coat
+    const rate =
+      mode === 'bed'
+        ? s.lodging === 'hotel'
+          ? -16 * (s.sleepQuality ?? 1)
+          : -16
+        : mode === 'inside'
+          ? -14 + u * 3
+          : mode === 'drive'
+            ? temp <= -18 && !coat
+              ? 1
+              : -3
+            : mode === 'vehicle' || mode === 'coldBed'
+              ? comfort >= -6
+                ? -9
+                : Math.min(16, 0.47 * (-comfort - 6))
+              : outsideRate(s, temp, coat, w, api) * (mode === 'porch' ? 0.45 : 1)
     const prior = s.thermalReserve ?? 1
     const fatigue = globalThis.Physiology?.fatigue(s)
     const underfed = Math.min(1, (s.empty || 0) / 30 + Number(hungry(s)) * 0.6)
@@ -67,13 +78,15 @@
       underfed * 0.7 + 0.64 * (globalThis.Metabolism?.thermal?.(s) || 0) + (fatigue?.fatigue || 0) * 0.005
     if (rate <= 0) {
       const recovery = s.asleep && s.freezing ? 0.012 : protectedSpace ? 0.24 : 0.065
-      s.thermalReserve = 1 - (1 - prior) * Math.exp(-recovery * hours / (1 + strain))
+      s.thermalReserve = 1 - (1 - prior) * Math.exp((-recovery * hours) / (1 + strain))
       return rate * hours
     }
     const stimulus = (rate / 16) ** 1.45
     const compensation = 1 - Math.exp(-stimulus * 2.2)
     s.thermalReserve = prior * Math.exp(-0.21 * compensation * (1 + strain) * hours)
-    return hours * rate * Frost.hand(s) * (1 + compensation * (0.84 * (1 - prior) ** 2 - 0.12 * prior + 0.23 * strain))
+    return (
+      hours * rate * Frost.hand(s) * (1 + compensation * (0.84 * (1 - prior) ** 2 - 0.12 * prior + 0.23 * strain))
+    )
   }
 
   function outsideRate(s, temp, coat, w, api) {
@@ -84,7 +97,8 @@
     const shell =
       w && coat ? Math.max(0, (w.gust || w.wind || 0) - 4) * (globalThis.Fabrics?.coat(s).wind || 0) * 0.45 : 0
     if (s.labor === 'outside') return Math.max(1, cold * 4 + extra - coat - shell)
-    if (temp < -24 && !s.walking) return Math.max(0, cold + extra - coat * .45 - shell * .2) + Math.min(10,(-24-temp)*.36)
+    if (temp < -24 && !s.walking)
+      return Math.max(0, cold + extra - coat * 0.45 - shell * 0.2) + Math.min(10, (-24 - temp) * 0.36)
     return Math.max(-1, cold + extra - coat * 0.4 - shell * 0.18)
   }
 
@@ -127,7 +141,8 @@
   }
   function valid(s) {
     const log = s.heatLog
-    if(s.heatAt!==undefined&&(!Number.isSafeInteger(s.heatAt)||s.heatAt<0||s.heatAt>s.t))return false
+    if (s.heatAt !== undefined && (!Number.isSafeInteger(s.heatAt) || s.heatAt < 0 || s.heatAt > s.t))
+      return false
     if (log === undefined) return true
     return (
       Array.isArray(log) &&
@@ -160,26 +175,26 @@
     return { rows, last: kept.length ? W.when(kept.at(-1).t) : null }
   }
 
-  function integrate(s,api,seconds) {
-    if(seconds<=0||s.heatAt===s.t)return
-    const start=Math.max(s.t-seconds,s.heatAt??0)
-    if(start>=s.t)return
-    const cold=s.chill||0
-    Frost.advance(s,api,s.t-start)
-    const w=api.weather?.(s,Math.floor((start+s.t)/2))
-    s.chill=clamp(cold+heatBudget(s,api,w,(s.t-start)/hour))
-    s.heatAt=s.t
-    if(s.asleep||!api.note||s.failure)return
-    if(cold<limit&&chilled(s))api.note(s,'手指发僵','钥匙差点从手里滑下去。')
-    else if(cold<60&&s.chill>=60)api.note(s,'起了寒意','手指缩进袖口，只有指尖还露在外面。')
+  function integrate(s, api, seconds) {
+    if (seconds <= 0 || s.heatAt === s.t) return
+    const start = Math.max(s.t - seconds, s.heatAt ?? 0)
+    if (start >= s.t) return
+    const cold = s.chill || 0
+    Frost.advance(s, api, s.t - start)
+    const w = api.weather?.(s, Math.floor((start + s.t) / 2))
+    s.chill = clamp(cold + heatBudget(s, api, w, (s.t - start) / hour))
+    s.heatAt = s.t
+    if (s.asleep || !api.note || s.failure) return
+    if (cold < limit && chilled(s)) api.note(s, '手指发僵', '钥匙差点从手里滑下去。')
+    else if (cold < 60 && s.chill >= 60) api.note(s, '起了寒意', '手指缩进袖口，只有指尖还露在外面。')
   }
   function tick(s, api) {
     if (s.exposureAt === s.t || s.t % hour !== 0) return
     s.exposureAt = s.t
-    integrate(s,api,hour)
+    integrate(s, api, hour)
     const dry = s.thirst || 0
     Hydration.tick(s)
-    record(s,api.weather?.(s))
+    record(s, api.weather?.(s))
     if (s.asleep || !api.note) return
     if (dry < limit && thirsty(s)) api.note(s, '口渴', '嗓子发涩，得喝水才能接着干。')
     else if (dry < 60 && s.thirst >= 60) api.note(s, '口渴', '嘴里发干，想喝水。')
@@ -240,7 +255,11 @@
         hot ? '握住杯盖，掌心也暖和了一点。' : '壶里的水早就凉透了。',
       ])
     }
-    if (gate?.open === false) list.splice(list.findIndex((item)=>item[0]==='warm'),1)
+    if (gate?.open === false)
+      list.splice(
+        list.findIndex((item) => item[0] === 'warm'),
+        1
+      )
     if (s.flask && !s.flask.sips)
       list.push([
         'refill',
@@ -311,9 +330,9 @@
 
   function act(s, cmd, a, b, api) {
     if (cmd !== 'care') return false
-    if(a==='warm'&&globalThis.Admission){
-      const gate=Admission.breakPlan(s)
-      api.assert(gate.open,gate.reason)
+    if (a === 'warm' && globalThis.Admission) {
+      const gate = Admission.breakPlan(s)
+      api.assert(gate.open, gate.reason)
     }
     const option = choices(s).find((item) => item[0] === a)
     api.assert(option, '现在没有这项选择。')
@@ -358,7 +377,7 @@
       if (a === 'shelter' && s.frost?.bite)
         api.note(s, '避寒点 · 冻伤', '值守员联络了巡诊队。手指还使不上劲，接下来几天尽量留在室内。')
     } else if (a === 'warm') {
-      s.chill = clamp((s.chill || 0) * (.28 + utility(s).cold * .15))
+      s.chill = clamp((s.chill || 0) * (0.28 + utility(s).cold * 0.15))
       if (s.thermalReserve < 0.45) api.note(s, '还没暖透', '手指又能活动了。身上还发冷，下一趟试试找个室内工位。')
     }
     if (a === 'rest') s.pauseUntil = s.t + 6 * hour

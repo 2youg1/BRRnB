@@ -10,7 +10,7 @@
     const quiet = matchMedia('(prefers-reduced-motion: reduce)')
     const body = document.body
     const still = () => quiet.matches || document.hidden || body.classList.contains('still')
-    const query = selector => scene.querySelector(selector)
+    const query = (selector) => scene.querySelector(selector)
     const pulses = new Map()
     let previous = {}
     let covered = false
@@ -19,25 +19,28 @@
 
     function prepare() {
       if (document.hidden || preparing || !window.Image?.prototype.decode) return
-      const maps = ['atlas','streets0','xiangping']
-      const list = query('[data-go="continue"]') || query('.board') ? maps : ['home','office',...maps]
-      const next = list.find(key=>!cache.has(key))
+      const maps = ['atlas', 'streets0', 'xiangping']
+      const list = query('[data-go="continue"]') || query('.board') ? maps : ['home', 'office', ...maps]
+      const next = list.find((key) => !cache.has(key))
       if (!next) return
       preparing = true
       const img = new Image()
       img.fetchPriority = 'low'
       img.decoding = 'async'
-      img.src = 'art/'+next+'.png'
-      cache.set(next,next==='atlas' ? img : null)
-      img.decode().catch(()=>{}).finally(()=>{
-        preparing = false
-        warm()
-      })
+      img.src = 'art/' + next + '.png'
+      cache.set(next, next === 'atlas' ? img : null)
+      img
+        .decode()
+        .catch(() => {})
+        .finally(() => {
+          preparing = false
+          warm()
+        })
     }
 
     function warm() {
-      if (window.requestIdleCallback) requestIdleCallback(prepare,{timeout:550})
-      else setTimeout(prepare,100)
+      if (window.requestIdleCallback) requestIdleCallback(prepare, { timeout: 550 })
+      else setTimeout(prepare, 100)
     }
 
     function cancel(node) {
@@ -53,8 +56,8 @@
     function play(node, frames, duration) {
       if (!node || still() || !node.animate) return
       cancel(node)
-      const effect = node.animate(frames,{duration,easing:'cubic-bezier(.2,.74,.2,1)'})
-      pulses.set(node,effect)
+      const effect = node.animate(frames, { duration, easing: 'cubic-bezier(.2,.74,.2,1)' })
+      pulses.set(node, effect)
       effect.onfinish = effect.oncancel = () => cancel(node)
     }
 
@@ -63,7 +66,7 @@
     }
 
     function atmosphere() {
-      body.toggleAttribute('data-mf-paused',document.hidden)
+      body.toggleAttribute('data-mf-paused', document.hidden)
       if (still()) wipe()
       if (!document.hidden) warm()
     }
@@ -71,26 +74,52 @@
     function impact(event) {
       if (still() || scene.classList.contains('title') || event.button !== 0 || !event.isPrimary) return
       const key = event.target.closest?.('button[data-go]')
-      if (!key || key.disabled || key.closest('[inert],.handset,.vitals,.wx,.tuner,.ribbon,.jobsim,.onroad') ||
-          !key.matches('.pin,.dockbtn,.menu button,.primary,.row,.glass,.gold,.change-map,.site-grid button,.icon-btn')) return
+      if (
+        !key ||
+        key.disabled ||
+        key.closest('[inert],.handset,.vitals,.wx,.tuner,.ribbon,.jobsim,.onroad') ||
+        !key.matches(
+          '.pin,.dockbtn,.menu button,.primary,.row,.glass,.gold,.change-map,.site-grid button,.icon-btn'
+        )
+      )
+        return
       if (!body.animate) return
       const spark = document.createElement('i')
       spark.className = 'mf-impact'
-      spark.setAttribute('aria-hidden','true')
-      spark.style.left = event.clientX+'px'
-      spark.style.top = event.clientY+'px'
+      spark.setAttribute('aria-hidden', 'true')
+      spark.style.left = event.clientX + 'px'
+      spark.style.top = event.clientY + 'px'
       if (key.matches('.gold,.primary,.here')) spark.style.color = '#ffcd71'
       body.append(spark)
-      play(spark,[{opacity:.95,scale:'.46'},{opacity:.95,scale:'.79',offset:.38},{opacity:0,scale:'1.24'}],240)
+      play(
+        spark,
+        [
+          { opacity: 0.95, scale: '.46' },
+          { opacity: 0.95, scale: '.79', offset: 0.38 },
+          { opacity: 0, scale: '1.24' },
+        ],
+        240
+      )
     }
 
     function changed(el, value, old) {
       if (!el || old == null || value === old || still()) return
-      const number = n => Number(n.replace(/[^0-9.-]/g,''))
+      const number = (n) => Number(n.replace(/[^0-9.-]/g, ''))
       const gain = number(value) > number(old)
       const color = gain ? '#88f8d6' : '#ffd28c'
-      play(el,[{color,boxShadow:'inset 0 -3px '+color+', 0 0 0 2px #07172c',translate:gain?'0 -2px':'0 2px'},
-        {color,offset:.42,translate:'0 0'},{color:getComputedStyle(el).color,translate:'0 0'}],530)
+      play(
+        el,
+        [
+          {
+            color,
+            boxShadow: 'inset 0 -3px ' + color + ', 0 0 0 2px #07172c',
+            translate: gain ? '0 -2px' : '0 2px',
+          },
+          { color, offset: 0.42, translate: '0 0' },
+          { color: getComputedStyle(el).color, translate: '0 0' },
+        ],
+        530
+      )
     }
 
     function refresh() {
@@ -100,51 +129,62 @@
       const clock = query('.hud .watch')
       const wallet = query('.hud .money:is([data-go="nav:receipts"],[data-go="nav:wallet"])')
       const phone = query('.hud .money[data-go="nav:phone"]')
-      const current = {stage,clock:clock?.textContent,cash:wallet?.textContent,battery:phone?.textContent}
-      if (!still() && stage === 'title' && stage !== previous.stage) query('.titlebox')?.setAttribute('data-intro','')
+      const current = { stage, clock: clock?.textContent, cash: wallet?.textContent, battery: phone?.textContent }
+      if (!still() && stage === 'title' && stage !== previous.stage)
+        query('.titlebox')?.setAttribute('data-intro', '')
       if (clock) {
-        const [hour,min] = current.clock.split(':').map(Number)
-        const time = Math.max(0,Math.min(1440,hour*60+min))
-        if (Number.isFinite(time)) clock.closest('.calendar').style.setProperty('--daylight',time/14.4+'%')
+        const [hour, min] = current.clock.split(':').map(Number)
+        const time = Math.max(0, Math.min(1440, hour * 60 + min))
+        if (Number.isFinite(time)) clock.closest('.calendar').style.setProperty('--daylight', time / 14.4 + '%')
       }
       if (board && !still() && stage !== previous.stage) {
-        query('.dock')?.setAttribute('data-reveal','yes')
-        query('.hud')?.setAttribute('data-reveal','yes')
+        query('.dock')?.setAttribute('data-reveal', 'yes')
+        query('.hud')?.setAttribute('data-reveal', 'yes')
       }
       if (stage === previous.stage) {
-        if (clock && current.clock !== previous.clock) play(clock,[{color:'#fff7d4',translate:'0 -3px'},{translate:'0 0',color:'#ffbc56'}],360)
-        changed(wallet,current.cash,previous.cash)
-        changed(phone,current.battery,previous.battery)
+        if (clock && current.clock !== previous.clock)
+          play(
+            clock,
+            [
+              { color: '#fff7d4', translate: '0 -3px' },
+              { translate: '0 0', color: '#ffbc56' },
+            ],
+            360
+          )
+        changed(wallet, current.cash, previous.cash)
+        changed(phone, current.battery, previous.battery)
       }
       previous = current
     }
 
     function panelsChanged() {
       const veil = panels.querySelector(':scope > .veil')
-      if (covered && veil) veil.setAttribute('data-kept','')
+      if (covered && veil) veil.setAttribute('data-kept', '')
       covered = !!veil
       const sheet = panels.querySelector('.sheet:not(.handset,.mounted,.tuner,.ribbon,.onroad,[inert])')
-      if (!still() && sheet && !sheet.querySelector('.vitals,.wx')) sheet.setAttribute('data-arrive','')
+      if (!still() && sheet && !sheet.querySelector('.vitals,.wx')) sheet.setAttribute('data-arrive', '')
     }
 
-    const sceneObserver = new MutationObserver(records=>{
-      if (records.some(r=>r.target===scene || r.target.parentNode===scene)) refresh()
+    const sceneObserver = new MutationObserver((records) => {
+      if (records.some((r) => r.target === scene || r.target.parentNode === scene)) refresh()
     })
-    sceneObserver.observe(scene,{childList:true,subtree:true})
-    new MutationObserver(panelsChanged).observe(panels,{childList:true})
-    new MutationObserver(atmosphere).observe(body,{attributes:true,attributeFilter:['class']})
-    new MutationObserver(()=>{
+    sceneObserver.observe(scene, { childList: true, subtree: true })
+    new MutationObserver(panelsChanged).observe(panels, { childList: true })
+    new MutationObserver(atmosphere).observe(body, { attributes: true, attributeFilter: ['class'] })
+    new MutationObserver(() => {
       const icon = notice.querySelector('.icon')
-      if (notice.classList.contains('visible')) play(icon,[{scale:'.7'},{scale:'1.16',offset:.5},{scale:'1'}],270)
-    }).observe(notice,{childList:true})
-    quiet.addEventListener('change',atmosphere)
-    document.addEventListener('visibilitychange',atmosphere)
-    window.addEventListener('pagehide',wipe)
-    document.addEventListener('pointerdown',impact,{capture:true,passive:true})
+      if (notice.classList.contains('visible'))
+        play(icon, [{ scale: '.7' }, { scale: '1.16', offset: 0.5 }, { scale: '1' }], 270)
+    }).observe(notice, { childList: true })
+    quiet.addEventListener('change', atmosphere)
+    document.addEventListener('visibilitychange', atmosphere)
+    window.addEventListener('pagehide', wipe)
+    document.addEventListener('pointerdown', impact, { capture: true, passive: true })
     atmosphere()
     refresh()
   }
 
-  if (!document.getElementById('notice') && document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true})
+  if (!document.getElementById('notice') && document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', mount, { once: true })
   else mount()
 })()
