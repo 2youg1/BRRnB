@@ -236,6 +236,14 @@
     const model = Garage.model(s)
     const reach = Math.min(Disruption.grid(s, i).road, Disruption.grid(s, j).road)
     const detour = reach < 0.38 ? Math.ceil((0.38 - reach) * 110) : 0
+    if (s.parking?.hold)
+      return {
+        ...route,
+        walk: true,
+        min: 12 * route.km + detour,
+        fee: 0,
+        notice: '车留在' + zones[s.parking.zone][0] + '。全程步行，沿途受寒。',
+      }
     const lane = detour ? '支路限行 ' + detour + ' 分' : ''
     if (model === 'none')
       return Commute.route(
@@ -548,6 +556,7 @@
         Exposure.tick(s, physical)
         Rhinitis.tick(s, physical)
         Conditioning.signs(s, physical)
+        Habits.tick(s, physical)
         Physiology.tick(s, physical)
         Workload.tick(s, physical)
         Moisture.tick(s, physical)
@@ -640,6 +649,8 @@
     else if (food.plain) lines.push('又是那个味道，有点吃腻了。')
     const caution = Complications.alert(s)
     if (caution) lines.push(caution)
+    const habit = Habits.symptom(s)
+    if (habit) lines.push(habit)
     const gut = Metabolism.symptom(s)
     if (gut) lines.push(gut)
     if (Physiology.fatigue(s).debt >= 48) lines.push('连着几天少睡，脑子像浸在水里。')
@@ -1164,6 +1175,16 @@
       !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
       '还没交班。打开当班工牌，做完手里的活。'
     )
+    if (cmd === 'habit') return Habits.act(s, a, b, api)
+    if (cmd === 'reclaim') return Parking.reclaim(s, api)
+    if (
+      s.parking?.hold &&
+      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'wash', 'fix', 'move', 'curtain'].includes(
+        cmd
+      ) ||
+        (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
+    )
+      fail('车还在停车场，先回去补缴取车。')
     if (cmd === 'scratch') return Lottery.act(s, a, api)
     if (cmd === 'energy') return Energy.act(s, a, b, api)
     if (cmd === 'garage') {
@@ -1749,6 +1770,7 @@
         !Platform.valid(state) ||
         !Outfit.valid(state) ||
         !AIAccount.valid(state) ||
+        !Habits.valid(state) ||
         !Metabolism.valid(state) ||
         !Grocer.valid(state) ||
         !Provisions.valid(state) ||
@@ -1877,7 +1899,7 @@
           ? 'meet'
           : s.workMinutes > state.workMinutes
             ? 'work'
-            : s.travelMinutes > state.travelMinutes
+            : s.travelMinutes > state.travelMinutes && !state.parking?.hold
               ? 'drive'
               : ['rest', 'sleep', 'nap', 'walk', 'sit', 'read'].includes(cmd)
                 ? 'rest'

@@ -224,6 +224,40 @@
   width: 20px;
   height: 20px;
 }
+#scene.title .mh-star {
+  position: absolute;
+  top: var(--mh-top);
+  left: var(--mh-left);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: var(--mh-control);
+  padding: 0 0.8em;
+  border: 1px solid #ad946b;
+  color: #ffebbf;
+  background: #122337ed;
+  box-shadow: 0 3px #071526;
+  font:
+    650 clamp(12px, 1.5vw, 16px)/1.25 'Beicang Sans',
+    sans-serif;
+  text-decoration: none;
+}
+#scene.title .mh-star span {
+  color: #ffc464;
+}
+#scene.title .mh-star:is(:hover, :focus-visible) {
+  outline: 2px solid #ffcf7e;
+  outline-offset: 2px;
+}
+@media (min-aspect-ratio: 4/5) and (max-height: 650px) {
+  #scene.title .mh-star {
+    top: auto;
+    left: auto;
+    right: var(--mh-right);
+    bottom: calc(var(--mh-bottom) + 2rem);
+  }
+}
 #scene.title .mh-footer {
   position: absolute;
   bottom: var(--mh-bottom);

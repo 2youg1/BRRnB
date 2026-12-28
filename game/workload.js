@@ -52,6 +52,7 @@
     return roles[typeof job === 'number' ? job : job?.zone] || [1, 1, 1]
   }
   function motion(s, key) {
+    if (s.walking === 'walk' && s.parking?.hold) return [0.32, 0.8, 0.42]
     if (key === 'travelMinutes') return s.garage?.type === 'none' ? [0.2, 0.06, 0.14] : commute
     if (s.labor === 'drive') return drive
     if (s.labor === 'outside' && s.job?.count) return handling(s.job.count)

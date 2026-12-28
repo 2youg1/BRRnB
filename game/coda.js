@@ -25,7 +25,8 @@
   const balances = (s) => {
     const assets = Garage.position(s)
     const unpaid = Benefits.status(s).balance * 100
-    return { ...assets, unpaid, total: assets.net - unpaid, overdue: Garage.arrears(s) }
+    const parking = Parking.due(s)
+    return { ...assets, unpaid, parking, total: assets.net - unpaid - parking, overdue: Garage.arrears(s) }
   }
   function book(s, { line, cash, timeLeft, town, ribbonLink, note }) {
     const v = balances(s)
@@ -43,11 +44,12 @@
       line('未清车款', money(v.car, '−')) +
       (v.overdue ? line('其中到期未缴', cash(v.overdue)) : '') +
       line('欠缴专项扣除', money(v.unpaid, '−')) +
+      (v.parking ? line('停车场欠费', money(v.parking, '−')) : '') +
       '<div class="cd-net">' +
       line('净结余', net) +
       '</div>' +
       note(
-        '余额加上车行快收净价与待结款，减去未清周转款、车款和到期未缴的专项扣除。' +
+        '余额加上车行快收净价与待结款，减去未清周转款、车款和到期未缴的专项扣除和停车费。' +
           (v.vehicle ? '车辆只计估价，未成交。' : '')
       ) +
       '<h2>这一冬</h2>' +

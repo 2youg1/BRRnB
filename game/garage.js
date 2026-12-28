@@ -825,6 +825,7 @@
       const q = quote(s, ...g.review.id.split('-'))
       if (q && q.cash === g.review.cash) return confirm(s, q, ui)
     }
+    if (s.parking?.hold) return Parking.claim(s, ui) + account(s, ui)
     const onSite = open(s)
     const preview = (id, title, desc, val) => row('garage:review:' + id, title, desc, val)
     const x = appointment(s)
@@ -1114,7 +1115,8 @@
   }
 
   const api = Object.freeze({
-    model,
+    model: (s) => (s.parking?.hold ? 'none' : model(s)),
+    owned: model,
     name,
     debt,
     quote,

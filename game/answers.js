@@ -304,7 +304,7 @@
       (W.instrument(s, 'shop') >= 2 && foods.every(({ x }) => x.id && Grocer.quote(s, 'online', x.id)))
     const flags = [
       foods.some(({ x }) => x.caffeine) && (!high || !/咖啡因/.test(q)) ? '含咖啡因' : '',
-      foods.some(({ x }) => x.alcohol) ? '含酒精，喝后会耽误出车' : '',
+      foods.some(({ x }) => x.alcohol) ? '含酒精' : '',
       foods.some(({ x }) => x.spicy) ? '有辣味' : '',
     ].filter(Boolean)
     const extra = flags.length ? flags.join('，') + '。' : ''
@@ -380,7 +380,7 @@
         '全脂牛奶怎么保存？'
       )
     if (/喝酒|酒精|白酒|啤酒|烈酒/.test(q) && /暖|御寒|受寒|冷|驱寒|发热|开车|出车|驾驶/.test(q))
-      return hint('n09', '喝酒后皮肤一阵发热，身体反倒更容易散热。别靠酒御寒，喝过也别开车。', '今晚住哪？', self)
+      return hint('n09', '找暖和的地方，可以查本区的避寒点。酒水这一栏只列了瓶签和价钱。', '今晚住哪？', self)
     if (/解辣|辣.*(?:怎么办|喝水|喝奶|牛奶|缓解|压一压|没用)|(?:喝水|喝奶|牛奶).*辣/.test(q))
       return hint(
         'n08',
@@ -1180,6 +1180,7 @@
       insomnia: '翻了好一阵，没睡着',
       noise: '外面太吵，提前醒了',
       relocate: '有人敲窗挪车',
+      patrol: '值班员敲窗清场',
       alarm: '闹钟响了',
       natural: '自己醒的',
       checkout: '到了退房时间',
@@ -1221,8 +1222,8 @@
         ['怎么设闹钟？', '今晚住哪里？'],
         links,
       ]
-    const note = /咖啡|茶|酒/.test(q)
-      ? '咖啡因会提神，临睡前也可能让人难入睡。酒后别出车。'
+    const note = /咖啡|茶/.test(q)
+      ? '咖啡因会提神，临睡前也可能让人难入睡。'
       : /夜班|欠觉|缺觉|补觉|疲劳|作息/.test(q)
         ? '短歇能缓一阵。连续几晚少睡，往往要分几天补回来。'
         : early

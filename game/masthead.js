@@ -549,6 +549,7 @@
       keys +
       '</nav></div>' +
       settings +
+      '<a class="mh-star" href="https://github.com/2youg1/BRRnB" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">★</span> 给项目点点 Star</a>' +
       '<div class="mh-footer"><div class="mh-position">' +
       I('pin') +
       '<b>上南泽市</b><i></i><span>' +

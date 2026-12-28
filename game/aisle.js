@@ -3409,7 +3409,7 @@
     ]
     const extra = [
       item.caffeine ? '咖啡因 ' + item.caffeine + ' mg' : '',
-      item.alcohol ? '酒精 ' + item.alcohol + ' g' : '',
+      item.alcohol ? Habits.degree(item) + '° · 酒精 ' + item.alcohol + ' g' : '',
       '游离糖不等于总糖',
     ].filter(Boolean)
     const table =

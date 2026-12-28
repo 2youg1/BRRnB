@@ -109,7 +109,7 @@
       training = more(p.motion, 9, 53)
     const tired = more(s.physio?.debt || 0, 22, 78)
     const cold = more(s.frost?.load || 0, 14, 70)
-    const waist = more(met.delta, 1, 7)
+    const waist = Math.max(more(met.delta, 1, 7), more(s.habits?.fat || 0, 0.5, 3))
     const energy = Math.max(1300, met.kcalTrend)
     const sugar = more((met.freeSugar * 4) / energy, 0.075, 0.218)
     const oil = more((met.saturatedFat * 9) / energy, 0.081, 0.195)

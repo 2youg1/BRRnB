@@ -304,7 +304,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     ['桥面结冰会耽误补货吗？', /货车.*绕路/, 'm08'],
     ['高盐会不会口渴？', /钠.*喝/, 'n06'],
     ['火鸡面太辣了怎么办？', /牛奶.*灼热/, 'n08'],
-    ['喝酒能御寒吗？', /散热.*别开车/, 'n09'],
+    ['喝酒能御寒吗？', /避寒点.*瓶签和价钱/, 'n09'],
     ['咖啡因会影响睡眠吗？', /提神.*入睡/, 'n10'],
     ['膳食纤维和喝水有什么关系？', /留够水.*胀气/, 'n05'],
     ['维生素C高的菜怎么做？', /甜椒.*久煮/, 'n04'],
@@ -320,6 +320,8 @@ function record(s, question, id = '', history = [], k = 'm') {
       assert.ok(later.links.some((v) => v.go === 'nav:leaf:' + key))
     }
   }
+  for (const question of ['喝酒能御寒吗？', '罐装啤酒有什么成分？', '酒后能开车吗？'])
+    assert.doesNotMatch(ask(s, question).text, /发热|散热|耽误出车|别开车|宿醉|中毒/)
   const board = 'nav:grid:' + s.loc
   assert.equal(ask(s, '怎么知道哪里停水？', 'f30').links[0].go, board)
   const subscribed = { ...s, subs: { info: { tier: 2, until: s.t + 3600 } } }

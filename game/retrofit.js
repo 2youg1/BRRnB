@@ -42,7 +42,12 @@
   }
   function startup(s, kind, wake) {
     const r = key(s)
-    if (!r || model(s) === 'none' || !['day', 'park', 'heat', 'rough', 'doze'].includes(kind) || !(wake > 0))
+    if (
+      !r ||
+      model(s) === 'none' ||
+      !['day', 'park', 'heat', 'rough', 'stranded', 'lot', 'doze'].includes(kind) ||
+      !(wake > 0)
+    )
       return null
     const demand = !!(r.installed.unit && active(s, kind === 'day') && kind !== 'doze')
     const stop = !demand
@@ -247,7 +252,7 @@
     const inRange = (v, limit) => Number.isSafeInteger(v) && v >= 0 && v <= limit
     return (
       !!r &&
-      model(s) !== 'none' &&
+      s.garage?.type !== 'none' &&
       r.lot === (s.garage?.lot || 0) &&
       !!r.installed &&
       typeof r.installed === 'object' &&

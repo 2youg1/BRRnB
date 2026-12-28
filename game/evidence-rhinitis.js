@@ -46,7 +46,7 @@
     [
       '温差、气味和食物',
       'https://www.mayoclinic.org/diseases-conditions/nonallergic-rhinitis/symptoms-causes/syc-20351229',
-      '梅奥诊所列举职业暴露、辣食和酒精等可能诱发非过敏性鼻炎症状的因素。',
+      '梅奥诊所列举职业暴露、辣食等可能诱发非过敏性鼻炎症状的因素。',
       '鼻炎 劳动',
       'r02 r05 r06',
     ],

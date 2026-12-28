@@ -108,13 +108,15 @@
   function fitness(s) {
     return Moisture.inVan(s) ? 1 - bound((read(s).co2 - 1300) / 17500, 0, 0.14) : 1
   }
+  const vehicleZone = (s) => (s.parking?.hold ? s.parking.zone : s.loc)
   function site(s, t = s.t) {
-    if (noCar(s) || s.transit || s.journey || s.airTow || ![5, 13, 17].includes(s.loc)) return outside
+    const zone = vehicleZone(s)
+    if (noCar(s) || s.transit || s.journey || s.airTow || ![5, 13, 17].includes(zone)) return outside
     const a = s.cabinAir
-    if (a?.zone === s.loc && a.away > t) return outside
-    const slot = Parking.loading(s, s.loc, t)
+    if (a?.zone === zone && a.away > t) return outside
+    const slot = Parking.loading(s, zone, t)
     if (!slot.start || slot.end <= t) return outside
-    const high = slot.end - slot.start > 8 * H && Disruption.grid(s, s.loc, slot.day).power < 0.75
+    const high = slot.end - slot.start > 8 * H && Disruption.grid(s, zone, slot.day).power < 0.75
     return {
       start: slot.start,
       end: slot.end,
@@ -221,12 +223,13 @@
     const a = (s.cabinAir ??= defaults(from))
     let t = Math.max(from, a.at)
     if (t >= s.t) return
-    const c = (s.cabin ??= Moisture.initial(api.weather(s, t, s.loc)))
+    const zone = vehicleZone(s)
+    const c = (s.cabin ??= Moisture.initial(api.weather(s, t, zone)))
     if (t - a.at > 6 * H) {
-      const { temp, glass, vapor, wind } = Moisture.initial(api.weather(s, t, s.loc))
+      const { temp, glass, vapor, wind } = Moisture.initial(api.weather(s, t, zone))
       Object.assign(c, { temp, glass, vapor, wind })
     }
-    if (a.zone !== s.loc || s.transit || a.away <= from) {
+    if (a.zone !== zone || s.transit || a.away <= from) {
       a.away = 0
       a.zone = -1
     }
@@ -243,7 +246,7 @@
       const wanted = active && !blocked(s) ? heat(s, t, api) : 0
       const blower = fanPower(a, c, usable > 0, occupied(s))
       const { watts, fanPower: flow } = consume(s, a, wanted, elapsed, usable, blower)
-      const w = api.weather(s, mid, s.loc)
+      const w = api.weather(s, mid, zone)
       const p = Moisture.conditions(s, c, w, watts, flow, blower)
       Moisture.exchangeAir(s, c, w, p, elapsed)
       if (pack && t >= pack.at) a.cell = change(a.cell, c.temp + watts * 0.03, 1 / 24, dt)
