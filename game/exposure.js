@@ -400,9 +400,9 @@
     )
     const boost =
       (s.bench || s.shift) && s.p && globalThis.Purse && !Purse.chargeable(s) && Purse.digital(s) >= 300
-        ? Purse.boostLink(row)
+        ? Purse.boostLink(row, s)
         : ''
-    const bank = (s.bench || s.shift) && s.items?.bank && globalThis.Purse ? Purse.cellLink(row) : ''
+    const bank = (s.bench || s.shift) && s.items?.bank && globalThis.Purse ? Purse.cellLink(row, s) : ''
     const blocked =
       globalThis.Benefits?.reason(s) && (Frost.canShelter(s) || needsAid(s)) ? Benefits.link(s, { row }) : ''
     return label('照顾自己') + blocked + (alert && note ? note(alert) : '') + boost + bank + buttons.join('')

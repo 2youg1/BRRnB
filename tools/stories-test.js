@@ -62,7 +62,7 @@ function trigger(s, type) {
       return act({ ...s, loc: 2, odor: 2 }, 'wash')
     case 'grid':
     case 'line':
-      return act(s, 'charge', 100)
+      return act({ ...s, p: { ...s.p, charge: 0 } }, 'charge', 100)
     case 'lot':
       return act(s, 'sleep', 'park')
     case 'drawer':

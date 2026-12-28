@@ -24,7 +24,6 @@
     shopKeys,
     localPrice,
     service,
-    chargeFee,
     holidays,
     hm,
     D,
@@ -476,8 +475,18 @@
       'night'
     )
   }
-  const cabinet = () =>
-    row('nav:battery', '充电柜', Ledger.network(s).station || '可用现金', fee(chargeFee(s)), 'battery')
+  const cabinet = () => {
+    const r = Charging.status(s)
+    if (r) return row('nav:battery', '归还充电宝', '已计 ¥' + r.fee, '退 ¥' + r.refund, 'battery')
+    const q = Charging.tariff(s)
+    return row(
+      'nav:battery',
+      '共享充电宝',
+      Charging.shared + ' W · 每半小时 ¥' + q.rate,
+      q.extra ? '加收 ¥' + q.extra : '可用现金',
+      'battery'
+    )
+  }
   const car = () => Garage.model(s) !== 'none'
   const secondhand = () => Workdesk.resaleLink(s, ui)
   const dealer = () =>
@@ -548,7 +557,7 @@
       freight: ['货运窗口 · 当日货单', 6, 21],
       fix: ['尾门检修 · ¥95 · 35 分钟', 7, 19],
       repair: ['港区维修 · ¥66 · 70 分钟', 6, 16],
-      charge: ['手机充电柜 · 可用现金', 0, 24],
+      charge: ['共享充电宝 · 可用现金', 0, 24],
       wash: [n === 2 ? '洗护烘干 · ¥48' : '洗护烘干 · ¥60', n === 2 ? 7 : 6, n === 2 ? 19 : 21],
       shop: [
         '商店 · ' +
@@ -1764,15 +1773,61 @@
       case 'deliver':
         run(['deliver'], 'shift', true)
         break
-      case 'charge':
-        confirm(
-          '街边充电柜',
-          '充至 ' + a + '% · ' + W.chargingTime(s, a) + ' 分钟，费用 ¥' + chargeFee(s) + '。',
-          '插上充电线',
-          ['charge', a],
-          'battery'
-        )
+      case 'bankPlug':
+        run([k, a], 'battery')
         break
+      case 'fastCharge': {
+        const q = Charging.own(s, a, b, true)
+        if (q.issue && !q.dark) return show(q.issue, true)
+        const detail = (q.dark ? '最长 ' : '') + q.minutes + ' 分钟 · ' + (q.dark ? '最多 ' : '') + q.cost
+        confirm(q.name + ' · ' + Power.ceiling + ' W', detail + '。', '接上充电线', [k, a, b], 'battery')
+        break
+      }
+      case 'charge': {
+        const args = [k, a]
+        if (a === 'return') {
+          const q = Charging.quote(s, a)
+          if (q.issue) return show(q.issue, true)
+          confirm(
+            '归还充电宝',
+            '租金 ¥' + q.fee + ' · 押金退回 ¥' + q.refund + '。用时 ' + q.duration + ' 分钟。',
+            '确认归还',
+            args,
+            'battery'
+          )
+        } else if (a === 'take') {
+          const q = Charging.quote(s, a)
+          if (q.issue) return show(q.issue, true)
+          const text =
+            '押金 ¥' +
+            Charging.deposit +
+            (q.extra ? ' · 服务费 ¥' + q.extra : '') +
+            '。' +
+            q.duration +
+            ' 分钟后取走。每开始半小时 ¥' +
+            q.rate +
+            '，租金封顶 ¥' +
+            Charging.deposit +
+            '。归还时停表。'
+          confirm('借走充电宝', text, '支付 ¥' + q.fee, args, 'battery')
+        } else {
+          const q = Charging.short(s, a, true)
+          if (q.issue && !q.dark) return show(q.issue, true)
+          const text =
+            (q.dark ? '最多 ' : '') +
+            '¥' +
+            q.fee +
+            ' · ' +
+            (q.dark ? '最长 ' : '共 ') +
+            q.duration +
+            ' 分钟。' +
+            (q.delay ? '其中排队约 ' + q.delay + ' 分钟。' : '') +
+            (q.dark ? '接上后按实计费。' : q.limited ? '这台电量有限。' : '') +
+            '用完原地归还。'
+          ask('原地租用 · ' + Charging.shared + ' W', text, '确认租用', () => run(args, 'battery'))
+        }
+        break
+      }
       case 'replace':
         confirm('更换电池', '新湾数码 · ¥499，90 分钟。旧电池交给店内回收。', '确认更换', ['replace'], 'battery')
         break

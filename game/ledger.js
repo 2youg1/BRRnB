@@ -45,7 +45,7 @@
         (Number.isFinite(limit) ? '线上单笔限 ¥' + limit / 100 + '，可换区或改用柜台。' : '')
       : ''
     const station = delay
-      ? (power ? '充电柜轮供' : '柜机回传慢') + '，多等 ' + delay + ' 分钟' + (fee ? '，加收 ¥' + fee : '') + '。'
+      ? (power ? '网点轮供' : '网点回传慢') + '，多等 ' + delay + ' 分钟' + (fee ? '，加收 ¥' + fee : '') + '。'
       : ''
     return { extra, limit, delay, fee, text, station }
   }

@@ -75,6 +75,12 @@
     const capacity = HousePower.capacity(s)
     return capacity ? available(a, s.retrofit.power, capacity) : 0
   }
+  function supply(s, wattSeconds) {
+    if (!Number.isSafeInteger(wattSeconds) || wattSeconds <= 0 || noCar(s) || reserve(s) < wattSeconds)
+      return false
+    metering((s.cabinAir ??= defaults(s.t)), s.retrofit, wattSeconds)
+    return true
+  }
   function copy(s) {
     const v = { ...s }
     for (const k of ['cabin', 'cabinAir', 'retrofit', 'heaterRun']) if (s[k]) v[k] = { ...s[k] }
@@ -617,6 +623,7 @@
     estimate,
     blocked,
     reserve,
+    supply,
     heat,
     fan,
   })

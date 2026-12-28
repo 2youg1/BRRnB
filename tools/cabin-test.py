@@ -233,5 +233,52 @@ def test_incidents(browser, url, _work):
     print("Preheat, burn, outpatient treatment, depot exit and carless rest passed")
 
 
+def test_notebook(browser, url, _work):
+    g = web["Game"](browser, url, 390, 844)
+    page, go, data = g.page, g.go, g.data
+    go("start")
+    page.locator("#start-seed").fill("路口2")
+    go("begin", "opening:skip", "leave", "yes", "opening:skip", "nav:time", "walk:porch")
+    assert data()["walked"] == 1 and "灰线" in page.locator(".kb-crossing p").inner_text()
+    go("close", "nav:cargo", "nav:cabin")
+    bookmark = page.locator('[data-go="nav:leaf:k15"]')
+    before = data()
+    assert not bookmark.count()
+    go("nav:assistant:glass")
+    assert data() == before and not page.locator(".qd-send").count()
+    go("aiPlan:c", "yes")
+    prompt = "车窗为什么会起雾？"
+    assert page.locator(".qd-write input").input_value() == prompt
+    paid = data()
+    assert before["l"]["cash"] - paid["l"]["cash"] == 19900
+    assert paid["t"] == before["t"] and not paid.get("chats")
+    go("ask:c")
+    asked = data()
+    assert [q["question"] for q in asked["chats"]["c"]] == [prompt]
+    assert asked["t"] > paid["t"] and asked["p"]["charge"] < paid["p"]["charge"]
+    assert not asked.get("pages") and not bookmark.count()
+    go("nav:hub:8:4")
+    assert data() == asked
+    go("travel:8", "nav:area:8", "nav:hub:8", "chooseFloor:8:4", "floor:4:lift", "nav:shelf")
+    page.locator('[aria-label="搜馆藏"]').fill("K15")
+    before = data()
+    go("read:k15")
+    assert data()["pages"]["k15"] == data()["t"] == before["t"] + 3600
+    go("close")
+    for offline in (False, True):
+        if offline:
+            restore(g, "s.p.charge=0")
+        before = data()
+        go("nav:cargo", "nav:cabin")
+        assert bookmark.count() == 1 and bookmark.is_visible()
+        assert bool(g.button("nav:assistant:glass").count()) != offline
+        go("nav:leaf:k15")
+        assert page.locator(".leaf h3").inner_text() == "玻璃上的鱼"
+        assert data() == before
+        g.layout()
+    g.close()
+    print("Walk, paid question, library trip and offline notebook passed")
+
+
 if __name__ == "__main__":
-    web["check"](test_warmers, test_workshop, test_incidents)
+    web["check"](test_warmers, test_workshop, test_incidents, test_notebook)

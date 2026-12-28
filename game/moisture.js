@@ -202,7 +202,7 @@
     connector(s, c, w, p)
     if (!api.note) return
     const notify = (title, body) => api.note(s, title, body)
-    if (c.fault && !previous.fault) notify('接口自检失败', '充电柜认不出插头。手机屏幕上亮着检修标志。')
+    if (c.fault && !previous.fault) notify('接口自检失败', '插头接上又断了。手机屏幕上亮着检修标志。')
     else if (c.blocked && !previous.blocked && !c.fault)
       notify('充电口受潮', '接口旁亮了水滴灯。有线充电已断开，门厅有晾手机的通风架。')
     else if (!c.blocked && previous.blocked && !c.fault) notify('水滴灯熄了', '充电口又能接线了。')

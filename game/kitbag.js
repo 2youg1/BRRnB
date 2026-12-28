@@ -822,9 +822,11 @@
     for (const k of all) {
       if (!office && k === 'book')
         route.push(row('nav:stalls', '旧城年鉴', Stalls.hint(s) || '夹页里的早市和夜摊', '', 'list'))
-      else if (!office && k === 'bank')
-        route.push(Purse.cellLink(row))
-      else if (!office && k === 'flask')
+      else if (!office && k === 'bank') {
+        const link = Purse.cellLink(row, s)
+        if (link) route.push(link)
+        else loose.push([W.offices[k]?.[0] || '旧充电宝', Desk.icon(k)])
+      } else if (!office && k === 'flask')
         route.push(row('nav:care', '保温壶', s.flask?.sips ? '剩 ' + s.flask.sips + ' 杯' : '空壶', '', 'cup'))
       else loose.push([W.offices[k]?.[0] || W.shop[k]?.[0] || k, Desk.icon(k)])
     }
@@ -861,7 +863,13 @@
       route.join('') +
       (car(s) ? globalThis.Energy?.link(s, ui) || '' : '') +
       ui.cabinLink() +
-      row('nav:battery', '给手机充电', '街边充电柜', '', 'battery')
+      row(
+        'nav:battery',
+        s.borrowedPower ? '共享充电宝' : '给手机充电',
+        s.borrowedPower ? '待归还 · 已计 ¥' + Charging.status(s).fee : '共享充电宝 · 自备电源',
+        '',
+        'battery'
+      )
     const eats =
       (s.meals ? row('eat:meals', '打开便当', '15 分钟', '', 'food') : '') +
       (s.items.food ? row('eat:food', '吃面包', '15 分钟', '', 'food') : '')
@@ -983,9 +991,9 @@
       '<figcaption><small>' +
       name(s.loc) +
       '　／　' +
-      event.title.slice('出门走走 · '.length) +
+      Folio.esc(event.title.slice('出门走走 · '.length)) +
       '</small><p>' +
-      event.text +
+      Folio.esc(event.text) +
       '</p></figcaption></figure>'
     )
   }

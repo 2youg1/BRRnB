@@ -59,7 +59,7 @@
     return mah(spent)
   }
 
-  function fill(p, percent = 100) {
+  function fill(p, percent = 100, continuing = false) {
     if (!Number.isInteger(percent) || percent <= 0 || percent > 100) return false
     const capacity = units(p.capacity)
     const charge = units(p.charge)
@@ -71,22 +71,22 @@
     p.remainder = budget - nextCapacity * 1000 - nextCharge * wearPerThousand
     p.capacity = mah(nextCapacity)
     p.charge = mah(nextCharge)
-    p.cycles++
+    if (!continuing) p.cycles++
     if (percent === 100) p.fullCharges++
     return true
   }
 
-  function add(p, amount) {
+  function add(p, amount, continuing = false) {
     if (amount < 1) return false
     const nextCharge = units(p.charge) + amount
-    if (nextCharge >= units(p.capacity)) return fill(p)
+    if (nextCharge >= units(p.capacity)) return fill(p, 100, continuing)
     const wear = amount * wearPerThousand - p.remainder
     const next = units(p.capacity) - Math.round(wear / 1000)
-    if (next <= nextCharge) return fill(p)
+    if (next <= nextCharge) return fill(p, 100, continuing)
     p.remainder = Math.round(wear / 1000) * 1000 - wear
     p.capacity = mah(next)
     p.charge = mah(nextCharge)
-    p.cycles++
+    if (!continuing) p.cycles++
     return true
   }
   function topUp(p, mahIn) {
@@ -108,7 +108,7 @@
     const fast = Math.max(0, p.capacity * 0.8 - p.charge)
     return needed > 0 ? Math.ceil((needed + Math.max(0, needed - fast)) / rate(watts) - 1e-10) : 0
   }
-  function transfer(p, watts, minutes, limit = Infinity, percent = 100) {
+  function transfer(p, watts, minutes, limit = Infinity, percent = 100, continuing = false) {
     if (
       !Number.isFinite(watts) ||
       watts <= 0 ||
@@ -125,21 +125,34 @@
     const budget = units(rate(watts) * minutes)
     const fast = Math.max(0, Math.round(units(p.capacity) * 0.8) - before)
     const amount = Math.min(units(limit), budget - Math.ceil(Math.max(0, budget - fast) / 2))
-    if (amount >= target - before) fill(p, percent)
-    else add(p, amount)
+    if (amount >= target - before) fill(p, percent, continuing)
+    else add(p, amount, continuing)
     return mah(units(p.charge) - before)
   }
   const warmed = (s) => s.mode === 'office' || s.warmUntil > s.t
   const insulation = (s) => 1.4 * (globalThis.Moisture?.coat(s) ?? (s.items?.jacket ? 5 : 0))
   const valid = (s) =>
-    s.handset === undefined ||
-    (!!s.handset &&
-      Number.isSafeInteger(s.handset.at) &&
-      s.handset.at >= 0 &&
-      s.handset.at <= s.t &&
-      Number.isFinite(s.handset.temp) &&
-      s.handset.temp >= -65 &&
-      s.handset.temp <= 65)
+    !!s.p &&
+    Number.isFinite(s.p.capacity) &&
+    s.p.capacity > 0 &&
+    s.p.capacity <= design &&
+    Number.isFinite(s.p.charge) &&
+    s.p.charge >= 0 &&
+    s.p.charge <= s.p.capacity &&
+    Number.isSafeInteger(s.p.fullCharges) &&
+    s.p.fullCharges >= 0 &&
+    Number.isSafeInteger(s.p.cycles) &&
+    s.p.cycles >= s.p.fullCharges &&
+    Number.isSafeInteger(s.p.remainder) &&
+    Math.abs(s.p.remainder) <= 505 &&
+    (s.handset === undefined ||
+      (!!s.handset &&
+        Number.isSafeInteger(s.handset.at) &&
+        s.handset.at >= 0 &&
+        s.handset.at <= s.t &&
+        Number.isFinite(s.handset.temp) &&
+        s.handset.temp >= -65 &&
+        s.handset.temp <= 65))
 
   function surroundings(s, outside) {
     if (warmed(s)) return [18, 0]
@@ -177,6 +190,7 @@
       const half = tau ? Math.exp(-dt / (120 * tau)) : 0
       const middle = target + (temp - target) * half
       idle(s.p, dt * drain, middle)
+      if (s.borrowedPower?.plugged) Charging.live(s, dt)
       temp = target + (middle - target) * half
     }
     s.handset = { at: s.t + seconds, temp }

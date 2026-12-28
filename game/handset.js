@@ -245,7 +245,6 @@
       apps,
       orders,
       service,
-      chargeFee,
       planPrice,
       D,
       H,
@@ -350,7 +349,19 @@
     const temp = phoneTemp(s)
     const low = p.percent <= 20
     const wet = !Moisture.canCharge(s)
-    const state = wet ? '接口受潮' : !p.usable ? '电量不足' : low ? '低电量' : p.locked >= 1 ? '低温限电' : ''
+    const state = wet
+      ? '接口受潮'
+      : !p.usable
+        ? '电量不足'
+        : s.borrowedPower
+          ? Charging.connected(s)
+            ? '借用中'
+            : '未归还'
+          : low
+            ? '低电量'
+            : p.locked >= 1
+              ? '低温限电'
+              : ''
     const title = (name, value = '') =>
       '<div class="hs-title"><h3>' + name + '</h3><span>' + value + '</span></div>'
     const envelope = (body, tier = 0, key = '') =>
@@ -362,7 +373,7 @@
       const tier = k && ['app', 'plan', 'weather', 'vitals'].includes(view) ? level(s, k) : 0
       const home = key === 'phone'
       const pill = state
-        ? act('nav:battery', (wet || low ? bolt : snow) + state, 'hs-island hs-issue')
+        ? act('nav:battery', (wet || low || s.borrowedPower ? bolt : snow) + state, 'hs-island hs-issue')
         : '<div class="hs-island" aria-hidden="true"><i></i></div>'
       const strength = 4 - [0, 2, 5, 8].indexOf(network.extra)
       const signal = svg(
@@ -437,7 +448,7 @@
             ring(0, bolt) +
             '<b>屏幕没有反应</b>' +
             note(Power.context(s)) +
-            primary('nav:battery', '查看充电柜') +
+            primary('nav:battery', s.borrowedPower ? '归还充电宝' : '借共享充电宝') +
             pocket() +
             '</div>'
         )
@@ -715,6 +726,176 @@
         'plan'
       )
     }
+    function rentalCard(r) {
+      const q = r || Charging.tariff(s)
+      const lights = r ? Math.ceil((4 * r.left) / Charging.capacity) : 4
+      const plugged = r?.plugged
+      const caption = !r ? '随借随还' : plugged ? '正在充电' : r.left ? '已拔线' : '电已用尽'
+      const panel =
+        '<div class="hs-bank-body" aria-hidden="true"><div>' +
+        list(4, (i) => '<i' + (i < lights ? ' class="lit"' : '') + '></i>') +
+        '</div><span>' +
+        bolt +
+        '</span><small>' +
+        Charging.shared +
+        ' W</small></div>'
+      const stamp = !r ? zones[s.loc][0] : zones[r.zone][0] + ' · ' + clock(r.at) + ' 借出'
+      const face =
+        '<div class="hs-rent-face"><div><small>' +
+        stamp +
+        '</small><h3>余电<span>共享充电宝</span></h3><b>¥' +
+        q.rate +
+        '<small> ／ 30 分钟</small></b></div>' +
+        panel +
+        '</div>'
+      const foot = !r
+        ? '<span>不足半小时按半小时计</span><b>可用现金</b>'
+        : '<span>' + caption + ' · ' + Math.ceil(r.elapsed / 60) + ' 分钟</span><b>已计 ¥' + r.fee + '</b>'
+      const more = !r
+        ? ''
+        : '<div class="hs-rent-time"><span>' +
+          (r.next ? '下一档 · ' + clock(r.next) + ' 之后' : '租金已封顶') +
+          '</span><b>押金 ¥' +
+          Charging.deposit +
+          '</b></div>'
+      return (
+        '<section class="hs-rent' +
+        (plugged ? ' hs-wired' : '') +
+        '" aria-label="共享充电宝">' +
+        face +
+        '<div class="hs-rent-foot">' +
+        foot +
+        '</div>' +
+        more +
+        '</section>'
+      )
+    }
+    function rental(slip) {
+      const port = wet ? note('接口的水滴灯亮了。') + cabinLink() : ''
+      if (slip) {
+        const lead = slip.plugged
+          ? row('bankPlug:off', '拔下充电线', '仍在计费', '1 分钟')
+          : !wet && slip.left > 0 && p.charge < p.capacity
+            ? row('bankPlug:on', '接回充电线', Charging.shared + ' W', '1 分钟')
+            : ''
+        return (
+          rentalCard(slip) +
+          row(
+            'charge:return',
+            '在这里归还',
+            '原路退回 · ' + Charging.quote(s, 'return').duration + ' 分钟',
+            '退 ¥' + slip.refund,
+            '',
+            'hs-handback'
+          ) +
+          lead +
+          port
+        )
+      }
+      if (wet) return port
+      const q = Charging.quote(s, 'take')
+      const delay =
+        q.delay || q.extra
+          ? note(
+              [q.delay && '排队约 ' + q.delay + ' 分钟', q.extra && '本次加收 ¥' + q.extra]
+                .filter(Boolean)
+                .join(' · ')
+            )
+          : ''
+      const take = !q.issue
+        ? row(
+            'charge:take',
+            '带走充电',
+            '押金 ¥' + Charging.deposit + ' · 异地可还',
+            q.duration + ' 分钟',
+            '',
+            'hs-take'
+          )
+        : note(q.issue)
+      const stay = [10, 80, 100]
+        .map((v) => {
+          const offer = Charging.short(s, v, true)
+          if (offer.issue && !offer.dark) return ''
+          if (v === 10 && !offer.dark && offer.minutes < 10) return ''
+          const name =
+            v === 10
+              ? '只充 10 分钟'
+              : v === 80
+                ? '充到八成'
+                : offer.dark || offer.limited
+                  ? '充到断电或充满'
+                  : '充满手机'
+          return act(
+            'charge:' + v,
+            '<span><b>' +
+              name +
+              '</b><small>' +
+              (offer.dark ? '最长 ' : '共 ') +
+              offer.duration +
+              ' 分钟</small></span><strong>' +
+              (offer.dark ? '至多 ' : '') +
+              '¥' +
+              offer.fee +
+              '</strong>',
+            'hs-rent-row'
+          )
+        })
+        .join('')
+      return (
+        rentalCard(null) +
+        delay +
+        take +
+        (stay ? title('原地租用', '免押 · 用完即还') + '<div class="hs-rent-options">' + stay + '</div>' : '')
+      )
+    }
+    function ownSources() {
+      if (wet || Charging.connected(s)) return ''
+      const lines = []
+      const spare = s.items.bank && Purse.cellLink(row, s)
+      if (spare) lines.push(spare)
+      if (Provisions.has(s, 'd83')) {
+        for (const op of Outfit.actions(s, 'd83')) {
+          if (!op.go.startsWith('ration:') || op.reason) continue
+          lines.push(
+            row(
+              op.go,
+              op.title,
+              (op.dark ? '最长 ' : '') + op.minutes + ' 分钟',
+              op.cost ? '¥' + op.cost : '',
+              'battery'
+            )
+          )
+        }
+      }
+      if (Garage.model(s) !== 'none')
+        for (const k of ['house', 'box']) {
+          if (k === 'house' ? !s.retrofit?.installed?.cell : !Provisions.has(s, 'd17')) continue
+          const offers = [80, 100].map((v) => [v, Charging.own(s, k, v, true)])
+          let shown = false
+          for (const [v, q] of offers) {
+            if (!q.dark && q.issue) continue
+            const target = v === 80 ? '八成' : '充满'
+            lines.push(
+              row(
+                'fastCharge:' + k + ':' + v,
+                q.name + ' · ' + target,
+                Power.ceiling + ' W 快充 · ' + (q.dark ? '最长 ' : '') + q.minutes + ' 分钟',
+                (q.dark ? '≤ ' : '') + q.cost
+              )
+            )
+            shown = true
+          }
+          const full = offers.at(-1)[1]
+          if (!shown && full.minutes) lines.push(note(full.issue))
+        }
+      if (Provisions.has(s, 'd08')) {
+        const wind = Provisions.bag(s)
+          .find((v) => v.id === 'd08')
+          ?.actions.find((op) => op.go === 'ration:d08:wind')
+        if (wind && !wind.reason) lines.push(row(wind.go, wind.title, wind.minutes + ' 分钟', '', 'battery'))
+      }
+      return lines.length ? title('自备电源') + lines.join('') : ''
+    }
     function batteryPage() {
       const split = (key) => ((100 * p[key]) / p.capacity).toFixed(3) + '%'
       const charge = !p.usable
@@ -740,32 +921,18 @@
           ' mAh</span></div><p>' +
           Power.context(s) +
           '</p></div>'
-      const cabinet = [80, 100].filter((v) => p.charge + 0.000003 < (p.capacity * v) / 100)
-      const station = Ledger.network(s).station
-      const refill = wet
-        ? note('水滴灯亮了。接口已暂停充电。') + cabinLink()
-        : cabinet.length
-          ? cabinet
-              .map((v) =>
-                row(
-                  'charge:' + v,
-                  '充到 ' + v + '%',
-                  '街边充电柜 · ' + W.chargingTime(s, v) + ' 分钟',
-                  '¥' + chargeFee(s)
-                )
-              )
-              .join('')
-          : note('已充满。')
+      const slip = Charging.status(s)
+      const refill = rental(slip)
+      const personal = ownSources()
       const replace =
         s.loc === 3
           ? service(s, 3, 9, 20)
             ? row('replace', '换新电池', '新湾数码 · 90 分钟', '¥499')
             : note('新湾数码 09:00 — 20:00')
           : row('nav:area:3', '新湾数码', '换电池 · 09:00 — 20:00', '¥499')
-      const emergency =
-        !wet && !Purse.chargeable(s)
-          ? row('nav:wallet', '钱包 · 插卡应急', '付款码无法点亮，可用银行卡应急充电')
-          : ''
+      const emergency = Purse.canBoost(s)
+        ? row('nav:wallet', '钱包 · 插卡应急', '付款码无法点亮，可用银行卡应急充电')
+        : ''
       const life = !p.usable
         ? ''
         : title('电芯状态') +
@@ -780,14 +947,7 @@
           ' mAh</small></span></section>' +
           line('充电记录', p.cycles + ' 次 · 充满 ' + p.fullCharges + ' 次')
       return envelope(
-        charge +
-          pocket() +
-          title('补充电量', zones[s.loc][0]) +
-          (station ? note(station) : '') +
-          emergency +
-          refill +
-          life +
-          replace,
+        charge + pocket() + emergency + (slip ? refill + personal : personal + refill) + life + replace,
         0,
         'power'
       )

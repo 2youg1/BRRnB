@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const cellLimit = 1000
   const stock = [
     ['保暖鞋垫', '毛毡贴底。趁干爽垫进靴子，挡一班的地凉。', 19, 0, 108, '衣着'],
     ['羊毛袜', '长筒厚袜，换下来的那双刚好挂在副驾。', 29, 0, 94, '衣着'],
@@ -38,8 +39,15 @@
     ['铝合金铲', '折把。暴雪前清出一条出场路。', 58, 0, 810, '工具'],
     ['电池手电筒', '另配五号电池，夜班近处照明。', 28, 0, 152, '电子'],
     ['五号电池', '两节一组，够手电筒亮一个夜班。', 7, 0, 52, '电子'],
-    ['备用充电线', '配便携充电宝省去借线的工夫。', 12, 0, 42, '电子'],
-    ['便携充电宝', '空电交货。去充电柜存两格电，随时给手机补电。', 89, 0, 244, '电子'],
+    ['备用充电线', '接便携充电宝，省下借线的 10 分钟和 ¥1。', 12, 0, 42, '电子'],
+    [
+      '便携充电宝',
+      '空电交货，柜台可存两格。20 W，每次用一格，最多补 ' + cellLimit + ' mAh。',
+      89,
+      0,
+      244,
+      '电子',
+    ],
     ['收纳网兜', '拎住一点零碎食物，配捆扎带额外加固。', 22, 0, 192, '容器'],
     ['保鲜膜', '小卷，拉开能绕干货盒一圈，沿盒口压紧。', 5, 0, 59, '容器'],
     ['保冷冰袋', '需到冷柜换冰，减缓短保食品受热损耗。', 18, 0, 240, '容器'],
@@ -183,6 +191,13 @@
   const warmFlask = (s) => s.flask?.sips && s.t - s.flask.filled < 6 * H
   const towel = (s) => s.cabin?.water >= 1 || s.cabin?.trim >= 1
   const wet = (s) => (s.physio?.wet || 0) > 1
+  function chargeMinutes(s, dark = false) {
+    if (!dark) return Power.minutes(s.p, Power.ceiling, 100, cellLimit)
+    const capacity = s.p.capacity
+    const locked = Power.info({ capacity, charge: capacity }, W.phoneTemp(s)).locked
+    const charge = Math.min(locked, Math.max(0, capacity - cellLimit))
+    return Power.minutes({ capacity, charge }, Power.ceiling, 100, cellLimit)
+  }
   const full = (s) => s.p.charge >= s.p.capacity
   const blockCharge = (s) => (!Moisture.canCharge(s) ? '手机接口有水滴警示。' : full(s) ? '手机已满电。' : '')
   const water = (s) => grid(s).water < 0.55
@@ -226,7 +241,7 @@
         return ''
     }
   }
-  function actions(s, id) {
+  function options(s, id, display) {
     if (!validId(id) || !owned(s, id)) return []
     const out = []
     const stop = busy(s) ? '先把手上的事做完。' : vehicleOnly.includes(id) && !vehicle(s) ? '车不在这里。' : ''
@@ -283,19 +298,25 @@
       const noBank = !owned(s, 'd83') ? '还缺便携充电宝。' : ''
       const cable = owned(s, 'd82')
       const net = Ledger.network(s)
-      const n = Math.min(300, Math.ceil(s.p.capacity - s.p.charge))
+      const dark = display && !W.power(s).usable
+      const extra = cable ? 0 : 10
+      const plug = chargeMinutes(s, dark) + extra
+      const refill = 20 * (2 - units) + net.delay
+      const busyPort = Charging.connected(s) ? '先拔掉共享充电宝。' : ''
+      const late = (minutes) => (s.t + minutes * 60 >= W.end ? '入春前来不及了。' : '')
       add(
         'plug',
-        '余 ' + units + ' 格 · 补至多 ' + n + ' mAh',
-        cable ? 14 : 24,
-        noBank || (!units ? '充电宝没有存电。' : blockCharge(s)),
+        (cable ? '接线' : '借线') + '用 1 格 · 余 ' + units + ' 格 · ' + Power.ceiling + ' W',
+        plug,
+        noBank || busyPort || (!units ? '充电宝没有存电。' : blockCharge(s)) || late(dark ? extra + 1 : plug),
         cable ? 0 : 1
       )
+      if (dark) out.at(-1).dark = true
       add(
         'store',
-        '柜台充满 · 共两格',
-        20 * (2 - units) + net.delay,
-        noBank || (units >= 2 ? '充电宝已满。' : ''),
+        '给充电宝存电 · ' + units + ' / 2 格',
+        refill,
+        noBank || (units >= 2 ? '充电宝已满。' : late(refill)),
         3 * (2 - units) + net.fee
       )
       if (!Moisture.canCharge(s)) nav('cabin', '先晾手机')
@@ -305,9 +326,30 @@
     } else if (id === 'd87' || id === 'd88') nav('kitchen', id === 'd87' ? '带餐具去开伙' : '带开罐器去开伙')
     return out
   }
+  function charge(s, out, plug, api) {
+    const span = plug ? chargeMinutes(s) : 0
+    const start = s.t
+    if (out.cost) api.pay(s, plug ? '借充电线' : '便携充电宝 · 存电', out.cost)
+    api.advance(s, out.minutes)
+    if (s.failure || s.mode === 'end' || s.t < start + out.minutes * 60) return
+    if (!plug) {
+      const p = (s.outfit ??= { until: {}, cells: 0 })
+      p.cells = 2
+      api.note(s, '便携充电宝', '两格灯都亮了。')
+      return
+    }
+    if (!Moisture.canCharge(s)) {
+      api.note(s, '便携充电宝', '接口自检中断，拔了线。')
+      return
+    }
+    const amount = Power.transfer(s.p, Power.ceiling, span, cellLimit)
+    if (amount > 0) s.outfit.cells--
+    api.note(s, '便携充电宝', '充入 ' + Math.round(amount) + ' mAh，还剩 ' + s.outfit.cells + ' 格。')
+  }
   function manual(s, id, key, api) {
-    const out = actions(s, id).find((v) => v.go === 'ration:' + id + ':' + key)
+    const out = options(s, id, false).find((v) => v.go === 'ration:' + id + ':' + key)
     api.assert(out && !out.reason, out?.reason || '找不到这件用品。')
+    if (key === 'plug' || key === 'store') return charge(s, out, key === 'plug', api)
     const k = key === 'brush' ? 'd59' : key === 'lamp' ? 'd80' : key === 'tie' ? 'd77' : id
     const consume =
       key === 'brush'
@@ -338,7 +380,6 @@
     const dry = (amount) => {
       if (s.physio) s.physio.wet = Math.max(0, s.physio.wet - amount)
     }
-    let text = ''
     if (care[k]) {
       skin(care[k][2], care[k][3])
       if (k === 'd70' && s.physio) s.physio.wet = Math.min(100, s.physio.wet + 15)
@@ -371,13 +412,7 @@
         s.cabin.trim = Math.max(0, s.cabin.trim - 9)
       }
     }
-    if (key === 'plug') {
-      p.cells--
-      Power.topUp(s.p, 300)
-      text = '还剩 ' + p.cells + ' 格，手机满电容量 ' + s.p.capacity.toFixed(1) + ' mAh。'
-    }
-    if (key === 'store') p.cells = 2
-    api.note(s, Provisions.item(id).name, text || gear[k]?.[3] || out.title + '。')
+    api.note(s, Provisions.item(id).name, gear[k]?.[3] || out.title + '。')
   }
   function remove(s, id) {
     if (!s.outfit || !unique(id)) return
@@ -417,7 +452,7 @@
     valid,
     unique,
     includes: validId,
-    actions,
+    actions: (s, id) => options(s, id, true),
     act: manual,
   })
 })()

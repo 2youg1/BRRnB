@@ -15,6 +15,11 @@
     receipts: '收支凭证',
   }
   const handles = (k) => typeof k === 'string' && Object.hasOwn(books, k.split(':')[0])
+  const esc = (value) =>
+    String(value ?? '').replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    )
   const number = (n) => String(n).padStart(2, '0')
   const dayOf = (t) => Math.floor(t / W.D) + 1
   const stamp = (n, caption) =>
@@ -163,7 +168,7 @@
         '　' +
         date.week +
         '</b><small>' +
-        (W.holidays[n] || items[0].title) +
+        esc(W.holidays[n] || items[0].title) +
         '</small></span><em>' +
         items.length +
         ' 则</em></summary>' +
@@ -173,9 +178,9 @@
               '<article><time>' +
               W.clock(r.at) +
               '</time><div><b>' +
-              r.title +
+              esc(r.title) +
               '</b>' +
-              ui.note(r.text) +
+              ui.note(esc(r.text)) +
               '</div></article>'
           )
           .join('') +
@@ -248,12 +253,13 @@
       Solvency.link(s, ui) +
       ribbonLink()
     const pending = s.l.pending.length
-      ? label('未入账') + s.l.pending.map((r) => line(r.label + ' · ' + W.when(r.due), cash(r.amount))).join('')
+      ? label('未入账') +
+        s.l.pending.map((r) => line(esc(r.label) + ' · ' + W.when(r.due), cash(r.amount))).join('')
       : ''
     const tools =
       '<div class="fo-tools">' +
       search('receipts', '日期、摘要、金额') +
-      '<select aria-label="收支类型"><option value="">全部</option><option value="in">收入</option><option value="out">支出</option><option value="zero">零元</option></select></div>'
+      '<select aria-label="收支类型"><option value="">全部</option><option value="in">进账</option><option value="out">支出</option><option value="zero">零元</option></select></div>'
     const carry = s.l.entries.filter((e) => e.id === 'savings' || e.id === 'carry')
     const opening = carry.length ? line('期初存款', cash(carry.reduce((n, e) => n + e.amount, 0))) : ''
     const tape = s.l.entries
@@ -265,7 +271,7 @@
           '<div class="line fo-entry" data-side="' +
           (r.amount > 0 ? 'in' : r.amount < 0 ? 'out' : 'zero') +
           '"><span>' +
-          r.label +
+          esc(r.label) +
           '<small>' +
           W.when(r.at) +
           '</small></span><b>' +
@@ -349,5 +355,5 @@
     const face = key === 'person' && Faces.identity(s, a)
     return [face ? face.name || '街坊' : books[key], page(s, key, a, b, ui)]
   }
-  globalThis.Folio = { view, handles }
+  globalThis.Folio = { view, handles, esc }
 })()

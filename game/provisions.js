@@ -1506,7 +1506,7 @@
       ['便携炒锅', '一人份带盖小炒锅，户外灶位用。', 48, 0, 765, '厨具'],
       ['户外炉具', '只能在开放的室外灶位使用。', 79, 0, 1340, '厨具'],
       ['露营燃料罐', '一次换罐，限室外灶位，按火力消耗。', 20, 0, 340, '厨具'],
-      ['车载储能箱', '独立电源，充电柜可续电。与手机电池分开。', 179, 0, 3200, '厨具'],
+      ['车载储能箱', '独立电源，补电站可续电。与手机电池分开。', 179, 0, 3200, '厨具'],
       ['挡雪罩', '收好炉具后，盖住外面的折叠灶台。', 25, 0, 390, '厨具'],
       ['折叠砧板', '有握把和防滑脚，切配省些时间。', 18, 0, 320, '厨具'],
       ['密封调料盒', '隔开潮气，酱料和干货不易返潮。', 22, 0, 280, '厨具'],
@@ -2346,7 +2346,14 @@
         'wind',
         '手摇充电',
         20,
-        busy || (!Moisture.canCharge(s) ? '充电口还潮。' : s.p.charge >= s.p.capacity ? '电池已满。' : '')
+        busy ||
+          (Charging.connected(s)
+            ? '先拔掉共享充电宝。'
+            : !Moisture.canCharge(s)
+              ? '充电口还潮。'
+              : s.p.charge >= s.p.capacity
+                ? '电池已满。'
+                : '')
       )
     } else if (appliance(id)) cook()
     else if (entry.nutrients) {
@@ -2403,7 +2410,8 @@
     if (key === 'eat') {
       note(s, op.title + ' · ' + entry.name, globalThis.Metabolism?.aftertaste?.(s, entry) || entry.detail)
     } else if (key === 'wind') {
-      Power.topUp(s.p, 63)
+      if (!Moisture.canCharge(s)) return note(s, '手摇充电', '水滴灯亮了，充电线已经断开。')
+      Power.transfer(s.p, 1, op.minutes, 63)
       note(s, '手摇充电', '手腕发酸，手机总算又多了一格。')
     } else if (key === 'pack') {
       set(packing[id][2])

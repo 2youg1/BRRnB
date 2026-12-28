@@ -114,6 +114,12 @@
   )
   if (!globalThis.Admission) require('./admission.js')
   const here = (s, z) => (s.loc === z && s.inside?.zone === z ? s.inside.floor : -1)
+  const socketIssue = (s) =>
+    Charging.connected(s)
+      ? '还连着共享充电宝，先拔线才能用公用插座。'
+      : !Moisture.canCharge(s)
+        ? '手机接口未通过自检，只能坐一会儿。'
+        : ''
   function plan(s, z, id, stairs = false) {
     const f = hubs[z].floors[id],
       now = here(s, z),
@@ -190,12 +196,10 @@
         : !food && now !== id && !reason && !gate.direct && f.kind === 'bench'
           ? f.text + ' 这轮可坐到 ' + W.clock(gate.admission) + '。'
           : f.text
+    const issue = f.kind === 'desk' && now === id ? socketIssue(s) : ''
     return {
       ...f,
-      text:
-        f.kind === 'desk' && now === id && !Moisture.canCharge(s)
-          ? text + ' 手机接口未通过自检，只能坐一会儿。'
-          : text,
+      text: issue ? text + ' ' + issue : text,
       reason,
       gate,
       limit,
@@ -247,7 +251,7 @@
     s.stubs ??= {}
     s.stubs[z + '-' + f.id] = W.day(s)
     const seated = s.t
-    const connected = f.kind === 'desk' && Moisture.canCharge(s)
+    const skipped = f.kind === 'desk' && socketIssue(s)
     advance(s, f.min)
     if (s.failure || s.mode === 'end') return
     const elapsed = Math.min(f.min, (s.t - seated) / 60)
@@ -256,10 +260,10 @@
     if (f.food) eat(s, f.text)
     let receipt
     if (f.kind === 'desk') {
-      if (connected && Moisture.canCharge(s)) {
+      if (!skipped && !socketIssue(s)) {
         const amount = Power.transfer(s.p, 10, elapsed)
         receipt = amount > 0 ? '公用插座 · 10 W，充入 ' + Math.round(amount) + ' mAh。' : '手机已满，拔下了线。'
-      } else receipt = '接口没接通。坐到这轮结束，收好手机。'
+      } else receipt = '没接墙上的插座。坐到这轮结束，收好手机。'
     }
     if (f.kind === 'dry') s.curtain = { hung: Thermal.info(s).hung, damp: 0 }
     if (f.kind === 'view' || f.kind === 'desk') pleasant(s)

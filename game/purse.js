@@ -4,7 +4,12 @@
   const notes = (s) => s.l.notes ?? 0
   const digital = (s) => Ledger.mobile(s.l)
   const kiosk = (z) => [0, 2, 3, 4, 5, 8, 10, 12, 15, 17, 19, 22].includes(z)
-  const chargeable = (s) => W.power(s).usable >= scan + Ledger.network(s).extra
+  const scanCost = (s) => scan + Ledger.network(s).extra
+  const chargeable = (s) => W.power(s).usable >= scanCost(s)
+  function paperPart(s, amount, online = false) {
+    const useNotes = !online && (s.tender === 'paper' || !chargeable(s))
+    return useNotes ? Math.min(notes(s), amount) : Math.max(0, amount - digital(s))
+  }
   function tender(s, amount, online = false, repaying = false) {
     if (!Number.isSafeInteger(amount) || amount < 0 || amount > s.l.cash) throw Error('余额不足，交易未完成。')
     if (!amount) return { paper: 0, channel: '' }
@@ -15,10 +20,9 @@
     if (online && mobile < amount) throw Error('电子余额不足。存入现钞后再试。')
     if (online && !repaying && s.l.bill?.arrears) throw Error('上期账单尚有欠付。钱包里可以补扣。')
     if (online && !chargeable(s)) throw Error('付款码没有亮起来。充电后再试。')
-    const useNotes = !online && (s.tender === 'paper' || !chargeable(s))
-    const paper = useNotes ? Math.min(notes(s), amount) : Math.max(0, amount - mobile)
+    const paper = paperPart(s, amount, online)
     if (paper < amount && !Power.use(s.p, scan + network.extra, W.phoneTemp(s)))
-      throw Error('手机无法付款，现金不够。在钱包里取现或找充电柜。')
+      throw Error('付款码没亮，现金也不够。钱包里有插卡应急线。')
     return { paper, channel: paper ? (paper === amount ? 'paper' : 'mix') : 'mobile' }
   }
   function pay(s, title, yuan, online = false) {
@@ -35,9 +39,25 @@
     const name = near ? '泽行 · 自助柜员机' : '合作代办点'
     return { name, time, fee }
   }
-  const boostLink = (row) => row('wallet:boost', '插卡应急充电', '公用短线 · 15 分钟 · 45 mAh', '¥3', 'battery')
-  const cellLink = (row) =>
-    row('wallet:cell', '接上旧充电宝', '接头松动 · 10 W · 18 分钟', '至多 280 mAh', 'battery')
+  const minutes = (bank) => (bank ? 18 : 15)
+  function chargeIssue(s, bank) {
+    if (Charging.connected(s)) return '先拔掉共享充电宝。'
+    if (!Moisture.canCharge(s)) return '充电口没通过自检，先晾干或送检。'
+    if (s.t + minutes(bank) * 60 >= W.end) return '入春前来不及充完这段。'
+    if (bank) {
+      if (!s.items?.bank) return '充电宝空了。'
+      return s.p.capacity - s.p.charge > 12 ? '' : '手机几乎满电。'
+    }
+    if (chargeable(s)) return '现在能亮码了。'
+    return digital(s) >= 300 ? '' : '电子余额不足 ¥3，无法凭卡挂账。'
+  }
+  const canBoost = (s) => !chargeIssue(s, false)
+  const boostLink = (row, s) =>
+    canBoost(s) ? row('wallet:boost', '插卡应急充电', '公用短线 · 15 分钟 · 45 mAh', '¥3', 'battery') : ''
+  const cellLink = (row, s) =>
+    chargeIssue(s, true)
+      ? ''
+      : row('wallet:cell', '接上旧充电宝', '接头松动 · 10 W · 18 分钟', '至多 280 mAh', 'battery')
   function act(s, a, b, api) {
     const { assert, note, advance } = api
     const id = 'wallet' + ++s.seq
@@ -56,18 +76,11 @@
     }
     if (a === 'cell' || a === 'boost') {
       const bank = a === 'cell'
-      const min = bank ? 18 : 15
+      const min = minutes(bank)
       const start = s.t
-      assert(Moisture.canCharge(s), '充电口没通过自检，先晾干或送检。')
-      assert(start + min * 60 < W.end, '入春前来不及充完这段。')
-      if (bank) {
-        assert(s.items?.bank, '充电宝空了。')
-        assert(s.p.capacity - s.p.charge > 12, '手机几乎满电。')
-      } else {
-        assert(!chargeable(s), '现在能亮码了。')
-        assert(digital(s) >= 300, '电子余额不足 ¥3，无法凭卡挂账。')
-        assert(Ledger.post(s.l, id, '应急充电 · 插卡', -300, s.t, 0, 'card'))
-      }
+      const issue = chargeIssue(s, bank)
+      assert(!issue, issue)
+      if (!bank) assert(Ledger.post(s.l, id, '应急充电 · 插卡', -300, s.t, 0, 'card'))
       advance(s, min)
       if (s.failure || s.mode === 'end') return
       const title = bank ? '旧充电宝' : '公用应急线'
@@ -109,6 +122,7 @@
     const network = Ledger.network(s)
     const bill = Ledger.nextBill(s.l)
     const on = chargeable(s)
+    const issue = !on ? chargeIssue(s, false) : s.items.bank ? chargeIssue(s, true) : ''
     const segment = (k, title) =>
       act(
         'wallet:' + k,
@@ -184,21 +198,22 @@
       segment('paper', '现金优先') +
       '</div>' +
       note(locked + '线上只收电子款，亮码用电 ' + (scan + network.extra) + ' mAh。' + network.text) +
-      (!on ? boostLink(row) : '') +
+      (issue ? note(issue) : '') +
+      boostLink(row, s) +
       (ui.links || '') +
       (bill
         ? label('手机账单 · 周转款') +
           line(W.when(bill.due), cash(bill.amount)) +
           (bill.arrears ? row('wallet:bill', '补扣欠款', '欠付期间暂停线上购物和新订阅', cash(bill.arrears)) : '')
         : '') +
-      (s.items.bank ? cellLink(row) : '') +
+      cellLink(row, s) +
       atm +
       line('可取现', cash(usable)) +
       (s.loaded ? note('先把货送完再存取款。') : '') +
       choices('draw', '取现', usable) +
       choices('deposit', '存现', notes(s)) +
       row('nav:receipts', '随车票夹', '收入、待结与还款明细', '', 'list') +
-      row('nav:battery', '街边充电柜', '查看电池状态', '', 'phone') +
+      row('nav:battery', '共享充电宝', s.borrowedPower ? '查看租借小票' : '手机电池与自备电源', '', 'phone') +
       '</section>'
     )
   }
@@ -275,6 +290,9 @@
     valid,
     cashpoint,
     chargeable,
+    scanCost,
+    paperPart,
+    canBoost,
     boostLink,
     cellLink,
   })

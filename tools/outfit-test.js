@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Provisions: P, Outfit: O, Disruption } = globalThis
+const { W, Provisions: P, Outfit: O, Disruption, Power } = globalThis
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const day = W.D,
   hour = W.H
@@ -182,25 +182,74 @@ function stores() {
   const v = go(s, 'd83', 'store')
   assert.equal(v.outfit.cells, 2)
   blocked(v, 'd83', 'store')
+  const old = clone(v)
+  old.p.charge = 0
+  const filled = go(old, 'd83', 'plug')
+  assert.equal(filled.t - old.t, 27 * 60)
+  assert.equal(filled.p.charge, filled.p.capacity)
+  assert.equal(filled.p.fullCharges, old.p.fullCharges + 1)
+  assert.equal(filled.outfit.cells, 1)
+  blocked(filled, 'd83', 'plug')
+  Power.replace(v.p)
+  v.p.charge = 0
   const bare = go(v, 'd83', 'plug')
   assert.equal(bare.outfit.cells, 1)
-  assert.ok(bare.p.charge > s.p.charge && bare.p.capacity < s.p.capacity)
+  assert.equal(bare.p.charge, 1000)
+  assert.equal(bare.p.capacity, 4997)
+  assert.equal(bare.t, v.t + 24 * 60)
+  assert.equal(bare.l.cash, v.l.cash - 100)
+  assert.equal(bare.p.cycles, 1)
   supply(v, 'd82')
   const wired = go(v, 'd82', 'plug')
-  assert.ok(wired.t < bare.t)
-  assert.ok(wired.l.cash > bare.l.cash)
+  assert.equal(wired.t, v.t + 14 * 60)
+  assert.equal(wired.l.cash, v.l.cash)
+  assert.deepEqual(wired.p, bare.p)
+  assert.equal(wired.outfit.cells, 1)
+  wired.warmUntil = wired.t + hour
   const empty = go(wired, 'd83', 'plug')
   blocked(empty, 'd83', 'plug')
+  assert.equal(empty.p.charge, 2000 - 14 * 0.25)
+  assert.equal(empty.p.cycles, 2)
   assert.equal(empty.outfit.cells, 0)
   assert.equal(empty.provisions.cells, 0)
   const wet = clone(v)
   wet.cabin.blocked = true
   wet.cabin.port = 65
   blocked(wet, 'd83', 'plug')
-  const dark = clone(v)
-  dark.p.charge = 0
-  const restored = go(dark, 'd83', 'plug')
-  assert.equal(restored.p.charge, 300)
+  blocked(wet, 'd82', 'plug')
+  const request = W.step(wired, 'charge', 'take')
+  assert.equal(request.error, undefined)
+  const taken = request.s
+  assert.ok(globalThis.Charging.connected(taken))
+  for (const id of ['d82', 'd83']) {
+    const choices = O.actions(taken, id)
+    assert.match(choices.find((q) => q.go.endsWith(':plug')).reason, /拔掉共享充电宝/)
+    assert.equal(choices.find((q) => q.go.endsWith(':store')).reason, '')
+    blocked(taken, id, 'plug')
+  }
+  const simultaneous = go(taken, 'd83', 'store')
+  assert.equal(simultaneous.outfit.cells, 2)
+  assert.ok(simultaneous.p.charge > taken.p.charge)
+  assert.equal(simultaneous.borrowedPower.spent, ((simultaneous.t - taken.t) / 60) * 18 * 1000)
+  const off = W.step(simultaneous, 'bankPlug', 'off')
+  assert.equal(off.error, undefined)
+  const personal = go(off.s, 'd83', 'plug')
+  assert.equal(personal.borrowedPower.spent, off.s.borrowedPower.spent)
+  assert.equal(personal.outfit.cells, 1)
+  assert.equal(personal.p.cycles, off.s.p.cycles + 1)
+  const interrupted = clone(v)
+  O.act(interrupted, 'd82', 'plug', {
+    assert,
+    advance: (state, min) => {
+      state.t += min * 60
+      state.cabin.blocked = true
+    },
+    note() {},
+  })
+  assert.equal(interrupted.outfit.cells, 2)
+  assert.deepEqual(interrupted.p, v.p)
+  const finish = { ...v, t: W.end - 120 }
+  blocked(finish, 'd83', 'plug')
   for (const outfit of [
     null,
     [],
@@ -226,8 +275,139 @@ function stores() {
     globalThis.Disruption = Disruption
   }
 }
+function darkPhone() {
+  const s = W.step(W.create(2030), 'leave').s
+  supply(s, 'd83')
+  s.outfit = { until: {}, cells: 2 }
+  s.handset = { at: s.t, temp: -20 }
+  const option = (state, id) => actions(state, id).find((q) => q.go.endsWith(':plug'))
+  for (const cable of [false, true]) {
+    if (cable) supply(s, 'd82')
+    const fee = cable ? 0 : 1
+    const setup = cable ? 0 : 10
+    for (const id of cable ? ['d83', 'd82'] : ['d83']) {
+      const empty = clone(s)
+      empty.p.charge = 0
+      const locked = clone(empty)
+      locked.p.charge = 180
+      const upper = option(empty, id)
+      assert.equal(upper.dark, true)
+      assert.equal(upper.minutes, 17 + setup)
+      assert.equal(upper.cost, fee)
+      assert.deepEqual(actions(locked, id), actions(empty, id))
+      for (const [state, actual] of [
+        [empty, 17],
+        [locked, 15],
+      ]) {
+        assert.ok(W.validSave(state))
+        assert.equal(W.power(state).usable, 0)
+        const before = clone(state)
+        const r = W.step(state, 'ration', id, 'plug')
+        assert.equal(r.error, undefined)
+        assert.equal(r.s.t - state.t, (actual + setup) * 60)
+        assert.equal(r.s.outfit.cells, 1)
+        assert.equal(r.s.l.cash, state.l.cash - fee * 100)
+        assert.equal(r.s.p.charge, r.s.p.capacity)
+        assert.equal(r.s.p.fullCharges, state.p.fullCharges + 1)
+        assert.ok(W.validSave(r.s))
+        assert.deepEqual(W.restore(clone(r.s)), clone(r.s))
+        assert.deepEqual(state, before)
+      }
+      locked.handset.temp = 12
+      assert.ok(W.power(locked).usable > 0)
+      assert.ok(!option(locked, id).dark)
+      assert.equal(option(locked, id).minutes, 15 + setup)
+    }
+  }
+  const last = clone(s)
+  last.t = W.end - 16 * 60
+  last.lastRest = last.lastMeal = last.handset.at = last.t
+  last.p.charge = 0
+  const offer = option(last, 'd83')
+  assert.ok(W.validSave(last))
+  blocked(last, 'd83', 'plug')
+  last.p.charge = 180
+  assert.deepEqual(option(last, 'd83'), offer)
+  const fit = W.step(last, 'ration', 'd83', 'plug')
+  assert.equal(fit.error, undefined)
+  assert.equal(fit.s.t, W.end - 60)
+  assert.equal(fit.s.outfit.cells, 1)
+  assert.ok(W.validSave(fit.s))
+  for (const capacity of [850, 1000, 1150, 1250, 1500, 2000, 5000]) {
+    s.p.capacity = capacity
+    s.p.charge = 0
+    const upper = option(s, 'd83')
+    for (let value = 0; value <= capacity / 5; value += 5) {
+      s.p.charge = value
+      assert.equal(W.power(s).usable, 0)
+      assert.deepEqual(option(s, 'd83'), upper)
+      assert.ok(Power.minutes(s.p, Power.ceiling, 100, 1000) <= upper.minutes)
+    }
+  }
+}
+function outlets() {
+  const s = W.step(W.create(2030), 'leave').s
+  s.loc = 5
+  s.schedule = []
+  supply(s, 'd83')
+  Power.replace(s.p)
+  s.p.charge = 2000
+  s.warmUntil = s.t + 2 * hour
+  const ready = go(s, 'd83', 'store')
+  assert.equal(ready.t, s.t + 40 * 60)
+  assert.equal(ready.p.charge, 2000 - 9 - 40 * 0.25)
+  assert.equal(ready.l.cash, s.l.cash - 600)
+  const used = go(ready, 'd83', 'plug')
+  assert.equal(used.p.charge, ready.p.charge - 9 - 24 * 0.25 + 1000)
+  assert.equal(used.l.cash, ready.l.cash - 100)
+  assert.equal(used.parking.local[5]?.grace || 0, s.parking.local[5]?.grace || 0)
+  assert.equal(used.indoor?.[5]?.paid || 0, s.indoor?.[5]?.paid || 0)
+  const upstairs = W.step(ready, 'floor', 4)
+  assert.equal(upstairs.error, undefined)
+  const visitor = upstairs.s
+  assert.equal(visitor.inside.floor, 4)
+  assert.ok(!go(visitor, 'd83', 'plug').inside)
+  supply(visitor, 'd82')
+  const seated = go(visitor, 'd83', 'plug')
+  assert.deepEqual(seated.inside, visitor.inside)
+  const interrupted = clone(used)
+  interrupted.t = 11 * hour + 55 * 60
+  interrupted.empty = 47.8
+  Object.assign(interrupted.metabolism, { bank: -2800, kcalTrend: 400, delta: -8.2, pending: 0 })
+  for (const key of ['plug', 'store']) {
+    const result = W.step(interrupted, 'ration', 'd83', key)
+    assert.equal(result.error, undefined)
+    assert.equal(result.s.mode, 'end')
+    assert.equal(result.s.ending, 'hunger')
+    assert.equal(result.s.outfit.cells, 1)
+    assert.equal(result.s.p.cycles, interrupted.p.cycles)
+    assert.ok(W.validSave(result.s))
+  }
+  const near = clone(ready)
+  near.p.charge = 4420
+  const high = go(near, 'd83', 'plug')
+  assert.equal(high.t, near.t + (17 + 10) * 60)
+  assert.equal(high.p.fullCharges, 1)
+  try {
+    globalThis.Disruption = {
+      ...Disruption,
+      grid: (...args) => ({ ...Disruption.grid(...args), power: 0.36, signal: 0.5 }),
+    }
+    const charged = go(used, 'd83', 'store')
+    assert.equal(charged.t, used.t + (20 + 38) * 60)
+    assert.equal(charged.l.cash, used.l.cash - 500)
+    assert.equal(charged.outfit.cells, 2)
+    const own = go(charged, 'd83', 'plug')
+    assert.equal(own.t, charged.t + 24 * 60)
+    assert.equal(own.l.cash, charged.l.cash - 100)
+  } finally {
+    globalThis.Disruption = Disruption
+  }
+}
 const all = samples()
 observations(all)
 stores()
+darkPhone()
+outlets()
 protection(all)
 console.log('44 件日用品 · 42 种实用操作、2 件厨房衔接、库存扣除、冷却与跨时段、存读档通过')

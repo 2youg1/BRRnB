@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Power, Blocks, Purse } = globalThis
+const { W, Power, Blocks, Purse, Charging } = globalThis
 
 function step(s, ...args) {
   const r = W.step(s, ...args)
@@ -15,6 +15,15 @@ function refuse(s, ...args) {
   assert.ok(result.error, args.join(' '))
   assert.deepEqual(result.s, before)
   assert.deepEqual(s, before)
+  return result.error
+}
+function wallet(s, ...expected) {
+  const show = (v) => v
+  const html = Purse.view(s, { row: show, note: show, label: show, cash: show, line: show, act: show })
+  assert.equal(Purse.canBoost(s), expected.includes('wallet:boost'))
+  assert.deepEqual(html.match(/wallet:(?:cell|boost)/g) || [], expected)
+  assert.deepEqual([Purse.boostLink(show, s), Purse.cellLink(show, s)].filter(Boolean), expected)
+  return html
 }
 const opening = step(W.create(2030), 'leave')
 function empty(z = 0) {
@@ -62,6 +71,7 @@ const wet = structuredClone(study)
 wet.cabin.blocked = true
 wet.cabin.port = 65
 wet.items.bank = true
+assert.match(wallet(wet), /先晾干或送检/)
 const dry = step(wet, 'tenant', 2)
 assert.equal(dry.p.charge, 0)
 assert.equal(dry.p.cycles, 0)
@@ -71,7 +81,9 @@ refuse(wet, 'wallet', 'boost')
 
 const bank = empty()
 bank.items.bank = true
+wallet(bank, 'wallet:boost', 'wallet:cell')
 const once = step(bank, 'wallet', 'cell')
+wallet(once)
 assert.equal(once.t, bank.t + 18 * 60)
 assert.equal(once.l.cash, bank.l.cash)
 assert.equal(once.p.charge, 280)
@@ -81,9 +93,11 @@ assert.ok(!once.items.bank)
 refuse(once, 'wallet', 'cell')
 const almost = structuredClone(bank)
 almost.p.charge = almost.p.capacity - 10
+assert.match(wallet(almost), /几乎满电/)
 refuse(almost, 'wallet', 'cell')
 
 const boost = step(bank, 'wallet', 'boost')
+wallet(boost, 'wallet:cell')
 assert.equal(boost.t, bank.t + 900)
 assert.equal(boost.p.charge, 45)
 assert.equal(boost.p.cycles, 1)
@@ -107,6 +121,7 @@ assert.ok(iced.history.some((x) => x.title === '公用应急线' && x.text.inclu
 
 const broke = step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave')
 broke.p.charge = 0
+assert.match(wallet(broke), /电子余额不足/)
 refuse(broke, 'wallet', 'boost')
 for (const [id, duration, added] of [
   ['cell', 18, 280],
@@ -123,6 +138,7 @@ for (const [id, duration, added] of [
 }
 const last = structuredClone(bank)
 last.t = W.end - 5 * 60
+assert.match(wallet(last), /来不及/)
 refuse(last, 'wallet', 'cell')
 refuse(last, 'wallet', 'boost')
 for (const action of [
@@ -146,4 +162,44 @@ for (const action of [
   assert.equal(stopped.warmUntil, 0)
   assert.ok(stopped.items.bank)
 }
+function shared() {
+  const s = empty(1)
+  Power.replace(s.p)
+  s.p.charge = 120
+  s.items.bank = true
+  s.tender = 'paper'
+  const rented = step(s, 'charge', 'take')
+  assert.ok(Charging.connected(rented))
+  assert.match(wallet(rented), /先拔掉共享充电宝/)
+  const dark = step(bank, 'charge', 'take')
+  assert.ok(!Purse.chargeable(dark))
+  assert.match(wallet(dark), /先拔掉共享充电宝/)
+  for (const cmd of ['cell', 'boost']) {
+    assert.match(refuse(rented, 'wallet', cmd), /拔掉共享充电宝/)
+  }
+  const seated = step(rented, 'floor', 3)
+  assert.match(Blocks.plan(seated, 1, 3).text, /共享充电宝/)
+  const occupied = step(seated, 'tenant', 3)
+  assert.equal(occupied.borrowedPower.spent - seated.borrowedPower.spent, 18 * 40 * 1000)
+  assert.equal(occupied.p.cycles, seated.p.cycles)
+  assert.ok(occupied.p.charge > seated.p.charge)
+  assert.ok(occupied.p.charge - seated.p.charge <= 18 * 40)
+  assert.ok(occupied.history.some((x) => x.text.includes('没接墙上的插座')))
+  const off = step(seated, 'bankPlug', 'off')
+  wallet(off, 'wallet:cell')
+  assert.equal(Blocks.here(off, 1), 3)
+  const wall = step(off, 'tenant', 3)
+  assert.equal(wall.borrowedPower.spent, off.borrowedPower.spent)
+  assert.equal(wall.p.charge - off.p.charge, 40 * (36 - 0.25))
+  assert.equal(wall.p.cycles, off.p.cycles + 1)
+  assert.ok(!Charging.connected(off))
+  const plugged = step(off, 'wallet', 'cell')
+  assert.equal(Blocks.here(plugged, 1), 3)
+  assert.equal(plugged.borrowedPower.spent, off.borrowedPower.spent)
+  assert.ok(!plugged.items.bank)
+  assert.ok(plugged.p.charge - off.p.charge <= 280)
+  const done = step(plugged, 'charge', 'return')
+  assert.ok(!done.borrowedPower)
+}
+shared()
 console.log('Eight public sockets, old power bank, card lead, cold, damp port and interrupted service passed')

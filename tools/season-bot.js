@@ -20,6 +20,7 @@ const {
   Metabolism,
   Pantry,
   Cargo,
+  Charging,
   Stalls,
   Grocer,
   Provisions,
@@ -45,6 +46,8 @@ const increment = (o, k, n = 1) => {
 }
 const total = (rows) => rows.reduce((n, v) => n + v.amount, 0)
 const outside = new Set([1, 6, 9, 13, 17, 18, 21])
+
+const refund = (e) => e.amount > 0 && (e.housePower || Charging.refunded(e))
 
 function cashflow(s) {
   const group = () => ({ days: 0, paid: 0, spent: 0, lent: 0, refunded: 0, returned: 0, advanced: 0 })
@@ -74,7 +77,7 @@ function cashflow(s) {
     if (item.amount < 0) g.spent -= item.amount
     if (item.kind === 'wage') g.paid += item.amount - (item.advance || 0)
     if (item.label.startsWith('垫付 · ')) g.advanced -= item.amount
-    if (item.housePower && item.amount > 0) g.refunded += item.amount
+    if (refund(item)) g.refunded += item.amount
     if (item.label === '周转借款') g.lent += item.amount
     if (item.principal && item.amount < 0) g.returned += item.principal
   }
@@ -738,7 +741,9 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       ? s.l.entries
           .filter(
             (x) =>
-              x.at >= (d() - recent - 1) * W.D && x.at < (d() - 1) * W.D && x.amount < 0 && x.amount >= -20000
+              x.at >= (d() - recent - 1) * W.D &&
+              x.at < (d() - 1) * W.D &&
+              ((x.amount < 0 && x.amount >= -20000) || refund(x))
           )
           .reduce((n, x) => n - x.amount, 0) /
         (100 * recent)
@@ -1222,7 +1227,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     ordered,
     collected,
     returned,
-    refund: total(s.l.entries.filter((x) => x.amount > 0 && x.housePower)) / 100,
+    refund: total(s.l.entries.filter(refund)) / 100,
     alert,
     notice,
     forewarned,

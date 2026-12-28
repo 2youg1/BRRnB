@@ -444,6 +444,174 @@
     const mood = /心情|开心|不高兴/.test(q) ? '吃腻了，同一份饭也少了点满足感。' : ''
     return [mood + (curry ? plain : note || plain), ['看看我的食袋', '本区便当多少钱？'], [food, cook, record]]
   }
+  const battery = link('电池与充电', 'battery')
+  const wallet = link('钱包与应急', 'wallet')
+  const rentalWords =
+    /共享|租|押金|免押|归还|还到|还回|还给|怎么还|何时还|几时还|时候还|去哪还|哪儿还|怎么收|借还|借(?!线)|边走|带走|计时|计费|超时|半小时|半个钟|几档/
+  const bankWords = /充电宝|共享宝|移动电源|旧宝|租电宝/
+  function phonePower(s, q, x, recent) {
+    const bank = bankWords.test(q)
+    const oldBank = bank && /旧|抽屉|离职箱|工位|松动|接头松/.test(q)
+    const cable = /借线|没带线|没有充电线|没线|借.{1,3}充电线|自带线|自备线/.test(q)
+    const follow =
+      !bank &&
+      !recent?.chat &&
+      recent?.answer.includes('共享充电宝') &&
+      /押金|租时/.test(recent.answer) &&
+      /^(?:那|如果|请问|一共|这个)?(?:押金|归还|怎么还|还到|退钱|几档|多少钱|怎么算|怎么收|拔线|拔掉|(?:几|\d+)分钟)/.test(
+        q
+      )
+    const rental =
+      !oldBank &&
+      (!cable || /共享|押金/.test(q)) &&
+      (follow ||
+        (bank && rentalWords.test(q)) ||
+        /充电柜|还宝|边走边充|原地(?:租用|充电|补电)/.test(q) ||
+        /^(?:请问|这里|现在|本地|给)?(?:手机充电|充电宝)(?:要|得)?(?:多少钱|怎么收费|怎么计价)/.test(q) ||
+        (s.borrowedPower && /^(?:怎么还|退押金|还在哪|哪儿还|归还|这笔租金|拔线|拔掉|还在计费)/.test(q)))
+    const portable = x?.id === 'd83' || x?.id === 'd82'
+    if (!rental && !oldBank && /二手|转卖|卖掉|验货|成色|买|比价|本区多少钱|哪里有卖|还有几个|有多少个/.test(q))
+      return null
+    const unqualified =
+      bank && !cable && !/便携|自备|自带|我有|自己|我的|存电|两格|一格|备用充电线|还剩|几格/.test(q)
+    const mobile = /手机|黑屏|水滴灯|插卡应急|充电口|充电柜|公用插座|公共插座|充电席/.test(q)
+    const socket = /插座|充电席/.test(q)
+    const car = /驻车电池|驻车电源|储能箱/.test(q) || x?.id === 'd17'
+    const feed = car && /手机|给我补电/.test(q)
+    const slow = /八成|80%|充得慢|充电.*慢|越充越慢|慢充|充满.*慢/.test(q) && /充|手机|功率/.test(q)
+    const wet =
+      /水滴灯|湿口|充电口.*(?:潮|水|湿|故障|自检)|(?:受潮|进水|湿了).*充电|接口.*(?:湿|潮|水|自检)/.test(q)
+    const emergency =
+      /黑屏|没电开不了机|没电了?无法开机|插卡(?:应急|补电|充电)|手机.*(?:没电|没了电|开不了机|不亮|关机)|亮不了码|付款码.*(?:不亮|亮不)/.test(
+        q
+      ) ||
+      (mobile && !W.power(s).usable)
+    const blocked = !Moisture.canCharge(s)
+    const detach = Charging.connected(s) ? '换线前先拔掉共享宝，拔线不算归还。' : ''
+    const transfer = (text, next, book, extra) => [text, [next], [battery, extra, guide(s, book)].filter(Boolean)]
+    if (
+      (wet && !(rental && /归还|还回|怎么还|退押/.test(q))) ||
+      (blocked &&
+        !rental &&
+        (emergency || feed || socket || oldBank || unqualified || /给手机充|手机.*充电|充不进/.test(q)))
+    )
+      return transfer(
+        (blocked ? '现在接口没通过自检。' : '水滴灯亮时，接口会暂停供电。') +
+          '换共享宝或插卡也不能接线。先把手机放在干燥处，等自检通过。还认不出插头，可以去新湾数码检修。',
+        '手机黑屏了怎么办？',
+        'h10',
+        s.loaded ? link('新湾数码', 'area:3') : link('手机维护', 'cabin')
+      )
+    if (rental) {
+      if (/充满|自动退|用尽|用完|多少电|多少毫安|容量|断电/.test(q))
+        return transfer(
+          '每台最多给手机补 ' +
+            Charging.capacity +
+            ' mAh。充满会断开，电用尽也会断开。带走的仍按时间计费，交还才停表。',
+          '共享充电宝怎么计费？',
+          'h12'
+        )
+      const price = (s.borrowedPower ? '这笔租借' : local(s)) + '每档 ¥' + Charging.rate(s) + '。'
+      const compare = /自备|自带|便携|哪个快|哪种快/.test(q) ? '自备便携充电宝有存电时是 20 W。' : ''
+      const port = blocked || wet ? '接口没过自检时不能接线，仍可归还。' : ''
+      return transfer(
+        '共享充电宝 5 W，能边走边充。每 30 分钟一档，不满也算，31 分钟就是两档。' +
+          price +
+          '手机到八成后功率减半。原地充完当场还，带走要交押金。押金、附加费和借还看电池页。拔线不等于归还。' +
+          compare +
+          port,
+        '自备便携充电宝怎么用？',
+        'h12'
+      )
+    }
+    if (oldBank)
+      return transfer(
+        (s.items?.bank ? '离职箱里那只旧充电宝还剩一格。' : '离职箱里的旧充电宝现在没在手边。') +
+          '接头松动，10 W，接一次 18 分钟，最多 280 mAh。手机到八成后功率减半。' +
+          detach,
+        '便携充电宝怎么存电？',
+        'h11',
+        wallet
+      )
+    if (emergency)
+      return transfer(
+        '黑屏先摸摸机壳。手机冻透时，放回内袋暖一暖，看看能不能亮。付款码亮不了时，钱包里有插卡应急，电子余额要够 ¥3。公用短线接 15 分钟，最多 45 mAh。接口潮湿时不能插。' +
+          detach,
+        '共享充电宝怎么借？',
+        'h10',
+        wallet
+      )
+    if (socket)
+      return transfer(
+        '楼里的公用插座是 10 W，手机到八成后功率减半。空港出发层有充电席，先看座位费和能坐多久。' + detach,
+        '共享充电宝怎么计费？',
+        'h16',
+        link('空港出发层', 'hub:10:3')
+      )
+    if (!feed && (x?.id === 'd17' || /储能箱/.test(q)) && /还剩|剩余|几格|有多少电|多少格/.test(q)) {
+      const owned = Provisions.has(s, 'd17')
+      return [
+        owned ? '箱子上还亮着 ' + (s.provisions?.cells || 0) + ' 格。' : '手上没有储能箱。',
+        ['储能箱在哪里补电？'],
+        [link('停车电煮', 'kitchen:van')],
+        'd17',
+      ]
+    }
+    if (!feed && (x?.id === 'd17' || /储能箱/.test(q)) && /续电|存电|充电|补电|怎么充|哪里充/.test(q)) {
+      const cell = Kitchen.charge(s)
+      const where = '打开做饭，选停车电煮，在独立储能一栏找补电站。'
+      const now = !Provisions.has(s, 'd17')
+        ? '要先带上储能箱。'
+        : cell.reason || '这里能补 ' + cell.qty + ' 格，¥' + cell.fee + '，约 ' + cell.min + ' 分钟。'
+      return [where + now, ['储能箱能给手机充电吗？'], [link('停车电煮', 'kitchen:van'), guide(s, 'h13')], 'd17']
+    }
+    if (feed)
+      return transfer(
+        '驻车电池和车载储能箱给手机供电都是 20 W，手机到八成后功率减半。两边各扣各的余电。用驻车电池还要留意暖器，用储能箱就得给下一锅饭留电。' +
+          detach,
+        '共享充电宝怎么计费？',
+        'h13'
+      )
+    if (unqualified)
+      return transfer(
+        '共享充电宝 5 W，按借用时间收费，押金和借还看电池页。自备便携充电宝要先存电，给手机补电是 20 W。离职箱里接头松的旧宝只有 10 W。手机到八成后，充电功率都减半。',
+        '共享充电宝怎么计费？',
+        'h12',
+        food
+      )
+    if (
+      cable ||
+      ((portable || /移动电源/.test(q)) &&
+        !/多少钱|价格|贵吗|便宜|几块|哪里卖|有货|库存|磨损/.test(q) &&
+        (bank || /备用充电线|存电|充电线|几格|补电|充手机|手机充电/.test(q)))
+    ) {
+      const has = Provisions.has(s, 'd83')
+      const line = Provisions.has(s, 'd82') ? '带着备用充电线，不用借线。' : '借线 ¥1，多花 10 分钟。'
+      return [
+        '便携充电宝空电交货，先在柜台存电。共两格，每格最多给手机补 1000 mAh。' +
+          (has ? '手头还剩 ' + (s.outfit?.cells || 0) + ' 格。' : '') +
+          line +
+          '自带线和借线都是 20 W。手机到八成后功率减半。' +
+          (blocked ? '现在接口没过自检，不能接线。' : detach),
+        ['共享充电宝怎么计费？', '备用充电线多少钱？'],
+        [battery, food, guide(s, 'h11')],
+        portable ? x.id : 'd83',
+      ]
+    }
+    if (slow)
+      return transfer(
+        '手机充到八成后，功率降到前半段的一半。共享充电宝 5 W，公用插座 10 W，自备便携充电宝、驻车电池和车载储能箱是 20 W。多等一会儿可能跨过下一档租时。',
+        '共享充电宝怎么计费？',
+        'h12'
+      )
+    if (mobile && !x && /充电|补电|怎么充|哪里充|充得快/.test(q) && !/健康度|换电池|剩多少|有多少电/.test(q))
+      return transfer(
+        '赶路可以借共享充电宝，5 W，押金和借还看电池页。能坐下来，楼里的公用插座是 10 W。自带便携充电宝有存电时是 20 W。手机到八成后功率减半。',
+        '共享充电宝怎么计费？',
+        'h12'
+      )
+    return null
+  }
   function cityNotice(s, q) {
     if (/充电|补电|电池|手摇|储能|车充|车里|车内|车厢|驻车|车载|(?:手机|暖手宝).*(?:电|关机)/.test(q)) return null
     const board = link('看街区公报', 'grid:' + s.loc + (W.instrument(s, 'info') ? ':info' : ''))
@@ -728,7 +896,7 @@
     d14: '配户外炉具和燃料罐，到北岸、城南等露天灶位。小炒要两样食材，炖煮可以只下一样。',
     d15: '还要便携炒锅和燃料罐。车里不点火，天气差时露天灶会关。',
     d16: '仅限露天灶。开新罐后能做四份，跟炒锅和炉具一起用。',
-    d17: '给电煮锅单独供电。一锅 30 格，充电柜 ¥9 补至多 180 格。',
+    d17: '给电煮锅单独供电，一锅 30 格。也可按 20 W 给手机补电，手机到八成后功率减半。',
     d18: '到露天灶收工时少花四分钟，炒完锅底也好收拾些。',
     d19: '菜和主料一起下锅时，切配会快一点。单份冲泡用不着。',
     d20: '放在行李里减缓干货损耗。做干粮、加调味料时会磨损。',
@@ -744,8 +912,8 @@
     d54: '先戴棉手套或劳保手套，再套上这一层。',
     d80: '要配五号电池，装一次照明八小时。',
     d81: '配电池手电筒，一组能亮八小时。',
-    d82: '和便携充电宝一起用，补电少花十分钟。',
-    d83: '空电交接。先在柜台存电，再给手机补电。带上备用充电线能省时。',
+    d82: '搭配便携充电宝给手机补电，省下借线的 ¥1 和 10 分钟。',
+    d83: '空电交接。先存电，两格，每格最多 1000 mAh。自带线和借线都是 20 W。',
     d87: '带去借灶，免租一次餐具。还能转卖，按成色折价。',
     d88: '吃罐头或拿罐头做饭时能省四分钟。',
   }
@@ -759,7 +927,7 @@
       ? '食袋里选「' +
         op.title +
         '」' +
-        (op.minutes ? '，用时 ' + op.minutes + ' 分钟' : '') +
+        (op.minutes ? (op.dark ? '，最长 ' : '，用时 ') + op.minutes + ' 分钟' : '') +
         '。' +
         (op.reason || '')
       : ''
@@ -1204,11 +1372,12 @@
         [self, clinic, guide(s, 'k14')],
       ])
     }
+    const fabricAdvice = !direct && !/讲个故事|聊一会|讲笑话/.test(q) && Fabrics.consult(s, q)
     if (
       /暖手宝|热水袋|暖水袋|烫伤|烫红|暖具|(?:手|皮肤|脚|腿|身上|背上|胳膊).*起(?:了)?(?:泡|水疱|水泡)|^水疱/.test(
         q
       ) ||
-      ((choice === 'd06' || /暖贴|暖包/.test(q)) &&
+      (((choice === 'd06' && !fabricAdvice) || /暖贴|暖包/.test(q)) &&
         /怎么用|如何用|使用|过夜|睡|叠|烫|保暖|能用多久|贴多久|发热/.test(q))
     ) {
       return reply(
@@ -1254,17 +1423,14 @@
         [link('车窗与寝具', 'cabin'), rest, guide(s, exhaust ? 'k16' : 'k15')],
       ])
     }
-    if (!direct && !/讲个故事|聊一会|讲笑话/.test(q)) {
-      const advice = Fabrics.consult(s, q)
-      if (advice) {
-        const { text, book, bedQuestion } = advice
-        const next = bedQuestion
-          ? ['哪里能晾被子？', '车窗为什么会起雾？']
-          : ['衣服湿了怎么办？', '哪件外套挡风？', '羊毛短呢怎么样？']
-        const detail =
-          bedQuestion && Garage.model(s) !== 'none' ? link('车窗与寝具', 'cabin') : link('随身物品', 'items')
-        return reply([text, next.filter((t) => !q.includes(t.slice(0, -1))), [detail, self, guide(s, book)]])
-      }
+    if (fabricAdvice) {
+      const { text, book, bedQuestion } = fabricAdvice
+      const next = bedQuestion
+        ? ['哪里能晾被子？', '车窗为什么会起雾？']
+        : ['衣服湿了怎么办？', '哪件外套挡风？', '羊毛短呢怎么样？']
+      const detail =
+        bedQuestion && Garage.model(s) !== 'none' ? link('车窗与寝具', 'cabin') : link('随身物品', 'items')
+      return reply([text, next.filter((t) => !q.includes(t.slice(0, -1))), [detail, self, guide(s, book)]])
     }
     if (askHealth) {
       const prior =
@@ -1381,6 +1547,8 @@
         links: links.slice(0, 3),
       }
     }
+    const power = phonePower(s, q, x, recent)
+    if (power) return reply(power)
     const notice = !direct && cityNotice(s, q)
     if (notice) return reply(notice)
     const price =
@@ -1552,8 +1720,8 @@
           ' mAh，低温锁定 ' +
           Math.round(p.locked) +
           ' mAh。打开电池页能看充电点和费用。',
-        ['充电宝怎么用？'],
-        [link('电池与充电', 'battery')],
+        ['共享充电宝怎么计费？', '手机黑屏了怎么办？'],
+        [battery, guide(s, 'h10')],
       ])
     }
     if (!direct && /你能做什么|你能干嘛|如何提问|功能介绍|怎么问/.test(q))
@@ -1566,7 +1734,7 @@
       ])
     if (/车上做饭|车上煮饭|车载做饭|做饭.*工具|做饭.*买|锅具|露天灶|灶位|厨具/.test(q) && !direct) {
       return reply([
-        '车上停稳卸货，电煮锅配独立储能箱，两件标价共 ¥275。露天灶另用便携炒锅、户外炉具和燃料罐。车里禁用明火。',
+        '车上停稳卸货，电煮锅配独立储能箱。露天灶另用便携炒锅、户外炉具和燃料罐。车里禁用明火。',
         ['电煮锅和储能箱一共多少钱？', '借灶多少钱？'],
         [cook, old],
       ])

@@ -48,6 +48,129 @@ function record(s, question, id = '', history = [], k = 'm') {
 }
 {
   const s = base()
+  const old = structuredClone(s)
+  for (const provider of ['c', 'm']) {
+    const history = [record(s, '共享充电宝怎么收费？', 'd83', [], provider)]
+    for (const q of [
+      '租充电宝多少钱？',
+      '借共享宝能免押金吗？',
+      '31 分钟怎么算？',
+      '怎么还？',
+      '手机充电多少钱？',
+      '充电柜能原地用吗？',
+    ]) {
+      const r = ask(s, q, 'd83', history, provider)
+      assert.equal(r.id, '')
+      assert.match(
+        r.text,
+        /共享充电宝 5 W.*30 分钟.*31 分钟.*两档.*城南货场每档 ¥2.*原地充完当场还.*带走要交押金.*拔线不等于归还/
+      )
+      assert.doesNotMatch(r.text, /便携充电宝|结账|打包|超市|押金 ¥/)
+      assert.ok(r.links.some((v) => v.go === 'nav:battery'))
+      assert.ok(r.links.some((v) => v.title.includes('H12')))
+    }
+    history.push(record(s, '31 分钟怎么算？', '', history, provider))
+    assert.match(ask(s, '那押金呢？', '', history, provider).text, /押金.*借还看电池页/)
+    for (const id of ['d82', 'd83', 'v01']) {
+      const price = ask(s, I.item(id).name + '多少钱？', '', history, provider)
+      assert.equal(price.id, id)
+      assert.doesNotMatch(price.text, /共享|押金|借用/)
+    }
+    for (const [q, expected, id] of [
+      ['充电宝没带线可以借吗？', /两格.*1000 mAh.*借线 ¥1.*10 分钟.*20 W.*八成后功率减半/, 'h11'],
+      ['借线多少钱？', /借线 ¥1.*10 分钟.*20 W/, 'h11'],
+      ['我的移动电源一格能充多少？', /两格.*1000 mAh.*20 W/, 'h11'],
+      ['手机黑屏了怎么办？', /内袋.*插卡应急.*¥3.*15 分钟.*45 mAh/, 'h10'],
+      ['插卡补电要多少钱？', /插卡应急.*¥3.*15 分钟.*45 mAh/, 'h10'],
+      ['充电口潮了还能插卡吗？', /插卡也不能接线.*自检/, 'h10'],
+      ['湿口能用共享宝吗？', /换共享宝或插卡也不能接线/, 'h10'],
+      ['共享和自带充电宝哪个快？', /共享充电宝 5 W.*自备便携充电宝.*20 W/, 'h12'],
+      ['旧充电宝能充多少？', /接头松动.*10 W.*18 分钟.*280 mAh/, 'h11'],
+      ['公用插座多少瓦？', /公用插座.*10 W.*座位费/, 'h16'],
+      ['储能箱能给手机充电吗？', /驻车电池.*储能箱.*20 W.*八成后/, 'h13'],
+      ['手机充到 80% 怎么变慢了？', /八成.*一半.*5 W.*10 W.*20 W/, 'h12'],
+    ]) {
+      const res = ask(s, q, '', [], provider)
+      assert.ok(!res.chat && res.links.some((v) => v.go === 'nav:battery'), q)
+      assert.match(res.text, expected, q)
+      assert.ok(
+        res.links.some((v) => v.go === 'nav:hub:8:4' && v.title.includes(id.toUpperCase())),
+        q
+      )
+      const read = ask({ ...s, pages: { [id]: s.t } }, q, '', [], provider)
+      assert.ok(
+        read.links.some((v) => v.go === 'nav:leaf:' + id),
+        q
+      )
+    }
+  }
+  assert.deepEqual(s, old)
+  const step = (state, ...a) => {
+    const result = W.step(state, ...a)
+    assert.equal(result.error, undefined)
+    assert.ok(!result.s.failure && W.validSave(result.s))
+    return result.s
+  }
+  assert.match(ask(seed.s, '充电宝多少钱？').text, /北岸工业园每档 ¥3/)
+  const rented = step(seed.s, 'charge', 'take')
+  assert.ok(Charging.connected(rented))
+  assert.match(ask(rented, '怎么用自备充电宝？').text, /换线前先拔掉共享宝/)
+  assert.equal(Charging.status({ ...rented, t: rented.t + 30 * 60 }).fee, 3)
+  assert.equal(Charging.status({ ...rented, t: rented.t + 30 * 60 + 1 }).fee, 6)
+  const arrived = step(step(rented, 'travel', 5), 'drive', 'on')
+  assert.equal(arrived.loc, 5)
+  assert.ok(arrived.borrowedPower)
+  const quote = ask(arrived, '拔掉了怎么还收费？')
+  assert.match(quote.text, /这笔租借每档 ¥3.*拔线不等于归还/)
+  assert.doesNotMatch(quote.text, /每档 ¥2|押金 ¥/)
+  const returned = step(arrived, 'charge', 'return')
+  assert.ok(!returned.borrowedPower)
+  assert.match(ask(returned, '租充电宝多少钱？').text, /城南货场每档 ¥2/)
+  const empty = structuredClone(seed.s)
+  I.receive(empty, I.item('d83'), 1)
+  const ready = step(empty, 'ration', 'd83', 'store')
+  assert.equal(ready.outfit.cells, 2)
+  const used = step(ready, 'ration', 'd83', 'plug')
+  assert.match(ask(used, '我的便携充电宝还有几格？').text, /还剩 1 格.*借线 ¥1/)
+  I.receive(used, I.item('d82'), 1)
+  assert.match(ask(used, '我的充电宝怎么用？').text, /带着备用充电线.*不用借线.*20 W/)
+  const wet = { ...used, cabin: { ...used.cabin, blocked: true } }
+  for (const q of ['我要给手机充电', '插卡应急怎么用？', '公用插座能充吗？', '旧充电宝能用吗？']) {
+    const r = ask(wet, q)
+    assert.match(r.text, /没通过自检.*插卡也不能接线/)
+    assert.ok(r.links.some((v) => v.go === 'nav:cabin'))
+  }
+  assert.match(ask(wet, '共享充电宝怎么还？').text, /归还.*不能接线/)
+  const wetRental = { ...arrived, cabin: { ...arrived.cabin, blocked: true } }
+  assert.match(ask(wetRental, '水滴灯还亮着可以归还共享宝吗？').text, /不能接线.*仍可归还/)
+  const wetReturn = step(wetRental, 'charge', 'return')
+  assert.ok(!wetReturn.borrowedPower)
+  assert.match(Charging.quote(wetReturn, 'take').issue, /自检/)
+  assert.match(ask(s, '手机还有多少电？').text, /手机可用.*低温锁定/)
+  const sent = step(step(seed.s, 'aiPlan', 'c'), 'ask', 'c', { id: 'd83', text: '租充电宝多少钱？' })
+  assert.equal(sent.chats.c.at(-1).id, '')
+  assert.match(sent.chats.c.at(-1).answer, /共享充电宝 5 W/)
+  const dead = structuredClone(sent)
+  dead.p.charge = 0
+  const refused = W.step(dead, 'ask', 'c', { text: '手机黑屏了怎么办？' })
+  assert.ok(refused.error)
+  assert.deepEqual(refused.s, dead)
+  const seat = step(step(step(seed.s, 'travel', 8), 'drive', 'on'), 'floor', 4)
+  for (const [id, pattern] of [
+    ['h10', /黑屏.*内袋.*插卡/],
+    ['h12', /共享柜.*二十九分钟.*三十一分钟.*八成.*押金/],
+    ['h13', /电煮锅.*手机.*驻车电池.*锅/],
+  ]) {
+    const book = Library.articles.find((a) => a.id === id)
+    assert.match(book.text, pattern)
+    assert.doesNotMatch(book.text, /d83|mAh|\d+ W|电池页/)
+    const read = step(seat, 'read', id)
+    assert.equal(read.t, seat.t + W.H)
+    assert.equal(Library.reference(read, id).go, 'nav:leaf:' + id)
+  }
+}
+{
+  const s = base()
   for (const [id, q] of [
     ['n01', '你好'],
     ['nose', '讲个笑话吧'],
@@ -114,6 +237,18 @@ function record(s, question, id = '', history = [], k = 'm') {
   const s = base()
   const quote = Grocer.basket(s, 'mart', { d13: 1, d17: 1 })
   assert.ok(!quote.reason)
+  assert.doesNotMatch(ask(s, '车上做饭要哪些工具？').text, /¥/)
+  const supply = structuredClone(s)
+  assert.match(ask(supply, '储能箱哪里补电？').text, /带上储能箱/)
+  I.receive(supply, I.item('d17'), 1)
+  const station = ask(supply, '储能箱在哪里补电？')
+  assert.match(ask(supply, '没电开不了机怎么办？').text, /插卡应急/)
+  assert.match(ask(supply, '共享充电宝充满自动退吗？').text, /4500 mAh.*交还/)
+  assert.match(ask(supply, '车载储能箱还剩几格？').text, /180 格/)
+  const plan = Kitchen.charge(supply)
+  assert.ok(station.links.some((l) => l.go === 'nav:kitchen:van'))
+  assert.ok(station.text.includes('¥' + plan.fee) && station.text.includes(plan.min + ' 分钟'))
+  assert.match(ask(supply, '储能箱能给手机充电吗？').text, /20 W/)
   const question = '超市电煮锅和储能箱一共多少钱？'
   const text = ask(s, question).text
   assert.ok(text.includes('¥' + quote.total) && text.includes('结账 ' + quote.min + ' 分钟'), text)

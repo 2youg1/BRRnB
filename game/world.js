@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Charging) require('./charging.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
   if (!globalThis.Provisions) require('./provisions.js')
@@ -300,6 +301,7 @@
     return e ? story(e)[e.major ? 6 : 2] : 0
   }
   function delayFor(s, cmd, a) {
+    if (cmd === 'charge' && a === 'return') return null
     if (cmd === 'clockin') return Incidents.paper(s)
     if (
       (cmd === 'eat' && a !== 'hot') ||
@@ -334,12 +336,8 @@
   }
   const bowlPrice = (s, z = s.loc) =>
     (s.items.cup ? 12 : 14) + (affected(s, 'pipes') ? 8 : 0) + Winter.kitchen(s, z).price
-  const chargingTime = (s, percent) =>
-    (+percent === 80 ? 25 : 55) +
-    extra(s, 'grid') +
-    delay(s, 'charge') +
-    (Pressures.has(s, 'station') ? 25 : 0) +
-    L.network(s).delay
+  const chargingTime = (s, percent) => Charging.short(s, percent).duration
+  const chargeFee = (s, percent) => Charging.short(s, percent).fee
 
   const openingMinutes = Object.freeze({
     morning: 483,
@@ -830,7 +828,6 @@
   }
   const restCost = (s) => Parking.plan(s, 'park').fee
   const service = (s, place, from, to) => s.loc === place && minute(s) >= 60 * from && minute(s) < 60 * to
-  const chargeFee = (s) => (s.loc === 5 ? 2 : 5) + (Pressures.has(s, 'station') ? 4 : 0) + L.network(s).fee
   const shelter = Repose.shelter
   const daylight = (s) => minute(s) >= 360 && minute(s) < 1080
   const lowTonight = (s) => forecast(s, Math.min(100, day(s) + Number(minute(s) >= 360))).low
@@ -1115,7 +1112,7 @@
     }
     assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
     assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
-    Admission.prepare(s, cmd, a)
+    Admission.prepare(s, cmd, a, b)
     const api = {
       ...physical,
       energy,
@@ -1444,18 +1441,13 @@
       s.warmUntil = s.t + H
       note(s, '内袋', s.p.charge ? '手机捂热了，屏幕重新亮起来。' : '手机捂热了，电池依旧是空的。')
     } else if (cmd === 'charge') {
-      assert(Moisture.canCharge(s), '充电口有水滴警示。到车厢晾干手机或送检。')
-      const percent = +a
-      assert(
-        [80, 100].includes(percent) && s.p.charge + 0.000003 < (s.p.capacity * percent) / 100,
-        '已达到充电上限。'
-      )
-      counter(s, '充电柜', chargeFee(s))
-      advance(s, chargingTime(s, percent))
-      Power.fill(s.p, percent)
-      s.warmUntil = s.t + 1800
-      note(s, '已拔线', '充至 ' + percent + '% · 满充容量 ' + s.p.capacity.toFixed(1) + ' mAh。')
+      Charging.act(s, a, api)
+    } else if (cmd === 'fastCharge') {
+      Charging.fast(s, a, b, api)
+    } else if (cmd === 'bankPlug') {
+      Charging.plug(s, a, api)
     } else if (cmd === 'replace') {
+      assert(!Charging.connected(s), '先拔掉共享充电宝。')
       assert(service(s, 3, 9, 20))
       counter(s, '更换电池', 499)
       advance(s, 90)
@@ -1770,6 +1762,7 @@
         !Dispatch.valid(state) ||
         !Purse.valid(state) ||
         !Power.valid(state) ||
+        !Charging.valid(state) ||
         !Frost.valid(state) ||
         !Garage.valid(state) ||
         !Supply.valid(state) ||

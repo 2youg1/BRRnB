@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'icons', 'desk', 'checkup-view', 'kitbag'])
   require('../game/' + file + '.js')
-const { W, Kitbag: K } = globalThis
+for (const file of ['slot', 'folio', 'logbook']) require('../game/' + file + '.js')
+const { W, Ledger, Slot, Folio, Kitbag: K } = globalThis
 const office = W.create(2030)
 const city = W.step(office, 'leave').s
 const fixture = (day, hour, z, source = city) => {
@@ -171,6 +172,23 @@ assert.doesNotMatch(a, /wait:180/)
 assert.match(a, /42 分钟/)
 library.inside.direct = true
 assert.doesNotMatch(view(library, 'time'), /data-go="wait:/)
+const outing = step(step(city, 'buy', 'gloves'), 'walk', 'porch')
+const text = `小票上写的 "&yen;" 与 '¥'，甲 & 乙。`
+const escaped = '小票上写的 &quot;&amp;yen;&quot; 与 &#39;¥&#39;，甲 &amp; 乙。'
+outing.history.at(-1).title = '出门走走 · ' + text
+outing.history.at(-1).text = text
+outing.l.entries.at(-1).label = text
+assert.ok(Ledger.earn(outing.l, 'part-time', text, 1200, outing.t + W.H))
+const shared = Slot.exportText(outing, true)
+const loaded = Slot.read(shared).state
+const journal = { ...ui, ribbonLink: () => '', money: ui.cash, note: (value) => '<p>' + value + '</p>' }
+const folio = (key) => Folio.view(loaded, key, '', '', journal)[1]
+const diary = folio('history')
+assert.ok(diary.includes('<small>出门走走 · ' + escaped + '</small>'))
+assert.ok(diary.includes('<b>出门走走 · ' + escaped + '</b><p>' + escaped + '</p>'))
+assert.ok(view(loaded, 'time').includes(escaped + '</small><p>' + escaped + '</p>'))
+assert.equal(folio('receipts').split(escaped).length - 1, 2)
+assert.equal(Slot.exportText(loaded, true), shared)
 console.log(
   'Kitbag',
   checks,

@@ -3498,7 +3498,7 @@
                   a.title +
                   '</b><span>' +
                   (a.cost ? '¥' + a.cost + ' · ' : '') +
-                  (a.minutes ? a.minutes + ' 分钟' : Icon('arrow')) +
+                  (a.minutes ? (a.dark ? '最长 ' : '') + a.minutes + ' 分钟' : Icon('arrow')) +
                   '</span>',
                 'al-use',
                 !!a.reason

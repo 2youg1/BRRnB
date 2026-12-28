@@ -23,6 +23,7 @@
     'use',
     'sub',
     'record',
+    'bankPlug',
   ])
   const phoneActions = new Set(['ask', 'aiPlan', 'open', 'subscribe', 'listen'])
   const remote = (cmd, a) =>
@@ -38,9 +39,12 @@
     indoorActions.has(cmd) ||
     remote(cmd, a) ||
     (cmd === 'heatkit' && ['stop', 'liner', 'palm', 'patch'].includes(a))
-  function prepare(s, cmd, a) {
+  function prepare(s, cmd, a, b) {
     if (!s.inside) return
-    if (!indoor(cmd, a) || (s.inside.direct && remote(cmd, a))) {
+    const portable =
+      (cmd === 'wallet' && a === 'cell') ||
+      (cmd === 'ration' && ['d82', 'd83'].includes(a) && b === 'plug' && Provisions.has(s, 'd82'))
+    if ((!portable && !indoor(cmd, a)) || (s.inside.direct && remote(cmd, a))) {
       s.inside = null
       return
     }

@@ -155,7 +155,7 @@
         const danger = CabinAir.cookIssue(s)
         if (danger) return danger
         if (s.cabin?.water >= 85 || s.cabin?.trim >= 70) return '车窗在淌水，先收拾湿气。'
-        if ((s.provisions?.cells || 0) < 30) return '独立储能不足 30 格，先到充电柜续电。'
+        if ((s.provisions?.cells || 0) < 30) return '独立储能不足 30 格，先到补电站续电。'
       } else {
         if (!outdoor.includes(s.loc)) return '仅限露天灶位，北岸、城南、松岭等处有。'
         if (t < 360 || t + minutes > 1200) return '露天灶位 06:00–20:00 开放，需留出收锅时间。'
@@ -894,7 +894,7 @@
         ? line('独立储能', cells + ' / 360') +
           (cell.reason
             ? note(cell.reason)
-            : row('kitchen:charge', '柜台充电 +' + cell.qty, cell.min + ' 分钟', '¥9', 'battery'))
+            : row('kitchen:charge', '补电站 +' + cell.qty + ' 格', cell.min + ' 分钟', '¥' + cell.fee, 'battery'))
         : '') +
       (has(s, 'd15') ? line('炉具余量', fuel + ' 格 · 备用 ' + value(s, 'd16') + ' 罐') : '') +
       (p.soil
@@ -951,6 +951,7 @@
     plan,
     blend,
     reheatPlan,
+    charge,
     reheat,
     boxes,
     payload,

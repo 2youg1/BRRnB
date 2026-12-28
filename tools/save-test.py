@@ -206,6 +206,7 @@ def transfer(browser, url, work):
     other = open_game(1280)
     click(other, "nav:settings")
     load_to(other, "share-world")
+    assert "不含问津对话。" in other.locator(".save-ticket").inner_text()
     assert code in other.locator(".save-ticket").inner_text()
     assert disk(other) is None and not other.locator('[data-go="backuphere"]').count()
     click(other, "yes")
@@ -217,6 +218,8 @@ def transfer(browser, url, work):
     click(other, "begin", "yes", "opening:skip", "leave", "yes", "opening:skip", "nav:settings")
     assert disk(other) == opening
     load_to(other, "full-world")
+    assert "含问津对话。" in other.locator(".save-ticket").inner_text()
+    assert "不含问津对话" not in other.locator(".save-ticket").inner_text()
     assert code in other.locator(".save-ticket").inner_text()
     assert download(other, work, "before-restore", "backuphere") == opening
     click(other, "no")
@@ -228,6 +231,10 @@ def transfer(browser, url, work):
     click(other, "continue", "nav:phone", "nav:assistant")
     assert question in other.locator(".sheet").inner_text()
     click(other, "close", "nav:settings")
+    load_to(other, "share-world")
+    assert "不含问津对话。载入后，本机的对话也会被替换。" in other.locator(".save-ticket").inner_text()
+    click(other, "no")
+    assert disk(other) == full and disk(other, spare) == opening
     for text, message in [
         ("{", "JSON"),
         (json.dumps({"schema_version": 2}), "更新的游戏版本"),

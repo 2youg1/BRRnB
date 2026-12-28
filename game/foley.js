@@ -357,7 +357,7 @@ function reject(args, s, still = false) {
 }
 const actions = {
   punch: 'clockin academy patrol load permit badge winter',
-  clasp: 'clockout reserve book deliver drop pass locker replace',
+  clasp: 'clockout reserve book deliver drop pass locker replace bankPlug fastCharge',
   page: 'read meet record resolve tenant civic retire leave export',
   fold: 'wallet borrow repay buy charge grocer benefits claim',
   bench: 'move retrofit cabin repair wash mend',
