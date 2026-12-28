@@ -6,11 +6,15 @@
   const volumes = { thin: 7.8, long: 11.52, insulated: 7.35 }
   const clamp = (n, cap = 100) => Math.max(0, Math.min(cap, n))
   const relax = (v, target, rate) => target + (v - target) * Math.exp(-rate)
-  const saturation = (t) => 6.112 * Math.exp((17.67 * t) / (243.5 + t))
+  const saturation = (t) => 6.112 * Math.exp(t < 0 ? (22.46 * t) / (272.62 + t) : (17.67 * t) / (243.5 + t))
+  const legacyDensity = (t) => (216.68 * 6.112 * Math.exp((17.67 * t) / (243.5 + t))) / (273.15 + t)
   const density = (t, air = t) => (216.68 * saturation(t)) / (273.15 + air)
   const humidity = (c) => clamp((c.vapor / density(c.temp)) * 100)
   const wet = (s) => s.physio?.wet || 0
-  const inVan = (s) => model(s) !== 'none' && (s.asleep || s.parked) && s.lodging !== 'hotel'
+  const inVan = (s) =>
+    model(s) !== 'none' &&
+    !!(s.asleep || s.recline || s.parked) &&
+    !['hotel', 'berth', 'quilt', 'refuge'].includes(s.lodging)
   const hasBed = (s) => s.bed && s.bed !== 'removed'
   const openBed = (s) => ['bag', 'mat', 'flat'].includes(s.bed)
   const outside = (s) =>
@@ -35,14 +39,14 @@
       vent: false,
       temp: w.temp,
       glass: w.temp,
-      vapor: (density(w.temp) * w.rh) / 100,
+      vapor: Math.max(0.00001, (density(w.temp) * (w.rh ?? 70)) / 100),
       water: 0,
       trim: 0,
       bedding: 0,
       port: 0,
       fault: false,
       blocked: false,
-      wind: w.wind,
+      wind: w.wind || 0,
     }
   }
 
@@ -61,7 +65,7 @@
       within(c.temp, -70, 70) &&
       within(c.glass, -70, 70) &&
       within(c.wind, 0, 100) &&
-      within(c.vapor, 0.00001, density(c.temp) + 1e-7) &&
+      within(c.vapor, 0.00001, Math.max(legacyDensity(c.temp), density(c.temp)) + 1e-7) &&
       within(c.water, 0, 220) &&
       ['trim', 'bedding', 'port'].every((key) => within(c[key], 0, 100))
     )
@@ -73,43 +77,76 @@
     return { uptake: part.uptake, drying: part.drying * (1 - 0.62 * trapped) }
   }
 
-  function conditions(s, c, w) {
+  function conditions(s, c, w, watts = 0, fanPower = 0) {
     const type = model(s)
-    const volume = volumes[type]
+    const volume = volumes[type] || volumes.thin
     const sleep = inVan(s)
-    const drive = s.labor === 'drive'
-    const leak = s.door >= 4 ? 1 : 0.05 * (s.door || 0)
-    const sun = Math.min(1, w.uv / 3)
-    const background = (0.32 + 0.032 * w.wind) * (type === 'insulated' ? 0.78 : 1)
-    const vent = c.vent ? (1.8 + 0.12 * w.wind) * (type === 'long' ? 1.16 : 1) : 0
-    const exchange = background + leak * (0.52 + 0.054 * w.wind) + vent + (drive ? 2.4 : 0)
-    const heat = sleep
-      ? 6 + (s.lodging === 'heat' ? 3 : 0) + (s.curtain?.hung ? 1.3 : 0) + (globalThis.Retrofit?.air(s) || 0)
-      : 0
-    const target = drive
-      ? Math.max(8, Math.min(19, w.temp + 21))
-      : w.temp + (heat + 8 * sun) / (1 + 0.36 * exchange)
-    const source = (sleep ? 14 : drive ? 10 : 0) + (s.odor === 1 ? 3 : 0) + (sleep || drive ? wet(s) * 0.045 : 0)
-    return { sleep, drive, leak, sun, exchange, target, source, volume, ambient: (density(w.temp) * w.rh) / 100 }
+    const drive = !!(s.transit && s.labor === 'drive' && type !== 'none')
+    const occupied = sleep || drive
+    const sleeping = sleep && !!s.asleep
+    const i = s.retrofit?.installed || {}
+    const damage = s.door >= 4 ? 1 : s.door >= 3 ? 0.55 : 0.05 * (s.door || 0)
+    const wind = Math.max(0, w.wind || 0)
+    const sun = Math.min(1, (w.uv || 0) / 3)
+    const passive =
+      (type === 'insulated' ? 0.56 : 0.77) +
+      Math.min(20, wind) * 0.085 +
+      Math.sqrt(Math.abs(c.temp - w.temp)) * 0.07 +
+      damage * (0.32 + 0.055 * wind) -
+      (i.seal ? 0.25 : 0)
+    const openings = (s.tailgateOpen || s.airTow ? 15 + wind : 0) + (c.vent ? 1.65 + wind * 0.24 : 0)
+    const flow = fanPower >= 10 ? 26 : fanPower >= 4 ? 11 : 0
+    const exchange = Math.max(0.36, passive) + openings + (drive ? 4.8 : 0) + flow / volume
+    const wall =
+      (type === 'insulated' ? 28 : type === 'long' ? 53 : 44) *
+      (1 - 0.2 * Number(!!i.liner) - 0.12 * Number(!!i.pane) - 0.1 * Number(!!i.floor) - 0.04 * Number(!!i.seal))
+    const loss = wall + 0.33 * exchange * volume + wind * 0.46
+    const passenger = occupied ? (sleeping ? 49 : 70) : 0
+    const driveHeat = drive ? Math.max(0, Math.min(2500, loss * (19 - w.temp))) : 0
+    const heat = watts * 0.46 + passenger + driveHeat + sun * (s.curtain?.hung ? 105 : 185)
+    const target = Math.max(-69, Math.min(69, w.temp + heat / loss))
+    const leak = damage + (s.tailgateOpen ? 0.9 : 0)
+    const vapor = (occupied ? (sleeping ? 26 : 34) : 0) + (s.odor === 1 ? 3 : 0) + (occupied ? wet(s) * 0.045 : 0)
+    return {
+      sleep,
+      drive,
+      occupied,
+      leak,
+      sun,
+      exchange,
+      target,
+      volume,
+      relax: loss / (volume * 4.45),
+      vapor,
+      output: occupied ? (sleeping ? 11000 : 15000) : 0,
+      ambient: (density(w.temp) * (w.rh ?? 70)) / 100,
+    }
   }
 
-  function airStep(c, w, p) {
-    const dt = 0.25
-    const volume = p.volume
-    c.temp = relax(c.temp, p.target, (p.drive ? 2.4 : 0.74 + 0.28 * p.exchange) * dt)
-    const pane = w.temp + (c.temp - w.temp) * (p.drive ? 0.72 : 0.36) + p.sun * 2
+  function exchangeAir(s, c, w, p, seconds) {
+    const dt = seconds / H
+    const { volume, exchange } = p
+    c.wind = w.wind || 0
+    c.temp = relax(c.temp, p.target, p.relax * dt)
+    const pane =
+      w.temp + (c.temp - w.temp) * (s.retrofit?.installed?.pane ? 0.74 : p.drive ? 0.66 : 0.36) + p.sun * 2
     c.glass = relax(c.glass, pane, 2.7 * dt)
-    const outsideMix = p.ambient + p.source / (volume * p.exchange)
-    c.vapor = relax(c.vapor, outsideMix, p.exchange * dt)
-    const limit = density(c.temp)
-    const dewLimit = Math.min(limit, density(c.glass, c.temp))
-    const change = (c.vapor - dewLimit) * volume
-    const transfer =
-      change > 0
-        ? Math.max((c.vapor - limit) * volume, change * (1 - Math.exp(-2.6 * dt)))
-        : -Math.min(c.water, -change * (1 - Math.exp(-(c.glass < 0 ? 0.53 : 1.45) * dt)))
-    c.vapor -= transfer / volume
-    c.water = clamp(c.water + transfer, 220)
+    const ceiling = density(c.temp)
+    const surface = density(c.glass, c.temp)
+    const limit = Math.min(ceiling, 0.65 * surface + 0.35 * ceiling)
+    const steady = p.ambient + p.vapor / (volume * exchange)
+    const start = Math.min(c.vapor, limit)
+    const mixed = relax(start, steady, exchange * dt)
+    const excess = Math.max(0, steady - limit)
+    const wetHours =
+      mixed > limit && excess > 0 ? Math.max(0, dt - Math.log1p((limit - start) / excess) / exchange) : 0
+    const transfer = (c.vapor - start + wetHours * excess * exchange) * volume
+    const evaporation = Math.min(
+      c.water,
+      volume * Math.max(0, Math.min(limit, surface) - mixed) * -Math.expm1(-dt * (c.glass < 0 ? 0.18 : 1.45))
+    )
+    c.vapor = Math.max(0.00001, Math.min(limit, mixed) + evaporation / volume)
+    c.water = clamp(c.water + transfer - evaporation, 220)
   }
 
   function upholstery(s, c, w, p) {
@@ -158,13 +195,10 @@
     const previous = { ...c }
     const w = api.weather(s)
     const parked = model(s) !== 'none'
-    const p = parked ? conditions(s, c, w) : { sleep: false }
+    if (parked && s.cabinAir?.at !== s.t) CabinAir.advance(s, H, api)
+    const p = parked ? conditions(s, c, w, 0, CabinAir.fan(s)) : { sleep: false }
     c.at = s.t
-    if (parked) {
-      c.wind = w.wind
-      for (let i = 0; i < 4; i++) airStep(c, w, p)
-      upholstery(s, c, w, p)
-    }
+    if (parked) upholstery(s, c, w, p)
     connector(s, c, w, p)
     if (!api.note) return
     const notify = (title, body) => api.note(s, title, body)
@@ -183,7 +217,10 @@
 
   function readings(c) {
     const gamma = Math.log((c.vapor * (273.15 + c.temp)) / (216.68 * 6.112))
-    return { rh: humidity(c), dew: (243.5 * gamma) / (17.67 - gamma) }
+    return {
+      rh: humidity(c),
+      dew: gamma < 0 ? (272.62 * gamma) / (22.46 - gamma) : (243.5 * gamma) / (17.67 - gamma),
+    }
   }
 
   function pane(c) {
@@ -230,8 +267,8 @@
     const rows = [
       [
         'vent',
-        c.vent ? '关上通风口' : '留一条风缝',
-        c.vent ? '挡风，车里也容易积潮。' : '一直开到手动关上，夜里会更冷。',
+        c.vent ? '关上通风口' : '打开通风口',
+        c.vent ? '挡风，车里也容易积潮。' : '一直开到手动关上，会散热。不能防止一氧化碳中毒。',
         5,
       ],
       [
@@ -381,6 +418,11 @@
   }
   globalThis.Moisture = {
     tick,
+    initial,
+    humidity,
+    inVan,
+    conditions,
+    exchangeAir,
     ensure,
     meter,
     valid,

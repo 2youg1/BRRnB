@@ -41,12 +41,13 @@
   let id = Number.isInteger(settings.id) && settings.id >= 1 ? settings.id : 1
   let seek = Number.isFinite(settings.seek) && settings.seek >= 0 ? settings.seek : 0
   let scene = { hour: 9, night: false, weather: '多云', temp: 0, day: 1, area: '北岸工业园' }
-  const codas = Object.freeze({ lost: 39, frost: 79, hunger: 73, fatigue: 42, health: 75, spring: 81 })
+  const codas = Object.freeze({ lost: 39, frost: 79, hunger: 73, fatigue: 42, air: 71, health: 75, spring: 81 })
   const endings = {
     lost: '结算窗　柜台后面的人把日历撕下了一张。',
     frost: '气象台　风向标上的冰，今年一直没有落下来。',
     hunger: '收摊以后　洗过的饭盒倒扣在窗口。',
     fatigue: '末班车　打卡钟走了。门口的队伍还没动。',
+    air: '卸货口　下一辆车正在倒进来。',
     health: '走廊尽头　那盏灯留到了换班。',
     spring: '今天不报路况了。河面上，有船。',
   }

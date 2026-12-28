@@ -125,6 +125,30 @@
           block(71, 51, 2, 8, ink) +
           block(106, 53, 110, 1, frost)
       )
+    const meter = Moisture.meter(s)
+    const condensation =
+      meter.glass < meter.dew
+        ? repeat(2, (j) =>
+            group(
+              16 + j * 92,
+              7,
+              block(0, 26, 89, 9, '#b4e5e931') +
+                repeat(31, (i) => {
+                  const y = 14 + ((i * 7 + j) % 19)
+                  const x = 2 + ((i * 23 + j * 15) % 85)
+                  return block(x, y, 1, 2, '#defdf9a8') + block(x, y + 2, 1, 1, '#49778788')
+                })
+            )
+          )
+        : ''
+    const vent = group(
+      200,
+      17,
+      block(0, 0, 15, 14, slate) +
+        block(1, 1, 13, 12, ink) +
+        repeat(4, (i) => block(2, 2 + i * 3, 11, meter.vent ? 1 : 3, meter.vent ? '#a5ced1' : '#62748a')) +
+        block(10, 15, 4, 2, meter.vent ? mint : '#7e8791')
+    )
     const side =
       block(0, 0, 216, 6, ink) +
       block(5, 4, 206, 3, slate) +
@@ -179,7 +203,9 @@
       216,
       64,
       wall +
+        condensation +
         side +
+        vent +
         curtain(13, slate) +
         curtain(201 - shade, slate) +
         berth +
@@ -327,12 +353,143 @@
         path('M9 5H12L9 8H12L7 12H6L8 9H5Z', a)
     )
   }
+  function fold(key, initial) {
+    const selector = 'details[data-kb-fold="' + key + '"]'
+    const old = globalThis.document?.querySelector(selector)
+    const previous = old?.open && old.contains(document.activeElement) ? document.activeElement : null
+    const action = previous?.dataset.go || (old?.closest('[inert]') ? old.dataset.kbAction : '')
+    if (action) {
+      queueMicrotask(() => {
+        const now = document.querySelector(selector)
+        if (!now?.open || now.closest('[inert]') || !document.activeElement?.closest('.sheet header')) return
+        const paired = {
+          'heatkit:buy:bottle': 'heatkit:fill:shop',
+          'heatkit:buy:palm': 'heatkit:palm:eco',
+          'heatkit:liner:on': 'heatkit:liner:off',
+          'heatkit:liner:off': 'heatkit:liner:on',
+        }
+        const next =
+          now.querySelector('button[data-go="' + action + '"]') ||
+          (paired[action] && now.querySelector('button[data-go="' + paired[action] + '"]')) ||
+          now.querySelector('summary')
+        next.focus({ preventScroll: true })
+        if (next.matches(':focus-visible')) next.scrollIntoView({ block: 'nearest' })
+      })
+    }
+    return (
+      '<details data-kb-fold="' +
+      key +
+      '"' +
+      (action ? ' data-kb-action="' + action + '"' : '') +
+      ((old?.open ?? initial) ? ' open' : '') +
+      '>'
+    )
+  }
+  function selectControl(event) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const node = event.target
+    const fold = node.closest?.('details[data-kb-fold]')
+    if (!fold || fold.closest('[inert]')) return
+    if (node.tagName === 'SUMMARY' && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      fold.open = event.key === 'ArrowRight'
+      event.preventDefault()
+      return
+    }
+    if (!fold.open || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+    const list = [...fold.querySelectorAll('summary,button:not(:disabled)')]
+    const next = list[list.indexOf(node) + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (next) {
+      event.preventDefault()
+      next.focus()
+    }
+  }
+  function choice(ui, entry) {
+    const { go, title, detail, value, reason } = entry
+    const text =
+      '<span><b>' +
+      title +
+      '</b>' +
+      (reason || detail ? '<small>' + (reason || detail) + '</small>' : '') +
+      '</span>'
+    if (reason) return '<div class="kb-locked">' + text + '</div>'
+    const cost = value ? '<strong>' + value + '</strong>' : '<strong aria-hidden="true">›</strong>'
+    const accent = ['air:away', 'heatkit:stop:all', 'nav:checkup'].includes(go)
+    return ui.act(go, text + cost, 'kb-air-action' + (accent ? ' kb-release' : ''))
+  }
+  function signal(notice) {
+    return notice ? '<span class="kb-air-news" role="status">' + notice + '</span>' : ''
+  }
+  function critical(ui, action, notice) {
+    return action ? '<div class="kb-critical">' + signal(notice) + choice(ui, action) + '</div>' : ''
+  }
+  function pouchArt(active) {
+    return art(
+      40,
+      29,
+      block(3, 25, 34, 2, '#311f27') +
+        group(
+          1,
+          0,
+          path('M7 1H16V6H19V9H21V24H19V26H3V24H1V9H3V6H7Z', ink) +
+            block(8, 2, 7, 4, oak) +
+            block(8, 2, 7, 1, light) +
+            block(5, 7, 12, 17, '#b04736') +
+            block(2, 10, 18, 13, '#b04736') +
+            block(4, 8, 14, 14, '#d86a43') +
+            repeat(4, (i) => block(5 + i * 3, 10, 1, 11, tan)) +
+            block(4, 9, 2, 3, '#ffc489') +
+            block(8, 6, 7, 1, '#572a2e')
+        ) +
+        group(
+          15,
+          6,
+          path('M4 0H16V2H19V5H21V18H19V21H3V19H0V4H2V2H4Z', ink) +
+            block(4, 2, 12, 17, '#afc4b7') +
+            block(2, 5, 17, 11, '#afc4b7') +
+            block(3, 3, 14, 13, '#f2e2b8') +
+            block(5, 3, 9, 2, '#fff8df') +
+            block(1, 8, 19, 6, '#496773') +
+            block(2, 9, 17, 3, '#59818b') +
+            block(8, 8, 5, 5, ink) +
+            block(9, 9, 3, 3, active ? light : '#7fa8ac') +
+            block(6, 17, 8, 1, '#7c8483')
+        ),
+      'kb-pouch-icon'
+    )
+  }
+  function warmers(s, ui, key = 'counter') {
+    if (!globalThis.LocalHeat || s.mode !== 'city') return ''
+    const { label, notice, level = 0, actions = [] } = globalThis.LocalHeat.options(s)
+    const active = actions.some((v) => v.go === 'heatkit:stop:all')
+    const clinic = level === 2 && key !== 'care' && actions.find((v) => v.go === 'nav:checkup')
+    const rows = actions.filter((v) => v.go !== 'nav:checkup')
+    const head =
+      '<span class="kb-heat-head">' +
+      pouchArt(active) +
+      '<span><b>随身暖具</b><small>' +
+      label +
+      '</small></span><em></em></span>'
+    return (
+      '<section class="kb-heat kb-air-' +
+      level +
+      '">' +
+      critical(ui, clinic, notice) +
+      fold('heat-' + key, false) +
+      '<summary>' +
+      head +
+      (clinic ? '' : signal(notice)) +
+      '</summary>' +
+      '<div class="kb-air-actions">' +
+      rows.map((v) => choice(ui, v)).join('') +
+      '</div></details></section>'
+    )
+  }
   function controls(s, ui, open = false) {
     if (!car(s) || !globalThis.CabinAir) return ''
     const panel = CabinAir.panel(s)
     if (!panel) return ''
     const { heater, vent, supply, metrics = [], actions = [], notice, level = 0 } = panel
-    const alert = notice ? '<span class="kb-air-news" role="status">' + notice + '</span>' : ''
+    const alert = signal(notice)
     const display = [
       ['暖器', heater],
       ['风口', vent],
@@ -348,21 +505,10 @@
         metrics.map((v) => '<div><dt>' + v.name + '</dt><dd>' + v.value + '</dd></div>').join('') +
         '</dl>'
       : ''
+    const away = level === 2 && actions.find((v) => v.go === 'air:away')
     const options = actions
-      .map(({ go, title, detail, value, reason }) => {
-        const text =
-          '<span><b>' +
-          title +
-          '</b>' +
-          (reason || detail ? '<small>' + (reason || detail) + '</small>' : '') +
-          '</span>'
-        const icon = reason
-          ? ''
-          : value
-            ? '<strong>' + value + '</strong>'
-            : '<strong aria-hidden="true">›</strong>'
-        return reason ? '<div class="kb-locked">' + text + '</div>' : ui.act(go, text + icon, 'kb-air-action')
-      })
+      .filter((v) => v !== away)
+      .map((v) => choice(ui, v))
       .join('')
     const head =
       '<span class="kb-air-head"><i></i><b>驻车暖控</b><span>' +
@@ -371,15 +517,18 @@
     return (
       '<section class="kb-console kb-air-' +
       level +
-      '"><details' +
-      (open ? ' open' : '') +
-      '><summary>' +
+      (panel.spinning ? ' kb-spinning' : '') +
+      '">' +
+      critical(ui, away, notice) +
+      fold(open ? 'air-cabin' : 'air-rest', open) +
+      '<summary>' +
       head +
-      alert +
+      (level && !away ? alert : '') +
       '<span class="kb-air-strip">' +
       display +
       '</span></summary>' +
       '<div class="kb-air-body">' +
+      (level ? '' : alert) +
       meters +
       '<div class="kb-air-actions">' +
       options +
@@ -497,7 +646,7 @@
     const lodging = C().rooms[s.loc] ? roomChoice('hotel', local) : ''
     const active = winter.open
       ? roomChoice('berth', Winter.quote(s, 'berth')) +
-        (winter.indoors.supplement && s.heat ? option('quilt', '宿舍 · 自带暖包') : '')
+        (winter.indoors.supplement && s.heat ? option('quilt', '宿舍 · 自备暖贴') : '')
       : ''
     const refuge = shelter.open
       ? shelter.zone === s.loc
@@ -520,6 +669,7 @@
       checkout: '到点退房',
       winter: '冬天尽头',
       cold: '被冷醒',
+      air: '值守员或设备示警',
     }
     const dream = s.dream
     const last =
@@ -530,7 +680,7 @@
           wake[dream.reason] +
           '</b></div>'
         : ''
-    const beginning = header + controls(s, ui) + alarm + last
+    const beginning = header + controls(s, ui) + warmers(s, ui, 'rest') + alarm + last
     const rooms = dept(bar('本区住处', here ? '已入住' : '含停车'), lodging, 'kb-night')
     if (!car(s)) {
       const nearby = Object.keys(C().rooms)
@@ -559,10 +709,10 @@
     }
     const hot = s.heat && read('heat').heat ? read('heat') : null
     const normal = option('park', read('park').fee ? '车内 · 收费泊位' : '车内 · 已有泊位')
-    const warm = hot ? option('heat', '泊位 · 最多拆 ' + hot.heat + ' 包') : ''
+    const warm = hot ? option('heat', '泊位 · 自备暖贴') : ''
     const night =
       (hot && read('park').cold ? warm + normal : normal + warm) + option('rough', read('rough').parking.name)
-    const prices = dept(bar(W.bedName(s), '取暖包 × ' + s.heat), night, 'kb-night')
+    const prices = dept(bar(W.bedName(s), '暖贴 × ' + s.heat), night, 'kb-night')
     const front = dept(bar('车内避寒', '保持清醒'), ui.shelterRows(), 'kb-knobs')
     const indoors = here?.kind === 'hotel' ? rooms + agency : agency + rooms
     const choices =
@@ -645,7 +795,11 @@
     const recovery = globalThis.Complications?.panel(s, ui) || ''
     const triage = recovery && !Frost.canShelter(s) ? recovery + start + actions : start + actions + recovery
     return (
-      triage + (Frost.alert(s) ? warmth + waterbody : waterbody + warmth) + snacks + tray('歇一会儿', '', calm)
+      triage +
+      warmers(s, ui, 'care') +
+      (Frost.alert(s) ? warmth + waterbody : waterbody + warmth) +
+      snacks +
+      tray('歇一会儿', '', calm)
     )
   }
   function belongings(s, ui) {
@@ -705,7 +859,8 @@
       pack +
       '</div>' +
       dept('', paths, 'kb-notes') +
-      dept(bar('外袋', '取暖包 × ' + s.heat), ui.foodBag() + eats + ui.soup(), 'kb-food') +
+      warmers(s, ui, 'items') +
+      dept(bar('外袋'), ui.foodBag() + eats + ui.soup(), 'kb-food') +
       dept(bar('内袋'), keys) +
       pouch +
       dept('', Fabrics.wardrobe(s, ui), 'kb-fabric')
@@ -770,6 +925,7 @@
     watch.querySelector('.kb-dial').outerHTML = dial(minute, end ? null : Number(row.dataset.kbTime))
   }
   if (typeof document !== 'undefined') {
+    document.addEventListener('keydown', selectControl)
     for (const key of ['pointerover', 'focusin']) document.addEventListener(key, (e) => preview(e, false))
     for (const key of ['pointerout', 'focusout']) document.addEventListener(key, (e) => preview(e, true))
   }
@@ -787,5 +943,5 @@
               : dorm(s) + Winter.view(s, ui)
     return [title, surface(type, body)]
   }
-  globalThis.Kitbag = Object.freeze({ handles, view, moveHint, console: controls })
+  globalThis.Kitbag = Object.freeze({ handles, view, moveHint, console: controls, warmers })
 })()

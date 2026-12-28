@@ -87,13 +87,36 @@ for (const [cmd, weather, min, fee, damp] of [
 
 const seeds = [2030, 7, 21, 2024, 12345, 3100, 3101, 3102, 3103, 3104]
 const cohorts = [
-  { attire: 'jacket', lining: 4, cold: [0, 0, 0, 0, 0, 0] },
-  { attire: 'quilted', lining: 6, cold: [0, 0, 0, 0, 0, 0] },
-]
+  { attire: 'jacket', expected: [428, 428, 231, 230], peril: [83, 83, 79, 79] },
+  { attire: 'quilted', expected: [331, 331, 143, 143], peril: [79, 79, 79, 79] },
+].map((group) => ({ ...group, cold: [0, 0, 0, 0], danger: [0, 0, 0, 0], severe: 0 }))
+function traceNight(state, kind) {
+  const calls = []
+  const real = globalThis.Exposure
+  try {
+    globalThis.Exposure = {
+      ...real,
+      integrate(v, api, seconds) {
+        calls.push({ at: v.t, seconds, comfort: v.bedComfort })
+        return real.integrate(v, api, seconds)
+      },
+    }
+    const q = W.sleepPlan(state, kind)
+    assert.ok(calls.length > 0)
+    assert.equal(q.comfort, Math.min(...calls.map((v) => v.comfort)))
+    assert.equal(calls[0].at - calls[0].seconds, state.t)
+    if (calls.at(-1).at < state.t + q.estimate * 60) assert.ok(q.peril)
+    return { ...q, calls }
+  } finally {
+    globalThis.Exposure = real
+  }
+}
+let comparable = 0
+let longer = 0
 let nights = 0
 for (const seed of seeds) {
   const base = W.create(seed)
-  for (const { attire, lining, cold } of cohorts)
+  for (const group of cohorts)
     for (let day = 0; day < 99; day++) {
       const t = day * W.D + 20 * W.H
       const state = {
@@ -105,50 +128,82 @@ for (const seed of seeds) {
         mode: 'city',
         loc: 2,
         items: { jacket: true },
-        attire,
+        attire: group.attire,
         bed: 'bag',
         heat: 2,
         schedule: [],
       }
-      const weather = W.forecast(state)
-      const parked = W.sleepPlan(state, 'park')
-      const heated = W.sleepPlan(state, 'heat')
-      const draft = Math.round(Math.max(0, -parked.low - 23) * 0.31)
-      const pack = Math.max(7, 16 - draft)
-      const margin = parked.low + 6 + lining - draft
-      assert.equal(parked.wake, Repose.drive(state).wish)
-      assert.equal(parked.low, heated.low)
-      assert.equal(parked.cold, margin < -6)
-      assert.equal(heated.cold, margin + pack < -6)
       const fitted = { ...state, items: { jacket: true, curtain: true }, curtain: hung.curtain }
-      const bonus = night(fitted, weather, parked.wake).bonus
-      if (integrated || weather.low === -38) {
-        const withHeat = W.sleepPlan(fitted, 'heat')
-        assert.equal(W.sleepPlan(fitted, 'park').cold, margin + bonus < -6)
-        assert.equal(withHeat.cold, margin + bonus + pack < -6)
-        assert.equal(withHeat.heat, heated.heat)
-        assert.equal(withHeat.fee, heated.fee)
-        if (parked.low <= -38) {
-          assert.equal(heated.cold, true)
-          assert.ok(withHeat.cold && Math.abs(withHeat.comfort - heated.comfort - bonus) < 1e-6)
-        }
+      const parked = traceNight(state, 'park')
+      const heated = traceNight(state, 'heat')
+      const dry = traceNight(fitted, 'park')
+      const both = traceNight(fitted, 'heat')
+      const wish = Repose.drive(state).wish
+      const bonus = night(fitted, W.forecast(state), parked.estimate).bonus
+      assert.equal(bonus, 4)
+      assert.equal(parked.low, heated.low)
+      assert.equal(heated.heat, 1)
+      assert.equal(parked.heat, 0)
+      assert.equal(heated.late, 15)
+      assert.equal(parked.late, 10)
+      assert.ok(Math.abs(heated.comfort - parked.comfort) <= 1)
+      assert.equal(state.heat, 2)
+      assert.equal(state.packUntil, undefined)
+      assert.deepEqual(fitted.curtain, { hung: true, damp: 0 })
+      const plans = [parked, heated, dry, both]
+      if (parked.low <= -36) group.severe++
+      for (const [k, q] of plans.entries()) {
+        assert.equal(q.issue, '')
+        assert.equal(q.wake, wish)
+        assert.equal(q.estimate, wish + q.late)
+        assert.equal(q.fee, parked.fee)
+        assert.equal(q.heat, k % 2)
+        assert.equal(q.low, parked.low)
+        assert.equal(q.cold, q.comfort < -6)
+        if (q.peril) assert.ok(q.cold)
+        if (parked.low <= -36) assert.ok(q.cold && q.peril)
+        if (q.cold) group.cold[k]++
+        if (q.peril) group.danger[k]++
       }
-      const changes = [0, bonus - 1, bonus, bonus + 1, 16, 16 + bonus]
-      changes.forEach((n, k) => {
-        if (margin + n < -6) cold[k]++
-      })
+      for (const [bare, covered] of [
+        [parked, dry],
+        [heated, both],
+      ]) {
+        assert.ok(covered.calls.length >= bare.calls.length)
+        for (const [i, a] of bare.calls.entries()) {
+          const b = covered.calls[i]
+          assert.equal(a.at, b.at)
+          assert.equal(a.seconds, b.seconds)
+          assert.ok(Math.abs(b.comfort - a.comfort - bonus) < 1e-6)
+          comparable++
+        }
+        if (covered.calls.length === bare.calls.length)
+          assert.ok(Math.abs(covered.comfort - bare.comfort - bonus) < 1e-6)
+        else {
+          assert.ok(bare.peril)
+          longer++
+        }
+        if (covered.cold) assert.ok(bare.cold)
+      }
       nights++
     }
 }
 assert.equal(nights, 1980)
-for (const { attire, cold } of cohorts) {
-  assert.ok(cold.every((n, i) => !i || cold[i - 1] >= n))
-  console.log(attire, '990 nights, cold counts for 0, +3, +4, +5, +16, +20 points:', cold)
+assert.ok(longer > 0)
+console.log(
+  'Curtain bonus checked over',
+  comparable,
+  'matching intervals;',
+  longer,
+  'pairs had different stopping times.'
+)
+for (const { attire, cold, danger, expected, peril, severe } of cohorts) {
+  assert.deepEqual(cold, expected)
+  assert.deepEqual(danger, peril)
+  assert.equal(severe, 79)
+  assert.ok(cold[2] < cold[0] && cold[3] < cold[1])
+  console.log(attire, '990 nights, cold and danger counts for bare, preheated, dry curtain, both:', cold, danger)
 }
-const combined = cohorts[0].cold.map((n, i) => n + cohorts[1].cold[i])
-assert.ok(combined.slice(0, 5).every((n, i) => !i || combined[i - 1] > n))
-assert.equal(combined[5], seeds.length * cohorts.length * 9)
-assert.ok(combined[4] > combined[5])
 console.log('Curtain checks passed for replay, accumulation, delayed effects, indoor stays and recovery.')
 
 function act(state, ...cmd) {

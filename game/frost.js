@@ -79,7 +79,7 @@
     )
   }
 
-  function rates(s, w, mode) {
+  function rates(s, w, mode, benefit) {
     const wet = (s.physio?.wet || 0) / 100
     const gear = globalThis.Outfit?.effects(s)
     const gloves = !!s.items?.gloves || gear?.gloves
@@ -95,7 +95,7 @@
       return { load: s.lodging === 'hotel' ? -16 * (s.sleepQuality ?? 1) ** 2 : -8, numb: -28, damp: 0 }
     if (mode === 'coldBed') {
       const peak = Math.max(0, -w.temp - 32) ** 2
-      const cover = s.lodging === 'heat' ? 0.3 : s.lodging === 'rough' ? 1 : 0.68
+      const cover = s.lodging === 'rough' ? 1 : 0.68
       const shortfall = Math.max(0, -(s.bedComfort ?? 0) - 8)
       const hard = Math.max(0, -w.temp - 24)
       const drain = Math.min(30, (0.036 * hard + 0.012 * shortfall) * shortfall) * (1 + strain(s))
@@ -119,6 +119,7 @@
         damp: 0,
       }
     }
+    const local = benefit ?? globalThis.LocalHeat?.relief(s)
     const cover = mode === 'porch'
     const rain = cover ? 0 : Math.min(1, (w.precip || 0) / 1.5)
     const wind = Math.min(
@@ -136,14 +137,17 @@
       8 * wet -
       1.65 * coat -
       (gloves ? 1 : 0) -
-      (s.items?.scarf ? 1.4 * (1 - wet) : 0)
+      (s.items?.scarf ? 1.4 * (1 - wet) : 0) -
+      0.46 * (local?.bonus || 0)
     const deficit = Math.max(0, pressure - 3)
     const peak = Math.max(0, -w.temp - 32) ** 2
     const loss = 0.25 * deficit + 0.0045 * deficit ** 2 + 0.155 * peak
     const exposure = cover ? Math.min(0.63, open + peak / 960) : open
     const load = loss ? loss * exposure * (1 + strain(s)) : -Math.min(5, Math.max(0, 3 - pressure))
     const skin = w.temp < 0 ? 0.018 * Math.max(0, -feel - 7) ** 2 + 0.56 * peak : 0
-    const numb = skin ? skin * exposure * (gloves ? 0.43 : 1) * (1 + 0.5 * wet + 0.18 * rain) : -6
+    const numb = skin
+      ? skin * exposure * (1 - 0.24 * (local?.palm || 0)) * (gloves ? 0.43 : 1) * (1 + 0.5 * wet + 0.18 * rain)
+      : -6
     const damp =
       w.temp >= 0 && w.temp < 13
         ? open *
@@ -262,7 +266,9 @@
     const before = level(s)
     const oldNumb = f.numb
     const mode = environment(s)
-    const r = rates(s, weather(s, api, Math.floor((start + s.t) / 2)), mode)
+    const outdoor = !['inside', 'drive', 'bed', 'coldBed', 'vehicle'].includes(mode)
+    const benefit = outdoor ? globalThis.LocalHeat?.relief(s, start) : null
+    const r = rates(s, weather(s, api, Math.floor((start + s.t) / 2)), mode, benefit)
     const repeated = afterCold(f, r, mode, dt)
     const target = 24 + 7 * Math.min(4, s.cold || 0)
     const night = mode === 'coldBed' ? Math.max(0, target - f.load) * (1 - Math.exp(-0.13 * dt)) : 0
@@ -295,6 +301,7 @@
       else if (repeated) api.note?.(s, '又冷下来了', '手背刚有了点知觉，碰到车钥匙又开始发木。')
       else if (oldNumb < 47 && f.numb >= 47 && !f.bite) api.note?.(s, '指尖发麻', '扣子捏在手里，却摸不清边。')
     }
+    return benefit?.bonus || 0
   }
 
   function shelter(s) {

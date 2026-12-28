@@ -15,6 +15,7 @@ const ui = {
   town: { memories: () => '<p>见过的人</p>' },
 }
 const previous = [
+  ['air', '货棚排烟，一氧化碳中毒。'],
   ['health', '手上的伤一直没缓过来。连日受寒、缺觉，饭没吃够。'],
   ['hunger', '连日没能吃饱，眼前一阵发黑。'],
   ['fatigue', '连续两夜没合眼。'],
@@ -79,4 +80,4 @@ const money = C.balances(poor)
 assert(money.unpaid > 0)
 assert.equal(money.total, 37 + 450 - 73000 - money.unpaid)
 assert.ok(C.view(poor, ui).includes('−' + ui.cash(-money.total)))
-console.log('Coda passed · six endings, legacy reasons, dates, assets, liabilities and actions')
+console.log('Coda passed · seven endings, legacy reasons, dates, assets, liabilities and actions')

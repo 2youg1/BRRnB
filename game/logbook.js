@@ -303,7 +303,6 @@
       (condense ? '玻璃比露点冷，水汽正往上凝。' : '') +
       (s.door >= 4 ? '尾门锁舌松了，雨水能钻进来。' : '') +
       '</p></div>' +
-      control('vent') +
       control('wipe') +
       label('潮气') +
       '<div class="lb-rack">' +

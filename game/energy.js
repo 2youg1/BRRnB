@@ -318,6 +318,7 @@
       const reason =
         blocked ||
         HousePower.issue(s, min, true) ||
+        (n && CabinAir.coldTransfer(s, min) ? '外放期间驻车电芯预计低于 5℃，先到驻车桩回温。' : '') ||
         (r.power === cap ? '驻车电已满。' : !n ? '给返程留十公里，暂不能外放。' : '')
       return {
         name: '接驻车电源座',
@@ -388,13 +389,20 @@
       t.raw += q.n
       if (status(s).ev) t.prime = s.t + 90 * 60
     } else {
-      api.advance(s, q.min)
-      delete s.refueling
+      if (key === 'cabin') s.airCharging = true
+      try {
+        api.advance(s, q.min)
+      } finally {
+        delete s.refueling
+        delete s.airCharging
+      }
+      if (s.mode === 'end') return
       if (key === 'fill') t.raw += q.n
       if (key === 'prime') t.prime = s.t + 90 * 60
       if (key === 'cabin') {
         t.raw -= q.n * 5
         s.retrofit.power += q.n
+        if (s.cabinAir && s.retrofit.power === HousePower.capacity(s)) s.cabinAir.credit = 0
       }
     }
     api.note(s, q.name, q.detail + (q.fee ? ' 实付 ¥' + q.fee + '。' : ''))

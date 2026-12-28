@@ -54,6 +54,15 @@ def exercise(browser, base):
     def seed(loc, mode='empty', big=True, still=True):
         page.evaluate("""([key,loc,mode,big,still])=>{
           let s=W.step(W.create(2036,'easy'),'leave').s
+          if(mode==='burn'){
+            s=W.create(2030)
+            for(const args of [['take','heat'],['leave'],['heatkit','buy','bottle'],['heatkit','fill','shop'],['heatkit','patch','wear'],['wait',180],['wait',60]]){
+              const r=W.step(s,...args)
+              if(r.error)throw Error(r.error)
+              s=r.s
+            }
+            if(!LocalHeat.wound(s)?.blister)throw Error('Missing burn')
+          }
           s.loc=loc
           if(mode==='history'){
             s.loc=19
@@ -104,6 +113,19 @@ def exercise(browser, base):
         assert data()['l'] == before['l'] and data()['t'] == before['t']
         fits()
 
+    for loc in [0, 9, 19, 3]:
+        seed(loc, 'burn')
+        assert '起了水疱' in page.locator('.ck-file').inner_text()
+        if loc == 0:
+            assert not unit('checkup:burn').count()
+            assert page.locator('.ck-directory .ck-destination').count() == 3
+        else:
+            after = charge('burn')
+            assert after['localHeat']['wound']['seen'] == after['t']
+            assert not unit('checkup:burn').count()
+            assert '已处理' in page.locator('.ck-file').inner_text()
+            enter()
+            assert data() == after
     seed(0, 'history')
     before = data()
     assert before['p']['charge'] == 0

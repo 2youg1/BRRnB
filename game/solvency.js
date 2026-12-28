@@ -110,9 +110,7 @@
   function valid(s) {
     if (
       s.ending !== undefined &&
-      (!['spring', 'hunger', 'frost', 'fatigue', 'health', 'lost'].includes(s.ending) ||
-        s.mode !== 'end' ||
-        (s.ending === 'spring') === !!s.failure)
+      (!Coda.known(s.ending) || s.mode !== 'end' || (s.ending === 'spring') === !!s.failure)
     )
       return false
     if (s.shortSince === undefined) return s.shortMark === undefined

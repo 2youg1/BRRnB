@@ -48,14 +48,14 @@
     return words.length ? words.join('，') + '。' : '不怎么渴，手指活动自如。'
   }
 
-  function heatBudget(s, api, w, hours) {
+  function heatBudget(s, api, w, hours, local = 0) {
     const temp = w?.feel ?? api.temperature(s)
     const coat = globalThis.Moisture?.coat(s) ?? (s.items?.jacket ? 5 : 0)
     const mode = Frost.environment(s)
     const protectedSpace = mode === 'bed' || mode === 'inside'
     const u = mode === 'inside' && s.mode === 'city' && s.warming !== 'shelter' ? utility(s).cold : 0
     const comfort = s.bedComfort ?? (s.cabin?.temp ?? temp) + coat
-    const rate =
+    let rate =
       mode === 'bed'
         ? s.lodging === 'hotel'
           ? -16 * (s.sleepQuality ?? 1)
@@ -71,6 +71,7 @@
                 ? -9
                 : Math.min(16, 0.47 * (-comfort - 6))
               : outsideRate(s, temp, coat, w, api) * (mode === 'porch' ? 0.45 : 1)
+    if (rate > 0 && local > 0) rate *= 1 - 0.028 * local
     const prior = s.thermalReserve ?? 1
     const fatigue = globalThis.Physiology?.fatigue(s)
     const underfed = Math.min(1, (s.empty || 0) / 30 + Number(hungry(s)) * 0.6)
@@ -180,9 +181,9 @@
     const start = Math.max(s.t - seconds, s.heatAt ?? 0)
     if (start >= s.t) return
     const cold = s.chill || 0
-    Frost.advance(s, api, s.t - start)
+    const local = Frost.advance(s, api, s.t - start)
     const w = api.weather?.(s, Math.floor((start + s.t) / 2))
-    s.chill = clamp(cold + heatBudget(s, api, w, (s.t - start) / hour))
+    s.chill = clamp(cold + heatBudget(s, api, w, (s.t - start) / hour, local))
     s.heatAt = s.t
     if (s.asleep || !api.note || s.failure) return
     if (cold < limit && chilled(s)) api.note(s, '手指发僵', '钥匙差点从手里滑下去。')

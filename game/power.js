@@ -107,13 +107,12 @@
       const cabin = s.cabin?.temp ?? outside
       return [Math.max(8, Math.min(19, outside + 21)) - draft, cabin < 0 ? 23 : 13]
     }
-    if (s.asleep || s.parked) {
+    if (s.asleep || s.recline || s.parked) {
       if (s.lodging === 'hotel') return [18, 14]
       const cabin = s.cabin?.temp ?? outside
       const covered = s.asleep ? !s.freezing : s.warming
-      const heat = s.lodging === 'heat' ? 7 : s.lodging === 'berth' ? 39 : 0
       const layers = insulation(s) + (globalThis.Moisture?.warmth(s) || 0) * 0.6
-      const target = cabin + layers + heat
+      const target = cabin + layers
       return [Math.min(18, covered ? Math.max(8, target) : target), 32]
     }
     if (s.warming || s.reading || s.labor === 'inside' || (!s.labor && s.inside)) return [18, 14]

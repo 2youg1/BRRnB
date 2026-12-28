@@ -507,7 +507,11 @@
     ) + Stalls.link(s, ui)
   const markets = () => Workdesk.markets(s, ui)
   const supplyLink = () => row('nav:supply', '进货簿', zones[s.loc][0], '', 'list')
-  const provisions = () => foodBag() + supplyLink() + Pantry.counter(s, ui)
+  const provisions = () =>
+    foodBag() +
+    supplyLink() +
+    Pantry.counter(s, ui) +
+    (Grocer.channels(s).some((v) => ['shop', 'mart'].includes(v.id) && !v.reason) ? Kitbag.warmers(s, ui) : '')
   function shelterRows() {
     const option = (kind, title) => {
       const q = W.shelter(s, kind === 'heat')
@@ -515,7 +519,7 @@
       const cost = q.fee ? ' · 泊位 ¥' + q.fee : ''
       return row('shelter:' + kind, title, q.text + cost, timeLeft(q.min), kind === 'heat' ? 'jacket' : 'truck')
     }
-    return option('plain', '留在车里') + (s.heat && !(s.packUntil > s.t) ? option('heat', '拆一包取暖包') : '')
+    return option('plain', '留在车里') + (!LocalHeat.patchIssue(s) ? option('heat', '拆一片暖贴') : '')
   }
   function travel(n) {
     const r = road(s, s.loc, n)
@@ -1118,7 +1122,6 @@
   function run(args, next = '', quiet = false) {
     const old = s,
       oldPanel = get()
-    const expanded = $('.kb-console > details')?.open
     const r = W.step(s, ...args)
     if (r.error) {
       if (cfg.sound) Foley.reject?.(args, s, cfg.still)
@@ -1146,10 +1149,6 @@
     if (s.mode === 'office' && args[0] === 'take') path = oldPanel.startsWith('drawer:') ? [oldPanel] : []
     persist()
     render()
-    if (expanded && get() === oldPanel) {
-      const consolePanel = $('.kb-console > details')
-      if (consolePanel) consolePanel.open = true
-    }
     if (args[0] === 'subscribe') Handset.seal(args[1], cfg.still)
     if (args[0] === 'take') {
       Desk.taken(args[1], cfg.still)
@@ -1592,9 +1591,19 @@
       case 'rhinitis':
         run([k, a], a === 'pocket' ? '' : 'same', true)
         break
+      case 'air':
+      case 'heatkit': {
+        if ((k === 'air' && a === 'fit') || (k === 'heatkit' && a === 'buy')) {
+          const sheet = k === 'air' ? CabinAir.panel(s) : LocalHeat.options(s)
+          const item = sheet?.actions.find((v) => v.go === value)
+          if (!item || item.reason) show(item?.reason || '现在办不了。', true)
+          else
+            confirm(item.title, item.value + '　' + item.detail, k === 'air' ? '付款安装' : '确认购买', [k, a, b])
+        } else run([k, a, b], 'same')
+        break
+      }
       case 'vendor':
       case 'resale':
-      case 'air':
       case 'retrofit':
       case 'stall':
       case 'pantry':
@@ -1797,8 +1806,7 @@
         const atmosphere =
           [plan.feel, plan.noise].filter(Boolean).join(' · ') +
           (plan.feel === '毫无睡意' ? '。硬躺容易失眠、心烦。' : '')
-        const cost =
-          (plan.heat ? '按需拆取暖包，最多 ' + plan.heat + ' 包。' : '') + '本次费用 ¥' + plan.fee + '。'
+        const cost = '本次费用 ¥' + plan.fee + '。'
         const detail = [
           schedule,
           atmosphere,

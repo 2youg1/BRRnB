@@ -30,14 +30,17 @@
     const v = Clinic.site(s)
     const rows = Clinic.reports(s)
     const o = Clinic.order(s)
+    const burn = globalThis.LocalHeat?.wound(s)
     const detail =
-      o && !Clinic.expired(s)
-        ? clinic(s, o.loc) + ' · ' + { request: '核对检查单', review: '等回诊', fill: '待取药' }[o.stage]
-        : rows.length
-          ? '上次检查 ' + W.when(rows[0].t)
-          : v
-            ? type(v) + ' · ' + hours(v)
-            : '松岭 · 白塔 · 新湾'
+      burn && !burn.dressed
+        ? '烫伤可单独处理'
+        : o && !Clinic.expired(s)
+          ? clinic(s, o.loc) + ' · ' + { request: '核对检查单', review: '等回诊', fill: '待取药' }[o.stage]
+          : rows.length
+            ? '上次检查 ' + W.when(rows[0].t)
+            : v
+              ? type(v) + ' · ' + hours(v)
+              : '松岭 · 白塔 · 新湾'
     return row(
       'nav:checkup',
       v ? v.name + ' · 门诊' : '门诊与随访单',
@@ -398,6 +401,19 @@
       '</section>'
     )
   }
+  function burnVisit(s, ui, v) {
+    const burn = globalThis.LocalHeat?.wound(s)
+    if (!burn) return ''
+    const q = v && !burn.dressed ? Clinic.quote(s, 'burn') : null
+    const detail = burn.dressed ? '已处理' : v ? '单独办理' : '下方有门诊地址'
+    return (
+      '<section class="ck-desk">' +
+      title('烫伤处置', detail) +
+      explain(burn.note) +
+      (q ? action(ui, 'burn', q.name, q) + explain('含挂号和材料费。已有单据不变。') : '') +
+      '</section>'
+    )
+  }
   function view(s, ui) {
     const v = Clinic.site(s),
       o = Clinic.order(s),
@@ -408,6 +424,7 @@
     const paid = s.clinic?.pickup?.t === s.t
     return (
       '<div class="ck-file">' +
+      burnVisit(s, ui, v) +
       (o ? visit(s, ui, o) : '') +
       (paid ? slip : '') +
       latest +

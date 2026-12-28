@@ -977,13 +977,14 @@
           tank: undefined,
           retrofit: undefined,
           heaterRun: undefined,
+          cabinAir: undefined,
           door: p.door,
           odor: p.odor,
           cabin: { ...s.cabin, trim: p.trim, vent: false, water: 0 },
         }
     const weather = { ...car, bed, curtain: s.curtain ? { ...s.curtain, hung: false } : undefined }
     const night = W.sleepPlan(weather, 'park')
-    const heated = s.heat ? W.sleepPlan(weather, 'heat') : null
+    const heated = LocalHeat.patchIssue(s) ? null : W.sleepPlan(weather, 'heat')
     const meter = globalThis.Energy?.status?.(car)
     return { ...room, meter, night, heated }
   }
@@ -1100,9 +1101,7 @@
       statusLine('铺开后', q.bed === 'removed' ? '没铺盖' : q.parked + ' 笼') +
       statusLine('厢内 cm', q.length + '×' + q.width) +
       '</div>'
-    const thermal = show(p)
-      ? line('收费泊位', q.night) + (q.heated ? line('另拆 ' + q.heated.heat + ' 包暖包', q.heated) : '')
-      : ''
+    const thermal = show(p) ? line('收费泊位', q.night) + (q.heated ? line('入睡前预热', q.heated) : '') : ''
     const sheet =
       '<small>' +
       (show(p) ? '按现有衣被，铺开试躺。窗帘收起，新车不带旧改件。' : '验车后按现有衣被试算保温。') +
@@ -1194,7 +1193,7 @@
       pair('尾门', (p) => known(p, p.door >= 4 ? '漏风' : p.door >= 2 ? '磨损' : '稳')) +
       pair('积味', (p) => known(p, p.odor ? '有' : '无')) +
       pair('试躺', (p, q) => (q.night ? verdict(q.night) : '未验')) +
-      (s.heat ? pair('加暖包', (p, q) => (q.heated ? verdict(q.heated) : '未验')) : '')
+      (!LocalHeat.patchIssue(s) ? pair('暖贴预热', (p, q) => (q.heated ? verdict(q.heated) : '未验')) : '')
     const deal =
       pair('信用', (p) => (owner(p) ? '—' : p.who.score)) +
       pair('车况', (p) => point(p, owner(p))) +

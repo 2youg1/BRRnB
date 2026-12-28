@@ -5,13 +5,13 @@
     moveMinutes = 15
   const presets = Object.freeze([90, 180, 360, 480, 540])
   const types = ['park', 'heat', 'rough', 'hotel', 'berth', 'quilt', 'refuge']
-  const reasons = ['insomnia', 'noise', 'relocate', 'alarm', 'natural', 'checkout', 'winter', 'cold']
+  const reasons = ['insomnia', 'noise', 'relocate', 'alarm', 'natural', 'checkout', 'winter', 'cold', 'air']
   const clip = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
   const five = (n) => Math.round(n / 5) * 5
   const inside = (kind) => ['hotel', 'berth', 'quilt', 'refuge'].includes(kind)
   const regular = (kind) => (kind === 'quilt' ? 'berth' : kind)
   const restless = (s) =>
-    s.dream && s.t - s.dream.at <= H && ['noise', 'relocate', 'cold'].includes(s.dream.reason)
+    s.dream && s.t - s.dream.at <= H && ['noise', 'relocate', 'cold', 'air'].includes(s.dream.reason)
   function drive(s) {
     const f = Physiology.fatigue(s)
     const awake = (s.t - s.lastRest) / H
@@ -65,39 +65,85 @@
                 : '四周安静',
     }
   }
-  function environment(s, kind, minutes, cover, kit, lining, pack, room, at) {
+  const preheat = 15
+  const quarter = H / 4
+  const nextStep = (at, end, start = Infinity, warm = Infinity) =>
+    Math.min(
+      end,
+      (Math.floor(at / quarter) + 1) * quarter,
+      at < start ? start : Infinity,
+      at < warm ? warm : Infinity
+    )
+  const previewAPI = {
+    weather: (...args) => W.weather(...args),
+    assert(ok, reason) {
+      if (!ok) throw Error(reason)
+    },
+    note() {},
+  }
+  function preview(s) {
+    const v = CabinAir.copy(s)
+    if (s.physio) v.physio = { ...s.physio }
+    if (s.frost) v.frost = { ...s.frost }
+    if (s.localHeat) v.localHeat = structuredClone(s.localHeat)
+    v.history = []
+    v.inside = null
+    v.failure = ''
+    Frost.turn(v)
+    return v
+  }
+  function sample(v, to) {
+    const elapsed = to - v.t
+    v.t = to
+    CabinAir.advance(v, elapsed, previewAPI)
+    if (!v.failure) Exposure.integrate(v, previewAPI, elapsed)
+    LocalHeat.advance(v, elapsed, previewAPI)
+    if (!v.failure && !(v.t % H)) {
+      Moisture.tick(v, previewAPI)
+      Retrofit.tick(v, previewAPI)
+    }
+  }
+  function environment(s, cover, lining, room, at) {
     const w = W.weather(s, at)
-    if (room) return { comfort: room.comfort + (kind === 'quilt' && pack ? 4 : 0), outside: w.temp, cold: false }
+    const local = LocalHeat.effect(s, at).bonus
+    if (room) return { comfort: room.comfort + local, outside: w.temp, cold: false, local }
     const shell =
       Outfit.effects(s).pad +
-      Moisture.warmth(s) -
-      Moisture.penalty(s) +
+      Moisture.warmth(s) +
       (Garage.model(s) === 'insulated' ? 5 : Garage.model(s) === 'long' ? -2 : 0)
     const drafts =
       Math.round(Math.max(0, -w.temp - 23) * 0.31) + (Garage.model(s) === 'long' && w.temp < -25 ? 2 : 0)
-    const heat = pack ? Math.max(7, 16 - drafts) : 0
-    const equipment = Retrofit.plan(s, kind, minutes, pack, w.temp)
-    const boosted =
-      kit.draw || s.heaterRun
-        ? equipment.bonus
-        : equipment.draw
-          ? Retrofit.plan({ ...s, recline: true }, kind, minutes, pack, w.temp).bonus
-          : equipment.bonus
     const personal = Math.round(Conditioning.warmth(s) * 4 * clip((-w.temp - 7) / 20))
     const comfort =
-      boosted +
+      CabinAir.comfort(s, at) +
       lining.bonus +
-      w.temp +
       shell +
-      heat -
+      local -
       drafts -
       cover.loss +
       Math.round(Moisture.coat(s) * 0.8) -
       (s.odor ? 3 : 0) -
-      (s.door >= 4 ? 4 : 0) -
       (s.empty >= 24 ? 3 : 0) -
       personal
-    return { comfort: Math.round(comfort * 10) / 10, outside: w.temp, cold: comfort < -6 }
+    return { comfort, outside: w.temp, cold: comfort < -6, local }
+  }
+  function prepare(s, q) {
+    Retrofit.enter(s, q.kind, q.estimate)
+    s.recline = true
+    s.sleepStart = s.t + q.late * 60
+    s.asleep = false
+    s.lodging = q.hotel ? 'hotel' : q.kind === 'rough' ? 'rough' : 'park'
+  }
+  function prepareStep(s, q, lining, end, api) {
+    const warm = q.heat ? s.sleepStart - preheat * 60 : Infinity
+    if (s.t === warm && !LocalHeat.patchIssue(s)) LocalHeat.open(s, api)
+    s.asleep = s.t >= s.sleepStart
+    const to = nextStep(s.t, end, s.sleepStart, warm)
+    const mid = Math.floor((s.t + to) / 2)
+    const context = environment(s, q.parking, lining, q.room, mid)
+    s.freezing = context.cold
+    s.bedComfort = context.comfort
+    return { ...context, to, mid }
   }
   function time(s, kind, minutes, projection) {
     const f = drive(s)
@@ -119,6 +165,8 @@
       (Metabolism.appetite(s) > 0.64 ? 8 : 0) +
       (Palate.level(s) > 58 ? 7 : 0)
     const start = projection ? 0 : (W.delayFor(s, 'sleep', kind)?.delay || 0) + lot + (lining.late || 0)
+    const needPatch = kind === 'heat' || kind === 'quilt'
+    const heating = needPatch && !(s.packUntil > s.t)
     const settling = projection
       ? 0
       : f.insomnia
@@ -130,7 +178,7 @@
                 Physiology.sleepDelay(s) * 0.5 +
                 Math.max(0, discomfort - (s.relax || 0)) +
                 (kind === 'quilt' ? 0 : (room?.delay || 0) * 0.25),
-              5,
+              heating ? preheat : 5,
               85
             )
           )
@@ -140,14 +188,8 @@
     const cutoff = estimate < potential + settling + start
     const ticket = Parking.plan(s, hotel ? 'hotel' : kind, estimate)
     const stay = hotel ? Winter.quote(s, kind, estimate) : null
-    const heatTime = Math.max(0, (s.packUntil || 0) - s.t) / 60
-    const heat =
-      kind === 'heat'
-        ? Math.min(s.heat, Math.max(0, Math.ceil((estimate - heatTime) / 360)))
-        : kind === 'quilt'
-          ? 1
-          : 0
-    const packMinutes = kind === 'quilt' ? 360 : heatTime + heat * 360
+    const patchIssue = !heating ? '' : LocalHeat.patchIssue(s) || (estimate < preheat ? '来不及预热。' : '')
+    const heat = Number(heating && !patchIssue)
     const fee = stay ? stay.fee : ticket.fee
     return {
       kind,
@@ -164,87 +206,63 @@
       stay,
       fee,
       heat,
-      packMinutes,
+      patchIssue,
       wet,
     }
-  }
-  function intervals(from, length, packs) {
-    const slices = []
-    const until = from + length * 60
-    for (let tick = from; tick < until;) {
-      const to = Math.min(until, (Math.floor(tick / H) + 1) * H, tick < packs ? packs : Infinity)
-      const dt = (to - tick) / 60
-      slices.push({ at: tick, mid: Math.floor((tick + to) / 2), dt, pack: tick < packs })
-      tick = to
-    }
-    return slices
   }
   function plan(s, kind, _booked = 0, minutes, projection = false) {
     if (!types.includes(kind) || (minutes != null && !presets.includes(minutes)))
       return { issue: '请重新选住处和闹钟。' }
     const q = time(s, kind, minutes, projection)
     const { parking, stay, hotel, room, estimate } = q
-    const kit = Retrofit.plan(s, kind, estimate, q.packMinutes > 0)
+    const kit = Retrofit.plan(s, kind, estimate, false, q)
     const lining = Thermal.plan(s, hotel ? 'hotel' : kind, W.forecast(s), estimate)
-    const packs = s.t + q.packMinutes * 60
-    const cover = intervals(s.t, estimate, packs)
-    const rehearsal = {
-      ...s,
-      physio: s.physio && { ...s.physio },
-      frost: s.frost && { ...s.frost },
-      recline: true,
-      lodging: hotel ? 'hotel' : kind,
-      asleep: true,
-      inside: null,
-      history: [],
-      failure: '',
-    }
-    Frost.turn(rehearsal)
+    const rehearsal = preview(s)
+    const end = s.t + estimate * 60
+    prepare(rehearsal, q)
     let low = Infinity,
       comfort = Infinity,
       coldMinutes = 0,
       noise = 0,
       peak = 0,
       tag = ''
-    for (const { mid, dt, pack } of cover) {
-      const context = environment(s, kind, estimate, parking, kit, lining, pack, room, mid)
-      low = Math.min(low, context.outside)
-      comfort = Math.min(comfort, context.comfort)
+    while (rehearsal.t < end && !rehearsal.failure && !rehearsal.airWake) {
+      const { to, mid, outside, comfort: felt, cold } = prepareStep(rehearsal, q, lining, end, previewAPI)
+      const dt = (to - rehearsal.t) / 60
+      low = Math.min(low, outside)
+      comfort = Math.min(comfort, felt)
       const a = sound(s, kind, mid)
       noise += dt * a.level
       if (!tag || a.level > peak) {
         peak = a.level
         tag = a.tag
       }
-      if (context.cold) coldMinutes += dt
-      if (!hotel && !rehearsal.failure) {
-        rehearsal.freezing = context.cold
-        rehearsal.bedComfort = context.comfort
-        rehearsal.t += dt * 60
-        Exposure.integrate(rehearsal, { weather: W.weather }, dt * 60)
-      }
+      if (cold) coldMinutes += dt
+      if (hotel) {
+        const elapsed = to - rehearsal.t
+        rehearsal.t = to
+        LocalHeat.advance(rehearsal, elapsed, previewAPI)
+      } else sample(rehearsal, to)
+    }
+    for (let at = rehearsal.t; at < end;) {
+      const to = nextStep(at, end)
+      low = Math.min(low, W.weather(s, Math.floor((at + to) / 2)).temp)
+      at = to
+    }
+    if (!estimate) {
+      low = W.weather(s).temp
+      comfort = room?.comfort ?? low
     }
     const cold = coldMinutes > 0
-    const broken =
-      parking.broken ||
-      q.wet ||
-      s.blue >= 6 ||
-      (!!room?.broken && kind !== 'quilt') ||
-      (!hotel && !W.spread(s.bed))
-    const quality = hotel
-      ? kind === 'quilt'
-        ? Math.max(0.94, room.quality)
-        : room.quality
-      : kind === 'rough'
-        ? Math.max(0.63, parking.quality)
-        : parking.quality
-    const base = clip(quality * (1 - (0.12 * noise) / Math.max(1, estimate)), 0.2, 0.99999)
+    const broken = parking.broken || q.wet || s.blue >= 6 || !!room?.broken || (!hotel && !W.spread(s.bed))
+    const quality = hotel ? room.quality : kind === 'rough' ? Math.max(0.63, parking.quality) : parking.quality
+    const base = clip(quality * (1 - (0.12 * noise) / Math.max(1, (rehearsal.t - s.t) / 60)), 0.2, 0.99999)
     const peril =
       cold &&
-      (!!rehearsal.failure ||
+      (rehearsal.ending === 'frost' ||
         s.cold + coldMinutes / 480 >= 5 ||
         (comfort <= -17 && low <= -36 && coldMinutes >= 75))
-    const notice = hotel
+    const overnight = hotel
       ? stay.open
         ? (stay.covered ? '房卡至 ' : '住至 ') +
           W.when(stay.until) +
@@ -254,12 +272,16 @@
       : [
           kit.text,
           parking.issue || (parking.storage || parking.included || parking.loading?.extra ? parking.text : ''),
-          q.packMinutes > 0
-            ? '暖包到 ' + W.when(packs) + (q.packMinutes < estimate ? '，撑不到起床。' : '。')
-            : '',
+          CabinAir.warning(s, estimate),
         ]
           .filter(Boolean)
           .join(' ')
+    const heatNote = q.heat
+      ? '拆一片暖贴预热 ' + preheat + ' 分钟，入睡前取下。'
+      : LocalHeat.effect(s).until
+        ? '睡前收起暖具，只留一阵余温。'
+        : ''
+    const notice = [overnight, hotel && kit.text, heatNote].filter(Boolean).join(' ')
     const issue =
       ['berth', 'quilt', 'refuge'].includes(kind) && Benefits.reason(s)
         ? Benefits.denied
@@ -267,15 +289,15 @@
           ? '货还没交。'
           : !hotel && Garage.model(s) === 'none'
             ? '车行的车还没提。'
-            : kind === 'heat' && !s.heat
-              ? '没有取暖包。'
-              : kind === 'quilt' && (!room.supplement || !s.heat)
-                ? '这张床位用不上暖包。'
-                : ''
+            : kind === 'quilt' && !room.supplement
+              ? '这张床位用不上暖贴。'
+              : q.patchIssue
     return {
       ...q,
       issue,
       draw: kit.draw,
+      interruption: rehearsal.airWake || '',
+      airRisk: rehearsal.ending === 'air',
       peril,
       cold,
       broken,
@@ -288,62 +310,75 @@
       curtain: lining.next,
     }
   }
-  function vehicle(s, minutes, active, at, started = false) {
+  function vehicle(s, at) {
     const w = W.weather(s, at)
     const gear =
       Outfit.effects(s).pad + Moisture.warmth(s) + Moisture.coat(s) + (Garage.model(s) === 'insulated' ? 5 : 0)
-    const seal = Thermal.daytime(s) - Moisture.penalty(s) - (s.door >= 4 ? 3 : 0)
-    const kit = Retrofit.plan(s, 'day', minutes, active, w.temp)
     const drafts = clip((-w.temp - 20) / 24) * 6
-    const comfort =
-      w.temp +
-      gear +
-      seal +
-      (!started || s.heaterRun
-        ? kit.bonus
-        : Retrofit.plan({ ...s, recline: true }, 'day', minutes, active, w.temp).bonus) +
-      (active ? 16 - drafts : 0) -
-      drafts
-    return { comfort, safe: comfort >= -6, active }
+    const comfort = CabinAir.comfort(s, at) + gear + Thermal.daytime(s) + LocalHeat.effect(s, at).bonus - drafts
+    s.bedComfort = comfort
+    s.freezing = comfort < -6
+    return !s.freezing
+  }
+  function park(s, q, api) {
+    if (q.pack) LocalHeat.open(s, api)
+    Retrofit.enter(s, 'day', q.min)
+    s.parked = true
+    s.lodging = 'park'
   }
   function shelter(s, pack = false, duration) {
     const now = W.minute(s)
     const boundary = now < 360 ? 360 : now < 1080 ? 1080 : 1800
     const min = Math.min(duration ?? Math.min(180, boundary - now), (W.end - s.t) / 60)
-    const expires = pack ? s.t + 6 * H : s.packUntil || 0
-    const warm = expires > s.t
-    const kit = Retrofit.plan(s, 'day', min, warm)
-    const periods = intervals(s.t, min, expires)
-    const safe = periods.every((p) => vehicle(s, min, p.pack, p.mid).safe)
+    const issue = pack ? LocalHeat.patchIssue(s) : ''
+    const kit = Retrofit.plan(s, 'day', min)
+    const v = preview(s)
+    park(v, { pack: pack && !issue, min }, previewAPI)
+    const expires = LocalHeat.effect(v).until
+    const end = s.t + min * 60
+    let safe = !issue
+    while (v.t < end && !v.failure && !v.airWake) {
+      const next = nextStep(v.t, end)
+      if (!vehicle(v, Math.floor((v.t + next) / 2))) safe = false
+      sample(v, next)
+    }
     const ticket =
       duration === undefined && !W.daylight(s) && Garage.model(s) !== 'none' ? Parking.plan(s, 'park', min) : null
-    const label = warm ? '暖包到 ' + W.when(expires) : ''
-    const text = [ticket?.loading?.extra ? ticket.text : '', safe ? '避风' : '仍有失温风险', label, kit.text]
+    const label = expires > s.t ? '暖具渐凉 · ' + W.clock(expires) + ' 前后用尽' : ''
+    const warning = CabinAir.warning(s, min)
+    const text = [
+      warning,
+      ticket?.loading?.extra ? ticket.text : '',
+      safe ? '避风' : '仍有失温风险',
+      label,
+      kit.text,
+    ]
       .filter(Boolean)
       .join(' · ')
-    return { min, warm, safe, text, pack, expires, fee: ticket?.fee || 0, ticket }
+    return {
+      min,
+      warm: expires > s.t,
+      safe: safe && !v.failure && !v.airWake,
+      text,
+      pack,
+      expires,
+      fee: ticket?.fee || 0,
+      ticket,
+      issue,
+    }
   }
   function standby(s, q, api) {
     api.assert(q.min > 0, '已到冬末。')
-    if (q.pack) {
-      api.assert(s.heat > 0 && !(s.packUntil > s.t), '没有可拆的取暖包。')
-      s.packUntil = q.expires
-      s.heat--
-    }
-    Retrofit.enter(s, 'day', q.min, q.warm)
+    api.assert(!q.issue, q.issue)
+    park(s, q, api)
     const end = s.t + q.min * 60
-    s.parked = true
     try {
       while (s.t < end && s.mode === 'city' && !s.failure) {
-        const pack = s.packUntil > s.t
-        const next = Math.min(end, s.t + 30 * 60, (Math.floor(s.t / H) + 1) * H, pack ? s.packUntil : Infinity)
-        const here = vehicle(s, q.min, pack, Math.floor((s.t + next) / 2), true)
-        s.lodging = pack ? 'heat' : 'park'
-        s.bedComfort = here.comfort
-        s.freezing = !here.safe
+        const next = nextStep(s.t, end)
+        vehicle(s, Math.floor((s.t + next) / 2))
         const danger = Frost.canShelter(s)
         api.advance(s, (next - s.t) / 60)
-        if (!danger && Frost.canShelter(s)) break
+        if (s.airWake || (!danger && Frost.canShelter(s))) break
       }
     } finally {
       Retrofit.finish(s)
@@ -351,6 +386,7 @@
       delete s.lodging
       delete s.bedComfort
       delete s.freezing
+      delete s.airWake
     }
   }
   function interruption(s, plan) {
@@ -387,68 +423,22 @@
     const { elapsed } = stop
     const origin = s.t
     const start = s.t + late * 60
-    const heat = plan.heat
-    const actualPacks =
-      kind === 'heat'
-        ? Math.min(heat, Math.max(0, Math.ceil((elapsed - Math.max(0, ((s.packUntil || 0) - s.t) / 60)) / 360)))
-        : heat
-    const packs = kind === 'quilt' ? origin + 360 * 60 : Math.max(s.t, s.packUntil || 0) + actualPacks * 360 * 60
-    let spentPacks = 0
     const lining = Thermal.plan(s, hotel ? 'hotel' : kind, W.forecast(s), elapsed)
-    const kit = Retrofit.plan(s, kind, estimate, packs > origin)
-    Retrofit.enter(s, kind, estimate, packs > origin)
-    s.recline = true
+    prepare(s, plan)
     s.rest = plan.broken ? -1 : 1
-    s.asleep = false
-    s.lodging = hotel ? 'hotel' : kind
     s.bunkUntil = s.t + elapsed * 60
-    const night = intervals(s.t, elapsed, packs)
-    const boundaries = []
-    if (packs > s.t && packs < s.t + elapsed * 60) boundaries.push(packs)
-    if (actualPacks > 0 && kind === 'heat') {
-      const opened = Math.max(s.t, s.packUntil || 0)
-      if (opened > s.t) boundaries.push(opened)
-      if (actualPacks > 1) boundaries.push(opened + 6 * H)
-    }
-    for (const b of boundaries) {
-      const i = night.findIndex(({ at, dt }) => at < b && b < at + dt * 60)
-      if (i < 0) continue
-      const { at, dt, pack } = night[i]
-      const next = at + dt * 60
-      night.splice(
-        i,
-        1,
-        { at, dt: (b - at) / 60, mid: (at + b) / 2, pack },
-        { at: b, dt: (next - b) / 60, mid: (b + next) / 2, pack }
-      )
-    }
     let cold = 0,
       minutes = 0
     s.restored = 0
-    for (const part of night) {
-      if (s.mode !== 'city' || s.failure) break
-      const { dt, mid, pack, at } = part
-      if (pack && spentPacks < actualPacks && (kind === 'quilt' || !(s.packUntil > s.t))) {
-        spentPacks++
-        s.heat--
-        if (kind === 'heat') s.packUntil = s.t + 6 * H
-      }
-      const local = environment(s, kind, estimate, parking, kit, lining, pack, room, mid)
-      s.lodging = hotel ? 'hotel' : pack ? 'heat' : kind === 'rough' ? 'rough' : 'park'
-      s.freezing = local.cold
-      s.bedComfort = local.comfort
-      s.sleepQuality = plan.quality * (local.cold ? 0.67 : 1)
-      const to = at + dt * 60
-      if (at < start) {
-        api.advance(s, (Math.min(to, start) - at) / 60)
-      }
-      if (s.t < to && s.mode === 'city' && !s.failure) {
-        s.asleep = true
-        const before = s.t
-        api.advance(s, (to - s.t) / 60)
-        const slept = (s.t - before) / 60
-        minutes += slept
-      }
+    while (s.t < s.bunkUntil && s.mode === 'city' && !s.failure && !s.airWake) {
+      const at = s.t
+      const local = prepareStep(s, plan, lining, s.bunkUntil, api)
+      const pain = LocalHeat.pain(s, local.mid)
+      s.sleepQuality = clip(
+        plan.quality * (local.cold ? 0.67 : 1) * CabinAir.fitness(s) * (1 - 0.08 * pain) + 0.018 * local.local
+      )
+      api.advance(s, (local.to - at) / 60)
+      if (s.asleep) minutes += (s.t - at) / 60
       const actual = (s.t - at) / 60
       if (local.cold) cold += actual
       const exposure = local.cold
@@ -463,6 +453,8 @@
         s.mode = 'end'
       }
     }
+    const airWake = s.airWake
+    if (airWake && !s.failure) stop.reason = 'air'
     const slept = minutes >= 45
     Retrofit.finish(s)
     if (lining.next && !hotel)
@@ -470,6 +462,8 @@
     const effective = s.restored
     for (const k of [
       'recline',
+      'airWake',
+      'sleepStart',
       'asleep',
       'restored',
       'bunkUntil',
@@ -479,8 +473,8 @@
       'freezing',
     ])
       delete s[k]
-    if (projection) return { cold: cold > 0, minutes }
-    const interrupted = ['noise', 'relocate'].includes(stop.reason)
+    if (projection) return { cold: cold > 0, minutes, airWake }
+    const interrupted = ['noise', 'relocate', 'air'].includes(stop.reason)
     const weak = effective < 0.58 * minutes || cold > minutes * 0.45
     const fresh = Physiology.record(s, start, effective)
     if (minutes > 0) {
@@ -520,6 +514,7 @@
         ? '移车板在轮胎下面咔哒一声。车被拖去了保管点。'
         : '两下敲窗声。把车挪到了下一个路口。',
       insomnia: '数到第七辆车，还是一点睡意也没有。',
+      air: airWake,
       alarm: '伸手摸了两次，终于按掉闹钟。',
       checkout: '前台的电话响了，房卡得交回去。',
       winter: '窗外天色渐渐亮了。',
@@ -560,6 +555,7 @@
       !s.asleep &&
       !s.recline &&
       s.restored === undefined &&
+      s.sleepStart === undefined &&
       (d === undefined ||
         (!!d &&
           Number.isSafeInteger(d.at) &&

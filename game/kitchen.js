@@ -152,6 +152,8 @@
       if (mode === 'van') {
         if (Garage.model(s) === 'none' || s.loaded) return '要有空车，卸完货再停车做饭。'
         if (!has(s, 'd13') || !has(s, 'd17')) return '车内只用随车电煮锅和独立储能箱，禁用明火与怠速。'
+        const danger = CabinAir.cookIssue(s)
+        if (danger) return danger
         if (s.cabin?.water >= 85 || s.cabin?.trim >= 70) return '车窗在淌水，先收拾湿气。'
         if ((s.provisions?.cells || 0) < 30) return '独立储能不足 30 格，先到充电柜续电。'
       } else {
@@ -353,11 +355,20 @@
       parked = s.parked
     if (mode === 'tap' || mode === 'bench') s.warming = true
     if (mode === 'van') s.parked = true
-    api.advance(s, minutes)
-    if (warm === undefined) delete s.warming
-    else s.warming = warm
-    if (parked === undefined) delete s.parked
-    else s.parked = parked
+    try {
+      api.advance(s, minutes)
+      if (mode === 'van' && s.cooking && (s.airWake || CabinAir.cookIssue(s))) {
+        delete s.cooking
+        if (!s.failure) api.note(s, '电煮锅已断电', s.airWake || CabinAir.cookIssue(s))
+      }
+    } finally {
+      if (warm === undefined) delete s.warming
+      else s.warming = warm
+      if (parked === undefined) {
+        delete s.parked
+        if (mode === 'van') delete s.airWake
+      } else s.parked = parked
+    }
   }
   function stages(q) {
     const first = q.stage === 0,

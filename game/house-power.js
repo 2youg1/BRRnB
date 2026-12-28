@@ -71,7 +71,7 @@
     if (!q || s.t >= q.until) return docks
     const arrival = s.t + W.road(s, s.loc, q.zone).min * 60
     const missing = Math.max(0, capacity(s) - (s.retrofit?.power || 0))
-    const duration = 10 + Math.ceil(missing / 36) + Ledger.network(s, q.zone).delay
+    const duration = 10 + Math.ceil(missing / 36) + Ledger.network(s, q.zone).delay + preheat(s).min
     return arrival >= q.until || arrival + duration * 60 <= q.start ? docks : docks.filter((z) => z !== q.zone)
   }
   function shipment(s, z) {
@@ -171,11 +171,17 @@
     const q = status(s)
     return q.live ? q.capacity : 0
   }
-  function issue(s, minutes = 0, charging = false) {
+  function preheat(s) {
+    const temp = s.cabinAir?.cell ?? 20
+    const min = temp < 15 ? Math.ceil(((20 - temp) * capacity(s)) / 1800) : 0
+    return { min, fee: Math.ceil(min / 15) }
+  }
+  function issue(s, minutes = 0, charging = false, dock = false) {
     const { pack } = stock(s)
     if (!pack) return '电源座还空着，先领取驻车电池。'
     if (pack.until && (s.t >= pack.until || s.t + minutes * 60 + Number(charging) > pack.until))
       return '租期不够，先归还电池。'
+    if (charging && !dock && s.cabinAir?.cell < 5) return '驻车电芯低于 5℃，暂停车辆外放。请到驻车桩回温。'
     return ''
   }
   function exitIssue(s) {
@@ -362,6 +368,7 @@
     delete s.warming
     if (s.mode === 'end') return
     if (q.refund) refund(s, q, action, source, kind, api).housePower = meta
+    if (action === 'collect' || action === 'return') CabinAir.reset(s)
     if (action === 'collect') s.retrofit.power = (plans[kind].capacity * 7) / 10
     if (action === 'return' && s.retrofit) {
       s.retrofit.power = 0
@@ -488,6 +495,12 @@
     }
     if (pack) {
       out += line(plans[pack.kind]?.name || '原有电池', capacity / 200 + ' kWh')
+      if (live)
+        out +=
+          line(
+            '电芯温度 / 可用电量',
+            Math.round(s.cabinAir?.cell ?? 20) + '℃ · ' + (CabinAir.reserve(s) / 3600000).toFixed(2) + ' kWh'
+          ) + note('严寒会暂时锁住部分电量。低于 −20℃ 停止放电，低于 5℃ 不能用行车电池转充。驻车桩可先回温。')
       if (pack.until)
         out +=
           line(live ? '到期停供' : '已停供', W.when(pack.until)) +
@@ -523,6 +536,7 @@
     delivery,
     offer,
     status,
+    preheat,
     capacity,
     handles,
     act,

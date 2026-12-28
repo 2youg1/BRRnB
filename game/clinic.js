@@ -65,6 +65,8 @@
   function symptoms(s) {
     const notes = Conditioning.symptoms(s)
     const injury = complaint(s)
+    const burn = globalThis.LocalHeat?.wound(s)
+    if (burn && !burn.dressed) notes.unshift(burn.note)
     return injury ? [...notes, '这阵子，' + injury + '。'] : notes
   }
   const present = (r, k) => r[k === 'bp' ? 'sbp' : k] !== undefined
@@ -168,6 +170,15 @@
       name,
       issue = ''
     if (a === 'take') return { ...v, name: '五项体检' }
+    if (a === 'burn') {
+      const burn = globalThis.LocalHeat?.wound(s)
+      name = '烫伤检查与包扎'
+      price = v.visit + v.med
+      min = v.wait + v.queue + 12
+      issue = !burn ? '没有要处理的烫伤。' : burn.dressed ? '伤处已经处理过了。' : blocked(s, v, min, price)
+      if (!issue && Purse.notes(s) < price * 100 && !Purse.chargeable(s)) issue = '手机无法付款，现金不够。'
+      return { name, price, min, issue }
+    }
     if (a === 'visit') {
       name = '挂号问诊'
       price = v.visit
@@ -245,6 +256,10 @@
       else s.warming = prev
     }
     if (s.failure) return
+    if (a === 'burn') {
+      if (!LocalHeat.treat(s, api)) api.note(s, v.name, '医生查看了伤处，红印已退。')
+      return
+    }
     const p = ensure(s)
     if (expired(s) && !['lab', 'review', 'fill'].includes(a)) p.order = null
     const o = order(s)

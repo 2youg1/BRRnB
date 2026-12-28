@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking } = globalThis
+const { W, Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = globalThis
 const { D, H } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(
@@ -77,7 +77,8 @@ function stocked(raw, night, z = 5) {
     heat: 9,
     t: (night - 1) * D + 18 * H,
   })
-  s.lastMeal = s.lastRest = s.t
+  s.lastMeal = s.t
+  s.lastRest = s.t - 14 * H
   Pantry.add(s, 16)
   Power.replace(s.p)
   assert.ok(W.validSave(copy(s)))
@@ -108,70 +109,108 @@ function guards(raw) {
     assert.equal(W.validSave(s), false)
   }
   const peak = stocked(raw, Winter.windows(raw).peak - 1)
-  const plan = W.sleepPlan(peak, 'heat')
-  assert.equal(plan.peril, false)
-  assert.equal(plan.cold, false)
-  assert.equal(W.sleepPlan(peak, 'park').peril, true)
+  const sleep = (s) => W.sleepPlan(s, 'park', 0, 480)
+  const plan = sleep(peak)
+  assert.ok(plan.fallen && !plan.peril && !plan.cold && plan.draw > 0)
+  const noPatch = { ...peak, heat: 0 }
+  assert.deepEqual(sleep(noPatch), plan)
+  const normal = go(noPatch, 'sleep', 'park', 480)
+  assert.equal(normal.dream.minutes, 480)
+  assert.equal(normal.heat, 0)
+  assert.equal(peak.retrofit.power - normal.retrofit.power, plan.draw)
+  assert.equal(normal.retrofit.lint, plan.draw)
+  assert.deepEqual(Retrofit.plan(peak, 'heat', 480, true), Retrofit.plan(peak, 'park', 480, false))
+  reject(noPatch, 'sleep', 'heat', 480)
+  const restocked = go(noPatch, 'buy', 'heat')
+  assert.equal(restocked.heat, 3)
+  assert.equal(restocked.l.cash, noPatch.l.cash - W.localPrice(noPatch, 'heat') * 100)
+  const skin = go(peak, 'sleep', 'heat', 480)
+  assert.equal(skin.heat, peak.heat - 1)
+  assert.equal(skin.dream.minutes, 480)
   for (const patch of [
     { door: 3 },
     { door: 4 },
-    { heat: 0 },
     { bed: 'upright' },
     { empty: 32 },
-    { chill: 60 },
     { odor: 1 },
-    { physio: { ...peak.physio, debt: 83 } },
     { cabin: { ...peak.cabin, bedding: 31 } },
     { cabin: { ...peak.cabin, trim: 60 } },
     { cabin: { ...peak.cabin, vent: true } },
   ]) {
-    const missed = W.sleepPlan({ ...peak, ...patch }, 'heat')
-    assert.equal(missed.peril, true, JSON.stringify(patch))
-    assert.ok(missed.comfort < plan.comfort)
+    const missed = sleep({ ...peak, ...patch })
+    assert.ok(missed.comfort < plan.comfort, JSON.stringify(patch))
+    if (patch.bed) assert.ok(missed.peril)
+  }
+  for (const patch of [{ chill: 60 }, { physio: { ...peak.physio, debt: 83 } }]) {
+    const v = { ...peak, ...patch }
+    assert.equal(Retrofit.plan(v, 'park', 480).draw, Retrofit.plan(peak, 'park', 480).draw)
+    assert.equal(CabinAir.comfort(v), CabinAir.comfort(peak))
   }
   for (const part of pieces) {
     const v = copy(peak)
     delete v.retrofit.installed[part]
     if (part === 'cell') delete v.retrofit.installed.unit
-    assert.equal(W.sleepPlan(v, 'heat').peril, true, part)
+    const q = sleep(v)
+    assert.ok(q.comfort < plan.comfort, part)
+    assert.equal(q.draw > 0, !!v.retrofit.installed.unit)
+    if (!q.draw) assert.ok(q.peril)
   }
-  for (const fault of [{ power: plan.draw - 1 }, { mode: 'off' }, { lint: 2880 }, { ice: 4 }]) {
+  for (const fault of [{ power: 0 }, { mode: 'off' }, { lint: 2880 }, { ice: 4 }]) {
     const v = copy(peak)
     Object.assign(v.retrofit, fault)
-    assert.equal(Retrofit.plan(v, 'heat', 720).draw, 0)
-    assert.equal(W.sleepPlan(v, 'heat').peril, true)
+    const q = sleep(v)
+    assert.equal(q.draw, 0)
+    assert.ok(q.peril)
+    const failed = W.step(v, 'sleep', 'park', 480)
+    assert.equal(failed.error, undefined)
+    assert.equal(failed.s.ending, 'frost')
+    assert.equal(failed.s.retrofit.power, v.retrofit.power)
+    assert.ok(W.validSave(failed.s))
   }
   const expected = (s, mins) => {
-    let weighted = 0
+    let joules = -(s.cabinAir?.credit || 0)
     for (let at = s.t; at < s.t + mins * 60;) {
-      const to = Math.min((Math.floor(at / H) + 1) * H, s.t + mins * 60)
-      const t = W.weather(s, (at + to) / 2).temp
-      weighted += (to - at) * (t <= -40 ? 125 : t < -25 ? 110 : 100)
+      const slot = Math.floor(at / 900)
+      const to = Math.min((slot + 1) * 900, s.t + mins * 60)
+      const t = W.weather(s, slot * 900 + 450).temp
+      joules += (to - at) * (t <= -40 ? 375 : t < -25 ? 330 : 300)
       at = to
     }
-    return Math.ceil(weighted / 6000)
+    return Math.ceil(joules / 18000)
   }
-  assert.equal(Retrofit.plan(peak, 'heat', 720).draw, expected(peak, 720))
+  assert.equal(Retrofit.plan(peak, 'park', 720).draw, expected(peak, 720))
   const delayed = copy(peak)
   delayed.parking.delay = 90
-  const long = W.sleepPlan(delayed, 'heat')
-  assert.ok(long.late >= 90)
+  const long = sleep(delayed)
+  assert.ok(long.late >= 90 && long.draw > plan.draw)
   assert.equal(long.draw, expected(delayed, long.estimate))
-  assert.ok(long.draw > plan.draw)
-  const low = copy(delayed)
-  low.retrofit.power = long.draw - 1
-  const stop = W.sleepPlan(low, 'heat')
-  assert.equal(stop.draw, 0)
-  assert.ok(stop.peril)
-  assert.match(stop.notice, /余电不足/)
-  const exact = copy(delayed)
-  exact.retrofit.power = long.draw
-  const discharged = go(exact, 'sleep', 'heat')
-  const used = expected(exact, (discharged.t - exact.t) / 60)
-  assert.equal(discharged.retrofit.power, long.draw - used)
-  assert.equal(discharged.retrofit.lint, used)
-  assert.ok(discharged.t - exact.t <= long.estimate * 60)
-  if (discharged.retrofit.power) assert.equal(discharged.dream.reason, 'noise')
+  for (const power of [plan.draw - 1, plan.draw]) {
+    const v = copy(peak)
+    v.retrofit.power = power
+    const q = sleep(v)
+    assert.ok(q.draw > 0 && q.draw < power && !q.peril && q.interruption)
+    assert.match(q.notice, /预计.*停热.*余电不足/)
+    const actual = go(v, 'sleep', 'park', 480)
+    assert.equal(actual.dream.reason, 'air')
+    assert.ok(actual.dream.minutes > 0 && actual.dream.minutes < 480)
+    assert.ok(q.notice.includes(W.when(actual.t)))
+    assert.equal(power - actual.retrofit.power, Retrofit.plan(v, 'park', q.estimate, false, q).draw)
+    assert.equal(actual.retrofit.lint, power - actual.retrofit.power)
+    assert.equal(CabinAir.reserve(actual), 0)
+    assert.ok(actual.retrofit.power > 0)
+    assert.equal(power - actual.retrofit.power, q.draw)
+    const stopped = sleep(actual)
+    assert.ok(stopped.cold && stopped.draw === 0)
+    assert.match(stopped.notice, /余电不足/)
+    const warmed = go(actual, 'retrofit', 'charge')
+    assert.equal(CabinAir.reserve(warmed), 1800 * 18000)
+  }
+  const worn = copy(peak)
+  worn.retrofit.lint = 2878
+  const interrupted = go(worn, 'sleep', 'park', 480)
+  assert.equal(interrupted.dream.reason, 'air')
+  assert.equal(interrupted.retrofit.lint, 2880)
+  assert.equal(worn.retrofit.power - interrupted.retrofit.power, 2)
   const auto = go(raw, 'retrofit', 'auto')
   const copyAuto = copy(auto)
   const min = W.shelter(auto).min
@@ -190,7 +229,7 @@ function guards(raw) {
   paused.t -= 12 * H
   assert.ok(W.temperature(paused) <= -40)
   const load = Retrofit.plan(paused, 'day', 180, true)
-  assert.ok(load.bonus > Retrofit.plan(paused, 'day', 180, false).bonus)
+  assert.deepEqual(load, Retrofit.plan(paused, 'day', 180, false))
   const orig = copy(paused)
   Retrofit.enter(paused, 'day', 180, true)
   assert.ok(Retrofit.air(paused) > 0)
@@ -224,38 +263,47 @@ function run(raw, z) {
   let s = stocked(raw, first - 1, z)
   const entries = s.l.entries.length
   const nights = []
-  const stock = s.heat
-  let bought = 0
+  s.heat = 0
+  let slept = 0,
+    noise = 0
   while (W.day(s) < last) {
-    const kind = W.sleepPlan(s, 'park').cold ? 'heat' : 'park'
+    const kind = 'park'
+    if (CabinAir.site(s).high) s = go(s, 'air', 'away')
+    if (/停热|余电|过冷/.test(W.sleepPlan(s, 'park', 0, 480).notice)) s = go(s, 'retrofit', 'charge')
     assert.equal(W.day(s), first - 1 + nights.length)
-    if (kind === 'heat' && s.heat < 2 && W.shopKeys(s).includes('heat')) {
-      const before = s
-      s = go(s, 'buy', 'heat')
-      assert.equal(s.heat, before.heat + 3)
-      assert.equal(s.l.cash, before.l.cash - W.localPrice(before, 'heat') * 100)
-      bought += 3
-    }
-    const q = W.sleepPlan(s, kind)
+    const q = W.sleepPlan(s, kind, 0, 480)
+
     assert.ok(q.fallen && !q.issue && !q.parkingIssue)
-    assert.ok(!q.cold && !q.peril, W.when(s.t) + ' ' + q.text)
+    assert.ok(!q.cold && !q.peril, W.when(s.t) + ' ' + q.notice)
     const before = s.retrofit.power
-    const quote = Retrofit.plan(s, kind, q.wake + q.late)
+    const quote = Retrofit.plan(s, kind, q.wake + q.late, false, q)
     assert.equal(quote.draw, q.draw)
     assert.ok(quote.draw > 0)
     assert.ok(quote.air > 0)
     const start = s
-    s = go(s, 'sleep', kind)
-    const used = Retrofit.plan(start, kind, (s.t - start.t) / 60)
+    s = go(s, 'sleep', kind, 480)
+
+    const used = Retrofit.plan(start, kind, (s.t - start.t) / 60, false, q)
+    slept += s.dream.minutes
+    if (s.dream.reason === 'noise') noise++
     assert.equal(s.retrofit.power, before - used.draw)
     assert.ok(used.draw <= quote.draw)
     assert.equal(s.heaterRun, undefined)
     assert.equal(Frost.level(s), 0)
     assert.equal(s.l.cash, start.l.cash - q.fee * 100)
     assert.equal(s.nights, start.nights + 1)
-    if (W.day(s) === W.day(start)) {
+    while (W.day(s) === W.day(start)) {
       assert.equal(s.dream.reason, 'noise')
-      continue
+      const again = W.sleepPlan(s, 'park', 0, 180)
+      assert.ok(!again.cold && again.fallen)
+      const previous = s
+      s = go(s, 'sleep', 'park', 180)
+      slept += s.dream.minutes
+      assert.equal(
+        previous.retrofit.power - s.retrofit.power,
+        Retrofit.plan(previous, kind, (s.t - previous.t) / 60, false, again).draw
+      )
+      if (s.dream.reason !== 'noise' && W.day(s) === W.day(start)) s = go(s, 'shelter', 'plain')
     }
     nights.push(q.comfort)
     if (W.day(s) === last) break
@@ -269,34 +317,33 @@ function run(raw, z) {
       if (s.cabin.water > 10) s = go(s, 'cabin', 'wipe')
       if (W.daylight(s) && Parking.canBuy(s)) s = go(s, 'permit')
       const before = s
-      const pack = !W.shelter(s).safe && !(s.packUntil > s.t) && W.shelter(s, true).safe
-      s = go(s, 'shelter', pack ? 'heat' : 'plain')
-      assert.equal(s.l.cash, before.l.cash - W.shelter(before, pack).fee * 100)
+      s = go(s, 'shelter', 'plain')
+      assert.equal(s.l.cash, before.l.cash - W.shelter(before).fee * 100)
     }
     if (s.cabin.water > 30) s = go(s, 'cabin', 'wipe')
-    if (s.retrofit.power < 900) s = go(s, 'retrofit', 'charge')
-    if (s.retrofit.ice >= 2 || s.retrofit.lint >= 2300) s = go(s, 'retrofit', 'service')
+
+    if (s.retrofit.ice >= 2 || s.retrofit.lint >= 2000) s = go(s, 'retrofit', 'service')
     s = go(s, 'eat', 'meals')
   }
   assert.equal(nights.length, 9)
   assert.equal(s.meals, 0)
-  assert.ok(s.heat >= 0 && s.heat <= 4)
+  assert.equal(s.heat, 0)
+  assert.ok(slept >= nights.length * 6 * 60)
   assert.equal(s.mode, 'city')
   assert.ok(!s.berth)
   const paid = s.l.entries.slice(entries).reduce((a, e) => {
     a[e.label] = (a[e.label] || 0) - e.amount / 100
     return a
   }, {})
-  const packs = stock + bought - s.heat
   const total =
     raw.l.entries.filter((r) => r.amount < 0).reduce((n, r) => n - r.amount / 100, 0) +
-    Math.ceil((packs - bought) / 3) * 72 +
     Object.values(paid).reduce((a, n) => a + n, 0)
-  console.log(s.seed, W.zones[z][0], { nights, packs, paid, total })
+  console.log(s.seed, W.zones[z][0], { nights, slept, noise, paid, total })
+  return noise
 }
 const raw = installed(2030)
 guards(raw)
-run(raw, 5)
-run(raw, 0)
-run(installed(0), 5)
-console.log('驻车改造、换车、寒潮九夜、受潮与安全停机、按实际耗时结算通过')
+const noise = run(raw, 5) + run(raw, 0)
+assert.ok(noise > 0)
+for (const seed of [0, 17, 701]) run(installed(seed), 5)
+console.log('驻车改造、换车、寒潮九夜、受潮、停机叫醒、低温失败与按时耗电通过')

@@ -1081,7 +1081,7 @@ body.still .kb * {
   color: #efce9c;
 }
 
-.kb-console {
+:is(.kb-console, .kb-heat) {
   --kb-pilot: #93dfca;
   --kb-alert: #d7e6e7;
   --kb-wall: #192d39;
@@ -1100,23 +1100,23 @@ body.still .kb * {
     inset 0 2px #9ca9a7,
     inset 0 -3px #1d2e3c;
 }
-.kb-console.kb-air-1 {
+:is(.kb-console, .kb-heat).kb-air-1 {
   --kb-pilot: #ffd479;
   --kb-alert: #ffdd9a;
   --kb-wall: #433921;
 }
-.kb-console.kb-air-2 {
+:is(.kb-console, .kb-heat).kb-air-2 {
   --kb-pilot: #ff8f69;
   --kb-alert: #ffdbc6;
   --kb-wall: #4c2525;
 }
-.kb-console > details {
+:is(.kb-console, .kb-heat) > details {
   border: 0;
   padding: 0;
   margin: 0;
   background: none;
 }
-.kb-console summary {
+:is(.kb-console, .kb-heat) summary {
   cursor: pointer;
   list-style: none;
   display: block;
@@ -1126,11 +1126,11 @@ body.still .kb * {
   padding: 6px 8px 10px;
   background: none;
 }
-.kb-console summary::marker {
+:is(.kb-console, .kb-heat) summary::marker {
   content: '';
 }
-.kb-console summary::-webkit-details-marker,
-.kb-console summary:after {
+:is(.kb-console, .kb-heat) summary::-webkit-details-marker,
+:is(.kb-console, .kb-heat) summary:after {
   display: none;
 }
 .kb-air-head {
@@ -1163,7 +1163,7 @@ body.still .kb * {
   font-weight: 600;
   font-size: 0.93em;
 }
-.kb-air-head em {
+:is(.kb-air-head, .kb-heat-head) em {
   display: block;
   border-bottom: 3px solid #ecdebe;
   border-right: 3px solid #ecdebe;
@@ -1172,7 +1172,7 @@ body.still .kb * {
   margin: -3px 3px 0 2px;
   transform: rotate(45deg);
 }
-.kb-console details[open] .kb-air-head em {
+:is(.kb-console, .kb-heat) details[open] :is(.kb-air-head, .kb-heat-head) em {
   transform: rotate(225deg);
   margin-top: 4px;
 }
@@ -1269,8 +1269,8 @@ body.still .kb * {
   display: grid;
   gap: 5px;
 }
-.kb-console .kb-air-action,
-.kb-console .kb-locked {
+:is(.kb-console, .kb-heat) .kb-air-action,
+:is(.kb-console, .kb-heat) .kb-locked {
   display: flex;
   width: 100%;
   align-items: center;
@@ -1290,14 +1290,14 @@ body.still .kb * {
     0 2px #1c2d38;
   cursor: pointer;
 }
-.kb-console .kb-locked {
+:is(.kb-console, .kb-heat) .kb-locked {
   background: #273b48;
   color: #cbd6d7;
   box-shadow: inset 0 2px #132532;
   cursor: default;
 }
-.kb-console .kb-air-action:before,
-.kb-console .kb-locked:before {
+:is(.kb-console, .kb-heat) .kb-air-action:before,
+:is(.kb-console, .kb-heat) .kb-locked:before {
   content: '';
   width: 6px;
   height: 14px;
@@ -1308,22 +1308,23 @@ body.still .kb * {
     inset 0 2px #fff4,
     0 1px #788885;
 }
-.kb-console .kb-locked:before {
+:is(.kb-console, .kb-heat) .kb-locked:before {
   background: #536677;
 }
-.kb-console .kb-air-actions span {
+:is(.kb-console, .kb-heat) .kb-air-action span,
+:is(.kb-console, .kb-heat) .kb-locked span {
   flex: 1 1 0;
   min-width: 0;
 }
-.kb-console .kb-air-actions small {
+:is(.kb-console, .kb-heat) :is(.kb-air-action, .kb-locked) small {
   display: block;
   color: #c1d3db;
   font-size: 0.92em;
 }
-.kb-console .kb-locked small {
+:is(.kb-console, .kb-heat) .kb-locked small {
   color: #f7d198;
 }
-.kb-console .kb-air-action strong {
+:is(.kb-console, .kb-heat) .kb-air-action strong {
   flex-shrink: 0;
   max-width: 40%;
   text-align: right;
@@ -1331,13 +1332,13 @@ body.still .kb * {
   font-weight: 600;
   font-size: 0.94em;
 }
-.kb-console :is(summary, button):focus-visible {
+:is(.kb-console, .kb-heat) :is(summary, button):focus-visible {
   outline: 3px solid #fdd28a;
   outline-offset: -3px;
 }
-.kb-console .kb-air-action:active {
+:is(.kb-console, .kb-heat) .kb-air-action:active {
   box-shadow: inset 0 3px #213545;
-  transform: translateY(1px);
+  translate: 0 1px;
 }
 @container (max-width:21em) {
   .kb-air-readings {
@@ -1346,22 +1347,22 @@ body.still .kb * {
   .kb-air-strip b {
     font-size: 0.95em;
   }
-  .kb-console .kb-air-action,
-  .kb-console .kb-locked {
+  :is(.kb-console, .kb-heat) .kb-air-action,
+  :is(.kb-console, .kb-heat) .kb-locked {
     padding-inline: 7px;
   }
 }
 @media (hover: hover) {
-  .kb-console summary:hover,
-  .kb-console .kb-air-action:hover {
+  :is(.kb-console, .kb-heat) summary:hover,
+  :is(.kb-console, .kb-heat) .kb-air-action:hover {
     filter: brightness(1.1);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.still) .kb-air-head em {
+  body:not(.still) :is(.kb-air-head, .kb-heat-head) em {
     transition: transform 0.17s ease;
   }
-  body:not(.still) .kb-console details[open] .kb-air-body {
+  body:not(.still) :is(.kb-console, .kb-heat) details[open] > div {
     animation: kb-air-open 0.2s ease-out;
   }
   body:not(.still) .kb-air-2 .kb-air-head i {
@@ -1384,5 +1385,161 @@ body.still .kb * {
   }
   to {
     box-shadow: 0 0 8px #ff875a;
+  }
+}
+
+.kb-critical {
+  padding: 9px 8px 5px;
+}
+.kb-heat {
+  border: 1px solid #b5865b;
+  background:
+    repeating-linear-gradient(34deg, #5f342708 0 2px, #ffdfac0a 2px 3px), linear-gradient(#6f4235, #50312d);
+  box-shadow:
+    inset 0 2px #d8a77c,
+    inset 0 -3px #34242b,
+    0 3px #0f161d;
+}
+.kb-heat summary {
+  margin: 4px;
+  padding: 5px 7px;
+  border: 1px dashed #cf9d6b;
+}
+.kb-heat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kb-pouch-icon {
+  width: 42px;
+  flex: none;
+}
+.kb-heat-head > span {
+  min-width: 0;
+  flex: 1;
+}
+.kb-heat-head b {
+  font:
+    400 1.1em/1.3 'Fusion Pixel SC',
+    'Beicang Sans',
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: #fff2ce;
+}
+.kb-heat-head small {
+  display: block;
+  color: #ffe1c2;
+  font-weight: 400;
+  font-size: 0.93em;
+}
+.kb-heat summary .kb-air-news {
+  margin: 6px 0 0;
+}
+.kb-heat .kb-air-actions {
+  padding: 2px 8px 11px;
+}
+.kb-heat .kb-air-action {
+  background: linear-gradient(#69443b, #543935);
+  border-color: #2f2025;
+  box-shadow:
+    inset 0 2px #9c7060,
+    inset 0 -3px #412b29,
+    0 2px #251c21;
+}
+.kb-heat .kb-air-action::before {
+  background: #efbb78;
+  border-color: #422521;
+}
+.kb-heat .kb-air-actions .kb-air-action small {
+  color: #ecd8c3;
+}
+.kb-heat .kb-locked {
+  background: #3e2e30;
+  color: #e2d3c6;
+  box-shadow: inset 0 2px #281a1f;
+}
+.kb-heat .kb-locked::before {
+  background: #795d57;
+}
+:is(.kb-console, .kb-heat) .kb-release {
+  color: #2d2020;
+  background: linear-gradient(#ffdd99, #e6af66);
+  box-shadow:
+    inset 0 2px #fff1cb,
+    inset 0 -3px #a96340,
+    0 2px #281d26;
+}
+:is(.kb-console, .kb-heat) .kb-release::before {
+  background: #ae4326;
+}
+:is(.kb-console, .kb-heat) .kb-release :is(small, strong) {
+  color: #4a3025;
+}
+:is(.kb-console, .kb-heat) .kb-release:focus-visible {
+  outline-color: #281a1f;
+}
+:is(.kb-console, .kb-heat) .kb-air-action strong {
+  text-wrap: balance;
+}
+.kb-air-readings > div:only-child {
+  grid-column: 1 / -1;
+}
+@container (min-width:21.01em) {
+  .kb-air-readings:has(> div:nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kb-air-readings:has(> div:nth-child(5):last-child) div:last-child {
+    grid-column: span 2;
+  }
+}
+@container (max-width:21em) {
+  .kb-air-readings div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .kb-heat-head {
+    gap: 7px;
+  }
+  :is(.kb-console, .kb-heat) .kb-air-action strong {
+    max-width: 33%;
+  }
+}
+@container (max-width:15em) {
+  .kb-heat-head .kb-pouch-icon {
+    display: none;
+  }
+  .kb-air-strip {
+    grid-template-columns: 1fr;
+  }
+  .kb-air-strip > span {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+    text-align: right;
+    padding: 4px 7px;
+  }
+  .kb-air-strip > span + span {
+    border: none;
+    border-top: 1px solid #526575;
+  }
+  .kb-air-strip small {
+    flex: none;
+  }
+  :is(.kb-heat, .kb-console) .kb-air-action {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  :is(.kb-heat, .kb-console) .kb-air-action strong {
+    grid-column: 2;
+    max-width: unset;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .kb-spinning .kb-air-strip > span:nth-child(2) .kb-art {
+    animation: kb-spin 2.4s steps(24) infinite;
+  }
+}
+@keyframes kb-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

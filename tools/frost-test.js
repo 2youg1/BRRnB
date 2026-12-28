@@ -247,11 +247,13 @@ function city() {
   assert.ok(Ledger.post(stocked.l, 'saved', '积蓄', 990000, stocked.t))
   function prepare(s) {
     let rest = step(s, 'eat', 'meals')
+    if (!rest.localHeat?.liner) rest = step(rest, 'heatkit', 'liner', 'on')
     if (Parking.canBuy(rest)) rest = step(rest, 'permit')
     while (W.daylight(rest) && rest.mode === 'city')
-      rest = step(rest, 'shelter', !W.shelter(rest).safe && !(rest.packUntil > rest.t) ? 'heat' : 'plain')
+      rest = step(rest, 'shelter', !W.shelter(rest).safe && !LocalHeat.patchIssue(rest) ? 'heat' : 'plain')
     rest = step(rest, 'eat', 'meals')
     if (W.power(rest).usable < 480) rest = step(rest, 'charge', 100)
+    assert.equal(LocalHeat.wound(rest), null)
     return rest
   }
   const parked = prepare(stocked)
@@ -260,7 +262,18 @@ function city() {
   assert.equal(lost.mode, 'end')
   assert.match(lost.failure, /没能醒来/)
   let rest = step(step(stocked, 'travel', 8), 'drive', 'on')
-  for (let i = 0; i < 7; i++) rest = step(prepare(rest), 'sleep', 'berth')
+  for (let i = 0; i < 7; i++) {
+    const ready = prepare(rest)
+    const plan = W.sleepPlan(ready, 'berth')
+    rest = step(ready, 'sleep', 'berth')
+    if (!plan.fallen) {
+      assert.equal(rest.dream.reason, 'insomnia')
+      assert.equal(rest.nights, i)
+      assert.equal(rest.t - ready.t, plan.late * 60)
+      rest = step(rest, 'sleep', 'berth')
+    }
+    assert.equal(rest.nights, i + 1)
+  }
   assert.equal(rest.nights, 7)
   assert.equal(rest.mode, 'city')
   assert.equal(rest.workDays.length, 0)

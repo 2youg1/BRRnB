@@ -1127,7 +1127,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days.push(row)
     if (options.onDay) options.onDay(s, row)
     if (options.restoreEvery && day % options.restoreEvery === 0) {
-      const restored = JSON.parse(JSON.stringify(s))
+      const restored = W.restore(JSON.parse(JSON.stringify(s)))
       assert.ok(W.validSave(restored), 'Invalid save on day ' + day)
       s = restored
     }

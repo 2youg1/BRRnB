@@ -53,6 +53,8 @@
       wet: Math.round(c.bedding),
       penalty: Moisture.penalty(copy),
       cold: plan.cold,
+      interruption: plan.airWake || '',
+      airRisk: copy.ending === 'air',
       at: api.clock(copy.t),
       failed: !!copy.failure,
     }
@@ -82,15 +84,20 @@
     const open = lodging(s, api, true),
       shut = lodging(s, api, false)
     const advice =
-      open.failed || shut.failed
-        ? '先照顾身体，恢复后再看泊位。'
-        : shut.cold
-          ? '关上风口也有冻醒的可能。检查铺盖，留意取暖包和空房。'
-          : open.cold
-            ? '留缝会让睡处太冷。先关上风口，醒后擦窗。'
-            : open.water + 10 < shut.water
-              ? '留缝能减少窗边积水。收车前摸一摸被角。'
-              : '两种做法的积水差距不大。窗槽干净时，可以先挡风。'
+      CabinAir.warning(s, 480) ||
+      (open.airRisk || shut.airRisk
+        ? '货棚排烟有危险。离车求助，另找泊位。'
+        : open.interruption ||
+          shut.interruption ||
+          (open.failed || shut.failed
+            ? '先照顾身体，恢复后再看泊位。'
+            : shut.cold
+              ? '这套铺盖挡不住后半夜的冷。看看供暖余电和附近的空房。'
+              : open.cold
+                ? '留缝会多散热。换处背风的泊位，先检查暖器和排风。'
+                : open.water + 10 < shut.water
+                  ? '留缝能减少窗边积水。收车前摸一摸被角。'
+                  : '两种做法的积水差距不大。留意排风和窗槽。'))
     return { open, shut, advice }
   }
   function view(s, k, { label, line, note }) {
@@ -98,14 +105,17 @@
     const p = W.project(s, k)
     if (!p) return ''
     let html =
-      label('Ultra　·　停车至 ' + p.shut.at) +
-      note('假设现在睡八小时，比较车窗开合。不模拟被吵醒或挪车，保留当前铺法，不开取暖包。') +
+      label('Ultra　·　车宿推演') +
+      note('按当前铺法试睡八小时。遇到警报或停热提前结束，未计车声和挪车。') +
       line('风口', '窗边积水 · 寝具潮湿度')
     for (const [name, r] of [
       ['关闭', p.shut],
       ['留缝', p.open],
     ]) {
-      html += line(name + (r.cold ? ' · 易冻醒' : ''), r.water + ' 克　' + r.wet + ' / 100')
+      html += line(
+        name + ' · ' + r.at + (r.interruption ? ' 中断' : r.cold ? ' 易冻醒' : ''),
+        r.water + ' 克　' + r.wet + ' / 100'
+      )
     }
     html += line('留缝挡风损失', p.open.penalty + ' 点')
     return '<div class="prediction">' + html + note(p.advice) + '</div>'

@@ -675,15 +675,10 @@
         : ''
     const sleepRow = (kind) => {
       const plan = W.sleepPlan(s, kind)
-      const name = kind === 'quilt' ? '宿舍 · 自带暖包' : '宿舍 · 自然醒'
+      const name = kind === 'quilt' ? '宿舍 · 先暖一暖' : '宿舍 · 自然醒'
       const issue = plan.issue || (!plan.stay?.open && plan.stay?.reason)
       if (issue) return note(name + ' · ' + issue)
-      const detail = [
-        kind === 'quilt' ? '拆一包取暖包' : '',
-        plan.estimate ? '约 ' + plan.estimate + ' 分钟' : '',
-        plan.noise,
-        plan.notice,
-      ]
+      const detail = [plan.estimate ? '约 ' + plan.estimate + ' 分钟' : '', plan.noise, plan.notice]
         .filter(Boolean)
         .join(' · ')
       return row('sleep:' + kind, name, detail, plan.stay?.covered ? '已付' : '¥' + plan.fee)

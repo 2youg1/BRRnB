@@ -24,6 +24,7 @@
   if (!globalThis.Coda) require('./coda.js')
   if (!globalThis.Repose) require('./repose.js')
   if (!globalThis.CabinAir) require('./cabin-air.js')
+  if (!globalThis.LocalHeat) require('./local-heat.js')
   if (!globalThis.Commute) require('./commute.js')
   if (!globalThis.Grocer) require('./grocer.js')
   if (!globalThis.Checkout) require('./checkout.js')
@@ -542,7 +543,9 @@
       Metabolism.advance(s, elapsed, activity, physical)
       Physiology.integrate(s, elapsed)
       if (activity && activity !== 'exercise' && activity !== 'errand') Workload.log(s, elapsed / 60, activity)
-      Exposure.integrate(s, physical, elapsed)
+      CabinAir.advance(s, elapsed, physical)
+      if (!s.failure) Exposure.integrate(s, physical, elapsed)
+      LocalHeat.advance(s, elapsed, physical)
       if (s.failure) break
       if (s.t % H === 0) {
         Benefits.tick(s, physical)
@@ -1213,6 +1216,8 @@
       note(s, '换上' + Fabrics.coat(s).name, '上一件挂在车里。')
       return
     }
+    if (cmd === 'heatkit') return LocalHeat.act(s, a, b, api)
+    if (cmd === 'air' && a !== undefined) return CabinAir.act(s, a, b, api)
     if (cmd === 'cabin') {
       assert(!s.loaded, '先卸下车里的货。')
       return Moisture.use(s, cmd, a, b, api)
@@ -1360,7 +1365,12 @@
       assert(!s.loaded, '货笼挡着，垫布还抽不出来。')
       const damp = s.odor === 1
       if (damp) s.odor = 0
-      advance(s, 30)
+      s.tailgateOpen = true
+      try {
+        advance(s, 30)
+      } finally {
+        delete s.tailgateOpen
+      }
       note(
         s,
         '开门通风',
@@ -1420,6 +1430,7 @@
     } else if (cmd === 'shelter') {
       assert(!s.loaded && Garage.model(s) !== 'none' && ['plain', 'heat'].includes(a), '现在不能在车内歇脚。')
       const q = shelter(s, a === 'heat')
+      assert(!q.issue, q.issue)
       if (q.ticket) {
         assert(!q.ticket.issue, q.ticket.issue)
         if (q.fee) pay(s, '休息泊位', q.fee)
@@ -1677,12 +1688,9 @@
         return false
       if (!validSubscriptions(state)) return false
       if (
-        state.packUntil !== undefined &&
-        (!Number.isSafeInteger(state.packUntil) || state.packUntil < 0 || state.packUntil > state.t + 6 * H)
-      )
-        return false
-      if (
         !Repose.valid(state) ||
+        !LocalHeat.valid(state) ||
+        !CabinAir.valid(state) ||
         !Clinic.valid(state) ||
         !Conditioning.valid(state) ||
         !Solvency.valid(state) ||

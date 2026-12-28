@@ -34,7 +34,10 @@
     (cmd === 'grocer' && a === 'online') ||
     (cmd === 'civic' && ['auto', 'manual', 'online', 'call'].includes(a)) ||
     (cmd === 'resale' && a === 'contact')
-  const indoor = (cmd, a) => indoorActions.has(cmd) || remote(cmd, a)
+  const indoor = (cmd, a) =>
+    indoorActions.has(cmd) ||
+    remote(cmd, a) ||
+    (cmd === 'heatkit' && ['stop', 'liner', 'palm', 'patch'].includes(a))
   function prepare(s, cmd, a) {
     if (!s.inside) return
     if (!indoor(cmd, a) || (s.inside.direct && remote(cmd, a))) {

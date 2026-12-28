@@ -380,6 +380,19 @@ function action(old, s, args, still = false) {
     if (!still) play('drop', 0.31, 0.13, 1.4)
   } else if (payment) {
     play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'heatkit') {
+    const sound = {
+      patch: 'pocket',
+      stop: 'canvas',
+      fill: 'hand',
+      buy: 'fold',
+      liner: 'canvas',
+      power: 'pin',
+      palm: 'tap',
+    }
+    gesture(sound[key] || 'pocket')
+  } else if (cmd === 'air' && key) {
+    gesture(key === 'fit' ? 'bench' : key === 'vent' ? 'latch' : key === 'away' ? 'motor' : 'pin')
   } else if (cmd === 'energy' && key === 'fill') {
     play('lock', 0, 0.17, 1.3, 0, 0.46)
     if (!still) play('click', 0.48, 0.12, 0.92)

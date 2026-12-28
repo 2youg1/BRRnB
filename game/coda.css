@@ -45,6 +45,9 @@
 #scene.end .cd-frost {
   --cd-accent: #b8dcf4;
 }
+#scene.end .cd-air {
+  --cd-accent: #8cceec;
+}
 #scene.end .cd-health {
   --cd-accent: #ade3d5;
 }

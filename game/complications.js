@@ -28,11 +28,13 @@
     const cold = f.load >= 22 || s.chill >= 52 || (s.thermalReserve ?? 1) < 0.38
     const tired = s.physio?.debt >= 35 || age(s, s.lastRest) >= 21
     const sore = weak(s) >= 44
-    const skin = (f.bite > 0 && !f.seen) || f.pernio >= 38
+    const wound = globalThis.LocalHeat?.wound(s)
+    const burn = !!wound?.blister && !wound.dressed
+    const skin = (f.bite > 0 && !f.seen) || f.pernio >= 38 || burn
     const ill = !!sick(s) || (p.crampAt <= s.t && s.t < p.crampEnd)
     const burden = sore || skin || ill
     const active = +!!(hungry || thirsty) + Number(cold) + Number(tired) + Number(burden)
-    return { hungry, thirsty, cold, tired, sore, skin, ill, burden, active }
+    return { hungry, thirsty, cold, tired, sore, skin, burn, ill, burden, active }
   }
   const indoor = (s) => s.warming || s.inside || s.reading || s.labor === 'inside'
   const exposed = (s) => !s.asleep && !indoor(s) && !helping.has(s)
@@ -60,7 +62,7 @@
       r.thirsty && '口渴',
       r.hungry && '缺餐',
       r.cold && '受寒',
-      r.skin && '手上带伤',
+      r.skin && (r.burn ? '烫伤未处理' : '手上带伤'),
       r.ill && '正不舒服',
       r.sore && '腰手吃力',
       r.tired && '缺觉',
@@ -127,7 +129,13 @@
       api.note?.(s, '病倒', s.failure)
       return
     }
-    const strain = r.skin ? '手上的伤一直没缓过来' : r.ill ? '带着病又熬了一阵' : '腰手的酸痛总没能歇过来'
+    const strain = r.burn
+      ? '烫伤的地方一直没好'
+      : r.skin
+        ? '手上的伤一直没缓过来'
+        : r.ill
+          ? '带着病又熬了一阵'
+          : '腰手的酸痛总没能歇过来'
     const food = r.hungry && r.thirsty ? '吃喝跟不上' : r.hungry ? '饭没吃够' : '一直顾不上喝水'
     s.failure = strain + '。连日受寒、缺觉，' + food + '。享平在街边坐下，没能再站起来。'
     s.ending = 'health'

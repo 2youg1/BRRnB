@@ -142,6 +142,7 @@
     frost: [0.754, 0.296, 0.086, '#ffc785'],
     hunger: [0.701, 0.23, 0.09, '#ff8043'],
     fatigue: [0.758, 0.212, 0.08, '#ff944f'],
+    air: [0.894, 0.367, 0.055, '#ff9740'],
     health: [0.526, 0.067, 0.075, '#b1ffed'],
     spring: [0.404, 0.284, 0.12, '#ffbc68'],
   }
@@ -156,6 +157,12 @@
     const point = (x, y, size, c, a) => flare(x0 + x * sw, y0 + y * sh, size, c, a)
     const breath = (1 + Math.sin(t * 0.77)) / 2
     point(fx, fy, r * sw, color, 0.073 + 0.058 * breath)
+    if (m.key === 'air') {
+      const sweep = Math.max(0, Math.cos(t * 2.5)) ** 6
+      point(fx, fy, sw * 0.038, color, 0.21 * sweep)
+      point(0.727, 0.514, sw * 0.048, '#86cee0', 0.074 + 0.025 * breath)
+      point(0.738, 0.87, sw * 0.063, '#68b4ce', 0.032 + 0.012 * breath)
+    }
     if (m.key === 'health') {
       for (let i = 0; i < 3; i++) {
         point(0.461 - i * 0.017, 0.278 + 0.102 * i, sw * (0.027 - 0.003 * i), color, 0.045 + 0.06 * breath)

@@ -5,14 +5,17 @@
     frost: ['窗花', '对楼的灯亮了，隔着一层白。', 74],
     hunger: ['空碗', '筷子横在碗沿。灯还亮着。', 75],
     fatigue: ['换班', '汽笛响过了。椅背上搭着一副手套。', 75],
+    air: ['空班', '那顶帽子还在座位上。货棚又叫了一遍车号。', 67],
     health: ['候诊', '叫号器又往前跳了一位。', 72],
     spring: ['雨水', '河面开始走冰。杯子还烫。', 75],
   }
+  const known = (name) => Object.hasOwn(plates, name)
   function key(s) {
-    if (Object.hasOwn(plates, s.ending)) return s.ending
+    if (known(s.ending)) return s.ending
     const text = s.failure
     if (!text) return 'spring'
     if (/工单|到期的账|周转|破产|欠款|债务|资不抵债/.test(text)) return 'lost'
+    if (/一氧化碳|废气中毒/.test(text)) return 'air'
     if (/病|伤|酸痛|连日受寒、缺觉/.test(text)) return 'health'
     if (/饥|饿|吃饱|进食|没吃/.test(text)) return 'hunger'
     if (/睡|合眼|劳累|过劳|疲|缺觉|休息/.test(text)) return 'fatigue'
@@ -134,5 +137,5 @@
     art.removeAttribute('data-last')
     art.removeAttribute('data-unlit')
   }
-  globalThis.Coda = Object.freeze({ key, balances, view, mount, clear, current: () => active })
+  globalThis.Coda = Object.freeze({ known, key, balances, view, mount, clear, current: () => active })
 })()

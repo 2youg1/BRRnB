@@ -12,7 +12,7 @@
   const stalled = (s) => !s.journey.bus && Frost.impaired(s)
   const relief = (s) =>
     stalled(s) && s.journey.stopped && !Benefits.eligible(s) && s.t >= (s.reliefAt ?? -7 * W.D) + 7 * W.D
-  const canPack = (s) => s.heat > 0 && !(s.packUntil > s.t)
+  const canPack = (s) => !LocalHeat.patchIssue(s)
   function pullOver(s, api, heat, wait = 30) {
     s.transit = true
     Repose.standby(s, W.shelter(s, heat, wait), api)
@@ -26,6 +26,8 @@
       assert(!s.journey && !s.bench && !s.shift && !s.loaded && W.zones[to] && to !== s.loc, '还有一段路要走。')
       const route = W.road(s, s.loc, to)
       const bus = !!route.bus
+      const unfit = !bus && CabinAir.driveIssue(s)
+      assert(!unfit, unfit)
       const busStop = route.shuttle
       const wait = busStop ? busStop.walk + busStop.wait : route.energy?.delay || 0
       const first = wait + Math.ceil((route.min - wait) / 2)
@@ -259,7 +261,7 @@
     if (canPack(s))
       out += row(
         'drive:heat',
-        '拆一包取暖再等',
+        '拆一片暖贴再等',
         W.shelter(s, true, 30).text + ' · 随车还剩 ' + s.heat + ' 包',
         '30 分钟',
         'jacket'

@@ -37,7 +37,11 @@ function reach(s, target) {
     if (s.thirst >= 50) s = act(s, 'care', 'water')
     else if (Winter.current(s)) s = act(s, 'room', n)
     else if (W.daylight(s) && s.t + W.shelter(s).min * 60 <= target)
-      s = act(s, 'shelter', !W.shelter(s).safe && s.heat && !W.shelter(s).warm ? 'heat' : 'plain')
+      s = act(
+        s,
+        'shelter',
+        !W.shelter(s).safe && !LocalHeat.patchIssue(s) && !W.shelter(s).warm ? 'heat' : 'plain'
+      )
     else s = act(s, 'wait', n)
   }
   assert.ok(s.t >= target || s.mode === 'end')
@@ -197,6 +201,7 @@ function restAndSupplies() {
   stocked.items.jacket = true
   assert.ok(Ledger.post(stocked.l, 'cash', '预留七夜寒潮住宿费', 700000, stocked.t))
   let rested = act(stocked, 'travel', 8)
+  rested = act(rested, 'heatkit', 'liner', 'on')
   let chilly = 0
   assert.ok(!W.step(rested, 'sleep', 'heat', 90).error)
   for (let i = 0; i < 7; i++) {
@@ -210,7 +215,7 @@ function restAndSupplies() {
         rested = act(
           rested,
           'shelter',
-          !W.shelter(rested).safe && !(rested.packUntil > rested.t) ? 'heat' : 'plain'
+          !W.shelter(rested).safe && !LocalHeat.patchIssue(rested) ? 'heat' : 'plain'
         )
     }
     rested = act(rested, 'eat', 'meals')
@@ -218,7 +223,8 @@ function restAndSupplies() {
     const day = W.day(rested)
     rested = reach(rested, (day - 1) * W.D + 20 * W.H)
     if (Winter.current(rested)) rested = act(rested, 'room', 180)
-    const kind = W.sleepPlan(rested, 'heat', 0, 540).peril ? 'berth' : 'heat'
+    const hot = W.sleepPlan(rested, 'heat', 0, 540)
+    const kind = hot.issue || hot.peril ? 'berth' : 'heat'
     const plan = W.sleepPlan(rested, kind, 0, 540)
     if (!i) assert.equal(act(rested, 'sleep', 'heat').mode, 'end')
     const next = act(rested, 'sleep', kind, 540)
@@ -370,6 +376,7 @@ function coldAndPhone() {
   }
   assert.ok(Ledger.post(pending.l, 'winter-fund', '预留三夜寒潮住宿费', 400000, pending.t))
   pending = act(pending, 'travel', 8)
+  pending = act(pending, 'heatkit', 'liner', 'on')
   for (let night = 1; night <= 3; night++) {
     pending = act(pending, 'eat', 'meals')
     if (Winter.current(pending)) refused(pending, 'permit')
@@ -380,7 +387,7 @@ function coldAndPhone() {
         pending = act(pending, 'room', 180)
         continue
       }
-      const pack = !W.shelter(pending).safe && !(pending.packUntil > pending.t)
+      const pack = !W.shelter(pending).safe && !LocalHeat.patchIssue(pending)
       pending = act(pending, 'shelter', pack ? 'heat' : 'plain')
     }
     refused(pending, 'eat', 'hot')

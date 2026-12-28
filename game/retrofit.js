@@ -5,7 +5,7 @@
     seal: ['尾门压条', 82, 55, '整修锁扣，重做压条。重载几趟后还得检查松紧。'],
     pane: ['夹层内窗', 95, 70, '车窗多一层，减轻冷辐射。擦水时别漏掉槽底。'],
     liner: ['断桥衬条', 81, 55, '包住梁柱接缝，脚垫边不易返潮。'],
-    cell: ['驻车电源座（空座）', 109, 65, '只装接口，电池另计。仅接固定暖器。'],
+    cell: ['驻车电源座（空座）', 109, 65, '只装接口，电池另计。可接固定暖器和排风设备。'],
     unit: ['翻修驻车电暖器', 122, 60, '靠铺位送暖。滤芯与进风格栅需要常清理。'],
   }
   const installers = HousePower.shops
@@ -34,107 +34,79 @@
   const states = { off: '关机', night: '仅睡时', auto: '昼夜随用' }
   const active = (s, day) => key(s)?.mode === 'auto' || (!day && key(s)?.mode === 'night')
   const only = (s, k) => !!key(s)?.installed[k]
-  const air = (s) => s.heaterRun?.air || 0
+  const air = (s) => (s.heaterRun && !s.heaterRun.stop ? CabinAir.heat(s, s.t) * 0.46 : 0)
   const swap = (s) => {
+    CabinAir.swap(s)
     delete s.retrofit
     delete s.heaterRun
   }
-  function interval(s, minutes) {
-    let low = Infinity,
-      energy = 0
-    const end = s.t + minutes * 60
-    for (let at = s.t; at < end;) {
-      const next = Math.min(end, (Math.floor(at / 3600) + 1) * 3600)
-      const cold = W.weather(s, Math.floor((at + next) / 2)).temp
-      low = Math.min(low, cold)
-      energy += (next - at) * (cold <= -40 ? 125 : cold < -25 ? 110 : 100)
-      at = next
-    }
-    return { low, required: Math.ceil(energy / 6000) }
-  }
-  function plan(s, kind, wake, pack = false, local) {
-    const none = { bonus: 0, draw: 0, text: '', air: 0 }
+  function startup(s, kind, wake) {
     const r = key(s)
-    const day = kind === 'day'
     if (!r || model(s) === 'none' || !['day', 'park', 'heat', 'rough', 'doze'].includes(kind) || !(wake > 0))
-      return none
-    const i = r.installed
-    const range = local === undefined ? interval(s, wake) : null
-    const cold = local ?? range.low
-    const severe = cold <= -40
-    const leak = s.door >= 3
-    const packed =
-      local !== undefined ? pack : pack || s.packUntil > s.t || (!day && kind === 'heat' && s.heat > 0)
-    const complete = i.floor && i.seal && i.pane && i.liner
-    const spread = ['mat', 'flat', 'bag'].includes(s.bed)
-    const rate = severe ? 125 : cold < -25 ? 110 : 100
-    const required = s.heaterRun?.draw || range?.required || Math.ceil((wake * rate) / 100)
-    const demand = !!(i.unit && active(s, day) && kind !== 'doze')
-    const unavailable = demand && !s.heaterRun ? HousePower.issue(s, wake) : ''
+      return null
+    const demand = !!(r.installed.unit && active(s, kind === 'day') && kind !== 'doze')
     const stop = !demand
       ? ''
-      : unavailable
-        ? unavailable
-        : s.parked && !s.heaterRun
-          ? '本次未开暖器。'
-          : r.ice >= 4
-            ? '进风格栅结冰，暖器停机。'
-            : r.lint >= 2880
-              ? '滤芯灯亮，暖器停机。'
-              : r.power < required
-                ? '暖器至少要 ' + Math.ceil((100 * required) / full(s)) + '% 电，余电不足，未启动。'
-                : ''
-    const draw = demand && !stop && !(local !== undefined && s.recline && !s.heaterRun) ? required : 0
+      : s.heaterRun?.stop ||
+        HousePower.issue(s, wake) ||
+        CabinAir.blocked(s) ||
+        (!CabinAir.reserve(s) ? '暖器余电不足，未启动。先到驻车桩补电或回温。' : '')
+    return { heater: demand && !stop, stop }
+  }
+  function plan(s, kind, wake, _pack = false, timing) {
+    if (
+      ['hotel', 'berth', 'quilt', 'refuge'].includes(kind) &&
+      s.cabinAir &&
+      s.cabinAir.fan !== 'none' &&
+      key(s) &&
+      wake > 0
+    ) {
+      const { draw } = CabinAir.estimate(s, kind, wake, false, timing)
+      return {
+        bonus: 0,
+        draw,
+        text: draw ? '离车后排风和探头仍耗电，预计 ' + (draw / 200).toFixed(2) + ' kWh。' : '',
+        air: 0,
+        heater: false,
+      }
+    }
+    const start = startup(s, kind, wake)
+    if (!start) return { bonus: 0, draw: 0, text: '', air: 0, heater: false }
+    const { heater, stop } = start
+    const r = key(s)
+    const useFan = s.cabinAir && s.cabinAir.fan !== 'none'
+    const estimate =
+      heater || useFan ? CabinAir.estimate(s, kind, wake, heater, timing) : { draw: 0, shortfall: '' }
+    const draw = estimate.draw
+    const leak = s.door >= 3
     const issue = leak
       ? '尾门没压紧。'
       : s.cabin?.vent
-        ? '风缝开着。'
+        ? '通风口开着，会散热。'
         : damp(s)
-          ? '湿气吃掉了暖意。'
+          ? '潮气重，先晾干寝具。'
           : r.ice >= 2
             ? '窗沿积霜。'
             : ''
-    const ready = complete && !issue && draw && spread && packed
-    const weakened =
-      (s.empty || 0) >= 24 ||
-      globalThis.Frost?.level(s) >= 3 ||
-      (s.physio?.debt || 0) >= 75 ||
-      s.chill >= 55 ||
-      (s.thermalReserve ?? 1) < 0.15
-    const shell =
-      (i.floor ? (spread ? 4 : 1) : 0) + (i.seal && !leak ? 3 : 0) + (i.pane ? 3 : 0) + (i.liner ? 2 : 0)
-    const warm = draw ? (complete ? 13 : 8) : 0
-    const reduced =
-      (weakened ? 5 : 0) + (leak ? 6 : 0) + (s.cabin?.vent ? 4 : 0) + (damp(s) ? 6 : 0) + Math.min(r.ice, 3)
-    let bonus = Math.max(0, shell + warm - reduced)
-    if (severe && (!ready || weakened)) bonus = Math.min(4, bonus)
-    const missing = !complete
-      ? '车厢四面没做齐。'
-      : !draw
-        ? '暖器没开。'
-        : !spread
-          ? '先铺开寝具。'
-          : !packed
-            ? '还得配取暖包。'
-            : ''
-    const text =
-      stop ||
-      (draw ? '暖器耗去约 ' + pct(s, draw) + ' 的满电量。' : '') +
-        (issue || (severe && !ready ? missing : weakened ? '身上还没缓过来。' : ''))
-    return { draw, bonus, text, air: draw ? Math.min(8, Math.ceil(bonus * 0.38)) : 0 }
+    const use = draw
+      ? (heater ? (useFan ? '暖器和排风' : '暖器') : '排风和探头') +
+        '预计耗电 ' +
+        (draw / 200).toFixed(2) +
+        ' kWh。'
+      : ''
+    const text = [stop, use, estimate.shortfall, issue].filter(Boolean).join('')
+    const activeState = heater && !s.heaterRun ? { ...s, heaterRun: {} } : s
+    const bonus = CabinAir.comfort(activeState, s.t) - W.weather(s).temp
+    return { draw, bonus, text, heater, air: heater ? CabinAir.heat(s, s.t) * 0.46 : 0 }
   }
-  function enter(s, kind, wake, pack = false) {
-    const q = plan(s, kind, wake, pack)
-    if (!q.draw || s.heaterRun) return
-    s.heaterRun = { ...q, start: s.t, wake }
+  function enter(s, kind, wake) {
+    if (s.heaterRun || !startup(s, kind, wake)?.heater) return
+    s.heaterRun = { at: s.t, until: s.t + wake * 60 }
   }
   function finish(s) {
     const run = s.heaterRun
     if (!run) return
-    const r = key(s)
-    const used = Math.min(run.draw, interval({ ...s, t: run.start }, Math.max(0, s.t - run.start) / 60).required)
-    r.power = Math.max(0, r.power - used)
-    r.lint = Math.min(2880, r.lint + (r.fresh ? Math.ceil(used * 0.7) : used))
+    if (run.at < s.t && !s.failure) CabinAir.advance(s, s.t - run.at, W)
     delete s.heaterRun
   }
   function tick(s, api) {
@@ -143,10 +115,11 @@
     r.at = s.t
     const c = s.cabin
     if (r.installed.liner && c.trim > 0) c.trim = Math.max(0, c.trim - (s.parked || s.asleep ? 0.31 : 0.09))
-    if (r.installed.pane && c.water > 30) c.water = Math.max(0, c.water - (s.heaterRun ? 3 : 1))
+    const running = s.heaterRun && !s.heaterRun.stop
+    if (r.installed.pane && c.water > 30) c.water = Math.max(0, c.water - (running ? 3 : 1))
     if (!r.installed.unit) return
     const before = r.ice
-    if (c.glass < 0 && c.water >= (r.fresh ? 95 : 65) && !s.heaterRun && r.ice < 4) r.ice++
+    if (c.glass < 0 && c.water >= (r.fresh ? 95 : 65) && !running && r.ice < 4) r.ice++
     else if ((c.glass > 2 || c.water < 8) && r.ice) r.ice--
     if (before < 2 && r.ice === 2)
       api?.note?.(s, '窗槽积霜', '冰沿着暖器格栅爬。把窗槽擦干，或去做一次除霜保养。')
@@ -181,18 +154,27 @@
       const capacity = full(s)
       const due = Math.max(0, capacity - r.power)
       const grid = Ledger.network(s)
-      const min = 10 + Math.ceil(due / 36) + grid.delay
+      const warm = HousePower.preheat(s)
+      const min = 10 + Math.ceil(due / 36) + grid.delay + warm.min
       const reason =
         blocked ||
-        HousePower.issue(s, min, true) ||
-        (!due ? '电已充满。' : !docks.includes(s.loc) ? '本区没有车用充电位。' : HousePower.chargeIssue(s, min))
+        HousePower.issue(s, min, true, true) ||
+        (!due && !warm.min
+          ? '电已充满。'
+          : !docks.includes(s.loc)
+            ? '本区没有车用充电位。'
+            : HousePower.chargeIssue(s, min))
       return {
         a,
         name: '补足驻车电',
-        fee: 3 + Math.ceil(due / 120) + grid.fee,
+        fee: 3 + Math.ceil(due / 120) + grid.fee + warm.fee,
         min,
         detail:
-          '满电可用 ' + Math.floor(capacity / 75) + ' 至 ' + Math.floor(capacity / 60) + ' 小时。' + grid.station,
+          (warm.min ? '含回温 ' + warm.min + ' 分钟，费用 ¥' + warm.fee + '。' : '') +
+          '补入 ' +
+          (due / 200).toFixed(2) +
+          ' kWh，冷天可用电量会减少。' +
+          grid.station,
         reason,
       }
     }
@@ -227,8 +209,13 @@
     if (q.fee) api.counter(s, '车厢 · ' + q.name, q.fee)
     if (q.min) {
       s.warming = true
-      api.advance(s, q.min)
-      delete s.warming
+      if (a === 'charge') s.airCharging = true
+      try {
+        api.advance(s, q.min)
+      } finally {
+        delete s.warming
+        delete s.airCharging
+      }
       if (s.mode === 'end') return
     }
     const r = (s.retrofit ??= issued(s))
@@ -241,10 +228,13 @@
       if (a === 'seal') s.door = 0
       if (a === 'cell') r.power = 0
       if (a === 'unit') r.mode = 'night'
-    } else if (a === 'charge') r.power = full(s)
-    else if (a === 'service') {
+    } else if (a === 'charge') {
+      r.power = full(s)
+      CabinAir.reset(s)
+    } else if (a === 'service') {
       r.ice = 0
       r.lint = 0
+      if (s.cabinAir) s.cabinAir.filter = 0
       if (s.cabin) s.cabin.water = 0
     } else r.mode = a
     if (q.min) api.note(s, q.name, q.detail)
@@ -304,7 +294,8 @@
     const installed = (k) => only(s, k)
     const seal = installed('seal') ? (s.door >= 3 ? red : mint) : idle
     const cap = full(s)
-    const running = r?.installed.unit && r.mode !== 'off' && r.lint < 2880 && r.ice < 4 && r.power && cap
+    const running =
+      r?.installed.unit && r.mode !== 'off' && r.lint < 2880 && r.ice < 4 && CabinAir.reserve(s) > 0 && cap
     const cloth = damp(s) ? frost : '#d1896b'
     const pane = installed('pane') ? mint : idle
     const rails = installed('liner') ? mint : idle
@@ -518,7 +509,7 @@
     if (cell) {
       const capacity = full(s)
       out +=
-        line('驻车电源', pct(s, r.power) + ' · 仅供暖器') +
+        line('驻车电源', pct(s, r.power) + ' · 暖器与排风共用') +
         '<div class="rf-gauge"><i style="width:' +
         (capacity ? (r.power * 100) / capacity : 0) +
         '%"></i></div>'
@@ -540,11 +531,10 @@
             )
             .join('') +
           '</div>'
-        const sleep = W.sleepPlan(s, s.heat ? 'heat' : 'park')
+        const sleep = W.sleepPlan(s, 'park')
         const overnight = Math.min(sleep.estimate || sleep.wish || 480, (W.end - s.t) / 60)
-        const cold =
-          W.instrument(s, 'info') === 3 && overnight > 0 ? '，约低至 ' + interval(s, overnight).low + '°C' : ''
-        const run = plan(s, s.heat ? 'heat' : 'park', overnight)
+        const cold = W.instrument(s, 'info') === 3 && overnight > 0 ? '，约低至 ' + sleep.low + '°C' : ''
+        const run = plan(s, 'park', overnight, false, sleep)
         out += note(
           '若现在睡到自然醒，按约 ' +
             Math.ceil(overnight) +
@@ -555,7 +545,7 @@
             (run.draw ? '届时余电约 ' + pct(s, r.power - run.draw) + '。' : '')
         )
       }
-      if (r.power < capacity) out += item('charge')
+      if (r.power < capacity || HousePower.preheat(s).min) out += item('charge')
       if (unit && (r.lint || r.ice)) out += item('service')
       if (!HousePower.openDocks(s).includes(s.loc))
         out += label('最近的驻车电桩') + routes(HousePower.openDocks(s))
@@ -578,7 +568,7 @@
     return (
       out +
       note(
-        '零下四十度以下，车厢四面、驻车电暖、干燥铺盖和取暖包都得备齐。门漏风或身体虚弱时仍可能冻醒。固定件随车交割。'
+        '暖器向铺位送暖，额定 300 至 375 W。电暖和人体呼吸不产生一氧化碳。避开装卸棚尾气，开风口不能保证安全。固定件随车交割。'
       )
     )
   }

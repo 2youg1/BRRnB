@@ -46,7 +46,7 @@ function week(vent, mesh = false, lodging = 'park', bed = 'mat') {
   s.gear.mesh = mesh
   for (let h = 0; h < 156; h++) {
     const hourEnding = (s.t / H + 1) % 24
-    s.asleep = hourEnding < 6 || hourEnding >= 22
+    s.asleep = hourEnding <= 6 || hourEnding > 22
     s.lodging = s.asleep ? lodging : undefined
     hour(s)
   }
@@ -111,8 +111,13 @@ park.lodging = 'park'
 const drive = copy(warm)
 drive.asleep = false
 drive.labor = 'drive'
-for (let i = 0; i < 6; i++) for (const s of [warm, park, drive]) hour(s)
-assert.ok(warm.cabin.temp > park.cabin.temp && drive.cabin.temp > warm.cabin.temp)
+const hired = copy(drive)
+drive.transit = true
+for (let i = 0; i < 6; i++) for (const s of [warm, park, drive, hired]) hour(s)
+assert.deepEqual(warm.cabin, park.cabin)
+assert.ok(drive.cabin.temp > warm.cabin.temp && drive.cabin.temp > hired.cabin.temp)
+assert.equal(hired.cabinAir.co2, 420)
+assert.equal(drive.cabinAir.co, 0)
 assert.ok(drive.cabin.water < park.cabin.water)
 const replay = copy(park)
 M.tick(park, api)

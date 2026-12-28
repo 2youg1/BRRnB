@@ -211,8 +211,7 @@
     const vehicle = hasVan(s)
     const c = vehicle ? s.cabin : null
     const temp = c?.temp ?? w.temp
-    const pressure = 6.112 * Math.exp((17.67 * temp) / (243.5 + temp))
-    const rh = c ? (100 * c.vapor * (273.15 + temp)) / (216.68 * pressure) : w.rh
+    const rh = c ? Moisture.humidity(c) : w.rh
     const heat = bounded((perishable ? temp - 12 : Math.max(-temp - 10, temp - 12)) / 18)
     const damp = bounded((rh - 78) / 28 + (c?.trim || 0) / 160 + (c?.water || 0) / 600)
     return (
