@@ -51,7 +51,7 @@ def track(n, row, album, logs):
     if any(b - a > MAX_PAUSE for a, b in audit['silence']):
         raise ValueError(f'Unexpected silence on track {k}')
     result = dict(id=n, title=title, duration=duration, src='ost/' + path.name,
-                  station=spec['station'], family=spec['family'])
+                  station=spec['station'], family=spec['family'], liner=spec['liner'])
     if len(spec.get('parts', [])) > 1:
         parts = zip(spec['parts'], audit['parts'], strict=True)
         result['parts'] = [dict(title=p['title'], start=r['start']) for p, r in parts]

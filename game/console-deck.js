@@ -274,13 +274,17 @@
           items
             .map(
               (t) =>
-                '<li><span>' +
+                '<li><details class="cd-track"><summary><span>' +
                 pad(t.id) +
                 '</span><b>' +
                 htmlText(t.title) +
                 '</b><time>' +
                 duration(t.duration) +
-                '</time></li>'
+                '</time>' +
+                I('down') +
+                '</summary><p>' +
+                htmlText(t.liner) +
+                '</p></details></li>'
             )
             .join('') +
           '</ol></details>'
@@ -309,7 +313,7 @@
       entry('场景美术', 'OpenAI 图像生成') +
       entry('器乐原声', 'Sound 生成，逐曲整音') +
       entry(
-        '界面字体',
+        '随附字体',
         '<span>缝合像素</span><span>八丁饰尾体</span><span>站酷庆科黄油体</span><span>Noto Sans SC</span><span>Noto Serif SC</span><span>IBM Plex Mono</span>'
       ) +
       '</dl>' +
