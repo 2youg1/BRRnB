@@ -12,7 +12,8 @@
 
 <p align="center"><b>上南泽市　·　2030 年冬　·　客满</b></p>
 <p align="center">
-  <a href="#在本地玩">开始游戏</a>　·
+  <a href="https://github.com/2youg1/BRRnB/releases/latest"><b>下载游戏</b></a>　·
+  <a href="#在本地玩">运行方法</a>　·
   <a href="docs/PLAY.md">第一夜</a>　·
   <a href="docs/ATLAS.md">街区图</a>　·
   <a href="docs/OST.md">上南泽电台</a>　·
@@ -29,9 +30,9 @@ BRR&B 是一款可以离线玩的中文单人城市生存经营游戏。手机�
 
 ## 在本地玩
 
-**拿到试玩包**　完整解压，打开「开始游戏.html」。Linux x64 也可以在解压目录运行 `./BRRnB`，保留旁边的 `web/` 目录。操作与存档见[享平的第一夜](docs/PLAY.md)。
+**[下载试玩包](https://github.com/2youg1/BRRnB/releases/latest)**　在 Assets 中选择 `BRRnB-版本号.zip`，例如 `BRRnB-0.1.0.zip`。完整解压，打开「开始游戏.html」。Linux x64 也可以在解压目录运行 `./BRRnB`，保留旁边的 `web/` 目录。操作与存档见[享平的第一夜](docs/PLAY.md)。
 
-**从源码开始**　[下载 v0.1.0 源码](https://github.com/2youg1/BRRnB/archive/refs/tags/v0.1.0.zip)并解压，准备 Bun 1.5、Node.js 24 和 Python 3.12。在项目根目录运行下面两行。
+**从源码开始**　从同一版 Release 下载以 `-Source.zip` 结尾的源码包并解压，准备 Bun 1.5、Node.js 24 和 Python 3.12。在项目根目录运行下面两行。
 
 ```sh
 bun install --frozen-lockfile

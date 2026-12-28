@@ -36,3 +36,4 @@
 - 页面先构建，再对照 [web-test](../tools/web-test.py) 与 [town-test](../tools/town-test.py)。观察加载、按下、转场、打断、返回、刷新后继续。按模块选用手机、街区、楼内、工位等浏览器脚本。录像和采样落到 `local/`。
 - 馆藏由 `reading-*.js` 与 `evidence-*.js` 关联。用 `node tools/research.js` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
 - [工作区清单](../tools/workspace.py)读取根目录忽略规则。[构建](../tools/build.ts)只把运行文件复制到暂存目录，拟音直接嵌入脚本。校验通过再替换 `dist/`，发现手动改动时将旧目录保留在 `local/`。原生模式把[启动器](../native/launcher.ts)编译成本机可执行程序，仍需旁边的 `web/`。源码包和网页包均在[打包时](../tools/package_build.py)按清单生成。
+- [Release 工作流](../.github/workflows/release.yml)在推送新版本标签 `vX.Y.Z` 时运行。标签去掉 `v` 后须与该提交的 `package.json` 版本一致。工作流从标签取代码，按 `packageManager` 安装 Bun，调用 `bun run package`。发布前复核标签指向和校验值，随后上传含 Linux x64 AOT 启动器的离线包、源码包和 SHA-256 清单。补发已有标签时，从 Actions → Release → Run workflow 选择 `main` 并填写目标标签。已公开的同名版本会保留原有附件。
