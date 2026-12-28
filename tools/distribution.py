@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -12,6 +13,13 @@ LAUNCHER = "BRRnB" + (".exe" if os.name == "nt" else "")
 STAMP = ".build.json"
 WEB = "web/"
 PACKAGE_LICENSES = ("solid-js", "@solidjs/signals", "@solidjs/web", "seroval", "seroval-plugins")
+
+
+def game_version():
+    value = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", value):
+        raise ValueError("expected a numeric game version")
+    return value
 
 
 def contents(sources, native):
@@ -41,7 +49,7 @@ def prepare(stage, native):
     if not native:
         manual = manual.replace("Linux x64 上可在游戏目录运行 ./BRRnB，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。", "")
     manual = manual.replace("# ", "").replace("#", "").strip()
-    (stage / "先读我.txt").write_text(manual + "\n", encoding="utf-8-sig")
+    (stage / "先读我.txt").write_text(f"BRR&B v{game_version()}\n\n{manual}\n", encoding="utf-8-sig")
     print(f"Staged {len(plan)} files")
 
 

@@ -4,7 +4,7 @@ import shutil
 import tempfile
 import zipfile
 from pathlib import Path
-from distribution import LAUNCHER, tracked, validate
+from distribution import LAUNCHER, game_version, tracked, validate
 from workspace import ROOT, source_files
 
 
@@ -36,7 +36,7 @@ def package():
         raise ValueError("run bun run build:native first")
     sources = source_files()
     runtime = validate(dist, sources, True)
-    name = "BRRnB"
+    name = f"BRRnB-{game_version()}"
     output = ROOT / "exports"
     if output.is_symlink():
         raise ValueError("exports must be a local directory")
