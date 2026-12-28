@@ -96,7 +96,8 @@
     const mask =
       (globalThis.Metabolism?.mask?.(s) || 0) * (0.96 - debt * 0.007) +
       0.22 * Math.max(boost, breakBoost) * (1 - 0.007 * debt) * (0.45 + 0.0055 * reserve)
-    const sleepy = bound(pressure + phase + 0.15 * debt + 0.06 * drift - mask - 12)
+    const spirits = (globalThis.Habits?.alertness(s) || 0) - Math.max(0, (s.blue || 0) - 2) * 1.5
+    const sleepy = bound(pressure + phase + 0.15 * debt + 0.06 * drift - mask - spirits - 12)
     const task = Math.max(0, stiff - 55, eyes - 55, wet - 55)
     const fatigue = bound(0.86 * (100 - reserve) + 0.55 * debt + 0.8 * Math.max(0, pressure - 63) + 0.22 * task)
     const level = grade(Math.max(fatigue, sleepy, debt))
@@ -187,9 +188,8 @@
     p.breaks ??= []
     const span = seconds / H
     const quality = sleeping(s) ? qualityOf(s, p) : 0
-    if (s.recline && sleeping(s)) s.restored = (s.restored || 0) + (quality * seconds) / 60
     p.window = Math.min(1, (p.window || 0) + quality * span)
-    p.pressure = sleeping(s) ? relax(p.pressure, 0, (quality * span) / 4.2) : relax(p.pressure, 100, span / 18.2)
+    if (!sleeping(s)) p.pressure = relax(p.pressure, 100, span / 18.2)
     if (quality > 0) {
       const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
       const recovery =
@@ -199,7 +199,28 @@
         quality *
         (1 - 0.005 * p.debt) *
         (1 - 0.001 * repetition(s))
-      p.reserve = relax(p.reserve, ceiling, recovery * span)
+      let credit = quality * span
+      let gain = recovery * span
+      const cycle = s.sleepCycle
+      if (cycle) {
+        const end = s.sleepStart + cycle.ends[cycle.count] * 60
+        const fraction = Math.min(1, Math.max(0, (end - began) / seconds))
+        const held = 0.35
+        cycle.pending += credit * fraction * held
+        cycle.reserve += gain * fraction * held
+        credit *= 1 - held
+        gain *= 1 - held
+        if (s.t >= end) {
+          credit += cycle.pending
+          gain += cycle.reserve
+          cycle.count++
+          cycle.pending = quality * span * (1 - fraction) * held
+          cycle.reserve = recovery * span * (1 - fraction) * held
+        }
+      }
+      if (s.recline) s.restored = (s.restored || 0) + credit * 60
+      p.pressure = relax(p.pressure, 0, credit / 4.2)
+      p.reserve = relax(p.reserve, ceiling, gain)
     }
   }
   function record(s, start, minutes) {

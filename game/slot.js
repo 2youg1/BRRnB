@@ -66,6 +66,7 @@
         const disk = store()
         expected = disk.getItem(key)
         available = true
+        if (expected === 'null') return
         value = resident(expected)
         verified = !!value
         recover(disk)
@@ -124,6 +125,30 @@
         issue = unavailable
         return false
       }
+    }
+    function abandon() {
+      if (!value || value.mode === 'end') return false
+      try {
+        const disk = store()
+        if (disk.getItem(key) !== expected) {
+          issue = conflict
+          return false
+        }
+        disk.setItem(key, 'null')
+        expected = 'null'
+        available = true
+        disk.removeItem(backup)
+        disk.removeItem(pending)
+      } catch {
+        if (available && expected !== 'null') {
+          issue = '未能清空当前存档，本局仍可继续。'
+          return false
+        }
+      }
+      value = null
+      verified = unsaved = false
+      issue = available ? '' : unavailable
+      return true
     }
     function replaceImport(state) {
       const reject = (reason) => ({ ok: false, reason })
@@ -239,6 +264,7 @@
         return issue
       },
       write,
+      abandon,
       replaceImport,
       preferences,
       configure,

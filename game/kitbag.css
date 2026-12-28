@@ -1706,3 +1706,18 @@ body.still .kb-reference button {
     animation: kb-cruise 6.6s cubic-bezier(0.36, 0.25, 0.49, 0.8) both;
   }
 }
+.kb-drinks .kb-block {
+  --kb-base: #392939;
+  --kb-border: #77525c;
+  --kb-sub: #e7c4b8;
+  --kb-accent: #ffcf8a;
+}
+.kb-drinks .row b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.kb-drinks .kb-art {
+  width: 21px;
+  flex: none;
+}

@@ -146,7 +146,9 @@
     const d = detail(s, n)
     const local = here(s, n)
     const way = local ? '所在街区' : s.loaded ? '货运路段' : d.r.via
-    const travel = local ? '' : (d.r.bus ? '公交 ' : d.r.km + ' km · ') + d.r.min + '分 · ' + fare(d.r)
+    const travel = local
+      ? ''
+      : (d.r.walk ? '步行 ' : d.r.bus ? '公交 ' : d.r.km + ' km · ') + d.r.min + '分 · ' + fare(d.r)
     const site = 'nav:area:' + n
     const cold = !!d.winter.alert
     const work = d.parts ? d.parts + ' · ' + d.notice : d.station

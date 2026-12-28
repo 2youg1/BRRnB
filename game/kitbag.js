@@ -4,6 +4,8 @@
   const titles = {
     rest: '在哪儿睡',
     care: '补给与休息',
+    habits: '散心与烟酒',
+    bar: '酒吧 · 今晚的酒单',
     time: '等候',
     items: '随身物品',
     winter: '集体宿舍与急转床',
@@ -649,7 +651,7 @@
         'sleep:' + kind + suffix,
         what,
         detail,
-        p.stay?.covered ? '已付' : fee(p.fee),
+        p.parking?.due ? '欠 ' + fee(p.parking.due / 100) : p.stay?.covered ? '已付' : fee(p.fee),
         kind === 'heat' ? 'jacket' : 'night'
       )
     }
@@ -680,6 +682,7 @@
       insomnia: '翻来覆去，没睡着',
       noise: '被外面的声音吵醒',
       relocate: '敲窗挪车',
+      patrol: '值班员敲窗清场',
       alarm: '闹钟响了',
       natural: '自己醒来',
       checkout: '到点退房',
@@ -716,6 +719,7 @@
         .join('')
       return (
         beginning +
+        Parking.claim(s, ui) +
         rooms +
         agency +
         receipt +
@@ -726,7 +730,12 @@
     const normal = option('park', read('park').fee ? '车内 · 收费泊位' : '车内 · 已有泊位')
     const warm = s.heat && !(s.packUntil > s.t) ? option('heat', '泊位 · 自备暖贴') : ''
     const rough = read('rough').parking
-    const night = normal + warm + option('rough', rough.yard ? rough.name : '路边 · 不办夜泊')
+    const short = !Parking.canPay(s, read('park').fee * 100)
+    const emergency =
+      short && rough.issue && !read('stranded').parkingIssue ? option('stranded', '街边 · 应急留宿') : ''
+    const unpaid = short && !read('lot').parkingIssue ? option('lot', '场内 · 欠费留车') : ''
+    const night =
+      emergency + unpaid + normal + warm + option('rough', rough.yard ? rough.name : '路边 · 不办夜泊')
     const prices = dept(bar(W.bedName(s), '暖贴 × ' + s.heat), night, 'kb-night')
     const front = dept(bar('车内避寒', '保持清醒'), ui.shelterRows(), 'kb-knobs')
     const indoors = here?.kind === 'hotel' ? rooms + agency : agency + rooms
@@ -738,6 +747,56 @@
       ui.cabinLink() +
       ui.town.curtain()
     return beginning + choices + receipt + front + dept(bar('车上准备'), equipment, 'kb-gear')
+  }
+  function habits(s, { row, note, fee }) {
+    const stock = s.habits?.stock || 0
+    const issue = Habits.smokeIssue(s)
+    const mood = s.blue >= 6 ? '心里堵得慌' : s.blue >= 3 ? '提不起劲' : s.blue ? '有点闷' : '心里平静'
+    const pause =
+      s.walked !== W.day(s)
+        ? row('walk', '独自走一段', '留点时间，换换心情。街上有风。', '45 分钟', 'clock')
+        : note('今天已经在附近走过一圈了。')
+    const smoke = stock
+      ? issue
+        ? note(issue)
+        : row('habit:smoke', '到街边抽一支', '风口正对着街。', '5 分钟')
+      : row('habit:buy', '买一盒烟', Habits.pack + ' 支装 · 街边烟摊 · 5 分钟', fee(Habits.price))
+    const bars = Object.entries(Habits.bars)
+      .map(([z, name]) =>
+        +z === s.loc
+          ? row('nav:bar', name, '鸡尾酒 · 现场点单', '酒单', 'cup')
+          : row('nav:area:' + z, name, '查看去处和路费', '', 'pin')
+      )
+      .join('')
+    return (
+      dept(bar('心情', mood), note(Habits.symptom(s) || Repose.drive(s).feel) + pause) +
+      dept(bar('口袋里的烟盒', '余 ' + stock + ' 支'), smoke) +
+      dept(bar('酒吧', '18:00–02:00'), bars + row('nav:pantry', '翻翻食袋', '商超买的酒也放在这里。', '', 'cup'))
+    )
+  }
+  function drinks(s, { row, note, fee }) {
+    const place = Habits.bars[s.loc]
+    const reason = Habits.barIssue(s)
+    const drinks = Habits.cocktails
+      .map((v, i) => {
+        const liquid = ['#94ddbd', '#f3ce85', '#f59071', '#f6dfbe', '#dc6a61'][i % 5]
+        const glass = art(
+          22,
+          25,
+          block(1, 2, 20, 2, frost) +
+            block(10, 13, 2, 9, frost) +
+            block(5, 22, 12, 2, frost) +
+            repeat(5, (j) => block(2 + j * 2, 4 + j * 2, 18 - j * 4, 2, j === 0 ? frost : liquid)) +
+            block(15, 0, 4, 5, tan)
+        )
+        return row('habit:bar:' + v.id, glass + v.name, v.flavor, v.proof + '° · ' + fee(v.fee))
+      })
+      .join('')
+    return dept(
+      bar(place || '酒吧', '每杯 20 分钟'),
+      note(reason || '18:00–02:00 营业，01:40 停单。') +
+        (!place ? row('nav:habits', '查看酒吧位置') : reason ? '' : drinks)
+    )
   }
   function care(s, ui) {
     const { row, note } = ui
@@ -808,6 +867,12 @@
     const triage = recovery && !Frost.canShelter(s) ? recovery + start + actions : start + actions + recovery
     return (
       triage +
+      (ready(s) && !s.job && !s.loaded
+        ? dept(
+            '',
+            row('nav:habits', '散心与烟酒', Habits.symptom(s) || '独自走走 · 街边烟摊 · 酒吧', '', 'night')
+          )
+        : '') +
       (Frost.sensation(s) > 0 || AskDesk.sources(s, 'cold').note ? lookup(s, ui, 'cold') : '') +
       warmers(s, ui, 'care') +
       (Frost.alert(s) ? warmth + waterbody : waterbody + warmth) +
@@ -1065,6 +1130,15 @@
     for (const key of ['pointerout', 'focusout']) document.addEventListener(key, (e) => preview(e, true))
   }
   function view(s, type, a, b, ui) {
+    if (type === 'habits' || type === 'bar') {
+      const busy = !ready(s) || s.job || s.loaded
+      const panel = busy
+        ? ui.note('先交班，把手上的单子处理完。')
+        : type === 'bar'
+          ? drinks(s, ui)
+          : habits(s, ui)
+      return [titles[type], surface(type === 'bar' ? 'drinks' : type, panel)]
+    }
     const title = type === 'items' && s.mode === 'office' ? '离职箱' : titles[type]
     const body =
       type === 'items'

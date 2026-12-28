@@ -301,7 +301,7 @@
       : 1
   const mask = (s) =>
     s.metabolism ? clamp(s.metabolism.coffee / 97) * Math.max(0, 1 - s.metabolism.coffee / 600) * 26 : 0
-  const warm = (s) => (s.metabolism ? clamp(s.metabolism.spiceHeat) * 6 + clamp(s.metabolism.dose / 14) * 4 : 0)
+  const warm = (s) => (s.metabolism ? clamp(s.metabolism.spiceHeat) * 6 + Habits.warmth(s) : 0)
   const sweat = (s) =>
     s.metabolism
       ? s.metabolism.odor *
@@ -377,10 +377,13 @@
         : 0
     const pause = volume && Hydration.gate(s, volume)
     if (pause) return pause
+    if (entry.alcohol) {
+      if (s.loaded || s.job || s.bench || s.shift || s.journey || s.vendor?.shift || s.cooking)
+        return '还要上工或出车。'
+      if (p?.ban && s.t - p.drinkAt < 15 * 60) return '上一杯还没放下，等一会儿再喝。'
+    }
     if (!p) return ''
     const size = p.stomach + Hydration.fullness(s)
-    if (entry.alcohol && (locked(s) || s.loaded || s.job || s.bench || s.shift))
-      return '还有工作，或者上回喝的还没缓过来。'
     if (entry.caffeine && p.coffee > 340) return '手心都在抖，杯子先放下。'
     if (liquid(entry) && !entry.alcohol && entry.nutrients.drink > 0 && entry.nutrients.kcal < 25) {
       return size > 1360 ? '肚子里晃得响，过会儿再喝。' : ''
@@ -421,7 +424,13 @@
     p.gas = clamp(p.gas + (fermentation * 0.9 + surge * 0.53 - p.gas) * (1 - Math.exp(-h / 7)))
     p.odor = clamp(p.odor + (p.gas * 0.85 + fermentation * 0.29 - p.odor) * (1 - Math.exp(-h / 24)))
     p.stool = clamp(
-      p.stool + ((0.37 + 0.58 * r.rough) * harsh * 0.72 + 0.71 * r.rough + 0.37 * surge * harsh - p.stool) * delay
+      p.stool +
+        ((0.37 + 0.58 * r.rough) * harsh * 0.72 +
+          0.71 * r.rough +
+          0.37 * surge * harsh +
+          0.85 * (s.habits?.gut || 0) -
+          p.stool) *
+          delay
     )
     p.store = clamp(p.store * Math.exp(-h / 355) - h * (0.2 + 0.07 * load), 0, 1400)
     const shortage = deficit(p.protein, load ? 62 : 53, 19)
@@ -629,7 +638,8 @@
       row.taste += satisfaction
       row.tasted++
     }
-    if (entry && taste.used && satisfaction >= 84 && s.t - p.pleasantAt >= 10 * H) {
+    if (alcohol) Habits.drink(s, entry, satisfaction)
+    else if (entry && taste.used && satisfaction >= 84 && s.t - p.pleasantAt >= 10 * H) {
       s.blue = Math.max(0, (s.blue || 0) - 1)
       p.pleasantAt = s.t
     }
@@ -681,7 +691,7 @@
   }
   function aftertaste(s, entry) {
     const p = view(s)
-    if (entry.alcohol) return '脸颊发烫。把车钥匙锁进了抽屉。'
+    if (entry.alcohol) return entry.detail || entry.flavor
     if (dairy(entry) && p.spice > 0.02) return '奶味盖过去，舌头终于不那么辣了。'
     if (entry.spicy >= 2) return '后颈出了一层细汗，冷风里忍不住吸了一口气。'
     if (Palate.level(s) > 58 && entry.nutrients?.kcal > 120) return '又是这个味道。'
@@ -793,7 +803,6 @@
   function advice(s) {
     const p = view(s)
     if (active(p, s.t)) return '附近找间厕所，补水后再赶路。'
-    if (locked(s)) return '今晚留在原地。酒后的热感挡不住冷风。'
     if (p.spice > 0.5) return '舌尖还在烧，食袋里的牛奶能压一压辣。'
     if (p.coffee > 70 && s.t % D > 16 * H) return '喝进去的咖啡还在提神，夜里可能睡不踏实。'
     if (p.gas > 0.36 || p.odor > 0.32) return '蛋白粉先放一放，菜摊收市前看看有没有拌菜。'
@@ -923,4 +932,5 @@
     symptom,
     sip,
   })
+  if (!globalThis.Habits) require('./habits.js')
 })()

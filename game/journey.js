@@ -26,6 +26,24 @@
       const to = api.index(a)
       assert(!s.journey && !s.bench && !s.shift && !s.loaded && W.zones[to] && to !== s.loc, '还有一段路要走。')
       const route = W.road(s, s.loc, to)
+      if (route.walk) {
+        s.inside = null
+        s.walking = 'walk'
+        try {
+          api.timed(s, 'travelMinutes', route.min)
+        } finally {
+          delete s.walking
+        }
+        if (s.mode === 'city') {
+          s.loc = to
+          note(
+            s,
+            '步行抵达' + W.zones[to][0],
+            route.via + ' · ' + route.km + ' 公里，走了 ' + route.min + ' 分钟。'
+          )
+        }
+        return
+      }
       const bus = !!route.bus
       const unfit = !bus && CabinAir.driveIssue(s)
       assert(!unfit, unfit)
@@ -179,7 +197,7 @@
     } else if (drive(s)) {
       const road = prev?.road || { from: s.job.from, to: s.job.to, started: old.bench?.started ?? old.t }
       cuts.set(s, { road, depart: cmd === 'deliver', was: old.bench ? progress(old.bench) : 0 })
-    } else if (cmd === 'travel') cuts.set(s, { depart: true, was: 0 })
+    } else if (cmd === 'travel' && s.journey) cuts.set(s, { depart: true, was: 0 })
   }
   function scene(s, road, part, stage, high = false) {
     const cut = cuts.get(s) || {}

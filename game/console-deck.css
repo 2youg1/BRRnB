@@ -500,6 +500,10 @@
   background: linear-gradient(#48575d, #38474e);
   color: #e2e9e6;
 }
+.cd-key.cd-abandon {
+  background: linear-gradient(#694740, #492e2c);
+  color: #ffd1b8;
+}
 .cd-key .icon {
   width: 19px;
   height: 19px;

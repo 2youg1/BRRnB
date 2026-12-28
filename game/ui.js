@@ -543,7 +543,7 @@
         : '') +
       (s.loaded
         ? row('nav:job', '先送货', s.job.name)
-        : primary('travel:' + n, (r.bus ? '乘公交去' : '开往') + zones[n][0]))
+        : primary('travel:' + n, (r.walk ? '步行去' : r.bus ? '乘公交去' : '开往') + zones[n][0]))
     )
   }
   const jobBoard = (n, freight = false) => Workdesk.board(s, ui, n, freight)
@@ -665,8 +665,10 @@
       .join('')
     return (
       street +
+      Parking.claim(s, ui) +
+      (Habits.bars[n] ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒', '酒单', 'cup') : '') +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
-      (Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
+      (!s.parking?.hold && Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
       row('nav:grid:' + n, '街区公报', Disruption.report(s, 0, n)[0]?.title || '供热 · 水电 · 交通', '', 'list') +
       (n === 0 ? row('porch', '三号公寓', '北岸里巷', '', 'pin') : '') +
@@ -1228,6 +1230,7 @@
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
+    else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
     else if (old.journey || old.loc !== s.loc) path = ['curb']
     else if (s.bench || s.shift) path = ['shift']
     else if (next === 'same' && s.job === null && get() === 'job') path = []
@@ -1277,7 +1280,11 @@
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
     const setback = r.events.find((e) => /· (退件记录|空班记录)/.test(e.title))
-    if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
+    const blackout = r.events.find((e) => e.title === '回过神来')
+    if (blackout && s.mode === 'city') show(blackout.text, true)
+    else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
+      show(Habits.sensation(s))
+    else if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
     else if (
       !quiet &&
       last &&
@@ -1377,8 +1384,23 @@
       resume()
       return
     }
+    if (k === 'abandon' && s && get() === 'settings' && s.mode !== 'end') {
+      ask(
+        '放弃本局？',
+        '清空本局自动存档，回到标题。想留一份进度，可以先返回设置，选「完整备份」。',
+        '确认放弃',
+        () => {
+          if (slot.abandon()) clicked('home')
+          else {
+            drawPanel()
+            show(slot.notice, true)
+          }
+        }
+      )
+      return
+    }
     if (k === 'home') {
-      if (s && slot.notice) persist()
+      if (s && slot.value && slot.notice) persist()
       onStreet = false
       s = null
       path = []
@@ -1537,7 +1559,21 @@
             'dsk-confirm'
           )
         break
+      case 'reclaim':
+        confirm('补缴取车', '在出口办手续，约 5 分钟。', '支付 ' + cash(Parking.due(s)), [k], 'cargo')
+        break
       case 'travel':
+        if (s.parking?.hold) {
+          const route = road(s, s.loc, +a)
+          confirm(
+            '步行去' + zones[a][0],
+            route.km + ' 公里 · ' + timeLeft(route.min) + '。' + route.notice,
+            '出发',
+            [k, a],
+            ''
+          )
+        } else run([k, a], '', true)
+        break
       case 'drive':
         run([k, a], '', true)
         break
@@ -1655,6 +1691,21 @@
           ['collect', 'eat', 'reheat'].includes(a) ? 'pantry' : 'aisle:orders',
           true
         )
+        break
+      case 'habit':
+        if (a === 'buy')
+          confirm('买一盒烟？', Habits.pack + ' 支装，花 5 分钟。', '支付 ' + fee(Habits.price), [k, a])
+        else if (a === 'bar') {
+          const v = Habits.cocktails.find((item) => item.id === b)
+          const reason = Habits.barIssue(s) || Metabolism.gate(s, v)
+          if (reason) show(reason, true)
+          else if (v)
+            confirm(v.name + ' · ' + v.proof + '°', v.flavor + '。一杯 20 分钟。', '支付 ' + fee(v.fee), [
+              k,
+              a,
+              b,
+            ])
+        } else run([k, a], 'same')
         break
       case 'ration':
         run([k, a, b], 'same', true)
@@ -1915,12 +1966,16 @@
             ? '急转床'
             : a === 'hotel'
               ? C.lodging(s.loc)
-              : a === 'rough'
-                ? '路边休息'
-                : '停好车休息'
-        const schedule = minutes ? '闹钟 · ' + timeLeft(minutes) : '自然醒'
+              : a === 'stranded'
+                ? '街边应急留宿'
+                : a === 'lot'
+                  ? '欠费留车过夜？'
+                  : a === 'rough'
+                    ? '路边休息'
+                    : '停好车休息'
+        const schedule = plan.parking.forceWake ? '街边留宿' : minutes ? '闹钟 · ' + timeLeft(minutes) : '自然醒'
         const atmosphere = [plan.feel, Repose.here(s, a)].filter(Boolean).join(' · ')
-        const cost = '本次费用 ¥' + plan.fee + '。'
+        const cost = plan.parking.due ? '先不付款。' : '本次费用 ¥' + plan.fee + '。'
         const detail = [
           schedule,
           atmosphere,
@@ -1931,7 +1986,13 @@
         ]
           .filter(Boolean)
           .join(' ')
-        confirm(where, detail, '躺下', minutes ? ['sleep', a, minutes] : ['sleep', a], '')
+        confirm(
+          where,
+          detail,
+          a === 'lot' ? '留车过夜' : '躺下',
+          minutes ? ['sleep', a, minutes] : ['sleep', a],
+          ''
+        )
         break
       }
     }

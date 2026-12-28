@@ -160,6 +160,14 @@ def test_masthead(browser, base, _work):
         page.evaluate("document.fonts.ready")
         for w, h in [(1280, 800), (320, 568), (844, 390)]:
             page.set_viewport_size({"width": w, "height": h})
+            star = page.locator("a.mh-star")
+            assert star.get_attribute("href") == "https://github.com/2youg1/BRRnB"
+            assert star.get_attribute("target") == "_blank"
+            assert star.evaluate("""el => {
+                const r=el.getBoundingClientRect()
+                return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
+                    el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            }"""), (mode, w, h)
             assert sign.evaluate("""el => {
                 const r = el.getBoundingClientRect()
                 return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
@@ -177,6 +185,75 @@ def test_masthead(browser, base, _work):
         page.context.close()
         assert not errors, errors
     print("Masthead swing, lamps, menu hit targets, return and reduced motion passed", flush=True)
+
+
+def test_layover(browser, base, _work):
+    game = Game(browser, base, 320, 568)
+    page = game.page
+    go = game.go
+    game.fixture(18, 2)
+    go("nav:settings", "large", "close", "nav:items", "nav:care", "nav:habits")
+    game.layout()
+    go("habit:buy", "no")
+    assert "habits" not in game.data()
+    go("habit:buy", "yes", "habit:smoke", "nav:bar")
+    assert game.data()["habits"]["stock"] == 9
+    assert page.locator("button[data-go^='habit:bar:']").count() == 15
+    game.layout()
+    menu = page.locator(".kb-drinks").inner_text()
+    go("habit:bar:mojito")
+    game.layout()
+    receipt = page.locator(".confirm").inner_text()
+    for word in ("宿醉", "中毒", "失控", "出车", "接班", "暖和", "恢复", "心情"):
+        assert word not in menu + receipt
+    go("yes")
+    assert game.data()["metabolism"]["dose"] > 0
+    assert page.locator(".kb-drinks").inner_text() == menu
+    go("habit:bar:mojito")
+    assert page.locator(".confirm").inner_text() == receipt
+    go("no")
+    game.reload()
+    go("nav:settings", "abandon", "no")
+    assert game.data()["habits"]["stock"] == 9
+    go("abandon", "yes")
+    assert game.data() is None
+    page.reload(wait_until="domcontentloaded")
+    game.button("start").wait_for()
+    assert not game.button("continue").count()
+    go("nav:settings")
+    assert not game.button("abandon").count()
+    go("close")
+    page.evaluate("""key=>{
+        const s=W.step(W.create(2030,'start',false,{savings:0,months:0}),'leave').s
+        s.t=23*W.H
+        s.tank={id:'thin-0',raw:0,last:-1,prime:0}
+        Ledger.earn(s.l,'delayed','冻库周转款',7200,31*W.H)
+        localStorage.setItem(key,JSON.stringify(s))
+    }""", save_key)
+    game.reload()
+    go("nav:rest", "nav:rest:360", "sleep:stranded:360")
+    assert "闹钟" in page.locator(".confirm").inner_text()
+    go("no", "sleep:lot:360", "yes")
+    due = game.data()["parking"]["hold"]["amount"]
+    game.reload()
+    go("nav:cargo")
+    assert game.button("reclaim").count()
+    game.layout()
+    go("close", "atlas", "nav:area:1")
+    for dest in (1, 0):
+        if not dest:
+            go("nav:area:0")
+        button = game.button("travel:" + str(dest))
+        assert "步行" in button.inner_text()
+        button.click()
+        go("yes")
+        assert game.data()["loc"] == dest and game.data()["parking"]["zone"] == 0
+        game.layout()
+    go("reclaim", "yes")
+    assert "hold" not in game.data()["parking"]
+    assert game.data()["l"]["cash"] == 7200 - due
+    game.close()
+    print("Bar, cigarettes, abandonment, parking, walking and retrieval passed", flush=True)
 
 
 def test_payslip(browser, base, work):
@@ -412,4 +489,4 @@ def test_city(browser, base, work):
 
 
 if __name__ == "__main__":
-    check(test_masthead, test_payslip, run, test_city)
+    check(test_masthead, test_layover, test_payslip, run, test_city)

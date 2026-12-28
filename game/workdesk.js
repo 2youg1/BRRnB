@@ -485,7 +485,7 @@
   function roadLine(q) {
     const r = q.road
     if (!r.min) return ''
-    const source = r.bus ? '公交' : '赶到现场'
+    const source = r.walk ? '步行' : r.bus ? '公交' : '赶到现场'
     const fee = r.energy?.total ?? r.fee
     return (
       pair(source + ' ' + short(r.min), '路耗 ' + yen(fee)) +

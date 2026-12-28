@@ -29,6 +29,7 @@
     '</b></div>'
   function cargo(s, ui) {
     const { car, dealer, cabinLink, foodBag, doorText, odorText, town, row, act, note, primary, timeLeft } = ui
+    if (s.parking?.hold) return '<div class="lb">' + Parking.claim(s, ui) + foodBag() + '</div>'
     if (!car())
       return (
         '<div class="lb"><div class="lb-panel">' +

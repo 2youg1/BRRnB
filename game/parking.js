@@ -296,6 +296,7 @@
   function movementIssue(s, trip) {
     if (!trip.blocked) return ''
     if (CabinAir.driveIssue(s)) return '头痛乏力，无法自行挪车。'
+    if (Metabolism.locked(s)) return Metabolism.stop(s)
     if (s.job?.route) return '运单已锁定行车用量，无法另行挪车。'
     return '找位需留半公里挪车余量。' + (Energy.status(s).ev ? '可用电量不足。' : '余油不足。')
   }
@@ -419,6 +420,15 @@
     api.assert(!issue, issue)
     consequence(s, p, api, true)
   }
+  const early = new Set([0, 1, 4, 5, 6, 10, 12, 13, 16, 17, 18, 22])
+  function clearance(s) {
+    const local = s.t % D
+    const morning = (early.has(s.loc) ? 7 : 8) * H
+    if (local < morning) return s.t - local + morning
+    if (local >= 18 * H) return s.t - local + D + morning
+    const minutes = 120 + 15 * (W.seedAt(s.seed, Math.floor(s.t / D) * 24 + s.loc, 'parking.clearance') % 5)
+    return s.t + minutes * 60
+  }
   function night(s, scheduled) {
     const movement = Energy.relocation(s)
     const issue = impounded(s) ? retrieval(s) : movementIssue(s, movement)
@@ -473,10 +483,12 @@
       loss,
       quality: Math.round(quality * 100) / 100,
       yard: !!yard,
+      ...(!yard && cover(p.local[s.loc]) <= s.t && !booking(s) ? { forceWake: clearance(s) } : {}),
       movement,
       text: name + '。' + body + (yard ? movement?.text || '' : ''),
     }
   }
+  const canPay = (s, cents) => cents <= s.l.cash && (Purse.notes(s) >= cents || Purse.chargeable(s))
   function plan(s, kind, minutes) {
     const full = { fee: 0, late: 0, broken: false, loss: 0, quality: 1, text: '' }
     if (!vehicle(s)) return full
@@ -523,6 +535,32 @@
       option.fee += option.storage
       option.text += '含代管费 ¥' + option.storage + '。'
     }
+    if (kind === 'stranded' || kind === 'lot') {
+      const cents = option.fee * 100
+      if (!cents || canPay(s, cents) || s.job?.count)
+        option.issue = '只有付不了泊位费、手上没有货运单时才能应急留宿。'
+      else if (kind === 'lot') {
+        return {
+          ...full,
+          late: 10 + read(s).delay,
+          quality: 0.9,
+          due: cents,
+          text: name + ' · 先入场。醒后欠 ¥' + option.fee + '，车留在闸内，只能步行。回这里补清才能取车。',
+        }
+      } else if (impounded(s) || !Energy.relocation(s).blocked) {
+        option.issue = '街边应急只留给无法自行挪车的车辆，代管车辆不能离场。'
+      } else {
+        const forceWake = clearance(s)
+        return {
+          ...full,
+          forceWake,
+          late: 15 + read(s).delay,
+          quality: 0.72,
+          broken: true,
+          text: '不办停车票。值班员最晚 ' + deadline(s, forceWake) + ' 敲窗清场，闹钟不生效。',
+        }
+      }
+    }
     const debt = read(s).delay
     option.search = option.late
     option.debt = debt
@@ -537,6 +575,15 @@
     const ticket = quote || plan(s, kind, minutes)
     if (ticket.issue) throw Error(ticket.issue)
     const p = ensure(s)
+    if (kind === 'stranded' || kind === 'lot') {
+      p.delay = 0
+      if (kind === 'lot') {
+        p.local[s.loc].credit = p.local[s.loc].until = 0
+        p.checkout = 0
+      }
+      api.note(s, kind === 'lot' ? '停车场 · 入场单' : '街边应急留宿', ticket.text)
+      return
+    }
     const area = p.local[s.loc]
     p.history = p.history.filter((x) => shiftDay(s.t) - shiftDay(x.at) < 7)
     const wake = minutes == null ? (shiftDay(s.t) + 1) * D + 6 * H : s.t + minutes * 60
@@ -568,7 +615,18 @@
     if (!keepDelay) p.delay = 0
     p.position = ''
   }
-  function wake(s, kind, api, reason, blocked = false) {
+  function wake(s, kind, api, reason, blocked = false, ticket) {
+    if (kind === 'lot' && vehicle(s)) {
+      const p = ensure(s)
+      p.position = ''
+      p.hold = { at: s.t, amount: ticket.due }
+      api.note(
+        s,
+        site(s)[0] + ' · 欠费留车',
+        '闸杆没抬。步行出口在右手边，补齐 ¥' + ticket.due / 100 + ' 再来领车。'
+      )
+      return
+    }
     if (!vehicle(s) || kind !== 'rough') return
     const p = ensure(s)
     const moved = reason === 'relocate'
@@ -579,6 +637,29 @@
     }
     const next = moved ? s.t + H : s.t
     p.scan = p.next = Math.max(next, cover(p.local[s.loc]))
+  }
+  const due = (s) => s.parking?.hold?.amount ?? 0
+  function reclaim(s, api) {
+    const p = s.parking
+    api.assert(p?.hold && p.zone === s.loc, '请回原停车场取车。')
+    api.assert(!s.loaded && !s.bench && !s.shift && !s.journey, '先把手上的事情办完。')
+    api.pay(s, site(s)[0] + ' · 补缴留车费', due(s) / 100)
+    delete p.hold
+    const area = p.local[s.loc]
+    area.grace = Math.max(area.grace, s.t + H)
+    p.scan = p.next = cover(area)
+    api.advance(s, 5)
+    api.note(s, '取回车辆', '闸杆升起来了。小票含一小时临停，出发前留意油电余量。')
+  }
+  function claim(s, { row, fee, note }) {
+    if (!s.parking?.hold) return ''
+    const z = s.parking.zone
+    return (
+      note('欠费留车 · ' + W.zones[z][0] + '，' + sites[z][0] + '。补缴前只能步行。') +
+      (s.loc === z
+        ? row('reclaim', '补缴取车', '在出口交费 · 5 分钟', fee(due(s) / 100), 'truck')
+        : row('nav:area:' + z, '步行回停车场', '回到原街区再交费', '欠 ' + fee(due(s) / 100), 'pin'))
+    )
   }
   function tick(s, api) {
     if (!vehicle(s) || s.mode !== 'city') return
@@ -697,7 +778,7 @@
     return ui.label(shift.tag + ' · ' + (shift.active ? '正在装车' : '今晚排班')) + ui.note(shift.text)
   }
   function view(s, ui) {
-    if (!vehicle(s)) return ''
+    if (!vehicle(s)) return claim(s, ui)
     const { row, label, note, fee, line } = ui
     const area = areaOf(s),
       saved = discount(s, area),
@@ -789,6 +870,22 @@
     const int = (x, min, max) => Number.isSafeInteger(x) && x >= min && x <= max
     const zone = (z) => int(z, 0, sites.length - 1)
     const until = (t) => int(t, 0, s.t + 2 * D)
+    if (p?.hold !== undefined) {
+      const base = Shangnanze.parking[p.zone]
+      if (
+        !p.hold ||
+        !zone(p.zone) ||
+        p.lot !== serial(s) ||
+        p.type !== (s.garage?.type ?? 'thin') ||
+        s.journey ||
+        s.job?.count ||
+        (s.loaded && s.job?.count !== 0) ||
+        !Number.isSafeInteger(p.hold.amount) ||
+        !int(p.hold.at, p.at, s.t) ||
+        !int(p.hold.amount / 100, base - Math.floor(base / 4), base + 29 + Math.ceil((base + 7) * 0.45))
+      )
+        return false
+    }
     const m = p?.manifest
     if (
       m !== undefined &&
@@ -845,6 +942,10 @@
     dayRate,
     impounded,
     canBuy,
+    canPay,
+    due,
+    reclaim,
+    claim,
     plan,
     enter,
     pass,

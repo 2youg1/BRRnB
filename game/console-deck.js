@@ -167,6 +167,7 @@
           I('arrow'),
         'cd-info'
       ) +
+      (s && s.mode !== 'end' ? key('abandon', '放弃本局', 'exit', 'cd-abandon') : '') +
       '</div>'
     )
   }

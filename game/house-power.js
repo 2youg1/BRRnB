@@ -475,7 +475,7 @@
       }
     }
     if ((order || pack?.kind === 'rent') && serial !== lot(s)) return false
-    if (pack && serial === lot(s) && Garage.model(s) !== 'none' && !s.retrofit?.installed.cell) return false
+    if (pack && serial === lot(s) && Garage.owned(s) !== 'none' && !s.retrofit?.installed.cell) return false
     return true
   }
   function view(s, ui) {

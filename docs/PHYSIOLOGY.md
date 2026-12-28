@@ -31,7 +31,11 @@ Pro 和 Ultra 的[完整读数](../game/world.js)还包括低温负担、劳损�
 
 ## 一班活和一夜觉
 
-[休息](../game/repose.js)要分清躺下、睡着和醒来。铺床、睡前准备和迟迟没睡着的时间不计为睡着。真正睡着后，冷、衣物潮湿、车厢空气、鼻塞、疼痛和作息错位都可能影响恢复。知身 Pro 和 Ultra 的腕带回看保留最近三条已同步的醒来记录。身体页的有效睡眠则按近一天实际睡到的质量折算。
+[休息](../game/repose.js)要分清躺下、睡着和醒来。铺床、睡前准备和迟迟没睡着的时间不计为睡着。心情低落时可能躺得更久，困意和疲劳也会影响入睡快慢。睡眠周期从睡着时起算，长短有变化。真正睡着后，冷、衣物潮湿、车厢空气、鼻塞、疼痛和作息错位都可能影响恢复。没睡完一轮也能缓过一些。睡到一半被叫醒，心情和疲劳的恢复都会打折。
+
+车里睡到半夜，窗上有雾，袋里仍可能干暖。若软包吸了水，贴着它的铺盖也会逐渐受潮，保暖变差，享平可能在原定起床前冷醒。对照[车厢水汽](MOISTURE.md)和[寝具保暖](THERMAL.md)，可以分清空气湿度、织物潮度和人受冷的程度。西山图书馆的《两张一模一样的床单》和《河对岸那一条》附有相关研究。
+
+知身 Pro 和 Ultra 的腕带回看保留最近三条已同步的醒来记录。身体页的有效睡眠则按近一天实际睡到的质量折算。
 
 困意随清醒时间和昼夜节律变化。短歇、活动肩背或含咖啡因的饮品可能让人暂时精神些，前几夜的缺觉仍要靠后面的睡眠逐步补。疲劳还看劳动后的余力。连续搬抬会加重肩臂负担，长时间驾驶也会让肩背和眼睛吃力。换一份较轻的活、暂停照料或先歇脚，会在工时、钱和体力之间留下不同的余量。
 
@@ -59,9 +63,18 @@ Pro 和 Ultra 的[完整读数](../game/world.js)还包括低温负担、劳损�
 
 近期饮水还没消退时，再喝整杯可能被拒绝。这次被拒绝的操作不扣水、不扣物品也不走时。能不能再喝一杯是游戏里的动作限制，不能当作现实饮水上限或推荐量。
 
+## 开发与回放
+
+[睡眠](../game/repose.js)从入睡时刻生成一组可重放的周期终点。每轮 80 至 100 分钟，按当时的睡眠质量计算，每段恢复量的 65% 即时结算，余下部分在本轮结束时结算。醒来时未完成的部分不结转。腕带上的起止时间和体力恢复量因此可以不同。每次推进会重算车厢环境、铺盖含水和受冷程度。用 `node tools/sleep-cycle-test.js` 比较相同夜晚的干湿寝具。
+
+[日常习惯](../game/habits.js)沿用现有心情、困意、口味、代谢和账本。旧档无需补写使用史。两种习惯从各自首次使用起计时，前 30 天不触发依赖反馈，随后 10 天逐渐增加权重。停止使用后负担会下降。用 `node tools/habits-test.js` 回放不同压力和持续使用、停止使用的情形。酒单与商品只写柜台可见的信息，不解锁效果说明。
+
 ## 模型依据和边界
 
 - 睡眠参考[双过程睡眠模型综述](https://pubmed.ncbi.nlm.nih.gov/10643753/)、[慢性限睡实验](https://pubmed.ncbi.nlm.nih.gov/12683469/)与[恢复睡眠实验](https://pubmed.ncbi.nlm.nih.gov/20815182/)。游戏分别处理清醒时长、节律和积欠，未模拟个人生物钟和睡眠分期。
+- [睡眠周期](https://www.nhlbi.nih.gov/health/sleep/stages-of-sleep)通常约八十到一百分钟。[压力后反复思虑](https://pubmed.ncbi.nlm.nih.gov/19622710/)可能延长入睡时间。总睡眠时间相近时，反复受扰也可能影响[积极情绪](https://pubmed.ncbi.nlm.nih.gov/26085289/)和[主观疲劳](https://pubmed.ncbi.nlm.nih.gov/36497559/)。这些研究没有给出睡满一轮的固定收益。心情和疲劳如何换算成入睡用时、每轮恢复多少，均为玩法设定。
+- [低温睡袋试验](https://pubmed.ncbi.nlm.nih.gov/15513717/)追踪了多日积湿，[湿织物实验](https://www.jstage.jst.go.jp/article/jhej1951/36/4/36_4_251/_article/-char/en)测量了材料导热的变化。[睡眠热环境综述](https://pubmed.ncbi.nlm.nih.gov/22738673/)提示衣被条件会改变寒冷对睡眠的影响。车里一夜积多少水、何时冷醒由游戏推演。
+- 习惯相关资料见[压力与吸烟欲望实验](https://pubmed.ncbi.nlm.nih.gov/20100807/)、[戒烟初期体验](https://www.cdc.gov/tobacco/campaign/tips/quit-smoking/7-common-withdrawal-symptoms/)、[低温体感实验](https://pubmed.ncbi.nlm.nih.gov/18420115/)、[驾驶认知综述](https://pubmed.ncbi.nlm.nih.gov/33676142/)、[宿醉资料](https://www.niaaa.nih.gov/publications/brochures-and-fact-sheets/hangovers)和[过量饮酒资料](https://www.niaaa.nih.gov/publications/brochures-and-fact-sheets/understanding-dangers-of-alcohol-overdose)。游戏中的时间、分量和数值只用于难度平衡。
 - 劳动与环境参考 [NIOSH 工作疲劳资料](https://www.cdc.gov/niosh/fatigue/about/)、[寒冷作业资料](https://www.cdc.gov/niosh/cold-stress/about/index.html)与[美国国家气象局风寒说明](https://www.weather.gov/safety/cold-wind-chill-chart)。职业、衣物和车宿的权重为游戏设定。
 - 水分参考[美国医学研究所水分参考资料](https://www.nationalacademies.org/read/10925/chapter/6)、[Yamada 等的同位素研究](https://escholarship.org/uc/item/9jm401kt)与[寒冷和口渴实验](https://pubmed.ncbi.nlm.nih.gov/15354034/)。真实水周转量与短时间冷暴露研究无法给出享平在车里过一夜该接几杯水。
 - 饮食多样性和食物周转的处理见[食袋](PANTRY.md)。持续不适和实际检查另见[伤病](COMPLICATIONS.md)与[门诊](CLINIC.md)。所有轻重档位、恢复速度和游戏结局都属于角色模拟。

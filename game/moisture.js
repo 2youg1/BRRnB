@@ -245,9 +245,10 @@
     const w = api.weather(s)
     const parked = model(s) !== 'none'
     if (parked && s.cabinAir?.at !== s.t) CabinAir.advance(s, H, api)
-    const p = parked ? conditions(s, c, w, 0, CabinAir.fan(s)) : { sleep: false }
+    const site = s.parking?.hold ? api.weather(s, s.t, s.parking.zone) : w
+    const p = parked ? conditions(s, c, site, 0, CabinAir.fan(s)) : { sleep: false }
     c.at = s.t
-    if (parked) upholstery(s, c, w, p)
+    if (parked) upholstery(s, c, site, p)
     connector(s, c, w, p)
     if (!api.note) return
     const notify = (title, body) => api.note(s, title, body)
@@ -257,6 +258,7 @@
     else if (!c.blocked && previous.blocked && !c.fault) notify('水滴灯熄了', '充电口又能接线了。')
     else if (c.port >= 24 && previous.port < 24)
       notify('口袋里潮了', '手机边框沾着细小的水珠。再湿下去，充电口就要断开了。')
+    if (s.parking?.hold) return
     if (c.bedding >= 30 && previous.bedding < 30)
       notify('被窝不再蓬松', '靠车底的那一面沉了，身子压上去有股凉气。')
     if (c.trim >= 52 && previous.trim < 52)

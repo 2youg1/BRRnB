@@ -266,3 +266,37 @@ interrupted()
 console.log(
   'One local slot: legacy saves, UTF-8 import limit, private chats, backup rotation, failed imports, recovery, quota and duplicate tabs passed.'
 )
+
+function abandon() {
+  memory.clear()
+  memory.set('beicang.2030.game.2', JSON.stringify(other))
+  const current = open()
+  current.configure({ still: true, big: true })
+  const stale = open()
+  assert.ok(current.write(start))
+  assert.equal(stale.abandon(), false)
+  assert.match(stale.notice, /窗口/)
+  full = true
+  assert.equal(current.abandon(), false)
+  full = false
+  same(open().value, start)
+  const competing = open()
+  assert.ok(current.abandon())
+  assert.equal(current.value, null)
+  assert.equal(competing.write(packed), false)
+  assert.ok(!memory.has(backup))
+  const empty = open()
+  assert.equal(empty.value, null)
+  assert.equal(empty.notice, '')
+  assert.deepEqual(empty.preferences(), { still: true, big: true })
+  assert.ok(empty.write(begin, true))
+  same(open().value, begin)
+  blocked = true
+  const local = open()
+  assert.equal(local.write(start), false)
+  assert.ok(local.abandon())
+  assert.equal(local.value, null)
+  blocked = false
+  same(open().value, begin)
+}
+abandon()

@@ -12,7 +12,7 @@
     })
   const validTime = (t, s) => Number.isSafeInteger(t) && t >= 0 && t <= s.t
   const currentDue = (s) => (s.t >= s.l.maturity ? s.l.debt : s.l.bill?.arrears || 0)
-  const outstanding = (s) => Garage.arrears(s) + currentDue(s) + Benefits.status(s).balance * 100
+  const outstanding = (s) => Parking.due(s) + Garage.arrears(s) + currentDue(s) + Benefits.status(s).balance * 100
   const severeLimit = 30000
   const deadline = (s) => (s.shortSince === undefined ? Infinity : s.shortSince + horizon * day)
   const freeze = (s) => (s.shortSince === undefined ? '' : '清算复核中，先处理到期账款。')
@@ -33,8 +33,9 @@
     const civic = Benefits.status(s).balance * 100
     const hire = Garage.debt(s)
     const overdue = Garage.arrears(s)
-    const due = overdue + currentDue(s) + civic
-    const contracts = s.l.debt + hire + civic
+    const parking = Parking.due(s)
+    const due = overdue + currentDue(s) + civic + parking
+    const contracts = s.l.debt + hire + civic + parking
     const gap = Math.max(0, due - liquid)
     const closingGap = Math.max(0, contracts - liquid)
     const { income, recent } = earnings(s)
@@ -47,6 +48,7 @@
       civic,
       hire,
       overdue,
+      parking,
       due,
       contracts,
       gap,
@@ -128,7 +130,7 @@
     )
   }
   function link(s, ui) {
-    if (!s.l.debt && !Garage.debt(s) && !Benefits.status(s).balance) return ''
+    if (!Parking.due(s) && !s.l.debt && !Garage.debt(s) && !Benefits.status(s).balance) return ''
     const q = position(s)
     const label = q.severe ? '到期缺口 · 已满 ' + q.days + ' 天' : q.closingGap ? '冬末待补' : '冬末试算'
     const detail =
@@ -174,6 +176,7 @@
     const help =
       s.mode === 'city'
         ? label('处理账单') +
+          (q.parking ? row('nav:parking', '欠费留车', '补缴取车', format(q.parking)) : '') +
           (q.civic ? row('nav:benefits', '市民服务', '专项扣除', format(q.civic)) : '') +
           (s.l.debt ? row('nav:wallet', '手机账单', '周转款到期', format(currentDue(s))) : '') +
           (Garage.model(s) !== 'none'
@@ -191,6 +194,7 @@
       line('周转本息', format(s.l.debt)) +
       line('车款及手续费', format(q.hire)) +
       line('专项扣除', format(q.civic)) +
+      (q.parking ? line('停车场欠费', format(q.parking)) : '') +
       score +
       line('已到账净工钱', format(q.income)) +
       note('冬末合并清算。剩车款也入账，在用车辆不折现。') +
