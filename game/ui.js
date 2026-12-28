@@ -687,7 +687,7 @@
         ask(title,'','确认扣款',()=>run(['subscribe',a,{tier:q.tier,days:q.days}],'plan:'+a),handset().confirm(a,q))
         break
       }
-      case 'record':case 'listen':case 'move':case 'air':case 'warm':run([k,a],'same');break
+      case 'record':case 'listen':case 'move':case 'warm':run([k,a],'same');break
       case 'reserve':run(['reserve',a.replaceAll('-',':'),b],'job');break
       case 'cancel':run(['cancel']);break
       case 'load':

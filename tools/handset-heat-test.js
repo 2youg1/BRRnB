@@ -11,9 +11,17 @@ let s=W.begin(2030,'ice')
 const start=Exposure.series(s)
 assert.equal(start.last,null)
 assert.equal(start.rows.length,1)
-for(let i=0;i<8;i++){
+let exposed=structuredClone(s)
+for(let hour=0;hour<6;hour++)exposed=step(exposed,'wait',60)
+assert.equal(exposed.ending,'frost')
+assert.equal(exposed.t-exposed.heatLog.at(-1).t,30*60)
+assert.equal(Exposure.series(exposed).last,W.when(exposed.heatLog.at(-1).t))
+assert.equal(Exposure.series(exposed).rows.at(-1).t,exposed.t)
+const until=s.t+8*W.H
+while(s.t<until){
   const before=JSON.stringify(s)
-  const after=step(s,'wait',60)
+  const after=s.t===s.started+3*W.H?step(s,'care','shelter'):step(s,'wait',60)
+  assert.equal(after.mode,'city')
   assert.equal(JSON.stringify(s),before)
   s=after
   const q=s.heatLog.at(-1)
@@ -22,8 +30,10 @@ for(let i=0;i<8;i++){
   assert.equal(q.feel,W.weather(s).feel)
   assert.equal(q.debt,Math.round(100*(1-s.thermalReserve)))
   assert.equal(q.intake,Math.round(100*Metabolism.thermal(s)))
-  assert.equal(s.heatLog.length,Math.min(i+1,7))
+  assert.equal(s.heatLog.length,Math.min((s.t-s.started)/W.H,7))
 }
+assert.equal(s.t,until)
+assert.equal(s.heatLog.filter(row=>row.place==='室内').length,2)
 assert.ok(s.heatLog.at(-1).debt>s.heatLog[0].debt)
 assert.equal(Exposure.series(s).rows.length,7)
 const old=structuredClone(s)

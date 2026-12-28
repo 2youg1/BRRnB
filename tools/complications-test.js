@@ -77,6 +77,7 @@ const morning=5*D+6*H
 const strain={...copy(city),t:morning,lastRest:morning-H,lastMeal:morning-13*H,chill:95,thirst:82,
   frost:{at:morning,bite:58,numb:0,load:0,seen:false,damp:0,flare:0,pernio:0}}
 strain.physio.debt=36
+strain.items.scarf=true
 Supply.tick(strain)
 assert.ok(W.validSave(strain))
 assert.equal(strain.complications,undefined)
@@ -84,8 +85,16 @@ function unattended(s,stop=morning+54*H){
   for(let i=0;i<25&&s.mode==='city'&&s.t<stop;i++)s=step(s,'wait',s.t+3*H<=stop?180:60)
   return s
 }
+const unprotected=copy(strain)
+delete unprotected.items.scarf
+const frostFirst=unattended(unprotected)
+assert.equal(frostFirst.ending,'frost')
+assert.ok(frostFirst.complications.risk<100)
 const neglected=unattended(strain)
 assert.equal(neglected.ending,'health')
+assert.equal(neglected.complications.risk,100)
+assert.ok(neglected.t-neglected.complications.first>=2*D)
+assert.ok(neglected.t-neglected.complications.alarm>=12*H)
 assert.ok(neglected.t-morning>=2*D)
 const saved=step(strain,'care','shelter')
 assert.equal(strain.l.cash,saved.l.cash)

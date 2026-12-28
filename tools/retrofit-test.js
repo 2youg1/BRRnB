@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply } = globalThis
+const { W, Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking } = globalThis
 const { D, H } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(
@@ -189,8 +189,8 @@ function guards(raw) {
   const paused = stocked(auto, Winter.windows(raw).peak)
   paused.t -= 12 * H
   assert.ok(W.temperature(paused) <= -40)
-  assert.ok(Retrofit.plan(paused, 'day', 180, true).bonus > Retrofit.plan(paused, 'day', 180, false).bonus)
   const load = Retrofit.plan(paused, 'day', 180, true)
+  assert.ok(load.bonus > Retrofit.plan(paused, 'day', 180, false).bonus)
   const orig = copy(paused)
   Retrofit.enter(paused, 'day', 180, true)
   assert.ok(Retrofit.air(paused) > 0)
@@ -224,9 +224,20 @@ function run(raw, z) {
   let s = stocked(raw, first - 1, z)
   const entries = s.l.entries.length
   const nights = []
+  const stock = s.heat
+  let bought = 0
   while (W.day(s) < last) {
     const kind = W.sleepPlan(s, 'park').cold ? 'heat' : 'park'
+    assert.equal(W.day(s), first - 1 + nights.length)
+    if (kind === 'heat' && s.heat < 2 && W.shopKeys(s).includes('heat')) {
+      const before = s
+      s = go(s, 'buy', 'heat')
+      assert.equal(s.heat, before.heat + 3)
+      assert.equal(s.l.cash, before.l.cash - W.localPrice(before, 'heat') * 100)
+      bought += 3
+    }
     const q = W.sleepPlan(s, kind)
+    assert.ok(q.fallen && !q.issue && !q.parkingIssue)
     assert.ok(!q.cold && !q.peril, W.when(s.t) + ' ' + q.text)
     const before = s.retrofit.power
     const quote = Retrofit.plan(s, kind, q.wake + q.late)
@@ -240,17 +251,28 @@ function run(raw, z) {
     assert.ok(used.draw<=quote.draw)
     assert.equal(s.heaterRun, undefined)
     assert.equal(Frost.level(s), 0)
+    assert.equal(s.l.cash, start.l.cash - q.fee * 100)
+    assert.equal(s.nights, start.nights + 1)
+    if (W.day(s) === W.day(start)) {
+      assert.equal(s.dream.reason, 'noise')
+      continue
+    }
     nights.push(q.comfort)
     if (W.day(s) === last) break
-    s = go(s, 'permit')
     s = go(s, 'eat', 'meals')
     if (s.cabin.water > 10) s = go(s, 'cabin', 'wipe')
     if (s.retrofit.mode !== 'auto') s = go(s, 'retrofit', 'auto')
     if (s.retrofit.power < 1650) s = go(s, 'retrofit', 'charge')
     if (s.retrofit.ice >= 2 || s.retrofit.lint >= 2200) s = go(s, 'retrofit', 'service')
     if (W.power(s).usable < 700) s = go(s, 'charge', '100')
-    while (W.daylight(s))
-      s = go(s, 'shelter', W.shelter(s).safe || s.packUntil > s.t || !W.shelter(s, true).safe ? 'plain' : 'heat')
+    while (W.minute(s) < 18 * 60) {
+      if (s.cabin.water > 10) s = go(s, 'cabin', 'wipe')
+      if (W.daylight(s) && Parking.canBuy(s)) s = go(s, 'permit')
+      const before = s
+      const pack = !W.shelter(s).safe && !(s.packUntil > s.t) && W.shelter(s, true).safe
+      s = go(s, 'shelter', pack ? 'heat' : 'plain')
+      assert.equal(s.l.cash, before.l.cash - W.shelter(before, pack).fee * 100)
+    }
     if (s.cabin.water > 30) s = go(s, 'cabin', 'wipe')
     if (s.retrofit.power < 900) s = go(s, 'retrofit', 'charge')
     if (s.retrofit.ice >= 2 || s.retrofit.lint >= 2300) s = go(s, 'retrofit', 'service')
@@ -265,10 +287,10 @@ function run(raw, z) {
     a[e.label] = (a[e.label] || 0) - e.amount / 100
     return a
   }, {})
-  const packs = 9 - s.heat
+  const packs = stock + bought - s.heat
   const total =
     raw.l.entries.filter((r) => r.amount < 0).reduce((n, r) => n - r.amount / 100, 0) +
-    Math.ceil(packs / 3) * 72 +
+    Math.ceil((packs - bought) / 3) * 72 +
     Object.values(paid).reduce((a, n) => a + n, 0)
   console.log(s.seed, W.zones[z][0], { nights, packs, paid, total })
 }
