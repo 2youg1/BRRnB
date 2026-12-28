@@ -5,7 +5,6 @@ const port = 32030
 const hostname = '127.0.0.1'
 const host = hostname + ':' + port
 const origin = 'http://' + host
-const root = join(dirname(realpathSync(process.execPath)), 'web')
 const types = new Map<string, string>([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -19,9 +18,7 @@ const types = new Map<string, string>([
   ['.m3u8', 'application/vnd.apple.mpegurl'],
 ])
 type Asset = { path: string; mime: string; size: number }
-const files = new Map<string, Asset>()
-
-function collect(directory: string, extensions: string[]) {
+function collect(root: string, files: Map<string, Asset>, directory: string, extensions: string[]) {
   const folder = join(root, directory)
   if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return
   const prefix = directory ? '/' + directory + '/' : '/'
@@ -45,7 +42,7 @@ function range(value: string, size: number) {
   return { first, last }
 }
 
-function serve(request: Request) {
+function serve(request: Request, files: Map<string, Asset>) {
   const input = request.headers
   const from = input.get('origin')
   const site = input.get('sec-fetch-site')
@@ -95,7 +92,10 @@ function serve(request: Request) {
       const { first, last } = span
       headers.set('Content-Range', 'bytes ' + first + '-' + last + '/' + asset.size)
       headers.set('Content-Length', String(last - first + 1))
-      return new Response(file.slice(first, last + 1), { status: 206, headers })
+      return new Response(file.slice(first, last + 1), {
+        status: 206,
+        headers,
+      })
     }
   }
   return new Response(head ? null : file, { headers })
@@ -110,7 +110,11 @@ function openBrowser(url: string) {
         : ['xdg-open', url]
   const fallback = () => console.log('请在浏览器中手动打开上方网址。')
   try {
-    const child = Bun.spawn(command, { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' })
+    const child = Bun.spawn(command, {
+      stdin: 'ignore',
+      stdout: 'ignore',
+      stderr: 'ignore',
+    })
     child.exited.then((code) => {
       if (code !== 0) fallback()
     }, fallback)
@@ -120,12 +124,13 @@ function openBrowser(url: string) {
   }
 }
 
-function main() {
-  if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) throw new Error('web')
-  collect('', ['.css', '.js'])
-  collect('art', ['.png', '.webp', '.svg', '.jpg', '.mp3'])
-  collect('fonts', ['.woff2'])
-  collect('ost', ['.mp3', '.m3u8'])
+export function launch(web: string) {
+  const root = realpathSync(web)
+  const files = new Map<string, Asset>()
+  collect(root, files, '', ['.css', '.js'])
+  collect(root, files, 'art', ['.png', '.webp', '.svg', '.jpg', '.mp3'])
+  collect(root, files, 'fonts', ['.woff2'])
+  collect(root, files, 'ost', ['.mp3', '.m3u8'])
   if (!files.get('/index.html')?.size) throw new Error('index')
   try {
     Bun.serve({
@@ -134,7 +139,7 @@ function main() {
       reusePort: false,
       development: false,
       maxRequestBodySize: 1024,
-      fetch: serve,
+      fetch: (request) => serve(request, files),
       error: () => new Response(null, { status: 500 }),
     })
   } catch {
@@ -146,9 +151,11 @@ function main() {
   if (!process.argv.includes('--no-open')) openBrowser(url)
 }
 
-try {
-  main()
-} catch {
-  console.error('未能读取游戏。请将启动器与 web 文件夹一同解压，确认 web/index.html 存在。')
-  process.exit(1)
+if (import.meta.main) {
+  try {
+    launch(join(dirname(realpathSync(process.execPath)), 'web'))
+  } catch {
+    console.error('未能读取游戏。请将启动器与 web 文件夹一同解压，确认 web/index.html 存在。')
+    process.exit(1)
+  }
 }

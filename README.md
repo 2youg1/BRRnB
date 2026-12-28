@@ -88,6 +88,7 @@ bun run build
 | 全套检查与构建 | `bun run verify` |
 | 运行本机启动器 | `bun run build:native` 后执行 `./dist/BRRnB` |
 | 打包给本地试玩 | `bun run package` 在 `exports/` 生成离线包、对应源码和校验值 |
+| 打包 Bun 启动器 | `bun run package:npm` 生成启动包，见 [Bun 启动器](docs/NPM.md) |
 
 </details>
 
