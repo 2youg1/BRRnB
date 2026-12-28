@@ -1008,9 +1008,9 @@
       : raw
           .concat(
             Frost.condition(s),
-            Workload.observe(s),
-            Metabolism.observe(s),
-            Conditioning.observe(s),
+            Workload.observe(s, tier),
+            Metabolism.observe(s, tier),
+            Conditioning.observe(s, tier),
             Rhinitis.observe(s),
             Complications.observe(s)
           )

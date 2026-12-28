@@ -668,13 +668,13 @@
     if (p.coffee > 231) return '手心有点抖，脑子停不下来。'
     if (p.dose > 3) return '脸发烫，指尖却还是冰的。'
     if (sugar(p) < -9 && ((s.thirst || 0) >= 35 || swing(p) > 0.45)) return '刚才还精神，站起来却有点晕。'
-    if (sugar(p) > 36) return '吃得急，眼皮一阵发沉。'
+    if (sugar(p) > 36) return '眼皮一阵阵发沉。'
     if (p.odor > 0.4) return '腹里胀，衣领也有一股闷味。'
     if (p.stool > 0.63) return '这两天坐在马桶上的时间越来越长。'
     if (p.bank < 150 && p.glycogen < 48) return '走两步就发虚，手也暖不起来。'
     const discomfort = Conditioning.symptoms(s)[0]
     if (discomfort) return discomfort
-    if (p.proteinDebt > 0.43) return '搬完两箱，胳膊酸得好几天没缓过来。'
+    if (p.proteinDebt > 0.43) return '胳膊发酸，好一阵都没缓过来。'
     if (p.delta > 3) return '工装的腰带又往外放了一眼。'
     if (burden(p) > 0.55) return '胃里撑得慌，想松开腰带。'
     return ''
@@ -714,16 +714,38 @@
     ['蛋白平衡', '适中|稍少|偏少|不足|持续不足', '身体恢复得慢时，也看看这几天吃过的蛋、鱼和豆类。'],
     ['脂肪摄入', '适中|略少|偏低|不足|持续不足', '一把花生、一点油或一份鱼肉都能给清淡的饭加些能量。'],
     ['膳食纤维', '适中|略少|偏少|不足|持续不足', '补些蔬菜，别忘了随身带水。'],
-    ['维生素 C', '有余量|有消耗|储备下降|储备偏低|持续不足', '几天没买鲜果了。甜椒和橘子都能换口味。'],
+    ['维生素 C', '有余量|有消耗|储备下降|储备偏低|持续不足', '储备在下降。下一餐可以配点甜椒或橘子。'],
     ['钠负荷', '适中|稍多|偏高|过量|持续偏高', '留点汤底。下次经过饮水点可以带上壶。'],
     ['胃肠反应', '平静|有点胀|不适|影响活动|急迫', '干粮配水。吃得太快、太辣，也可能要找厕所。'],
     ['体重趋势', '变化不大|有所上升|持续上升|腰带变紧|行动费力', '从入冬起算，几周的能量差才显得出来。'],
-    ['游离糖', '适中|稍多|偏高|过量|持续偏高', '最近甜饮和夹馅点心多。下一杯可以选无糖的。'],
+    ['游离糖', '适中|稍多|偏高|过量|持续偏高', '游离糖在近期供能中占比偏高。下一杯可以选无糖的。'],
     ['饱和脂肪', '适中|稍多|偏高|过量|持续偏高', '换份蒸鱼，或者把肉酱换成豆腐。'],
   ]
-  function observe(s) {
+  function observe(s, tier = 3) {
+    if (tier < 2) return []
     const p = view(s)
     const indices = levels(p, s.t)
+    const last = p.days.at(-1)
+    const today = last?.day === sequence(s) ? last : null
+    const intake = (field, label, unit) =>
+      today?.portions && Number.isFinite(today[field])
+        ? '今日' + label + '共 ' + Math.round(today[field]) + ' ' + unit + '。'
+        : '今天还没有' + label + '的摄入记录。'
+    const records = [
+      intake('kcal', '热量', '千卡') + (today?.burn ? '累计消耗约 ' + Math.round(today.burn) + ' 千卡。' : ''),
+      intake('carbs', '碳水化合物', 'g'),
+      '记录餐后的相对变化。',
+      intake('protein', '蛋白质', 'g'),
+      intake('fat', '脂肪', 'g'),
+      intake('fiber', '膳食纤维', 'g'),
+      intake('vitamin', '维生素 C', 'mg'),
+      intake('salt', '钠', 'mg'),
+      active(p, s.t) ? '小腹发紧，便意很急。' : p.gas > 0.36 ? '肚子里胀着气。' : '记录腹胀和排便时的不适。',
+      '与入冬时相比的估计变化。',
+      intake('freeSugar', '游离糖', 'g'),
+      intake('saturatedFat', '饱和脂肪', 'g'),
+    ]
+    const weight = Number(p.delta.toFixed(1))
     const values = [
       Math.round(clamp(p.bank / 48, 0, 100)) + ' / 100',
       Math.round(p.glycogen) + ' g',
@@ -734,7 +756,7 @@
       Math.round(p.store / 14) + ' / 100',
       Math.round(p.salt) + ' mg / 日',
       Math.round(gut(p, s.t) * 100) + ' / 100',
-      (p.delta > 0.05 ? '+' : '') + p.delta.toFixed(1) + ' kg',
+      (weight > 0 ? '+' : '') + weight.toFixed(1) + ' kg',
       ...['freeSugar', 'saturatedFat'].map(
         (k) => Math.round(p[k] || 0) + ' g / 日 · ' + Math.round(share(p, k)) + '% 供能'
       ),
@@ -744,7 +766,7 @@
       const level = indices[i]
       if (i === 3 && p.protein > 100) {
         words = high
-        detail = '蛋白多，吃的菜少，腹胀和衣领的味道都更难散。'
+        detail = '近期蛋白摄入偏多，可以对照餐单看看蔬菜和主食的分量。'
       }
       if (i === 4 && p.fat > 85) {
         words = high
@@ -763,7 +785,9 @@
           : i === 8 && active(p, s.t)
             ? '腹泻'
             : words.split('|')[level]
-      return { name, level, reading, value: values[i], detail, history: p.frames.map((r) => Number(r[i] || 0)) }
+      const history = p.frames.filter((frame) => i < frame.length).map((frame) => Number(frame[i]))
+      const note = records[i] + (tier >= 3 && level ? detail : '')
+      return { name, level, reading, value: values[i], detail: note, history }
     })
   }
   function advice(s) {

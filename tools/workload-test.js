@@ -94,6 +94,22 @@ function cycle() {
   assert.ok(notes.length)
   const before = copy(heavy)
   const rows = B.observe(heavy)
+  const tips = /少搬|费腰|反复装配|试试|好好睡|更快|引导或值班/
+  assert.doesNotMatch(B.sensation(heavy), tips)
+  for (const [, text] of notes) assert.doesNotMatch(text, tips)
+  assert.deepEqual(B.observe(heavy, 0), [])
+  assert.deepEqual(B.observe(heavy, 1), [])
+  const pro = B.observe(heavy, 2)
+  assert.doesNotMatch(JSON.stringify(pro), tips)
+  assert.ok(pro.every((r) => r.value && r.reading && r.detail))
+  assert.deepEqual(rows, B.observe(heavy, 3))
+  assert.match(JSON.stringify(rows), tips)
+  assert.doesNotMatch(JSON.stringify(B.observe(make(), 3)), tips)
+  for (const [i, row] of pro.entries()) {
+    assert.equal(rows[i].value, row.value)
+    assert.equal(rows[i].level, row.level)
+    assert.equal(rows[i].reading, row.reading)
+  }
   assert.equal(rows.length, 3)
   for (const row of rows)
     assert.ok(row.level >= 0 && row.level <= 4 && row.reading && row.detail && row.name && row.value)

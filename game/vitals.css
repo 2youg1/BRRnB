@@ -104,6 +104,8 @@
   font-weight: 500;
 }
 .gauge .toggle {
+  flex: 0 0 1em;
+  text-align: center;
   font: 22px/1 system-ui;
   color: var(--muted);
   transition: rotate 0.22s var(--pop);

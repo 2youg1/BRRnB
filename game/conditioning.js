@@ -179,20 +179,26 @@
     if (r.dry > 0.36 && Hydration.strain(s) > 0.42) texts.push('嘴唇裂了，杯底那点水没怎么管用。')
     return texts
   }
-  function observe(s) {
+  function observe(s, tier = 3) {
     const p = s.conditioning
-    if (!p || p.loss < 0.09) return []
+    if (tier < 2 || !p || p.loss < 0.09) return []
     const rank = level(p.loss)
+    const hours = Math.floor(Math.min(p.at - p.from, 14 * D) / H)
+    const weak = Math.round(spans(s).weak * 14 * 24)
+    const record = hours
+      ? '近 ' + hours + ' 小时有记录，肌力偏弱约 ' + Math.min(hours, weak) + ' 小时。'
+      : '这一段的活动记录还不足一小时。'
+    const advice =
+      p.motion < 25
+        ? '这段时间走动少。风大时可以在屋里活动肩背。'
+        : '饭量和睡眠也影响恢复。可以在主食旁添一份豆腐、鱼或蛋。'
     return [
       {
         name: '肌力变化',
         level: rank,
         reading: ['没什么变化', '腿有些酸', '上楼要歇一回', '提重物吃力', '起身得扶稳'][rank],
-        value: '活动记录 · ' + Math.round(p.motion) + ' 分 / 日',
-        detail:
-          p.motion < 25
-            ? '最近很少走动。大风时可留在屋里，起来松松肩背。'
-            : '饭量和睡眠也影响恢复。试试在主食旁添一份豆腐、鱼或蛋。',
+        value: '活动估计 · ' + Math.round(p.motion) + ' 分 / 日',
+        detail: record + (tier >= 3 && rank ? advice : ''),
         history: [],
       },
     ]

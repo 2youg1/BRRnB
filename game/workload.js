@@ -160,10 +160,16 @@
     const p = state(s),
       i = dominant(p)
     const level = grade(p[keys[i]])
-    return level < 2 ? '' : words[i][level] + '。' + advice[i]
+    return level < 2 ? '' : words[i][level] + '。'
   }
-  function observe(s) {
+  function observe(s, tier = 3) {
+    if (tier < 2) return []
     const p = state(s)
+    const entries = [
+      '本季累计在途 ' + Math.round(s.travelMinutes || 0) + ' 分钟。',
+      '本季累计工作 ' + Math.round(s.workMinutes || 0) + ' 分钟。',
+      p.last ? '距上次干活约 ' + ((s.t - p.last) / H).toFixed(1) + ' 小时。' : '还没有上工记录。',
+    ]
     return keys.map((k, i) => {
       const level = grade(p[k])
       return {
@@ -171,7 +177,7 @@
         level,
         reading: words[i][level],
         value: Math.round(p[k]) + ' / 100',
-        detail: advice[i] + '休息能缓过来，连续休息恢复得更快。',
+        detail: entries[i] + (tier >= 3 && level ? advice[i] : ''),
       }
     })
   }

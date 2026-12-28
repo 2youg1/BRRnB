@@ -69,6 +69,10 @@ for (const [tier, count] of [7, 7, 17, 17].entries()) {
   }
   assert.equal(P.environment(start, tier, api).length, [2, 2, 5, 5][tier])
   assert.equal(P.environment(start, tier, severe).length, 5)
+  const fog = P.environment(start, tier, fixture({ ...winter, rh: 100, precip: 0 }))
+  const damp = fog.find((r) => r.name === '街面潮湿')
+  assert.equal(damp.level, 4)
+  assert.doesNotMatch(damp.reading + damp.detail, /雨雪不断|雨雪还在落/)
 }
 assert.equal(P.valid(start), true)
 assert.ok(!P.tired(start) && !P.exhausted(start))
@@ -136,6 +140,44 @@ for (const row of P.observe(all, 2, severe).filter((r) => r.level >= 3)) {
   for (const tier of [0, 1])
     assert.ok(P.observe(all, tier, severe).some((r) => r.name === row.name && r.level === row.level))
 }
+function access(s, env) {
+  const old = copy(s)
+  const advice =
+    /互助餐|可以|试试|会加重|至少|货运估计|露天工位|下一班|下一觉|补足睡眠|接水|看一眼风向|提神|供暖|门厅里能|天亮前/
+  for (const tier of [0, 1, 2, 3]) {
+    const body = P.observe(s, tier, env)
+    const street = P.environment(s, tier, env)
+    const rows = body.concat(street)
+    assert.ok(rows.every((r) => r.reading && r.detail && !/undefined|NaN/.test(r.reading + r.detail)))
+    if (tier < 3) for (const row of rows) assert.doesNotMatch(row.reading + row.detail, advice, row.name)
+    if (tier < 2) {
+      for (const row of rows) {
+        assert.ok(!('value' in row) && !('history' in row))
+        assert.doesNotMatch(row.reading + row.detail, /\d|趋势|六小时前|再熬|再挨冻/)
+      }
+    } else {
+      assert.ok(rows.every((r) => r.value))
+      assert.ok(body.every((r) => Array.isArray(r.history)))
+    }
+  }
+  assert.deepEqual(copy(s), old)
+}
+access(start, api)
+access(all, severe)
+access(covered, severe)
+assert.notEqual(
+  P.observe(start, 0, api).find((r) => r.name === '饥饿').detail,
+  P.observe(all, 0, severe).find((r) => r.name === '饥饿').detail
+)
+assert.match(P.observe(all, 3, severe).find((r) => r.name === '疲劳').detail, /货运估计/)
+assert.match(P.environment(all, 3, severe).find((r) => r.name === '阵风').detail, /工位/)
+assert.match(P.environment(all, 2, severe).find((r) => r.name === '阵风').value, /18 米/)
+assert.doesNotMatch(
+  P.observe(start, 3, api)
+    .map((r) => r.detail)
+    .join(''),
+  /互助餐|货运估计|下一班/
+)
 const saved = copy(all)
 const ui = P.buttons(all, { row: (id, name, effect, cost) => id + name + effect + cost })
 assert.equal((ui.match(/tend:/g) || []).length, 5)
