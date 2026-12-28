@@ -1,6 +1,6 @@
 {
   "name": "@2youg1/brrnb",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "license": "MPL-2.0",
   "packageManager": "bun@1.5.0",
