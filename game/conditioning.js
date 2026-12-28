@@ -197,7 +197,7 @@
         name: '肌力变化',
         level: rank,
         reading: ['没什么变化', '腿有些酸', '上楼要歇一回', '提重物吃力', '起身得扶稳'][rank],
-        value: '活动估计 · ' + Math.round(p.motion) + ' 分 / 日',
+        value: '活动估计 · ' + Math.round(p.motion) + ' 分钟 / 日',
         detail: record + (tier >= 3 && rank ? advice : ''),
         history: [],
       },

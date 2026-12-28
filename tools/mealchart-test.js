@@ -82,12 +82,14 @@ for (let tier = 0; tier <= 3; tier++) {
   assert.equal(row().taste, rating)
   assert.equal(row().water, 500 + P.item('v10').nutrients.water + P.powderWater(P.item('f32')))
   assert.equal(row().freeSugar, P.item('v10').nutrients.freeSugar)
-  assert.match(render(s, 3), new RegExp('满意度 ' + rating + ' 分'))
+  assert.match(render(s, 3), /满意度 很喜欢/)
+  assert.doesNotMatch(render(s, 3), /满意度 [0-9]|\d+ \/ 100/)
   const legacy = structuredClone(s)
   const day = legacy.metabolism.days.at(-1)
   delete day.tasted
   day.taste = day.portions * 42
-  assert.match(render(legacy, 3), /满意度 42 分/)
+  assert.match(render(legacy, 3), /满意度 不合口/)
+  assert.doesNotMatch(render(legacy, 3), /满意度 [0-9]|42 分/)
   for (const [text, pattern] of [
     ['红豆面包的游离糖和总糖是多少？', /游离糖 16 克.*没有单列/],
     ['三顿咖喱换肉会腻吗？', /咖喱.*米饭/],

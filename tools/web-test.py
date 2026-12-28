@@ -405,6 +405,7 @@ def run(browser, base, work):
         pg.set_viewport_size({'width':w,'height':h})
         for k in ['phone','cargo','radio','area:0','rest','history','receipts']:
             if k=='receipts':go('nav:wallet')
+            if k in ('radio','history'):go('nav:maptools')
             go('nav:'+k)
             assert_page()
             go('close')
@@ -488,5 +489,67 @@ def test_city(browser, base, work):
     print("Browser workflows passed")
 
 
+def test_quick(browser, url, _work):
+    game = Game(browser, url, 320, 568)
+    page, go = game.page, game.go
+    page.evaluate("""key=>{
+        let s=W.create(2030)
+        for(const args of [['take','food'],['take','flask'],['leave'],['aiPlan','c']]) s=W.step(s,...args).s
+        Object.assign(s,{loc:2,t:18*W.H,lastMeal:0,lastRest:0,thirst:87})
+        for(const id of ['s01','s18','v03','v41']) Provisions.receive(s, Provisions.item(id), 1)
+        if(!W.validSave(s)) throw Error('无效的体感测试存档')
+        localStorage.setItem(key, JSON.stringify(s))
+        localStorage.setItem('shangnanze.2030.pref.1', JSON.stringify({still:true,sound:false,big:true}))
+    }""", save_key)
+    game.reload()
+    start = game.data()
+    assert page.locator('.field-tools button:visible').count() == 3
+    assert not game.button('nav:history').count()
+    go('nav:maptools', 'map:layer:1', 'nav:maptools', 'map:layer:0', 'nav:quick:food')
+    assert page.locator('.kb-quick .feelings button:visible').count() == 4
+    assert not game.button('ration:v03:eat').count()
+    assert '6 分钟' in game.button('ration:s01:eat').inner_text()
+    assert '吃得挺饱' not in page.locator('.kb-quick').inner_text()
+    assert game.data() == start
+    game.layout()
+    go('ration:s01:eat')
+    assert page.locator('#notice').inner_text() == '吃得挺饱。'
+    go('nav:quick:water')
+    for item in ['s01','v41']:
+        assert not game.button('ration:'+item+':eat').count()
+    assert '550 mL' in game.button('ration:s18:eat').inner_text()
+    assert '500 mL' in game.button('ration:v03:eat').inner_text()
+    go('ration:v03:eat')
+    assert page.locator('#notice').inner_text() == '喝了 500 mL，嗓子润了些。'
+    assert next(l['left'] for l in game.data()['pantry']['lots'] if l['key']=='v03') == 1000
+    page.locator('.feel-summary').click()
+    go('nav:quick:fatigue', 'nav:quick:sleep')
+    assert game.button('nav:rest').count()
+    go('close', 'nav:phone', 'nav:assistant')
+    page.locator('.qd-topic', has_text='找酒吧').click()
+    page.keyboard.press('Enter')
+    game.button('nav:mark:bar-3').wait_for()
+    before = game.data()
+    go('nav:mark:bar-3')
+    assert game.data() == dict(before, waypoint='bar-3')
+    marker = page.locator('.am-destination')
+    assert marker.inner_text() == '楼顶酒吧'
+    for w,h in [(568,320),(1280,800),(320,568)]:
+        page.set_viewport_size({'width':w,'height':h})
+        page.wait_for_timeout(180)
+        assert marker.is_visible()
+        assert page.locator('.field-tools button:visible').count() == (4 if w == 1280 else 3)
+        game.layout()
+    go('nav:area:3','travel:3','nav:area:3','nav:bar')
+    assert '楼顶酒吧' in page.locator('.sheet').inner_text()
+    go('close')
+    game.reload()
+    assert marker.inner_text() == '楼顶酒吧'
+    go('nav:area:3','unmark')
+    assert not marker.count() and 'waypoint' not in game.data()
+    game.close()
+    print('Quick actions, mobile controls and saved directions passed',flush=True)
+
+
 if __name__ == "__main__":
-    check(test_masthead, test_layover, test_payslip, run, test_city)
+    check(test_masthead, test_layover, test_payslip, run, test_city, test_quick)

@@ -177,7 +177,7 @@
         name: names[i],
         level,
         reading: words[i][level],
-        value: Math.round(p[k]) + ' / 100',
+        score: p[k],
         detail: entries[i] + (tier >= 3 && level ? advice[i] : ''),
       }
     })

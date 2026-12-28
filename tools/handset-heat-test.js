@@ -105,8 +105,9 @@ for (const type of ['open', 'shut']) {
 assert.deepEqual(parked, s)
 assert.deepEqual(W.project(W.restore(structuredClone(s)), 'info'), view)
 assert.equal(W.project({ ...s, p: { ...s.p, charge: 0 } }, 'info'), null)
-assert.match(
-  Projection.view(s, 'info', { note: (x) => x, line: (a, b) => a + b, label: (x) => x }),
-  /按当前铺法试睡八小时/
-)
+const forecast = Projection.view(s, 'info', { note: (x) => x, line: (a, b) => a + b, label: (x) => x })
+assert.match(forecast, /按当前铺法试睡八小时/)
+assert.match(forecast, /水 \/ 霜（克）/)
+assert.ok(forecast.includes(globalThis.Moisture.dryName(view.open.wet)))
+assert.doesNotMatch(forecast, /\d+ (?:点|\/ 100)/)
 console.log('Seven observations, cold archive, three body projections and two window projections passed.')

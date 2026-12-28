@@ -86,7 +86,7 @@ def test(browser, url, work):
     assert last["title"].split(" · ")[1] in page.locator('.kb-crossing').inner_text()
     assert not page.locator('[data-go="walk:porch"]').count()
     layout()
-    click("close","nav:history")
+    click("close","nav:maptools","nav:history")
     assert last["text"] in page.locator('.fo-write').inner_text()
     attendant = page.evaluate("() => Faces.all[120]")
     assert attendant["zone"] == 12 and attendant["start"] <= 10 < attendant["finish"]
@@ -117,7 +117,7 @@ def test(browser, url, work):
     assert data()["blue"] < before["blue"]
     assert len(page.locator(".leaf").inner_text()) > 210
     layout()
-    click("close","nav:history","nav:pages","nav:leaf:t01")
+    click("close","nav:maptools","nav:history","nav:pages","nav:leaf:t01")
     assert data()["t"]-before["t"] == 3600
     page.set_viewport_size({"width": 1230, "height": 806})
     seed(20,8)

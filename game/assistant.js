@@ -53,6 +53,7 @@
       api.note(s, '问津 · ' + AIAccount.status(s, k).name, charge.reply)
     }
     const item = { at, end: s.t, question: text, answer: a.text, id: a.id, chat: a.chat }
+    if (a.places) item.places = a.places
     const log = (s.chats ??= {})
     log[k] = rows(s, k).slice(-21).concat(item)
     return charge
@@ -65,7 +66,14 @@
       for (const [i, p] of list.entries()) {
         if (
           !member(p) ||
-          Object.keys(p).length !== 6 ||
+          Object.keys(p).length !== (Object.hasOwn(p, 'places') ? 7 : 6) ||
+          (Object.hasOwn(p, 'places') &&
+            (p.id ||
+              p.chat ||
+              !Array.isArray(p.places) ||
+              p.places.length < 1 ||
+              p.places.length > 3 ||
+              !p.places.every(Places.get))) ||
           !['at', 'end', 'question', 'answer', 'id', 'chat'].every((x) => Object.hasOwn(p, x))
         )
           return false
@@ -275,6 +283,8 @@
     return { note, ask }
   }
   const questions = [
+    ['找超市', '最近的超市怎么走？'],
+    ['找酒吧', '附近有酒吧吗？'],
     ['食袋', '我的食袋里有什么快过期了？'],
     ['找饭', '本区哪有便宜的现成饭？'],
     ['工具', '车上做饭要哪些工具？'],
@@ -333,6 +343,30 @@
     W.clock(s.t) +
     '</p></div>' +
     '<div class="qd-tip">从下面选个话头，或直接写给我。<br>我只懂上南泽的事。</div>'
+  function locationLinks(ids) {
+    if (!ids) return ''
+    const links = ids.map((id) => {
+      const place = Places.get(id)
+      if (!place) return ''
+      const s = current.s
+      const route = W.road(s, s.loc, place.zone, !!s.loaded)
+      const distance = place.zone === s.loc ? '在此' : route.min + ' 分钟'
+      return (
+        '<button data-go="nav:mark:' +
+        place.id +
+        '"><span><b>' +
+        htmlText(place.name) +
+        '</b><small>' +
+        htmlText(place.district) +
+        ' · ' +
+        distance +
+        '</small></span>标在地图' +
+        caret +
+        '</button>'
+      )
+    })
+    return '<div class="qd-places">' + links.join('') + '</div>'
+  }
   function bubble(k, row, i, newest, locked) {
     const who = row.id ? chip(row.id) : ''
     return (
@@ -353,7 +387,9 @@
       logo(k) +
       '<div><span class="qd-dots" aria-hidden="true"><i></i><i></i><i></i></span><p>' +
       htmlText(row.answer) +
-      '</p></div></div></article>'
+      '</p></div></div>' +
+      (locked ? '' : locationLinks(row.places)) +
+      '</article>'
     )
   }
   const routes =
@@ -396,7 +432,7 @@
     const q = AIAccount.status(s, k),
       h = rows(s, k)
     const a = h.at(-1)
-    const d = a && q.active ? Answers.answer(s, k, a.id, a.question, h.slice(0, -1)) : null
+    const d = a && !a.places && q.active ? Answers.answer(s, k, a.id, a.question, h.slice(0, -1)) : null
     current.more = d && d.id === a.id && d.chat === a.chat ? d : null
     const turns = h.map((p, i) => bubble(k, p, i, fresh && i === h.length - 1, !q.active)).join('')
     const plans = q.active

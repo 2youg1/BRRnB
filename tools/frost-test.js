@@ -131,7 +131,11 @@ function acute() {
   assert.match(F.condition(s)[1].reading, /冻伤/)
   assert.match(F.alert(s), /像是冻伤|疑似冻伤/)
   assert.doesNotMatch(F.alert(s), /估算|\d+\s*\//)
-  for (const row of F.condition(s)) assert.match(row.value, /估算 \d+\/100/)
+  assert.deepEqual(
+    F.condition(s).map((row) => row.score),
+    [s.frost.load, s.frost.bite, s.frost.damp]
+  )
+  for (const row of F.condition(s)) assert.ok(!('value' in row))
   const fatal = advance(copy(s), 5, peak)
   assert.match(fatal.failure, /寒意/)
   const short = advance({ ...copy(s), labor: 'inside' }, 35, peak)

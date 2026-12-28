@@ -2013,6 +2013,7 @@
     ]
     return { grams: entry.grams, rows }
   }
+  const plainWater = (item) => item.group === '白水' || item.name === '瓶装水'
   function portion(s, entry) {
     if (entry.id !== 'v03')
       return Pantry.season(
@@ -2274,12 +2275,14 @@
           powder
             ? '兑水服用'
             : id === 'v03'
-              ? '喝 500 mL · 瓶里还有 ' + (bottle(s)?.left || entry.grams) + ' mL'
-              : sip
-                ? '喝掉'
-                : entry.kind === 'meal'
-                  ? '打开便当'
-                  : '吃掉',
+              ? '喝 ' + portion(s, entry).grams + ' mL · 瓶里还有 ' + (bottle(s)?.left || entry.grams) + ' mL'
+              : plainWater(entry)
+                ? '喝 ' + entry.nutrients.water + ' mL'
+                : sip
+                  ? '喝掉'
+                  : entry.kind === 'meal'
+                    ? '打开便当'
+                    : '吃掉',
           (sip ? 4 : powder ? 6 : entry.kind === 'meal' ? 15 : entry.grams > 150 ? 10 : 6) +
             (entry.group === '罐头' && !has(s, 'd88') ? 4 : 0),
           reason
@@ -2387,6 +2390,7 @@
   globalThis.Provisions = Object.freeze({
     packageFacts,
     portion,
+    plainWater,
     powderWater,
     section: Sections.section,
     mass,

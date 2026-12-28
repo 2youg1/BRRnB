@@ -1699,6 +1699,7 @@
         state.seq === Number.MAX_SAFE_INTEGER ||
         !Number.isInteger(state.loc) ||
         !zones[state.loc] ||
+        (state.waypoint !== undefined && !Places.get(state.waypoint)) ||
         !['office', 'city', 'end'].includes(state.mode) ||
         !Number.isSafeInteger(state.l?.cash) ||
         !journalValid(state) ||
@@ -1887,6 +1888,19 @@
   function step(state, ...args) {
     const s = fork(state)
     try {
+      if (args[0] === 'mark') {
+        const id = args[1]
+        assert(
+          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !s.vendor?.shift,
+          '等回到街上再看地图。'
+        )
+        if (id === '' && s.waypoint) delete s.waypoint
+        else {
+          assert(Places.available(s, id), '找不到这个地址。')
+          s.waypoint = id
+        }
+        return { s, events: [] }
+      }
       Frost.turn(s)
       const minor = delayFor(s, ...args)
       action(s, ...args)

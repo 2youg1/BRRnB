@@ -4,6 +4,7 @@
   const titles = {
     rest: '在哪儿睡',
     care: '补给与休息',
+    quick: '随身',
     habits: '散心与烟酒',
     bar: '酒吧 · 今晚的酒单',
     time: '等候',
@@ -798,6 +799,152 @@
         (!place ? row('nav:habits', '查看酒吧位置') : reason ? '' : drinks)
     )
   }
+  const senses = {
+    food: ['饥饿', 'food', '吃点东西'],
+    water: ['口渴', 'cup', '喝水'],
+    sleep: ['困意', 'night', '找地方睡'],
+    fatigue: ['疲劳', 'body', '歇一会儿'],
+  }
+  const brief = {
+    胃里饿得疼: '饿得胃疼',
+    嘴唇有点干: '嘴唇发干',
+    打了个哈欠: '打哈欠',
+    几乎睁不开眼: '睁不开眼',
+    想坐一会儿: '想坐会儿',
+  }
+  function feelings(s, { act, I }, active) {
+    const readings = W.condition(s)
+    const buttons = Object.entries(senses).map(([id, [name, icon, action]]) => {
+      const { level, reading, detail } = readings.find((r) => r.name === name)
+      return act(
+        'nav:quick:' + id,
+        I(icon) + '<span>' + (brief[reading] || reading) + '</span>',
+        level >= 3 ? 'urgent' : level >= 2 ? 'uneasy' : '',
+        (active ? 'aria-pressed="' + (active === id) + '" ' : '') +
+          'aria-label="' +
+          name +
+          '，' +
+          reading +
+          '，' +
+          action +
+          '" title="' +
+          detail +
+          ' ' +
+          action +
+          '"'
+      )
+    })
+    const group = '<nav class="feelings" aria-label="身体感受">' + buttons.join('') + '</nav>'
+    if (active) return group
+    const top = readings.find((r) => Object.values(senses).some(([name]) => name === r.name))
+    const [key, [, icon]] = Object.entries(senses).find(([, [name]]) => top.name === name)
+    const text = top.level ? brief[top.reading] || top.reading : '身体感受'
+    return (
+      group +
+      act(
+        'nav:quick:' + key,
+        I(top.level ? icon : 'body') + text + I('arrow'),
+        'feel-summary' + (top.level >= 3 ? ' urgent' : top.level >= 2 ? ' uneasy' : ''),
+        'aria-label="身体感受，' + top.reading + '"'
+      )
+    )
+  }
+  function feedback(old, s, [cmd, id, action]) {
+    if (s.mode !== 'city' || s.failure) return ''
+    const item = cmd === 'ration' && action === 'eat' ? Provisions.item(id) : null
+    if (item && (item.alcohol || Provisions.powderWater(item))) return ''
+    const cup = cmd === 'care' && (id === 'water' || id === 'sip')
+    if (cup || (item && Metabolism.liquid(item))) {
+      const ml = cup
+        ? id === 'water'
+          ? Exposure.cup
+          : Metabolism.flaskWater
+        : Provisions.plainWater(item)
+          ? Provisions.portion(old, item).nutrients.water
+          : 0
+      const thirst = W.condition(s).find((r) => r.name === '口渴')
+      const feeling = thirst.level >= 2 ? '还是有点渴。' : thirst.level ? '嗓子润了些。' : '嘴里润了，不渴了。'
+      return ml ? '喝了 ' + ml + ' mL，' + feeling : feeling
+    }
+    return s.metabolism?.serial > (old.metabolism?.serial || 0) ? Metabolism.fullness(s) : ''
+  }
+  function quick(s, id, ui) {
+    const [name, , title] = senses[id]
+    const feel = W.condition(s).find((r) => r.name === name)
+    const care = Exposure.choices(s)
+    const pick = (...keys) =>
+      care
+        .filter(([k]) => keys.includes(k))
+        .map(([k, label, min, fee, icon, detail]) =>
+          ui.row(
+            'care:' + k,
+            label,
+            k === 'rest' ? '' : detail,
+            (fee ? ui.fee(fee) + ' · ' : '') + min + ' 分钟',
+            icon
+          )
+        )
+        .join('')
+    let body
+    if (id === 'sleep' || id === 'fatigue') {
+      const bed = ui.row('nav:rest', '找地方睡', '', '', 'night')
+      const pause =
+        pick('rest') +
+        Physiology.buttons(s, {
+          row: (go, label, info, price, icon) =>
+            ['tend:look', 'tend:stretch'].includes(go)
+              ? ui.row(go, label, '', info.split(' · ').at(-1), icon)
+              : '',
+        })
+      body = id === 'sleep' ? bed + pause : pause + bed
+    } else {
+      const water = id === 'water'
+      const groups = [[], []]
+      for (const item of Provisions.bag(s)) {
+        const drink = item.kind === 'drink' || item.group === '饮料'
+        if (item.alcohol || drink !== water || (!drink && !['snack', 'meal'].includes(item.kind))) continue
+        const action = item.actions.find((a) => a.go === 'ration:' + item.id + ':eat')
+        if (!action) continue
+        const first = water ? Provisions.plainWater(item) : item.kind === 'snack'
+        const detail = action.reason || (water && first ? action.title : item.condition)
+        groups[first ? 0 : 1].push(
+          ui.row(
+            action.go,
+            htmlText(item.name) + ' × ' + item.qty,
+            detail,
+            action.minutes + ' 分钟',
+            water ? 'cup' : 'food'
+          )
+        )
+      }
+      const sides =
+        !water && s.pantry && !s.bench && !s.shift
+          ? Object.entries(Pantry.pick)
+              .map(([key, item]) => {
+                const qty = Pantry.stock(s.pantry, key, s.t)
+                return key !== 'meal' && qty
+                  ? ui.row('pantry:eat:' + key, item.name + ' × ' + qty, '', '5 分钟', 'food')
+                  : ''
+              })
+              .join('')
+          : ''
+      const held =
+        pick(water ? 'sip' : 'bread') +
+        groups[0].join('') +
+        sides +
+        groups[1].join('') +
+        (water ? '' : pick('meal'))
+      const nearby = water ? pick('water', 'refill') : pick('snack', 'aid')
+      body =
+        (held || ui.note(water ? '手边没带水。' : '手边没带吃的。')) +
+        dept(bar('附近', ''), nearby) +
+        ui.foodBag()
+    }
+    return [
+      title,
+      surface('quick', feelings(s, ui, id) + dept(bar(name, feel.reading), ui.note(feel.detail)) + body),
+    ]
+  }
   function care(s, ui) {
     const { row, note } = ui
     const urgent = [],
@@ -823,7 +970,7 @@
       const match = detail?.match(/ · (\d+) 分钟$/)
       const text = match ? detail.slice(0, match.index) : detail
       const done = last?.at === s.t && (last.title === title || (kind === 'dry' && last.title === '借门厅晾衣'))
-      const time = match ? '<span class="kb-min">' + match[1] + ' 分</span>' : ''
+      const time = match ? '<span class="kb-min">' + match[1] + ' 分钟</span>' : ''
       const stamp = done ? '<i class="kb-recent">刚刚</i>' : ''
       group.push(
         row(
@@ -1130,6 +1277,7 @@
     for (const key of ['pointerout', 'focusout']) document.addEventListener(key, (e) => preview(e, true))
   }
   function view(s, type, a, b, ui) {
+    if (type === 'quick') return quick(s, a, ui)
     if (type === 'habits' || type === 'bar') {
       const busy = !ready(s) || s.job || s.loaded
       const panel = busy
@@ -1152,5 +1300,14 @@
               : dorm(s) + Winter.view(s, ui)
     return [title, surface(type, body)]
   }
-  globalThis.Kitbag = Object.freeze({ handles, view, moveHint, console: controls, warmers, lookup })
+  globalThis.Kitbag = Object.freeze({
+    handles,
+    view,
+    feelings,
+    feedback,
+    moveHint,
+    console: controls,
+    warmers,
+    lookup,
+  })
 })()

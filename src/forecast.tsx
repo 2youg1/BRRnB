@@ -15,6 +15,10 @@ type Sample = { at: string } & Record<Metric, number>
 type Curve = { samples: Sample[]; until: string; alert?: string }
 export type Forecast = { hours: number; outside: Curve; inside: Curve; rest: Curve; advice: string }
 
+export function intensity(n: number) {
+  return n < 5 ? '很轻' : n < 30 ? '轻微' : n < 55 ? '明显' : n < 80 ? '较重' : '很重'
+}
+
 export function ForecastView(props: { data: Forecast }) {
   const forecast = props.data
   const scenarios = [forecast.outside, forecast.inside, forecast.rest]
@@ -25,7 +29,7 @@ export function ForecastView(props: { data: Forecast }) {
   const captions: Partial<Record<Metric, string>> = {
     debt: '保暖储备缺口，越高越难留住暖意。',
     thirst: '不额外补水时的口渴程度。',
-    intake: '饮食对回暖的拖累，分数越低越好。',
+    intake: '饮食对回暖的影响程度。',
     load: '全身受冻风险会随时间累积。',
   }
   const field = (): Metric => measures[tab()][0]
@@ -49,8 +53,8 @@ export function ForecastView(props: { data: Forecast }) {
         <time>{stamp()}</time>
       </div>
       <div class="uRead">
-        <strong>{now()}</strong>
-        <b>{measures[tab()][1]} · 当前 / 100</b>
+        <strong>{intensity(now())}</strong>
+        <b>{measures[tab()][1]} · 此刻</b>
       </div>
       <div class="uSegments" role="group" aria-label="比较身体变化">
         {measures.map((row, i) => (
@@ -70,7 +74,7 @@ export function ForecastView(props: { data: Forecast }) {
                 stroke-dasharray="2 4"
               />
               <text x="17" y={y(ceiling() * fraction) + 3} font-size="10" fill="#bdd1e9" text-anchor="end">
-                {ceiling() * fraction}
+                {fraction === 1 ? '重' : fraction === 0 ? '轻' : ''}
               </text>
             </g>
           ))}
@@ -131,13 +135,15 @@ export function ForecastView(props: { data: Forecast }) {
             style={{ color: accents[i] }}
           >
             <span>{names[i]}</span>
-            <strong>{at() >= c.samples.length ? '—' : point(i)[field()]}</strong>
+            <strong>{at() >= c.samples.length ? '—' : intensity(point(i)[field()])}</strong>
             <small>
               {at() >= c.samples.length
                 ? c.until + ' 中断'
                 : point(i)[field()] === now()
                   ? '持平'
-                  : (point(i)[field()] > now() ? '+' : '') + (point(i)[field()] - now())}
+                  : point(i)[field()] > now()
+                    ? '加重'
+                    : '减轻'}
             </small>
           </button>
         ))}

@@ -109,6 +109,15 @@ def street(page, name):
     verify(info['doors'] == 6 and info['visible'] == 6 and info['overlap'] < 1, name + ' ' + str(info))
     results[name] = info
 
+def map_control(page, key):
+    if page.locator('.map-more').is_visible():
+        page.locator('.map-more').click()
+        page.locator(f'[data-go="map:{key}"]').click()
+    elif key.startswith('layer:'):
+        page.locator(f'[data-layer="{key.split(":")[1]}"]').click()
+    else:
+        page.locator(f'[data-camera="{key}"]').click()
+
 def screens(browser):
     for kind in ['regular', 'cold', 'large']:
         page = browser.new_page(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce' if kind == 'large' else 'no-preference')
@@ -116,20 +125,20 @@ def screens(browser):
         for w, h in [(320,568),(360,640),(390,844),(412,915),(640,400),(667,375),(768,1024),(960,610),(1024,768),(1080,682),(1280,800),(1536,864)]:
             name = kind + '-' + str(w)
             page.set_viewport_size({'width': w, 'height': h})
-            page.locator('[data-camera=home]').click()
+            map_control(page, 'home')
             page.wait_for_timeout(100)
             info = inspect(page, name)
             if kind == 'large':
                 verify(info['target'], name+' missing target')
-                page.locator('[data-camera=target]').click()
+                map_control(page, 'target')
                 verify(page.locator('.pin.target').count()==1,name+' hidden target')
-                page.locator('[data-camera=home]').click()
+                map_control(page, 'home')
             if w in [320,390,640,1024,1280] or info['missing']:
                 page.screenshot(path=dest / (name + '.png'))
             if w in [320,640,960,1280]:
-                page.locator('button[data-layer="1"]').click()
+                map_control(page, 'layer:1')
                 inspect(page, name + '-jobs')
-                page.locator('button[data-layer="0"]').click()
+                map_control(page, 'layer:0')
                 page.locator('.dockbtn').first.click()
                 page.wait_for_timeout(380)
                 street(page, name + '-street')
@@ -151,7 +160,7 @@ def screens(browser):
                       Atlas.mount(s)
                     }finally{W.zones[s.loc][0]=name}
                 }''')
-                page.locator('[data-camera=home]').click()
+                map_control(page, 'home')
                 page.wait_for_timeout(160)
                 inspect(page,'latin-'+str(w))
                 verify('Northbank Industrial Estate' in page.locator('.pin.here').get_attribute('aria-label'),'Latin name accessible')
@@ -213,7 +222,11 @@ def motion(browser, mobile, record):
             el.click()
         page.wait_for_timeout(240)
     for layer in [1,2,3,4,0]:
-        press('button[data-layer="'+str(layer)+'"]')
+        if mobile:
+            press('.map-more')
+            press('[data-go="map:layer:'+str(layer)+'"]')
+        else:
+            press('button[data-layer="'+str(layer)+'"]')
         inspect(page,tag+'-layer'+str(layer))
     page.screenshot(path=dest / (tag + '-before.png'))
     if mobile:
@@ -247,7 +260,11 @@ def motion(browser, mobile, record):
     page.wait_for_timeout(260)
     mark('return')
     verify(page.locator('.sheet').count()==0,tag+' drag opened sheet')
-    press('[data-camera=home]')
+    if mobile:
+        press('.map-more')
+        press('[data-go="map:home"]')
+    else:
+        press('[data-camera=home]')
     if not mobile:
         page.locator('.pin.here').focus()
         for key in ['ArrowRight','ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home']:

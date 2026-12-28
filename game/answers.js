@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Places) require('./places.js')
   const goods = () => Provisions.all
   const item = (id) => (typeof id === 'string' ? Provisions.item(id) : null)
   const alias = [
@@ -1332,6 +1333,8 @@
       /那|它|这个|刚才|上个|上一|还有|怎么|多少|能否|可以|要不要|会不会|哪家|还剩|呢|继续|再说|能放|这份|那一周|要煮|多长/.test(
         q
       )
+    const directions = !id && Places.directions(s, q)
+    if (directions) return directions
     const lines = mentions(q)
     const direct = lines.length > 0
     const prev =
