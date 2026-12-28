@@ -76,17 +76,58 @@
     return true
   }
 
-  function topUp(p, mahIn) {
-    if (!Number.isSafeInteger(mahIn) || mahIn < 1) return false
-    if (p.charge + mahIn >= p.capacity) return fill(p)
-    const wear = units(mahIn) * wearPerThousand - p.remainder
+  function add(p, amount) {
+    if (amount < 1) return false
+    const nextCharge = units(p.charge) + amount
+    if (nextCharge >= units(p.capacity)) return fill(p)
+    const wear = amount * wearPerThousand - p.remainder
     const next = units(p.capacity) - Math.round(wear / 1000)
-    if (next <= units(p.charge + mahIn)) return fill(p)
+    if (next <= nextCharge) return fill(p)
     p.remainder = Math.round(wear / 1000) * 1000 - wear
     p.capacity = mah(next)
-    p.charge = mah(units(p.charge) + units(mahIn))
+    p.charge = mah(nextCharge)
     p.cycles++
     return true
+  }
+  function topUp(p, mahIn) {
+    return Number.isSafeInteger(mahIn) && mahIn > 0 && add(p, units(mahIn))
+  }
+  const ceiling = 20
+  const rate = (watts) => Math.min(ceiling, watts) * 3.6
+  function minutes(p, watts, percent = 100, limit = Infinity) {
+    if (
+      !Number.isFinite(watts) ||
+      watts <= 0 ||
+      !Number.isFinite(percent) ||
+      percent <= 0 ||
+      percent > 100 ||
+      !(limit > 0)
+    )
+      return 0
+    const needed = Math.min((p.capacity * percent) / 100 - p.charge, limit)
+    const fast = Math.max(0, p.capacity * 0.8 - p.charge)
+    return needed > 0 ? Math.ceil((needed + Math.max(0, needed - fast)) / rate(watts) - 1e-10) : 0
+  }
+  function transfer(p, watts, minutes, limit = Infinity, percent = 100) {
+    if (
+      !Number.isFinite(watts) ||
+      watts <= 0 ||
+      !Number.isFinite(minutes) ||
+      minutes <= 0 ||
+      !Number.isInteger(percent) ||
+      percent < 1 ||
+      percent > 100 ||
+      !(limit > 0)
+    )
+      return 0
+    const before = units(p.charge)
+    const target = Math.round((units(p.capacity) * percent) / 100)
+    const budget = units(rate(watts) * minutes)
+    const fast = Math.max(0, Math.round(units(p.capacity) * 0.8) - before)
+    const amount = Math.min(units(limit), budget - Math.ceil(Math.max(0, budget - fast) / 2))
+    if (amount >= target - before) fill(p, percent)
+    else add(p, amount)
+    return mah(units(p.charge) - before)
   }
   const warmed = (s) => s.mode === 'office' || s.warmUntil > s.t
   const insulation = (s) => 1.4 * (globalThis.Moisture?.coat(s) ?? (s.items?.jacket ? 5 : 0))
@@ -156,6 +197,9 @@
     idle,
     fill,
     topUp,
+    ceiling,
+    minutes,
+    transfer,
     replace,
     valid,
     temperature,

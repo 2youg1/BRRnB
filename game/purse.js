@@ -35,6 +35,9 @@
     const name = near ? '泽行 · 自助柜员机' : '合作代办点'
     return { name, time, fee }
   }
+  const boostLink = (row) => row('wallet:boost', '插卡应急充电', '公用短线 · 15 分钟 · 45 mAh', '¥3', 'battery')
+  const cellLink = (row) =>
+    row('wallet:cell', '接上旧充电宝', '接头松动 · 10 W · 18 分钟', '至多 280 mAh', 'battery')
   function act(s, a, b, api) {
     const { assert, note, advance } = api
     const id = 'wallet' + ++s.seq
@@ -51,28 +54,32 @@
       note(s, '通信代收', '补扣 ¥' + (due / 100).toFixed(2) + '，账单已补齐。')
       return
     }
-    if (a === 'cell') {
-      assert(s.items?.bank, '充电宝空了。')
-      assert(Moisture.canCharge(s), '插口还是湿的。')
-      assert(s.p.capacity - s.p.charge > 12, '手机几乎满电。')
-      advance(s, 18)
-      if (s.failure) return
-      assert(Power.topUp(s.p, 280))
-      delete s.items.bank
-      note(s, '旧充电宝', '绿灯闪了一下。再怎么掰，接口都不亮了。')
-      return
-    }
-    if (a === 'boost') {
-      assert(Moisture.canCharge(s), '接口有水。先把手机晾干。')
-      assert(!chargeable(s), '现在能亮码了。')
-      assert(digital(s) >= 300, '电子余额不足 ¥3，无法凭卡挂账。')
-      assert(Ledger.post(s.l, id, '应急充电 · 插卡', -300, s.t, 0, 'card'))
-      s.warming = true
-      advance(s, 15)
-      delete s.warming
-      s.warmUntil = s.t + 1800
-      Power.topUp(s.p, 45)
-      note(s, '便民充电柜', '短线通电，手机亮起来了。')
+    if (a === 'cell' || a === 'boost') {
+      const bank = a === 'cell'
+      const min = bank ? 18 : 15
+      const start = s.t
+      assert(Moisture.canCharge(s), '充电口没通过自检，先晾干或送检。')
+      assert(start + min * 60 < W.end, '入春前来不及充完这段。')
+      if (bank) {
+        assert(s.items?.bank, '充电宝空了。')
+        assert(s.p.capacity - s.p.charge > 12, '手机几乎满电。')
+      } else {
+        assert(!chargeable(s), '现在能亮码了。')
+        assert(digital(s) >= 300, '电子余额不足 ¥3，无法凭卡挂账。')
+        assert(Ledger.post(s.l, id, '应急充电 · 插卡', -300, s.t, 0, 'card'))
+      }
+      advance(s, min)
+      if (s.failure || s.mode === 'end') return
+      const title = bank ? '旧充电宝' : '公用应急线'
+      if (!Moisture.canCharge(s)) {
+        note(s, title, '手机亮了水滴灯，断开了充电线。')
+        return
+      }
+      const elapsed = Math.min(min, (s.t - start) / 60)
+      const added = Power.transfer(s.p, bank ? 10 : 1, elapsed, bank ? 280 : 45)
+      if (bank && added > 0) delete s.items.bank
+      const text = bank ? '扶住松动的插头，最后一格灯灭了。' : '卡退了出来，短线断电。'
+      note(s, title, text + (chargeable(s) ? '付款码能亮了。' : '机身冰凉，试试先捂热手机。'))
       return
     }
     const draw = a === 'draw'
@@ -177,14 +184,14 @@
       segment('paper', '现金优先') +
       '</div>' +
       note(locked + '线上只收电子款，亮码用电 ' + (scan + network.extra) + ' mAh。' + network.text) +
-      (!on ? row('wallet:boost', '插卡应急充电', '15 分钟 · 补 45 mAh', '¥3', 'battery') : '') +
+      (!on ? boostLink(row) : '') +
       (ui.links || '') +
       (bill
         ? label('手机账单 · 周转款') +
           line(W.when(bill.due), cash(bill.amount)) +
           (bill.arrears ? row('wallet:bill', '补扣欠款', '欠付期间暂停线上购物和新订阅', cash(bill.arrears)) : '')
         : '') +
-      (s.items.bank ? row('wallet:cell', '接上旧充电宝', '剩最后一格 · 18 分钟', '约 280 mAh', 'battery') : '') +
+      (s.items.bank ? cellLink(row) : '') +
       atm +
       line('可取现', cash(usable)) +
       (s.loaded ? note('先把货送完再存取款。') : '') +
@@ -268,5 +275,7 @@
     valid,
     cashpoint,
     chargeable,
+    boostLink,
+    cellLink,
   })
 })()

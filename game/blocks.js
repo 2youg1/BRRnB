@@ -192,7 +192,10 @@
           : f.text
     return {
       ...f,
-      text,
+      text:
+        f.kind === 'desk' && now === id && !Moisture.canCharge(s)
+          ? text + ' 手机接口未通过自检，只能坐一会儿。'
+          : text,
       reason,
       gate,
       limit,
@@ -243,16 +246,20 @@
     if (f.fee) Admission.occupy(s, f.min + 10)
     s.stubs ??= {}
     s.stubs[z + '-' + f.id] = W.day(s)
-    s.warmUntil = Math.max(s.warmUntil, s.t + (f.min + 30) * 60)
+    const seated = s.t
+    const connected = f.kind === 'desk' && Moisture.canCharge(s)
     advance(s, f.min)
-    if (s.failure) return
+    if (s.failure || s.mode === 'end') return
+    const elapsed = Math.min(f.min, (s.t - seated) / 60)
+    if (elapsed < f.min) return
+    s.warmUntil = Math.max(s.warmUntil, s.t + 30 * 60)
     if (f.food) eat(s, f.text)
+    let receipt
     if (f.kind === 'desk') {
-      if (!Moisture.canCharge(s)) {
-        note(s, f.name, '水滴灯还亮着，插座没接上。暖过身子，去给手机除潮。')
-        return
-      }
-      Power.fill(s.p, 100)
+      if (connected && Moisture.canCharge(s)) {
+        const amount = Power.transfer(s.p, 10, elapsed)
+        receipt = amount > 0 ? '公用插座 · 10 W，充入 ' + Math.round(amount) + ' mAh。' : '手机已满，拔下了线。'
+      } else receipt = '接口没接通。坐到这轮结束，收好手机。'
     }
     if (f.kind === 'dry') s.curtain = { hung: Thermal.info(s).hung, damp: 0 }
     if (f.kind === 'view' || f.kind === 'desk') pleasant(s)
@@ -265,7 +272,7 @@
         : f.kind === 'dry'
           ? '帘脚干透了。'
           : f.kind === 'desk'
-            ? '拔掉充电线，给下一个人腾出位置。'
+            ? receipt
             : f.text
     )
   }

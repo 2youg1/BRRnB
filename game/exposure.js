@@ -400,12 +400,9 @@
     )
     const boost =
       (s.bench || s.shift) && s.p && globalThis.Purse && !Purse.chargeable(s) && Purse.digital(s) >= 300
-        ? row('wallet:boost', '插卡应急充电', '15 分钟 · 补 45 mAh', '¥3', 'battery')
+        ? Purse.boostLink(row)
         : ''
-    const bank =
-      (s.bench || s.shift) && s.items?.bank
-        ? row('wallet:cell', '接上旧充电宝', '18 分钟 · 约 280 mAh', '', 'battery')
-        : ''
+    const bank = (s.bench || s.shift) && s.items?.bank && globalThis.Purse ? Purse.cellLink(row) : ''
     const blocked =
       globalThis.Benefits?.reason(s) && (Frost.canShelter(s) || needsAid(s)) ? Benefits.link(s, { row }) : ''
     return label('照顾自己') + blocked + (alert && note ? note(alert) : '') + boost + bank + buttons.join('')
