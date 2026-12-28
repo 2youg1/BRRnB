@@ -362,6 +362,28 @@
     return withinRange(l, 0)
   }
 
+  function intact(l, seq) {
+    if (!validTime(seq) || !Array.isArray(l?.entries) || !Array.isArray(l.pending)) return false
+    const counter = /^(?:pay|wallet|loan|paid|refund)(\d+)$/
+    const reserved = (row) => {
+      const match = counter.exec(row.id)
+      return match && Number(match[1]) > seq
+    }
+    const opening = l.entries[0]?.id
+    const complete = opening === 'savings' || opening === 'carry'
+    let total = 0
+    let paper = 0
+    for (const row of l.entries) {
+      if (!row || reserved(row)) return false
+      if (!complete) continue
+      total += row.amount
+      paper += row.notes ?? 0
+      if (!validTime(total) || !validTime(paper) || paper > total) return false
+    }
+    if (complete && (total !== l.cash || paper !== (l.notes ?? 0))) return false
+    return !l.pending.some((row) => !row || reserved(row))
+  }
+
   function reconciled(l, c) {
     const first = l.entries.findIndex((row) => row.id === c.id)
     if (first < 0) {
@@ -485,6 +507,7 @@
     principal,
     weeksLeft,
     valid,
+    intact,
     retry,
     restore,
   })

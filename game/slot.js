@@ -30,7 +30,9 @@
     if (raw.schema_version !== 1) return unreadable('当前游戏无法读取这个版本的存档。')
     try {
       const state = W.restore(raw)
-      return state && W.validSave(state) ? { state, reason: '' } : unreadable(invalid)
+      return state && W.validSave(state) && Ledger.intact(state.l, state.seq)
+        ? { state, reason: '' }
+        : unreadable(invalid)
     } catch {
       return unreadable(invalid)
     }
