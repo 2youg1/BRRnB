@@ -22,6 +22,8 @@
   const bounded = (n) => Math.max(0, Math.min(1, n))
   const whole = (n) => Number.isSafeInteger(n) && n >= 0
   const order = (a, b) => a.until - b.until || a.id - b.id
+  const byLabel = (a, b) =>
+    (a.printed || Infinity) - (b.printed || Infinity) || String(a.id).localeCompare(String(b.id))
   const shortLife = (s, t = s.t) =>
     1 + (((WorldSeed.at(s.seed, 17 * Math.floor(t / D), 'pantry.days') % 3) + 3) % 3)
   const expiry = (lot) => W.when(lot.printed)
@@ -162,8 +164,8 @@
 
   function condition(row) {
     return [
-      row?.frost >= 900 ? '冷处放过' : null,
-      row?.warm >= 900 ? '暖处放过' : null,
+      row?.frost >= 900 ? '像在冷处放过' : null,
+      row?.warm >= 900 ? '像在暖处放过' : null,
       row?.reheated != null ? '已回热' : null,
     ]
       .filter(Boolean)
@@ -257,11 +259,12 @@
     p.lots = p.lots.filter((lot) => {
       if (lot.until > s.t) return true
       p.waste += lot.qty
-      removed.push(type(lot.key).name + ' × ' + lot.qty)
+      const reason = lot.printed <= s.t ? '已过标期' : lot.opened != null ? '开过封' : '存放情况拿不准'
+      removed.push(type(lot.key).name + ' × ' + lot.qty + '（' + reason + '）')
       return false
     })
     s.meals = stock(p, 'meal', s.t)
-    if (removed.length) api?.note?.(s, '过期回收', removed.join('、') + '。这一批已经过期，清出了食袋。')
+    if (removed.length) api?.note?.(s, '清出食袋', removed.join('、') + '。这批没再留。')
   }
 
   function nutrition(s) {
@@ -339,15 +342,15 @@
     const old = p.strain
     const narrow = n.ready && (n.plain || n.missing.length > 0)
     p.strain = narrow ? Math.min(5, old + 1) : Math.max(0, old - 2)
-    if (!old && p.strain) api.note(s, '饭菜记事', n.message + '翻开食袋，记着近几天吃过的东西。')
+    if (!old && p.strain) api.note(s, '饭菜记事', '拉开食袋，想起这几天吃的那几样。')
     if (n.plain && p.strain >= 4 && Math.floor(s.t / D) % 3 === 0) s.blue = Math.min(8, (s.blue || 0) + 1)
     if (p.strain >= 3 && old < 3) {
       s.blue = Math.min(8, (s.blue || 0) + 1)
-      api.note(s, '又是这个味道', n.message + '近来歇过一晚，第二天也有点提不起劲。')
+      api.note(s, n.plain ? '又是这个味道' : '早起', '胳膊搭在椅背上，半天也提不起劲。')
     }
     if (old >= 3 && p.strain < 3 && n.ready) {
       s.blue = Math.max(0, (s.blue || 0) - 1)
-      api.note(s, '换个口味', '这几天吃得有了花样，早上起床时心情松快了些。')
+      api.note(s, '早起', '收拾东西的时候，心情松快了些。')
     }
   }
 
@@ -401,10 +404,28 @@
     return '便当 ' + stock(p, 'meal', s.t) + ' 份，其他 ' + sides + ' 份。最早标期 ' + expiry(first) + '。'
   }
 
+  function recent(s, p, label, line, note) {
+    const entries = s.eaten
+      .slice(-3)
+      .concat(p.snacks.slice(-3).map((x) => ({ at: x.at, label: pick[x.key].name })))
+    const dishes = entries
+      .filter((e) => e.at > s.t - 5 * D && e.at <= s.t)
+      .sort((a, b) => a.at - b.at)
+      .slice(-3)
+      .map((e) => String(e.label).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
+    const memory = dishes.length ? label('记得最近吃过') + note(dishes.join('、')) : ''
+    if (W.instrument(s, 'body') < 2) return memory
+    const n = nutrition(s)
+    return (
+      memory +
+      label('知身 · 近五天估算') +
+      groupNames.map((name, i) => line(name, n.seen[i] + ' 天吃过')).join('') +
+      note(n.message)
+    )
+  }
   function view(s, { label, line, note, row }) {
-    const p = state(s),
-      n = nutrition(s)
-    const live = p.lots.filter((x) => x.until > s.t)
+    const p = state(s)
+    const live = p.lots.filter((x) => x.until > s.t).sort(byLabel)
     const counts = sideKeys.filter((key) => stock(p, key, s.t))
     const meals = stock(p, 'meal', s.t)
     const protectedBy = [p.bag && '隔热袋', p.box && hasVan(s) && '干燥箱'].filter(Boolean)
@@ -430,7 +451,7 @@
           '所列日期照包装抄录。'
       ) +
       (table || (live.length ? '' : note('没有存粮。'))) +
-      (p.waste ? line('累计到期回收', p.waste + ' 份') : '') +
+      (p.waste ? line('累计清出', p.waste + ' 份') : '') +
       (meals ? row('eat:meals', '打开便当', '应急米饭配豆干', '15 分钟') : '') +
       counts
         .map(
@@ -439,9 +460,8 @@
             (meals ? row('pantry:plate:' + k, '便当配' + pick[k].name, '各取一份', '15 分钟') : '')
         )
         .join('') +
-      label('近五天的饭菜') +
-      groupNames.map((name, i) => line(name, n.seen[i] + ' 天吃过')).join('') +
-      note(n.message + (p.strain >= 3 ? '这阵子休息后也不大有精神。' : ''))
+      recent(s, p, label, line, note) +
+      (p.strain >= 3 ? note('这阵子休息后也不大有精神。') : '')
     )
   }
 
@@ -555,6 +575,7 @@
     trace,
     handling,
     condition,
+    byLabel,
     season,
     validTrace,
     validBox,

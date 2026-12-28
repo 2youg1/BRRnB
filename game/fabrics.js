@@ -127,5 +127,103 @@
       s.rack[id] *= Math.exp(-0.058 * samples[id].drying * (1 - 0.8 * humid))
     }
   }
-  globalThis.Fabrics = { coat, bed, gear, owns, buy, catalog, depot, valid, tag, change, wardrobe, airing }
+  function consult(s, q) {
+    const named = Object.values(samples).filter((x) => q.includes(x.name))
+    const bedQuestion = named.some((x) => x.form !== 'coat') || /睡袋|棉被|羊毛毡|床垫|铺盖|中空棉|寝具/.test(q)
+    if (
+      !bedQuestion &&
+      !named.length &&
+      !/衣服|外套|衣袖|湿衣|换衣|晾衣|棉袄|羽绒服|该穿|怎么穿衣|抓绒|羊毛衫|短呢|衣物|连帽衫|穿哪|穿什么/.test(q)
+    )
+      return null
+    if (/多少钱|有货|标价|哪.*买|怎么买|价格|报价/.test(q)) {
+      const sold = W.shopKeys(s)
+      const options = (
+        named.length
+          ? named
+          : Object.values(samples).filter((x) => (x.form !== 'coat') === bedQuestion && sold.includes(x.id))
+      ).slice(0, 3)
+      const list = options.map((x) => {
+        if (!sold.includes(x.id)) return x.name + '不在这里的货单上'
+        const offer = Supply.shop(s, x.id)
+        return x.name + (offer.stock ? ' ¥' + offer.price : '已卖完')
+      })
+      return {
+        text: W.zones[s.loc][0] + '。' + (list.join('，') || '这边没有合适的货') + '。',
+        book: bedQuestion ? 'c40' : 't24',
+        bedQuestion,
+      }
+    }
+    const worn = coat(s)
+    const meter = Moisture.meter(s)
+    const wet = /湿|淋|晾|潮|干得[快慢]|怎么干|汗[水湿]|换洗/.test(q)
+    const layer = (id) => samples[id].name
+    const advice = (text, book) => ({ text, book, bedQuestion })
+    if (bedQuestion) {
+      const own = bed(s)
+      const condition = own !== bare ? '手上这套' + own.name + '，摸着' + meter.bed + '。' : ''
+      if (wet && !/哪|选|对比|比较/.test(q))
+        return advice(
+          condition + '被面干了，再摸摸底下贴着车板的那面。底下也得晾，湿着卷回去，里层的水就留在袋里了。',
+          't64'
+        )
+      if (/羊毛毡|棉被|床垫/.test(q))
+        return advice(
+          condition + '厚棉被摊干的时候很暖，吸了水却重，晾干得等。羊毛毡没那么蓬松，稍微沾潮时还能多留些暖意。',
+          't18'
+        )
+      return advice(
+        condition +
+          layer('duvet') +
+          '干着更暖，蓬松的填充一旦湿成团，晾起来费工夫。' +
+          layer('bag') +
+          '好干些。夜里车窗挂水、白天没地方晒，就得把这件事算进去。',
+        'c40'
+      )
+    }
+    if (wet && !/哪|选|对比|比较/.test(q)) {
+      const dry = Object.keys(s.rack || {}).find((id) => s.rack[id] <= 15)
+      const now = worn !== bare ? '这件' + worn.name + '，袖口' + meter.coat + '。' : ''
+      return advice(
+        now +
+          (dry ? '衣架上还有件干的' + layer(dry) + '，先换上。' : '先找个能避风的地方，有干衣就换下来。') +
+          '晾的时候翻开里子，袖子别塞在口袋里。',
+        't64'
+      )
+    }
+    if (/棉袄|羽绒服/.test(q))
+      return advice(
+        '干着穿，' +
+          layer('down') +
+          '比这件棉袄更暖。棉袄便宜，可淋过雪以后，棉絮吸了水会很重。羽绒打湿也会瘪，得留出晾干的地方。',
+        't35'
+      )
+    if (/海员|短呢|羊毛/.test(q))
+      return advice('羊毛短呢沾点潮还能留些暖意，晾干却慢。衣摆是开衩的，站风口要留意下摆。', 't16')
+    if (/风|连帽|抓绒/.test(q))
+      return advice(
+        '抓绒里头能留住空气，迎风有点漏。码头连帽衫有涂层，挡风多，里面只有薄网衬。站岗和来回搬货，穿同一件感觉会差很多。',
+        't24'
+      )
+    return advice(
+      (worn === bare ? '' : '你穿着' + worn.name + '，袖口' + meter.coat + '。') +
+        '先想想下一班是在风口站，还是搬货出汗。前者看挡风和里衬，后者还要看散班以后衣服能不能晾干。',
+      't24'
+    )
+  }
+  globalThis.Fabrics = {
+    coat,
+    bed,
+    gear,
+    owns,
+    buy,
+    catalog,
+    depot,
+    valid,
+    tag,
+    change,
+    wardrobe,
+    airing,
+    consult,
+  }
 })()

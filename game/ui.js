@@ -740,12 +740,18 @@
         if (get() !== 'settings' || pending) return
         const replacing = slot.value
         const caption = when(state.t) + ' · ' + zones[state.loc][0] + ' · ' + cash(state.l.cash)
+        const journal = state.chats
+          ? '含问津对话。'
+          : replacing?.chats
+            ? '不含问津对话。载入后，本机的对话也会被替换。'
+            : '不含问津对话。'
         const action = replacing
           ? '将替换本机第 ' + day(replacing) + ' 天 ' + clock(replacing.t) + ' 的进度。'
           : '从这份存档继续。'
         const body =
           note(caption) +
           note(WorldSeed.code(state.seed)) +
+          note(journal) +
           note(action) +
           (replacing ? act('backuphere', '先下载当前进度', 'glass') : '')
         ask(
@@ -868,7 +874,7 @@
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
       case 'assistant':
-        return ['问津', AskDesk.view(s, ui, a)]
+        return power(s).usable ? ['问津', AskDesk.view(s, ui, a)] : ['', handset().phone()]
       case 'solvency':
         return ['清算单', Solvency.report(s, ui)]
       case 'benefits':
@@ -1692,8 +1698,10 @@
       case 'room':
         run([k, a], 'rest')
         break
-      case 'wait':
       case 'walk':
+        run([k, a], 'time:street')
+        break
+      case 'wait':
         run([k, a])
         break
       case 'phoneHome':

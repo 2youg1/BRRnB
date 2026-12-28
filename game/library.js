@@ -58,6 +58,14 @@
     return ''
   }
   const has = (s, id) => Object.hasOwn(s.pages || {}, id)
+  function reference(s, id) {
+    const article = index.get(id)
+    if (!article) return null
+    const name = '《' + article.title + '》'
+    return has(s, id)
+      ? { title: '重读' + name, go: 'nav:leaf:' + id }
+      : { title: '西山馆 · ' + id.toUpperCase() + name, go: 'nav:hub:8:4' }
+  }
   const valid = (s) =>
     s.pages === undefined ||
     (s.pages &&
@@ -134,5 +142,5 @@
       '</details></aside>'
     )
   }
-  globalThis.Library = { read, articles, has, valid, model, opening, page, excerpt }
+  globalThis.Library = { read, articles, has, reference, valid, model, opening, page, excerpt }
 })()

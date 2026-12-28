@@ -81,6 +81,13 @@ def test(browser, url, work):
     layout()
     click("close","nav:time","walk:porch")
     assert data()["walked"] == 1
+    last = data()["history"][-1]
+    assert page.locator('.kb-crossing p').inner_text() == last["text"]
+    assert last["title"].split(" · ")[1] in page.locator('.kb-crossing').inner_text()
+    assert not page.locator('[data-go="walk:porch"]').count()
+    layout()
+    click("close","nav:history")
+    assert last["text"] in page.locator('.fo-write').inner_text()
     attendant = page.evaluate("() => Faces.all[120]")
     assert attendant["zone"] == 12 and attendant["start"] <= 10 < attendant["finish"]
     for hour, present in [(attendant["finish"], False), (10, True)]:

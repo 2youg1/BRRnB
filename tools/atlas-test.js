@@ -118,6 +118,7 @@ assert.equal(changed.r.fee, regular.r.fee + 3)
 assert.equal(changed.parking, regular.parking + 7)
 assert.equal(changed.values[3], '¥' + changed.parking)
 const receipt = fresh()
+assert.equal(Atlas.detail(receipt, 8).night, '¥' + Winter.quote(receipt, 'berth', 0, 8).rate + '/24 小时')
 assert.deepEqual(
   W.zones.map((_, n) => n).filter((n) => Atlas.detail(receipt, n).winter.room),
   [2, 7, 8, 10, 14, 19]
@@ -159,15 +160,29 @@ const winter = fresh()
 const { peak } = Winter.windows(winter)
 winter.p.charge = winter.p.capacity
 const states = new Set()
+const nextDay = new Set()
 for (const d of [peak - 4, peak, peak + 1, peak + 4])
   for (const hour of [7, 10, 12, 15, 21, 23]) {
     winter.t = (d - 1) * W.D + hour * W.H
     for (const n of W.zones.keys()) {
       const local = Atlas.detail(winter, n)
       const pro = { ...winter, subs: { shop: { tier: 3, until: W.end } } }
-      const data = Atlas.detail(pro, n)
-      const at = { ...winter, t: winter.t + data.r.min * 60, loc: n }
+      const preview = Atlas.detail(pro, n)
+      const at = { ...winter, t: winter.t + preview.r.min * 60, loc: n }
+      const rollover = W.day(at) !== d
       const q = Winter.kitchen(at, n)
+      if (rollover) {
+        for (const card of [local, preview]) {
+          assert.match(card.arrival, /^次日 /)
+          assert.equal(card.meal, '次日看告示')
+          assert.equal(card.values[2], '待贴')
+          assert.equal(card.mealIndex, -1)
+          assert.equal(card.cost, null)
+          assert.doesNotMatch(card.tip, /今天|停火|封冻|限时|已兑|\d/)
+        }
+        nextDay.add(q.locked ? 'locked' : q.open ? 'open' : 'limited')
+      }
+      const data = rollover ? Atlas.detail({ ...at, subs: pro.subs }, n) : preview
       if (q.open) {
         const stall = Shangnanze.roles[n].indexOf('meal')
         const menu = stall < 0 ? null : W.visitPlan(at, n, stall)
@@ -177,7 +192,7 @@ for (const d of [peak - 4, peak, peak + 1, peak + 4])
       } else {
         assert.doesNotMatch(data.meal, /汤面/)
         assert.equal(data.tip, q.reason)
-        if (n !== winter.loc) assert.equal(local.meal, '到店查货')
+        if (!rollover && n !== winter.loc) assert.equal(local.meal, '到店查货')
         if (data.cost !== null) {
           assert.equal(data.meal, '两份便当')
           assert.equal(Shangnanze.roles[n][data.mealIndex], 'shop')
@@ -194,6 +209,14 @@ assert.match(Atlas.detail(winter, winter.loc).tip, /已兑/)
 winter.supply.bins.fill(0)
 assert.equal(Atlas.detail(winter, winter.loc).meal, '暂无餐食')
 assert.equal(states.size, 4)
+assert.deepEqual([...nextDay].sort(), ['limited', 'locked', 'open'])
+const eve = { ...normal, t: (peak - 1) * W.D - 600 }
+assert.equal(Winter.kitchen(eve, 2).locked, false)
+assert.equal(Winter.kitchen(eve, 2, peak).locked, true)
+const cutoff = (peak - 1) * W.D - Atlas.detail(eve, 2).r.min * 60
+assert.match(Atlas.detail({ ...eve, t: cutoff - 60 }, 2).tip, /限时开火/)
+assert.equal(Atlas.detail({ ...eve, t: cutoff }, 2).values[2], '待贴')
+assert.match(Atlas.detail({ ...eve, t: (peak - 1) * W.D }, 2).tip, /管线封冻/)
 console.log(
   'Atlas · 576 winter menus, blocked pipelines, redeemed vouchers, meal times and empty shelves verified'
 )

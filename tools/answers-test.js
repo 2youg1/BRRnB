@@ -150,6 +150,108 @@ function record(s, question, id = '', history = [], k = 'm') {
 }
 {
   const s = base()
+  for (const [question, note, key] of [
+    ['热饭什么时候停火？', /今天.*告示.*明天/, 'u08'],
+    ['停电后信号为什么没恢复？', /基站.*回传线路/, 'u05'],
+    ['怎么知道哪里停水？', /水泵.*街区公报/, 'u07'],
+    ['工厂减产怎么影响货架？', /补货.*货架/, 'u06'],
+    ['供暖支路是什么？', /供热支路.*抢修告示/, 'u01'],
+    ['油站为什么排队？', /燃料.*公路/, 'u15'],
+    ['电网轮供怎么办？', /供电.*轮供/, 'u04'],
+    ['哪里看物资和补货？', /门店余量.*在途补给/, 'u12'],
+    ['铁路堵了影响补货吗？', /车皮.*进货簿/, 'u11'],
+    ['桥面结冰会耽误补货吗？', /货车.*绕路/, 'm08'],
+    ['高盐会不会口渴？', /钠.*喝/, 'n06'],
+    ['火鸡面太辣了怎么办？', /牛奶.*灼热/, 'n08'],
+    ['喝酒能御寒吗？', /散热.*别开车/, 'n09'],
+    ['咖啡因会影响睡眠吗？', /提神.*入睡/, 'n10'],
+    ['膳食纤维和喝水有什么关系？', /留够水.*胀气/, 'n05'],
+    ['维生素C高的菜怎么做？', /甜椒.*久煮/, 'n04'],
+    ['食材放车里会坏吗？', /标期.*开封.*冰箱/, 'n15'],
+  ]) {
+    for (const provider of ['c', 'm']) {
+      const r = ask(s, question, '', [], provider)
+      assert.match(r.text, note, question)
+      assert.ok(!r.chat)
+      assert.ok(r.links.some((v) => v.go === 'nav:hub:8:4' && v.title.includes(key.toUpperCase())))
+      assert.ok(!Library.has(s, key))
+      const later = ask({ ...s, pages: { [key]: s.t } }, question, '', [], provider)
+      assert.ok(later.links.some((v) => v.go === 'nav:leaf:' + key))
+    }
+  }
+  const board = 'nav:grid:' + s.loc
+  assert.equal(ask(s, '怎么知道哪里停水？', 'f30').links[0].go, board)
+  const subscribed = { ...s, subs: { info: { tier: 2, until: s.t + 3600 } } }
+  assert.equal(ask(subscribed, '街区公报在哪？').links[0].go, board + ':info')
+  assert.equal(ask({ ...subscribed, t: s.t + 3600 }, '街区公报在哪？').links[0].go, board)
+  assert.match(ask(s, '宿舍一晚算多久？').text, /24 小时/)
+  const { peak } = Winter.windows(s)
+  const tonight = { ...s, loc: 2, t: (peak - 1) * W.D - 600 }
+  const tomorrow = { ...tonight, t: (peak - 1) * W.D }
+  const pending = ask(tonight, '明天食堂会停火吗？').text
+  assert.match(pending, /明天.*告示/)
+  assert.doesNotMatch(pending, /封冻|今天停火/)
+  assert.match(ask(tomorrow, '今天食堂会停火吗？').text, /管线封冻.*今天停火/)
+  const used = { ...tonight, soupStubs: { 2: peak - 1 } }
+  assert.match(ask(used, '我还有热食票吗？').text, /已兑/)
+  assert.match(ask(s, '鸡蛋要煮多久？').text, /备料到装盒约.*蛋黄和蛋白都凝固/)
+  assert.match(ask(s, '保质期和开封有关系吗？').text, /存放条件.*开封/)
+  assert.match(ask(s, '红豆面包过期了还能吃吗？').text, /别冒险吃/)
+  assert.match(ask(s, '火鸡面过期了还能吃吗？').text, /别冒险吃/)
+  assert.match(ask(s, '原味酸奶怎么保存？').text, /冷藏/)
+  assert.match(ask(s, '全脂牛奶未开封能放多久？').text, /未开封标期 45 天/)
+  assert.doesNotMatch(ask(s, '提神饮料含多少咖啡因？').text, /咖啡因 \d+/)
+  const measured = { ...s, subs: { body: { tier: 2, until: s.t + W.D } } }
+  assert.match(ask(measured, '提神饮料含多少咖啡因？').text, /估算.*咖啡因 109 毫克/)
+  assert.match(ask(measured, '两瓶低糖咖啡多少咖啡因？').text, /咖啡因 166 毫克/)
+  assert.match(ask(measured, '罐装啤酒多少酒精？').text, /酒精 12 克/)
+  assert.match(ask(measured, '今天喝了多少咖啡因？').text, /咖啡因没有单列/)
+  const h = [record(s, '牛奶多少钱？')]
+  const opened = ask(s, '那开封后还能放几天？', '', h)
+  assert.equal(opened.id, 'f30')
+  assert.match(opened.text, /开封.*喝完.*冷藏/)
+  assert.doesNotMatch(opened.text, /45 天|干燥剂|干货|调料盒/)
+  const first = W.step(W.create(2030), 'leave').s
+  const r = ask(first, '晚饭想吃点蛋白质，吃什么？')
+  const printed = I.packageFacts(I.item(r.id)).rows.find(([tag]) => tag === '蛋白质')[1]
+  assert.ok(r.text.includes('每份蛋白质 ' + printed))
+  assert.doesNotMatch(r.text, /千卡|游离糖/)
+  const shop = r.links[0].go.split(':').at(-1)
+  const cart = Grocer.basket(first, shop, { [r.id]: 1 })
+  assert.ok(!cart.reason && r.text.includes('¥' + cart.total))
+  const question = '高蛋白外卖推荐什么？'
+  const closed = ask(first, question)
+  assert.match(closed.text, /菜名.*开通邻里购/)
+  assert.doesNotMatch(closed.text, /克|抽成|佣金|¥/)
+  first.subs.shop = { tier: 1, until: first.t + W.D }
+  const basic = ask(first, question)
+  assert.match(basic.text, /菜名.*这单共 ¥/)
+  assert.doesNotMatch(basic.text, /蛋白质 \d+|抽成|佣金/)
+  first.subs.body = { tier: 2, until: first.t + W.D }
+  const advanced = ask(first, question)
+  const quote = Platform.basket(first, { t00: 1, t03: 1 })
+  const protein = quote.lines.reduce((sum, v) => sum + Metabolism.profile(v.name).protein, 0)
+  assert.ok(!quote.reason && advanced.text.includes('¥' + quote.total))
+  assert.ok(advanced.text.includes(quote.lines.map((v) => v.name).join('配')))
+  assert.ok(advanced.text.includes('估算，合计蛋白质 ' + protein + ' 克'))
+  assert.doesNotMatch(advanced.text, /抽成|佣金|补贴|骑手/)
+}
+{
+  const s = base()
+  for (const item of I.all.filter((v) => v.nutrients)) {
+    for (const question of ['保质期有几天？', '开封后还能放几天？', '放车里会坏吗？']) {
+      const r = ask(s, item.name + question)
+      assert.equal(r.id, item.id, item.name + question)
+      assert.ok(!r.chat && r.text.includes(item.name))
+      if (!item.days) assert.match(r.text, /没抄到.*标期/)
+      else if (question.includes('保质期')) assert.ok(r.text.includes('未开封标期 ' + item.days + ' 天'))
+      else if (question.includes('开封')) assert.ok(!r.text.includes('标期 ' + item.days + ' 天'))
+    }
+  }
+  assert.doesNotMatch(ask(s, '鲜鸡蛋的营养成分').text, /算作|千卡|克蛋白/)
+}
+{
+  const s = base()
   I.receive(s, I.item('n01'), 2)
   I.receive(s, I.item('f30'), 1)
   I.receive(s, I.item('d06'), 3)
@@ -158,7 +260,11 @@ function record(s, question, id = '', history = [], k = 'm') {
   s.grocer = { water: { 5: [[s.t + 3600, 6]] } }
   const old = structuredClone(s)
   assert.match(ask(s, '快过期的东西有哪些？').text, /本地火鸡面/)
-  assert.ok(ask(s, '保质期', 'n01').text.includes(W.when(s.t + 120)))
+  const label = ask(s, '保质期', 'n01').text
+  const lot = s.pantry.lots.find((v) => v.key === 'n01')
+  assert.ok(label.includes('标至 ' + W.when(lot.printed)))
+  assert.ok(!label.includes(W.when(lot.until)))
+  assert.ok(!ask(s, '快过期的东西有哪些？').text.includes(W.when(lot.until)))
   assert.match(ask(s, '还有几片暖贴？').text, /3 件/)
   assert.match(ask(s, '借热水还差多少？').text, /能接 1 杯/)
   assert.match(ask(s, '电煮锅转卖能卖多少？').text, /净收/)

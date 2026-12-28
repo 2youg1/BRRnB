@@ -9,15 +9,15 @@
   const gauge = ['平稳', '偏紧', '吃紧', '告急']
   const colors = ['#77ead5', '#fcd27d', '#ff895f', '#ff6372']
   const fields = {
-    water: ['供水', '水塔'],
-    power: ['电网', '变电站'],
-    signal: ['信号', '通信塔'],
-    heatSupply: ['供暖', '换热站'],
-    industry: ['生产', '工厂'],
-    fuel: ['燃料', '储罐'],
-    essentials: ['物资', '配给仓'],
-    road: ['公路', '公路桥'],
-    rail: ['铁路', '货运站'],
+    water: ['供水', '水塔', 'u07'],
+    power: ['电网', '变电站', 'u04'],
+    signal: ['信号', '通信塔', 'u05'],
+    heatSupply: ['供暖', '换热站', 'u01'],
+    industry: ['生产', '工厂', 'u06'],
+    fuel: ['燃料', '储罐', 'u15'],
+    essentials: ['物资', '配给仓', 'u12'],
+    road: ['公路', '公路桥', 'm08'],
+    rail: ['铁路', '货运站', 'u11'],
   }
   const dayLabel = (s, d) => (d === W.day(s) ? '今天' : d === W.day(s) + 1 ? '明天' : W.date((d - 1) * W.D).md)
   const glyphs = new Map()
@@ -435,6 +435,7 @@
   }
   function summary(m) {
     const v = values(m)[m.metric]
+    const book = Library.reference(m.s, fields[m.metric][2])
     const previous = m.d > 1 ? values(m, m.z, m.d - 1)[m.metric] : v
     const change = v - previous
     const trend = Math.abs(change) < 0.04 ? '持平' : change > 0 ? '回升' : '下降'
@@ -455,11 +456,12 @@
       (m.d > 1 ? '<b>' + trend + '</b>' : '') +
       '</div>' +
       forecast(m) +
-      '<p>' +
-      causes(m) +
-      '</p>' +
+      (m.tier ? '<p>' + causes(m) + '</p>' : '') +
       notices(m) +
-      linksFor(m) +
+      (m.tier ? linksFor(m) : '') +
+      '<div class="gl-navs">' +
+      nav(book.go, book.title, 'list') +
+      '</div>' +
       '</article>'
     )
   }

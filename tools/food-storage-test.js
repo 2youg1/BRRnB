@@ -1,6 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers']) require('../game/' + id + '.js')
+for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers', 'icons', 'aisle'])
+  require('../game/' + id + '.js')
 const { W, Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const at = (d = 1, h = 10) => {
@@ -114,6 +115,56 @@ const heat = (s) => {
 function cook(s) {
   return heat(heat(act(s, 'kitchen', 'start', 'bench-f13')))
 }
+function sightings() {
+  const ui = {
+    act: (id, title) => id + title,
+    label: String,
+    note: String,
+    line: (label, text) => label + text,
+    row: (id, title) => id + title,
+  }
+  const fresh = W.step(W.create(2030), 'leave').s
+  const bought = act(fresh, 'grocer', 'market', { items: { f13: 1, f30: 1 } })
+  const s = wait(wait(wait(wait(bought))))
+  const v = lot(s, 'f13')
+  assert.equal(W.instrument(s, 'body'), 0)
+  assert.equal(W.instrument(s, 'shop'), 0)
+  assert.equal(Object.keys(s.pages || {}).length, 0)
+  assert.ok(v.printed > v.until)
+  const dates = (state) => [
+    K.view(state, ui, 'bench-f13'),
+    Aisle.bag(state),
+    ask(state, '豆腐能放多久？'),
+    ask(state, '我有什么快过期了？'),
+  ]
+  const pages = dates(s)
+  for (const text of pages) assert.ok(!text.includes(W.when(v.until)))
+  for (const i of [0, 2, 3]) assert.ok(pages[i].includes('标至 ' + W.when(v.printed)))
+  assert.match(pages[0], /按包装标期排列/)
+  assert.doesNotMatch(pages[0], /更顶饿|辣度|余温省/)
+  assert.match(pages[1], /标期余/)
+  const altered = clone(s)
+  lot(altered, 'f30').until = v.until - 3600
+  altered.pantry.lots.sort((a, b) => a.until - b.until)
+  assert.ok(W.validSave(altered))
+  assert.deepEqual(dates(altered), pages)
+  const paid = act(s, 'aiPlan', 'm')
+  const asked = act(paid, 'ask', 'm', { text: '全脂牛奶开封后能放几天？' })
+  const reply = asked.chats.m.at(-1)
+  assert.ok(!reply.chat)
+  assert.match(reply.answer, /一次喝完.*冷藏/)
+  assert.doesNotMatch(reply.answer, /调料盒|干燥剂|45 天/)
+  const eaten = act(cook(bought), 'kitchen', 'eat', '1')
+  assert.match(P.view(eaten, ui), /最近吃过老豆腐/)
+  for (const tier of [0, 1, 2, 3]) {
+    const check = clone(eaten)
+    if (tier) check.subs.body = { tier, until: check.t + W.D }
+    const text = P.view(check, ui)
+    assert.match(text, /老豆腐/)
+    assert.equal(text.includes('天吃过'), tier >= 2)
+    assert.equal(text.includes('知身 · 近五天估算'), tier >= 2)
+  }
+}
 function kitchen() {
   const s = at()
   I.receive(s, I.item('f13'), 1)
@@ -142,6 +193,12 @@ function kitchen() {
   assert.equal(warm.t, cooled.t + 7 * 60)
   assert.equal(warm.l.cash, cooled.l.cash - 200)
   assert.equal(reheated.reheated, warm.t)
+  const receipt = warm.history.findLast((e) => e.title === '共享灶 · 饭盒回热')
+  assert.match(receipt.text, /已回热/)
+  assert.ok(!receipt.text.includes(W.when(reheated.expires)))
+  const answer = ask(warm, '饭盒回热后还能放多久？')
+  assert.ok(answer.includes('出锅 ' + W.when(fresh.at)) && !answer.includes(W.when(reheated.expires)))
+  assert.match(answer, /冷藏.*不能靠回热/)
   assert.ok(reheated.hot && reheated.expires <= cold.expires && reheated.hotUntil <= reheated.expires)
   assert.ok(fresh.entry.taste > reheated.entry.taste && reheated.entry.taste > cold.entry.taste)
   assert.deepEqual(fresh.entry.nutrients, reheated.entry.nutrients)
@@ -187,6 +244,10 @@ function delivery() {
   const cold = first(normal)
   assert.equal(cold.at, paid.platform.orders[0].placed)
   assert.equal(cold.arrived, normal.t)
+  const detail = ask(normal, '外卖能放多久？')
+  assert.ok(detail.includes('下单 ' + W.when(cold.at)) && !detail.includes(W.when(cold.expires)))
+  assert.match(detail, /整批回热 2 份.*¥4.*10 分钟/)
+  assert.match(ask(normal, '食袋里有什么？'), /下单/)
   assert.equal(cold.expires, paid.platform.orders[0].expires)
   assert.ok(!cold.hot && cold.reheat && !cold.reheat.reason)
   assert.deepEqual([cold.reheat.min, cold.reheat.fee], [10, 4])
@@ -212,6 +273,7 @@ function delivery() {
   const combo = get(ready(book(s, { t01: 1, t03: 1 })))
   const side = T.food(combo).find((r) => r.sku === 't03')
   assert.ok(side && !side.reheat)
+  assert.match(ask(combo, '外卖茶叶蛋回热？'), /茶叶蛋.*不收回热/)
   blocked(combo, 'platform', 'reheat', side.id)
   for (const patch of [
     { warm: -1 },
@@ -321,6 +383,7 @@ function climate(home, takeout) {
     )
   }
 }
+sightings()
 bottles()
 cart()
 climate(kitchen(), delivery())

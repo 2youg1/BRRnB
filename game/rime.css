@@ -89,8 +89,7 @@ body[data-cold='3'] .mood .xp,
 body[data-cold='4'] .mood .xp {
   filter: saturate(0.58) brightness(0.95);
 }
-body[data-cold] .ra-scene,
-body[data-cold] .av-road {
+body[data-cold] .ra-scene {
   position: relative;
 }
 body[data-cold] .ra-scene:after,

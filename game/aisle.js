@@ -3031,7 +3031,11 @@
       : takeout
         ? { name: '邻里外卖', open: true }
         : Grocer.channels(s).find((row) => row.id === channel)
-    const list = bag ? Provisions.bag(s) : takeout ? Platform.meals(s) : Grocer.list(s, channel)
+    const list = bag
+      ? Provisions.bag(s).sort(Pantry.byLabel)
+      : takeout
+        ? Platform.meals(s)
+        : Grocer.list(s, channel)
     if (channel === 'online' && globalThis.Platform?.home) list.push(...Platform.home(s))
     const kind = bag
       ? 'all'
@@ -3091,7 +3095,7 @@
     const floor = bag
       ? dry
         ? '本区热水票 ' + Grocer.water(s).uses + ' 杯'
-        : '先吃快到期的'
+        : '包装标期在货签上'
       : store.takeout
         ? zoneName(s.loc) + ' · 小菜随主食'
         : shop.open
@@ -3142,7 +3146,7 @@
     const { bag, departments, sort, group, query } = store
     const choices = bag
       ? [
-          ['shelf', '先到期'],
+          ['shelf', '按标期'],
           ['qty', '数量多'],
         ]
       : [
@@ -3331,7 +3335,7 @@
       )
     const rank = (it) => (it.name.toLowerCase().includes(needle) ? 0 : 1)
     list.sort((a, b) => {
-      if (bag) return sort === 'qty' ? b.qty - a.qty : (a.printed || Infinity) - (b.printed || Infinity)
+      if (bag) return (sort === 'qty' && b.qty - a.qty) || Pantry.byLabel(a, b)
       const out = Number(!a.stock) - Number(!b.stock)
       return (
         out ||
@@ -3431,7 +3435,7 @@
       if (item.opened != null)
         parts.push(W.when(item.opened) + ' 开瓶' + (item.qty > 1 ? ' · 另有 ' + (item.qty - 1) + ' 瓶未开' : ''))
     }
-    if (item.id === 'v03') parts.push('每次倒 500 mL，开瓶后单独计时')
+    if (item.id === 'v03') parts.push('每次倒 500 mL，开瓶时记下时间')
     const added = Provisions.powderWater(item)
     if (added) parts.push('另兑水 ' + added + ' mL')
     else if (item.steep && !item.kitchen)
@@ -3629,7 +3633,7 @@
     const reset = !item && store.cart?.count ? button('empty', '清空', 'al-emptycart') : ''
     const heading = '<div class="al-rule"><strong>' + key + '</strong>' + reset + close + '</div>'
     const intro =
-      '<p class="al-ingredients">同样的东西先取快到期的一份。开瓶另计，热饭凉了会影响口感。回热不会延长期限。</p>'
+      '<p class="al-ingredients">食袋里的日期抄自包装。开过的瓶子另记时间，饭盒上记着出锅或下单时刻。</p>'
     return (
       heading +
       '<div class="al-receipt">' +

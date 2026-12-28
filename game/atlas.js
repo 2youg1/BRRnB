@@ -56,6 +56,8 @@
   }
 
   function food(s, n, r) {
+    if (W.minute(s) + r.min >= 1440)
+      return { meal: '次日看告示', cost: null, mealIndex: -1, tip: '开灶时段看早上的牌子。', sign: '待贴' }
     const at = { ...s, loc: n, t: s.t + r.min * 60 }
     const q = Winter.kitchen(at, n)
     if (q.open) {
@@ -68,7 +70,7 @@
       return { meal, cost, mealIndex, tip, sign: (q.limited ? '限' : '') + fee(cost) }
     }
     const sign = q.locked ? '停火' : q.claimed ? '已兑' : '限时'
-    if (W.day(at) !== W.day(s) || (!here(s, n) && W.instrument(s, 'shop') < 3))
+    if (!here(s, n) && W.instrument(s, 'shop') < 3)
       return { meal: '到店查货', cost: null, mealIndex: -1, tip: q.reason, sign }
     const shop = C.roles[n].indexOf('shop')
     const rice = Supply.local(at, 'meals', n)
@@ -107,11 +109,11 @@
     const winter = W.winter(s, n)
     const shelter = winter.open ? '已启用' : winter.reserved ? '已登记' : winter.room ? '宿舍' : '—'
     const term = winter.open
-      ? '今晚可用'
+      ? '可入住'
       : winter.reserved
         ? W.when(s.berth.ready) + ' 启用'
         : winter.reason || '登记 ' + fee(winter.price)
-    const night = winter.night ? fee(winter.night) + '/夜' : ''
+    const night = winter.night ? fee(winter.night) + '/24 小时' : ''
     const price = q.local || q.post ? q.pay : null
     const ETA = W.clock(s.t + r.min * 60)
     const arrival = (W.minute(s) + r.min >= 1440 ? '次日 ' : '') + ETA
@@ -268,7 +270,7 @@
     const legend = [
       '按车程排列。选街区看六家店，决定出发前可先看车费。',
       '现场看余岗。跑一趟 Pro 和 Ultra 可用手机远查余岗。',
-      '按抵达时间看饭价。「限」为限供热饭，「盒」为两份便当，库存以到店为准。配菜不算正餐。',
+      '当天按抵达时间看饭价。「限」为限供热饭，「盒」为两份便当。次日看新告示，库存以到店为准。',
       '按街区列出整夜牌价，减免以停车场结算为准。',
       '全市六处集体宿舍。请在出发前确认登记和启用条件。',
     ][layer]

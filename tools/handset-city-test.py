@@ -252,6 +252,23 @@ def check(browser, base):
         go('nav:area:0', 'nav:grid:0')
         assert page.locator('.gl-node').count() == 9
         assert page.locator('.gl-date,.gl-switch').count() == 0
+        assert not page.locator('.gl-routes,.gl-reading > p').count()
+        if tier == 2:
+            for node, book in [
+                ('water', 'U07'), ('power', 'U04'), ('signal', 'U05'), ('heatSupply', 'U01'),
+                ('industry', 'U06'), ('fuel', 'U15'), ('essentials', 'U12'), ('road', 'M08'), ('rail', 'U11'),
+            ]:
+                page.locator('[data-gl="node:'+node+'"]').click()
+                shelf_link = page.locator('.gl-reading [data-go="nav:hub:8:4"]')
+                assert book in shelf_link.inner_text()
+                assert shelf_link.bounding_box()['height'] >= 44
+                assert not page.locator('.gl-routes,.gl-reading > p').count()
+                fits()
+            before = data()
+            shelf_link.click()
+            assert '地方志' in page.locator('.sheet.hub').inner_text()
+            assert before == data()
+            go('back')
         fits()
         go('back', 'nav:aisle:market')
         shelf('catalog')
@@ -269,6 +286,10 @@ def check(browser, base):
         go('app:info', 'nav:grid:0:info')
         assert page.locator('.gl-date').count() == (5 if tier == 3 else 3)
         assert page.locator('.gl-switch').count() == int(tier >= 2)
+        page.locator('[data-gl="node:signal"]').click()
+        assert '基站' in page.locator('.gl-reading > p').inner_text()
+        assert page.locator('.gl-routes').is_visible()
+        assert 'U05' in page.locator('.gl-reading [data-go="nav:hub:8:4"]').inner_text()
         before = data()
         if tier >= 2:
             page.locator('[data-gl="mode"]').click()

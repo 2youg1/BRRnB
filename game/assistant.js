@@ -235,7 +235,11 @@
       '</h3><p>' +
       traits[k][1] +
       '</p></div></div>' +
-      (x ? '<div class="qd-about">准备询问 ' + chip(x) + '</div>' : '') +
+      (x
+        ? '<div class="qd-about">准备询问 ' + chip(x) + '</div>'
+        : current.prompt
+          ? '<div class="qd-about">' + escape(current.prompt) + '</div>'
+          : '') +
       '<section class="qd-order"><div><b>' +
       q.name +
       '</b><span>30 天</span><strong>¥' +
@@ -256,6 +260,24 @@
       '<p class="qd-disclose">仅答上南泽的事。离线应答，信息以游戏内柜台为准。对话保存在本机。</p>'
     )
   }
+  const topics = {
+    clothes: { label: '衣物', prompt: '衣服怎么选？', pages: ['t24', 't04', 't16', 't35', 't33'] },
+    damp: { label: '湿衣', prompt: '衣服湿了怎么办？', pages: ['t64', 't04', 't16', 't24'] },
+    bedding: { label: '铺盖', prompt: '化纤睡袋和羽绒睡袋怎么选？', pages: ['c40', 't23', 't35'] },
+    air: { label: '通风', prompt: '车厢通风怎么做？', pages: ['k16', 't66'] },
+    glass: { label: '车窗', prompt: '车窗为什么会起雾？', pages: ['k15', 't61', 't62'] },
+    warmers: { label: '暖具', prompt: '暖贴能撑过夜吗？', pages: ['k13'] },
+    cold: { label: '受寒', prompt: '冻伤和失温有什么区别？', pages: ['k14'] },
+  }
+  function sources(s, topic) {
+    const known = topics[topic].pages.find((id) => Library.has(s, id))
+    const note = known ? Library.reference(s, known) : null
+    const paid = providers.some((k) => AIAccount.status(s, k).active)
+    const ask = W.power(s).usable
+      ? { go: 'nav:assistant:' + topic, title: '问' + topics[topic].label + (paid ? '' : ' · 订阅') }
+      : null
+    return { note, ask }
+  }
   const questions = [
     ['食袋', '我的食袋里有什么快过期了？'],
     ['找饭', '本区哪有便宜的现成饭？'],
@@ -267,9 +289,7 @@
     ['体检', '随访夹里有报告吗？'],
     ['饮食', '今天摄入多少游离糖？'],
     ['睡觉', '怎么设闹钟？'],
-    ['受寒', '冻伤和失温有什么区别？'],
-    ['车窗', '车窗为什么会起雾？'],
-    ['暖具', '暖贴能撑过夜吗？'],
+    ...['cold', 'glass', 'warmers', 'clothes', 'bedding'].map((k) => [topics[k].label, topics[k].prompt]),
   ]
   const follow = [
     ['用途', '怎么用？'],
@@ -341,7 +361,7 @@
     )
   }
   const routes =
-    /^nav:(?:care|checkup|vitals|resale|winter|pantry|benefits|battery|phone|cabin|diet|rest|stalls|nose|wallet|retrofit|items|vendor|motorpool|garage|energy|dispatch|jobs|weather|hub:8:4|area:(?:3|9|19)|aisle:(?:mart|market|shop|orders|online|takeout)|grid:\d{1,2}|kitchen(?::[a-z0-9-]{1,40})?)$/
+    /^nav:(?:care|checkup|vitals|resale|winter|pantry|benefits|battery|phone|cabin|diet|rest|stalls|nose|wallet|retrofit|items|vendor|motorpool|garage|energy|dispatch|jobs|weather|hub:8:4|area:(?:2|3|9|19)|aisle:(?:mart|market|shop|orders|online|takeout)|grid:\d{1,2}|kitchen(?::[a-z0-9-]{1,40})?|leaf:[a-z]\d{2})$/
   function shortcuts(d) {
     if (!d) return ''
     const links = d.links
@@ -408,8 +428,9 @@
     )
   }
   function view(s, ui, id = '') {
+    const prompt = Object.hasOwn(topics, id) ? topics[id].prompt : ''
     if (!subject(id)) id = ''
-    const last = current
+    const last = current?.prompt === prompt ? current : null
     const active = providers
       .filter((k) => AIAccount.status(s, k).active)
       .sort((a, b) => (rows(s, b).at(-1)?.end || 0) - (rows(s, a).at(-1)?.end || 0))[0]
@@ -426,10 +447,11 @@
       !AIAccount.status(last.s, last.k).active
     const same = last?.s === s && last.context === id
     const k = same || fresh || renew ? last.k : active || 'c'
-    const draft = same ? last.draft : { id: fresh ? incoming.id : id, text: '' }
+    const draft = same ? last.draft : { id: fresh ? incoming.id : id, text: fresh ? '' : prompt }
     current = {
       s,
       context: id,
+      prompt,
       k,
       draft,
       fresh: !!fresh,
@@ -563,7 +585,7 @@
       if (cmd === 'provider' && party(code) && k !== code) {
         current.memory[k] = draft
         current.k = code
-        current.draft = current.memory[code] || { id: current.context, text: '' }
+        current.draft = current.memory[code] || { id: current.context, text: current.prompt }
         current.fresh = false
         root.className = 'qd qd-' + code
         root.innerHTML = render()
@@ -584,5 +606,5 @@
     window.visualViewport?.addEventListener('resize', resize)
     window.visualViewport?.addEventListener('scroll', resize)
   }
-  globalThis.AskDesk = Object.freeze({ view, act, valid, preview, payload, contract })
+  globalThis.AskDesk = Object.freeze({ view, act, valid, preview, payload, contract, sources })
 })()

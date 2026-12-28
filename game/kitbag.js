@@ -460,6 +460,17 @@
       'kb-pouch-icon'
     )
   }
+  function lookup(s, ui, topic) {
+    if (!ready(s)) return ''
+    const { note, ask } = AskDesk.sources(s, topic)
+    if (!note && !ask) return ''
+    return (
+      '<div class="kb-reference">' +
+      (note ? ui.act(note.go, '<i aria-hidden="true"></i>' + note.title, 'kb-clipping') : '') +
+      (ask ? ui.act(ask.go, '<i aria-hidden="true"></i>' + ask.title, 'kb-query') : '') +
+      '</div>'
+    )
+  }
   function warmers(s, ui, key = 'counter') {
     if (!globalThis.LocalHeat || s.mode !== 'city') return ''
     const { label, notice, level = 0, actions = [] } = globalThis.LocalHeat.options(s)
@@ -484,7 +495,9 @@
       '</summary>' +
       '<div class="kb-air-actions">' +
       rows.map((v) => choice(ui, v)).join('') +
-      '</div></details></section>'
+      '</div>' +
+      lookup(s, ui, 'warmers') +
+      '</details></section>'
     )
   }
   function controls(s, ui, open = false) {
@@ -535,7 +548,9 @@
       meters +
       '<div class="kb-air-actions">' +
       options +
-      '</div></div></details></section>'
+      '</div>' +
+      lookup(s, ui, 'air') +
+      '</div></details></section>'
     )
   }
   function moveHint(s, p) {
@@ -791,6 +806,7 @@
     const triage = recovery && !Frost.canShelter(s) ? recovery + start + actions : start + actions + recovery
     return (
       triage +
+      (Frost.sensation(s) > 0 || AskDesk.sources(s, 'cold').note ? lookup(s, ui, 'cold') : '') +
       warmers(s, ui, 'care') +
       (Frost.alert(s) ? warmth + waterbody : waterbody + warmth) +
       snacks +
@@ -807,7 +823,7 @@
       if (!office && k === 'book')
         route.push(row('nav:stalls', '旧城年鉴', Stalls.hint(s) || '夹页里的早市和夜摊', '', 'list'))
       else if (!office && k === 'bank')
-        route.push(row('wallet:cell', '接上旧充电宝', '只剩一格 · 18 分钟', '280 mAh', 'battery'))
+        route.push(Purse.cellLink(row))
       else if (!office && k === 'flask')
         route.push(row('nav:care', '保温壶', s.flask?.sips ? '剩 ' + s.flask.sips + ' 杯' : '空壶', '', 'cup'))
       else loose.push([W.offices[k]?.[0] || W.shop[k]?.[0] || k, Desk.icon(k)])
@@ -858,10 +874,123 @@
       dept(bar('外袋'), ui.foodBag() + eats + ui.soup(), 'kb-food') +
       dept(bar('内袋'), keys) +
       pouch +
-      dept('', Fabrics.wardrobe(s, ui), 'kb-fabric')
+      dept(
+        bar('衣物与寝具'),
+        (Fabrics.wardrobe(s, ui) || ui.line('外套和铺盖', '没带')) +
+          lookup(s, ui, s.physio?.wet > 15 ? 'damp' : 'clothes'),
+        'kb-fabric'
+      )
+    )
+  }
+  function crossing(s, event) {
+    const night = !W.daylight(s)
+    const wind = W.weather(s)
+    const rng = WorldSeed.stream(s.seed, 'view.crossing', s.loc, W.day(s))
+    const shade = night ? '#0c1929' : '#263d4d'
+    const pale = night ? '#8196a4' : '#d8e3e5'
+    const road = night ? '#1a3449' : '#667d8d'
+    const lightOn = night || wind.visibility < 2 || wind.precip > 0
+    const yellow = lightOn ? '#ffe4a1' : '#9eaeb6'
+    const sky = Logbook.skyline(s, 51, night)
+    const windows = repeat(9, (i) => block(i * 9, 0, 7, 5, rng(4) === 1 ? light : '#8baebb'))
+    const car = group(
+      -84,
+      39,
+      block(0, 4, 86, 12, slate) +
+        block(2, 1, 81, 15, shade) +
+        block(3, 1, 79, 1, pale) +
+        block(5, 4, 76, 7, slate) +
+        group(5, 5, windows) +
+        block(2, 12, 82, 2, tan) +
+        block(83, 13, 3, 1, yellow) +
+        repeat(2, (i) => group(12 + 57 * i, 15, block(0, 0, 6, 3, ink) + block(1, 1, 4, 1, slate))),
+      'kb-crossing-bus'
+    )
+    const pole = (x, y) =>
+      group(
+        x,
+        y,
+        block(0, 0, 2, 40, shade) +
+          block(1, 0, 10, 1, shade) +
+          block(7, 1, 5, 2, yellow) +
+          block(7, 1, 1, 2, shade) +
+          block(0, 25, 2, 3, tan)
+      )
+    const person = (x, coat, side) =>
+      group(
+        x,
+        44,
+        block(-1, 22, 15, 2, '#10213870') +
+          block(3, 13, 3, 9, ink) +
+          block(7, 13, 3, 9, ink) +
+          block(2, 21, 4, 2, shade) +
+          block(7, 21, 5, 2, shade) +
+          block(2, 6, 9, 11, shade) +
+          block(3, 7, 7, 9, coat) +
+          block(side ? 2 : 10, 8, 2, 7, ink) +
+          block(4, 1, 6, 6, ink) +
+          block(side ? 3 : 7, 3, 3, 3, '#deb48c') +
+          block(3, 0, 7, 3, coat) +
+          block(3, 6, 8, 2, '#c58553') +
+          group(
+            side ? -2 : 11,
+            12,
+            block(1, 0, 3, 3, shade) + block(0, 2, 5, 6, pale) + block(0, 4, 5, 1, '#a46846')
+          )
+      )
+    const snow =
+      wind.precip > 0
+        ? '<g class="kb-sleet">' +
+          repeat(66, () => block(rng(192), rng(85) - 12, 1, wind.temp > 1 ? 3 : 1, frost)) +
+          '</g>'
+        : ''
+    const postcard = art(
+      192,
+      73,
+      sky +
+        block(0, 46, 192, 11, road) +
+        block(0, 47, 192, 1, pale) +
+        repeat(7, (i) => block(2 + i * 33, 52, 19, 1, '#bbcfcf')) +
+        car +
+        block(0, 56, 192, 17, pale) +
+        block(0, 57, 192, 2, slate) +
+        repeat(10, (i) => block(i * 21, 61, 1, 12, night ? '#6a8499' : '#b6c8cd')) +
+        pole(23, 18) +
+        pole(145, 18) +
+        person(106, slate, 0) +
+        person(126, night ? '#83433c' : '#a95f44', 1) +
+        snow +
+        block(0, 0, 47, 4, shade) +
+        block(0, 4, 41, 3, slate) +
+        block(7, 4, 5, 69, shade) +
+        block(6, 23, 8, 11, oak) +
+        block(8, 25, 4, 7, light) +
+        block(163, 5, 29, 8, shade) +
+        block(172, 9, 2, 64, shade) +
+        block(157, 13, 35, 1, yellow) +
+        block(183, 10, 9, 63, shade) +
+        block(0, 69, 192, 4, shade) +
+        block(0, 67, 48, 2, slate) +
+        block(7, 66, 38, 2, shade) +
+        block(26, 66, 2, 7, shade) +
+        block(155, 65, 37, 5, shade) +
+        block(173, 64, 19, 2, slate),
+      'kb-snapshot'
+    )
+    return (
+      '<figure class="kb-crossing" aria-live="polite">' +
+      postcard +
+      '<figcaption><small>' +
+      name(s.loc) +
+      '　／　' +
+      event.title.slice('出门走走 · '.length) +
+      '</small><p>' +
+      event.text +
+      '</p></figcaption></figure>'
     )
   }
   function time(s, ui) {
+    const walked = s.history.findLast((e) => e.at === s.t && e.title.startsWith('出门走走 · '))
     const wait = [30, 60, 180]
     const seen = new Set()
     const options = []
@@ -898,6 +1027,7 @@
       room && ready(s) ? ui.row('nav:rest', '到房里休息', W.when(room.until) + ' 退房', '房费已付', 'night') : ''
     return (
       hours +
+      (walked ? crossing(s, walked) : '') +
       card +
       (ticket ? dept('', ticket) : '') +
       dept('', (detail ? ui.note(detail) : '') + Frost.banner(s, ui), 'kb-attend') +
@@ -938,5 +1068,5 @@
               : dorm(s) + Winter.view(s, ui)
     return [title, surface(type, body)]
   }
-  globalThis.Kitbag = Object.freeze({ handles, view, moveHint, console: controls, warmers })
+  globalThis.Kitbag = Object.freeze({ handles, view, moveHint, console: controls, warmers, lookup })
 })()

@@ -237,7 +237,7 @@
       reason ||= '煮完装不进食袋，先腾点位置。'
     reason ||= payment(s, fee)
     const limit = Math.min(...first.map((l) => l.until), s.t + (min + 360) * 60)
-    if (!reason && limit <= s.t + min * 60) reason = '临期食材撑不到出锅。'
+    if (!reason && limit <= s.t + min * 60) reason = '这批食材临期，灶台不能接。'
     return {
       mode,
       ids: [...ids],
@@ -307,7 +307,7 @@
       (Disruption.grid(s).fuel < 0.42
         ? '共享灶燃料不足。'
         : next + margin >= row.expires
-          ? '剩下的时间不够回热。'
+          ? '这份放了有一阵，灶台不收了。'
           : payment(s, fee))
     const name = count === 1 ? '借灶回热' : '整批回热 ' + count + ' 份'
     return { fee, min, reason, name }
@@ -321,7 +321,7 @@
     api.assert(s.t < row.expires, '饭盒来不及回热了。')
     row.reheated = s.t
     row.hotUntil = Math.min(row.expires, s.t + 20 * 60)
-    api.note(s, '共享灶 · 饭盒回热', '盒盖重新冒起水汽。原来的留用期限没延长，最迟 ' + W.when(row.expires) + '。')
+    api.note(s, '共享灶 · 饭盒回热', '盒盖又冒起水汽。小票上盖了「已回热」的章。')
   }
   function boxes(s) {
     return current(s)
@@ -410,7 +410,7 @@
     const p = ensure(s),
       stash = Provisions.ensure(s)
     const { limit, stored } = q
-    api.assert(limit > s.t + q.min * 60, '临期食材撑不到出锅。')
+    api.assert(limit > s.t + q.min * 60, '这批食材临期，灶台不能接。')
     if (q.fee) api.counter(s, names[mode] + ' · 配餐', q.fee)
     if (mode === 'tap') api.assert(Grocer.draw(s), '这杯热水的小票过期了。')
     if (q.water) s.flask.sips--
@@ -504,7 +504,7 @@
     api.note(
       s,
       blend(q.ids, q.mode, q.score).name,
-      q.score ? '味道差了一点，已经装进饭盒。' : '掀开一条缝，热气扑到脸上。'
+      q.score ? '刚才火候有点偏，盛完把盒盖压紧了。' : '掀开一条缝，热气扑到脸上。'
     )
   }
   function wash(s) {
@@ -721,7 +721,7 @@
     const msg = tap
       ? '纸杯上画着两道水痕。'
       : q.mode === 'van'
-        ? '驻车用独立电源。水汽会停在窗上。'
+        ? '驻车用独立电源。锅沿有水汽。'
         : '火候偏离过多，这锅会作废。'
     return (
       '<section class="kt kt-live" style="--dial:0;--goal:' +
@@ -792,7 +792,7 @@
     const path = String(entry || '').split('-')
     const fixed = modes.includes(path[0]) ? path.shift() : ''
     const ids = [...new Set(path.filter((id) => has(s, id) && ingredients(get(id))))].slice(0, 4)
-    const all = Provisions.bag(s).filter(ingredients)
+    const all = Provisions.bag(s).filter(ingredients).sort(Pantry.byLabel)
     const warmAgain = (q) => {
       const v = q.reheat
       if (!v) return ''
@@ -848,7 +848,7 @@
           item.name +
           '<small>×' +
           item.qty +
-          (item.until ? ' · ' + W.when(item.until) : '') +
+          (item.printed ? ' · 标至 ' + W.when(item.printed) : '') +
           '</small></span>'
         return ui.act(
           link(selected, next),
@@ -867,13 +867,13 @@
     const extras = v.entry
       ? [
           Pantry.condition(v.stored),
-          v.entry.kind === 'food' ? '分量小，搭点主食更顶饿' : '',
+          '约 ' + v.entry.grams + ' 克',
           v.bowl ? '用' + get(v.bowl).name : '',
           v.vessel ? '留在锅里，吃完再起锅' : '',
-          v.entry.spicy ? '辣度 ' + v.entry.spicy + '/5' : '',
+          v.entry.spicy ? '有辣味' : '',
           v.entry.caffeine ? '含咖啡因' : '',
           v.packageFee ? '含餐盒 ¥2' : '',
-          v.residual ? '余温省 4 分' : '',
+          v.residual ? '锅胆还有余温' : '',
           v.water ? '用一杯壶水' : '',
           ...v.spend.map((id) => '用' + get(id).name),
         ]
@@ -898,7 +898,7 @@
         : '') +
       (has(s, 'd15') ? line('炉具余量', fuel + ' 格 · 备用 ' + value(s, 'd16') + ' 罐') : '') +
       (p.soil
-        ? line('锅底油垢', p.soil + ' / 3') +
+        ? line('锅底', ['洗净了', '一层薄油', '油垢发黏', '油垢结硬了'][Math.min(3, p.soil)]) +
           (washPlan.reason
             ? note(washPlan.reason)
             : row(
@@ -912,7 +912,7 @@
       selected === 'tap'
         ? '小票可接 ' + ticket.uses + ' 杯。' + ticket.text
         : selected === 'van'
-          ? '只用驻车电煮锅，车里禁用明火与怠速。余温省时，水汽会留在车窗上。'
+          ? '只用驻车电煮锅，车里禁用明火与怠速。'
           : selected === 'bench'
             ? '借灶 ¥8，另租餐具 ¥1、餐盒 ¥2。06:00–21:00。'
             : '露天灶位 06:00–20:00。只在指定位置开放，恶劣天气停用。'
@@ -940,7 +940,7 @@
           '</details>'
         : '') +
       (all.length
-        ? label('先到期的排在前面') + '<div class="kt-grid">' + goods + '</div>'
+        ? label('按包装标期排列') + '<div class="kt-grid">' + goods + '</div>'
         : row('nav:aisle:shop', '去便利店', '带回食材或泡面', '', 'shop')) +
       rack +
       row('nav:pantry', '回到行李', '', '', 'bag') +

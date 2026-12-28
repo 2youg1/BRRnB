@@ -172,6 +172,20 @@ function publication() {
   const open = read(2),
     full = read(3),
     off = { ...full, p: { ...full.p, charge: 0 } }
+  for (const state of [s, off, { ...full, subs: { info: { tier: 3, until: s.t } } }]) {
+    const panel = Gridline.view(state, ui, 3)
+    assert.match(panel, /街口实况/)
+    assert.equal(panel.match(/class="gl-node"/g).length, 9)
+    assert.doesNotMatch(panel, /gl-routes|gl-plot|共用供暖支路|负荷升高|机理/)
+    const book = panel.match(/data-go="nav:hub:8:4"[^>]*>.*?西山馆 · ([UM]\d\d)/)
+    assert.ok(book)
+    const id = book[1].toLowerCase()
+    const known = Gridline.view({ ...state, pages: { [id]: state.t } }, ui, 3)
+    assert.ok(known.includes('data-go="nav:leaf:' + id + '"'))
+    assert.doesNotMatch(known, /gl-routes|gl-plot/)
+  }
+  assert.match(Gridline.view(read(1), ui, 1), /gl-routes/)
+  assert.doesNotMatch(Gridline.view(full, ui, 0), /gl-routes|gl-plot/)
   for (const state of [s, read(1), off]) {
     const html = Supply.view(state, ui)
     assert.doesNotMatch(html, /玩家|加价 [0-9]+%|本站在途|其他线路|× 37|× 19|预计 .*到/)

@@ -298,6 +298,7 @@
       ]) +
       '</div>' +
       control('wipe') +
+      (globalThis.Kitbag?.lookup(s, ui, 'glass') || '') +
       label('潮气') +
       '<div class="lb-rack">' +
       cloth +
@@ -314,6 +315,7 @@
       control('port') +
       control('repair') +
       Fabrics.wardrobe(s, ui) +
+      (s.bed !== 'removed' ? globalThis.Kitbag?.lookup(s, ui, 'bedding') || '' : '') +
       '</div>'
     )
   }

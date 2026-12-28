@@ -564,7 +564,7 @@
         const previousEmpty = s.empty
         Metabolism.hunger(s)
         if (previousEmpty < 12 && s.empty >= 12)
-          note(s, '皮带松了一格', '这几天吃得太少。光把今天的晚饭对付过去，明早还是会腿软。')
+          note(s, '皮带松了一格', '旧扣眼留着一道白印。扶着车门站起来，腿又软了一下。')
         if (previousEmpty < 32 && s.empty >= 32)
           note(s, '饿得发慌', '站起身，四周暗了一圈。趁还能走动，得把这几天落下的饭补回来。')
         if (s.empty >= 48) {
