@@ -125,6 +125,60 @@ def check(*suites):
             server.shutdown()
 
 
+def test_masthead(browser, base, _work):
+    for mode in ("normal", "reduce", "still"):
+        page = browser.new_page(reduced_motion="reduce" if mode == "reduce" else "no-preference")
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("""localStorage.setItem('shangnanze.2030.pref.1',
+            JSON.stringify({sound:false,still:STILL}))""".replace("STILL", str(mode == "still").lower()))
+        page.goto(base, wait_until="domcontentloaded")
+        sign = page.locator(".titlemark")
+        assert sign.locator("svg").get_attribute("aria-label") == "BRR&B"
+        names, frames = sign.evaluate("""el => {
+            const motion = el.getAnimations({subtree:true})
+            motion.forEach(a => a.pause())
+            const style = k => getComputedStyle(el.querySelector('.mh-' + k))
+            const tilt = k => {
+                const m = new DOMMatrixReadOnly(style(k).transform)
+                return Math.atan2(m.b, m.a) * 180 / Math.PI
+            }
+            const frames = [0, 236, 322, 471, 571, 670, 900, 1350].map(t => {
+                motion.forEach(a => a.currentTime = t)
+                return [tilt('brr'), tilt('vacancy'), +style('lamps').opacity, +style('red').opacity]
+            })
+            return [motion.map(a => a.animationName), frames]
+        }""")
+        if mode == "normal":
+            assert {"mh-shiver", "mh-hang", "mh-powder", "mh-filament"} <= set(names), names
+            assert frames[1][0] < -1 and abs(frames[3][0]) < .1 and frames[4][0] > 1, frames
+            assert frames[2][1] > 2 and frames[5][1] < -2, frames
+            assert frames[0][2:] == [0, 0] and 0 < frames[6][2] < 1 and frames[6][3] == 0, frames
+        else:
+            assert not names and frames[0] == [0, 0, 1, 1], (mode, names, frames)
+        assert frames[-1] == [0, 0, 1, 1]
+        page.evaluate("document.fonts.ready")
+        for w, h in [(1280, 800), (320, 568), (844, 390)]:
+            page.set_viewport_size({"width": w, "height": h})
+            assert sign.evaluate("""el => {
+                const r = el.getBoundingClientRect()
+                return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+                  [...document.querySelectorAll('.mh-key')].every(b => {
+                    const m = b.getBoundingClientRect()
+                    return r.bottom <= m.top && m.bottom <= innerHeight &&
+                      b.contains(document.elementFromPoint(m.x + m.width/2, m.y + m.height/2))
+                  })
+            }"""), (mode, w, h)
+        assert page.locator(".mh-key").evaluate_all("a=>a.map(b=>b.dataset.go)") == ["start", "ice", "nav:settings"]
+        page.locator('.mh-key[data-go="nav:settings"]').click()
+        page.locator('.sheet [data-go="close"]').click()
+        assert sign.evaluate("""el => getComputedStyle(el.querySelector('.mh-red')).opacity === '1' &&
+            !el.getAnimations({subtree:true}).some(a => a.playState === 'running')""")
+        page.context.close()
+        assert not errors, errors
+    print("Masthead swing, lamps, menu hit targets, return and reduced motion passed", flush=True)
+
+
 def test_payslip(browser, base, work):
     game = Game(browser, base, 390, 844)
     page = game.page
@@ -358,4 +412,4 @@ def test_city(browser, base, work):
 
 
 if __name__ == "__main__":
-    check(test_payslip, run, test_city)
+    check(test_masthead, test_payslip, run, test_city)

@@ -231,9 +231,32 @@ def transfer(browser, url, work):
     click(other, "continue", "nav:phone", "nav:assistant")
     assert question in other.locator(".sheet").inner_text()
     click(other, "close", "nav:settings")
+    other.set_viewport_size({"width": 568, "height": 320})
+    click(other, "large")
     load_to(other, "share-world")
-    assert "不含问津对话。载入后，本机的对话也会被替换。" in other.locator(".save-ticket").inner_text()
-    click(other, "no")
+    ticket = other.locator(".save-ticket")
+    assert "不含问津对话。载入后，本机的对话也会被替换。" in ticket.inner_text()
+    focus = "document.activeElement.dataset.go"
+    assert other.evaluate(focus) == "backuphere"
+    with other.expect_download() as event:
+        other.keyboard.press("Enter")
+    assert json.loads(event.value.path().read_text(encoding="utf-8")) == full
+    for w, h in [(568, 320), (480, 270), (320, 568)]:
+        other.set_viewport_size({"width": w, "height": h})
+        assert ticket.evaluate("""el => {
+            const toast = document.querySelector('#notice.visible')?.getBoundingClientRect()
+            return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 &&
+              [...el.querySelectorAll('button')].every(b => {
+                const r = b.getBoundingClientRect()
+                return r.height >= 44 && r.bottom <= innerHeight && r.top >= (toast?.bottom || 0)
+              })
+        }"""), (w, h)
+    other.set_viewport_size({"width": 568, "height": 320})
+    for expected in ("no", "yes", "backuphere"):
+        other.keyboard.press("Tab")
+        assert other.evaluate(focus) == expected
+    other.keyboard.press("Escape")
+    assert other.evaluate(focus) == "import"
     assert disk(other) == full and disk(other, spare) == opening
     for text, message in [
         ("{", "JSON"),

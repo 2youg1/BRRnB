@@ -1349,23 +1349,61 @@
     letter-spacing: -0.025em;
   }
 }
-@media (max-height: 400px) {
+#panels:has(.deck-settings) ~ #notice {
+  top: max(3.5vh, env(safe-area-inset-top));
+  bottom: auto;
+  padding: 6px 9px;
+  gap: 6px;
+  max-width: min(350px, 100vw - 130px);
+}
+#panels:has(.deck-settings) ~ #notice span {
+  line-height: 1.35;
+}
+#panels:has(.save-ticket) ~ #notice {
+  top: max(4px, env(safe-area-inset-top));
+  max-width: min(400px, 100vw - 20px);
+  padding-block: 3px;
+}
+@media (max-height: 464px) {
   #panels .confirm.save-ticket {
+    width: min(536px, calc(100vw - 32px));
     padding: 7px 9px 11px;
+  }
+  .save-ticket:has([data-go='backuphere']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .save-ticket > h2,
+  .save-ticket > .note {
+    grid-column: 1 / -1;
   }
   .save-ticket > h2 {
     padding: 5px 10px;
     font-size: 1.15em;
   }
+  .save-ticket > .note {
+    line-height: 1.32;
+    padding: 6px 10px 3px;
+  }
   .save-ticket > .note:first-of-type,
   .save-ticket > .note:last-of-type {
-    padding-top: 7px;
-    padding-bottom: 0;
+    padding: 6px 10px 0;
   }
   .save-ticket > .note:nth-of-type(2) {
-    padding-bottom: 5px;
+    padding: 0 10px 3px;
   }
-  .save-ticket > div {
-    margin-top: 8px;
+  .save-ticket:has([data-go='backuphere']) > div {
+    margin-top: 0;
+  }
+}
+@media (max-height: 320px) {
+  #panels:has(.save-ticket) ~ #notice {
+    top: max(2px, env(safe-area-inset-top));
+    padding-block: 2px;
+  }
+  .save-ticket:has([data-go='backuphere']) > .note:last-of-type {
+    margin-bottom: 6px;
+    padding: 4px 2px 0;
   }
 }
