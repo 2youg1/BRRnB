@@ -8,12 +8,12 @@
   --al-top: 58px;
   --al-space: min(91dvh,853px);
 }
-.sheet:is(.aisle, .pantry):has(.al-store) > .fragment > header {
+.sheet:is(.aisle, .pantry):has(.al-store, .al-deliveries) > .fragment > header {
   padding: 8px 13px;
   min-height: var(--al-top);
   height: var(--al-top);
 }
-.sheet:is(.aisle, .pantry):has(.al-store) > .scroll {
+.sheet:is(.aisle, .pantry):has(.al-store, .al-deliveries) > .scroll {
   padding: 0;
   scrollbar-width: thin;
 }
@@ -1007,8 +1007,8 @@
   }
 }
 @media (max-height: 510px) {
-  .sheet:is(.aisle, .pantry):has(.al-store) {
-    --al-top: 42px;
+  .sheet:is(.aisle, .pantry):has(.al-store, .al-deliveries) {
+    --al-top: 44px;
     --al-space: calc(100dvh - 26px);
     max-height: var(--al-space);
   }
@@ -2178,7 +2178,7 @@
 }
 .al-switches button,
 .al-pending {
-  min-height: 42px;
+  min-height: 44px;
   color: #d7eef3;
   background: #11273a;
   border: 1px solid #405b70;
@@ -2385,7 +2385,7 @@
   }
 }
 
-.sheet:is(.aisle, .pantry):has(.al-store) > .fragment > header .icon-btn {
+.sheet:is(.aisle, .pantry):has(.al-store, .al-deliveries) > .fragment > header .icon-btn {
   width: 44px;
   height: 44px;
 }

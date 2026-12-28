@@ -78,6 +78,7 @@ def check(browser, base):
             assert order['express'] == quote['express'] and order['due'] == quote['due']
             assert after['t'] < order['due']
             fits()
+            delivery_controls()
             go('platform:wait:'+str(order['id']))
             assert data()['t'] >= order['due']
             go('platform:collect:'+str(order['id']))
@@ -88,6 +89,28 @@ def check(browser, base):
         assert page.locator('.sheet.pantry').count() == 1
         assert page.evaluate('Aisle.basket()') == {'items': {}, 'coupon': False}
         return quote
+
+    def delivery_controls():
+        original = page.viewport_size
+        for width, height in [(320, 680), (568, 320), (390, 844), (1366, 850)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            fits()
+            page.mouse.move(width / 2, height * .6)
+            page.mouse.wheel(0, 2500)
+            page.wait_for_function("""()=>{
+              const box=document.querySelector('.al-deliveries')
+              return box.scrollTop+box.clientHeight>=box.scrollHeight-1
+            }""", timeout=3000)
+            assert page.locator('.al-switches button').evaluate_all("""buttons=>{
+              const outer=document.querySelector('.sheet.aisle > .scroll')
+              const frame=outer.getBoundingClientRect()
+              return outer.scrollHeight<=outer.clientHeight+1&&buttons.length===4&&buttons.every(button=>{
+                const r=button.getBoundingClientRect()
+                return r.height>=44&&r.width>=44&&r.top>=frame.top&&r.bottom<=frame.bottom&&
+                  [r.top+3,r.bottom-3].every(y=>button.contains(document.elementFromPoint(r.x+r.width/2,y)))
+              })
+            }"""), (width, height)
+        page.set_viewport_size(original)
 
     def fits():
         assert not page.evaluate("""()=>{
@@ -182,6 +205,14 @@ def check(browser, base):
     assert page.locator('.al-taste').count() == 1
     assert page.evaluate("key=>W.validSave(JSON.parse(localStorage[key]))", key)
     print('Checkout, coupon, delivery, pickup and takeout passed', mart['total'], delivery['total'], meal['total'])
+
+    store(2)
+    go('nav:phone', 'app:shop', 'nav:aisle:takeout')
+    shelf('add:t01')
+    shelf('add:t01')
+    shelf('cart')
+    buy('takeout', 2)
+    print('Delivery controls passed at both text sizes')
 
     store(1)
     page.evaluate("""key=>{
