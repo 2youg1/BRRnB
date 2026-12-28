@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
+for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world', 'workdesk']) require('../game/' + k + '.js')
 const { W, Vendor: V, Provisions: P, Platform } = globalThis
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const player = (seed = 2030) => {
@@ -110,8 +110,29 @@ for (const k of ['courier', 'freight', 'taxi', 'noodles']) {
 }
 {
   const s = doIt(player(), 'card', 'freight')
+  const { q, money } = V.offer(s, 'freight')
+  const left = money.gross - q.base - W.road(s, q.z, q.to, true).energy.total
+  assert.equal(money.earnings, left)
+  assert.notEqual(money.net, left)
+  const text = (html) => html.replace(/<[^>]+>/g, '')
+  const ui = {
+    act: (go, body) => (go === 'nav:vendor:freight' ? body : ''),
+    label: () => '',
+    note: () => '',
+    row: () => '',
+    line: () => '',
+    primary: () => '',
+  }
+  const menu = text(Workdesk.vendor(s, ui))
+  assert.ok(menu.includes('预计余¥' + left))
+  assert.ok(!menu.includes('¥' + money.net))
+  const detail = text(Workdesk.vendor(s, ui, 'freight'))
+  assert.ok(detail.includes('扣能耗后¥' + left))
+  assert.ok(detail.includes('余款¥' + left))
+  assert.ok(detail.includes('现金流 · 预付后¥' + money.net))
   s.door = 4
   assert.match(V.offer(s, 'freight').reason, /尾门/)
+  assert.doesNotMatch(text(Workdesk.vendor(s, ui)), /预计余/)
   s.door = 0
   s.odor = 2
   assert.match(V.offer(s, 'freight').reason, /清洗/)

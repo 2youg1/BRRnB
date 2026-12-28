@@ -783,39 +783,8 @@
   function vendor(s, ui, role) {
     const current = s.vendor?.shift?.q?.k || role
     const owner = current && ['courier', 'taxi', 'noodles', 'freight'].includes(current)
-    if (owner)
-      return wrap('service', '<div class="wd-service-' + current + '">' + Vendor.view(s, ui, role) + '</div>')
-    const menu = Vendor.view(
-      s,
-      {
-        ...ui,
-        act: (go, text, cls, attrs) => {
-          if (cls !== 'vd-tile') return ui.act(go, text, cls, attrs)
-          const k = go.split(':')[2],
-            o = Vendor.offer(s, k)
-          const summary = o.paid
-            ? o.reason || short(o.mins) + ' · ' + (o.q.n > 1 ? o.q.n + ' 单' : '一趟')
-            : o.card + ' · ' + short(o.min)
-          const price = o.paid ? (o.reason ? '查条件' : '预计余 ' + yen(o.money.net)) : '登记 ' + yen(o.price)
-          const art = text.split('<span><b>')[0]
-          return ui.act(
-            go,
-            '<span class="wd-machine">' +
-              art +
-              '</span><span class="wd-label"><b>' +
-              o.name +
-              '</b><small>' +
-              summary +
-              '</small></span><em>' +
-              price +
-              '</em>',
-            cls + ' wd-' + k,
-            attrs
-          )
-        },
-      },
-      role
-    )
+    const menu = Vendor.view(s, ui, role)
+    if (owner) return wrap('service', '<div class="wd-service-' + current + '">' + menu + '</div>')
     return wrap(
       'vendor',
       (globalThis.Commute?.counter(s, ui) || '') + '<div class="wd-terminal">' + depot(s) + menu + '</div>'

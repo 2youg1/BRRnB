@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.htmlText) require('./plain-text.js')
   const measures = {
     kcal: ['摄入', '千卡', '#ffae66', '能量储备'],
     carbs: ['碳水', 'g', '#ffd879', '可用糖原'],
@@ -65,7 +66,7 @@
       '<button data-go="nav:diet:body" class="mc-link">' +
       bowl +
       '<span><b>饮食记录</b><small>' +
-      hint +
+      htmlText(hint) +
       '</small></span>' +
       arrow +
       '</button>'
@@ -75,14 +76,14 @@
     const pages = s.readings
       .slice(-12)
       .reverse()
-      .map((r) => '<li><time>' + W.when(r.at) + '</time><b>' + r.label + '</b></li>')
+      .map((r) => '<li><time>' + W.when(r.at) + '</time><b>' + htmlText(r.label) + '</b></li>')
       .join('')
     const list = pages
       ? '<ol class="mc-list">' + pages + '</ol>'
       : '<p class="mc-blank">餐后 3 小时内，回知身记下菜名。</p>'
     return (
       '<div class="mc-journal"><div><span>手记 · 最近录入</span><strong>' +
-      (s.readings.at(-1)?.label || '等一顿饭') +
+      htmlText(s.readings.at(-1)?.label || '等一顿饭') +
       '</strong>' +
       bowl +
       '</div>' +
@@ -281,8 +282,13 @@
   }
   function meals(m) {
     const r = m.rows[m.index]
-    const dishes = r.labels.map((label) => '<span>' + morsel(label) + label + '</span>').join('')
-    return '<div class="mc-meals">' + (dishes || '<small>这天还没有餐食记录。</small>') + '</div>'
+    const labels = m.ultra
+      ? r.labels
+      : m.s.readings.filter((e) => W.day({ t: e.at }) === r.day).map((e) => e.label)
+    const dishes = labels.map((label) => '<span>' + morsel(label) + htmlText(label) + '</span>').join('')
+    const hint = m.ultra ? '这天还没有餐食记录。' : '餐后 3 小时内可回知身记下菜名。'
+    const heading = m.ultra ? '' : '<small>手记</small>'
+    return '<div class="mc-meals">' + heading + (dishes || '<small>' + hint + '</small>') + '</div>'
   }
   function nutrients(m) {
     const r = m.rows[m.index]
