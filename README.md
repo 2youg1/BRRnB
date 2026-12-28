@@ -32,6 +32,8 @@ BRR&B 是一款可以离线玩的中文单人城市生存经营游戏。手机�
 
 **[下载试玩包](https://github.com/2youg1/BRRnB/releases/latest)**　在 Assets 中选择 `BRRnB-版本号.zip`，例如 `BRRnB-0.1.0.zip`。完整解压，打开「开始游戏.html」。Linux x64 也可以在解压目录运行 `./BRRnB`，保留旁边的 `web/` 目录。操作与存档见[享平的第一夜](docs/PLAY.md)。
 
+**用 Bun 启动**　安装 Bun 1.5 或更新版本，运行 `bunx @2youg1/brrnb`。首次启动会下载试玩包并打开浏览器。参见 [Bun 启动器](docs/NPM.md)。
+
 **从源码开始**　从同一版 Release 下载以 `-Source.zip` 结尾的源码包并解压，准备 Bun 1.5、Node.js 24 和 Python 3.12。在项目根目录运行下面两行。
 
 ```sh
