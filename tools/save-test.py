@@ -1,0 +1,153 @@
+import json
+import runpy
+from pathlib import Path
+
+web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
+key = web["save_key"]
+spare = key + ".prev"
+
+
+def visit(context, url):
+    page = context.new_page()
+    page.set_default_timeout(45000)
+    page.goto(url, wait_until="domcontentloaded")
+    page.wait_for_selector('button[data-go="start"]')
+    return page
+
+
+def click(page, *actions):
+    for action in actions:
+        page.locator(f'button[data-go="{action}"]:visible:not([inert] *)').first.click()
+
+
+def warning(page, text):
+    issue = page.locator(".cd-storage .cd-issue")
+    issue.wait_for()
+    assert text in issue.inner_text(), issue.inner_text()
+
+
+def disk(page, slot=key):
+    return page.evaluate("k => JSON.parse(localStorage.getItem(k))", slot)
+
+
+def download(page, work, name):
+    with page.expect_download() as event:
+        click(page, "export")
+    path = work / (name + ".json")
+    event.value.save_as(path)
+    content = json.loads(path.read_text(encoding="utf-8"))
+    assert page.evaluate("s => W.validSave(W.restore(s))", content)
+    return content
+
+
+def advance(page, minutes):
+    click(page, "nav:time", "wait:" + str(minutes))
+
+
+def exercise(browser, url, work):
+    errors = []
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    context.on("page", lambda page: page.on("pageerror", lambda e: errors.append(str(e))))
+    context.add_init_script("""if(location.protocol==='http:')localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({still:true,sound:false}))""")
+    first = visit(context, url)
+    start = first.evaluate("""key=>{
+        const s=W.step(W.create(2030),'leave').s
+        if(!W.validSave(s))throw Error('初始存档无效')
+        localStorage.setItem(key,JSON.stringify(s))
+        return s
+    }""", key)
+    first.reload(wait_until="domcontentloaded")
+    click(first, "continue")
+    second = visit(context, url)
+    click(second, "continue", "nav:settings")
+    first.evaluate("localStorage.setItem('unrelated','yes')")
+    assert not second.locator(".cd-issue").count()
+    advance(first, 60)
+    active = disk(first)
+    assert active["t"] == start["t"] + 3600 and disk(first, spare) == start
+    warning(second, "另一个窗口")
+    click(second, "close")
+    advance(second, 30)
+    click(second, "nav:settings")
+    warning(second, "暂停写入")
+    draft = download(second, work, "other-tab")
+    assert draft["t"] == start["t"] + 1800
+    assert disk(second) == active and disk(first, spare) == start
+    click(second, "home", "continue", "nav:settings")
+    assert download(second, work, "in-memory") == draft
+    assert disk(second) == active
+    second.reload(wait_until="domcontentloaded")
+    click(second, "continue", "nav:settings")
+    assert download(second, work, "after-reload") == active
+    second.close()
+    print("Two tabs kept separate, stale export and reload passed", flush=True)
+
+    first.evaluate("""k=>{
+      const write=Storage.prototype.setItem
+      window.rejectCount=0
+      window.quota='once'
+      Storage.prototype.setItem=function(id,v){
+        if((id===k&&(quota==='always'||quota==='once'))||(id===k+'.prev'&&quota==='spare')){
+          rejectCount++
+          if(quota==='once')quota=''
+          throw new DOMException('测试存储空间不足','QuotaExceededError')
+        }
+        return write.call(this,id,v)
+      }
+    }""", key)
+    advance(first, 30)
+    after = disk(first)
+    assert first.evaluate("rejectCount") == 1
+    assert after["t"] == active["t"] + 1800 and disk(first, spare) == active
+    first.evaluate("quota='spare'")
+    advance(first, 60)
+    current = disk(first)
+    assert current["t"] == after["t"] + 3600 and disk(first, spare) is None
+    first.evaluate("quota='always'")
+    advance(first, 30)
+    click(first, "nav:settings")
+    warning(first, "无法保存")
+    pending = download(first, work, "full")
+    assert pending["t"] == current["t"] + 1800 and disk(first) == current
+    first.evaluate("quota=''")
+    click(first, "home")
+    assert disk(first) == pending and disk(first, spare) == current
+    print("Storage quota retry, failed backup, unsaved export and recovery passed", flush=True)
+
+    first.evaluate("k=>localStorage.setItem(k,'{')", key)
+    first.reload(wait_until="domcontentloaded")
+    click(first, "nav:settings")
+    warning(first, "已读取最近")
+    assert disk(first) == current and download(first, work, "restored") == current
+    first.evaluate("k=>{localStorage.setItem(k,'{}');localStorage.removeItem(k+'.prev')}", key)
+    first.reload(wait_until="domcontentloaded")
+    click(first, "nav:settings")
+    warning(first, "无法读取")
+    assert not first.locator('[data-go="continue"]').count()
+    assert first.locator('[data-go="export"]').is_disabled()
+    with first.expect_file_chooser() as event:
+        click(first, "import")
+    event.value.set_files(work / "other-tab.json")
+    click(first, "yes")
+    assert disk(first) == draft
+    print("Backup fallback, rejected damaged slot and manual restore passed", flush=True)
+    context.close()
+
+    context = browser.new_context()
+    context.on("page", lambda page: page.on("pageerror", lambda e: errors.append(str(e))))
+    context.add_init_script("""Object.defineProperty(window,'localStorage',{
+      get(){throw new DOMException('测试存储权限拒绝','SecurityError')}
+    })""")
+    page = visit(context, url)
+    click(page, "nav:settings")
+    warning(page, "无法保存")
+    click(page, "close", "start", "begin", "yes", "opening:skip", "leave", "yes", "opening:skip", "nav:settings")
+    warning(page, "无法保存")
+    assert download(page, work, "denied")["mode"] == "city"
+    context.close()
+    assert not errors, errors
+    print("Denied access still allows play and export", flush=True)
+
+
+if __name__ == "__main__":
+    web["check"](exercise)

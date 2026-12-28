@@ -1,0 +1,120 @@
+.handset .wx,.handset .vitals{margin:0;border:0;box-shadow:none;background:none;display:flex;flex-direction:column;gap:12px}
+.handset .wx{--ice:#83e4ff;--light:#ffbf9f;--dim:#b4cbdf;--thin:#e9f7ff21;--digits:system-ui,"Beicang Sans",sans-serif}
+.handset .wx .wx-head,.handset .healthDate{padding:0 6px;border:0;background:none;letter-spacing:0}
+.handset .wx .wx-summary{padding:5px 9px 7px;gap:14px}
+.handset .wx .wx-summary:before{display:none}
+.handset .wx .wx-temp{font:300 clamp(48px,19cqi,70px)/1 system-ui;color:#fff;text-shadow:none;letter-spacing:-.06em}
+.handset .wx .wx-temp small{color:#dfefff;font-weight:350}
+.handset .wx .wx-sky{margin-top:8px}
+.handset .wx .wx-vane{max-width:105px}
+.handset .wx .wx-vane circle{fill:#1d3452}
+.handset .wx .wx-loc{order:2;margin:0 6px}
+.handset .wx .wx-advice{order:1;background:#d5f4ff10;border:0;border-radius:16px}
+.handset .wx .wx-plot,.ultra .prediction,.handset .wx .wx-stats,.handset .wx .wx-pressure{
+  border-radius:22px;border:1px solid #edf6ff21;
+  background:linear-gradient(135deg,#d8edff0e,#a3d6fb08),#101c3199;
+  box-shadow:inset 0 1px #fff1,0 8px 25px #0001;
+  margin:0;padding:12px;overflow:hidden
+}
+.handset .wx .wx-stats,.handset .wx .wx-pressure{order:3;padding:15px}
+.handset .wx .wx-plot{padding:9px}
+.handset .wx .wx-switch,.uSegments{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;gap:2px;background:#08112766;border-radius:15px}
+.handset .wx .wx-switch button,.uSegments button{
+  min-height:39px;border-radius:12px;background:none;font-size:.88em;color:#d1e4f5;
+  transition:background-color .2s,box-shadow .2s,scale .24s var(--pop)
+}
+.handset .wx .wx-switch button[aria-pressed=true],.uSegments button[aria-pressed=true]{
+  background:#d6efff30;color:white;font-weight:650;box-shadow:inset 0 0 0 1px #d8f8ff30,0 2px 6px #0002
+}
+.handset .wx .wx-cursor{border:0;gap:6px}
+.handset .wx .wx-cursor button{border-radius:18px;background:#deeeff0d;min-height:44px}
+.handset .wx .wx-track svg{filter:drop-shadow(0 3px 9px #77e2ff29)}
+.handset .wx .wx-probe{border-color:#42bdfe;box-shadow:0 0 0 5px #65deff44}
+.handset .wx .wx-graph{height:clamp(98px,39cqi,140px);padding:0 10px 0 3px}
+.handset .wx .wx-channel{padding:8px}
+.handset .wx .wx-channel b{font-size:14px}
+.ultra .prediction:not(.compare){margin:12px 0}
+.handset .vitals{gap:0;padding:0 0 15px}
+.handset .healthDate{margin-bottom:12px;color:#d1e7ff}
+.handset .vitals h3{font-size:17px;letter-spacing:.02em;color:white;margin:20px 4px 8px}
+.handset .gauge{background:#b5deff0b;border-color:#fff1}
+.handset h3+.gauge{border-radius:18px 18px 0 0}
+.handset .gauge:has(+h3),.handset .gauge:last-child{border-radius:0 0 18px 18px;border:0}
+.handset .gauge{overflow:hidden}
+.handset .gauge>button{min-height:52px;padding:8px 12px;gap:7px}
+.handset .gauge>button span:first-child{width:auto;max-width:7.5em}
+.handset .bands i,.handset .trace i{border-radius:4px;transform:none}
+.handset .bands i{width:clamp(5px,1.8cqi,8px)}
+.handset .fieldNote{background:#0001}
+.ultra .compare{padding:16px}
+.uKicker,.uRead{display:flex;align-items:baseline}
+.uKicker{font-size:14px;color:#c8e6ff;justify-content:space-between}
+.uRead{margin:7px 0 13px;gap:12px}
+.uRead strong{font:400 50px/1 system-ui;letter-spacing:-.045em}
+.uRead b{font-size:15px;font-weight:500;color:#c2dded}
+.uGraph{position:relative;margin:10px 0 14px}
+.uGraph svg{display:block;width:100%;overflow:visible}
+.uGraph input{position:absolute;appearance:none;width:88.66%;height:90%;inset:0 3% 0 8.34%;margin:0;cursor:crosshair;touch-action:pan-y}
+.uGraph input::-webkit-slider-thumb{appearance:none;width:1px;background:transparent}
+.uGraph input::-moz-range-thumb{border:none;background:transparent}
+.uDelta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.uDelta>button{display:flex;flex-direction:column;gap:2px;padding:8px 3px;text-align:center;border-radius:15px;background:#cde3ff0a;line-height:1.3}
+.uDelta strong{display:block;color:white;font-size:23px;font-weight:550}
+.uDelta small,.uDelta span{font-size:13px}
+.uDelta span:before{display:inline-block;content:"";width:6px;height:6px;background:currentColor;border-radius:100%;margin-right:5px;vertical-align:middle}
+.uDelta small{color:#ccddee}
+.compare>p{font-size:14px;color:#dfefff;line-height:1.6;margin:11px 2px 0}
+.uDraw{animation:unveil .65s cubic-bezier(.25,.7,.16,1)}
+@keyframes unveil{from{stroke-dasharray:0 1}to{stroke-dasharray:1 1}}
+.sheet.onroad{width:min(648px,calc(100vw - 24px))}
+.onroad .ra-scene,.route-caption{display:block;margin:10px 0}
+.route-caption{color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.ultra *{animation:none!important;transition:none!important}}
+@media(max-width:360px){
+  .handset .gauge>button{gap:5px;padding:9px 7px}
+  .handset .wx .wx-switch button{font-size:.84em}
+  .ultra .compare{padding:12px}
+  .uDelta small{font-size:11px}
+}
+.uDelta button[aria-pressed=true]{background:#debaff19;box-shadow:inset 0 0 0 1px currentColor}
+.uGraph g{transition:opacity .18s}
+.handset .wx-quick{display:flex;justify-content:space-evenly;align-items:center;gap:6px;margin-top:8px}
+.handset .wx-quick button{min-height:37px;padding:4px 7px;background:var(--hs-surface);border-radius:12px;color:var(--hs-accent);font-size:.83em;flex:1}
+.handset .bodySignal{border-radius:19px;border:none;background:linear-gradient(124deg,#733755,#212a46);color:#ffeef1;margin:3px 0 0}
+.handset .bodySignal svg{stroke:#ffc4d4}
+.handset .healthDate{font-size:.91em}
+.handset .vitals h3{display:flex;justify-content:space-between;align-items:center;font-size:1.05em;gap:8px}
+.handset .healthFilter{font-size:.83em;color:var(--hs-accent);padding:7px 13px;border-radius:22px;background:var(--hs-surface)}
+.handset .healthFilter[aria-pressed=true]{background:var(--hs-accent);color:var(--ink)}
+.handset .wx .wx-plot,.handset .wx .wx-stats,.handset .wx .wx-pressure{background:var(--hs-surface);border-color:var(--hs-edge)}
+.handset .wx .wx-advice{border-left:3px solid var(--light)}
+.handset .wx .wx-vane circle{fill:#0c2337}
+.handset .fieldNote p{margin:0}
+.large .handset .wx .wx-head,.large .handset .wx .wx-stats b,.large .handset .wx .wx-advice,.large .handset .wx .wx-switch button,.large .handset .wx .wx-loc,.large .uSegments button,.large .compare>p{font-size:.92em}
+.large .handset .wx .wx-advice{flex-wrap:wrap}
+@container(max-width:300px){
+  .handset .wx .wx-head{flex-wrap:wrap}
+  .handset .wx .wx-quick button{font-size:.8em}
+  .handset .wx .wx-switch button{font-size:.82em}
+  .handset .wx .wx-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}
+  .handset .vitals .gauge>button{font-size:.9em;gap:6px;padding-inline:9px}
+  .handset .vitals .gauge strong{max-width:55%}
+  .handset .vitals .bands{gap:2px}
+  .handset .vitals .bands i{width:5px}
+}
+.handset .wx .wx-effect{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:11px 3px 9px}
+.handset .wx .wx-effect span{display:block;position:relative;text-align:center;font-size:.91em}
+.handset .wx .wx-effect b{display:block;white-space:nowrap;font:560 1.09em/1.5 system-ui}
+.handset .wx .wx-effect i{display:inline-block;margin:0 5px 4px 0}
+.handset .wx .wx-effect .wx-drop{color:var(--dim);border-inline:1px solid var(--thin)}
+.handset .wx :is(.wx-switch,.wx-quick,.wx-cursor,.wx-stops) button{min-height:44px;min-width:44px}
+.handset .healthFilter,.handset .excerpt .research :is(a,summary){min-height:44px}
+.handset .excerpt .research a{display:flex;align-items:center;width:fit-content}
+@container(max-width:300px){
+  .handset .wx .wx-effect span{font-size:.84em}
+  .handset .wx .wx-quick button{padding-inline:4px}
+  .vitals .ht .ht-legend{gap:8px}
+  .vitals .ht .ht-mark{width:35px}
+  .vitals .ht[open] summary{gap:5px}
+  .vitals .ht .ht-delta{font-size:.82em}
+}

@@ -1,0 +1,75 @@
+'use strict'
+const assert=require('node:assert/strict')
+for(const n of ['power','cargo','ledger','incidents','world'])require('../game/'+n+'.js')
+function step(s,...args){
+  const r=W.step(s,...args)
+  assert.ifError(r.error||undefined)
+  assert.ok(W.validSave(r.s))
+  return r.s
+}
+let s=W.begin(2030,'ice')
+const start=Exposure.series(s)
+assert.equal(start.last,null)
+assert.equal(start.rows.length,1)
+for(let i=0;i<8;i++){
+  const before=JSON.stringify(s)
+  const after=step(s,'wait',60)
+  assert.equal(JSON.stringify(s),before)
+  s=after
+  const q=s.heatLog.at(-1)
+  assert.equal(q.t,s.t)
+  assert.equal(q.temp,W.weather(s).temp)
+  assert.equal(q.feel,W.weather(s).feel)
+  assert.equal(q.debt,Math.round(100*(1-s.thermalReserve)))
+  assert.equal(q.intake,Math.round(100*Metabolism.thermal(s)))
+  assert.equal(s.heatLog.length,Math.min(i+1,7))
+}
+assert.ok(s.heatLog.at(-1).debt>s.heatLog[0].debt)
+assert.equal(Exposure.series(s).rows.length,7)
+const old=structuredClone(s)
+delete old.heatLog
+assert.ok(W.validSave(old))
+assert.equal(Exposure.series(old).rows.length,1)
+assert.equal(Exposure.series(step(old,'wait',30)).last,null)
+const list=s.heatLog
+for(const bad of [null,{},[null],list.concat(list[0]),list.slice().reverse(),...[{debt:-1},{thirst:NaN},{intake:301},{place:'伪造地点'},{temp:Infinity},{t:s.t+3600},{t:s.t-1},{z:24}].map(diff=>[{...list[0],...diff}])]){
+  assert.equal(Exposure.valid({...s,heatLog:bad}),false)
+  assert.equal(W.validSave({...s,heatLog:bad}),false)
+}
+const half=step(s,'wait',30)
+assert.equal(Exposure.series(half).rows.at(-1).t,half.t)
+assert.equal(Exposure.series(half).last,W.when(s.t))
+assert.deepEqual(Exposure.series(half),Exposure.series(W.restore(JSON.parse(JSON.stringify(half)))))
+s=W.begin(2030,'easy')
+for(const args of [['opening','skip'],['take','tool'],['leave'],['opening','skip'],['subscribe','body',2],['wait',180]])s=step(s,...args)
+assert.equal(W.project(s,'body'),null)
+s=step(s,'subscribe','body',3)
+const before=JSON.stringify(s)
+const curves=W.project(s,'body')
+for(const side of ['outside','inside','rest']){
+  const a=curves[side].samples
+  assert.equal(a[0].at,W.clock(s.t))
+  for(const [k,v] of Object.entries(Exposure.indicators(s))){
+    assert.equal(a[0][k],v)
+    assert.ok(a.every(q=>Number.isInteger(q[k])&&q[k]>=0&&q[k]<=100))
+  }
+}
+assert.equal(before,JSON.stringify(s))
+s=step(s,'subscribe','info',2)
+assert.equal(W.project(s,'info'),null)
+s=step(s,'subscribe','info',3)
+const parked=structuredClone(s)
+const view=W.project(s,'info')
+for(const type of ['open','shut']){
+  const q=view[type]
+  assert.equal(q.at,W.clock(parked.t+8*W.H))
+  assert.equal(typeof q.cold,'boolean')
+  assert.ok(Number.isInteger(q.water)&&Number.isInteger(q.wet))
+  assert.equal(q.reason,undefined)
+  assert.equal(q.wake,undefined)
+}
+assert.deepEqual(parked,s)
+assert.deepEqual(W.project(W.restore(structuredClone(s)),'info'),view)
+assert.equal(W.project({...s,p:{...s.p,charge:0}},'info'),null)
+assert.match(Projection.view(s,'info',{note:x=>x,line:(a,b)=>a+b,label:x=>x}),/假设现在睡八小时/)
+console.log('Seven observations, cold archive, three body projections and two window projections passed.')

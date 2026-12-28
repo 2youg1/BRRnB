@@ -1,0 +1,23 @@
+.sol-balance{--display:"Zeyin Mono","Beicang Sans",monospace;--sl-body:#e2eae4;--sl-ink:#233a40;color:var(--sl-body);container-type:inline-size;letter-spacing:.022em}
+.sol-balance>header{padding:13px 0;border-bottom:1px solid #b5cfdb55;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+.sol-balance>header span{font:800 16px "Zeyin Serif",serif;letter-spacing:.1em}
+.sol-balance time{font:600 12px var(--display);color:#98bacc}
+.sol-total{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 0 0;font-size:14px}
+.sol-total b{font:600 clamp(22px,8cqw,32px) var(--display);letter-spacing:-.05em;color:#ffce89}
+.sol-scale{display:grid;gap:2px;grid-template-columns:repeat(31,1fr);margin:12px 0 4px;align-items:end}
+.sol-scale i{height:15px;background:#415365;box-shadow:inset 1px 1px #ffffff15;transform-origin:bottom}
+.sol-scale i:nth-child(7n),.sol-scale i:nth-child(31){height:23px}
+.sol-scale .filled{background:linear-gradient(#f5c271,#e89d4c)}
+.sol-scale .now{background:#e0e6d0}
+.sol-scale+p{font-size:13px;color:#b2c7d0;text-align:right;margin:5px 0 12px}
+.sol-balance .line b{font:600 15px var(--display)}
+.sol-close{margin:20px auto 12px;padding:16px 15px 19px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 5px;color:var(--sl-ink);background:repeating-linear-gradient(0deg,#e2e3d6,#edefdf 2px);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);box-shadow:inset 0 3px #9fa899}
+.sol-close>span{font:900 16px "Zeyin Serif",serif}
+.sol-close b{font:600 clamp(20px,6.5cqw,26px) var(--display);letter-spacing:-.05em}
+.sol-close small{grid-column:1/-1;text-align:right;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) .sol-scale i{animation:sl-measure .45s cubic-bezier(.18,.81,.25,1) backwards}
+ body:not(.still) .sol-close{animation:sl-paper .43s cubic-bezier(.27,.77,.23,1) .04s backwards}
+}
+@keyframes sl-paper{from{opacity:0;transform:translateY(-9px) rotate(-.5deg)}}
+@keyframes sl-measure{from{transform:scaleY(.1);opacity:0}}

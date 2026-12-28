@@ -1,0 +1,176 @@
+'use strict'
+const assert=require('node:assert/strict')
+for(const id of ['power','cargo','ledger','incidents','world'])require('../game/'+id+'.js')
+const {W,Metabolism:M,Provisions:P}=globalThis
+const {H,D}=W
+const base=()=>W.step(W.create(2030),'leave').s
+const clone=s=>JSON.parse(JSON.stringify(s))
+const ingest=(s,id)=>M.ingest(s,P.item(id).name,{entry:P.item(id)})
+const advance=(s,seconds,activity)=>{
+  s.t+=seconds
+  M.advance(s,seconds,activity)
+  assert.ok(M.valid(clone(s)))
+}
+const meal=(s,kcal,carbs)=>M.ingest(s,'剩下的小半碗',{entry:{kind:'food',grams:180,nutrients:M.pack(1,carbs,(kcal-carbs*4)/4,0,0,0,36)}})
+function portions(){
+  for(const [minutes,full] of [[149,true],[150,true],[151,false]]){
+    const s=base()
+    assert.equal(meal(s,150,28),false)
+    advance(s,minutes*60)
+    assert.equal(meal(s,200,22),full)
+    const row=M.chart(s).at(-1)
+    assert.equal(row.meals,+full)
+    assert.equal(row.kcal,350)
+    assert.equal(row.portions,2)
+    assert.equal(row.carbs,50)
+  }
+  for(const id of ['v27','d41','d42','d43','d44','f32']){
+    const s=base()
+    assert.equal(meal(s,349,72),false)
+    assert.equal(ingest(s,id),false,id)
+    assert.equal(s.metabolism.portion,349)
+  }
+  const s=base()
+  assert.equal(meal(s,454,25),false)
+  assert.equal(meal(s,1,0),true)
+  assert.equal(s.metabolism.portion,0)
+  assert.equal(M.ingest(s,'茶叶蛋',{side:true}),false)
+  assert.equal(s.metabolism.served,1)
+  assert.throws(()=>M.ingest(s,'不存在的配餐'),/餐牌/)
+}
+function activity(){
+  const light=base(),heavy=base(),cold=base(),rest=base()
+  heavy.labor=cold.labor='outside'
+  cold.chill=100
+  cold.thermalReserve=.2
+  rest.asleep=true
+  for(const s of [light,heavy,cold,rest])advance(s,6*H)
+  const burn=s=>M.chart(s).at(-1).burn
+  assert.ok(burn(rest)<burn(light)&&burn(light)<burn(heavy)&&burn(heavy)<burn(cold))
+  assert.ok(cold.metabolism.glycogen<heavy.metabolism.glycogen)
+  for(const s of [heavy,cold])advance(s,2*H)
+  assert.ok(cold.metabolism.bank<heavy.metabolism.bank)
+  const batch=base()
+  ingest(batch,'b02')
+  const sliced=clone(batch)
+  for(let i=0;i<8;i++)advance(sliced,H/4)
+  advance(batch,2*H)
+  for(const k of ['bank','glycogen','pending','slow','swift','wave','tail','store'])assert.equal(batch.metabolism[k],sliced.metabolism[k],k)
+  const exact=clone(batch)
+  M.advance(batch,2*H)
+  assert.deepEqual(clone(batch),exact)
+  const a=base(),b=base()
+  const plate=(s,fiber)=>M.ingest(s,'米饭',{entry:{kind:'food',grams:205,nutrients:M.pack(1,72,9,5,fiber,0,0,.95)}})
+  plate(a,0)
+  plate(b,9)
+  assert.ok(a.metabolism.swift>b.metabolism.swift)
+  advance(a,H)
+  advance(b,H)
+  assert.ok(a.metabolism.wave>b.metabolism.wave)
+  assert.ok(a.metabolism.slow<b.metabolism.slow)
+}
+function drinks(){
+  for(const e of P.all.filter(x=>x.alcohol)){
+    const s=base()
+    assert.equal(ingest(s,e.id),false)
+    assert.equal(s.metabolism.pending,e.nutrients.kcal)
+    assert.equal(M.chart(s).at(-1).kcal,e.nutrients.kcal)
+    assert.equal(M.chart(s).at(-1).water,e.nutrients.water)
+    assert.ok(M.warm(s)>0&&M.sleep(s)<1)
+    assert.ok(M.gate(s,e))
+    for(const [cmd,a] of [['travel','1'],['clockin','0']])assert.match(W.step(s,cmd,a).error,/喝过酒/)
+    s.lastRest=s.t+H
+    s.t+=D-1
+    assert.ok(M.locked(s))
+    s.t++
+    assert.ok(!M.locked(s))
+    s.lastRest=s.t-D
+    assert.ok(M.locked(s))
+  }
+  const s=base(),e=P.item('v32')
+  P.receive(s,e,8)
+  let current=s
+  for(let i=0;i<3;i++){
+    const result=W.step(current,'ration','v32','eat')
+    assert.equal(result.error,undefined)
+    current=result.s
+    assert.ok(W.validSave(clone(current)))
+  }
+  const refused=W.step(current,'ration','v32','eat')
+  assert.match(refused.error,/手心/)
+  assert.deepEqual(clone(refused.s),clone(current))
+  assert.ok(M.mask(current)>0&&M.sleep(current)<1)
+  const level=current.metabolism.coffee
+  advance(current,6*H)
+  assert.ok(current.metabolism.coffee<level&&current.metabolism.coffee>0)
+  assert.equal(M.gate(current,e),'')
+  const thirsty=base()
+  ingest(thirsty,'v01')
+  M.sip(thirsty,240)
+  assert.equal(M.chart(thirsty).at(-1).water,P.item('v01').grams+240)
+}
+function reactions(){
+  const hot=P.item('n04'),s=base()
+  const risk=M.spiceChance(s,hot)
+  assert.ok(risk>0&&risk<=.75)
+  const mild=clone(s)
+  ingest(mild,'v27')
+  assert.ok(M.spiceChance(mild,hot)<risk)
+  const cook=base()
+  cook.loc=4
+  P.receive(cook,hot,1)
+  const tray=Kitchen.plan(cook,'bench',['n04'])
+  assert.equal(tray.reason,'')
+  const bowl=tray.entry
+  const prepare=seed=>{
+    const r=clone(s)
+    r.seed=seed
+    M.ingest(r,bowl.name,{entry:bowl})
+    return r
+  }
+  const batch=Array.from({length:40},(_,i)=>prepare(2000+i))
+  const x=batch.find(t=>t.metabolism.queued)
+  assert.ok(x&&batch.some(t=>!t.metabolism.queued))
+  assert.deepEqual(prepare(x.seed).metabolism,x.metabolism)
+  const p=x.metabolism,early=p.spice
+  ingest(x,'v27')
+  assert.ok(p.spice<early&&p.queued>0)
+  advance(x,p.crampAt-x.t-1)
+  assert.ok(p.queued>0)
+  const before=x.thirst
+  advance(x,1)
+  assert.equal(p.queued,0)
+  assert.ok(x.thirst>before)
+  M.relieve(x)
+  assert.equal(p.crampEnd,x.t)
+  assert.ok(M.valid(x))
+}
+function week(){
+  const s=base()
+  for(let i=0;i<10;i++){
+    ingest(s,'b01')
+    for(let j=0;j<24;j++)advance(s,H)
+  }
+  const rows=M.chart(s)
+  assert.deepEqual(rows.map(r=>r.day),[5,6,7,8,9,10,11])
+  assert.ok(rows[0].taste<P.item('b01').taste&&rows[0].portions===1)
+  assert.ok(rows.at(-2).taste<rows[0].taste&&rows.at(-2).tasted===1)
+  assert.ok(rows.at(-1).burn>0&&rows.at(-1).kcal===0)
+  rows[0].labels.push('伪造')
+  assert.equal(M.chart(s)[0].labels.length,1)
+  const readings=M.observe(s)
+  assert.equal(readings.length,12)
+  assert.deepEqual(readings.slice(-2).map(r=>r.name),['游离糖','饱和脂肪'])
+  assert.ok(readings.every(r=>r.level>=0&&r.level<=4&&r.history.length===7&&r.detail))
+  assert.ok(M.strain(s)>0&&M.restore(s)<1)
+  assert.ok(M.valid({}))
+  for(const edit of [{at:s.t+1},{coffee:-1},{frames:['1234']},{served:9999},{days:[...s.metabolism.days,...s.metabolism.days]}]){
+    assert.ok(!M.valid({...s,metabolism:{...s.metabolism,...edit}}))
+  }
+}
+portions()
+activity()
+drinks()
+reactions()
+week()
+console.log('Metabolism: mixed meals, activity, digestion, drinks, alcohol, delayed reactions, rolling week and save limits passed.')

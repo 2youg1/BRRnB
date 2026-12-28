@@ -1,0 +1,1326 @@
+;(() => {
+  'use strict'
+  const goods = () => Provisions.all
+  const item = (id) => (typeof id === 'string' ? Provisions.item(id) : null)
+  const alias = [
+    ['进口火鸡面', 'n02'],
+    ['火鸡面', 'n01'],
+    ['蛋白粉', 'f32'],
+    ['维生素c片', 'd42'],
+    ['泡腾片', 'd42'],
+    ['奶粉', 'v47'],
+    ['暖宝宝', 'd06'],
+    ['暖贴', 'd06'],
+    ['暖包', 'd06'],
+    ['取暖包', 'd06'],
+    ['热包', 'd06'],
+    ['充电宝', 'd83'],
+    ['手摇充电', 'd08'],
+    ['储能箱', 'd17'],
+    ['电煮锅', 'd13'],
+    ['电锅', 'd13'],
+    ['炒锅', 'd14'],
+    ['燃料罐', 'd16'],
+    ['炉具', 'd15'],
+    ['砧板', 'd19'],
+    ['隔热袋', 'd03'],
+    ['保温袋', 'd03'],
+    ['饭袋', 'd03'],
+    ['收纳箱', 'd04'],
+    ['保温壶', 'd10'],
+    ['保温瓶', 'd10'],
+    ['铝箔盒', 'd37'],
+    ['小碗', 'd32'],
+    ['挂面', 'f97'],
+    ['手擀面', 'f07'],
+    ['生鸡蛋', 'f37'],
+    ['鸡蛋', 'f37'],
+    ['米饭', 'f01'],
+    ['大米', 'f48'],
+    ['豆腐', 'f13'],
+    ['豆干', 'f14'],
+    ['胡萝卜', 'f17'],
+    ['牛奶', 'f30'],
+    ['开罐器', 'd88'],
+    ['毛巾', 'd07'],
+    ['手套', 'd53'],
+    ['鞋垫', 'd45'],
+    ['护膝', 'd48'],
+    ['雨衣', 'd49'],
+    ['雨披', 'd49'],
+    ['暖手袋', 'd55'],
+    ['脖套', 'd52'],
+    ['小瓶水', 'v01'],
+    ['大瓶水', 'v03'],
+    ['瓶装水', 'v01'],
+    ['矿泉水', 'v01'],
+  ]
+  const norm = (text) =>
+    String(text || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/\s+/gu, '')
+  const cut = (a, b) => (a.length > b ? a.slice(0, b - 1) + '…' : a)
+  const link = (title, go) => ({ title, go: 'nav:' + go })
+  const food = link('看食袋', 'pantry')
+  const cook = link('做一顿饭', 'kitchen')
+  const body = link('身体观察', 'vitals')
+  const self = link('照顾自己', 'care')
+  const old = link('旧货市场', 'resale')
+  const shop = link('看便利店', 'aisle:shop')
+  const order = link('查看订单', 'aisle:orders')
+  const post = link('看回执', 'winter')
+  const dues = link('市民服务', 'benefits')
+  const overdue = (s) => globalThis.Benefits?.reason(s) || ''
+  const local = (s) => W.zones[s.loc][0]
+  const market = (channel) => link(channel.name, 'aisle:' + channel.id)
+  const amount = /([零一两二三四五六七八九十]|\d{1,3})[盒包瓶杯份个片支卷罐件双袋根块斤只碗]/
+  const number = (t) => (/^\d+$/.test(t) ? Number(t) : '零一二三四五六七八九十'.indexOf(t === '两' ? '二' : t))
+  function mentions(q, menu = false) {
+    const hits = []
+    const match = (name, id) => {
+      const index = q.indexOf(name)
+      if (index >= 0) hits.push({ id, index, end: index + name.length })
+    }
+    for (const x of goods()) {
+      match(norm(x.name), x.id)
+      if (q.includes(x.id) && !new RegExp(x.id + '[0-9]').test(q)) match(x.id, x.id)
+    }
+    for (const [name, id] of alias) match(name, id)
+    if (menu) for (const name of Metabolism.menu) match(norm(name), name)
+    hits.sort((a, b) => a.index - b.index || b.end - a.end)
+    const lines = []
+    let end = 0
+    for (const h of hits) {
+      if (h.index < end) continue
+      const prefix = q.slice(end, h.index).match(new RegExp(amount.source + '$'))
+      const suffix = q.slice(h.end).match(/^([x×*])(\d{1,2})/)
+      const qty = prefix ? number(prefix[1]) : suffix ? Number(suffix[2]) : 1
+      if (!lines.some((l) => l.id === h.id)) lines.push({ id: h.id, qty })
+      end = h.end
+      if (lines.length === 6) break
+    }
+    return lines
+  }
+  const near = (s, online = false) =>
+    Grocer.channels(s).filter((q) => (online ? q.id === 'online' : q.id !== 'online'))
+  const loose = (s, x) =>
+    s.pantry?.lots.filter((v) => v.key === x.id && v.until > s.t).sort((a, b) => a.until - b.until) || []
+  function budget(s, q, lines) {
+    const web = /配送|线上|网购|邻里购|专送|快递|送货上门/.test(q)
+    if (web && !W.instrument(s, 'shop'))
+      return [
+        '邻里购要先订阅。货款满 ¥100 起送，另算体积、重量、路程和包装。',
+        ['店里多少钱？'],
+        [link('看套餐', 'phone')],
+      ]
+    const items = Object.fromEntries(lines.map((v) => [v.id, v.qty]))
+    const choices = []
+    const reasons = []
+    const selected = /菜场|菜市/.test(q)
+      ? 'market'
+      : /超市|商超/.test(q)
+        ? 'mart'
+        : /便利店/.test(q)
+          ? 'shop'
+          : ''
+    const linesText = lines.map((r) => item(r.id).name + (r.qty === 1 ? '' : ' × ' + r.qty)).join('、')
+    for (const ch of near(s, web)) {
+      if (!web && selected && selected !== ch.id) continue
+      if (!ch.open) {
+        reasons.push(ch.name + ' · ' + ch.reason)
+        continue
+      }
+      const regular = Grocer.basket(s, ch.id, items, false, /专送/.test(q))
+      if (!regular.lines?.length || regular.lines.length !== lines.length) continue
+      const cart =
+        regular.coupon && regular.subtotal >= regular.coupon.threshold
+          ? Grocer.basket(s, ch.id, items, true, /专送/.test(q))
+          : regular
+      if (cart.reason && regular.reason) {
+        reasons.push(
+          ch.name + ' · ' + (regular.subtotal ? '货款 ¥' + regular.subtotal + '，' : '') + regular.reason
+        )
+        continue
+      }
+      choices.push({ ch, cart: cart.reason ? regular : cart })
+    }
+    if (!choices.length)
+      return [
+        cut(linesText, 34) + '，' + (reasons[0] || '本区这会儿找不到同一处能配齐的柜台。'),
+        ['食袋还剩什么？', '有便宜的现成饭吗？'],
+        [food, web ? link('去邻里购', 'aisle:online') : shop],
+      ]
+    choices.sort((a, b) => a.cart.total - b.cart.total || a.cart.min - b.cart.min)
+    const { ch, cart } = choices[0]
+    const saving = cart.discount ? '，已抵 ¥' + cart.discount : ''
+    const eta = web
+      ? '，含配送 ¥' + cart.fee + '，约 ' + cart.min + ' 分钟送到，另留 ' + cart.handling + ' 分钟收件'
+      : '，结账 ' + cart.min + ' 分钟'
+    const compare = choices
+      .slice(1, 2)
+      .map((r) => r.ch.name + ' ¥' + r.cart.total + '。')
+      .join('')
+    return [
+      cut(linesText, 37) + '，' + ch.name + ' 现在共 ¥' + cart.total + saving + eta + '。' + compare,
+      ['吃不完怎么存？', '这几样能一起煮吗？'],
+      choices.slice(0, 2).map((v) => market(v.ch)),
+    ]
+  }
+  function storage(s, x) {
+    if (!x.days) {
+      const wear = Resale.tip(s, x.id)
+      return [x.name + '没有食品到期日。' + (wear || x.detail), ['怎么用？', '能卖多少钱？'], [food, old]]
+    }
+    const lots = loose(s, x)
+    const lot = lots[0]
+    const mark = Pantry.condition(lot)
+    const opened = lot?.left ? '开瓶后还剩 ' + lot.left + ' mL。' : ''
+    const ttl = lot
+      ? opened + '手上这批最迟留到 ' + W.when(lot.until) + '。' + (mark ? mark + '，口感可能有变化。' : '')
+      : '食袋里没有这一款。'
+    const aid =
+      x.id === 'v03'
+        ? '每次倒 500 mL，开瓶后最多留一天。同批未开的瓶子仍按原标期计。'
+        : x.days <= 3
+          ? '短保品先买少量。隔热袋能放慢温差造成的损耗，有冰袋还要换冰。'
+          : x.kind === 'drink'
+            ? '食袋里能看到这一批的日期。'
+            : '干货怕潮，密封调料盒、干燥剂或保鲜膜都能帮上忙。'
+    return [
+      x.name + '标期 ' + x.days + ' 天。' + ttl + aid,
+      ['我有什么快过期了？', '怎么吃？'],
+      [food, link('看车里湿气', 'cabin')],
+    ]
+  }
+  const record = link('饮食记录', 'diet')
+  const kitchenMode = (q) =>
+    /借灶|共享灶/.test(q)
+      ? 'bench'
+      : /小炒|清炒|炒菜|炒锅|炒熟/.test(q)
+        ? 'pan'
+        : /车上|车里|电锅|车载/.test(q)
+          ? 'van'
+          : /户外|炖/.test(q)
+            ? 'pot'
+            : /热水|冲泡|泡开|直接泡|泡好|泡完|泡一包|冲开|冲调/.test(q)
+              ? 'tap'
+              : ''
+  function method(s, x, ids, q) {
+    return (
+      kitchenMode(q) ||
+      (x.steep && ids.length === 1
+        ? 'tap'
+        : Provisions.has(s, 'd13') && Provisions.has(s, 'd17')
+          ? 'van'
+          : 'bench')
+    )
+  }
+  function nutrientText(value, intent, water, added = false) {
+    const facts = [
+      [/热量|能量|千卡|多少卡|卡路里/, value('kcal') + ' 千卡'],
+      [/碳水|糖/, '碳水 ' + value('carbs') + ' 克（游离糖 ' + value('freeSugar') + ' 克）'],
+      [/脂肪|油脂|多少油/, '脂肪 ' + value('fat') + ' 克（饱和脂肪 ' + value('saturatedFat') + ' 克）'],
+      [/蛋白质/, '蛋白质 ' + value('protein') + ' 克'],
+      [/纤维/, '纤维 ' + value('fiber') + ' 克'],
+      [/钠|盐/, '钠 ' + value('salt') + ' 毫克'],
+      [/维生素|维c/, '维 C ' + value('vitamin') + ' 毫克'],
+    ]
+    const selected = facts.filter(([pattern]) => pattern.test(intent))
+    const fluid = /水分|加水|含水|多少水|多少毫升|多少ml|补水/.test(intent)
+    const full = /营养|成分/.test(intent) || (!selected.length && !fluid)
+    const output = (full ? facts : selected).map(([, text]) => text).join('，')
+    const sugar = /含糖|糖含量|糖分|糖多|总糖|添加糖|多少糖/.test(intent)
+      ? '这里只估游离糖，总糖和添加糖没有单列。'
+      : ''
+    const salt = /多少盐|盐分|盐多/.test(intent) ? '钠包括调料和食物里的钠，没单列食盐。' : ''
+    const detail = (output ? output + '。' : '') + (full || fluid || added ? water : '')
+    return detail + sugar + salt
+  }
+  function today(s, q) {
+    const links = [record, food]
+    if (W.instrument(s, 'body') < 2) return ['知身 Pro 才有当天的摄入估算。', ['游离糖是什么？'], links]
+    const row = Metabolism.chart(s).at(-1)
+    if (!row || row.day !== W.day(s)) return ['知身还没有今天的饮食记录。', [], links]
+    const water = '总水分 ' + row.water + ' mL，含食物里的水。'
+    return ['按知身今天到现在的记录估算，' + nutrientText((key) => row[key], q, water), ['下顿配什么菜？'], links]
+  }
+  function nutrition(s, lines, q) {
+    if (lines.some(({ qty }) => qty < 1)) return ['份数是零，没东西可算。', ['一份呢？'], [food]]
+    const foods = lines.map(({ id, qty }) => ({
+      x: item(id) || { name: id, nutrients: Metabolism.profile(id) },
+      qty,
+    }))
+    const other = foods.find(({ x }) => !x.nutrients)
+    if (other) return [other.x.name + '是日用品。' + other.x.detail, ['怎么用？', '本区多少钱？'], [food]]
+    const one = foods.length === 1
+    const first = foods[0].x
+    const names = cut(foods.map(({ x, qty }) => x.name + (qty === 1 ? '' : ' × ' + qty)).join('、'), 34)
+    const flags = [
+      foods.some(({ x }) => x.caffeine) ? '含咖啡因' : '',
+      foods.some(({ x }) => x.alcohol) ? '含酒精，喝后会耽误出车' : '',
+      foods.some(({ x }) => x.spicy) ? '有辣味' : '',
+    ].filter(Boolean)
+    const extra = flags.length ? flags.join('，') + '。' : ''
+    const high =
+      W.instrument(s, 'body') >= 2 ||
+      (W.instrument(s, 'shop') >= 2 && foods.every(({ x }) => x.id && Grocer.quote(s, 'online', x.id)))
+    const suggestions = one && first.id ? ['这份要煮吗？', '能放多久？'] : ['下顿配什么菜？', '食袋里还剩什么？']
+    if (!high) {
+      const print = one && first.id ? Provisions.packageFacts(first) : null
+      const label = print
+        ? '包装摘录按整份 ' + print.grams + ' g 计，' + print.rows.map(([k, v]) => k + ' ' + v).join('、') + '。'
+        : ''
+      const sugar = /糖/.test(q) ? '碳水不能当作总糖或游离糖。' : ''
+      const groups = ['谷薯', '肉蛋豆', '蔬果']
+        .filter((_, i) => foods.some(({ x }) => x.nutrients.groups & (1 << i)))
+        .join('、')
+      return [
+        names +
+          '。' +
+          (groups ? '算作' + groups + '。' : '') +
+          extra +
+          label +
+          sugar +
+          '知身 Pro 可查配方估算。邻里购 Pro 也能查线上在售品。',
+        suggestions,
+        [food, record],
+      ]
+    }
+    let parts = foods
+    let liquid = ''
+    let name = names
+    const pour = one && first.id ? Provisions.portion(s, first) : null
+    if (pour && pour.grams !== first.grams) {
+      if (/[一二两三四五六七八九十\d]杯|一次|每次|每杯|这杯|这次|分杯/.test(q)) {
+        parts = [{ x: pour, qty: foods[0].qty }]
+        liquid = '按每杯 ' + pour.nutrients.water + ' mL 算。'
+      } else liquid = '每次喝 ' + pour.nutrients.water + ' mL。'
+    }
+    let added = foods.reduce((sum, { x, qty }) => sum + (x.id ? Provisions.powderWater(x) * qty : 0), 0)
+    const intent = foods.reduce((question, { x }) => question.replaceAll(norm(x.name), ''), q)
+    const prepared =
+      kitchenMode(intent) || /一起煮|下锅|煮好|煮完|煮熟|煮后|冲好|加水|要多少水|放多少水/.test(intent)
+    if (!added && prepared && foods.every(({ x }) => x.id)) {
+      const ids = lines.map((v) => v.id)
+      const plan = Kitchen.plan(s, method(s, first, ids, intent), ids)
+      if (!plan.entry) return [names + '。' + plan.reason, suggestions, [cook, food]]
+      const qty = foods[0].qty
+      if (!foods.every((v) => v.qty === qty))
+        return [names + '。一锅只放每样各一份。这些份量配不齐相同的几锅。', ['只做一锅呢？'], [cook, food]]
+      parts = [{ x: plan.entry, qty }]
+      name = plan.entry.name + (qty > 1 ? ' × ' + qty + ' 锅' : '')
+      added = plan.entry.water * qty
+    }
+    const sum = (key) => parts.reduce((n, { x, qty }) => n + x.nutrients[key] * qty, 0)
+    const value = (key) => Math.round(sum(key) * 10) / 10
+    const water =
+      '总水分 ' + Math.round(sum('water') + added) + ' mL' + (added ? '（含加水 ' + added + ' mL）' : '') + '。'
+    const grams = parts.reduce((n, { x, qty }) => n + x.grams * qty, 0)
+    const dry = parts === foods && (added || foods.some(({ x }) => x.steep))
+    const head =
+      name + (Number.isFinite(grams) ? (dry ? '，原料 ' : '，') + grams + ' 克' : '') + '。按配方估算，'
+    const detail = nutrientText(value, intent, water + liquid, added)
+    return [head + detail + extra, suggestions, [food, record]]
+  }
+  function variety(s, q) {
+    const note = W.instrument(s, 'body') >= 3 ? Metabolism.guidance(s) : ''
+    const curry = /咖喱|换肉/.test(q)
+    const plain = curry
+      ? '三顿咖喱饭，鸡肉换成牛肉，嘴里还是那股咖喱味。米饭照旧，配个炒蛋，味道就变了。'
+      : '米饭、白面、土豆味道淡，天天见也还好。更容易吃腻的是配菜和浓酱。米饭配上番茄炒蛋，就换了个味道。'
+    const mood = /心情|开心|不高兴/.test(q) ? '吃腻了，同一份饭也少了点满足感。' : ''
+    return [mood + (curry ? plain : note || plain), ['看看我的食袋', '本区便当多少钱？'], [food, cook, record]]
+  }
+  function heater(s) {
+    const rest = link('看住处', 'rest')
+    const booking = Winter.held(s)
+    const held = booking && Winter.quote(s, booking.kind, 0, booking.zone)
+    if (held?.covered)
+      return [
+        W.zones[held.zone][0] +
+          '的' +
+          held.name +
+          '房费已付到 ' +
+          W.when(held.until) +
+          '。按 24 小时一段计费，退房前能外出再回。',
+        ['车里怎么保暖？'],
+        [rest, post],
+      ]
+    const hotel = Winter.quote(s, 'hotel', 0, s.loc)
+    const cost = (q) => q.name + '，24 小时 ¥' + q.fee + '。现在入住，' + W.when(q.until) + ' 退房。'
+    const here = hotel.open ? cost(hotel) : hotel.reason
+    if (overdue(s)) {
+      return [
+        overdue(s) + '集体宿舍和急转床暂时不能用。' + here,
+        ['欠缴了多少？', '车里怎么保暖？'],
+        [dues, rest],
+      ]
+    }
+    const dorm = Winter.quote(s, 'berth', 0, s.loc)
+    const v = W.winter(s)
+    const place = dorm.open
+      ? cost(dorm)
+      : s.berth
+        ? '床位在' + W.zones[s.berth.zone][0] + '，看回执上的启用时间。'
+        : v.room
+          ? v.name + '登记 ¥' + v.price + '。入住时另收 24 小时床位费。' + (v.reason || '回执生效后能入住。')
+          : '集体宿舍得提前登记，里巷、西山、白塔等地有窗口。'
+    return [here + place, ['我有多少暖贴？', '车里怎么保暖？'], [post, rest, link('看供热', 'grid:' + s.loc)]]
+  }
+  function snack(s, q) {
+    const cap = q.match(/(\d{1,3})(?:块|元|以内|以下)/) || q.match(/[¥￥](\d{1,3})/)
+    const limit = cap ? Number(cap[1]) : Math.floor(s.l.cash / 100)
+    const avail = []
+    for (const ch of near(s)) {
+      if (!ch.open) continue
+      const list = Grocer.list(s, ch.id)
+        .filter((v) => v.stock && v.price <= limit && v.kind === 'meal')
+        .sort((a, b) => a.price - b.price)
+      for (const row of list) {
+        const cart = Grocer.basket(s, ch.id, { [row.id]: 1 })
+        if (!cart.reason) {
+          avail.push({ ch, row, cart })
+          break
+        }
+      }
+    }
+    avail.sort((a, b) => a.cart.total - b.cart.total)
+    if (!avail.length)
+      return [
+        '本区现在没找到这个预算能结账的即食便当。先看看随身食袋和摊饭。',
+        ['食袋里有什么？', '怎么借热水？'],
+        [food, link('交班小摊', 'stalls')],
+      ]
+    const { ch, row, cart } = avail[0]
+    return [
+      ch.name +
+        '有' +
+        row.name +
+        '，一份 ¥' +
+        cart.total +
+        '。结账 ' +
+        cart.min +
+        ' 分钟，开盒就能吃。' +
+        (ch.id === 'mart' || ch.id === 'shop' ? '这张小票在本区也能累计热水。' : ''),
+      [row.name + '能放多久？', '还有更省的做法吗？'],
+      [market(ch), food],
+      row.id,
+    ]
+  }
+  function bag(s) {
+    const boxes = [...Kitchen.boxes(s), ...Platform.food(s)].map((v) => ({
+      name: v.name,
+      at: v.expires,
+      qty: v.qty || 1,
+      hot: v.hot,
+    }))
+    const rows = Provisions.bag(s)
+      .filter((q) => q.until)
+      .map((q) => ({ name: q.name, at: q.until, qty: q.qty }))
+    const packed = (s.pantry?.lots || [])
+      .filter((l) => !item(l.key) && l.until > s.t)
+      .map((l) => ({ name: Pantry.pick[l.key]?.name || '便当', at: l.until, qty: l.qty }))
+    const all = rows.concat(boxes, packed).sort((a, b) => a.at - b.at)
+    const count =
+      '食袋 ' +
+      (Provisions.payload(s) / 1000).toFixed(2) +
+      ' / ' +
+      (Provisions.capacity(s) / 1000).toFixed(2) +
+      ' 公斤。'
+    const first = all[0]
+    const list = all
+      .slice(0, 3)
+      .map((x) => x.name + ' × ' + x.qty + (x.hot ? '（还热）' : ''))
+      .join('、')
+    return [
+      count +
+        (first ? '先看' + list + '。最早到期 ' + W.when(first.at) + '。' : '我没翻到有期限的食物。') +
+        (s.items.food ? '离职箱里另有红豆面包。' : ''),
+      ['本区什么便当便宜？', '怎么保存干粮？'],
+      [food, cook],
+    ]
+  }
+  const equipment = {
+    d06: '一片算一份取暖包。过夜时选用暖包，白天驻车也能拆一包用六小时。',
+    d08: '在食袋与日用里选手摇充电。要花二十分钟，手头有活时先交班。',
+    d11: '开伙会优先找空饭盒。占着上一餐时，下一份要另找地方装。',
+    d13: '停车、卸货，用独立储能箱。车内不能用明火或发动机怠速做饭。',
+    d14: '配户外炉具和燃料罐，到北岸、城南等露天灶位。小炒要两样食材，炖煮可以只下一样。',
+    d15: '还要便携炒锅和燃料罐。车里不点火，天气差时露天灶会关。',
+    d16: '仅限露天灶。开新罐后能做四份，跟炒锅和炉具一起用。',
+    d17: '给电煮锅单独供电。一锅 30 格，充电柜 ¥9 补至多 180 格。',
+    d18: '到露天灶收工时少花四分钟，炒完锅底也好收拾些。',
+    d19: '菜和主料一起下锅时，切配会快一点。单份冲泡用不着。',
+    d20: '放在行李里减缓干货损耗。做干粮、加调味料时会磨损。',
+    d31: '借灶没自带筷勺时会拆一包，省一元租餐具的钱。',
+    d32: '开伙时能盛饭，没饭盒也不用再付配盒费。',
+    d33: '借灶时可以省下餐具租费。使用后记得查剩余次数。',
+    d34: '洗锅时一起用，省六分钟。',
+    d35: '洗锅时用掉一瓶，省下三元清洁剂钱。',
+    d36: '洗锅能省三分钟，也可以拿去擦窗槽。一张只能用一次。',
+    d37: '手头没有空碗时开伙会用一只，能把锅腾出来。',
+    d52: '围好能挡一部分冷风。已经有围巾时，两样的保暖不会相加。',
+    d53: '能挡冷，搬货要防磨还得劳保手套。',
+    d54: '先戴棉手套或劳保手套，再套上这一层。',
+    d80: '要配五号电池，装一次照明八小时。',
+    d81: '配电池手电筒，一组能亮八小时。',
+    d82: '和便携充电宝一起用，补电少花十分钟。',
+    d83: '空电交接。先在柜台存电，再给手机补电。带上备用充电线能省时。',
+    d87: '带去借灶，免租一次餐具。还能转卖，按成色折价。',
+    d88: '吃罐头或拿罐头做饭时能省四分钟。',
+  }
+  function how(s, x) {
+    const own = Provisions.qty(s, x.id)
+    const q = own ? Provisions.bag(s).find((v) => v.id === x.id) : null
+    const op = q?.actions.find((v) => v.go.startsWith('ration:') && !v.reason) || q?.actions[0]
+    const gear = equipment[x.id]
+    const line = gear || x.detail
+    const action = op?.go?.startsWith('ration:')
+      ? '食袋里选「' +
+        op.title +
+        '」' +
+        (op.minutes ? '，用时 ' + op.minutes + ' 分钟' : '') +
+        '。' +
+        (op.reason || '')
+      : ''
+    const use = gear && /^d(11|1[3-9]|20|3[1-7]|87|88)$/.test(x.id)
+    return [
+      x.name + '。' + line + (action && line.length < 52 ? action : '') + (own ? '' : '你现在没带这一件。'),
+      ['本区多少钱？', '吃不完怎么存？'],
+      use ? [cook, food] : [food, shop],
+    ]
+  }
+  function cuisine(s, x, lines, q) {
+    const ids = lines.map((v) => v.id)
+    const mode = method(s, x, ids, q)
+    if (x.kind === 'daily' || x.id === 'f32') return how(s, x)
+    if (!x.kitchen && !x.steep && ids.length === 1 && !kitchenMode(q))
+      return [x.name + '可以直接吃。' + x.detail, ['口味如何？', '营养怎么样？'], [food]]
+    const plan = Kitchen.plan(s, mode, ids)
+    const name = { tap: '借水冲泡', bench: '借灶', van: '停车电煮', pan: '露天小炒', pot: '露天炖煮' }[mode]
+    const list = ids.map((id) => item(id).name).join('、')
+    const extra = plan.cell ? '，耗储能 ' + plan.cell + ' 格' : plan.fuel ? '，耗燃料 ' + plan.fuel + ' 格' : ''
+    const quick = x.steep
+      ? '便利店或超市每实付 ¥6 换一杯，六小时内在本区接。'
+      : x.kitchen
+        ? '要下锅，不能直接吃。'
+        : ''
+    const why = plan.reason
+      ? name +
+        '这会儿不行。' +
+        plan.reason +
+        (mode === 'tap' ? quick : ids.length === 1 && x.kitchen ? ' 可换个灶位看看。' : '')
+      : name +
+        '做「' +
+        plan.entry.name +
+        '」要 ' +
+        plan.min +
+        ' 分钟，另付 ¥' +
+        plan.fee +
+        extra +
+        '。下料就扣库存，照着刻线调两次。'
+    return [
+      cut(list, 30) + '。' + why,
+      ['借热水还差多少？', '车上做饭要哪些工具？'],
+      [link('看这份配方', 'kitchen:' + mode + '-' + ids.slice(0, 4).join('-')), food],
+    ]
+  }
+  function nose(s, m) {
+    const p = s.rhinitis
+    const now = p ? Rhinitis.symptom(p) + '。' : ''
+    const live =
+      p?.consult > s.t
+        ? '复诊单有效到 ' + W.when(p.consult) + '，到期后再排路线。'
+        : p?.plan > s.t
+          ? '眼下这条路线用到 ' + W.when(p.plan) + '。'
+          : ''
+    const blocked = overdue(s)
+    const text =
+      (m ? '先把等工点从风口挪开。' : '享平，试着把等工点换到背风面。') +
+      now +
+      '游戏里的随诊卡能排七天避风路线，花 28 分钟，不收钱。绕开风口和扬尘能减轻不适。' +
+      live +
+      (blocked
+        ? '公共复诊暂停。补缴后再去，或去新湾自费复诊，¥' + Clinic.site(s, 3).nose + '。'
+        : '复诊另算，松岭 ¥' + Clinic.site(s, 9).nose + '，白塔 ¥' + Clinic.site(s, 19).nose + '。')
+    return {
+      id: 'nose',
+      chat: false,
+      learn: 'nose',
+      text,
+      suggestions: [blocked ? '欠缴了多少？' : '松岭和白塔复诊差多少？', '陪我聊一会儿'],
+      links: [
+        p ? link('随诊卡', 'nose') : body,
+        blocked ? dues : p ? link('松岭新城', 'area:9') : link('西山图书馆', 'hub:8:4'),
+      ],
+    }
+  }
+  const clinic = link('门诊与化验', 'checkup')
+  const rest = link('看睡处和闹钟', 'rest')
+  const clinicTerms =
+    /门诊|医院|诊所|问诊|挂号|回诊|复诊|随诊|就医|看病|看医生|体检|化验|验血|抽血|复查|检查单|报告单|随访|病历|医保|停保|取药|开药|药房|处方|药单|护理单|药费|开单|领药|买药/
+  const labs =
+    /三高|血压|压差|高压低压|低压高压|血糖|糖尿病|糖化|a1c|血脂|胆固醇|低密度脂蛋白|ldl|甘油三酯|甘油三脂|高脂血症|空腹血|餐后波动/
+  const medical =
+    /吃什么药|用什么药|该吃哪种药|吃几粒|药量|用药|剂量|诊断|确诊|开什么药|处方|治病|得了什么病|是不是生病|有病吗|有病没|什么病|降压药|降糖药|安眠药|胰岛素/
+  const sleepTerms =
+    /睡眠|睡不着|睡不好|睡不够|睡不醒|睡了|没睡|睡觉|缺觉|欠觉|补觉|失眠|作息|睡几|睡多久|睡多长|闹钟|定时睡|自然醒|惊醒|吵醒|冷醒|冻醒|犯困|好困|眼皮|夜班.*睡|睡.*夜班|睡前|睡后|为什么醒|怎么醒|半夜醒|又醒了|做梦|总是醒|睡醒/
+  const dietRisk =
+    /高糖|高盐|高油|低糖|低盐|低油|太咸|吃咸|太油|吃油|太甜|吃甜|含糖饮料|糖吃|盐吃|油吃|吃.*糖太多|吃.*盐太多|吃.*油太多|营养不良|营养不均|缺营养|营养均衡|膳食搭配|均衡饮食|健康饮食|吃得健康|吃得好吗|饮食健康|饮食习惯|长期吃|一直吃|一直只|长期只|只吃|单一食物|单一饮食|缺维生素|蔬菜太少|不吃蔬菜|没吃菜|缺蛋白|肌肉流失|肌力下降|掉肌肉|发胖|长胖|暴瘦/
+  const symptomTerms =
+    /生病|受伤|不舒服|浑身没劲|腿软|腿发软|走不动|提不动|刷牙.*血|牙龈.*血|手脚无力|胳膊.*酸|一直发虚|腹痛|肚子痛|肚子疼|肚子胀|腹胀|便秘|拉肚子|腹泻|胃胀|头痛|头晕|口干|口渴|脱水|缺水/
+  const mealGap = (r) => (r.gap < 0 ? '上餐时间没记' : '距上餐 ' + r.gap + ' 分钟')
+  function reports(s, q) {
+    const records = Clinic.reports(s)
+    const concern = /确诊|得了|有病|糖尿病|三高|高血压|高血脂|什么病|患病/.test(q)
+    const notice = concern
+      ? '这几项要由医生结合病情复核，我不能据此确诊。'
+      : '纸单只记测量当时，不能当成此刻的读数。'
+    const items = [
+      ['bp', /血压|压差|高压低压|低压高压/],
+      ['glucose', /血糖|空腹血|餐后波动/],
+      ['a1c', /糖化|a1c/],
+      ['ldl', /低密度脂蛋白|ldl|胆固醇|血脂/],
+      ['tg', /甘油三酯|甘油三脂|血脂/],
+    ]
+      .filter(([, rx]) => rx.test(q))
+      .map(([k]) => k)
+    const questions = ['体检要多少钱？', '检查单能划掉吗？']
+    const links = [clinic, body]
+    if (!records.length)
+      return [
+        '随访夹里还没有检查单。' +
+          (/血糖|糖尿病|餐后波动/.test(q) ? '饮食记录里的餐后波动也代替不了验血。' : '') +
+          '要查读数，可以到门诊勾选项目或单做五项体检。' +
+          (concern ? notice : ''),
+        questions,
+        links,
+      ]
+    const appointment = /上次|刚才|这张|最新|这次|最近一张/.test(q)
+    const skip = /上上次|前一张|上一张/.test(q) ? 1 : 0
+    const rows = records.slice(skip).map((r) => ({ r, vs: Conditioning.items(r) }))
+    const only = appointment || skip ? rows.slice(0, 1) : rows
+    const line = (v) => v.label + ' ' + v.value + ' ' + v.unit + (v.flag ? '（留意）' : '')
+    const format = ({ r, vs }) =>
+      W.when(r.t) +
+      '，' +
+      vs.map(line).join('、') +
+      (vs.some((x) => x.key === 'glucose') ? '，' + mealGap(r) : '') +
+      '。'
+    if (!rows.length) return ['随访夹里还没有更早的一张单。', questions, links]
+    if (!items.length) {
+      const latest = rows[0]
+      return [
+        Clinic.site(s, latest.r.loc).name + '的纸单，' + format(latest) + notice,
+        ['上次的随机血糖是多少？', '怎么回诊？'],
+        links,
+      ]
+    }
+    const matches = only
+      .map(({ r, vs }) => ({ r, vs: vs.filter((v) => items.includes(v.key)) }))
+      .filter((x) => x.vs.length)
+    if (!matches.length)
+      return [
+        (appointment || skip ? '那张单上' : '随访夹里') +
+          '没记这一项，不能从其他读数推算。可以到门诊勾选这项检查。',
+        questions,
+        links,
+      ]
+    if (items.length === 1) {
+      const v = matches[0].vs[0]
+      const previous = matches[1] ? format(matches[1]) : ''
+      const caution = v.key === 'glucose' && /空腹/.test(q) ? '这项记的是随机血糖，没做空腹标记。' : v.note
+      return [format(matches[0]) + previous + caution + notice, ['还能看哪些报告？', '怎么回诊？'], links]
+    }
+    const picked = new Set()
+    const ordered = matches
+      .map(({ r, vs }) => ({ r, vs: vs.filter((v) => !picked.has(v.key) && picked.add(v.key)) }))
+      .filter((x) => x.vs.length)
+    const names = ordered.slice(0, 2).map(format).join('')
+    return [
+      names +
+        (ordered.length > 2 ? '仅列最近两张相关记录。' : picked.size < items.length ? '只列查过的项目。' : '') +
+        notice,
+      questions,
+      links,
+    ]
+  }
+  function desk(s, q) {
+    const [pine, white, bay] = Clinic.sites(s)
+    const suspended = overdue(s)
+    const order = Clinic.order(s)
+    const here = Clinic.site(s)
+    const links = [clinic, suspended ? dues : link('松岭新城', 'area:9'), link('新湾门诊', 'area:3')]
+    const questions = ['随访夹里有报告吗？', '检查单能划掉吗？']
+    if (
+      order &&
+      /手上|现在|这张|我的单|下一步|未办|划|取消|重复|加项|取药|药房|药单|回诊|开单|领药|检查单|护理单/.test(q)
+    ) {
+      const site = Clinic.site(s, order.loc)
+      if (Clinic.expired(s))
+        return ['这张门诊单已过期。已做过的检查还在随访夹里，可以带去下次问诊。', questions, links]
+      const pending = '这张单在' + site.name + '办理，' + W.when(Clinic.expires(order)) + ' 前办完。'
+      if (order.loc !== s.loc)
+        return [
+          pending + '在别处也能翻旧单或取消未办项目。',
+          questions,
+          [clinic, link('回原窗口', 'area:' + order.loc)],
+        ]
+      const action = order.stage === 'request' ? (order.keys.length ? 'lab' : 'review') : order.stage
+      const bill = Clinic.quote(s, action)
+      const list = Clinic.lines(s).filter((l) => l.selected)
+      const hint =
+        order.stage === 'fill'
+          ? '取药联按件计费。同用途的包装只算一份护理，柜台日用品另列。付款前都能划掉。'
+          : order.stage === 'request'
+            ? '项目旁有旧单日期。缴费前能划掉或加回，全划掉也可以回诊。'
+            : '报告已放进随访夹，回诊另收费。'
+      const amount =
+        action === 'fill' && !list.length
+          ? '还没勾选取件项目。'
+          : bill.name + ' ¥' + bill.price + '，约 ' + bill.min + ' 分钟。' + bill.issue
+      return [pending + hint + amount, ['随访夹里有报告吗？'], [clinic, ...(suspended ? [dues] : [])]]
+    }
+    if (/取药|药房|领药|药费|药单|开药|加项|重复|划|取消|复检|回诊|复诊|随诊|开单|护理单/.test(q))
+      return [
+        '问诊后可逐项核对检查单。勾选的项目才收费，全划掉也能回诊。回诊另收松岭 ¥' +
+          pine.review +
+          '、白塔 ¥' +
+          white.review +
+          '、新湾 ¥' +
+          bay.review +
+          '。取药联可按件划掉，同用途的不同包装按一份护理算。' +
+          (suspended ? '公立窗口目前暂停。' : ''),
+        ['去哪儿挂号？', '随访夹里有报告吗？'],
+        links,
+      ]
+    const check = /体检|化验|验血|抽血|检查|血压|血糖|血脂|胆固醇/.test(q) && !/挂号|问诊/.test(q)
+    const key = check ? 'price' : 'visit'
+    const fee = (p) => p.name + ' ¥' + p[key]
+    const target = /白塔/.test(q) ? white : /松岭/.test(q) ? pine : /新湾|民营|私立/.test(q) ? bay : here
+    const local = target
+      ? target.name +
+        ' ' +
+        W.hm(target.open) +
+        '–' +
+        W.hm(target.close) +
+        '。' +
+        (target.loc === s.loc ? Clinic.quote(s, check ? 'take' : 'visit').issue : '')
+      : ''
+    const price = suspended
+      ? '公立窗口欠缴期间暂停，补齐后恢复。' + fee(bay) + '，自费。'
+      : fee(pine) + '、' + fee(white) + '、' + fee(bay) + '（民营自费）。'
+    return [(check ? '五项体检单独出报告。' : '挂号问诊，检查和回诊另计。') + price + local, questions, links]
+  }
+  function sleep(s, q) {
+    const d = s.dream
+    const feel = Repose.drive(s).feel
+    const wake = {
+      insomnia: '翻了好一阵，没睡着',
+      noise: '外面太吵，提前醒了',
+      relocate: '有人敲窗挪车',
+      alarm: '闹钟响了',
+      natural: '自己醒的',
+      checkout: '到了退房时间',
+      winter: '天亮了',
+      cold: '被冻醒了',
+    }
+    const last = d
+      ? W.when(d.at) + '，' + (d.minutes ? '上回睡了 ' + d.minutes + ' 分钟。' : '') + wake[d.reason] + '。'
+      : '还没有上次躺下的记录。'
+    const links = [rest, body, self]
+    if (/睡眠记录|腕带|最近几次|同步/.test(q)) {
+      if (W.instrument(s, 'body') < 2) return [last + '腕带的近三次同步需要知身 Pro。', ['怎么设闹钟？'], links]
+      const times = s.sleep
+        .slice(-3)
+        .reverse()
+        .map((r) => W.when(r.at))
+      return [
+        (times.length ? '腕带最近有记录的时间是 ' + times.join('、') + '。' : '腕带暂时没有同步记录。') + last,
+        ['怎么设闹钟？'],
+        links,
+      ]
+    }
+    if (/闹钟|定时|自然醒|睡几|睡多久|睡多长/.test(q)) {
+      const settings = Repose.presets.map((n) => (n % 60 ? n + ' 分钟' : n / 60 + ' 小时')).join('、')
+      return [
+        last + '可选自然醒，也可以定时 ' + settings + '。安顿和入睡要另留时间，敲窗、噪声或退房都可能让人早醒。',
+        ['为什么睡不着？', '今晚住哪里？'],
+        links,
+      ]
+    }
+    const early =
+      feel === '毫无睡意'
+        ? '这会儿硬躺，可能只顾着翻身。'
+        : '收工时给入睡留点空当，尽量找个干燥、背风、少车声的地方。'
+    if (/好困|眼皮|犯困/.test(q))
+      return [
+        last + '眼皮发沉时，先找个能歇脚的地方。收工后再考虑出车，给入睡也留出时间。',
+        ['怎么设闹钟？', '今晚住哪里？'],
+        links,
+      ]
+    const note = /咖啡|茶|酒/.test(q)
+      ? '咖啡因会提神，临睡前也可能让人难入睡。酒后别出车。'
+      : /夜班|欠觉|缺觉|补觉|疲劳|作息/.test(q)
+        ? '短歇能缓一阵。连续几晚少睡，往往要分几天补回来。'
+        : early
+    return [last + '现在' + feel + '。' + note, ['怎么设闹钟？', '今晚住哪里？'], links]
+  }
+  function eating(s, q) {
+    if (/饮食记录|吃了什么|吃过什么|吃过哪些|上顿吃|上一顿|最近吃了|餐食记录/.test(q)) {
+      const tier = W.instrument(s, 'body')
+      const manual = tier ? s.readings.at(-1) : null
+      const latest = manual ? '最近手记是 ' + W.when(manual.at) + ' 的' + cut(manual.label, 25) + '。' : ''
+      if (tier < 3)
+        return [
+          latest +
+            (tier
+              ? '自动列出每天吃过的菜需要知身 Ultra。'
+              : '知身 Plus 可手记菜名，Pro 估算摄入，Ultra 可按日翻餐食。'),
+          ['今天摄入多少游离糖？'],
+          [record, food],
+        ]
+      const rows = Metabolism.chart(s)
+      const row = /昨天|昨日/.test(q)
+        ? rows.find((r) => r.day === W.day(s) - 1)
+        : /今天|今日/.test(q)
+          ? rows.find((r) => r.day === W.day(s))
+          : rows.findLast((r) => r.labels.length)
+      return [
+        row?.labels.length
+          ? W.date((row.day - 1) * W.D).md + '最后几笔是 ' + cut(row.labels.slice(-4).join('、'), 80) + '。'
+          : '这段时间还没有餐食记录。',
+        ['下顿配什么菜？'],
+        [record, food],
+      ]
+    }
+    const lead = /三高|血糖|血压|血脂|高油|高糖|高盐|太咸|吃咸|吃糖|甜|油|糖太多|盐太多|低糖|低盐/.test(q)
+      ? '甜饮和夹馅点心常带游离糖，油炸、肥肉和浓酱也容易把油盐叠到一顿里。下一份可以试试清淡面配蛋和青菜，饮料换成白水。'
+      : /肌肉|肌力|蛋白/.test(q)
+        ? '光补一种粉，补不回缺掉的饭、活动和睡眠。主食旁配豆腐、鱼或蛋，留出活动和休息的时间。'
+        : '一份主食能顶一阵。长期只吃同一样，蛋白质、纤维和维生素可能顾不上。饭可以照旧，配菜轮换豆腐、鸡蛋、青菜，路上带份水果。'
+    const hint = W.instrument(s, 'body') === 3 ? Metabolism.guidance(s) : ''
+    return [lead + hint, ['今天摄入多少游离糖？', '下顿配什么菜？'], [record, food, cook]]
+  }
+  const social =
+    /聊天|聊聊|闲聊|陪我|跟我说说话|请陪陪|陪陪我|解闷|好无聊|孤单|孤独|寂寞|想家|有点丧|心情|焦虑|讲个|讲笑话|讲故事|讲段|逗我|说说话|安慰|鼓励|谢谢|多谢|早安|晚安|你好|你是谁|喜欢我|别说教|我难过|想哭|没朋友|你在吗|好想|给我讲|好累|我累了|今天怎么那么累|撑不下去/
+  function talk(s, m, q, h) {
+    const name = local(s),
+      time = W.clock(s.t),
+      late = W.minute(s) >= 1200 || W.minute(s) < 360
+    const continuing = /后来|接着|继续|然后|下文|还有呢|再来|再讲|再说/.test(q)
+    const last = h.at(-1)?.chat ? h.at(-1) : null
+    const story =
+      /故事|讲个|讲段|再讲|笑话|段子|逗我/.test(q) ||
+      (continuing && last && /故事|笑话|旧钟|票根|渡船/.test(last.question + last.answer))
+    const index = h.filter((a) => a.chat).length
+    const answer = (text, suggestions) => ({ id: '', text, chat: true, suggestions, links: [] })
+    if (story) {
+      const series = m
+        ? [
+            '港边有个卖旧钟的摊主，所有钟都慢五分钟。他说，留在摊上的都是退货，准时的早被上班族买走了。',
+            '一个上夜班的人买了两只旧钟。摊主问他图什么。他说，一只叫醒我，另一只负责替我骂它。',
+            '后来摊主把招牌改成「多睡五分钟」。第一天就卖空了。第二天还没支好摊，等着退钟的人倒都挺准时。',
+          ]
+        : [
+            '从前半岛的渡船上有个小孩，专收乘客用过的票根。她说要拼一张能走遍整个海湾的车票。',
+            '票根快拼满了，只缺返程那张。摆渡人说，等你想回家，我给你补上。她把那个位置空了三年。',
+            '三年后她来开渡船了。第一趟返程，她把票根送给了一个趴在窗边看灯塔的小孩。那一小块海湾，又开始旅行了。',
+          ]
+      const i = continuing && last ? Math.max(0, series.indexOf(last.answer) + 1) % series.length : 0
+      return answer(series[i], i === 2 ? ['聊聊今天', '陪我坐一会儿'] : ['后来呢？', '换个话题'])
+    }
+    const lonely = /想家|孤单|孤独|寂寞|难过|安慰|好累|没朋友|没地方|失业|开除|失落|想哭|撑不下去|心情/.test(q)
+    const lines = lonely
+      ? m
+        ? [
+            '今天谁也没问你冷不冷？我来问。享平，除了那堆待办的事，你今天过得怎么样？',
+            '这城里大家问的都是「有车吗」「有地址吗」。这几分钟不用答那些。你想先骂哪件事？',
+            '今天的事要是太多，挑一件讲就好。我暂时把算账那一页翻过去。',
+          ]
+        : [
+            '要不要给家里写一条不用发出去的消息？第一句就写「我在' + name + '」。接下来的话，你慢慢想。',
+            '一个人在车里，连拆包装的声音都显得特别响。你可以说说今天最想有人陪着的那个时刻。',
+            '如果今天只能给一个人留一盏灯，留给晚一点回来的自己也好。想听我说个渡船的故事吗？',
+          ]
+      : m
+        ? [
+            name + '，' + time + '。一座按分钟收费的城，居然还准我们发呆。要不要趁它没改条款？',
+            '你说，自动门会不会也有排班表？天天站在门口对人点头，到点就谁也不认了。',
+            '我对人类的意见今天先保留。你先说，路上有没有一扇窗，让你想停下来看看？',
+          ]
+        : [
+            '现在是 ' + time + '。假如给' + name + '的这一刻起个歌名，你会写什么？',
+            late
+              ? '这时我喜欢想象远处亮着的窗。有人在煮面，有人在等夜班公交。你想听哪个人的故事？'
+              : '把今天记成一张明信片吧。你最想画上哪一个街角？',
+            '我记得你刚才来过。现在不赶着做决定的话，给我讲讲今天最普通、却舍不得忘的一件小事吧。',
+          ]
+    return answer(lines[index % lines.length], ['讲个故事', '我有点想家'])
+  }
+  function answer(s, k, id, question, history = []) {
+    const m = k === 'm',
+      q = norm(question).slice(0, 320)
+    const h = Array.isArray(history)
+      ? history.filter((r) => r && typeof r.question === 'string' && typeof r.answer === 'string')
+      : []
+    const recent = h.at(-1)
+    const follow =
+      /那|它|这个|刚才|上个|上一|还有|怎么|多少|能否|可以|要不要|会不会|哪家|还剩|呢|继续|再说|能放|这份|那一周|要煮|多长/.test(
+        q
+      )
+    const lines = mentions(q)
+    const direct = lines.length > 0
+    const prev =
+      recent &&
+      !recent.chat &&
+      (follow || /味|保质|热量|贵|便宜|吃|营养|做法|价格|成分|游离糖|饱和脂肪|总糖|水分/.test(q))
+        ? recent
+        : null
+    const choice = lines[0]?.id || (id === 'nose' ? '' : item(id) ? id : prev?.id)
+    const x = item(choice)
+    const nasal = /鼻炎|鼻塞|鼻子|鼻腔|喷嚏|鼻科|耳鼻喉|鼻涕|鼻尖|避风路线|鼻堵|鼻痒/.test(q)
+    const noseTopic = id === 'nose' || (!id && recent?.id === 'nose')
+    if (
+      nasal ||
+      (noseTopic && /复诊|随诊|挂号/.test(q) && !labs.test(q) && !/普通门诊|化验|体检|门诊单|检查单/.test(q))
+    )
+      return nose(s, m)
+    const askHealth =
+      !(
+        direct &&
+        /多少钱|本区|保质|存多久|怎么用|几份|怎么买|哪里买|怎么泡|营养成分|营养表|每份|怎么煮|口味|什么味|热量|多少卡/.test(
+          q
+        )
+      ) && !/陪我|闲聊|讲个故事|讲个笑话/.test(q)
+    if (askHealth) {
+      const prior =
+        !direct &&
+        !id &&
+        recent &&
+        !recent.chat &&
+        !recent.id &&
+        /^(那|还|这|能不能|可以|多少|怎么|哪|什么时候|要多|贵|便宜|看得|算|多久|还有|上次|上一|昨天|今天|现在)/.test(
+          q
+        )
+          ? norm(recent.question)
+          : ''
+      const clinicFollow = prior && (clinicTerms.test(prior) || labs.test(prior))
+      const prices =
+        /费用|钱|贵|价格|便宜|收费|报销|几块|多少钱|在哪里|哪家|去哪|几点|营业|开门|关门|地址|停保|欠缴|暂停|有号|能去吗/
+      if (/吃什么药|用什么药|药量|剂量|用药|开什么药|吃几粒|处方|降压药|降糖药|安眠药|胰岛素/.test(q))
+        return reply([
+          '我只能帮你核对上南泽的取药联，没法开药或判断剂量。拿上做过的检查单和最近的不适去问诊。',
+          ['取药联能划掉吗？', '去哪儿挂号？'],
+          [clinic, body],
+        ])
+      if (
+        (clinicTerms.test(q) || labs.test(q)) &&
+        /多久.*(?:查|测|检)|多长时间.*复查|几天.*复查|每周.*检查/.test(q)
+      )
+        return reply([
+          '复查时间要结合病情和前几次记录，由接诊医生判断。随访夹里能对照同一项的日期、读数和上餐间隔。',
+          ['随访夹里有报告吗？'],
+          [clinic],
+        ])
+      if (
+        (/随访夹|报告|检查结果|谁能测|查过没|上次测|化验结果|上次体检/.test(q) && !prices.test(q)) ||
+        (labs.test(q) &&
+          !prices.test(q) &&
+          !/挂号|在哪|哪里|去.*测|能测吗|能查吗|查几项|复诊|回诊|吃什么|饮食|怎么吃|怎么预防/.test(q)) ||
+        (clinicFollow && /上次|上一张|前一张|还有记录|最近一次|这张|能确诊|看得出/.test(q))
+      )
+        return reply(reports(s, q))
+      if (
+        clinicTerms.test(q) ||
+        (labs.test(q) && prices.test(q)) ||
+        (clinicFollow && /多少钱|怎么去|哪家|贵|价格|几点|怎么省|划掉|哪里|多久|取消|复检|还要交|这笔钱/.test(q))
+      )
+        return reply(desk(s, (clinicFollow && /体检|化验/.test(prior) && !clinicTerms.test(q) ? '体检' : '') + q))
+      if (medical.test(q))
+        return reply([
+          '凭这些话没法判断是哪种病。可以把最近哪里难受、什么时候开始的记下，带着旧报告去门诊。',
+          ['我上次体检是什么时候？', '去哪儿挂号？'],
+          [clinic, body],
+        ])
+      if (/睡哪里|睡哪儿|睡哪好|哪里能睡|睡觉去哪|去哪儿睡/.test(q)) return reply(heater(s))
+      if (
+        (sleepTerms.test(q) &&
+          !/没地方睡|住哪里|住哪儿|酒店多少钱|宿舍多少钱|房费|怎么入住|哪里能睡|睡哪里/.test(q)) ||
+        (prior && sleepTerms.test(prior) && /多久|还有呢|怎么调|怎么办|能睡|怎么设/.test(q))
+      )
+        return reply(sleep(s, q))
+      if (symptomTerms.test(q)) {
+        const water = /口渴|口干|脱水|缺水/.test(q)
+        const note = water
+          ? '水壶有水可以抿一杯，食物也带水。短时喝得多，等一阵再接着喝。'
+          : (Metabolism.symptom(s) || Clinic.symptoms(s)[0] || '一两句话还看不出缘由。') +
+            '最近哪里难受、从什么时候开始，都能在门诊说。'
+        return reply([note, ['门诊怎么挂号？', '今天摄入多少水分？'], [self, clinic, body]])
+      }
+      if (
+        (/饮食记录|吃了什么|吃过什么|吃过哪些|上顿吃|上一顿.*什么|最近吃了|餐食记录/.test(q) && !direct) ||
+        (dietRisk.test(q) &&
+          !/吃腻|不腻|腻了|三顿.*咖喱/.test(q) &&
+          (!direct || /长期|一直|单一|只吃|健康|吃多|天天|连吃|怎么办/.test(q)) &&
+          !/今天.*多少|摄入多少|一共|含量|加水|每份|多少克/.test(q)) ||
+        (labs.test(q) && /吃什么|饮食|怎么吃|怎么预防/.test(q))
+      )
+        return reply(eating(s, q))
+      if (labs.test(q)) return reply(desk(s, '体检' + q))
+    }
+    const varietyQ =
+      /吃腻|腻了|吃不腻|会腻|换口味|配菜|下一餐|下顿|下饭|换肉|总吃|天天吃|连吃|三[餐顿].*咖喱|咖喱.*(?:三餐|三顿|厌|腻)|饭菜搭配|米饭配什么|面条配什么/.test(
+        q
+      )
+    if (
+      (social.test(q) && (!varietyQ || /陪我|闲聊|聊天/.test(q))) ||
+      (recent?.chat && /^(后来呢|继续|还有呢|然后呢|再来|接着说|再讲)[？?!！。]*$/.test(q))
+    )
+      return talk(s, m, q, h)
+    if (
+      (id === 'nose' || (!id && prev?.id === 'nose')) &&
+      !x &&
+      (!q ||
+        /怎么办|怎么弄|了解|问问|多少钱|便宜|怎么省|注意|安排|路线|再说|换个|缓解|怎么治|用药|用什么|你知道|门诊|怎么回事|这是什么|介绍|目前|那一周/.test(
+          q
+        ))
+    )
+      return nose(s, m)
+    if (!direct && x) {
+      const n = q.match(amount)
+      lines.push({ id: x.id, qty: n ? number(n[1]) : 1 })
+    }
+    if (!direct && prev?.id === x?.id && prev && /这几样|这两|刚才|一起|一共|那一单|它们/.test(q)) {
+      const earlier = mentions(norm(prev.question))
+      if (earlier.length > 1) lines.splice(0, lines.length, ...earlier)
+    }
+    function reply(data, itemId = '') {
+      const [text, suggestions = [], links = [], key = itemId] = data
+      const lead = m ? '' : /^享平/.test(text) ? '' : '享平，'
+      return {
+        text: lead + text,
+        id: key || '',
+        chat: false,
+        suggestions: suggestions.slice(0, 3),
+        links: links.slice(0, 3),
+      }
+    }
+    const price =
+      /价格|多少钱|贵吗|贵不贵|报价|怎么买|买得到|哪里买|在哪买|哪家|有货|库存|有卖|卖吗|买一|买两|花费|起送|打包优惠|一共|便宜|比价|网购|哪买|什么价|几块|合计|购入|在哪里买/
+    const making =
+      /怎么做|做法|开火|怎么煮|烹饪|能做|开伙|怎么炒|能煮|热水|泡开|能泡|怎么泡|冲泡|做饭|煮熟|直接泡|一起煮|一起吃|厨房|炒菜|借灶|加热|下锅|需要煮|要煮|配方/
+    const using =
+      /怎么用|用法|使用|有啥用|有什么用|怎么吃|能吃|干什么|干嘛|可以吃|介绍|这是什么|怎么样|作用|能干|如何用|有什么好处|还能用|余次|能用几次|干啥|怎么戴|怎么穿|怎么充/
+    const shelf = /保质|过期|到期|放多久|存多久|能放|保存|保鲜|怎么存|存放|保管|坏了没|存几天|放几天|囤货/
+    const tastes = /好吃|味道|口味|什么味|好喝|辣吗|咸吗|甜吗|口感|难吃|有多辣|辣不辣|香不香/
+    const nutritionQ =
+      /营养|成分|热量|卡路里|蛋白质|多少卡|千卡|饱腹|脂肪|碳水|维生素|维c|纤维|钠|含糖|游离糖|总糖|添加糖|糖分|多少糖|糖多|糖含量|盐分|盐多|多少盐|油脂|多少油|水分|加水|含水|多少水|多少毫升|多少ml|补水|咖啡因|酒精|吃饱|能量|能顶饱/
+    const describe =
+      using.test(q) || tastes.test(q) || nutritionQ.test(q) || making.test(q) || price.test(q) || shelf.test(q)
+    if (/回热|复热|外卖.*(加热|保温|凉了|过期|存放|能放)|饭盒.*(加热|凉了|过期|保存|能放)/.test(q)) {
+      const delivery = /外卖/.test(q)
+      const boxes = delivery ? Platform.food(s) : [...Kitchen.boxes(s), ...Platform.food(s)]
+      const row = boxes.find((v) => v.reheat) || boxes.find((v) => v.hot || v.reheated != null)
+      const plan = row?.reheat
+      const pending = delivery && Platform.orders(s).some((v) => v.kind === 'meal')
+      const where = plan
+        ? plan.reason || plan.name + '要 ¥' + plan.fee + '，约 ' + plan.min + ' 分钟。'
+        : row?.reheated != null
+          ? '已经回热过。'
+          : row?.hot
+            ? '还有余温。'
+            : pending
+              ? '外卖还没签收。'
+              : ''
+      const stamp = row ? row.name + '最迟留到 ' + W.when(row.expires) + '。' : ''
+      return reply([
+        stamp + where + '共享灶开放时，凉下来的饭盒或外卖主食能回热一次，每份 ¥2。同批一起热，原期限不延长。',
+        ['食袋里还剩什么？'],
+        [food, cook],
+      ])
+    }
+    if (
+      /专项扣除|市民服务|报警|交警|缴费|欠缴|代扣|补缴|救助|补助|互助餐|报案|离职补偿|补偿金|缴款/.test(q) &&
+      globalThis.Benefits
+    ) {
+      const v = Benefits.status(s)
+      const due = v.balance
+        ? '还欠 ' +
+          v.unpaid.length +
+          ' 期，共 ¥' +
+          v.balance +
+          '。救助、补助和报警暂停。可在柜台或手机上逐期补缴。'
+        : v.next
+          ? '下期 ' + W.date(v.next).md + ' 出账，当前' + (v.auto ? '已开代扣。' : '手动缴费。')
+          : '本季已经缴清。'
+      const action =
+        /报警|交警|报案/.test(q) && v.active
+          ? '可以向市警值班台报位置或问路况。'
+          : /离职补偿|补偿金/.test(q)
+            ? '离职补偿按月数税后到账 ¥0、4000、7000 或 10000。'
+            : '每月 10 日缴 ¥' + Benefits.monthly + '。'
+      return reply([action + due, ['停暖怎么办？'], [dues, link('看钱包', 'wallet')]])
+    }
+    if (
+      /停暖|供热|供暖|集体宿舍|避寒|寒潮|取暖点|冻死|急转床|过冬|今晚住|住哪|没地方睡|住宿|宿舍|公寓|酒店|旅店|旅馆|客房|房费|退房|入住/.test(
+        q
+      )
+    )
+      return reply(heater(s))
+    if (varietyQ && !price.test(q) && !nutritionQ.test(q)) return reply(variety(s, q))
+    if (nutritionQ.test(q) && !shelf.test(q) && !price.test(q.replace(/一共|合计/g, ''))) {
+      const named = mentions(q, true)
+      if (!named.length && /今天|今日|当天/.test(q)) return reply(today(s, q))
+      const selection = named.length ? named : lines
+      if (selection.length) return reply(nutrition(s, selection, q), item(selection[0].id)?.id || '')
+      if (/游离糖|总糖|添加糖/.test(q))
+        return reply([
+          '游离糖包括添加的糖和蜂蜜、糖浆、果汁里的糖。整果和原味奶里天然的糖不算游离糖。碳水还包括淀粉。',
+          ['红豆面包有多少游离糖？'],
+          [record, food],
+        ])
+    }
+    if (/衣服|车里怎么保暖|车厢保暖|防寒|睡袋|暖被|被子|保暖帘|车上怎么睡|车内供暖|车内保温/.test(q) && !direct) {
+      const van = Garage.model(s) !== 'none'
+      return reply([
+        van
+          ? '先铺开寝具，看看车窗有没有水、尾门能不能压紧。取暖包只能搭着用，严寒时还要看驻车改造和宿舍回执。'
+          : '车不在身边。先查今晚的房间、宿舍登记和手头的外套。',
+        ['停暖怎么办？', '还剩几片暖贴？'],
+        van ? [link('车窗与寝具', 'cabin'), link('驻车改造', 'retrofit'), post] : [post, link('看衣服', 'items')],
+      ])
+    }
+    if (
+      !direct &&
+      /外卖|专送|送餐|配送|运费|取货|取餐|取件|提货|订单|包裹|送到/.test(q) &&
+      !/送餐员|佣金|平台抽|骑手|送餐吗|跑外卖|抽成|抽点/.test(q)
+    ) {
+      const queue = Platform.orders(s)
+      const o = queue.find((v) => v.id === Number(q.match(/(?:第|#)(\d+)/)?.[1])) || queue[0]
+      const intro = o
+        ? '还有 ' +
+          queue.length +
+          ' 单。第 ' +
+          o.id +
+          ' 单 ' +
+          o.name +
+          '，实付 ¥' +
+          o.total +
+          '，' +
+          o.status +
+          '。' +
+          o.address +
+          '，' +
+          W.when(o.expires) +
+          ' 前取。' +
+          (o.reason || '')
+        : '暂时没有待签收的单。同店外卖货款满 ¥18，商超满 ¥100。专送运费是普通的两倍，能否吃到热饭还得看路程。'
+      return reply([intro, ['我也能送餐吗？', '如何接热水？'], [order, link('叫外卖', 'aisle:takeout')]])
+    }
+    if (/卖掉|转卖|二手|旧货|验货|能卖/.test(q) && x) {
+      const v = Resale.assess(s, x.id)
+      if (v)
+        return reply(
+          [
+            x.name +
+              '成色 ' +
+              v.condition +
+              '。' +
+              (v.reason ||
+                (v.offer &&
+                  '挂牌 ¥' + v.offer + '，扣一成手续费后净收 ¥' + (v.settlement.net / 100).toFixed(2) + '。') ||
+                '这件已没人收。'),
+            ['还能用几次？', '新品多少钱？'],
+            [old, food],
+          ],
+          x.id
+        )
+      return reply(
+        [
+          '06–22 时联系卖家，再按约去东站或红砖里。验货后才能看出实际损耗。钱交出去前再核对一遍品名和成色。',
+          ['本区多少钱？'],
+          [old],
+        ],
+        x.id
+      )
+    }
+    if (/送餐员|骑手|送餐吗|跑外卖|平台接活|开小店|卖炒面|平台抽|佣金|抽成|抽点|开出租|当司机/.test(q)) {
+      const role = /开小店|卖炒面|店家|档口/.test(q)
+        ? 'noodles'
+        : /开出租|司机/.test(q)
+          ? 'taxi'
+          : /货运|送货/.test(q)
+            ? 'freight'
+            : 'courier'
+      const last = s.vendor?.book?.findLast((v) => v.k === role && !v.drop)
+      const text = /平台抽|佣金|抽成|抽点/.test(q)
+        ? '我看不到别人的结算单。' +
+          (last
+            ? '你在' + W.when(last.end) + '那一班应结 ¥' + last.amount + '，垫款另记。'
+            : '你的接活台还没有这行的回单。')
+        : role === 'courier'
+          ? '站点借车，要先办取餐箱和借车码。接单前看清车篮租金，别把那笔也算进工钱。'
+          : role === 'noodles'
+            ? '先办共享厨房备案。领料和自带材料的价钱不同，灶租要先付。'
+            : '站点核验过才发车。先看台班或绑带要垫多少钱。'
+      return reply([text, ['哪有工作？'], [link('看平台工种', 'vendor:' + role)]])
+    }
+    if (/我能吃什么|包里|食袋|行李|哪样先吃|快过期|先吃什么|还有什么吃|有什么快/.test(q) && !direct)
+      return reply(bag(s))
+    if (
+      !direct &&
+      /便当|吃什么|推荐.*吃|现在吃啥|省钱吃|便宜.*饭|吃饭|我饿|好饿|吃点啥|便宜的现成|吃.*便宜|没钱吃|便宜.*吃|吃啥|来份饭|热饭/.test(
+        q
+      )
+    )
+      return reply(snack(s, q))
+    if (!direct && /怎么保存干粮|干粮.*保鲜|保管食物|保存食物|食物.*存放/.test(q))
+      return reply([
+        '食袋按到期先后取用。短保看最早那批的日期，干粮留意潮气。隔热袋和冰袋帮着减缓温差损耗，干燥剂能护住干货。',
+        ['什么快过期了？', '隔热袋多少钱？'],
+        [food, shop],
+      ])
+    if (!direct && /手机.*电|剩多少电|手机.*充电|还有多少电|电量|手机没电|手机电池/.test(q)) {
+      const p = W.power(s)
+      return reply([
+        '手机可用 ' +
+          Math.floor(p.usable) +
+          ' mAh，低温锁定 ' +
+          Math.round(p.locked) +
+          ' mAh。打开电池页能看充电点和费用。',
+        ['充电宝怎么用？'],
+        [link('电池与充电', 'battery')],
+      ])
+    }
+    if (!direct && /你能做什么|你能干嘛|如何提问|功能介绍|怎么问/.test(q))
+      return reply([
+        m
+          ? '我能查实价、翻食袋、看配方。问完了也可以浪费几分钟陪我聊聊。'
+          : '我能帮你看看哪份饭该先吃、配一锅菜，或者就陪你说一会儿话。',
+        ['什么快过期了？', '电煮锅和储能箱多少钱？', '讲个故事'],
+        [food, cook],
+      ])
+    if (/车上做饭|车上煮饭|车载做饭|做饭.*工具|做饭.*买|锅具|露天灶|灶位|厨具/.test(q) && !direct) {
+      return reply([
+        '车上停稳卸货，电煮锅配独立储能箱，两件标价共 ¥275。露天灶另用便携炒锅、户外炉具和燃料罐。车里禁用明火。',
+        ['电煮锅和储能箱一共多少钱？', '借灶多少钱？'],
+        [cook, old],
+      ])
+    }
+    if (/热水|水票|接水/.test(q) && (!x || !x.steep || /还差|几杯|用了|够不够/.test(q))) {
+      const t = Grocer.water(s)
+      return reply([
+        t.name +
+          '。' +
+          (t.reason || '现在能接 ' + t.uses + ' 杯，最早一笔到 ' + W.when(t.until) + '。') +
+          '本区便利店和超市每实付 ¥6 换一杯，六小时内有效，最多留三杯。',
+        ['火鸡面怎么泡？', '借灶多少钱？'],
+        [shop, cook],
+      ])
+    }
+    if (/借灶|共享灶|厨房怎么/.test(q) && !direct)
+      return reply([
+        '共享灶每天 06:00–21:00。一次 ¥8，自带餐具、饭盒能再省租用费。停水或封冻时先看灶位。',
+        ['车上做饭要哪些工具？'],
+        [link('选借灶', 'kitchen:bench')],
+      ])
+    if (x && (direct || describe || !q || q === x.id || /几份|还剩|还有几|有多少|多少片/.test(q))) {
+      if (price.test(q) && !making.test(q)) return reply(budget(s, q, lines), x.id)
+      if (shelf.test(q)) return reply(storage(s, x), x.id)
+      if (nutritionQ.test(q)) return reply(nutrition(s, lines, q), x.id)
+      if (/还剩|还有几|有多少|几份|多少片|能用几次|余次/.test(q))
+        return reply(
+          [
+            x.name + '，手上 ' + Provisions.qty(s, x.id) + ' 件。' + Resale.tip(s, x.id),
+            ['怎么用？', '多少钱？'],
+            [food],
+          ],
+          x.id
+        )
+      if (making.test(q) || ((x.steep || x.kitchen) && /怎么吃|可以吃|直接吃/.test(q)))
+        return reply(cuisine(s, x, lines, q), x.id)
+      if (tastes.test(q) && x.nutrients)
+        return reply(
+          [
+            x.name + '。' + x.detail + (x.spicy ? '有辣味。' : '') + (Provisions.tip(s, x) || ''),
+            ['每份营养呢？', '怎么吃？'],
+            [food],
+          ],
+          x.id
+        )
+      return reply(how(s, x), x.id)
+    }
+    if (/二手车|换车|卖车|买车|车况/.test(q))
+      return reply([
+        '先联系车主，约好地点再去验车。先把卖家自报的车况和验车结果对一遍。',
+        ['旧货怎么卖？'],
+        [link('看车市', 'motorpool'), link('车行', 'garage')],
+      ])
+    if (/旧货|卖东西|二手|验货/.test(q))
+      return reply([
+        '06–22 时联系卖家，再按约到场。信用低的卖家更可能高报成色，验货后能看余次和能否修补。东站和红砖里 08–18 时收货。',
+        ['怎么买车？'],
+        [old],
+      ])
+    if (/燃油|加油|油价|补能|续航|电车|汽油|柴油/.test(q)) {
+      const v = globalThis.Energy?.status(s)
+      const details =
+        v && v.unit && Number.isFinite(v.available) ? '现有 ' + v.available + ' ' + v.unit + '。' : ''
+      return reply([
+        details + '补能前先核对动力类型、单价和下一段路程。',
+        [],
+        [link('看补能', 'energy'), link('二手车市', 'motorpool')],
+      ])
+    }
+    if (/工作|招工|接单|上班|临时工|工牌|回信|地址|找活|中介/.test(q))
+      return reply([
+        '工牌、衣着、回信地址会影响录用。' +
+          (Dispatch.hasAddress(s) ? '你的回信地址还有效。' : '回信地址到了期，先去劳务窗口看代收信箱。'),
+        ['怎么当骑手？'],
+        [link('劳务窗口', 'dispatch'), link('招工纸', 'jobs')],
+      ])
+    if (/衣着|保暖|冻|暖气|寒冷|好冷|太冷/.test(q))
+      return reply([
+        '先看身体观察，再去照顾自己找暖身的地方。' +
+          (s.heat ? '手上有 ' + s.heat + ' 片取暖包。' : '手上没有取暖包。'),
+        ['停暖怎么办？', '暖贴多少钱？'],
+        [self, post, body],
+      ])
+    if (/口渴|喝水|疲劳|受伤|生病|睡不着|肚子|不舒服|身体|头痛|腹痛|好困/.test(q))
+      return reply([
+        '我只能看游戏里的状态。打开身体观察看提示，手头的水、饭和歇脚处都在照顾自己里。',
+        ['食袋里还有什么？'],
+        [body, self],
+      ])
+    if (/天气|下雪|刮风|气温/.test(q)) {
+      const w = W.weather(s)
+      return reply([
+        local(s) +
+          '，' +
+          w.sky +
+          '，现在 ' +
+          Math.round(w.temp) +
+          '°C。' +
+          (W.winter(s).alert || '出门前看一眼街区气象。'),
+        ['停暖怎么办？'],
+        [link('看天气', 'weather'), post],
+      ])
+    }
+    if (nutritionQ.test(q))
+      return reply([
+        '看一天吃了什么，先翻饮食记录。想查某样的营养，发包装上的名字给我。',
+        ['牛奶蛋白质有多少？'],
+        [link('饮食记录', 'diet'), food],
+      ])
+    if (describe || /价格|报价|怎么买|料理|烹饪|吃的|食材|干粮|保存|怎么用|营养|买东西|问一下价格/.test(q))
+      return reply([
+        '告诉我包装上的名字，或者从食袋里选一件。两三样一起报价也行。',
+        ['火鸡面多少钱？', '看看我的食袋'],
+        [food, shop],
+      ])
+    return talk(s, m, q, h)
+  }
+  globalThis.Answers = Object.freeze({ answer })
+})()

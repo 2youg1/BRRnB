@@ -1,0 +1,34 @@
+.xp[role=img]{--xp-image:url(art/xiangping.png);isolation:isolate;overflow:hidden;position:relative;--xp-tint:#16253925;background:linear-gradient(to top,#091528ab,var(--xp-tint) 62%),var(--xp-bg) var(--xp-pos) / var(--xp-size) no-repeat #203648;border-radius:2px;container-type:inline-size}
+.xp.xp-at-dusk{--xp-tint:#f190531c}
+.xp.xp-at-night{--xp-tint:#070d347a}
+.xp.xp-office{--xp-image:url(art/xiangping-office.png)}
+.xp.xp-frost{--xp-image:url(art/xiangping-frost.png)}
+.xp.xp-blue{--xp-image:url(art/xiangping-blue.png)}
+.xp.xp-ill{--xp-image:url(art/xiangping-ill.png)}
+.xp.xp-night{--xp-image:url(art/xiangping-night.png)}
+.xp.xp-work{--xp-image:url(art/xiangping-work.png)}
+.xp.xp-wet{--xp-image:url(art/xiangping-wet.png)}
+.xp.xp-nose{--xp-image:url(art/xiangping-nose.png)}
+.xp .xp-figure{display:block;position:absolute;inset:5% 0 -3%;background:var(--xp-image) var(--px) var(--py) /400% 400% no-repeat;clip-path:inset(1.8% 1.8% 2.1%);filter:drop-shadow(0 2px 4px #0a102880);image-rendering:auto}
+.xp.xp-at-night .xp-figure{filter:brightness(.88) saturate(.8) drop-shadow(0 0 3px #112445)}
+.xp.xp-work .xp-figure,.xp.xp-at-dusk .xp-figure{filter:sepia(.07) drop-shadow(0 0 4px #e6a85b45)}
+.mood .xp[role=img]{width:clamp(74px,20%,112px)}
+.xp-inset{display:block;flex:0 0 auto}
+.xp-inset .xp[role=img]{width:clamp(66px,23cqw,110px);box-shadow:inset 0 0 0 1px #a9ecff5b}
+.ob-story .xp[role=img]{width:clamp(78px,min(14vh,11vw),162px);margin-bottom:-.25em;background:none;box-shadow:none;overflow:visible;filter:drop-shadow(0 0 12px #0b1b2d);align-self:flex-end}
+.ob-story .xp-figure{filter:none}
+.ob-story .ob-words{margin-right:auto}
+@media (max-width:780px),(max-height:520px) {
+  .ob-story .xp[role=img]{width:clamp(60px,15vw,85px)}
+}
+@media (max-width:510px),(max-height:400px) {
+  .ob-story .xp[role=img]{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  body:not(.still) .xp-frost::after,body:not(.still) .xp-nose::after{content:"";pointer-events:none;position:absolute;bottom:26%;left:37%;width:30%;height:12%;background:radial-gradient(closest-side,#fffe 0%,#ddf8ff91 35%,#d5eef700);animation:xp-fog 3.9s ease-out infinite}
+  body:not(.still) .xp-nose::after{animation-duration:5.1s}
+  body:not(.still) .ob-story .xp{animation:xp-step .36s var(--pop) both}
+  body:not(.still) .ob-locked .xp{animation-delay:1.23s}
+}
+@keyframes xp-fog{0%,42%{opacity:0;transform:translate(0,0) scale(.55)}50%{opacity:.49}72%,100%{opacity:0;transform:translate(-95%,-98%) scale(2.05,2.5)}}
+@keyframes xp-step{from{opacity:0;translate:0 7%}}

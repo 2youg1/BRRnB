@@ -1,0 +1,861 @@
+;(() => {
+  'use strict'
+
+  const H = 3600
+  const D = 24 * H
+  const sites = [
+    ['北岸换班场', 35, '停炉厂外的旧料坪'],
+    ['渔市结算棚', 63, ''],
+    ['沿河桥下车场', 72, ''],
+    ['新湾地下货位', 87, ''],
+    ['东站行包停车楼', 79, ''],
+    ['城南重车院', 42, '废弃称台后的水泥地'],
+    ['船坞西货场', 55, '旧舾装厂的空场'],
+    ['半岛班车坪', 47, ''],
+    ['西山访客场', 51, ''],
+    ['松岭坡下车库', 58, ''],
+    ['空港短驳楼', 92, ''],
+    ['南湾会展货位', 64, '拆迁线外的老厂空坪'],
+    ['雪线换乘院', 58, ''],
+    ['粮仓过磅坪', 46, '废筒仓北侧的旧场'],
+    ['红砖里立体车库', 68, ''],
+    ['冰江地下停车厅', 89, ''],
+    ['环城班车场', 72, ''],
+    ['编组站货车院', 44, '断轨边的煤渣地'],
+    ['外海船台停车棚', 49, '停用铆接棚外的硬地'],
+    ['白塔访客停车楼', 74, ''],
+    ['旧师范校友车场', 56, ''],
+    ['果园集货坪', 32, '旧果窖门前的晒场'],
+    ['冷链园交接场', 82, ''],
+    ['会展后街货车场', 66, '拆掉的临展棚地基'],
+  ]
+  const model = (s) => globalThis.Garage?.model(s) ?? s.garage?.type ?? 'thin'
+  const vehicle = (s) => model(s) !== 'none'
+  const serial = (s) => s.garage?.lot || 0
+  const site = (s) => sites[s.loc]
+  const baseRate = (s) => Shangnanze.parking[s.loc] + (globalThis.Pressures?.has(s, 'overnight') ? 7 : 0)
+  const hours = (s) => (globalThis.Pressures?.has(s, 'permits') ? 8 : 12)
+  const threshold = (s) => (globalThis.Pressures?.has(s, 'stubs') ? 30 : 10)
+  const field = (s) => !globalThis.Pressures?.has(s, 'yards')
+  const dayRate = (s) => Math.ceil(baseRate(s) * 0.45)
+  const stamp = (t) =>
+    String(Math.floor(t / H) % 24).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0')
+  const deadline = (s, t) => (Math.floor(s.t / D) === Math.floor(t / D) ? '' : '次日 ') + stamp(t)
+  const shiftDay = (t) => Math.floor((t - 6 * H) / D)
+  const depots = [5, 13, 17]
+  function manifest(s, z, d) {
+    if (s.supply?.day !== d) {
+      const old = s.parking?.manifest
+      return old?.day === d ? old.loads[depots.indexOf(z)] : [0, 0]
+    }
+    let routes = 0,
+      units = 0
+    for (const r of s.supply.transit) {
+      if (r.due !== d + 1 || (r.from !== z && r.to !== z)) continue
+      routes++
+      units += r.qty
+    }
+    return [routes, units]
+  }
+  function loading(s, z = s.loc, t = s.t) {
+    const day = shiftDay(t) + 1
+    const quiet = { active: false, tag: '', start: 0, end: 0, extra: 0, worker: false, text: '' }
+    if (!depots.includes(z) || day < 1 || day > 100) return quiet
+    const [routes, units] = manifest(s, z, day)
+    if (!routes) return quiet
+    const startDay = (day - 1) * D
+    const market = Market.signal({ ...s, t: startDay + 12 * H }, z, day)
+    const volume = Math.max(routes, Math.ceil(units / 7)) + (market.rate >= 0 ? 1 : market.rate <= -30 ? -2 : 0)
+    if (volume < 14) return quiet
+    const heavy = volume >= 17
+    const start = startDay + (heavy ? 19 : 21) * H
+    const end = startDay + D + (heavy ? 6 : 4) * H
+    const ticket = (s.punches || []).some(
+      (x) =>
+        x.zone === z && !x.academy && x.job !== 'drive' && x.at >= startDay + 6 * H && x.at <= s.t && x.at < end
+    )
+    const docket = s.docks?.[z]
+    const worker = ticket || !!(docket && docket - D >= startDay + 6 * H && docket - D <= s.t && docket - D < end)
+    const extra = worker ? 0 : heavy ? 22 : 14
+    const active = t >= start && t < end
+    const tag = heavy ? '加开装卸班' : '夜间装卸'
+    const text =
+      stamp(start) +
+      ' 至 ' +
+      stamp(end) +
+      '，' +
+      routes +
+      ' 张运单、' +
+      units +
+      ' 组货。' +
+      (worker
+        ? '凭本班回单保留内场位，按原价。'
+        : '内场留给当班车。外场另收 ¥' + extra + '，本班签退或卸货凭回单免加收。')
+    return { day, active, tag, start, end, extra, worker, text, routes, units }
+  }
+  function conflict(s, from, until) {
+    const slot = loading(s, s.loc, from)
+    if (slot.start < until && slot.end > from) return slot
+    if (from % D < 6 * H && until > Math.floor(from / D) * D + 18 * H) {
+      const next = loading(s, s.loc, Math.floor(from / D) * D + 18 * H)
+      if (next.start < until && next.end > from) return next
+    }
+    return null
+  }
+  function nightRate(s) {
+    return baseRate(s) + (conflict(s, s.t, (shiftDay(s.t) + 1) * D + 6 * H)?.extra || 0)
+  }
+  function reservation(s, z = s.loc) {
+    const rows = s.l?.entries || []
+    for (let j = rows.length - 1; j >= 0; j--) {
+      const r = rows[j]
+      if (r.at <= s.t - D) break
+      const q = r.restBay
+      if (q && q.zone === z && q.lot === serial(s) && q.until > s.t) return q
+    }
+    return null
+  }
+  function right(s) {
+    const room = booking(s)
+    const bay = reservation(s)
+    const area = areaOf(s)
+    let until = Math.max(s.t, room?.until || 0, bay?.until || 0)
+    let name = room?.until === until ? '房费含院内停车' : bay?.until === until ? '休息泊位已付' : ''
+    const morning = Math.floor(s.t / D) * D + 6 * H
+    const dayEnd = Math.min(area.permit, morning + 12 * H)
+    if (until >= morning && dayEnd > until) {
+      until = dayEnd
+      name = '日票覆盖休息'
+    }
+    return { name, until }
+  }
+  function shelter(s, minutes = 180) {
+    if (!vehicle(s)) return { covered: false, until: s.t, minutes: 0, text: '手头没有车。' }
+    const q = right(s)
+    const day = s.t % D >= 6 * H && s.t % D < 18 * H
+    const limit = day ? Math.min(cover(areaOf(s)), Math.floor(s.t / D) * D + 18 * H) : 0
+    const until = Math.max(q.until, limit)
+    const available = Math.max(0, Math.floor((until - s.t) / 60))
+    const text = available
+      ? (limit > q.until ? '临停' : q.name) + '至 ' + deadline(s, until) + '。'
+      : '还没有休息泊位。'
+    return { covered: available > 0 && available >= minutes, until, minutes: Math.min(minutes, available), text }
+  }
+  const row = () => ({ grace: 0, permit: 0, until: 0, credit: 0 })
+  const empty = (s) => ({
+    lot: serial(s),
+    type: model(s),
+    zone: s.loc,
+    at: -1,
+    next: 0,
+    tick: -1,
+    moves: 0,
+    history: [],
+    local: sites.map(row),
+    scan: 0,
+    checkout: 0,
+    again: 0,
+    delay: 0,
+    position: '',
+    yardUntil: 0,
+    employer: '',
+  })
+  function read(s) {
+    const p = s.parking
+    if (!p || p.lot !== serial(s) || p.type !== model(s) || p.scan === undefined) return empty(s)
+    return p.local.length === 12 ? { ...p, local: p.local.concat(sites.slice(12).map(row)) } : p
+  }
+  const areaOf = (s) => read(s).local[s.loc]
+  const booking = (s, z = s.loc) => globalThis.Winter?.current?.(s, z)
+  const impounded = (s) =>
+    vehicle(s) &&
+    s.parking?.position === 'impound' &&
+    s.parking.zone === s.loc &&
+    s.parking.lot === serial(s) &&
+    Energy.relocation(s).blocked
+  const retrieval = (s) => '车留在保管点。补给后开走，或办本区日票。原地过夜另收保管费 ¥' + dayRate(s) + '。'
+  const discount = (s, area) => (area.until > s.t ? area.credit : 0)
+  const cover = (area) => Math.max(area.grace, area.permit)
+  function ensure(s) {
+    const p = (s.parking = read(s))
+    if (p.at < 0 || p.zone !== s.loc) {
+      p.zone = s.loc
+      p.at = s.t
+      p.position = ''
+      p.employer = ''
+      const until = cover(p.local[s.loc])
+      const check = until <= s.t && s.t >= p.again
+      p.checkout = check ? s.t + 600 : 0
+      if (check) p.again = s.t + 6 * H
+      p.scan = Math.max(s.t, until)
+      p.next = Math.max(p.checkout, p.scan)
+    }
+    return p
+  }
+  function arrive(s, from, api) {
+    if (!vehicle(s)) return
+    const p = ensure(s)
+    if (from !== s.loc) api?.note?.(s, site(s)[0], summary(s))
+    return p
+  }
+  function pass(s, id, fee) {
+    if (!vehicle(s) || !Number.isSafeInteger(fee) || fee <= 0 || !id || id === 'online') return
+    const p = ensure(s),
+      area = p.local[s.loc]
+    if (impounded(s) && id !== 'permit' && id !== '补给站') return
+    const hours = fee >= 80 ? 6 : fee >= 30 ? 4 : fee >= 10 ? 2 : 1
+    area.grace = Math.max(area.grace, s.t + hours * H)
+    p.scan = p.next = cover(area)
+    p.position = ''
+    p.checkout = 0
+    const value =
+      fee >= threshold(s) ? Math.min(Math.floor(Shangnanze.parking[s.loc] / 4), Math.floor(fee / 10)) : 0
+    if (value > 0 && value >= discount(s, area)) {
+      area.until = s.t + 12 * H
+      area.credit = value
+    }
+  }
+  function canBuy(s) {
+    return (
+      vehicle(s) &&
+      s.mode === 'city' &&
+      !s.loaded &&
+      !s.bench &&
+      !s.shift &&
+      !s.journey &&
+      !booking(s) &&
+      areaOf(s).permit <= s.t
+    )
+  }
+  function buy(s, api) {
+    api.assert(
+      vehicle(s) && s.mode === 'city' && !s.loaded && !s.bench && !s.shift && !s.journey,
+      '先把车卸空，再来登记。'
+    )
+    api.assert(!booking(s), '房费已含本区停车。')
+    api.assert(areaOf(s).permit <= s.t, '本区日票还有效。')
+    const cost = dayRate(s)
+    api.pay(s, '临停车票 · ' + site(s)[0], cost)
+    const p = ensure(s)
+    p.local[s.loc].permit = s.t + hours(s) * H
+    pass(s, 'permit', cost)
+    api.advance(s, 5)
+    api.note(s, site(s)[0], '日票到 ' + deadline(s, areaOf(s).permit) + '。可离场再进，留宿另计。')
+  }
+  const work = (s) =>
+    !s.reading &&
+    ['inside', 'outside'].includes(s.labor) &&
+    !!((s.bench?.job && ['trade', 'academy', 'local'].includes(s.bench.job.kind)) || (s.job && s.loaded))
+  function patrol(s, p, z, t) {
+    const [, chance, lot] = sites[z]
+    const draw = W.seedAt(s.seed, 91900 + Math.floor(t / (3 * H)) * 13 + z + (z >= 12 ? 100000 : 0))
+    const pressure = Math.min(3, p.moves)
+    if (field(s) && lot && t >= p.yardUntil && draw % 100 < 18)
+      return {
+        id: 'yard',
+        high: false,
+        min: 8,
+        chill: 0,
+        span: 120,
+        text: '看见' + lot + '。无主空地，绕行 8 分钟，可停 2 小时。',
+      }
+    const roll = (draw >>> 9) % 100
+    if (roll >= Math.min(98, chance + pressure * 8))
+      return {
+        id: 'quiet',
+        high: false,
+        min: 5,
+        chill: 0,
+        span: 90,
+        text: '路上没见警车。偷停找位 5 分钟，90 分钟后再巡。',
+      }
+    if (roll < Math.floor(chance / 4) + pressure * 7)
+      return {
+        id: 'tow',
+        high: true,
+        min: 45,
+        chill: 14,
+        span: 60,
+        text: '警车旁有移车板。偷停会被挪到区内保管点，取车 45 分钟，寒意 +14。',
+      }
+    return {
+      id: 'move',
+      high: true,
+      min: 20,
+      chill: 8,
+      span: 60,
+      text: '警车正巡街。偷停会被劝离，绕行 20 分钟，寒意 +8。',
+    }
+  }
+  function scout(s, z, arrivalTime = s.t) {
+    if (!vehicle(s) || !sites[z]) return { text: '', high: false }
+    const p = read(s),
+      area = p.local[z],
+      until = cover(area)
+    const room = booking(s, z)
+    if (room && room.until > arrivalTime)
+      return { text: '房费含停车至 ' + deadline(s, room.until) + '。', high: false }
+    if (z === s.loc && impounded(s)) return { text: retrieval(s), high: true, blocked: true }
+    if (until > arrivalTime) return { text: '本区已登记至 ' + deadline(s, until) + '。', high: false }
+    const actual = p.zone === z && p.at >= 0 && s.loc === z && s.t === arrivalTime
+    if (actual && p.position && p.next > s.t) return { text: position(s, p), high: false }
+    const notice = loading(s, z, arrivalTime)
+    const spot = patrol(s, p, z, actual ? p.scan : arrivalTime)
+    const shift = spot.id === 'move' || spot.id === 'yard'
+    const info = shift ? Energy.relocation({ ...s, loc: z, t: arrivalTime }) : null
+    return {
+      text:
+        (info?.blocked ? info.text + retrieval(s) : spot.text + (info?.text || '')) +
+        (notice.tag && arrivalTime < notice.end ? ' ' + notice.tag + '，' + notice.text : ''),
+      high: spot.high || !!info?.blocked,
+      blocked: !!info?.blocked,
+    }
+  }
+  function position(s, p) {
+    const end = deadline(s, p.next)
+    if (p.position === 'yard') return '无主空地可停至 ' + end
+    if (p.position === 'impound') return impounded(s) ? retrieval(s) : '已能开车离场'
+    const where = { move: '已被劝离', tow: '车被挪到保管点', quiet: '暂未见警车' }
+    return where[p.position] + ' · 无登记偷停，' + end + ' 再巡'
+  }
+  function consequence(s, p, api, manual) {
+    const found = patrol(s, p, s.loc, p.scan)
+    const movement = found.id === 'move' || found.id === 'yard' ? Energy.relocation(s) : null
+    if (manual && movement?.blocked) api.assert(false, '车辆开不动，先补给或登记日票。')
+    const spot = movement?.blocked
+      ? {
+          id: s.job?.route ? 'tow' : 'impound',
+          high: true,
+          min: 45,
+          chill: 14,
+          span: 60,
+          text: movement.text + (s.job?.route ? '' : retrieval(s)),
+        }
+      : movement
+        ? { ...found, text: found.text + movement.text }
+        : found
+    Energy.reposition(s, movement)
+    const due = manual ? s.t : p.next
+    p.checkout = 0
+    p.position = spot.id
+    p.scan = p.next = due + (spot.span + (manual ? spot.min : 0)) * 60
+    if (spot.id === 'yard') p.yardUntil = due + D
+    if (spot.high) {
+      p.moves = Math.min(3, p.moves + 1)
+      s.chill = Math.min(100, (s.chill || 0) + spot.chill)
+    }
+    const late = manual ? 0 : Math.min(spot.min, 90 - p.delay)
+    p.delay += late
+    const title = { impound: '车辆代管', move: '被劝离', tow: '移车通知', quiet: '背街偷停', yard: '无主空地' }[
+      spot.id
+    ]
+    const receipt = manual
+      ? '已用 ' + spot.min + ' 分钟。'
+      : late
+        ? '从下次作息中补记 ' + late + ' 分钟。'
+        : '本轮挪车耗时已计满。'
+    if (manual) api.advance(s, spot.min)
+    api.note?.(s, title, spot.text + receipt)
+  }
+  function canStealth(s) {
+    if (
+      !vehicle(s) ||
+      s.mode !== 'city' ||
+      s.loaded ||
+      s.bench ||
+      s.shift ||
+      booking(s) ||
+      impounded(s) ||
+      cover(areaOf(s)) > s.t
+    )
+      return false
+    const p = read(s)
+    return (p.zone !== s.loc || !p.position || s.t >= p.next) && !scout(s, s.loc).blocked
+  }
+  function act(s, cmd, api) {
+    api.assert(
+      cmd === 'stealth' && vehicle(s) && s.mode === 'city' && !s.loaded && !s.bench && !s.shift,
+      '现在不能在街边找位。'
+    )
+    api.assert(!booking(s) && cover(areaOf(s)) <= s.t, '本区已有登记。')
+    api.assert(!impounded(s), retrieval(s))
+    const p = ensure(s)
+    api.assert(!p.position || s.t >= p.next, '已经找过地方，等下一轮巡查。')
+    consequence(s, p, api, true)
+  }
+  function night(s, scheduled) {
+    const n = shiftDay(s.t)
+    const p = read(s)
+    const recent = p.history.filter((x) => n - shiftDay(x.at) < 7)
+    const local = recent.filter((x) => x.zone === s.loc)
+    const rank = Math.min(5, recent.length + Math.min(2, local.length))
+    const draw = W.seedAt(s.seed, 81900 + 17 * n + s.loc + (s.loc >= 12 ? 100000 : 0))
+    const [, chance, lot] = site(s)
+    const yard =
+      field(s) && lot && !scheduled && s.t >= p.yardUntil && !local.length && recent.length < 3 && draw % 100 < 29
+    const checks = Math.min(3, p.moves)
+    const guarded =
+      !yard && (scheduled || local.length > 0 || recent.length >= 2 || (draw >>> 9) % 100 < chance + 8 * checks)
+    const patrols = yard
+      ? 0
+      : guarded
+        ? Math.min(4, 1 + Math.floor((rank + checks) / 2) + Number(!!scheduled))
+        : 0
+    const loss = yard ? 1 : Math.min(4, 1 + Math.min(2, rank) + Number(patrols > 1))
+    const late = yard ? 15 : guarded ? 20 + 20 * patrols + 5 * checks : 10
+    const quality = yard
+      ? 0.88
+      : guarded
+        ? Math.max(0.15, 0.75 - 0.1 * rank - 0.06 * patrols - 0.03 * checks)
+        : 0.84
+    const name = yard ? lot : guarded ? '绕到背街挪车' : '趁无人时偷停'
+    const body = yard
+      ? '无主空地今晚能进。背风处已经停满，天亮前要收拾铺盖。'
+      : guarded
+        ? (scheduled ? '装卸通道要清场。' : '') + '巡查员可能敲窗劝离，得起来挪车。'
+        : '这会儿没人看守，睡时还得留意脚步声。'
+    const movement = Energy.relocation(s, Number(!!patrols || !!yard))
+    if (impounded(s) || movement?.blocked) {
+      const issue = impounded(s) ? retrieval(s) : '余量不够今晚挪车。先补给，或在本区办夜泊。'
+      return {
+        name: '无法挪车',
+        patrols,
+        fee: 0,
+        late,
+        broken: true,
+        loss,
+        quality: 0.15,
+        movement,
+        text: issue,
+        issue,
+      }
+    }
+    return {
+      name,
+      patrols,
+      fee: 0,
+      late,
+      broken: true,
+      loss,
+      quality: Math.round(quality * 100) / 100,
+      yard: !!yard,
+      movement,
+      text: name + '。' + body + (yard ? movement?.text || '' : patrols ? '临时挪车需留够半公里的余量。' : ''),
+    }
+  }
+  function plan(s, kind, minutes) {
+    const full = { fee: 0, late: 0, broken: false, loss: 0, quality: 1, text: '' }
+    if (!vehicle(s)) return full
+    const saved = discount(s, areaOf(s))
+    const end =
+      minutes === undefined
+        ? kind === 'doze'
+          ? s.t + 6 * H
+          : (shiftDay(s.t) + 1) * D + 6 * H
+        : s.t + minutes * 60
+    const access = right(s)
+    const until = Math.min(W.end, Math.max(s.t + 3 * H, end))
+    const included = kind !== 'rough' && (kind === 'hotel' || access.until >= end)
+    const schedule = conflict(s, kind === 'rough' ? s.t : access.until, kind === 'rough' ? end : until)
+    const name = schedule?.extra ? site(s)[0] + '外场' : site(s)[0]
+    const option = included
+      ? {
+          ...full,
+          included: true,
+          text: kind === 'hotel' ? '房费含院内停车。' : access.name + '至 ' + deadline(s, access.until) + '。',
+        }
+      : kind === 'rough'
+        ? night(s, schedule)
+        : {
+            ...full,
+            name,
+            until,
+            loading: schedule,
+            fee: baseRate(s) + (schedule?.extra || 0) - saved,
+            text:
+              name +
+              ' · 休息至 ' +
+              deadline(s, until) +
+              '。' +
+              (schedule?.extra
+                ? '装卸班外场加收 ¥' + schedule.extra + '。'
+                : schedule?.worker
+                  ? '当班回单免加收。'
+                  : '') +
+              (saved ? '本区小票抵 ¥' + saved + '。' : ''),
+          }
+    if (!included && kind !== 'rough' && impounded(s)) {
+      option.storage = dayRate(s)
+      option.fee += option.storage
+      option.text += '含代管费 ¥' + option.storage + '。'
+    }
+    const debt = read(s).delay
+    option.search = option.late
+    option.debt = debt
+    if (debt) {
+      option.late += debt
+      option.text += '白天挪车另耽误 ' + debt + ' 分钟。'
+    }
+    return option
+  }
+  function enter(s, kind, api, minutes, quote, keepDelay = false) {
+    if (!vehicle(s)) return
+    const ticket = quote || plan(s, kind, minutes)
+    if (ticket.issue) throw Error(ticket.issue)
+    const p = ensure(s)
+    const area = p.local[s.loc]
+    p.history = p.history.filter((x) => shiftDay(s.t) - shiftDay(x.at) < 7)
+    const wake = minutes == null ? (shiftDay(s.t) + 1) * D + 6 * H : s.t + minutes * 60
+    if (kind === 'rough') {
+      if (ticket.yard) {
+        Energy.reposition(s, ticket.movement)
+        p.yardUntil = s.t + D
+        api?.note?.(s, ticket.name, ticket.movement.text)
+      }
+      if (!p.history.some((x) => shiftDay(x.at) === shiftDay(s.t) && x.zone === s.loc))
+        p.history.push({ at: s.t, zone: s.loc })
+      p.history = p.history.slice(-7)
+    } else {
+      if (!ticket.included) {
+        const line = s.l?.entries?.at(-1)
+        if (line?.label === '休息泊位' && line.at === s.t && line.amount === -ticket.fee * 100 && !line.restBay) {
+          line.restBay = { zone: s.loc, lot: serial(s), until: ticket.until }
+          api?.note?.(s, '休息泊位', ticket.text)
+        } else if (quote) throw Error('还没有这张休息泊位收据。')
+        area.credit = 0
+        area.until = 0
+        area.grace = Math.max(area.grace, ticket.until + 3 * H)
+      }
+      const paid = ticket.included && booking(s)
+      if (paid) area.grace = Math.max(area.grace, paid.until)
+    }
+    p.scan = p.next = kind === 'rough' ? s.t : Math.max(wake, cover(area))
+    p.moves = p.checkout = 0
+    if (!keepDelay) p.delay = 0
+    p.position = ''
+  }
+  function wake(s, kind, api, reason, blocked = false) {
+    if (!vehicle(s) || kind !== 'rough') return
+    const p = ensure(s)
+    const moved = reason === 'relocate'
+    if (moved) {
+      p.moves = Math.min(3, p.moves + 1)
+      p.position = blocked ? 'impound' : 'move'
+      if (blocked) api?.note?.(s, '车辆代管', retrieval(s))
+    }
+    const next = moved ? s.t + H : s.t
+    p.scan = p.next = Math.max(next, cover(p.local[s.loc]))
+  }
+  function tick(s, api) {
+    if (!vehicle(s) || s.mode !== 'city') return
+    if (s.parking && s.t % D === 0 && s.supply?.day === Math.floor(s.t / D)) {
+      const day = s.supply.day
+      s.parking.manifest = { day, loads: depots.map((z) => manifest(s, z, day)) }
+    }
+    if (s.transit) return
+    const p = ensure(s)
+    if (p.manifest && s.t >= p.manifest.day * D + 6 * H) delete p.manifest
+    if (p.tick === s.t) return
+    p.tick = s.t
+    const paid = booking(s)
+    if (paid) {
+      p.scan = p.next = Math.max(p.next, paid.until)
+      return
+    }
+    if (impounded(s)) return
+    if (p.position === 'impound') p.position = ''
+    if (s.refueling || s.asleep || s.recline || s.labor === 'drive' || work(s)) {
+      if (work(s)) {
+        const id = shiftDay(s.t) + '/' + s.loc + '/' + (s.bench?.job.kind || 'load')
+        if (p.employer !== id)
+          api.note?.(s, '当班临时车位', '雇主担保本次装货或当班操作。停手离岗、阅读和留宿另计。')
+        p.employer = id
+      }
+      if (p.next < s.t) p.scan = p.next = s.t
+      return
+    }
+    const area = p.local[s.loc]
+    if (s.t < cover(area) || s.t <= p.at || s.t <= p.checkout) return
+    if (s.t >= p.next) consequence(s, p, api, false)
+  }
+  function summary(s) {
+    if (!vehicle(s)) return ''
+    const area = areaOf(s),
+      until = cover(area),
+      p = read(s)
+    const bay = reservation(s)
+    const term = area.permit >= area.grace ? '日票' : '临停'
+    const paid = booking(s)
+    const prefix = paid
+      ? '房费含停车至 ' + deadline(s, paid.until)
+      : impounded(s)
+        ? retrieval(s)
+        : bay
+          ? '休息泊位至 ' + deadline(s, bay.until) + ' · 停车至 ' + deadline(s, until)
+          : work(s)
+            ? '雇主当班凭证'
+            : until > s.t
+              ? term + '至 ' + deadline(s, until)
+              : p.position && p.next > s.t
+                ? position(s, p)
+                : '无登记偷停 · ' +
+                  (p.checkout >= s.t ? '剩 ' + Math.ceil((p.checkout - s.t) / 60) + ' 分结账，' : '') +
+                  '巡查可劝离或移车'
+    return site(s)[0] + ' · ' + prefix + ' · 夜泊 ¥' + plan(s, 'park').fee
+  }
+  function bayArt(s, allowed, watch) {
+    const night = s.t % D < 6 * H || s.t % D >= 18 * H
+    const color = allowed ? '92e5c9' : watch.high ? 'ff9569' : 'ffd58c'
+    const road = night ? '26394e' : '425b6b'
+    const rect = (x, y, w, h, c) =>
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#' + c + '"/>'
+    const source = globalThis.Motorpool
+    const lot = source?.card(s, source?.current(s))
+    const van = source ? (lot ? source.art(lot) : source.legacy(s, model(s))) : ''
+    const window = globalThis.Logbook?.skyline(s, 40, night) || rect(0, 0, 192, 40, '527182')
+    const city =
+      window + rect(0, 40, 192, 38, road) + rect(0, 37, 192, 4, '89a2b1') + rect(0, 37, 192, 2, 'c3d4dc')
+    const lane =
+      '<path d="M0 65h192v2H0zM42 42h2l-9 23h-2zM143 42h2l8 23h-2z" fill="#a1b7be"/>' +
+      Array.from({ length: 8 }, (_, i) => rect(i * 26, 73, 16, 1, '778e9f')).join('')
+    const light =
+      rect(21, 8, 2, 41, '132539') +
+      rect(21, 7, 19, 2, '162c41') +
+      rect(30, 9, 10, 2, 'ffe3ad') +
+      (night ? '<path d="M32 11h8l29 46H1z" fill="#f8cd8d" opacity=".13"/>' : '')
+    const post =
+      rect(161, 13, 3, 42, '1c344a') +
+      rect(164, 13, 1, 42, '638696') +
+      rect(152, 9, 22, 23, '142535') +
+      rect(153, 10, 20, 21, 'c9dfe3') +
+      rect(154, 11, 18, 19, '285980') +
+      '<path d="M158 14h8v1h2v7h-2v1h-5v4h-3zM161 17v3h4v-3z" fill="#eef7eb" fill-rule="evenodd"/>' +
+      rect(155, 33, 16, 7, '152537') +
+      '<g class="lb-bulb">' +
+      rect(157, 35, 12, 3, color) +
+      '</g>'
+    const patrol =
+      !allowed && watch.high
+        ? '<g class="lb-patrol">' +
+          rect(3, 32, 23, 7, '9bbbc7') +
+          rect(7, 29, 13, 4, '405872') +
+          rect(9, 27, 5, 2, '78c1ef') +
+          rect(14, 27, 5, 2, 'ff7967') +
+          rect(5, 37, 5, 4, '183144') +
+          rect(19, 37, 5, 4, '183144') +
+          '</g>'
+        : ''
+    return (
+      '<div class="lb-lot"><svg class="lb-pane" aria-hidden="true" viewBox="0 0 192 78" shape-rendering="crispEdges">' +
+      city +
+      lane +
+      patrol +
+      light +
+      post +
+      '</svg><div>' +
+      van +
+      '</div></div>'
+    )
+  }
+  function board(s, ui) {
+    const shift = loading(s)
+    if (!shift.tag || s.t >= shift.end) return ''
+    const { label, note, row, fee } = ui
+    let text = label(shift.tag + ' · ' + (shift.active ? '正在装车' : '今晚排班')) + note(shift.text)
+    if (!shift.extra || s.loaded || s.shift || s.bench || s.journey) return text
+    const nearby = Shangnanze.network(W.zones, false)[s.loc]
+    const other = nearby
+      .map((r, z) => ({ z, r }))
+      .filter((v) => v.z !== s.loc)
+      .sort((a, b) => a.r.min - b.r.min)
+      .slice(0, 4)
+      .map(({ z }) => {
+        const road = W.road(s, s.loc, z)
+        const at = s.t + road.min * 60
+        const price = plan({ ...s, t: at, loc: z }, 'park').fee
+        const travel = road.energy?.total ?? road.fee
+        return { z, min: road.min, price, travel }
+      })
+      .filter((v) => v.price < nightRate(s) && s.t + v.min * 60 < W.end)
+      .sort((a, b) => a.price + a.travel - b.price - b.travel)[0]
+    if (other)
+      text += row(
+        'nav:area:' + other.z,
+        '另看' + sites[other.z][0],
+        W.zones[other.z][0] + ' · 单程 ' + other.min + ' 分钟 · 路耗约 ' + fee(other.travel),
+        '夜泊约 ' + fee(other.price)
+      )
+    return text
+  }
+  function view(s, ui) {
+    if (!vehicle(s)) return ''
+    const { row, label, note, fee, line } = ui
+    const area = areaOf(s),
+      saved = discount(s, area),
+      r = plan(s, 'rough')
+    const marked = work(s) || !!booking(s) || cover(area) > s.t
+    const p = read(s),
+      vacant = p.position === 'yard' && p.next > s.t && !marked
+    const watch = scout(s, s.loc)
+    const ticket = !canBuy(s)
+      ? ''
+      : row(
+          'permit',
+          '登记本区日票',
+          '付费起 ' + hours(s) + ' 小时内可重返 · 办理 5 分钟 · 仅 06:00 至 18:00 可在票内休息',
+          fee(dayRate(s))
+        )
+    const hide = watch.blocked
+      ? row('nav:energy', '去补给站', watch.text)
+      : canStealth(s)
+        ? row('stealth', '试着在附近找位', watch.text, '¥0')
+        : ''
+    const guarded = !!r.patrols || watch.high
+    const state = marked ? '已登记' : impounded(s) ? '已代管' : vacant ? '无主空地' : '未登记'
+    const night = plan(s, 'park').fee
+    const receipt =
+      '<div class="lb-stub"><div><small>夜泊 ／ 本区计费</small><b>夜泊 ' +
+      fee(night) +
+      '</b></div><div><small>日票 ' +
+      hours(s) +
+      ' 小时</small><b>' +
+      fee(dayRate(s)) +
+      '</b></div></div>'
+    const status = summary(s)
+      .slice(site(s)[0].length + 3)
+      .replace(/ · 夜泊 ¥[0-9]+$/, '')
+    return (
+      '<div class="lb lb-park"><div class="lb-panel"><div class="lb-band"><div><small>' +
+      W.zones[s.loc][0] +
+      ' ／ ' +
+      stamp(s.t) +
+      '</small><b>' +
+      site(s)[0] +
+      '</b></div>' +
+      '<span class="' +
+      (marked || vacant ? '' : 'lb-unpaid') +
+      '">' +
+      state +
+      '</span></div>' +
+      bayArt(s, marked || vacant, watch) +
+      '<p class="lb-alert">' +
+      status +
+      '</p></div>' +
+      ticket +
+      hide +
+      receipt +
+      board(s, ui) +
+      note('休息泊位至少三小时，票面时间内可再睡。到点后还能停车三小时。') +
+      (saved
+        ? line('已抵 · ' + deadline(s, area.until) + ' 前有效', '−' + fee(saved))
+        : note('线下消费可临停。满 ¥' + threshold(s) + ' 起抵一次本区夜泊，取最高一张。')) +
+      label('不登记留宿') +
+      note(
+        r.issue ||
+          (r.yard
+            ? '能绕去' + r.name + '，要开半公里。'
+            : r.patrols || watch.high
+              ? '入口有巡查车，睡着了也可能要挪车。'
+              : '有人沿着车位看车窗，钥匙得放在手边。')
+      ) +
+      '<div class="lb-values"><div><small>路侧</small><b>不计时</b></div><div><small>遮蔽</small><b>背街</b></div><div><small>巡查</small><b>' +
+      (guarded ? '频繁' : '不定时') +
+      '</b></div></div></div>'
+    )
+  }
+  function validBills(s) {
+    for (const r of s.l?.entries || []) {
+      const q = r.restBay
+      if (q === undefined) continue
+      if (!q || r.label !== '休息泊位' || r.kind !== 'cash' || !Number.isInteger(q.zone) || !sites[q.zone])
+        return false
+      if (!Number.isSafeInteger(q.lot) || q.lot < 0 || q.lot > serial(s)) return false
+      if (!Number.isSafeInteger(q.until) || q.until <= r.at || q.until > Math.min(W.end, r.at + D)) return false
+      const base = Shangnanze.parking[q.zone]
+      const max = base + 7 + (depots.includes(q.zone) ? 22 : 0) + Math.ceil((base + 7) * 0.45)
+      if (
+        !Number.isInteger(r.amount / 100) ||
+        -r.amount < 100 * (base - Math.floor(base / 4)) ||
+        -r.amount > 100 * max
+      )
+        return false
+    }
+    return true
+  }
+  function valid(s) {
+    const p = s.parking
+    if (!validBills(s)) return false
+    if (p === undefined) return true
+    const int = (x, min, max) => Number.isSafeInteger(x) && x >= min && x <= max
+    const zone = (z) => int(z, 0, sites.length - 1)
+    const until = (t) => int(t, 0, s.t + 2 * D)
+    const m = p?.manifest
+    if (
+      m !== undefined &&
+      (!m ||
+        !int(m.day, 1, Math.floor(s.t / D)) ||
+        !Array.isArray(m.loads) ||
+        m.loads.length !== depots.length ||
+        !m.loads.every(
+          (a) => Array.isArray(a) && a.length === 2 && int(a[0], 0, 4096) && int(a[1], a[0], 409600)
+        ))
+    )
+      return false
+    return (
+      !!p &&
+      int(p.lot, 0, Number.MAX_SAFE_INTEGER) &&
+      ['thin', 'long', 'insulated'].includes(p.type) &&
+      zone(p.zone) &&
+      int(p.at, 0, s.t) &&
+      until(p.next) &&
+      int(p.tick, -1, s.t) &&
+      (p.tick === -1 || p.tick % 60 === 0) &&
+      int(p.moves, 0, 3) &&
+      until(p.scan) &&
+      until(p.checkout) &&
+      until(p.again) &&
+      until(p.yardUntil) &&
+      int(p.delay, 0, 90) &&
+      ['', 'move', 'tow', 'quiet', 'yard', 'impound'].includes(p.position) &&
+      typeof p.employer === 'string' &&
+      p.employer.length <= 60 &&
+      Array.isArray(p.local) &&
+      [12, sites.length].includes(p.local.length) &&
+      p.zone < p.local.length &&
+      p.local.every(
+        (a, i) =>
+          !!a &&
+          until(a.grace) &&
+          int(a.permit, 0, s.t + 12 * H) &&
+          until(a.until) &&
+          int(a.credit, 0, Math.floor((Shangnanze.parking[i] || 0) / 4)) &&
+          (!a.credit || a.until > 0)
+      ) &&
+      Array.isArray(p.history) &&
+      p.history.length <= 7 &&
+      p.history.every((x, i) => !!x && zone(x.zone) && int(x.at, 0, s.t) && (!i || x.at >= p.history[i - 1].at))
+    )
+  }
+  globalThis.Parking = {
+    hours,
+    loading,
+    wake,
+    shelter,
+    nightRate,
+    dayRate,
+    impounded,
+    canBuy,
+    plan,
+    enter,
+    pass,
+    buy,
+    arrive,
+    tick,
+    summary,
+    view,
+    valid,
+    scout,
+    act,
+    canStealth,
+  }
+})()

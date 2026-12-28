@@ -1,0 +1,471 @@
+;(() => {
+  'use strict'
+  let serial=0
+  const list=(n,render)=>Array.from({length:n},(_,i)=>render(i)).join('')
+  const svg=(cls,box,body)=>'<svg class="'+cls+'" viewBox="0 0 '+box+'" aria-hidden="true" fill="none">'+body+'</svg>'
+  const marks={
+    card:'<rect x="5" y="14" width="54" height="36" rx="8" fill="#81ffe1"/><path d="M5 24h54v7H5Z" fill="#00685f"/><rect x="12" y="38" width="15" height="5" rx="2.5" fill="#094746"/>',
+    stack:'<path d="M7 40l25 13 25-13M7 30l25 13 25-13" stroke="#9bdcff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5"/><path d="M5 20l27-12 27 12-27 14Z" fill="white"/>'
+  }
+  const utility=k=>'<i class="hs-icon hs-'+k+'">'+svg('hs-mark','64 64',marks[k])+'</i>'
+  const glyph=(d,cls='')=>svg('hs-glyph '+cls,'24 24','<path d="'+d+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>')
+  const next=glyph('M9 5l7 7-7 7')
+  const bolt=glyph('M14 2L4 14h7l-1 8 10-13h-7Z')
+  const snow=glyph('M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M7 19l1-4-4-1M17 5l-1 4 4 1')
+  function harbor(s) {
+    const hour=W.minute(s)/60
+    const night=hour<6||hour>=18
+    const day=!night&&hour>=9&&hour<15
+    const climate=W.weather(s)
+    const cold=climate.temp<=-7
+    const wet=climate.precip>0
+    const haze=Math.min(.38,Math.max(0,(12-climate.visibility)/26))
+    const veil='<path d="M0 125H400V264H0Z" fill="url(#hsFog)" opacity="'+(haze+(cold?.16:0))+'"/>'
+    const flakes=wet?'<g class="hs-flurry" stroke="#fdffff" stroke-linecap="round">'+list(43,i=>'<path d="M'+(i*59%426)+' '+(12+i*31%218)+'l-'+(climate.sky==='冻雨'?3:.6)+' '+(climate.sky==='冻雨'?7:1)+'" stroke-width="'+(i%4*.48+.6)+'" opacity="'+(.26+i%6*.1)+'"/>')+'</g>':''
+    const breath=cold?'<g class="hs-frostglass"><ellipse cx="0" cy="216" rx="103" ry="163" fill="url(#hsIce)"/><ellipse cx="400" cy="219" rx="131" ry="193" fill="url(#hsIce)"/></g>':''
+    const [top,mid,low,light,tint,sea]=night?['#071433','#243870','#6571ac','#fffad7','#726cc1','#202f65']:day?['#24468c','#508fbf','#fed5ac','#fff0b6','#ffc2a6','#4984a3']:['#262954','#7b6494','#ffad77','#ffefb9','#ffaa79','#7f6080']
+    const crane='<path d="M0 0h4v-44h-4Zm-8-40h19v5H-8Zm-5-7h56v2h-56Zm10 0 5-10 5 10Z"/><path d="M-12-47l14-10 31 10m-45 6 52-6m-47 47 9-15L11 0M33-46v22" fill="none" stroke="currentColor" stroke-width=".9"/>'
+    const hills=[
+      'M0 166l18 4 18 16 17-7 20 11 19-15 25 14 18-2 21 8 17-5 18 13 21-4 23 8 15-6 12 5 16-4 17-22 11 3 10-7 17 3 22-21 10-7 14 8 9-5 12 6v90H0Z',
+      'M0 172l31 23 35-1 15 10 21-9 21 10 15-5 19 12 42-2 14 7 34 1 18-3 30-16 13 1 28-10 8 2 34-20 26-2v77H0Z',
+      'M0 186l24 19 25 1 11 7 9-1 23 11 17-1 19 12 93-1 34-2 22-8 25-4 31-14 17 4 50-18v55H0Z'
+    ]
+    const x=night?304:hour<9?84:hour>=15?305:255+(hour-9)*6
+    const tower=list(40,i=>{
+      const h=4+(i*7%17)+(i%5===0?9:0)
+      return '<path d="M'+(i*10)+' 242v-'+h+'h'+(5+i%8)+'v'+h+'Z" fill="'+(i%2?'#2a4265':'#234363')+'"/><path d="M'+(i*10+1)+' '+(245-h)+'h3" stroke="'+(i%3?light:'#91c1d9')+'"/>'
+    })
+    return '<svg viewBox="0 0 400 360" preserveAspectRatio="none" class="hs-harbor" aria-hidden="true">'+
+      '<defs><linearGradient id="hsFog" x2="0" y2="1"><stop stop-color="#b9cad9" stop-opacity="0"/><stop offset=".68" stop-color="#ebffff"/><stop offset="1" stop-color="#b9cad9" stop-opacity="0"/></linearGradient>'+
+      '<radialGradient id="hsIce"><stop stop-color="#e4f7ff" stop-opacity=".82"/><stop offset=".56" stop-color="#a9cff3" stop-opacity=".22"/><stop offset="1" stop-color="#b9cad9" stop-opacity="0"/></radialGradient>'+
+      '<linearGradient id="hsSky" x2="0" y2="1"><stop stop-color="'+top+'"/><stop offset=".39" stop-color="'+mid+'"/><stop offset=".60" stop-color="'+low+'"/><stop offset=".69" stop-color="'+sea+'"/><stop offset="1" stop-color="#0a172c"/></linearGradient><radialGradient id="hsSun"><stop stop-color="'+light+'" stop-opacity=".7"/><stop offset="1" stop-color="'+tint+'" stop-opacity="0"/></radialGradient></defs>'+
+      '<path fill="url(#hsSky)" d="M0 0h400v360H0z"/><circle cx="'+x+'" cy="181" r="125" fill="url(#hsSun)"/><circle cx="'+x+'" cy="181" r="26" fill="'+light+'"/>'+
+      (night?list(40,i=>'<circle cx="'+(i*37%400)+'" cy="'+(i*17%134+20)+'" r="'+(.45+i%3*.27)+'" fill="#d8f1ff" opacity=".'+(i%6+2)+'"/>'):'')+
+      (night?'<circle cx="'+(x+11)+'" cy="174" r="23" fill="#8a88bd"/><path d="M141 146l2 5 6 2-6 2-2 5-2-5-6-2 6-2Z" fill="white" opacity=".7"/>':'')+
+      '<g class="hs-mist" fill="'+light+'" opacity=".27"><path d="M0 132h35l26 4h49l-17 3H0ZM186 167h48l15-2h46l30 5H219Zm110-31 50-5h54v7h-85ZM15 164h98l23 3H62Z"/></g>'+
+      hills.map((d,i)=>'<path d="'+d+'" opacity="'+[.37,.65,1][i]+'" fill="'+['#967c95','#59648b','#344c71'][i]+'"/>').join('')+
+      veil+'<g opacity=".85">'+tower+'</g><path d="M0 242h400" stroke="'+low+'" stroke-width="1.5"/>'+
+      '<g class="hs-rays" transform="translate('+x+' 243)" fill="'+light+'">'+list(32,i=>'<rect x="'+(i%7*5-21)+'" y="'+(i*1.55)+'" width="'+(i%5*5+2)+'" height=".75" opacity="'+(.80-i*.023)+'"/>')+'</g>'+
+      '<g color="#122842" fill="currentColor"><g transform="translate(43 239) scale(1.21)">'+crane+'</g><g transform="translate(81 238) scale(.73)">'+crane+'</g><path d="M0 217h23v16h66v5h26v8H0ZM307 238h14v-6h20v-5h13v-7h16v-8h30v39h-93Z"/><path d="M337 236q5-24 7-51h4l5 51Z"/><path d="M338 186h15l-8-6Zm1 7h14v4h-14Z"/></g>'+
+      '<path fill="'+light+'" d="M343 187h5v5h-5ZM13 227h8v3h-8Zm56 8h13v2H69Zm298-10h3v3h-3Zm10 0h10v3h-10Z"/><path class="hs-beacon" d="M344 188 170 170v29l174-7Z" fill="'+light+'" opacity=".17"/>'+
+      '<g class="hs-skiff"><path d="M145 251h41l-6 6h-29Zm11-6h11v7h-11Zm-2-2h14v2h-14Z" fill="#0f213c"/><path d="M152 253h29M160 247h4" stroke="#fff1ae" stroke-width="1.3"/><path d="M136 257h17m-7 3h34" stroke="#e7edff" opacity=".48"/></g>'+
+      (night||wet?'':'<g class="hs-birds" stroke="#273656" fill="none" stroke-width="1.5" stroke-linecap="round"><path d="M97 160q5-2 9 3 2-5 7-5m5-6q3-1 6 3 3-4 7-4m-45 19q3-1 5 1 3-3 5-3"/></g>')+
+      '<g stroke="#b7d7ef" opacity=".25">'+list(29,i=>'<path d="M'+(i*97%400)+' '+(246+i*19%50)+'h'+(4+i%10*1.5)+'"/>')+'</g>'+breath+flakes+'</svg>'
+  }
+
+  function aura(){
+    return svg('hs-aura','146 126',list(22,i=>'<path d="M6 97Q31 12 95 11Q141 33 117 76Q88 119 6 97Z" transform="rotate('+(i*5-61)+' 80 59)" stroke="hsl('+(162+i*8)+',100%,81%)" stroke-width="1.6" opacity=".78"/>'))
+  }
+  function ring(percent,icon){
+    return '<span class="hs-ring">'+svg('hs-ringchart','48 48','<circle cx="24" cy="24" r="20" stroke="currentColor" stroke-opacity=".2" stroke-width="4"/><circle cx="24" cy="24" r="20" pathLength="100" stroke="currentColor" stroke-linecap="round" stroke-width="4" stroke-dasharray="'+percent+' 100" transform="rotate(-90 24 24)"/>')+icon+'</span>'
+  }
+  function view(s,ui){
+    const {when,day,clock,date,forecast,phoneTemp,power,level,zones,apps,orders,service,chargeFee,planPrice,D,H}=W
+    const {act,row,line,note,primary,cabinLink,cash,money}=ui
+    const logo=(k,tier=level(s,k))=>marks[k]?utility(k):Brand.icon(k,tier)
+    const p=power(s)
+    const network=Ledger.network(s)
+    const paymentCost=19+network.extra
+    const remaining=t=>{
+      const days=Math.floor(t/D),hours=Math.floor(t%D/H)
+      if(days)return days+' 天'+(hours?' '+hours+' 小时':'')
+      if(hours)return hours+' 小时'
+      return '不足一小时'
+    }
+    const walletLinks=()=>[globalThis.Benefits,globalThis.Energy].map(v=>v?.link?.(s,ui)||'').join('')
+    const barrier=q=>q.amount>network.limit?'弱网限 '+cash(network.limit):q.amount>electronic?'电子余额不足':s.l.bill?.arrears?'账单欠付':p.usable<paymentCost?'可用电量不足':''
+    function overhang(q){
+      if(q.overhang<=0)return ''
+      const ratio=100*Math.max(0,Math.min(1,(q.seconds-q.overhang)/Math.max(q.seconds,1)))
+      return '<span class="hs-tail"><span>冬季结束后还剩 '+remaining(q.overhang)+'，本季用不到。</span><i aria-hidden="true" style="--hs-lived:'+ratio+'%"></i></span>'
+    }
+    function confirm(k,q){
+      const issue=barrier(q)
+      const balance=electronic-q.amount
+      const after=balance>=0?'扣后余 '+cash(balance):'还差 '+cash(-balance)
+      const outside=overhang(q)
+      const line=(label,b)=>'<span class="hs-proof"><span>'+label+'</span><b>'+b+'</b></span>'
+      const details=(q.toll?line('其中通道费',cash(q.toll)):'')+line('电子余额 '+cash(electronic),after)+
+        line('有效至',when(q.until))+line('订阅与支付耗电',paymentCost+' mAh')
+      const state=issue?'<span class="hs-refuse">'+issue+' · 无法扣款</span>':''
+      return '<section class="hs-bill hs-proof'+q.tier+'"><span class="hs-accept">'+logo(k,q.tier)+
+        '<span><small>'+(q.upgrading?'升级补差':'本次扣款')+'</small><strong>'+cash(q.amount)+'</strong></span></span>'+
+        details+state+'<small>'+outside+'到期停用，不自动续费。</small></section>'
+    }
+    const electronic=W.digital(s)
+    const bill=Ledger.nextBill(s.l)
+    const urgent=bill&&(bill.arrears>0||bill.due<=s.t+D)
+    const billLabel=bill?.arrears?'待补扣':'手机账单'
+    const detail=bill?(bill.arrears?'含欠款 '+cash(bill.arrears)+' · ':'')+when(bill.due)+' 从电子余额扣款':''
+    const billLine=bill?act('nav:wallet','<span><b>'+billLabel+'</b><small>'+detail+'</small></span><strong>'+cash(bill.amount)+'</strong>'+next,'hs-expense'+(urgent?' hs-due':'')):''
+    const keys=Object.keys(apps)
+    const active=keys.filter(k=>level(s,k)).sort((a,b)=>s.subs[a].until-s.subs[b].until)
+    const first=active[0]
+    const soon=first&&s.subs[first].until<=s.t+D
+    const badge=(k,rank=level(s,k))=>'<em class="hs-badge hs-b'+rank+'">'+(rank?W.plans[k][rank-1].name:s.subs[k]?'已到期':'未订阅')+'</em>'
+    const tariff=W.pressures(s).find(e=>e.key==='tariff')
+    const quote=(k,tier)=>planPrice({...s,subs:{}},k,tier)
+    const total=active.reduce((sum,k)=>sum+quote(k,level(s,k)),0)
+    const health=phoneTemp(s)
+    const low=p.percent<=20
+    const wet=!Moisture.canCharge(s)
+    const state=wet?'接口受潮':!p.usable?'电量不足':low?'低电量':p.locked>=1?'低温限电':''
+    const title=(name,value='')=>'<div class="hs-title"><h3>'+name+'</h3><span>'+value+'</span></div>'
+    const envelope=(body,tier=0,key='')=>'<div class="hs-view hs-tier'+tier+' hs-view-'+key+'">'+body+'</div>'
+    function status(key){
+      const [view,k]=key.split(':')
+      const tier=k&&['app','plan','weather','vitals'].includes(view)?level(s,k):0
+      const home=key==='phone'
+      const pill=state?act('nav:battery',(wet||low?bolt:snow)+state,'hs-island hs-issue'): '<div class="hs-island" aria-hidden="true"><i></i></div>'
+      const strength=4-[0,2,5,8].indexOf(network.extra)
+      const signal=svg('hs-signal','19 13',list(4,i=>'<rect x="'+i*5+'" y="'+(9-i*3)+'" width="3.5" height="'+(4+i*3)+'" fill="currentColor" opacity="'+(i<strength?1:.28)+'" rx="1.25"/>'))
+      const cell='<i class="hs-cell'+(low?' hs-low':'')+'" style="--soc:'+p.percent+'%"><b>'+p.percent+'</b></i>'
+      return (home&&p.usable?harbor(s):'')+'<div class="hs-status hs-tier'+tier+'"><time>'+(home&&p.usable?zones[s.loc][0]:clock(s.t))+'</time>'+pill+'<span aria-label="'+(network.text||'网络正常')+'，电量 '+p.percent+'%">'+signal+(strength<3?'弱网':'5G')+cell+'</span></div>'
+    }
+    function companion(){
+      const status=globalThis.AIAccount?['c','m'].map(k=>AIAccount.status(s,k)).filter(t=>t.active):[]
+      const label=status.length===2?'双订阅':status.length?status[0].name:'选服务'
+      const petals=list(6,i=>'<path d="M16 1c-6 0-6 12 0 15 6-3 6-15 0-15" transform="rotate('+i*60+' 16 16)" stroke="'+['#bde9ff','#a9f6d8','#9dedff','#d6ccff','#ffc5dd','#fff0c4'][i]+'" stroke-width="2.2"/>')
+      const drawing=svg('hs-awake','32 32',petals+'<circle cx="16" cy="16" r="3.7" fill="white"/>')
+      return act('nav:assistant',drawing+'<span>问津 · 随身助手</span><small>'+label+'</small>'+next,'hs-assist'+(status.length?' hs-enabled':''))
+    }
+    function phone(){
+      if(!p.usable)return envelope('<div class="hs-dead">'+ring(0,bolt)+'<b>屏幕没有反应</b>'+
+        note(p.locked?'低温暂时锁住了 '+Math.round(p.locked)+' mAh。':'电池已经用尽。')+
+        primary('nav:battery','查看电池与充电柜')+(p.locked?row('warm','放进内袋捂热','20 分钟'):'')+'</div>')
+      const t=date(s.t)
+      const stamp='<div class="hs-hour"><span>'+t.md+'　'+t.week+'</span><time>'+clock(s.t)+'</time></div>'
+      const text=first?(soon?apps[first][0]+' 即将到期':active.length+' 项服务使用中'):'订阅中心'
+      const caption=first?(soon?when(s.subs[first].until)+' 停用':apps[first][0]+' · '+when(s.subs[first].until)+' 到期'):'7 天按周 · 30 天九折 · 90 天七折'
+      const message=act('nav:plans',logo('stack')+'<span><b>'+text+'</b><small>'+caption+'</small></span><strong>'+(first?'管理':'查看')+'</strong>','hs-prompt')
+      const launch=keys.map((k,i)=>{
+        const l=level(s,k)
+        return act('app:'+k,logo(k)+'<span>'+apps[k][0]+'</span>'+badge(k),'hs-launch hs-paid'+l,'style="--slot:'+i+'"')
+      }).join('')
+      const energy=act('nav:battery',ring(p.percent,p.locked>=1?snow:bolt)+'<span><small>'+(state||'电池')+'</small><b>'+Math.floor(p.usable)+' <small>mAh</small></b></span>','hs-fuel'+(low?' hs-low':''))
+      const wallet=act('nav:wallet',logo('card')+'<span><small>电子余额</small><b>'+cash(electronic)+'</b></span>','hs-wallet'+(urgent?' hs-alerting':''))
+      const urgentBill=urgent?act('nav:wallet','<span>'+billLabel+' '+cash(bill.amount)+'</span><strong>'+when(bill.due)+'</strong>'+next,'hs-urgent'):''
+      return '<div class="hs-home">'+stamp+message+urgentBill+'<div class="hs-grid">'+launch+'</div>'+companion()+'<div class="hs-dock">'+energy+wallet+'</div></div>'
+    }
+    function plans(){
+      const head='<section class="hs-subs">'+aura()+'<small>七日续订估算</small><strong>¥'+total+'</strong><p>'+active.length+' / '+keys.length+' 项在用　·　不自动续费</p></section>'
+      const item=k=>{
+        const l=level(s,k)
+        const sub=s.subs[k]
+        const minutes=l?Math.ceil((sub.until-s.t)/60):0
+        const left=minutes>1440?Math.floor(minutes/1440)+' 天':ui.timeLeft(minutes)
+        const expires=l?when(sub.until)+' 到期':sub?'上期 '+when(sub.until)+' 截止':apps[k][1]+' · 每次连接 '+apps[k][4]+' mAh'
+        const rate=l?W.subscriptionTerm(s,k)+' 天期':'¥'+quote(k,1)+' 起'
+        const meter=l?'<i class="hs-progress"><i style="width:'+Math.min(100,minutes/(W.subscriptionTerm(s,k)*14.4))+'%"></i></i>':''
+        return act('nav:plan:'+k,logo(k)+'<span><b>'+apps[k][0]+badge(k)+'</b><small>'+expires+'</small>'+meter+'</span><span>'+rate+(l?'<small>余 '+left+'</small>':'')+'</span>','hs-subitem'+(l&&minutes<=1440?' hs-soon':''))
+      }
+      const others=keys.filter(k=>!level(s,k))
+      return envelope(head+(tariff?note(tariff.text):'')+billLine+act('nav:wallet','<span>电子余额</span><b>'+cash(electronic)+'</b>'+next,'hs-credit')+
+        (first?title('生效中','按到期时间')+active.map(item).join(''):'')+
+        (others.length?title('可订阅','7 / 30 / 90 天')+others.map(item).join(''):''),0,'plans')
+    }
+    function plan(k,selection){
+      const [name,group,,,cost]=apps[k]
+      const tier=level(s,k)
+      const days=tier||!W.terms.some(t=>t.days===selection)?W.subscriptionTerm(s,k):selection
+      const offers=W.plans[k].map(item=>({...item,...W.subscription(s,k,item.tier,days)}))
+      const q=offers[0]
+      const expires=when(q.until)
+      const top='<div class="hs-brand">'+logo(k)+'<span><b>'+name+'</b><small>'+group+' · 连接 '+cost+' mAh</small></span>'+badge(k)+'</div>'
+      const payment=act('nav:wallet','<span>电子余额</span><b>'+cash(electronic)+'</b>'+next,'hs-credit')
+      const button=tier?primary('app:'+k,'打开'+name+' · '+cost+' mAh'):''
+      const picker=tier?'':'<div class="hs-period" role="group" aria-label="选择订阅期限" style="--hs-at:'+W.terms.findIndex(t=>t.days===days)+'">'+W.terms.map(t=>
+        act('term:'+k+':'+t.days,'<span><b>'+t.days+'</b> 天</span><small>'+t.label+'</small>','','aria-pressed="'+(t.days===days)+'"')).join('')+'</div>'
+      const outside=overhang(q)
+      const intro=tier?days+' 天期'+(tier<W.plans[k].length?' · 升级按剩余时间补差':''):'至 '+expires
+      const terms='，到期停用。'+(q.toll&&tier<3?'含通道费 '+cash(q.toll)+'。':'')+(network.text?network.text:'')
+      const index='<div class="hs-compare" role="group" aria-label="按档位查看套餐">'+offers.map(item=>{
+        const i=item.tier
+        const price=i===tier?'使用中':i<tier?'已包含':(tier?'补 ':'')+cash(item.amount)
+        return '<button type="button" data-hs-tier="'+i+'" aria-label="查看 '+item.name+' · '+price+'"><b>'+item.name+'</b><span>'+price+'</span></button>'
+      }).join('')+'</div>'
+      const cards=offers.map(item=>{
+        const i=item.tier
+        const available=i>tier
+        const action=available?(tier?'补 ':'订阅 ')+cash(item.amount):i===tier?'已开通':'已包含'
+        const limit=barrier(item)
+        const status=i===tier?when(q.until)+' 到期':available&&limit?limit:available&&q.overhang?'本季 '+remaining(q.seconds-q.overhang):!tier&&item.saving?'可省 '+cash(item.saving):i===1?'基础服务':i===2?'含 Plus 权益':'含 Pro 权益'
+        const fee=item.overhang&&available?'均摊 '+cash(item.average)+' / 天':(item.full%item.days?'约 ':'')+cash(item.average)+' / 天'
+        const inner=Brand.pass(i)+'<span class="hs-ticket">'+logo(k,i)+'<span class="hs-plan-title"><b>'+item.name+'</b><small>'+fee+'</small></span>'+
+          '<span class="hs-rights">'+item.description+'</span></span>'+
+          '<span class="hs-buy"><small>'+status+'</small><strong>'+action+(available?next:'')+'</strong></span>'
+        const cls='hs-plan hs-pack'+i
+        if(i===tier)return '<section tabindex="-1" class="'+cls+' hs-running">'+inner+'</section>'
+        return available?act('sub:'+k+':'+i,inner,cls):'<div tabindex="-1" class="'+cls+' hs-owned">'+inner+'</div>'
+      }).join('')
+      return envelope(top+payment+button+picker+'<p class="hs-terms"><span class="hs-term-end">'+intro+terms+'</span>'+outside+'</p>'+index+cards+row('nav:plans','全部订阅','管理生效中的服务'),tier,'plan')
+    }
+    function batteryPage(){
+      const split=key=>(100*p[key]/p.capacity).toFixed(3)+'%'
+      const charge='<div class="hs-battery'+(low?' hs-low':'')+'"><div class="hs-power-top"><strong>'+p.percent+'<small>%</small></strong><span>机身 '+health+'°C<br>剩余 '+Math.floor(p.charge)+' mAh</span></div>'+
+        '<div class="hs-charge"><i style="width:'+split('usable')+'"></i><i style="width:'+split('locked')+'"></i></div>'+
+        '<div class="hs-key"><span>可用 '+Math.floor(p.usable)+' mAh</span><span>低温锁定 '+Math.round(p.locked)+' mAh</span></div><p>'+Power.context(s)+'</p></div>'
+      const warm=p.locked?row('warm','放进内袋捂热','20 分钟 · 暖约一小时'):''
+      const cabinet=[80,100].filter(v=>p.charge+.000003<p.capacity*v/100)
+      const station=Ledger.network(s).station
+      const refill=wet?note('水滴灯亮了。接口已暂停充电。')+cabinLink():cabinet.length?cabinet.map(v=>row('charge:'+v,'充到 '+v+'%','街边充电柜 · '+W.chargingTime(s,v)+' 分钟','¥'+chargeFee(s))).join(''):note('已充满。')
+      const replace=s.loc===3?service(s,3,9,20)?row('replace','换新电池','新湾数码 · 90 分钟','¥499'):note('新湾数码 09:00 — 20:00'):row('nav:area:3','新湾数码','换电池 · 09:00 — 20:00','¥499')
+      const emergency=!wet&&!Purse.chargeable(s)?row('nav:wallet','钱包 · 插卡应急','付款码无法点亮，可用银行卡应急充电'):''
+      const life='<section class="hs-life">'+ring(p.health,bolt)+'<span><b>电池健康度 '+p.health.toFixed(2)+'%</b><small>满充容量 '+p.capacity.toFixed(1)+' / '+p.design+' mAh</small></span></section>'
+      return envelope(charge+warm+title('补充电量',zones[s.loc][0])+(station?note(station):'')+emergency+refill+title('电芯状态')+life+line('充电记录',p.cycles+' 次 · 充满 '+p.fullCharges+' 次')+replace,0,'power')
+    }
+
+    function plot(series,unit,k,label){
+      const n=series.length
+      const values=series.map(r=>r.value)
+      const lo=Math.min(...values),hi=Math.max(...values)
+      const money=k==='bank'
+      const bars=k==='jobs'
+      const fmt=v=>money?cash(Math.round(v*100)):v+unit
+      const x=i=>n>1?Math.round(12+276*i/(n-1)):150
+      const y=v=>bars?95-Math.round(79*v/(hi||1)):hi===lo?54:Math.round(90-72*(v-lo)/(hi-lo))
+      const pairs=values.map((v,i)=>[x(i),y(v)])
+      const caption=i=>series[i].label+' · '+fmt(values[i])
+      const cursor=values.findIndex(v=>v===lo)
+      const highlights=hi!==lo&&k==='info'
+      const initial=0
+      const stations=series.map((_,i)=>{
+        const dot='<circle cx="'+x(i)+'" cy="'+y(values[i])+'" r="'+(bars?0:2.8)+'" fill="currentColor" data-caption="'+caption(i)+'"/>'
+        return dot+(bars?'<rect class="hs-rod" x="'+(x(i)-10)+'" y="'+y(values[i])+'" width="20" height="'+(96-y(values[i]))+'" rx="4" fill="currentColor" data-lit="'+(i===initial)+'"/>':'')
+      }).join('')
+      const uid='hs-area-'+k+'-'+(++serial)
+      const coords=pairs.map(([x,y],i)=>money&&i?[x,pairs[i-1][1],x,y].join(','):[x,y].join(',')).join(' ')
+      const wash='<defs><linearGradient id="'+uid+'" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>'
+      const trail=bars?'':wash+'<polygon points="12,101 '+coords+' 288,101" fill="url(#'+uid+')"/><polyline points="'+coords+'" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" pathLength="1"/>'
+      const zero=k==='info'&&lo<0&&hi>0?'<path stroke="#cbe7fa" stroke-dasharray="4 3" d="M33 '+y(0)+'H290"/><text x="5" y="'+(y(0)+4)+'" font-size="11" fill="#cbe7fa">0°</text>':''
+      const guide='<path class="hs-ray" transform="translate('+x(initial)+' 0)" d="M0 5v95" stroke="#fff" opacity=".5"/>'
+      const minimum=highlights&&cursor!==initial?'<circle cx="'+x(cursor)+'" cy="'+y(lo)+'" r="5" fill="#aceeff" stroke="#193856" stroke-width="1.7"/>':''
+      const chart='<path d="M12 16H288M12 54H288M12 94H288" stroke="currentColor" opacity=".2" stroke-dasharray="2 3"/>'+trail+zero+stations+minimum+guide+
+        '<circle class="hs-seek" cx="'+x(initial)+'" cy="'+y(values[initial])+'" r="6.3" fill="currentColor" stroke="#f7fcff" stroke-width="2.1"/>'
+      const dates='<div><small>'+series[0].label+'</small>'+(n>5?'<small>'+series[Math.floor(n/2)].label+'</small>':'')+(n>1?'<small>'+series.at(-1).label+'</small>':'')+'</div>'
+      const extent=n===1?'仅今日':hi===lo?'持平':money?fmt(lo)+' 至 '+fmt(hi):lo+' 至 '+fmt(hi)
+      return '<div class="hs-plot"><div><output>'+caption(initial)+'</output><small>'+extent+'</small></div>'+
+        '<div class="hs-chart">'+svg('hs-series','300 108',chart)+'<input type="range" min="0" max="'+(n-1)+'" value="'+initial+'" step="1" aria-label="'+label+' · 日期读数" aria-valuetext="'+caption(initial)+'"></div>'+dates+'</div>'
+    }
+
+    function insight(k){
+      const reports=W.intel?.(s,k)||[]
+      if(!reports.length)return ''
+      return '<div class="hs-intel">'+reports.map(({title,detail,value,go,series,unit})=>{
+        const summary='<span><b>'+title+'</b>'+(detail?'<small>'+detail+'</small>':'')+'</span>'+(value?'<strong>'+value+'</strong>':'')
+        return '<div class="hs-report">'+(go?act(go,summary+next,'hs-fact'):'<div class="hs-fact">'+summary+'</div>')+(series?.length?plot(series,unit||'',k,title):'')+'</div>'
+      }).join('')+'</div>'
+    }
+    function jobs(tier){
+      const cards=orders(s).filter(j=>j.count&&(!j.pro||tier>=2)).sort((a,b)=>Number(b.from===s.loc)-Number(a.from===s.loc))
+      const job=s.job?row('nav:job','进行中 · '+s.job.name,'查看回执'):''
+      const dispatch=cards.map(j=>{
+        const q=Trades.freight(s,j)
+        const times='<small>'+W.hm(j.open*60)+'–'+W.hm(j.close*60)+' · 先付 ¥'+q.advance+'<br>'+(q.issue||q.payday)+'</small>'
+        const role=(j.from===s.loc?' hs-near':'')+(j.delay?'':' hs-cash')
+        const route='<span class="hs-route">'+zones[j.from][0]+next+zones[j.to][0]+'</span>'
+        return act('nav:order:'+j.id.replaceAll(':','-')+':remote','<span><b>'+j.name+(j.pro?'<em>专线</em>':'')+'</b>'+route+times+'</span><strong>约 ¥'+q.net+'</strong>','hs-consign'+role)
+      }).join('')
+      const heading=title('预计净增',cards.length+' 单 · 留单 45 mAh')
+      const filters='<div class="hs-filter" role="group" aria-label="筛选运单">'+[['all','全部',cards.length],['near','本区',cards.filter(j=>j.from===s.loc).length],['cash','现结',cards.filter(j=>!j.delay).length]].map(([id,text,n])=>'<button type="button" data-hs-filter="'+id+'" aria-pressed="'+(id==='all')+'" '+(!n?'disabled':'')+'>'+text+' · '+n+'</button>').join('')+'</div>'
+      const local=cards.filter(j=>j.from===s.loc)
+      const later=cards.filter(j=>!j.delay)
+      const summary=cards.length?'<span><b>'+cards.length+'</b> 单在招</span><small>本区 '+local.length+' 单 · 现结 '+later.length+' 单</small>':''
+      const link=!s.job&&summary?'<button type="button" class="hs-duty" data-hs-skip="orders">'+summary+'<strong>看运单'+next+'</strong></button>':''
+      return job+link+Vendor.link(s,ui)+insight('jobs')+(s.job?'':heading+(dispatch?filters+dispatch:note('本班已收工，明天再来。')))
+    }
+    function shop(){
+      return Aisle.links(s)+Vendor.link(s,ui)+insight('shop')
+    }
+    function body(tier){
+      const e=s.eaten.at(-1)
+      const record=e&&e.at+3*H>s.t&&!s.readings.some(r=>r.at===e.at)
+      const observations=W.measurements(s,tier)
+      const important=observations.reduce((a,b)=>a.level>=b.level?a:b)
+      const priority=important.level>0?important.name+' · '+important.reading:'暂时没有异常'
+      const status='<span><small>身体量表 · '+observations.length+' 项</small><b>'+priority+'</b><small>'+['','基础观察','读数与变化','四小时推演'][tier]+'</small></span>'
+      const glance='<div class="hs-glance">'+observations.slice(0,3).map(r=>'<div><small>'+r.name+'</small><b>'+r.reading+'</b><span>'+list(5,i=>'<i'+(i<=r.level?' class="g'+r.level+'"':'')+'></i>')+'</span></div>').join('')+'</div>'
+      const metrics=act('nav:vitals:body',ring((important.level+1)*20,svg('hs-beat','40 40','<path d="M2 20h9l6-13 6 24 4-11h11" stroke="currentColor" stroke-linejoin="round" stroke-width="3"/>'))+status+next,'hs-body-summary')
+      const meals=MealChart.link(s,tier)
+      const nights=s.sleep.slice(-3).reverse().map(r=>line(when(r.at),r.text)).join('')
+      return metrics+glance+meals+(record?primary('record','记下'+e.label+' · 12 mAh'):'')+insight('body')+
+        (tier>=2?title('腕带同步','近三次睡眠')+(nights||note('等待第一次同步。')):'')
+    }
+    function info(tier){
+      const w=forecast(s)
+      const a=W.weather(s)
+      const dates=Array.from({length:Math.min(101-day(s),tier===3?4:1)},(_,i)=>forecast(s,day(s)+i))
+      const min=Math.min(...dates.map(d=>d.low))
+      const range=Math.max(...dates.map(d=>d.high))-min||1
+      const dark=W.minute(s)<360||W.minute(s)>=1080
+      const local=act('nav:weather:info',Brand.skyline(a,dark)+'<span><b>'+zones[s.loc][0]+' · '+a.sky+'</b><strong>'+a.temp+'°</strong></span><span>街区气象<small>'+['','实况','六小时回看','三日预报'][tier]+'</small></span>'+next,'hs-local'+(dark?' hs-night':''))
+      const daily=dates.map(({low,high,sky},i)=>'<div class="hs-daily"><span>'+(i?date(s.t+i*D).week:'今天')+'　'+sky+'</span><b>'+low+'°</b><i><i style="left:'+((low-min)/range*100)+'%;width:'+((high-low)/range*100)+'%"></i></i><b>'+high+'°</b></div>').join('')
+      return local+(globalThis.Gridline?.card(s,tier)||'')+insight('info')+title('上南泽全市','最低 / 最高')+daily+title('桥况快讯',clock(s.t))+
+        note(w.storm?'北岸、跨湾两桥及松岭山路结冰，通行多用 45 分钟。部分车辆改走东站。':'跨江大桥正常通行。渔港至城南沿线限速。')+
+        (tier>=2?line('东站清洗点',w.washClosed?'水管抢修 · 今日停业':'06:00–21:00')+line('沿河招待所',(W.lodging?.(s,2).open??!w.storm)?'有空房':'客满'):'')
+    }
+    function fun(tier){
+      const letter=Nightmail.preview(s),film=Nightmail.preview(s,true)
+      const archive=s.history.filter(r=>['深夜短片','林檎来信'].includes(r.title)).reverse()
+      const clip=(r,movie)=>{
+        const energy=movie?195:95
+        const viewing=movie?'无声短片':'林檎来信'
+        const descriptor=movie?'文字剧照 · '+r.place:r.place+' · '+r.byline
+        const short=p.usable<energy
+        const bottom=short?'电量还差 '+Math.ceil(energy-p.usable)+' mAh':(movie?'60':'30')+' 分钟 · '+energy+' mAh'
+        return act(short?'nav:battery':'listen:'+(movie?'film':'read'),Brand.postcard(r,movie)+
+          '<small>'+viewing+'</small><b>《'+r.title+'》</b><span>'+descriptor+'</span><strong>'+bottom+next+'</strong>','hs-postcard'+(movie?' hs-movie':''))
+      }
+      const watched=archive[0]?.title==='深夜短片'
+      const still=watched?film:letter
+      const screening='<section class="hs-cinema" aria-hidden="true">'+Brand.postcard(still,watched)+'<small>'+date(s.t).md+' · '+(watched?'深夜短片':'林檎来信')+'</small><strong>《'+still.title+'》</strong></section>'
+      const today=s.played===day(s)?screening+note('本期已结束，明天见。'):title('今日节目',tier>=2?'任选一档':'来信一封')+clip(letter,false)+(tier>=2?clip(film,true):'')
+      const previous=archive.slice(0,tier===3?archive.length:3).map((r,i)=>'<details class="hs-letter"'+(i===0?' open':'')+'><summary>'+r.title+' · '+when(r.at)+'</summary><p>'+r.text+'</p></details>').join('')
+      return today+insight('fun')+(archive.length?title('收件箱',tier===3?'全部已读':'最近三期')+previous:'')
+    }
+    function bank(){
+      const l=s.l
+      const top=act('nav:wallet',Brand.finance()+'<span>电子余额'+next+'</span><strong>'+cash(electronic)+'</strong><small>纸币 '+cash(l.notes||0)+'　·　合计 '+cash(l.cash)+'</small>','hs-debit')
+      const dues=l.pending.map(r=>line(r.label+'<small>'+when(r.due)+'</small>',cash(r.amount))).join('')
+      const ledger=l.entries.slice().reverse().map(r=>line(r.label+'<small>'+when(r.at)+'</small>','<span class="'+(r.amount>0?'hs-positive':'')+'">'+(r.amount?money(r.amount):'¥0')+'</span>')).join('')
+      return top+'<div class="hs-balances"><span>待结款<b>'+cash(W.bills(s))+'</b></span><span>周转欠款<b>'+cash(l.debt)+'</b></span></div>'+
+        (Garage.debt(s)?line('车款余欠',cash(Garage.debt(s))):'')+insight('bank')+walletLinks()+ui.bank('app')+
+        (dues?title('待入账')+dues:'')+title('收支流水')+row('nav:ribbon','行车纸带','逐日查看时间与收支')+(ledger||note('暂无收支记录。'))
+    }
+    function appPage(k){
+      const tier=level(s,k)
+      if(!tier)return plan(k)
+      const expiry=s.subs[k].until
+      const brand=act('nav:plan:'+k,logo(k)+'<span><b>'+apps[k][0]+badge(k)+'</b><small>'+when(expiry)+' 到期</small></span><strong>管理</strong>','hs-brand'+(expiry-s.t<D?' hs-soon':''))
+      const upgrade=W.plans[k][tier]
+      const upgradeLink=upgrade?act('nav:plan:'+k,'<span><b>升级至 '+upgrade.name+'</b><small>'+upgrade.description+'</small></span>'+next,'hs-upgrade'):''
+      return envelope(brand+({jobs,shop,body,info,fun,bank})[k](tier)+upgradeLink,tier,k)
+    }
+    return {phone,plans,plan,batteryPage,appPage,status,walletLinks,confirm}
+  }
+  globalThis.document?.addEventListener('click',event=>{
+    const skip=event.target.closest?.('[data-hs-skip]')
+    if(skip){
+      const target=skip.closest('.hs-view-jobs').querySelector('.hs-filter')
+      target?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+      target?.scrollIntoView({block:'start',behavior:reduced()?'instant':'smooth'})
+      return
+    }
+    const jump=event.target.closest?.('[data-hs-tier]')
+    if(jump){
+      const pane=jump.closest('.hs-view')
+      const card=pane.querySelector('.hs-plan.hs-pack'+jump.dataset.hsTier)
+      const still=document.body.classList.contains('still')||matchMedia('(prefers-reduced-motion:reduce)').matches
+      card.focus({preventScroll:true})
+      card.scrollIntoView({block:'center',behavior:still?'instant':'smooth'})
+      return
+    }
+    const filter=event.target.closest?.('[data-hs-filter]')
+    if(!filter)return
+    for(const option of filter.parentElement.children)option.setAttribute('aria-pressed',String(filter===option))
+  })
+  globalThis.document?.addEventListener('input',event=>{
+    const input=event.target
+    if(!input.matches?.('.hs-chart input'))return
+    const plot=input.closest('.hs-plot')
+    const mark=plot.querySelectorAll('[data-caption]')[input.valueAsNumber]
+    const cursor=plot.querySelector('.hs-seek')
+    for(const k of ['cx','cy'])cursor.setAttribute(k,mark.getAttribute(k))
+    plot.querySelector('.hs-ray').setAttribute('transform','translate('+mark.getAttribute('cx')+' 0)')
+    plot.querySelectorAll('.hs-rod').forEach((el,i)=>el.dataset.lit=String(i===input.valueAsNumber))
+    plot.querySelector('output').textContent=mark.dataset.caption
+    input.setAttribute('aria-valuetext',mark.dataset.caption)
+  })
+  function seal(k,still=false){
+    const page=document.querySelector('.hs-view-plan')
+    const stamp=page?.querySelector('.hs-brand .br[data-brand="'+k+'"]')
+    if(!stamp||stamp.dataset.rank==='0')return
+    page.closest('.scroll').scrollTop=0
+    if(still||reduced())return
+    page.classList.add('hs-printed')
+  }
+  const reduced=()=>document.body.classList.contains('still')||matchMedia('(prefers-reduced-motion:reduce)').matches
+  const period=()=>document.querySelector('.hs-period')
+  const focusButton=bar=>bar?.querySelector('button[aria-pressed=true]')
+  let drag=null
+  function termStart(){
+    const bar=period()
+    if(!bar)return null
+    const x=focusButton(bar).getBoundingClientRect().left
+    const shift=parseFloat(getComputedStyle(bar,'::before').translate)||0
+    return {x:x+shift,top:bar.closest('.scroll')?.scrollTop||0}
+  }
+  function termEnd(before,still=false){
+    const bar=period()
+    const button=focusButton(bar)
+    if(!button)return
+    if(before)bar.closest('.scroll').scrollTop=before.top
+    button.focus({preventScroll:true})
+    if(!before||still||reduced())return
+    const delta=before.x-button.getBoundingClientRect().left
+    if(Math.abs(delta)>.4){
+      const back=Math.max(-2,Math.min(2,-delta*.022))
+      bar.animate([{translate:delta+'px 0',easing:'cubic-bezier(.16,.82,.34,1)'},{translate:back+'px 0',offset:.76,easing:'ease-in-out'},{translate:'0 0'}],{duration:338,pseudoElement:'::before'})
+    }
+    for(const node of document.querySelectorAll('.hs-plan-title small,.hs-buy strong,.hs-term-end'))
+      node.animate([{opacity:.53,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:222,easing:'cubic-bezier(.2,.72,.3,1)'})
+  }
+  function scrub(e){
+    if(!drag||e.pointerId!==drag.id)return
+    const {bar,rect,anchor,first}=drag
+    if(!bar.isConnected){drag=null;return}
+    if(!drag.live){
+      if(Math.abs(e.clientX-drag.x)<6)return
+      drag.live=true
+      bar.setPointerCapture(e.pointerId)
+      for(const a of bar.getAnimations())a.cancel()
+    }
+    const px=Math.max(first,Math.min(rect.right-(first-rect.left),e.clientX))
+    bar.style.setProperty('--drag-x',(px-anchor)+'px')
+    const i=Math.max(0,Math.min(2,Math.floor((px-rect.left)*3/rect.width)))
+    bar.dataset.peek=String(i)
+    drag.current=i
+  }
+  function finishScrub(e){
+    if(!drag||e.pointerId!==drag.id)return
+    const {bar,live,current}=drag
+    drag=null
+    if(!live||!bar.isConnected)return
+    const choice=bar.children[current]
+    if(e.type==='pointerup'&&choice!==focusButton(bar)){
+      const rect=bar.getBoundingClientRect()
+      if(e.clientY>=rect.top-20&&e.clientY<=rect.bottom+20)choice.click()
+    }
+    bar.style.removeProperty('--drag-x')
+    delete bar.dataset.peek
+  }
+  globalThis.document?.addEventListener('pointerdown',e=>{
+    const bar=e.target.closest?.('.hs-period')
+    if(!bar||!e.isPrimary||e.button||bar.closest('[inert]'))return
+    const rect=bar.getBoundingClientRect()
+    const item=focusButton(bar).getBoundingClientRect()
+    drag={bar,rect,id:e.pointerId,x:e.clientX,first:bar.children[0].getBoundingClientRect().left+item.width/2,anchor:item.left+item.width/2}
+  })
+  globalThis.document?.addEventListener('pointermove',scrub,{passive:true})
+  for(const k of ['pointerup','pointercancel','lostpointercapture'])globalThis.document?.addEventListener(k,finishScrub)
+  globalThis.document?.addEventListener('keydown',e=>{
+    const bar=e.target.closest?.('.hs-period')
+    if(!bar||bar.closest('[inert]')||e.ctrlKey||e.altKey||e.metaKey)return
+    const buttons=Array.from(bar.children)
+    const i=buttons.indexOf(focusButton(bar))
+    const to={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:buttons.length-1}[e.key]
+    if(to===undefined)return
+    e.preventDefault()
+    if(to!==i)buttons[to]?.click()
+  })
+
+  function transition(from,to,still=false){
+    if(still||reduced())return
+    if(from.split(':').slice(0,2).join(':')===to.split(':').slice(0,2).join(':'))return
+    const pane=document.querySelector('.handset .scroll')
+    if(!pane||to==='phone')return
+    pane.animate([{opacity:.44,transform:'scale(.982)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.18,.8,.27,1)'})
+  }
+  globalThis.Handset={view,seal,transition,termStart,termEnd}
+})()
+

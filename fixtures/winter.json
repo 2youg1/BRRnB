@@ -140,8 +140,6 @@
       }
     ],
     "term_days": 28,
-    "regular_bp": 2500,
-    "overdue_bp": 4000,
     "settlements": [
       {
         "id": "first",
@@ -237,75 +235,6 @@
           21495,
           0
         ]
-      }
-    ]
-  },
-  "rain": {
-    "opening_yuan": 330,
-    "basket_yuan": 460,
-    "scheduled_gross_day68_yuan": 720,
-    "opening_debt_yuan": 560,
-    "liner_yuan": 70,
-    "repair_yuan": 95,
-    "stock_yuan": 100,
-    "stock_offset_yuan": 180,
-    "wash_yuan": 60,
-    "tool_sale_yuan": 90,
-    "jobs": {
-      "linen": {
-        "gross_yuan": 400,
-        "cost_yuan": 30
-      },
-      "sealed": {
-        "gross_yuan": 440,
-        "cost_yuan": 50
-      },
-      "market": {
-        "gross_yuan": 120,
-        "cost_yuan": 10
-      }
-    },
-    "routes": [
-      {
-        "actions": [],
-        "job": "market",
-        "expected_yuan": -50
-      },
-      {
-        "actions": [
-          "liner"
-        ],
-        "job": "linen",
-        "expected_yuan": 70
-      },
-      {
-        "actions": [
-          "repair"
-        ],
-        "job": "sealed",
-        "expected_yuan": 55
-      },
-      {
-        "actions": [
-          "stock"
-        ],
-        "job": "market",
-        "expected_yuan": 30
-      },
-      {
-        "actions": [
-          "sell_tool"
-        ],
-        "job": "market",
-        "expected_yuan": 40
-      },
-      {
-        "actions": [
-          "wash_open",
-          "wash"
-        ],
-        "job": "linen",
-        "expected_yuan": 80
       }
     ]
   }

@@ -1,0 +1,110 @@
+'use strict'
+const assert=require('node:assert/strict')
+for(const file of ['power','cargo','ledger','incidents','world','icons','desk','checkup-view','kitbag'])require('../game/'+file+'.js')
+const {W,Kitbag:K}=globalThis
+const office=W.create(2030)
+const city=W.step(office,'leave').s
+const fixture=(day,hour,z,source=city)=>{
+  const t=(day-1)*W.D+hour*W.H
+  return {...structuredClone(source),t,lastRest:t,lastMeal:t,loc:z}
+}
+function step(s,...params){
+  const result=W.step(s,...params)
+  assert.equal(result.error,undefined,params+' '+result.error)
+  return result.s
+}
+const act=(id,text,cls='')=>'<button data-go="'+id+'" class="'+cls+'">'+text+'</button>'
+const row=(id,text,detail='',amount='')=>act(id,text+detail+amount)
+const join=(...parts)=>parts.join('')
+const ui={
+  row,act,line:join,label:join,note:join,fee:n=>'¥'+n,cash:n=>'¥'+n/100,I:Icon,
+  heroPhoto:()=>'',foodBag:()=>row('nav:pantry','食袋'),odorText:()=>'',cabinLink:()=>row('nav:cabin','车窗'),
+  soup:()=>row('eat:hot','面'),dealer:()=>row('nav:garage','车'),shelterRows:()=>row('shelter:plain','避寒'),
+  town:{parcel:()=>'',curtain:()=>''},timeLeft:n=>n+' 分钟'
+}
+const routes=['rest','care','time','items','winter']
+let checks=0,moves=0
+function view(s,key){
+  const before=JSON.stringify(s)
+  assert.ok(K.handles(key))
+  const [title,body]=K.view(s,key,'','',ui)
+  assert.equal(JSON.stringify(s),before,key+' mutated save')
+  assert.ok(title&&body)
+  assert.doesNotMatch(body,/undefined|NaN|Infinity|\[object Object\]/)
+  checks++
+  return body
+}
+assert.equal(K.handles('constructor'),false)
+assert.match(view(office,'items'),/工位纸箱/)
+for(const h of [5,6,10,18,23])for(let z=0;z<W.zones.length;z++){
+  const s=fixture(3,h,z)
+  for(const key of routes){
+    const body=view(s,key)
+    if(key==='items')assert.match(body,/nav:energy/)
+    if(key==='care'){
+      for(const go of ['care:water','care:rest','tend:look','tend:stretch','nav:vitals'])assert.ok(body.includes(go))
+      const gate=Admission.breakPlan(s)
+      assert.equal(body.includes('care:warm'),gate.open!==false)
+      if(gate.open===false)assert.ok(body.includes(gate.reason||gate.text))
+    }
+    if(key==='rest'){
+      assert.ok(body.includes('sleep:park'))
+      const rough=W.sleepPlan(s,'rough')
+      if(rough.parking.patrols&&!rough.issue&&!rough.parkingIssue){
+        moves++
+        assert.ok(body.includes('若被劝离，另花 '+Repose.moveMinutes+' 分钟。'+Energy.relocation(s).text))
+        assert.doesNotMatch(body,/预计挪车 [0-9]/)
+      }
+      for(const mark of [90,180,360,480,540])assert.ok(body.includes('nav:rest:'+mark))
+      assert.ok(body.includes('shelter:plain'))
+    }
+  }
+}
+assert.ok(moves>0)
+for(const hours of [8,13,21])for(const n of [90,180,360,480,540]){
+  const base=fixture(3,hours,2)
+  const before=structuredClone(base)
+  const [,chosen]=K.view(base,'rest',String(n),'',ui)
+  assert.match(chosen,new RegExp('sleep:park:'+n+'"'))
+  assert.ok(chosen.includes('sleep:hotel:'+n+'"'))
+  assert.ok(!chosen.includes('sleep:park"'))
+  assert.equal(chosen.match(/kb-preset chosen/g)?.length,1)
+  assert.deepEqual(base,before)
+}
+const sold=step(step(city,'garage','review','sell'),'garage','sell')
+assert.doesNotMatch(view(sold,'items'),/nav:energy/)
+assert.doesNotMatch(view(sold,'rest'),/shelter:plain|sleep:park|sleep:rough|nav:parking|车内/)
+assert.match(view(sold,'rest'),/nav:garage/)
+const wet=fixture(65,18,2)
+wet.frost={at:wet.t,load:70,numb:78,damp:11,bite:9,flare:0,pernio:0,seen:false}
+wet.p.charge=0
+const civic=view(wet,'winter')
+assert.match(civic,/服务暂停/)
+assert.doesNotMatch(civic,/data-go="winter:register"|data-go="sleep:/)
+assert.match(view(wet,'care'),/care:clinic/)
+assert.doesNotMatch(view(wet,'care'),/care:shelter|care:aid/)
+assert.doesNotMatch(view(wet,'rest'),/sleep:refuge|sleep:quilt|sleep:berth/)
+const icy=W.create(2030,'ice')
+icy.t+=12*W.H
+icy.frost={...wet.frost}
+assert.match(view(icy,'care'),/care:shelter/)
+assert.match(view(icy,'rest'),/急转床/)
+const queue=step({...city,loc:2},'winter','register')
+assert.match(view(queue,'winter'),/审核中/)
+const ready=fixture(10,18,2,queue)
+assert.match(view(ready,'winter'),/sleep:berth/)
+assert.match(view(ready,'rest'),/sleep:berth/)
+const active=step(city,'clockin',0)
+assert.match(view(active,'care'),/care:water/)
+assert.match(view(active,'rest'),/nav:shift/)
+assert.doesNotMatch(view(active,'time'),/data-go="wait:/)
+const library=fixture(6,12,8)
+library.inside={floor:2,until:library.t+42*60}
+const a=view(library,'time')
+assert.match(a,/wait:30/)
+assert.match(a,/wait:60/)
+assert.doesNotMatch(a,/wait:180/)
+assert.match(a,/42 分钟/)
+library.inside.direct=true
+assert.doesNotMatch(view(library,'time'),/data-go="wait:/)
+console.log('Kitbag',checks,'renders, 24 zones, five time windows, welfare, shelter, arrival, parking, library, dead battery and active shift passed')

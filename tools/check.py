@@ -1,0 +1,78 @@
+import ast
+import io
+import re
+from workspace import ROOT, source_files, web_assets
+import tokenize
+from urllib.parse import unquote
+
+
+def expect(observed, target, title):
+    if observed != target:
+        raise ValueError(f"{title}: expected {target!r}, got {observed!r}")
+
+
+def check_tree():
+    files = source_files()
+    required = {
+        "README.md", "AGENTS.md", "LICENSE", "NOTICE", ".editorconfig", ".gitignore", ".gitattributes",
+        "docs/ARCHITECTURE.md", "docs/PLAY.md", "docs/PROVENANCE.md", "package.json", "bun.lock",
+        "src/main.ts", "game/index.html", "game/world.js", "native/launcher.ts",
+    }
+    relative = {f.relative_to(ROOT).as_posix() for f in files}
+    expect(sorted(required - relative), [], "missing files")
+    expect(len({s.casefold() for s in relative}), len(relative), "case collision")
+    modules = [name for name in relative if name.startswith("game/") and name.endswith(".js")]
+    entry = (ROOT / "src/main.ts").read_text(encoding="utf-8")
+    imports = re.findall(r"""import\s+["']\.\./(game/[\w-]+\.js)["']""", entry)
+    expect(sorted(imports), sorted(modules), "browser module list")
+    assets = web_assets(files)
+    print(f"entries: {len(modules)} modules, {len(assets)} web assets")
+    source = {".py", ".js", ".ts", ".tsx", ".cpp", ".h", ".hpp", ".cs", ".gd", ".rs", ".html", ".css"}
+    textfiles = source | {".json", ".md", ".yml", ".yaml", ".toml"}
+    links = 0
+    for path in files:
+        rel = path.relative_to(ROOT)
+        if path.parent == ROOT / "docs" and not re.fullmatch(r"[A-Z0-9-]+\.md", path.name):
+            raise ValueError(f"document name: {rel}")
+        if rel.parts[0] in {"game", "tools"} and path.suffix in {".js", ".css", ".ts"} and not re.fullmatch(r"[a-z0-9-]+\.[a-z]+", path.name):
+            raise ValueError(f"module name: {rel}")
+        if rel.parts[0] == "tools" and path.suffix == ".js" and re.search(r"(^test-|tests?\.)", path.name) and not path.name.endswith("-test.js"):
+            raise ValueError(f"unregistered test: {rel}")
+        if path.suffix not in textfiles and path.name not in {"LICENSE", "NOTICE", ".editorconfig", ".gitignore", ".gitattributes"}:
+            continue
+        body = path.read_text(encoding="utf-8")
+        if not body.strip() or "\ufffd" in body or re.search(r"(?i)[a-z]:[/\\]users[/\\]|/(?:workspace|home|Users)/[^/\s]+/", body):
+            raise ValueError(f"empty, damaged, or local path: {rel}")
+        if path.name != "LICENSE" and any(line.rstrip() != line for line in body.splitlines()):
+            raise ValueError(f"trailing spaces: {rel}")
+        if path.suffix in source:
+            notice = (path.parent / "LICENSE").read_text(encoding="utf-8")
+            if "This Source Code Form is subject" not in notice:
+                raise ValueError(f"missing source notice: {rel}")
+        if path.suffix == ".md":
+            for raw in re.findall(r"\]\(([^)]+)\)", body):
+                url = unquote(raw.split("#", 1)[0])
+                if not url or url.startswith(("https://", "mailto:", "http://")):
+                    continue
+                target = (path.parent / url).resolve()
+                if not target.is_relative_to(ROOT) or target.relative_to(ROOT).as_posix() not in relative:
+                    raise ValueError(f"invalid link: {rel} -> {url}")
+                links += 1
+        if path.suffix == ".py":
+            tokens = tokenize.generate_tokens(io.StringIO(body).readline)
+            expect(any(t.type == tokenize.COMMENT for t in tokens), False, f"comments: {rel}")
+            tree = ast.parse(body)
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    expect(ast.get_docstring(node), None, f"docstring: {rel}")
+        if path.suffix in {".html", ".js", ".css", ".ts", ".tsx", ".cpp", ".cs", ".rs", ".h", ".hpp"}:
+            if re.search(r"<!--|/\*|^\s*//", body, re.MULTILINE):
+                raise ValueError(f"review source comment: {rel}")
+        if path.suffix == ".gd" and re.search(r"^\s*#", body, re.MULTILINE):
+            raise ValueError(f"review source comment: {rel}")
+    expect("Exhibit A - Source Code Form" in (ROOT / "LICENSE").read_text(encoding="utf-8"), True, "license")
+    print(f"tree: {len(files)} files, {links} local links")
+
+
+if __name__ == "__main__":
+    check_tree()

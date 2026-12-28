@@ -1,0 +1,230 @@
+;(() => {
+  'use strict'
+  function leg(s,min,api,km) {
+    s.transit=true
+    s.labor=s.journey.bus?'inside':'drive'
+    const start=s.t
+    api.timed(s,'travelMinutes',min)
+    Garage.drive(s,(s.t-start)/60,s.t-start===60*min?km:undefined)
+    delete s.labor
+    delete s.transit
+  }
+  const stalled=s=>!s.journey.bus&&Frost.impaired(s)
+  const relief=s=>stalled(s)&&s.journey.stopped&&!Benefits.eligible(s)&&s.t>=(s.reliefAt??-7*W.D)+7*W.D
+  const canPack=s=>s.heat>0&&!(s.packUntil>s.t)
+  function pullOver(s,api,heat,wait=30){
+    s.transit=true
+    Repose.standby(s,W.shelter(s,heat,wait),api)
+    delete s.transit
+    api.note(s,'靠边停车',Frost.summary(s))
+  }
+  function act(s,cmd,a,api){
+    const {assert,note,pay}=api
+    if(cmd==='travel'){
+      const to=api.index(a)
+      assert(!s.journey&&!s.bench&&!s.shift&&!s.loaded&&W.zones[to]&&to!==s.loc,'还有一段路要走。')
+      const route=W.road(s,s.loc,to)
+      const bus=!!route.bus
+      const busStop=route.shuttle
+      const wait=busStop?busStop.walk+busStop.wait:route.energy?.delay||0
+      const first=wait+Math.ceil((route.min-wait)/2)
+      if(bus)pay(s,(busStop?'接驳 · ':'公交 · ')+W.zones[to][0],route.fee)
+      else Energy.burn(s,route,api)
+      s.inside=null
+      s.journey={from:s.loc,to,first,bus,wait,km:route.km,started:s.t,left:route.min-first,bridge:route.bridge,via:route.via+(route.notice?' · '+route.notice:'')}
+      if(busStop){
+        s.transit=true
+        try{
+          s.walking='walk'
+          api.timed(s,'travelMinutes',busStop.walk)
+          if(s.failure||s.mode==='end')return
+          if(busStop.wait){
+            s.walking='porch'
+            api.timed(s,'travelMinutes',busStop.wait)
+          }
+        }finally{delete s.walking;delete s.transit}
+        if(s.failure||s.mode==='end')return
+        note(s,busStop.stop,W.clock(s.t)+' · '+busStop.sign+'发车。')
+      }
+      leg(s,busStop?first-wait:first,api,route.km/2)
+      return
+    }
+    const j=s.journey
+    assert(j,'已经到站了。')
+    if(cmd==='care'){
+      assert(['shelter','clinic','warm','water','bread','meal','rest','sip'].includes(a),'前面的服务区没有卖。')
+      if(a==='shelter')assert(Benefits.eligible(s),Benefits.denied)
+      if(a==='warm')assert(j.stopped&&!j.lobby,'临时借座已到时。')
+      s.transit=true
+      Exposure.act(s,cmd,a,null,api)
+      if(a==='warm')j.lobby=true
+      delete s.transit
+      return
+    }
+    assert(cmd==='drive'&&['on','back','stop','park','heat','relief'].includes(a),'还在路上。')
+    if(a==='park'||a==='heat'){
+      assert(stalled(s),'不必在路肩久停。')
+      return pullOver(s,api,a==='heat')
+    }
+    if(a==='stop'){
+      assert(!j.stopped)
+      j.stopped=true
+      s.transit=true
+      s.warming=true
+      api.advance(s,30)
+      delete s.transit
+      delete s.warming
+      if(!Hydration.gate(s,250))Metabolism.sip(s,250)
+      note(s,'路旁暖房','热水壶烧开了第二遍。')
+      return
+    }
+    const help=a==='relief'
+    if(help){
+      assert(relief(s),'这班车没等到换班司机。')
+      s.reliefAt=s.t
+      pullOver(s,api,false)
+      if(s.mode==='end')return
+      note(s,'换班司机','她调了一下后视镜。只顺路送到前面那个路口。')
+    }else assert(!stalled(s),'手指扣不住方向盘。')
+    const back=a==='back'
+    if(back&&j.bus)pay(s,'返程车票',Math.ceil(W.road(s,j.to,j.from).fee/2))
+    leg(s,back?j.first-(j.wait||0):j.left,api,j.km?j.km/2:undefined)
+    if(s.mode==='end')return
+    delete s.journey
+    s.loc=back?j.from:j.to
+    Parking.arrive(s,j.from,api)
+    note(s,(back?'折返':'抵达')+W.zones[s.loc][0],j.via+' · '+Math.round((s.t-j.started)/60)+' 分钟')
+  }
+  function valid(s){
+    if(s.reliefAt!==undefined&&(!Number.isSafeInteger(s.reliefAt)||s.reliefAt<0||s.reliefAt>s.t))return false
+    const j=s.journey
+    if(!j)return true
+    if(j.stopped!==undefined&&j.stopped!==true||j.lobby!==undefined&&(!j.stopped||j.lobby!==true))return false
+    return !s.loaded&&!s.shift&&!s.bench&&!s.inside&&j.from===s.loc&&Number.isSafeInteger(j.to)&&!!W.zones[j.to]&&j.to!==j.from&&
+      j.bus===(Garage.model(s)==='none')&&typeof j.bridge==='boolean'&&typeof j.via==='string'&&j.via.length<160&&
+      (j.km===undefined||Number.isSafeInteger(j.km)&&j.km>0&&j.km<300&&Number.isSafeInteger(j.wait)&&j.wait>=0&&j.wait<j.first)&&
+      [j.first,j.left].every(n=>Number.isSafeInteger(n)&&n>0&&n<1440)&&Number.isInteger(j.started)&&j.started>=0&&j.started<s.t
+  }
+  const place=z=>W.zones[z][0]
+  const cuts=new WeakMap()
+  const drive=s=>s.bench?.job.kind==='drive'
+  const progress=b=>Math.floor(b.duration*b.step/b.segments)/b.duration
+  function prepare(old,s,[cmd]){
+    if(s.mode!=='city')return
+    const prev=cuts.get(old)
+    if(old.journey&&!s.journey){
+      const j=old.journey
+      cuts.set(s,{road:j,back:s.loc===j.from,was:(j.first-(j.wait||0))/(j.first+j.left-(j.wait||0))})
+    }else if(drive(old)&&s.loc!==old.loc&&!s.loaded){
+      cuts.set(s,{road:prev?.road||{...old.job,started:old.bench.started},unload:old.job,was:progress(old.bench)})
+    }else if(drive(s)){
+      const road=prev?.road||{from:s.job.from,to:s.job.to,started:old.bench?.started??old.t}
+      cuts.set(s,{road,depart:cmd==='deliver',was:old.bench?progress(old.bench):0})
+    }else if(cmd==='travel')cuts.set(s,{depart:true,was:0})
+  }
+  function scene(s,road,part,stage,high=false){
+    const cut=cuts.get(s)||{}
+    const {from,to,started}=road
+    const start={...s,t:started}
+    const freight=s.loaded||!!cut.unload
+    const network=Shangnanze.network(W.zones,W.forecast(start).storm)
+    const r=road.route||network[from][to]
+    const stops=Atlas.itinerary(start,from,to)
+    const points=Atlas.route(start,from,to)
+    let sample=from,nearest=Infinity
+    let elapsed=0
+    const total=network[from][to].km
+    for(const [i,n] of stops.entries()){
+      if(i)elapsed+=network[stops[i-1]][n].km
+      const distance=Math.abs(elapsed-total*part)
+      if(distance<nearest){sample=n;nearest=distance}
+    }
+    const weather=W.weather(s,s.t,sample)
+    const wasWeather=W.weather(start,started,from)
+    const issue=W.issues(start).find(e=>freight?['detour','road','spill'].includes(e.type):
+      e.cmd==='travel'||['plow','tire'].includes(e.type))
+    const condition=issue?.title||(weather.storm?'冻雨路网':weather.visibility<2?'视距短':
+      r.bridge&&weather.gust>=10?'桥面阵风':r.bridge?'过江桥面':weather.gust>=14?'阵风较强':'')
+    return RoadArt.film(s,{from,to,stage,stops,points,high,weather,wasWeather,condition,part,
+      bus:Garage.model(s)==='none',bridge:r.bridge,started,was:part,...cut})
+  }
+  function loaded(s){
+    if(!s.loaded||!s.job?.count)return ''
+    return scene(s,{...s.job,started:s.t},0,'load')
+  }
+  function shoulder(s,{note,row}){
+    const j=s.journey
+    const stuck=stalled(s)
+    const warn=Frost.banner(s,{note,row})
+    let out=stuck?note(Frost.summary(s)+'手指扣不住方向盘，先别发车。'):''
+    out+=warn
+    if(!j.stopped)out+=row('drive:stop','服务区歇脚','门廊短停一次 · 暖身接水','30 分钟','cup')
+    else if(!j.lobby&&(stuck||Frost.alert(s))){
+      const gate=Admission.breakPlan(s)
+      out+=row('care:warm','借座 · '+gate.where,'最后一张休息条 · 35 分钟','¥'+gate.fee,'jacket')
+    }
+    if(!stuck)return out
+    const min=s.packUntil>s.t?Math.min(30,Math.ceil((s.packUntil-s.t)/60)):30
+    const plain=W.shelter(s,false,min).text+(min<30?' · '+min+' 分钟后取暖包用尽':'')
+    out+=row('drive:park','靠边等一阵',plain,'30 分钟','truck')
+    if(canPack(s))out+=row('drive:heat','拆一包取暖再等',W.shelter(s,true,30).text+' · 随车还剩 '+s.heat+' 包','30 分钟','jacket')
+    if(s.meals>0)out+=row('care:meal','拆随车便当','还剩 '+s.meals+' 份','15 分钟','food')
+    if(s.items.food)out+=row('care:bread','吃红豆面包','箱里最后一只','15 分钟','food')
+    if(relief(s))out+=row('drive:relief','托换班司机顺路捎到站','车内等候 · '+plain+'。一周一次，不能折返。',(30+j.left)+' 分钟','truck')
+    else if(j.stopped&&!Benefits.eligible(s)&&s.reliefAt!==undefined)out+=note('换班车队到 '+W.when(s.reliefAt+7*W.D)+' 再来。')
+    return out
+  }
+  function view(s,{note,row,line,primary,fee}){
+    const j=s.journey
+    const arrival=s.t+j.left*60
+    const scout=Parking.scout(s,j.to,arrival)
+    const dest=W.weather(s,arrival,j.to)
+    const warn=shoulder(s,{note,row})
+    const hold=s.job?.from===j.to?line('登记截止',W.clock(s.job.deadline)):''
+    const clue=Dispatch.clue(s,j.to)
+    return line(place(j.from)+' → '+place(j.to),W.clock(s.t))+
+      scene(s,j,(j.first-(j.wait||0))/(j.first+j.left-(j.wait||0)),j.stopped?'rest':'road',scout.high)+
+      line(j.via,place(j.to)+'　体感 '+dest.feel+'°C')+
+      (j.bus?'':note(scout.text))+(clue?note(clue):'')+warn+hold+
+      (j.bus||!Frost.impaired(s)?primary('drive:on','继续　'+W.clock(arrival)+' 到'):'')+
+      (s.flask?.sips&&s.thirst>=35?row('care:sip','喝壶里的水','还剩 '+s.flask.sips+' 杯','2 分钟','cup'):'')+
+      (j.bus||!Frost.impaired(s)?row('drive:back','折返'+place(j.from),(j.first-(j.wait||0))+' 分钟',j.bus?fee(Math.ceil(W.road(s,j.to,j.from).fee/2)):'已预扣','back'):'')
+  }
+  function enRoute(s,cut){
+    if(!cut?.road||cut.unload)return ''
+    const entries=s.l.entries.filter(r=>r.at>cut.road.started&&r.at<=s.t&&(['wage','deduction'].includes(r.kind)||r.id.startsWith('garage/part/')))
+    if(!entries.length)return ''
+    const amount=entries.reduce((sum,e)=>sum+e.amount,0)
+    const label=entries.length>1?entries.length+' 笔收支':entries[0].label.replaceAll('&','&amp;').replaceAll('<','&lt;')
+    const sign=amount<0?'−':amount>0?'+':''
+    const value='¥'+(Math.abs(amount)/100).toFixed(amount%100?2:0)
+    return '<button class="ra-ledger" data-go="nav:wallet"><span>'+W.clock(entries[0].at)+' 途中 · '+label+'</span><b>'+sign+value+' ›</b></button>'
+  }
+  function curb(s,{line,row,fee,note}){
+    const z=s.loc,bus=Garage.model(s)==='none'
+    const scout=Parking.scout(s,z)
+    const current=Parking.summary(s)
+    const cut=cuts.get(s)
+    return line(place(z),W.clock(s.t)+'　'+W.temperature(s)+'°C')+
+      scene(s,cut?.road||{from:z,to:z,started:s.t},cut?.back?0:1,cut?.unload?'unload':'arrive',scout.high)+enRoute(s,cut)+
+      Frost.banner(s,{note,row})+
+      (!bus?note(current)+(Winter.kitchen(s).open?row('eat:hot','进店吃碗面','含临停 · 15 分钟',fee(W.bowlPrice(s)),'food'):note(Winter.kitchen(s).reason))+
+      (Parking.canStealth(s)?row('stealth','找个空当停下',scout.text,'¥0'):'')+
+      (Parking.canBuy(s)?row('permit','登记日票',Parking.hours(s)+' 小时',fee(Parking.dayRate(s)),'truck'):''):'')+
+      (Garage.appointment?.(s)?.where===s.loc?Garage.visit(s,{row,line,note,fee}):'')+
+      row('nav:area:'+z,'沿街看看',Shangnanze.neighborhood[z],'','pin')+
+      (s.job?.from===z?row('nav:job','去报到',s.job.name,'','box'):'')
+  }
+  function freight(s){
+    const b=s.bench
+    if(!drive(s))return ''
+    const j=s.job
+    const road=cuts.get(s)?.road||{...j,started:b.started}
+    const route=j.route||W.road({...s,t:road.started},j.from,j.to,true)
+    const arrival=s.t+(b.duration-Math.floor(b.duration*b.step/b.segments))*60
+    const r=Parking.scout(s,j.to,arrival)
+    return scene(s,road,progress(b),'haul',r.high)+
+      '<small class="route-caption">'+(b.step===0?route.via+'　→　'+place(j.to):r.text)+'</small>'
+  }
+  globalThis.Journey={valid,act,view,curb,freight,prepare,loaded}
+})()

@@ -41,16 +41,19 @@
     const until = start + 4 * W.H
     const issued = midnight - D + 6 * W.H
     const road = Shangnanze.network(W.zones, W.forecast(s, day).storm)[zone]
-    const alternate = docks
-      .filter((z) => z !== zone)
-      .sort((a, b) => road[a].min - road[b].min || a - b)[0]
+    const alternate = docks.filter((z) => z !== zone).sort((a, b) => road[a].min - road[b].min || a - b)[0]
     return { day, zone, start, until, issued, alternate }
   }
   function rotationText(q) {
     return (
-      W.zones[q.zone][0] + '优先供暖，驻车桩轮停检修。' +
-      W.when(q.start) + ' 至 ' + W.clock(q.until) + ' 暂停补电，可改去' +
-      W.zones[q.alternate][0] + '。'
+      W.zones[q.zone][0] +
+      '优先供暖，驻车桩轮停检修。' +
+      W.when(q.start) +
+      ' 至 ' +
+      W.clock(q.until) +
+      ' 暂停补电，可改去' +
+      W.zones[q.alternate][0] +
+      '。'
     )
   }
   function posted(s) {
@@ -69,9 +72,7 @@
     const arrival = s.t + W.road(s, s.loc, q.zone).min * 60
     const missing = Math.max(0, capacity(s) - (s.retrofit?.power || 0))
     const duration = 10 + Math.ceil(missing / 36) + Ledger.network(s, q.zone).delay
-    return arrival >= q.until || arrival + duration * 60 <= q.start
-      ? docks
-      : docks.filter((z) => z !== q.zone)
+    return arrival >= q.until || arrival + duration * 60 <= q.start ? docks : docks.filter((z) => z !== q.zone)
   }
   function shipment(s, z) {
     const { depot, rail } = Disruption.links(z)
@@ -317,10 +318,15 @@
       return (
         print(order.zone) +
         (s.t >= order.ready ? '已到货' : '预计 ' + W.when(order.ready) + ' 到货') +
-        '，留到 ' + W.when(order.until) + '。尾款 ¥' + (order.total - order.paid) + '。'
+        '，留到 ' +
+        W.when(order.until) +
+        '。尾款 ¥' +
+        (order.total - order.paid) +
+        '。'
       )
     }
-    if (pack) return pack.until ? (live ? '租期到 ' + W.when(pack.until) + '。' : '租期已过，可办退押。') : '已装车。'
+    if (pack)
+      return pack.until ? (live ? '租期到 ' + W.when(pack.until) + '。' : '租期已过，可办退押。') : '已装车。'
     const q = offer(s, 'order-rent')
     return '今天预订，' + print(q.zone) + '预计 ' + W.when(q.ready) + ' 到货，留五天。'
   }

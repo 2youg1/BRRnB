@@ -1,0 +1,38 @@
+.cargo-cutaway {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.cargo-cutaway > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  stroke: none;
+}
+
+.cargo-cutaway > div {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  margin-top: 0.25em;
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  color: #aec5cf;
+  white-space: nowrap;
+}
+
+.cargo-cutaway > div > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  flex: 1;
+}
+
+.cargo-cutaway > div > span:nth-child(2)::before,
+.cargo-cutaway > div > span:nth-child(2)::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #3a5365;
+}

@@ -1,0 +1,368 @@
+import functools
+import http.server
+import os
+import shutil
+import tempfile
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+save_key = "shangnanze.2030.game.2"
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        import sys
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
+
+
+class Game:
+    def __init__(self, browser, url, width, height, sound=False):
+        self.page = page = browser.new_page(viewport={"width": width, "height": height})
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.on("console", lambda e: self.errors.append(e.text) if e.type == "error" else None)
+        page.set_default_timeout(45000)
+        page.add_init_script("""{
+            localStorage.setItem('shangnanze.2030.pref.1', localStorage.getItem('shangnanze.2030.pref.1') ||
+                JSON.stringify({still:true, sound:SOUND}))
+        }""".replace("SOUND", str(sound).lower()))
+        page.goto(url, wait_until="domcontentloaded")
+        page.wait_for_selector('[data-go="start"]')
+
+    def data(self):
+        return self.page.evaluate("key => JSON.parse(localStorage.getItem(key))", save_key)
+
+    def reload(self):
+        self.page.reload(wait_until="domcontentloaded")
+        self.go("continue")
+
+    def fixture(self, hour, zone):
+        self.page.evaluate("""([key,hour,loc])=>{
+          const s=W.step(W.create(2030),'leave').s
+          Object.assign(s,{loc,t:hour*W.H,lastMeal:hour*W.H,lastRest:(hour-8)*W.H,thirst:0,blue:4})
+          if(!W.validSave(s))throw Error('无效的街区测试存档')
+          localStorage.setItem(key,JSON.stringify(s))
+        }""", [save_key, hour, zone])
+        self.reload()
+
+    def button(self, action):
+        if action.startswith("radio:"):
+            return self.page.locator(f'button[data-radio="{action[6:]}"]:visible').first
+        return self.page.locator(f'button:not([inert] *)[data-go="{action}"]:visible').first
+
+    def go(self, *actions):
+        page = self.page
+        for action in actions:
+            if os.environ.get("TRACE_STEPS"):
+                print("→", action, flush=True)
+            if action == "escape":
+                page.keyboard.press("Escape")
+                continue
+            starting = action == "begin" or (action == "yes" and page.locator("#scene .titlebox").count())
+            if starting:
+                page.evaluate("""() => {
+                    window.realDraw = Math.random
+                    Math.random = () => .020301
+                }""")
+            try:
+                self.button(action).click()
+            except Exception as exc:
+                raise AssertionError((action, self.errors, page.locator("body").inner_text()[-580:])) from exc
+            finally:
+                if starting:
+                    page.evaluate("() => {Math.random = window.realDraw; delete window.realDraw}")
+            if action == "atlas":
+                assert page.locator(".am-list-row").count() == 24
+            if action.startswith("travel:"):
+                assert self.data()["journey"]["to"] == int(action.split(":")[1])
+                self.go("drive:on", "close")
+            if action == "deliver":
+                self.finish()
+                if self.button("stealth").count() or self.button("permit").count():
+                    self.go("close")
+            assert not self.errors, self.errors
+
+    def finish(self):
+        for _ in range(16):
+            bench = self.data().get("bench")
+            if not bench:
+                return
+            key = "task:" + str(bench["task"]["answer"])
+            if not self.button(key).count():
+                key = next((f"care:{name}" for name in ("shelter","warm","water","meal","snack")
+                            if self.button(f"care:{name}").count()), key)
+            self.go(key)
+        raise AssertionError(("Unfinished shift", self.data()["bench"]))
+
+    def layout(self):
+        assert not self.errors, self.errors
+        overflowing = self.page.evaluate("""() => [...document.querySelectorAll('.sheet,.scroll,.confirm')]
+            .filter(d=>d.scrollWidth>d.clientWidth+3).map(d=>[d.className,d.clientWidth,d.scrollWidth])""")
+        assert not overflowing, (self.page.viewport_size, overflowing, self.page.locator("body").inner_text()[-280:])
+
+    def close(self):
+        assert not self.errors, self.errors
+        self.page.context.close()
+
+
+def check(*suites):
+    web = Path(os.getenv("GAME_WEB", root / "dist" / "web")).resolve()
+    assert (web / "index.html").is_file(), f"Build first or point GAME_WEB to a web build: {web}"
+    handler = functools.partial(Handler, directory=str(web))
+    with Server(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as path, sync_playwright() as p:
+                chrome = os.environ.get("CHROMIUM") or shutil.which("chromium")
+                browser = p.chromium.launch(executable_path=chrome)
+                try:
+                    for suite in suites:
+                        suite(browser, f"http://127.0.0.1:{server.server_port}/", Path(path))
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+
+
+def test_payslip(browser, base, work):
+    game = Game(browser, base, 390, 844)
+    page = game.page
+    game.go("start")
+    assert page.locator(".ct-series code").inner_text() == "No.114514"
+    savings = page.locator("#start-savings")
+    assert savings.input_value() == "3000"
+    assert page.locator('[data-go="contract:months:2"]').get_attribute("aria-pressed") == "true"
+    total = page.locator("#start-total")
+    assert total.inner_text().replace(",", "") == "¥10000"
+    game.go("contract:months:0")
+    assert total.inner_text().replace(",", "") == "¥3000"
+    game.go("contract:months:2")
+    assert total.inner_text().replace(",", "") == "¥10000"
+    assert savings.get_attribute("maxlength") == "4"
+    savings.fill("")
+    page.context.grant_permissions(["clipboard-write"], origin=base.rstrip("/"))
+    page.evaluate("navigator.clipboard.writeText('99999')")
+    savings.press("Control+v")
+    assert savings.input_value() == "9999"
+    savings.fill("")
+    savings.press_sequentially("99999")
+    assert savings.input_value() == "9999"
+    game.go("contract:months:3")
+    assert total.inner_text().replace(",", "") == "¥19999"
+    game.go("begin")
+    initial = game.data()
+    assert initial["civic"]["savings"] == 9999
+    assert initial["l"]["cash"] == 999900
+    assert [(e["id"],e["amount"]) for e in initial["l"]["entries"]] == [("savings",999900)]
+    game.go("opening:skip")
+    settled = game.data()
+    assert settled["l"]["cash"] == 1999900
+    assert [e["amount"] for e in settled["l"]["entries"] if e["id"] == "office"] == [1000000]
+    game.reload()
+    assert game.data() == settled
+    game.close()
+    print("Payslip, keyboard and paste limits, office payment and reload passed", flush=True)
+
+
+def run(browser, base, work):
+    game = Game(browser, base, 1320, 820, sound=True)
+    pg, go, data = game.page, game.go, game.data
+    assert_page = game.layout
+
+    def snap(name):
+        pg.screenshot(path=work / (name+'.png'))
+
+    snap('title')
+    go('start','begin')
+    assert data()['seed'] == 2030
+    assert data()['hero']=='享平' and data()['prologue']
+    assert '上南泽' in pg.title()
+    snap('morning')
+    game.reload()
+    assert pg.locator('#art.porch').count()==1
+    for scene in ('morning','commute','meeting','agenda','roster','result'):
+        assert data()['prologue'] == scene
+        go('opening:'+scene)
+    for drawer, item in [('locker','bag'), ('tools','tool'), ('desk','cup')]:
+        go('nav:drawer:'+drawer,'take:'+item,'close')
+        assert data()['items'][item]
+    go('leave','yes')
+    for scene in ('kick','return','door','locked'):
+        assert data()['prologue'] == scene
+        go('opening:'+scene)
+    assert data()['mode']=='city'
+    before=data()
+    go('nav:area:0','porch')
+    assert pg.locator('#art.porch').count()==1
+    assert not pg.locator('.residence,.incident-btn,.hud').count()
+    snap('revisit')
+    go('nav:radio','close','depart','porch','escape','close')
+    assert before==data()
+    print('Two apartment visits and radio, state unchanged')
+
+    go('nav:phone','app:jobs','sub:jobs:1','no')
+    assert data()["l"]["cash"] == 1000000
+    assert data()["civic"]["months"] == 2
+    go('sub:jobs:1','yes','app:jobs','nav:order:1-lock-0:remote','reserve:1-lock-0:remote','load','yes')
+    assert data()['loaded']
+    go('deliver')
+    s=data()
+    assert s['loc']==4 and len(s['l']['pending'])==1 and s['door']==1
+    print('Loaded and delivered',s['l']['cash'],s['l']['pending'],flush=True)
+    go('nav:area:4','buy:meals:local','yes','buy:heat:local','yes','close','nav:cargo','move:bed','move:locker','close','nav:items','eat:meals','close')
+    while 6<=data()['t']/3600%24<18:
+        go('nav:rest','shelter:plain')
+    go('nav:rest','sleep:heat','yes')
+    assert data()['nights']==1
+    snap('night')
+    prog=data()
+    go('nav:settings')
+    with pg.expect_download() as evt:
+        go('export')
+    download=evt.value
+    download.save_as(work / 'saved.json')
+    go('home')
+    game.reload()
+    assert data()==prog
+    go('nav:time','wait:60','nav:settings')
+    with pg.expect_file_chooser() as ev:
+        go('import')
+    ev.value.set_files(work / 'saved.json')
+    go('yes')
+    assert prog==data()
+    print('restore verified',data()['t'],flush=True)
+    go('nav:settings','home','ice','yes','close')
+    assert data()['scenario']=='ice'
+    go('nav:radio','radio:mode-2','radio:track-81')
+    pg.wait_for_function('Radio.status().playing && Radio.status().id===81')
+    assert pg.evaluate('Radio.status().playing'),pg.evaluate('Radio.status()')
+    assert pg.evaluate('Radio.status().title')=='一百天以后'
+    go('radio:next')
+    pg.wait_for_function('Radio.status().playing && Radio.status().id===1')
+    assert pg.evaluate('Radio.status().title')=='最后的早班'
+    go('radio:dial-3')
+    snap('radio')
+    go('close','nav:phone')
+    snap('phone')
+    go('app:info')
+    assert_page()
+    go('close','nav:cargo')
+    snap('cargo')
+    go('close','nav:area:2','travel:2','nav:time','wait:30','nav:area:2','wash','yes','nav:order:65-clean-2:local','reserve:65-clean-2:local','load','yes','deliver')
+    print('D65 cash',data()['l']['cash'],'debt',data()['l']['debt'],flush=True)
+    assert data()['l']['cash']>33000 and data()['l']['debt']<56000
+    go('nav:settings','home','start','begin','yes','opening:skip','leave','yes','opening:skip')
+    assert data()["seed"] == 2030
+    event=pg.evaluate("""() => {
+    const s=JSON.parse(localStorage.getItem('shangnanze.2030.game.2'))
+    let major=s.schedule.find(e=>e.major)
+    s.t=major.at+21600;s.lastRest=s.lastMeal=s.t
+    if(!W.validSave(s))throw Error("invalid incident state")
+    localStorage.setItem('shangnanze.2030.game.2',JSON.stringify(s));return major
+    }""")
+    game.reload()
+    go('nav:history','nav:issues')
+    assert_page()
+    snap('incidents')
+    go('resolve:'+event['key']+':cash','yes')
+    assert event['key'] in data()['cleared']
+    go('nav:settings','still','close')
+    pg.evaluate("document.fonts.ready")
+    snap('city')
+    for w,h in [(360,640),(844,390),(320,568),(768,1024)]:
+        pg.set_viewport_size({'width':w,'height':h})
+        for k in ['phone','cargo','radio','area:0','rest','history','receipts']:
+            if k=='receipts':go('nav:wallet')
+            go('nav:'+k)
+            assert_page()
+            go('close')
+        print(w,h,'OK',flush=True)
+    game.close()
+
+
+def test_city(browser, base, work):
+    game = Game(browser, base, 1344, 840)
+    pg, go, data = game.page, game.go, game.data
+
+    def snap(name):
+        pg.screenshot(path=work / ('city-'+name+'.png'))
+
+    def size(w,h):
+        pg.set_viewport_size({'width':w,'height':h})
+
+    go('start','begin','opening:skip','leave','yes','opening:skip','atlas')
+    assert pg.locator('.board [data-zone]').count()==24
+    snap('outer')
+    loaded = pg.evaluate("async()=>Promise.all(Array.from(document.fonts,f=>f.load().then(v=>v.family)))")
+    assert {'Beicang Sans','Fusion Pixel SC','Zeyin Serif','Zeyin Mono','Beigang Sign','River Dot'}<=set(loaded),loaded
+    go('nav:area:8','site:0')
+    snap('reading')
+    assert not pg.locator('[data-go^="visit:"]').count()
+    go('travel:8')
+    assert data()['loc']==8
+    go('nav:area:8','site:1')
+    snap('school')
+    go('visit:8:1','yes')
+    assert data()['eaten'][-1]['label']=='鸡蛋盖饭'
+    go('nav:area:8','site:0','visit:8:0','yes')
+    assert data()['breakDay']==1
+    go('nav:area:8','site:5','nav:rest')
+    assert '¥112' in pg.locator('.scroll').inner_text()
+    go('close','atlas','nav:area:10','travel:10','nav:area:10')
+    snap('airport')
+    go('close')
+    game.layout()
+    for w,h in [(390,844),(320,568),(667,375),(768,1024),(1024,768),(1440,900)]:
+        size(w,h)
+        pg.wait_for_timeout(60)
+        if w in (390,320,667):snap('outer'+str(w))
+        missing=pg.evaluate("""() => {
+    const all=[...document.querySelectorAll('.pin .sign,.change-map,.cornerTools .icon-btn,.hud button,.dockbtn,.radioBtn,.incident-btn,.activejob')]
+    return all.filter(e=>e.getClientRects().length).flatMap(e=>{
+     const r=e.getBoundingClientRect(),x=(r.x+r.right)/2,y=(r.y+r.bottom)/2
+     const target=document.elementFromPoint(x,y)
+                    return (r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1||!e.closest('button').contains(target))?[[e.outerHTML.slice(0,80),r.x,r.y,r.right,r.bottom]]:[]
+                })
+        }""")
+        assert not missing, (w,h,missing)
+        go('nav:area:10','site:4')
+        assert not pg.evaluate("Array.from(document.querySelectorAll('.sheet,.scroll,.confirm')).some(d=>d.scrollWidth>d.clientWidth+4)")
+        if w==390:snap('airport390')
+        go('close')
+    size(1290,840)
+    result = pg.evaluate("""() => {
+        const click = (root,g) => {
+            const btn = document.querySelector(root+' [data-go="'+g+'"]')
+            if (!btn) throw Error(g)
+            btn.click()
+        }
+        const visits = []
+        for(let n=0;n<24;n++){
+            click('#scene','atlas')
+            click('.atlas-index','nav:area:'+n)
+            for(let i=0;i<6;i++){
+                click('.site-grid','site:'+i)
+                const name=document.querySelector('.sheet h2').textContent
+                if(name!==Shangnanze.streets[n][i] || document.querySelectorAll('.ds-lot[aria-pressed=true]').length!==1) throw Error(n+' '+i)
+                visits.push(name)
+            }
+            click('.sheet','close')
+        }
+        return visits.length
+    }""")
+    print(result, 'street locations visited',flush=True)
+    assert result==144
+    game.close()
+    print("Browser workflows passed")
+
+
+if __name__ == "__main__":
+    check(test_payslip, run, test_city)

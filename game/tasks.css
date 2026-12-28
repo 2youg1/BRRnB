@@ -1,0 +1,214 @@
+.jobsim{
+  --jt-rim:#597694;
+  --jt-panel:#213951;
+  --jt-lite:#a1c2dc;
+  --jt-gold:#ffc264;
+  --jt-mint:#8be3cb;
+  margin:12px auto 16px;
+  max-width:472px;
+  font-size:15px;
+  line-height:1.48;
+  background:repeating-linear-gradient(90deg,#0c1a2a 0 10px,#0e1c2c 10px 11px);
+  border:1px solid #45617e;
+  box-shadow:0 3px #07111e,inset 0 0 0 2px #0a1727;
+  padding:12px;
+  text-align:left;
+  color:#fff6de;
+  container:jt / inline-size
+}
+.jobsim .jt-tab{display:flex;align-items:center;gap:10px;color:var(--jt-gold);line-height:1.2;font-size:17px;font-weight:700;letter-spacing:.07em}
+.jobsim .jt-tab:before{content:"";width:6px;height:6px;background:currentColor;box-shadow:0 2px #ac6532}
+.jobsim .jt-tab:after{content:"";height:6px;flex:1;background:repeating-linear-gradient(120deg,transparent 0 3px,#344e66 3px 6px)}
+.jobsim .jt-brief{color:#edf3f5;margin:8px 0 12px;font-size:15px;text-wrap:pretty}
+.jobsim .jt-read,.jobsim .jt-example{display:flex;justify-content:center;align-items:center;gap:18px;background:#0b1824;border:1px solid #3b5774;border-left:3px solid #71c4b2;box-shadow:inset 0 2px #08121f;margin-bottom:12px;padding:8px}
+.jobsim .jt-read svg,.jobsim .jt-example svg{width:62px;max-height:55px;flex:none}
+.jobsim .jt-info{display:grid;gap:2px}
+.jobsim .jt-caption{font-size:13px;line-height:1.35;color:#b6cfe2}
+.jobsim .jt-digit{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.035em;color:var(--jt-mint)}
+.jobsim .jt-picks,.jobsim .jt-display,.jobsim .jt-hooks,.jobsim .jt-stage,.jobsim .jt-bays{display:grid;gap:8px}
+.jobsim .jt-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.jobsim .jt-cols-3,.jobsim .jt-bays{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jobsim .jt-cols-4,.jobsim .jt-hooks{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jobsim .jt-cols-5,.jobsim .jt-display,.jobsim .jt-stage{grid-template-columns:repeat(5,minmax(0,1fr))}
+.jobsim .jt-pick{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  padding:8px 4px;
+  gap:6px;
+  min-width:0;
+  min-height:48px;
+  color:#fff0ca;
+  background:linear-gradient(#284764,#1a344b);
+  border:1px solid var(--jt-rim);
+  border-top:2px solid #7496af;
+  box-shadow:0 3px #050e19,inset 0 -3px #14293e;
+  font-size:15px;
+  font-weight:600;
+  line-height:1.3;
+  letter-spacing:0;
+  font-variant-numeric:tabular-nums;
+  text-align:center
+}
+.jobsim svg{display:block;pointer-events:none;flex:0 1 auto;overflow:visible;width:100%;image-rendering:pixelated}
+.jobsim .jt-pick svg{max-width:84px;height:50px}
+.jobsim .jt-label{display:block;overflow-wrap:anywhere;white-space:normal;pointer-events:none}
+.jobsim.jt-linen .jt-picks{gap:2px;border-block:5px solid #57718c;background:#6888a1}
+.jobsim.jt-linen .jt-pick{padding:0 0 5px;border:0}
+.jobsim.jt-linen .jt-pick svg{height:auto;max-width:none}
+.jobsim.jt-gauge .jt-pick,.jobsim.jt-pair .jt-pick{font-size:14px}
+.jobsim .jt-display,.jobsim .jt-hooks,.jobsim .jt-stage,.jobsim .jt-mirror{gap:4px;padding:8px 4px 7px;background:#112637;border-bottom:3px solid #587588;text-align:center;margin-bottom:12px}
+.jobsim .jt-prop,.jobsim .jt-stand,.jobsim .jt-hang,.jobsim .jt-missing{min-height:42px;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.jobsim .jt-missing{font-size:20px;border:1px dashed var(--jt-gold);color:var(--jt-gold)}
+.jobsim .jt-hang{font-size:19px;font-weight:700;background:#1b3349}
+.jobsim .jt-hang:before{content:"";width:6px;height:5px;border:2px solid #86a9bc;border-top:0;margin-bottom:2px}
+.jobsim .jt-name{font-size:13px;color:#c2d7e9}
+.jobsim .jt-stage{margin:6px 0 0}
+.jobsim .jt-stand{color:#85a9bf}
+.jobsim .jt-stand svg{max-height:46px}
+.jobsim.jt-snow .jt-picks{gap:9px 2px}
+.jobsim.jt-snow .jt-pick{position:relative;min-height:62px;padding:0 1px}
+.jobsim.jt-snow .jt-label{position:absolute;top:3px;left:3px;background:#0b1929ed;color:#ffe9ba;padding:2px 5px;border-left:3px solid #ee9958;font-size:13px}
+.jobsim.jt-snow .jt-pick svg{width:100%;max-width:none;height:auto}
+.jobsim.jt-snow .jt-pick:has(.jt-label) svg{translate:0 7px}
+.jobsim.jt-tags .jt-pick,.jobsim.jt-dispatch .jt-pick{font-size:16px}
+.jobsim.jt-count .jt-pick svg{height:96px}
+.jobsim.jt-tags .jt-pick svg,.jobsim.jt-dispatch .jt-pick svg,.jobsim.jt-rack .jt-pick svg,.jobsim.jt-lots .jt-pick svg{height:40px}
+.jobsim.jt-patrol .jt-pick svg{height:37px}
+.jobsim.jt-patrol .jt-pick{font-size:13px;white-space:normal}
+.jobsim.jt-sign .jt-pick{background:#12635f;border-color:#90cabd;box-shadow:inset 0 -3px #174350,0 2px #071421}
+.jobsim .jt-mirror{padding:5px 10px 8px;border:3px solid #51708a;border-radius:14px;box-shadow:inset 0 0 0 2px #071522}
+.jobsim .jt-bay{padding:7px 1px 3px;margin-top:5px;border:2px solid #c7e1ee;border-bottom:0;background:#20364b;color:#effbff}
+.jobsim .jt-example svg{width:96px}
+.jobsim.jt-rubbing .jt-pick svg,.jobsim.jt-paper .jt-pick svg,.jobsim.jt-rubbing .jt-read svg,.jobsim.jt-paper .jt-read svg{width:100%;max-width:84px;height:auto;max-height:none}
+@container jt (max-width:290px){
+  .jobsim .jt-picks{gap:7px 5px}
+  .jobsim .jt-pick,.jobsim.jt-tags .jt-pick,.jobsim.jt-dispatch .jt-pick{font-size:14px}
+  .jobsim .jt-read{gap:10px}
+  .jobsim .jt-read svg{width:52px}
+  .jobsim .jt-digit{font-size:16px}
+  .jobsim.jt-gauge .jt-label,.jobsim.jt-pair .jt-label,.jobsim.jt-patrol .jt-label,.jobsim.jt-entry .jt-label,.jobsim.jt-rack .jt-label{word-spacing:60px;line-height:1.55}
+}
+@media(hover:hover){
+  .jobsim .jt-pick:hover{border-color:#ffe390;color:#fff9de;background:#365e7c}
+}
+.jobsim .jt-pick:focus-visible{outline:3px solid #95f3d9;outline-offset:-3px}
+.jobsim .jt-pick:active{background:#48677e;translate:0 2px;box-shadow:inset 0 -1px #14293e;border-color:#ffc86a}
+
+.jobsim .jt-alt{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+  .jobsim .jt-pick svg{transition:transform .15s ease-out}
+  .jobsim .jt-pick:focus-visible svg{transform:translateY(-3px)}
+  .jobsim .jt-pick:active svg{transform:scale(.92)}
+  .jobsim.jt-linen .jt-pick:active svg{transform:scaleY(.88);transform-origin:top}
+}
+.jobsim.jt-mobile {
+  position:relative;
+  isolation:isolate;
+  border-color:#5886a1;
+  background:
+    radial-gradient(circle at 0 0,#4f73974a,transparent 240px),
+    linear-gradient(115deg,#112638,#101c2c);
+}
+.jobsim .jt-point {
+  display:inline-block;
+  background:var(--jt-gold);
+  color:#142238;
+  padding:4px 5px;
+  font-size:.83em;
+  font-weight:700;
+  letter-spacing:.02em;
+}
+.jobsim.jt-mobile .jt-tab:before {display:none}
+.jobsim .jt-control {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px;
+  margin-bottom:10px;
+  border:1px solid #5c7d91;
+  background:
+    linear-gradient(#739ba115 1px,transparent 1px) left top/8px 8px,
+    linear-gradient(90deg,#739ba115 1px,transparent 1px) left top/8px 8px,
+    #061826;
+  box-shadow:inset 0 2px #062031,0 1px #426176;
+}
+.jobsim .jt-control .jt-info {flex:1;min-width:0;overflow-wrap:anywhere}
+.jobsim .jt-control .jt-digit {color:#aff6e2;font-size:1.12em}
+.jobsim .jt-grip {text-align:right;font-size:.81em;color:#acc5dc;line-height:1.45}
+.jobsim .jt-handle {
+  display:grid;
+  place-items:center;
+  width:70px;
+  height:54px;
+  flex:none;
+  touch-action:none;
+  cursor:grab;
+  border:1px dashed #6f96af;
+  background:#17385b82;
+}
+.jobsim .jt-handle svg {
+  display:block;
+  width:60px;
+  height:45px;
+  pointer-events:none;
+  filter:drop-shadow(0 3px 0 #030e1e);
+}
+.jobsim .jt-handle.jt-dragging {cursor:grabbing;border-color:#e5b96e}
+.jobsim .jt-handle.jt-dragging svg {
+  position:relative;
+  z-index:5;
+  filter:drop-shadow(0 6px 3px #000a);
+  opacity:.84;
+}
+.jobsim .jt-pick.jt-aim {
+  border-color:#ffe9ba;
+  background:#695338;
+  box-shadow:inset 0 0 0 2px #ffc264;
+}
+.jobsim.jt-mobile .jt-pick {padding:9px 4px;min-height:76px}
+.jobsim.jt-mobile .jt-pick svg {width:100%;height:52px;max-width:88px;max-height:65px}
+.jobsim.jt-mobile .jt-label {font-size:1em;line-height:1.35;text-wrap:balance}
+.jobsim.jt-topup .jt-pick svg {height:85px;max-height:none}
+.jobsim.jt-unload .jt-pick svg {height:44px}
+.jobsim.jt-mobile .jt-cols-2 .jt-pick {min-height:64px;padding:7px 5px;flex-direction:row}
+.jobsim.jt-mobile .jt-cols-2 .jt-pick svg {width:38%;height:auto}
+.jobsim.jt-mobile .jt-cols-2 .jt-label {white-space:normal}
+.jobsim.jt-mobile .jt-cols-2 .jt-label:not(:only-child) {max-width:6.3em}
+.jobsim .jt-track {display:block;padding:4px 0 0;margin-bottom:0}
+.jobsim .jt-track svg {display:block;width:100%}
+.jobsim.jt-switchyard .jt-picks {gap:0}
+.jobsim.jt-switchyard .jt-pick {background:#125954;box-shadow:inset 0 -3px #16403e;border-color:#60b0a8;padding:4px 3px;min-height:58px}
+.jobsim.jt-switchyard .jt-pick svg {height:32px}
+.jobsim .jt-track+.jt-picks .jt-pick:hover {background-color:#24786a}
+@container jt (max-width:300px) {
+  .jobsim .jt-control {gap:8px;padding:7px}
+  .jobsim .jt-control .jt-digit {font-size:1em}
+  .jobsim .jt-grip {font-size:12px}
+  .jobsim .jt-handle {width:52px;height:45px}
+  .jobsim .jt-handle svg {width:46px;height:36px}
+  .jobsim.jt-mobile .jt-cols-2 .jt-pick {flex-direction:column;gap:3px;padding:6px 3px}
+  .jobsim.jt-mobile .jt-cols-2 .jt-pick svg {width:58px;height:36px}
+  .jobsim.jt-mobile .jt-cols-2 .jt-label:not(:only-child) {max-width:100%}
+  .jobsim.jt-clearance .jt-label {font-size:13px}
+}
+@keyframes jt-receive {
+  from {opacity:.45;transform:translateY(-13px)}
+  to {opacity:1;transform:none}
+}
+@keyframes jt-laser {
+  0%,100% {transform:translateY(-3px);opacity:.3}
+  60% {transform:translateY(5px);opacity:1}
+}
+@keyframes jt-lane {
+  0%,70%,100% {transform:none}
+  82% {transform:translateY(2px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.still) .jobsim.jt-mobile .jt-control {animation:jt-receive .28s ease-out}
+  body:not(.still) .jobsim .jt-laser {animation:jt-laser 2.1s steps(9) infinite}
+  body:not(.still) .jobsim .jt-direction {animation:jt-lane 1.9s steps(3) infinite}
+  body:not(.still) .jobsim .jt-pick:hover svg {transform:translateY(-2px)}
+}
+.still .jobsim .jt-pick svg {transform:none;transition:none}

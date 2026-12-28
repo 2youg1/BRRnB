@@ -1,0 +1,782 @@
+;(() => {
+  'use strict'
+  const $=s=>document.querySelector(s)
+  const root=$('#scene'), panels=$('#panels'), theme=$('#theme'), I=Icon
+  const {when,day,clock,minute,date,forecast,road,power,level,zones,apps,orders,loadMin,shop,owned,shopKeys,localPrice,service,chargeFee,holidays,hm,D,H}=W
+  const slot=Slot.open()
+  const cfg={sound:true,still:matchMedia('(prefers-reduced-motion: reduce)').matches,big:false,neutral:false,...slot.preferences()}
+  let onStreet=false
+  let openingTerms=Benefits.setup()
+  let s=null,path=[],pending=null,toastId,previous='',priorPane='',recent='',lastPick=0
+  function persist(fresh=false) {
+    if(!s)return
+    const prior=slot.notice
+    if(!slot.write(s,fresh)&&slot.notice!==prior)show(slot.notice,true)
+  }
+  const cash=n=>'¥'+(n/100).toLocaleString('zh-CN',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2})
+  const fee=n=>'¥'+n
+  const act=(id,str,cls='',attr='')=>'<button data-go="'+id+'" class="'+cls+'" '+attr+'>'+str+'</button>'
+  const icon=(id,i,label)=>act(id,I(i),'icon-btn','aria-label="'+label+'" title="'+label+'"')
+  const row=(id,title,detail='',val='',ico='',cls='')=>act(id,(ico?I(ico):'')+'<span><b>'+title+'</b>'+(detail?'<small>'+detail+'</small>':'')+'</span>'+(val?'<strong>'+val+'</strong>':I('arrow')),'row '+cls)
+  const tag=t=>'<span class="tag">'+t+'</span>'
+  const line=(a,b='')=>'<div class="line"><span>'+a+'</span><b>'+b+'</b></div>'
+  const note=t=>'<p class="note">'+t+'</p>'
+  const label=t=>'<h3>'+t+'</h3>'
+  const primary=(id,t)=>act(id,t,'primary')
+  const money=n=>(n===0?'':n>0?'+':'−')+cash(Math.abs(n))
+  const timeLeft=m=>m>=60? Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':''):m+' 分钟'
+  const get=()=>path.at(-1)||''
+  const isPhone=p=>p==='vitals:body'||p==='weather:info'||['phone','plans','plan','app','battery','assistant','benefits','wallet'].includes(p.split(':')[0])
+  const stage=()=>!s?'title':(onStreet||s.prologue)?'porch':s.mode
+  const show=(t,warn=false)=>{
+    const box=$('#notice')
+    box.innerHTML=(warn?I('warn'):I('check'))+'<span>'+t+'</span>'
+    box.className='visible'+(warn?' rejected':'')
+    clearTimeout(toastId)
+    toastId=setTimeout(()=>box.className='',3900)
+  }
+  function pauseScene(){
+    document.body.classList.toggle('ob-paused',document.hidden)
+    Foley.pause(document.hidden||!!s?.prologue&&root.inert)
+  }
+  function syncAudio(){
+    const enabled=cfg.sound&&!document.hidden
+    Foley.sync(s,cfg.sound,Radio.status().volume,cfg.still)
+    pauseScene()
+    if(s&&!s.prologue){
+      theme.pause()
+      Radio.sync({world:s,hour:Math.floor(minute(s)/60),weather:forecast(s).sky,temp:W.temperature(s),day:day(s),area:zones[s.loc][0],night:minute(s)>=1140||minute(s)<360})
+      Radio.enable(enabled)
+    } else {
+      Radio.title(theme,enabled&&!s)
+    }
+  }
+  document.addEventListener('visibilitychange',syncAudio)
+  document.addEventListener('radio-request-enable',()=>{cfg.sound=true;savePrefs();syncAudio()})
+  function savePrefs(){
+    document.body.classList.toggle('still',cfg.still)
+    document.body.classList.toggle('large',cfg.big)
+    slot.configure(cfg)
+  }
+
+  const heroPhoto=(id,role)=>Expressions.photo(s,id,role)
+  function card(){
+    return act('nav:vitals',heroPhoto()+'<span><b>享平　·　'+clock(s.t)+'　身体观察</b><small>'+(s.rhinitis?.burden>=33&&Frost.sensation(s)<3?Rhinitis.symptom(s.rhinitis):Exposure.status(s))+'</small></span>','mood')
+  }
+  function title() {
+    return '<div class="corner controls">'+icon('sound',cfg.sound?'sound':'mute',cfg.sound?'关闭音乐':'开启音乐')+icon('full','full','全屏')+'</div>'+
+      Masthead.view(slot.value,{act,I})
+  }
+  const battery=()=>{
+    const v=power(s).percent
+    return '<span class="meter '+(v<20?'low':'')+'"><i style="--p:'+v+'%"></i>'+v+'%</span>'
+  }
+  function hud(){
+    const m=date(s.t), w=W.weather(s)
+    return '<div class="hud"><div class="hudblock">'+act(s.mode==='office'?'nav:history':'nav:time','<b class="watch">'+clock(s.t)+'</b><span class="date">'+m.md+' '+m.week+'<br>第 '+day(s)+' 天 '+(holidays[day(s)]||'')+'</span>','calendar')+
+      act('nav:weather',I(w.sky==='晴'?'sun':w.sky==='多云'?'cloud':'snow')+'<span>'+Math.round(w.temp)+'°C<small>'+w.sky+'</small></span>','temp','aria-label="街区气象"')+'</div>'+
+      '<div class="rightside">'+act(s.mode==='city'?'nav:wallet':'nav:receipts',I('wallet')+cash(s.l.cash),'money')+(s.mode==='city'?act('nav:phone',battery(),'money'):'')+icon('nav:settings','pause','暂停与设置')+'</div></div>'
+  }
+  function porch(){
+    if(s.prologue)return Arrival.view(s,ui,heroPhoto)
+    return '<div class="porch-line">'+icon('nav:radio','sound','车载电台')+act('depart',I('back')+'离开','glass')+'</div>'
+  }
+  function office() {
+    return hud()+Desk.view(s,ui)+Arrival.scene(s,heroPhoto,Object.keys(s.items))+
+      '<div class="leave">'+act('nav:items','离职箱 '+I('box'),'glass')+act('leave','封箱离开 '+I('arrow'),'gold')+'</div></div>'
+  }
+  const stationIcon='<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="currentColor"><path d="M3 9h3v7H3zM8 4h3v17H8zM13 7h3v11h-3zM18 10h3v5h-3z"/></svg>'
+  function incidents(list=W.issues(s)){
+    return Pressures.view(s,ui)+list.map(e=>'<article>'+label(e.title)+tag(e.major?'约到 '+date(e.until).md:'今天')+
+      note(e.body+(e.major?'':e.type==='paper'?' 首次装货或理货多等 '+e.delay+' 分钟，持工牌签到只需 '+Incidents.paper(s).delay+' 分钟。':' 额外用时 '+e.delay+' 分钟。'))+
+      row('resolve:'+e.key+':cash',e.remedy,e.min+' 分钟',fee(e.price))+
+      (e.tool?row('resolve:'+e.key+':self','自己动手修理','工具箱 · 155 分钟','','tool'):'')+'</article>').join('')+
+      primary('close','先这样过')
+  }
+  function city(){
+    const job=s.job
+    const news=W.pressures(s).concat(W.issues(s))
+    const unread=Pressures.recent(s,Math.max(0,s.t-W.D))||news.some(e=>e.at>s.t-W.D)
+    return hud()+Atlas.view(s)+
+    '<div class="bottom">'+(s.bench||s.shift?act('nav:shift',I('clock')+(s.bench?.job.name|| (s.shift.academy?Academy.plan(s).name:Trades.all[s.loc].name))+' · 继续当班'+I('arrow'),'activejob'):job?act('nav:job',I('box')+job.name+'　'+(s.loaded?'去交付':hm(job.close*60)+' 前到场')+I('arrow'),'activejob'):s.parcel?act('nav:person:'+s.parcel.id,I('box')+Faces.all[s.parcel.id].parcel+' · '+when(s.parcel.until)+' 前','activejob'):'')+
+      '<div class="dock">'+[['area:'+s.loc,'street','街边'],['cargo','truck','货厢'],['phone','phone','手机'],['items','pack','随身'],['rest','night','睡觉']].map(([a,i,t])=>act('nav:'+a,I(i)+'<span>'+t+'</span>','dockbtn')).join('')+'</div></div>'+
+      '<div class="radiolink">'+act('nav:radio',stationIcon+'<span id="playing">车载电台</span>','radioBtn')+'</div>'+
+      '<div class="cornerTools">'+Atlas.key()+icon('nav:time','clock','等候')+act('nav:history',I('list')+(unread?'<i class="journal-dot"></i>':''),'icon-btn','aria-label="日记" title="日记"')+'</div>'
+  }
+  function ending(){
+    return Coda.view(s,{act,primary,row,line,I,cash,timeLeft,town,ribbonLink,note})
+  }
+  function render(){
+    const st=stage()
+    if(st!==previous) {
+      previous=st
+      root.className=st
+    }
+    $('#art').className=st
+    if(st==='title')Masthead.mount(slot.value,cfg.still)
+    else Masthead.clear()
+    if(st==='end')Coda.mount(s,cfg.still)
+    else Coda.clear()
+    $('#weather').className=st==='porch'?'porch '+(!s.prologue&&(minute(s)>=1080||minute(s)<360)?'nightfall':''):st==='city'?'daytime '+(minute(s)>=1080||minute(s)<360?'nightfall':minute(s)>960||minute(s)<480?'dusk':''):st
+    Shell.scene(({title,porch,city,office,end:ending})[st]())
+    Rime.apply(st==='city'?s:null,cfg)
+    Atlas.mount(st==='city'?s:null,{still:cfg.still,big:cfg.big})
+    animateCity(st,s?forecast(s).sky:'小雪',cfg.still)
+    drawPanel()
+    syncAudio()
+    updateRadio()
+    if(s?.prologue){
+      const btn=$('.ob-next')
+      btn?.focus({preventScroll:true,focusVisible:false})
+      const drive=$('.ob-drive')
+      if(drive&&!cfg.still)drive.addEventListener('animationend',()=>{
+        if(btn?.isConnected&&!root.inert&&!document.hidden)btn.click()
+      },{once:true})
+    }
+  }
+  function updateRadio(){
+    const target=$('#playing')
+    if(target)target.textContent=Radio.status().playing?Radio.status().title:'车载电台'
+  }
+  setInterval(updateRadio,1000)
+  function transition(text){
+    const cover=$('#transition')
+    cover.innerHTML='<b>'+text+'</b>'
+    cover.getAnimations().forEach(a=>a.cancel())
+    if(!cfg.still)cover.animate([{opacity:1},{opacity:.96,offset:.27},{opacity:0}],{duration:840,easing:'cubic-bezier(.32,0,.22,1)'})
+  }
+  const feedback=value=>{if(cfg.sound)Foley.touch?.(value,s,cfg.still)}
+  const ui={act,icon,row,label,note,tag,primary,line,travel,timeLeft,fee,feedback,haulLine}
+  const town=Town.create(()=>s,ui)
+  let windowDays=7,inspectDay=null
+  const ribbonLink=()=>row('nav:ribbon','行车纸带','逐日查看时间与收支','','list')
+  function carBill(){
+    const owing=Garage.arrears(s)
+    const bill=Garage.schedule(s).find(r=>r.left)
+    return bill?row('nav:garage',owing?'车款逾期 · 暂停周转':'车款 · 第 '+bill.number+' 期',when(Garage.due(s))+(owing?' 再扣':' 代扣'),cash(owing||bill.left),'truck'):''
+  }
+  function bank(where){
+    const l=s.l,q=Ledger.quote(l,s.t),c=l.contract
+    const bill=Ledger.nextBill(l)
+    if(l.debt)return Solvency.link(s,ui)+(bill?line('手机账单 · '+when(bill.due),cash(bill.amount)):'')+note('合同本金 '+cash(c.principal)+'，固定利息 '+cash(c.interest)+'。劳动收入到账代扣 25%，'+when(l.maturity)+' 起代扣 40%，直至清偿。')+(where==='app'&&level(s,'bank')===1?'':row('repay:'+where,'提前结清','固定利息不退',cash(l.debt)))
+    if(where==='app'&&level(s,'bank')===1)return ''
+    if(Garage.arrears(s))return carBill()
+    if(Solvency.freeze(s))return Solvency.link(s,ui)+note(Solvency.freeze(s))
+    if(!q.available)return note(q.reason||'本日暂无可用额度。')
+    const amounts=Ledger.amounts(l,s.t)
+    return label('周转款 · 28 天')+(q.limited?note(q.limited):'')+amounts.map(n=>
+      row('loan:'+where+(n===q.available?'':':'+n/100),'借 '+cash(n),'首期 '+when(Ledger.firstBill(s.t)),'利息 '+cash(Ledger.interest(n,q.rate)))).join('')
+  }
+  const job=(j,reserved,remote)=>Workdesk.job(s,ui,j,reserved,remote)
+  function haulLine(j){
+    const q=j.route||road(s,j.from,j.to,true)
+    return q.energy?line(q.energy.km+' 公里 · '+q.energy.usage+' '+q.energy.unit,'路耗约 ¥'+q.energy.total)+(q.fee?line(s.loaded?'已预付':'出发前需付',fee(q.fee)):''):''
+  }
+  function buyRows(list){
+    return list.filter(k=>!owned(s,k)).map(k=>{
+      const q=Supply.shop(s,k,false)
+      if(k==='heat'){
+        const limit=Provisions.canReceive(s,[{id:'d06',qty:shop[k][3]}])
+        if(limit)return line(shop[k][0],limit)
+      }
+      if(!q.stock)return line(shop[k][0],q.reason||['售罄',Supply.arrival(s,q)].filter(Boolean).join(' · '))
+      const detail=[k==='meals'?Pantry.tag(s,'local'):Fabrics.tag(k),Number.isFinite(q.stock)?'余 '+q.stock+' 组':''].filter(Boolean).join(' · ')
+      return row('buy:'+k+':local',shop[k][0],detail,fee(q.price))
+    }).join('')
+  }
+  const soupTime=()=>15+W.delay(s,'eat','hot')+W.extra(s,'kitchen')
+  const soup=()=>!Winter.kitchen(s).open?line('汤面摊',Winter.kitchen(s).reason):row('eat:hot',s.loc===1?'吃碗鱼丸汤面':'吃碗热汤面',(s.items.cup?'自带杯':'含餐盒')+' · '+timeLeft(soupTime()),fee(W.bowlPrice(s)))
+  const C=Shangnanze
+  const lodging=n=>{
+    if(!C.rooms[n])return ''
+    const quote=W.lodging(s,n)
+    return row('nav:rest',C.lodging(n),quote.reason,quote.covered?'已入住':quote.open?fee(quote.fee):'','night')
+  }
+  const cabinet=()=>row('nav:battery','充电柜',Ledger.network(s).station||'可用现金',fee(chargeFee(s)),'battery')
+  const car=()=>Garage.model(s)!=='none'
+  const secondhand=()=>Workdesk.resaleLink(s,ui)
+  const dealer=()=>row('nav:garage','二手车行',Garage.name(s)+(Garage.debt(s)?' · 余欠 '+cash(Garage.debt(s)):''),'','truck')
+  const cookLink=()=>{
+    const count=Kitchen.boxes(s).length
+    return row('nav:kitchen',count?'灶上与饭盒':'做一顿饭',count?'自制餐 · '+count+' 份':'找热水 · 借灶 · 自炊','','food')
+  }
+  const foodBag=()=>row('nav:pantry','食袋与日用',[Pantry.summary(s),Provisions.summary(s)].filter(Boolean).join(' · '),'','food')+Stalls.link(s,ui)
+  const markets=()=>Workdesk.markets(s,ui)
+  const supplyLink=()=>row('nav:supply','进货簿',zones[s.loc][0],'','list')
+  const provisions=()=>foodBag()+supplyLink()+Pantry.counter(s,ui)
+  function shelterRows(){
+    const option=(kind,title)=>{
+      const q=W.shelter(s,kind==='heat')
+      if(q.ticket?.issue)return note(q.ticket.issue)
+      const cost=q.fee?' · 泊位 ¥'+q.fee:''
+      return row('shelter:'+kind,title,q.text+cost,timeLeft(q.min),kind==='heat'?'jacket':'truck')
+    }
+    return option('plain','留在车里')+(s.heat&&!(s.packUntil>s.t)?option('heat','拆一包取暖包'):'')
+  }
+  function travel(n){
+    const r=road(s,s.loc,n)
+    const text=r.energy?r.energy.km+' 公里 · 路耗约 ¥'+r.energy.total:fee(r.fee)
+    return line(r.via,timeLeft(r.min)+' · '+text)+(r.energy&&r.fee?line('出发前需付',fee(r.fee)):'')+(r.notice?note(r.notice):'')+
+      (s.job&&!s.loaded&&s.job.from===n&&s.t+r.min*60>=s.job.deadline?note('到达前留单将过期。'):'')+
+      (s.loaded?row('nav:job','先送货',s.job.name):primary('travel:'+n,(r.bus?'乘公交去':'开往')+zones[n][0]))
+  }
+  const jobBoard=(n,freight=false)=>Workdesk.board(s,ui,n,freight)
+  function facility(n,i){
+    const key=C.roles[n][i],here=s.loc===n
+    const v=W.visitPlan(s,n,i)
+    const range=(a,b)=>hm(a*60)+' — '+hm(b*60)
+    const spec={
+      jobs:['现场零工与当日货单',...C.shifts[n]],freight:['货运窗口 · 当日货单',6,21],
+      fix:['尾门检修 · ¥95 · 35 分钟',7,19],repair:['港区维修 · ¥66 · 70 分钟',6,16],
+      charge:['手机充电柜 · 可用现金',0,24],wash:[n===2?'洗护烘干 · ¥48':'洗护烘干 · ¥60',n===2?7:6,n===2?19:21],
+      shop:['商店 · '+shopKeys({...s,loc:n}).map(k=>shop[k][0]).join('、'),0,24],
+      hotel:['住宿 · 24 小时 ¥'+W.lodging(s,n).price,0,24],bank:['泽行柜面 · 周转款与还款',9,17],
+      sell:['回收车用工具箱 · ¥90',0,24],battery:['更换电池 · ¥499 · 90 分钟',9,20],walk:['在附近走走 · 45 分钟',0,24]
+    }
+    const [desc,start,finish]=v?[v.title+' · '+fee(v.fee)+' · '+timeLeft(v.min),v.start,v.finish]:spec[key]
+    const down=key==='wash'&&n===4&&forecast(s).washClosed
+    const hours=down?'水管抢修 · 暂停营业':start===0&&finish===24?'全天':range(start,finish)
+    if(v?.reason)return note(desc+'　'+v.reason)+(here?'':travel(n))
+    if(!here)return line(desc,hours)+travel(n)
+    if((!service(s,n,start,finish)&&key!=='jobs')||down)return note(desc+'　'+hours)
+    if(v) return line('营业时间',hours)+(!v.meal&&day(s)===s.breakDay?note('今天的空当已经用掉了。'):row('visit:'+n+':'+i,v.title,timeLeft(v.min)+(v.meal?' · 趁热吃':' · 暖手机，缓解疲劳'),fee(v.fee)))
+    switch(key){
+      case 'jobs':case 'freight':return jobBoard(n,key==='freight')
+      case 'shop':return markets()+buyRows(shopKeys(s))+provisions()
+      case 'wash':return row('wash','清洗烘干',hours+' · '+timeLeft(W.washTime(s)),n===2?'¥48':'¥60')
+      case 'fix':case 'repair':return Retrofit.link(s,ui)+row('fix:shop','调校尾门',(n===6?'70':'35')+' 分钟 · '+doorText(),n===6?'¥66':'¥95','tool')
+      case 'hotel':return lodging(n)
+      case 'bank':return bank('desk')
+      case 'sell':return s.items.tool?row('sell','卖掉工具箱','站前旧货摊','+¥90','tool'):note('旧货摊回收工具箱。你手上没有。')
+      case 'battery':return row('replace','换新电池','5000 mAh · 90 分钟','¥499','battery')
+      case 'charge':return cabinet()
+      case 'walk':return Streetside.options(s,ui)
+    }
+  }
+  function area(n,selected=-1) {
+    const [name,,,,desc]=zones[n],sites=C.streets[n],here=n===s.loc,store=sites[C.roles[n].indexOf('shop')]
+    const street='<div class="street-meta"><span>'+C.neighborhood[n]+'</span><time>'+(here?'所在街区':'泊位 '+fee(Parking.nightRate({...s,loc:n})))+'　'+clock(s.t)+'</time></div>'+
+      Avenue.view(n,sites,selected,s)+'<div class="site-grid">'+sites.map((title,i)=>act('site:'+i,'<i>'+(i+1)+'</i>'+title,i===selected?'chosen':'')).join('')+'</div>'
+    if(selected>=0)return street+(here&&n===4&&selected===3?Lottery.link(s,ui):'')+(here&&s.rhinitis&&n===19&&selected===0?Rhinitis.link(s,ui):'')+town.frontage(n,selected)+facility(n,selected)+row('site:all','返回街区总览',name,'','back')
+    if(!here)return street+note(desc)+travel(n)+town.frontage(n)
+    const specific=C.roles[n].map((key,i)=>['fix','repair','wash','battery','hotel','bank','sell'].includes(key)?facility(n,i):'').join('')
+    return street+(Clinic.site(s)?CheckupView.link(s,ui):'')+(Garage.appointment?.(s)?.where===s.loc?Garage.visit(s,ui):'')+(s.rhinitis&&Rhinitis.clinic(s,n)?Rhinitis.link(s,ui):'')+row('nav:grid:'+n,'街区公报',Disruption.report(s,0,n)[0]?.title||'供热 · 水电 · 交通','','list')+(n===0?row('porch','三号公寓','北岸里巷','','pin'):'')+town.frontage(n)+
+      markets()+(car()?Energy.link(s,ui)+row('nav:parking','停车',Parking.summary(s),'','truck'):'')+
+      jobBoard(n)+Winter.link(s,ui)+label('附近')+([0,4].includes(n)?dealer():'')+([4,14].includes(n)?secondhand():'')+(n===4?Lottery.link(s,ui):'')+specific+soup()+cabinet()+
+      label(store)+buyRows(shopKeys(s))+provisions()
+  }
+  const doorText=()=>s.door>=4?'合到一半又弹开':s.door>=2?'锁舌有点涩':s.door?'落锁有一声轻响':'锁扣严丝合缝'
+  const odorText=()=>s.odor>=2?'垫布里渗出鱼腥味':s.odor?'地板上有一圈潮印':'干燥，无异味'
+  const cargo=()=>Logbook.cargo(s,{...ui,car,dealer,cabinLink,foodBag,doorText,odorText,town})
+  const cabinLink=()=>!s.loaded?row('nav:cabin',car()?'车窗与寝具':'手机维护',Moisture.summary(s),'','truck'):''
+  const handset=()=>Handset.view(s,{...ui,icon,buyRows,cabinLink,bank,cash,money,battery})
+  function importSave(){
+    const input=document.createElement('input')
+    input.type='file'
+    input.accept='.json,application/json'
+    input.onchange=async()=>{
+      const file=input.files?.[0]
+      if(!file)return
+      try{
+        if(file.size>3000000)throw Error()
+        const state=Slot.decode(await file.text())
+        if(!state)throw Error()
+        ask('载入本地存档',when(state.t)+'　余额 '+cash(state.l.cash)+'。将替换本机进度。','载入',()=>{onStreet=false;s=state;path=s.mode==='city'&&(s.bench||s.shift)?['shift']:[];persist(true);render()})
+      }catch{show('读不到这份备份。请检查存档文件。',true)}
+    }
+    input.click()
+  }
+  function deck(){
+    return {s,saved:slot.value,cfg,act,row,primary,icon,I,when,storage:slot.notice}
+  }
+  function instrumentLinks(k,source){
+    const own=k==='body',tier=source?W.instrument(s,k):0
+    const warning=s.bench||s.shift||s.mode!=='city'
+    const link=warning?'':source?row('nav:plan:'+k,'管理套餐',apps[k][0]+' · 订阅与升级'):
+      power(s).usable?row('app:'+k,level(s,k)?'连接'+apps[k][0]:'查看'+apps[k][0]+'套餐',level(s,k)?'连接耗电 '+apps[k][4]+' mAh':apps[k][5],'',k):note('手机没电了。')
+    const action=own&&s.mode==='city'&&!s.bench&&!s.shift&&path.at(-2)!=='care'?row('nav:care','补给与休息','喝水 · 暖手 · 活动肩背 · 晾衣'):''
+    return (tier===3?(own?'':Projection.view(s,k,ui))+Library.excerpt(s,k):'')+action+link
+  }
+  function instruments(key){
+    const [view,k]=key.split(':')
+    if(view==='shelf'||view==='pages')return {catalog:Library.model(s,view==='pages')}
+    if(view!=='vitals'&&view!=='weather')return {}
+    const tier=k?W.instrument(s,k):0
+    if(view==='vitals'){
+      const rows=W.measurements(s,tier)
+      const tip=Frost.alert(s)||(rows[0].level>=3?rows[0].reading+'。'+rows[0].detail:Exposure.status(s))
+      return {vitals:{tier,heat:tier>=2?Exposure.series(s):null,photo:heroPhoto(),forecast:tier===3?W.project(s,'body'):null,stamp:when(s.t),rows,conditions:W.environment(s,tier),tip}}
+    }
+    const stamp=p=>({...p,stamp:date(p.at).md.replace('月','.').replace('日','')+' '+clock(p.at)})
+    return {weather:{tier,current:stamp(W.weather(s)),points:tier===3?W.outlook(s,2).map(stamp):tier===2?Array.from({length:Math.min(6,Math.floor(s.t/H))},(_,i)=>stamp(W.weather(s,s.t-(i+1)*H))):[],zone:zones[s.loc][0]}}
+  }
+  function pane(){
+    const [type,a,b]=get().split(':')
+    if(Kitbag.handles(type))return Kitbag.view(s,type,a,b,{...ui,card,heroPhoto,cash,foodBag,cabinLink,town,soup,shelterRows,dealer,odorText,I})
+    if(Folio.handles(type))return Folio.view(s,type,a,b,{...ui,card,ribbonLink,incidents,town,supplyLink,cash,money,heroPhoto})
+    switch(type){
+      case 'setup':return ['新的冬天',Benefits.opening(openingTerms,ui)]
+      case 'assistant':return ['问津',AskDesk.view(s,ui,a)]
+      case 'solvency':return ['清算单',Solvency.report(s,ui)]
+      case 'benefits':return ['市民服务',Benefits.view(s,ui)]
+      case 'journey':return ['途中',Journey.view(s,ui)]
+      case 'curb':return ['街口',Journey.curb(s,ui)]
+      case 'parking':return ['停车',Parking.view(s,ui)]
+      case 'energy':return ['补给站',Energy.view(s,ui)]
+      case 'garage':return ['二手车行',Garage.view(s,ui)]
+      case 'motorpool':return ['二手车市',Motorpool.view(s,ui,a)]
+      case 'kitchen':return ['做一顿饭',Kitchen.view(s,ui,a)]
+      case 'vendor':return ['平台接单',Workdesk.vendor(s,ui,a)]
+      case 'resale':return ['旧货市场',Resale.view(s,ui)]
+      case 'diet':return ['饮食记录',MealChart.view(s,ui,W.instrument(s,'body'))]
+      case 'grid':return ['城市运行',Gridline.view(s,ui,b==='info'?W.instrument(s,'info'):0,+a)]
+      case 'pantry':return ['食袋与日用',cookLink()+Aisle.bag(s,ui)+Pantry.view(s,ui)]
+      case 'aisle':return [({shop:'便利店',mart:'超市',market:'菜市',online:'邻里购',takeout:'楼下外卖',orders:'我的订单'})[a]||'货架',Aisle.view(s,ui,a)]
+      case 'retrofit':return ['驻车改造',Retrofit.view(s,ui)]
+      case 'weather':return [a?'沧讯 · '+W.plans.info[level(s,'info')-1]?.name:'街区气象',(W.winter(s).alert?row('nav:winter','供暖消息',W.winter(s).alert,'','snow'):'')+row('nav:grid:'+s.loc+(a?':info':''),'城市运行','供热 · 水电 · 交通','','list')+instrumentLinks('info',a)]
+      case 'cabin':return [car()?'车窗与寝具':'手机维护',Logbook.cabin(s,ui)]
+      case 'vitals':return ['身体观察',CheckupView.link(s,ui)+Rhinitis.link(s,ui)+instrumentLinks('body',a)]
+      case 'ticket':return ['门诊存根',Rhinitis.clip(s,ui)]
+      case 'checkup':return ['门诊与化验',CheckupView.view(s,ui)]
+      case 'nose':return ['随诊卡',Rhinitis.view(s,ui)]
+      case 'ribbon':return ['行车纸带',Ribbon.view(s,windowDays,inspectDay||day(s))]
+      case 'hub':return [Blocks.hubs[a].name,town.hub(+a,+b)]
+      case 'dispatch':return ['劳务与回执',Workdesk.dispatch(s,ui)]
+      case 'jobs':return ['全城招工纸',Workdesk.jobs(s,ui)]
+      case 'trade':return [Trades.all[a].name,Workdesk.trade(s,ui,+a)]
+      case 'academy':return ['A·1 学院',Workdesk.academy(s,ui)]
+      case 'shift':return ['当班工牌',Workdesk.shift(s,ui,card()+(s.bench?Bench.view(s,ui):(s.shift?.academy?Academy.view(s,ui):town.shift())+(s.shift?Complications.panel(s,ui)+Exposure.view(s,ui)+Physiology.buttons(s,ui)+row('retire','提前收工','放弃当班收入'):'')))]
+      case 'drawer':return Desk.drawer(s,ui,a)
+      case 'settings':return ['游戏设置',ConsoleDeck.settings(deck())]
+      case 'credits':return ['HOME SOLD SEPARATELY',ConsoleDeck.credits(deck())]
+      case 'atlas':return ['上南泽街区',Atlas.directory(s)]
+      case 'area':return [zones[+a][0],area(+a)]
+      case 'building':return [C.streets[a][b],area(+a,+b)]
+      case 'cargo':return ['我的货厢',cargo()]
+      case 'phone':return ['',handset().phone()]
+      case 'plans':return ['订阅中心',handset().plans()]
+      case 'plan':return ['订阅套餐',handset().plan(a,+b)]
+      case 'app':return [apps[a][1],power(s).usable?handset().appPage(a):handset().phone()]
+      case 'battery':return ['电池与充电',handset().batteryPage()]
+      case 'lottery':return ['旧市彩票站',Lottery.view(s,ui)]
+      case 'wallet':return ['钱包',Purse.view(s,{...ui,cash,links:Solvency.link(s,ui)+carBill()+handset().walletLinks()})]
+      case 'order':return ['招工单',job(orders(s).find(j=>j.id===a.replaceAll('-',':')),false,b)]
+      case 'job':return ['手上这单',job(s.job,true)]
+      case 'radio':return ['车载电台',Radio.render()]
+    }
+    return ['','']
+  }
+  let beforePanel=null
+  function drawPanel(){
+    if(Rhinitis.pending(s)&&!['settings','credits'].includes(get()))path=['ticket']
+    if(s?.cooking&&s.mode==='city'&&!['kitchen','settings','credits'].includes(get()))path=['kitchen']
+    if(s?.vendor?.shift&&s.mode==='city'&&!['vendor','settings','credits'].includes(get()))path=['vendor']
+    if(s?.journey&&s.mode==='city'&&!['journey','settings','credits'].includes(get()))path=['journey']
+    const key=get(), oldEl=$('.scroll')
+    const scroll=oldEl?.scrollTop||0
+    if(priorPane!==key&&(priorPane?.startsWith('aisle:')||priorPane==='pantry')&&key!=='pantry')Aisle.clear()
+    const sheetType=key==='settings'||key==='credits'?'deck deck-'+key:Folio.handles(key)?'folio folio-'+key.split(':')[0]:key==='setup'?'contract':key==='ticket'?'nasal-scene':key.startsWith('diet:')?'diet':key.startsWith('grid:')?'gridline':key.startsWith('aisle:')?'aisle':key==='pantry'?'pantry':isPhone(key)?'handset':key==='radio'?'tuner':key==='ribbon'?'ribbon':/^(area|building):/.test(key)?'neighborhood':key.startsWith('hub:')?'hub':''
+    const same=key===priorPane&&key!=='garage'&&!key.startsWith('motorpool')||/^rest(:|$)/.test(key)&&/^rest(:|$)/.test(priorPane)
+    if(!priorPane&&key)beforePanel=document.activeElement?.dataset?.go
+    const prevFocus=document.activeElement?.dataset?.go
+    const [title,content]=key?pane():['','']
+    const moveWithinPhone=isPhone(key)&&isPhone(priorPane)&&!same
+    const tools=sheetType==='handset'?handset().status(key):''
+    root.inert=!!(pending||key)
+    pauseScene()
+    const top='<header>'+(path.length>1?icon('back','back','返回'):'')+'<h2>'+title+'</h2>'+(key==='kitchen'&&s.cooking||key==='ticket'||key==='journey'||key==='vendor'&&s.vendor?.shift?icon('nav:settings','pause','暂停'):icon('close','close','关闭'))+'</header>'
+    const prompt=pending?'<div class="veil confirmBg" data-go="no"></div><section class="confirm'+(pending.style?' '+pending.style:pending.content?' hs-confirm':'')+'" role="alertdialog" aria-label="'+pending.title+'"><h2>'+pending.title+'</h2>'+(pending.content||note(pending.text))+'<div>'+act('no','返回','glass')+primary('yes',pending.yes||'确认')+'</div></section>':''
+    const premium=(key==='vitals:body'&&W.instrument(s,'body')===3)||(key==='weather:info'&&W.instrument(s,'info')===3)
+    const type=sheetType+(premium?' ultra':'')+(['journey','curb'].includes(key)?' onroad':'')+(key==='phone'?' homephone':'')+(same||moveWithinPhone||key.startsWith('building:')||key.startsWith('area:')&&priorPane.startsWith('building:')||key.startsWith('hub:')&&priorPane.startsWith('hub:')?' mounted':'')
+    const tower=sheetType==='hub'?town.tower(+key.split(':')[1],+key.split(':')[2]):undefined
+    Shell.panel({dialog:key?{title:title||'手机',type,locked:!!pending,header:tools+top,body:content,tower,...instruments(key),tail:tools?act('phoneHome','','homebar','aria-label="手机主屏"'):''}:undefined,prompt})
+    if(moveWithinPhone)Handset.transition(priorPane,key,cfg.still)
+    if(same&&$('.scroll'))$('.scroll').scrollTop=scroll
+    if(key.startsWith('building:')&&!same&&!cfg.still)$('.site-grid + *')?.animate([{opacity:.4,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:210,easing:'ease-out'})
+    const focusKey=same?prevFocus:!key?beforePanel:''
+    const counterpart=focusKey?.replace?.(/^checkup:(drop|add):/,(_,action)=>'checkup:'+(action==='drop'?'add':'drop')+':')
+    const focus=pending?$('.confirm button'):key==='setup'?$('.ct-close'):key==='ticket'?$('.rn-go'):focusKey?Array.from((key?panels:root).querySelectorAll('button[data-go]')).find(b=>!b.closest('[inert]')&&!b.disabled&&(b.dataset.go===focusKey||b.dataset.go===counterpart)):null
+    if(focus)focus.focus({preventScroll:true})
+    else if(key)$('.sheet header button')?.focus({preventScroll:true})
+    priorPane=key
+  }
+  const nav=k=>{
+    if(get().startsWith('kitchen')&&k.startsWith('kitchen:'))path.pop()
+    if(/^rest(:|$)/.test(get())&&/^rest(:|$)/.test(k))path.pop()
+    if(k.startsWith('app:')&&!level(s,k.slice(4)))k='plan:'+k.slice(4)
+    $('#notice').className=''
+    if(k==='job'&&path.includes(k))path=path.slice(0,path.indexOf(k)+1)
+    if(k.startsWith('building:')&&!get().startsWith('area:'))path.push('area:'+k.split(':')[1])
+    if(get()!==k)path.push(k)
+    drawPanel()
+  }
+  const ask=(title,text,yes,callback,content='',style='')=>{
+    $('#notice').className=''
+    pending={title,text,yes,callback,content,style,from:document.activeElement?.dataset?.go}
+    drawPanel()
+  }
+  function start(mode){
+    const go=()=>{
+      onStreet=false
+      s=W.begin(mode==='ice'?2030:Math.floor(Math.random()*100000),mode,openingTerms)
+      path=mode==='ice'?['history']:[]
+      persist(true);render()
+      if(mode==='ice')transition(when(s.t)+'　冻雨')
+      else Desk.depart?.(cfg.still)
+    }
+    if(mode==='ice'||slot.value||slot.notice)ask(mode==='ice'?'深冬 · 第 65 天':'新的冬天',(mode==='ice'?'1 月 15 日，东站停水。手上有 ¥330，另有 ¥720 三天后结算。':'从离职那天重新开始。')+(slot.value||slot.notice?'将替换当前自动存档。':''),'开始',go)
+    else go()
+  }
+  function run(args,next='',quiet=false) {
+    const old=s,oldPanel=get()
+    const expanded=$('.kb-console > details')?.open
+    const r=W.step(s,...args)
+    if(r.error) {
+      if(cfg.sound)Foley.reject?.(args,s,cfg.still)
+      drawPanel()
+      show(r.error,true)
+      $('.sheet')?.animate(cfg.still?[]:[{translate:'0'},{translate:'-5px'},{translate:'3px'},{translate:'0'}],{duration:225})
+      return
+    }
+    const moving=args[1]==='locker'?'locker':'bed'
+    const oldRect=$('.cargo-cutaway .'+moving)?.getBoundingClientRect()
+    if(args[0]==='grocer'||args[0]==='platform'&&args[1]==='takeout')Aisle.clear(true)
+    s=r.s
+    Journey.prepare?.(old,s,args)
+    if(s.mode==='end')path=[]
+    else if(s.cooking)path=['kitchen']
+    else if(s.vendor?.shift)path=['vendor']
+    else if(s.journey)path=['journey']
+    else if(old.journey||old.loc!==s.loc)path=['curb']
+    else if(s.bench||s.shift)path=['shift']
+    else if(next==='same' && s.job===null&&get()==='job')path=[]
+    else if(next!=='same')path=next?(isPhone(next)&&next!=='phone'?['phone',next]:[next]):[]
+    if(s.mode==='office'&&args[0]==='take')path=oldPanel.startsWith('drawer:')?[oldPanel]:[]
+    persist();render()
+    if(expanded&&get()===oldPanel){const consolePanel=$('.kb-console > details');if(consolePanel)consolePanel.open=true}
+    if(args[0]==='subscribe')Handset.seal(args[1],cfg.still)
+    if(args[0]==='take'){Desk.taken(args[1],cfg.still);Foley.pack(args[1],W.coworkers(s).filter(p=>p.taken&&s.t+p.left*60>old.t))}
+    if(s.mode==='city')Foley.action(old,s,args,cfg.still)
+    if(s.mode==='city'&&args[0]!=='scratch')Purse.pulse(old,s,cfg.still,cash)
+    if(old.prologue||s.prologue||Rhinitis.pending(s))return
+    if(args[0]==='move'&&!cfg.still&&oldPanel==='cargo'&&oldRect){
+      const item=$('.cargo-cutaway .'+moving)
+      const rect=item?.getBoundingClientRect()
+      if(rect){
+        item.style.transformOrigin='0 0'
+        item.style.transformBox='fill-box'
+        const x=(oldRect.left-rect.left)*$('.cargo-cutaway>svg').viewBox.baseVal.width/$('.cargo-cutaway>svg').getBoundingClientRect().width
+        item.animate([{transform:'translateX('+x+'px) scale('+oldRect.width/rect.width+','+oldRect.height/rect.height+')'},{transform:'translate(0,0) scale(1,1)'}],{duration:365,easing:'cubic-bezier(.37,.05,.22,1)'})
+      }
+    }
+    const last=r.events.find(e=>/^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title))
+    const setback=r.events.find(e=>/· (退件记录|空班记录)/.test(e.title))
+    if(setback&&s.mode==='city')show(setback.title+'　暂停派工',true)
+    else if(!quiet&&last&&s.mode!=='end'&&!s.journey&&get()!=='curb'&&!['wait','task','read','load','reserve','move','travel','take','open','drive'].includes(args[0]))show(last.title+(last.text.length<28?'　'+last.text:''))
+    if(old.loc!==s.loc&&!cfg.still)Atlas.ride(old.loc,s.loc)
+    else if(args[0]==='sleep'||args[0]==='leave')
+      transition(when(Math.min(s.t,W.end-60))+'　'+zones[s.loc][0])
+    if(args[0]==='take'&&!W.officeLeft(s)){
+      const packed=s
+      setTimeout(()=>{
+        if(s===packed&&!pending&&!document.hidden&&(!get()||get().startsWith('drawer:')))run(['leave'],'',true)
+      },cfg.still?100:820)
+    }
+    if(old.job && !old.loaded&&!s.job && args[0]!=='cancel'&&args[0]!=='deliver')show('留单已过期 · '+old.job.name,true)
+  }
+  function clicked(value) {
+    const [k,a,b]=value.split(':')
+    const confirm=(name,body,btn,args,next='same')=>{
+      const issue=s&&W.delayFor(s,...args)
+      const wait=issue?' '+issue.title+'，本次含 '+issue.delay+' 分钟等候。':''
+      ask(name,body+wait,btn,()=>run(args,next))
+    }
+    if(k==='yes'&&pending){
+      const fire=pending.callback
+      pending=null
+      fire()
+      return
+    }
+    if(pending){
+      const {from}=pending
+      pending=null
+      drawPanel()
+      if(from)Array.from((get()?panels:root).querySelectorAll('button[data-go]')).find(b=>!b.closest('[inert]')&&!b.disabled&&b.dataset.go===from)?.focus({preventScroll:true})
+      return
+    }
+    if(k==='back'||k==='close'){
+      if(get()==='kitchen'&&s?.cooking||get()==='ticket'||get()==='journey'||get()==='vendor'&&s?.vendor?.shift){nav('settings');return}
+      $('#notice').className=''
+      if(k==='back')path.pop();else path=[]
+      drawPanel()
+      return
+    }
+    if(k==='nav'){
+      if(b===undefined&&value==='nav:jobs'&&path.includes('jobs')){path=path.slice(0,path.indexOf('jobs')+1);drawPanel();return}
+      if(a==='ribbon')inspectDay=null
+      if(['shelf','pages'].includes(a)&&path.includes(a)){path=path.slice(0,path.indexOf(a)+1);drawPanel();return}
+      if(a==='job'&&s?.bench)return nav('shift')
+      nav(value.slice(4))
+      return
+    }
+    if(k==='start'){openingTerms=Benefits.setup();nav('setup');return}
+    if(k==='contract'){
+      openingTerms=Benefits.setup({...openingTerms,[a]:+b})
+      Benefits.select(openingTerms,cfg.still)
+      return
+    }
+    if(k==='begin'||k==='ice'){start(k==='begin'?'start':'ice');return}
+    if(k==='continue'&&slot.value){s=structuredClone(slot.value);path=s.mode==='city'&&(s.bench||s.shift)?['shift']:[];render();return}
+    if(k==='home'){if(s&&slot.notice)persist();onStreet=false;s=null;path=[];render();return}
+    if(k==='full') {
+      const promise=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+      if(promise)promise.catch(()=>show('当前窗口无法全屏。',true))
+      else show('当前窗口无法全屏。',true)
+      return
+    }
+    if(k==='import'){importSave();return}
+    if(k==='export'&&slot.value) {
+      const url=URL.createObjectURL(new Blob([JSON.stringify(slot.value)],{type:'application/json'}))
+      const link=document.createElement('a')
+      link.href=url;link.download='HomeSoldSeparately-第'+day(slot.value)+'天.json';link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),10000)
+      return
+    }
+    if(['sound','still','large','neutral'].includes(k)){
+      cfg[k==='large'?'big':k]=!cfg[k==='large'?'big':k]
+      savePrefs();render();return
+    }
+    if(!s)return
+    switch(k) {
+      case 'ask':{
+        const input=AskDesk.payload(a)
+        if(input)run(['ask',a,input],'same',true)
+        break
+      }
+      case 'aiPlan':{
+        const q=AIAccount.status(s,a)
+        ask('开通 '+q.name,'','支付 ¥'+q.price,()=>run(['aiPlan',a],'same',true),AskDesk.contract(s,a))
+        break
+      }
+      case 'scratch':run([k,a],'same',true);break
+      case 'local':path=['area:'+s.loc];drawPanel();break
+      case 'filter':path[path.length-1]='contacts:'+a+':'+b;drawPanel();break
+      case 'chooseFloor':path[path.length-1]='hub:'+a+':'+b;drawPanel();break
+      case 'floor':globalThis.TowerArt?.depart(s,+a,b);run([k,a,b],'hub:'+s.loc+':'+a);break
+      case 'read':run([k,a],'leaf:'+a,true);break
+      case 'cabin':case 'wear':case 'tenant':case 'badge':case 'curtain':case 'tend':case 'care':run([k,a],'same');break
+      case 'ribbon':windowDays=+a;inspectDay=+b;drawPanel();break
+      case 'meet':case 'drop':case 'pass':run([k,a,b],'reply:'+a+':'+k,true);break
+      case 'academy':case 'patrol':case 'clockin':case 'clockout':run([k,a],'',true);break
+      case 'retire':confirm('提前收工','放弃未结算的收入，垫付款不退。本区将登记空班，暂停派工。','交还工牌',['retire'],'');break
+      case 'task':run([k,a],'');if($('.scroll'))$('.scroll').scrollTop=0;break
+      case 'opening':if(s.prologue)run([k,a],'',true);break
+      case 'porch':
+        if(s.mode!=='city'||s.loc!==0)return
+        onStreet=true
+        path=[]
+        $('#notice').className=''
+        render()
+        $('[data-go="depart"]').focus({preventScroll:true})
+        break
+      case 'depart':
+        if(!onStreet)return
+        onStreet=false
+        path=['area:0']
+        render()
+        break
+      case 'atlas':nav('atlas');break
+      case 'site':{
+        const [key,n]=get().split(':')
+        if(key==='building')path.pop()
+        if(a!=='all')path.push('building:'+n+':'+a)
+        drawPanel()
+        if(a!=='all')$('.site-grid button.chosen')?.focus({preventScroll:true})
+        break
+      }
+      case 'visit':{
+        const v=W.visitPlan(s,+a,+b)
+        confirm(v.name,v.title+' · '+timeLeft(v.min)+'，费用 '+fee(v.fee)+'。','确认',['visit',a,b],'')
+        break
+      }
+      case 'take':run(['take',a]);break
+      case 'leave':
+        if(!W.officeLeft(s))run(['leave'],'',true)
+        else ask('把箱子封好？','工位钥匙一交，剩下的就取不回来了。','交钥匙',()=>run(['leave'],''),Desk.seal?.(s),'dsk-confirm')
+        break
+      case 'travel':case 'drive':run([k,a],'',true);break
+      case 'permit':case 'stealth':run([k],get()==='curb'?'area:'+s.loc:'same');break
+      case 'winter':{
+        const q=W.winter(s)
+        if(a==='rent'){
+          const lease=Winter.quote(s,b)
+          if(!lease.open||lease.covered){show(lease.reason,true);break}
+          confirm(lease.name,fee(lease.fee)+' · 24 小时，'+when(lease.until)+' 退房。含停车。','办理入住',[k,a,b],'rest')
+          break
+        }
+        if(a==='release')confirm('注销回执','登记费不退。重新登记需再等八天。','确认注销',[k,a])
+        if(a==='register')confirm(q.name,'收取 ¥'+q.price+'，登记不退费。'+when(q.ready)+' 起可入住。今日房价 ¥'+q.night+' / 24 小时，另付。','签字登记',[k,a])
+        break
+      }
+      case 'dispatch':{
+        if(a==='call'){run([k,a,b],'same');break}
+        if(a==='quick'){
+          const q=Commute.quick(s)
+          if(q.reason){show(q.reason,true);break}
+          confirm(q.name,fee(q.fee)+' · '+timeLeft(q.min)+'。'+q.detail,'快洗',[k,a],'same')
+          break
+        }
+        if(a==='book'){
+          const offer=Dispatch.offers(s).find(v=>v.zone===+b)
+          if(offer)confirm('领明日派工联',offer.j.name+'，工资扣 ¥'+offer.fee+'。过时报废。','签字',[k,a,b])
+        }else{
+          const [title,cost,min]=Dispatch.benefit(s,a)
+          confirm(title,'用时 '+min+' 分钟，费用 '+fee(cost)+'。','办理',[k,a,b])
+        }
+        break
+      }
+      case 'civic':{
+        if(a==='manual'||a==='call')run([k,a],'same')
+        else if(a==='auto')confirm('开通代扣','每月 10 日零点扣 '+fee(Benefits.monthly)+'。资金不足时暂停市民服务。','签约',[k,a])
+        else confirm('专项扣除',W.date(Benefits.status(s).unpaid[0]).md+' · '+(a==='desk'?'柜台':'在线')+'缴款 '+fee(Benefits.monthly)+'。','确认缴费',[k,a])
+        break
+      }
+      case 'wallet':{
+        const gate=Purse.cashpoint(s)
+        if(a==='draw'||a==='deposit')confirm(gate.name,(a==='draw'?'取出':'存入')+' ¥'+b+'。用时 '+gate.time+' 分钟，手续费 ¥'+gate.fee+'。','办理',[k,a,b])
+        else if(a==='bill')confirm('补扣手机账单','扣除 '+cash(s.l.bill.arrears)+'，恢复线上付款。','补扣',[k,a])
+        else run([k,a],'same')
+        break
+      }
+      case 'grocer':run([k,a,Aisle.basket()],a==='online'?'aisle:orders':'pantry',true);break
+      case 'platform':run([k,a,a==='takeout'?Aisle.basket():Number(b)],['collect','eat','reheat'].includes(a)?'pantry':'aisle:orders',true);break
+      case 'ration':run([k,a,b],'same',true);break
+      case 'kitchen':run([k,a,b],'kitchen',true);break
+      case 'checkup':
+        run([k,a,b],'same')
+        if(!['drop','add'].includes(a)&&$('.scroll'))$('.scroll').scrollTop=0
+        break
+      case 'rhinitis':run([k,a],a==='pocket'?'':'same',true);break
+      case 'vendor':case 'resale':case 'air':case 'retrofit':case 'stall':case 'pantry':case 'energy':case 'garage':run([k,a,b],'same');break
+      case 'shelter':run([k,a]);break
+      case 'resolve':{
+        const e=W.issues(s).find(v=>v.key===a)
+        if(e)confirm(e.title,b==='self'?'工具箱自修，需 155 分钟。':e.remedy+' · ¥'+e.price+'，'+e.min+' 分钟。','确认处理',['resolve',a,b],'')
+        break
+      }
+      case 'room':run([k,a],'rest');break
+      case 'wait':case 'walk':run([k,a]);break
+      case 'phoneHome':path=['phone'];drawPanel();break
+      case 'app':
+        if(!level(s,a)){nav('plan:'+a);return}
+        run(['open',a],'app:'+a,true)
+        break
+      case 'term':{
+        if(!get().startsWith('plan:'+a)||level(s,a))return
+        const before=Handset.termStart()
+        path[path.length-1]='plan:'+a+':'+b
+        drawPanel()
+        Handset.termEnd(before,cfg.still)
+        break
+      }
+      case 'sub':{
+        const days=+get().split(':')[2]||W.subscriptionTerm(s,a)
+        const q=W.subscription(s,a,+b,days)
+        if(!q||!q.amount)break
+        const title=apps[a][0]+' · '+W.plans[a][q.tier-1].name+' · '+(q.upgrading?'升级':q.days+' 天')
+        ask(title,'','确认扣款',()=>run(['subscribe',a,{tier:q.tier,days:q.days}],'plan:'+a),handset().confirm(a,q))
+        break
+      }
+      case 'record':case 'listen':case 'move':case 'air':case 'warm':run([k,a],'same');break
+      case 'reserve':run(['reserve',a.replaceAll('-',':'),b],'job');break
+      case 'cancel':run(['cancel']);break
+      case 'load':
+        if(s.job.cost)confirm('到场验收 · '+s.job.name,'通过后垫付 ¥'+s.job.cost+'，装货约 '+loadMin(s,s.job)+' 分钟。未通过不扣款。','确认验收',['load'],'job')
+        else run(['load'],'job')
+        break
+      case 'deliver':run(['deliver'],'shift',true);break
+      case 'charge':confirm('街边充电柜','充至 '+a+'% · '+W.chargingTime(s,a)+' 分钟，费用 ¥'+chargeFee(s)+'。','插上充电线',['charge',a],'battery');break
+      case 'replace':confirm('更换电池','新湾数码 · ¥499，90 分钟。旧电池交给店内回收。','确认更换',['replace'],'battery');break
+      case 'wash':confirm('清洗烘干',(s.loc===2?'万家洗护 · ¥48，':'东站清洗点 · ¥60，')+timeLeft(W.washTime(s))+'。','送洗',['wash']);break
+      case 'sell':confirm('卖掉工具箱','旧货摊出价 ¥90。工具一起交出，交易后无法取回。','成交',['sell']);break
+      case 'fix':
+        if(a==='self')run(['fix',a],'same')
+        else confirm('尾门检修',s.loc===6?'码头修造厂 · ¥66，70 分钟。':'老周汽修 · ¥95，35 分钟。','进厂',['fix',a]);break
+      case 'loan':{
+        const q=Ledger.quote(s.l,s.t)
+        const amount=b?Number(b)*100:q.available
+        const interest=Ledger.interest(amount,q.rate)
+        confirm('签署周转合同','本金 '+cash(amount)+'，固定利息 '+cash(interest)+'。工资扣 25%，'+when(s.t+28*D)+' 起扣 40%。手机账单从 '+when(Ledger.firstBill(s.t))+' 起每周另扣 '+cash(Ledger.installment(amount+interest,s.t))+'，共用一笔余欠。借款可消费，不可提现。欠付暂停网购和新订阅，次日补扣。提前结清不退息。','签署放款',['borrow',a,b]);break
+      }
+      case 'repay':confirm('结清周转合同','本次还款 '+cash(s.l.debt)+'，固定利息不退。','确认还款',['repay',a]);break
+      case 'buy':{
+        confirm(shop[a][0],(Fabrics.tag(a)?Fabrics.tag(a)+'。':'')+(shop[a][2]==='coat'?'当场换上，旧衣挂回车内。':'')+'到店取货 · '+zones[s.loc][0]+'，合计 ¥'+localPrice(s,a)+'。'+(shop[a][2]==='bed'&&s.bed!=='removed'?'会回收现有的'+W.bedName(s)+'。':''),'确认购买',['buy',a,b]);break
+      }
+      case 'eat':
+        if(a==='hot')confirm(s.loc===1?'鱼丸汤面':'热汤面','一份 ¥'+(W.bowlPrice(s))+'，'+timeLeft(soupTime())+'。','付款',['eat',a])
+        else run(['eat',a],'same')
+        break
+      case 'sleep':{
+        const minutes=b?Number(b):undefined
+        const plan=W.sleepPlan(s,a,0,minutes)
+        const issue=plan.issue||plan.parkingIssue||(plan.stay&&!plan.stay.open?plan.stay.reason:'')
+        if(issue){show(issue,true);break}
+        const where=Winter.isDorm(s,a)?W.winter(s).name:a==='refuge'?'急转床':a==='hotel'?C.lodging(s.loc):a==='rough'?'路边休息':'停好车休息'
+        const risk=plan.peril?s.cold>=4?'已经冻醒好几次了。再受冻，怕是醒不过来了。':'风一直往里灌。睡着了，可能醒不过来。':plan.cold?'可能冻醒。':''
+        const schedule=(minutes?'定时 '+timeLeft(minutes):'自然醒')+(plan.estimate?'，含入睡约 '+timeLeft(plan.estimate):'')+'。'
+        const atmosphere=[plan.feel,plan.noise].filter(Boolean).join(' · ')+(plan.feel==='毫无睡意'?'。硬躺容易失眠、心烦。':'')
+        const cost=(plan.heat?'按需拆取暖包，最多 '+plan.heat+' 包。':'')+'本次费用 ¥'+plan.fee+'。'
+        const detail=[schedule,atmosphere,risk,cost,plan.notice,Kitbag.moveHint(s,plan),s.job?'留单可能过期。':''].filter(Boolean).join(' ')
+        confirm(where,detail,'躺下',minutes?['sleep',a,minutes]:['sleep',a],'');break
+      }
+    }
+  }
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-go]')
+    if(!btn||btn.disabled||btn.closest('[inert]'))return
+    const value=btn.dataset.go
+    const now=performance.now()
+    if(!value.startsWith('task:')&&now-lastPick<280&&recent===value&&value!=='back'&&value!=='atlas')return
+    lastPick=now;recent=value
+    if(cfg.sound&&!s&&theme.paused&&value!=='sound')syncAudio()
+    feedback(value)
+    clicked(value)
+  })
+  document.addEventListener('input',e=>{
+    if(e.target.id==='start-savings'){
+      const input=e.target
+      input.value=Benefits.savingsText(input.value)
+      openingTerms=Benefits.setup({...openingTerms,savings:+input.value})
+      Benefits.select(openingTerms,cfg.still,true)
+    }
+    if(e.target.id==='volume'){Radio.setVolume(+e.target.value/100);syncAudio()}
+  })
+  document.addEventListener('keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||e.isComposing||e.key!=='Tab'&&e.key!=='Escape'&&e.target.matches?.('input,textarea,select'))return
+    if(e.key==='Escape') {
+      e.preventDefault()
+      if(pending||get())clicked('back')
+      else if(onStreet)clicked('depart')
+      else nav('settings')
+    }
+    if(e.key==='Tab'&&(pending||get())){
+      const bs=[...panels.querySelectorAll('button:not(:disabled),input,select,a[href],summary')].filter(b=>!b.closest('[inert]')&&b.offsetWidth)
+      if((e.shiftKey&&bs[0]===document.activeElement)||(!e.shiftKey&&bs.at(-1)===document.activeElement)){
+        e.preventDefault();bs[e.shiftKey?bs.length-1:0]?.focus()
+      }
+    }
+    if(!pending&&!path.length&&s?.mode==='city'&&!onStreet){
+      if(e.key.toLowerCase()==='m')clicked('atlas')
+      const dest={p:'phone',c:'cargo',r:'radio'}[e.key.toLowerCase()]
+      if(dest)nav(dest)
+    }
+  })
+  window.addEventListener('storage',event=>{
+    if(!slot.changed(event))return
+    if(get()==='settings')drawPanel()
+    show(slot.notice,true)
+  })
+  savePrefs()
+  render()
+  if(slot.notice)show(slot.notice,true)
+})()

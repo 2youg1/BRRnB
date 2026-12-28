@@ -1,0 +1,268 @@
+import functools
+import http.server
+import shutil
+import sys
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+folder = Path(sys.argv[1]) if sys.argv[1:] else Path(__file__).resolve().parents[1] / 'dist' / 'web'
+key = 'shangnanze.2030.game.2'
+
+
+class Local(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check(browser, base):
+    page = browser.new_page(viewport={'width': 1366, 'height': 850}, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda err: errors.append(err.stack or str(err)))
+    page.goto(base)
+    page.wait_for_function('window.Gridline && window.Aisle && window.W')
+    assert page.evaluate("""()=>{
+      const drawings=Provisions.all.map(Aisle.art)
+      return drawings.length===664&&new Set(drawings).size===drawings.length&&drawings.every(x=>x.startsWith('<svg')&&!/undefined|NaN/.test(x))&&
+        Provisions.all.every(it=>Provisions.section(it).department&&Provisions.section(it).aisle)
+    }""")
+
+    def go(*routes):
+        for action in routes:
+            page.locator('[data-go="'+action+'"]:visible:not(:disabled):not(.veil)').first.click(timeout=6000)
+            assert not errors, errors
+
+    def shelf(action):
+        page.locator('[data-al="'+action+'"]:visible:not(:disabled)').first.click(timeout=6000)
+        assert not errors, errors
+
+    def data():
+        return page.evaluate('key=>JSON.parse(localStorage[key])', key)
+
+    def store(tier):
+        page.evaluate("""([key,tier])=>{
+          let s=W.begin(2030,'easy')
+          for(const a of [['opening','skip'],['take','tool'],['leave'],['opening','skip'],['subscribe','shop',tier],['subscribe','body',tier],['subscribe','info',tier]]){
+            const result=W.step(s,...a)
+            if(result.error)throw Error(result.error)
+            s=result.s
+          }
+          if(!W.validSave(s))throw Error('Invalid fixture')
+          localStorage[key]=JSON.stringify(s)
+          localStorage['shangnanze.2030.pref.1']=JSON.stringify({sound:false,still:true,big:tier===2})
+        }""", [key, tier])
+        page.reload()
+        go('continue')
+
+    def buy(channel, n):
+        quote = page.evaluate("""([key,channel])=>{
+          const b=Aisle.basket()
+          const s=JSON.parse(localStorage[key])
+          return channel==='takeout'?Platform.basket(s,b.items,b.express):Grocer.basket(s,channel,b.items,b.coupon,b.express)
+        }""", [key, channel])
+        assert quote['count'] == n and not quote['reason'], quote['reason']
+        before = data()
+        go('platform:takeout' if channel == 'takeout' else 'grocer:'+channel)
+        after = data()
+        assert before['l']['cash']-after['l']['cash'] == quote['total']*100
+        assert len(after['l']['entries']) == len(before['l']['entries'])+1
+        assert page.evaluate("key=>W.validSave(JSON.parse(localStorage[key]))", key)
+        if channel in ('online', 'takeout'):
+            assert page.locator('.al-order-card').count() == 1
+            order = after['platform']['orders'][0]
+            assert order['total'] == order['merchant']+order['rider']+order['platform']
+            assert order['commission'] == (order['subtotal']+2)//3
+            assert order['deliveryCommission'] == (order['fee']+1)//2
+            assert order['platform'] == order['commission']+order['deliveryCommission']-order['discount']
+            assert page.locator('.al-transit').evaluate('node=>node.clientWidth>node.parentElement.clientWidth*.7')
+            assert order['express'] == quote['express'] and order['due'] == quote['due']
+            assert after['t'] < order['due']
+            fits()
+            go('platform:wait:'+str(order['id']))
+            assert data()['t'] >= order['due']
+            go('platform:collect:'+str(order['id']))
+            assert not data()['platform']['orders']
+            assert page.evaluate("key=>W.validSave(JSON.parse(localStorage[key]))", key)
+        else:
+            assert page.locator('.al-slip').is_visible() and '¥'+str(quote['total']) in page.locator('.al-slip').inner_text()
+        assert page.locator('.sheet.pantry').count() == 1
+        assert page.evaluate('Aisle.basket()') == {'items': {}, 'coupon': False}
+        return quote
+
+    def fits():
+        assert not page.evaluate("""()=>{
+          return Array.from(document.querySelectorAll('.sheet,.sheet .scroll,.al-store,.al-rack,.al-receipt,.al-deliveries,.al-paper,.al-specials,.al-lunchbox,.gl-top,.gl-output')).some(el=>el.scrollWidth>el.clientWidth+2)
+        }""")
+        assert not errors, errors
+
+    store(3)
+    go('nav:area:0', 'nav:aisle:mart')
+    before = data()
+    shelf('tab:food')
+    shown = page.locator('.al-slot').count()
+    assert shown <= 42
+    if page.locator('.al-more').count():
+        shelf('more')
+        assert page.locator('.al-slot').count() > shown
+    shelf('catalog')
+    count = page.evaluate('s=>new Set(Grocer.list(s,"mart").map(it=>Provisions.section(it).department)).size', before)
+    assert page.locator('.al-dept').count() == count
+    page.locator('.al-dept').last.click()
+    aisle = page.locator('.al-rack-pick span').first.inner_text()
+    page.locator('.al-rack-pick').first.click()
+    assert page.evaluate("""aisle=>Array.from(document.querySelectorAll('.al-label')).every(el=>
+      Provisions.section(Provisions.item(el.dataset.al.split(':')[1])).aisle===aisle)""", aisle)
+    assert page.locator('.al-label').count() > 0
+    shelf('tab:meal')
+    for product in ('b01', 'b02', 'b03'):
+        shelf('add:'+product)
+    shelf('cart')
+    shelf('sub:b02')
+    assert page.evaluate('Aisle.basket().items') == {'b01': 1, 'b03': 1}
+    shelf('add:b02')
+    assert data() == before
+    fits()
+    mart = buy('mart', 3)
+    assert page.locator('.al-slot').count() == 3
+    page.set_viewport_size({'width': 390, 'height': 844})
+    shelf('item:b01')
+    assert page.locator('[data-go="nav:assistant:b01"]').is_visible()
+    assert '钠' in page.locator('.al-print-facts').inner_text()
+    assert '游离糖' in page.locator('.al-nutrients').inner_text()
+    fits()
+    go('ration:b01:eat')
+    assert page.locator('.al-slot').count() == 2
+    go('close')
+    page.keyboard.press('p')
+    assert page.locator('[data-go="nav:assistant"]').is_visible()
+    go('app:shop', 'nav:aisle:online')
+    page.locator('.al-search input').fill('火鸡面')
+    assert page.locator('.al-slot').count() >= 2
+    shelf('item:n01')
+    assert page.locator('.al-water').is_visible()
+    assert page.locator('.al-tip').is_visible()
+    assert '1670 mg' in page.locator('.al-print-facts').inner_text()
+    assert '冲泡后留水' in page.locator('.al-keep').inner_text()
+    shelf('add:n01')
+    page.keyboard.press('Escape')
+    shelf('cart')
+    assert page.locator('[data-go="grocer:online"]').is_disabled()
+    shelf('return')
+    page.locator('.al-search input').fill('')
+    shelf('tab:daily')
+    shelf('add:d13')
+    shelf('cart')
+    shelf('coupon')
+    shelf('send:1')
+    assert page.evaluate('Aisle.basket().express') is True
+    shelf('send:0')
+    fits()
+    delivery = buy('online', 2)
+    assert delivery['voucher'] == 6
+    shelf('item:n01')
+    assert page.locator('[data-go="nav:kitchen:n01"]').count() == 1
+    go('close')
+    page.set_viewport_size({'width': 320, 'height': 568})
+    page.keyboard.press('p')
+    go('app:shop', 'nav:aisle:takeout')
+    shelf('add:t03')
+    shelf('cart')
+    assert page.locator('[data-go="platform:takeout"]').is_disabled()
+    shelf('return')
+    shelf('add:t01')
+    fits()
+    shelf('cart')
+    shelf('send:1')
+    fits()
+    meal = buy('takeout', 2)
+    assert meal['express'] and meal['fee'] == 2*meal['regular']
+    assert page.locator('.al-taste').count() == 2
+    fits()
+    page.locator('.al-taste').first.click()
+    assert page.locator('.al-taste').count() == 1
+    assert page.evaluate("key=>W.validSave(JSON.parse(localStorage[key]))", key)
+    print('Checkout, coupon, delivery, pickup and takeout passed', mart['total'], delivery['total'], meal['total'])
+
+    store(1)
+    page.evaluate("""key=>{
+      let s=JSON.parse(localStorage[key])
+      Provisions.receive(s,Provisions.item('v03'),2)
+      for(const a of [['ration','v03','eat'],['platform','takeout',{items:{t01:2}}],['platform','wait',1],['wait',60],['platform','collect',1]]){
+        const r=W.step(s,...a)
+        if(r.error||!W.validSave(r.s))throw Error(r.error||a.join(' '))
+        s=r.s
+      }
+      localStorage[key]=JSON.stringify(s)
+    }""", key)
+    page.reload()
+    go('continue','nav:area:0','nav:pantry')
+    assert page.locator('.al-reheat').is_enabled()
+    assert '¥4' in page.locator('.al-reheat').inner_text()
+    fits()
+    before=data()
+    page.locator('.al-reheat').click()
+    after=data()
+    assert after['l']['cash'] == before['l']['cash'] - 400
+    assert after['platform']['food'][0]['expires'] <= before['platform']['food'][0]['expires']
+    assert '已回热' in page.locator('.al-lunchbox').inner_text()
+    assert page.locator('.al-reheat').count() == 0
+    shelf('item:v03')
+    assert '1 瓶未开' in page.locator('.al-keep').inner_text()
+    assert '1000 mL' in page.locator('.al-ingredients').inner_text()
+    label=page.locator('.al-print-facts').inner_text()
+    assert '1500 g' in label and '饱和脂肪' in label and '游离糖' not in label
+    assert page.locator('.al-nutrients').count() == 0
+    fits()
+    print('Opened bottle, basic package and reheated delivery passed')
+
+    for tier in [1, 2, 3]:
+        page.set_viewport_size({'width': 320, 'height': 568})
+        store(tier)
+        go('nav:area:0', 'nav:grid:0')
+        assert page.locator('.gl-node').count() == 9
+        assert page.locator('.gl-date,.gl-switch').count() == 0
+        fits()
+        go('back', 'nav:aisle:market')
+        shelf('catalog')
+        fits()
+        page.locator('.al-dept').last.click()
+        page.locator('.al-rack-pick').first.click()
+        fits()
+        page.locator('.al-groups').select_option(index=1)
+        page.locator('.al-sorts').select_option('price')
+        page.locator('.al-label').first.press('Enter')
+        assert page.locator('.al-nutrients').count() == int(tier >= 2)
+        fits()
+        go('close')
+        page.keyboard.press('p')
+        go('app:info', 'nav:grid:0:info')
+        assert page.locator('.gl-date').count() == (5 if tier == 3 else 3)
+        assert page.locator('.gl-switch').count() == int(tier >= 2)
+        before = data()
+        if tier >= 2:
+            page.locator('[data-gl="mode"]').click()
+            assert page.locator('.gl-marker').count() == 24
+            for zone in (23, 21):
+                page.locator('[data-gl="zone:'+str(zone)+'"]').click()
+                assert page.locator('.gl-top select').input_value() == str(zone)
+            page.locator('.gl-picker').select_option('rail')
+            page.locator('[data-gl="mode"]').click()
+            assert page.locator('[data-gl="node:rail"]').get_attribute('aria-pressed') == 'true'
+        page.locator('.gl-date').last.click()
+        fits()
+        assert before == data()
+        print('City grid and nutrition labels passed', tier)
+    page.close()
+
+
+if __name__ == '__main__':
+    handler = functools.partial(Local, directory=str(folder))
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=shutil.which('chromium'), args=['--no-sandbox'])
+                check(browser, 'http://127.0.0.1:'+str(server.server_port)+'/')
+                browser.close()
+        finally:
+            server.shutdown()

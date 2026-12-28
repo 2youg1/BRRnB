@@ -1,0 +1,249 @@
+'use strict'
+const assert=require('node:assert/strict')
+for(const p of ['power','cargo','ledger','incidents','world','aisle'])require('../game/'+p+'.js')
+const {Kitchen:K,Provisions:I,W}=globalThis
+const clone=s=>JSON.parse(JSON.stringify(s))
+function base(ids=[],z=0,d=1){
+  const s=W.step(W.create(2030),'leave').s
+  s.t=(d-1)*W.D+10*W.H
+  s.loc=z
+  s.lastMeal=s.lastRest=s.t
+  s.schedule=[]
+  s.pressureTable=[]
+  for(const id of ids)I.receive(s,I.item(id),1)
+  return s
+}
+function action(s,...args){
+  const old=clone(s)
+  const r=W.step(s,...args)
+  assert.equal(r.error,undefined,args.join('/')+' '+r.error)
+  assert.equal(r.s.failure,'')
+  assert.ok(K.valid(r.s))
+  assert.ok(W.validSave(clone(r.s)),args.join('/'))
+  assert.deepEqual(clone(W.step(W.restore(old),...args).s),clone(r.s))
+  assert.deepEqual(clone(s),old)
+  return r.s
+}
+const step=(s,a,b)=>action(s,'kitchen',a,b)
+const refuse=(s,...args)=>{
+  const old=clone(s)
+  const r=W.step(s,...args)
+  assert.ok(r.error,args.join('/'))
+  assert.doesNotMatch(r.error,/undefined|not a function|Cannot read/)
+  assert.deepEqual(clone(r.s),old)
+  assert.deepEqual(r.events,[])
+}
+const input=s=>{
+  const v=K.stages(s.cooking)
+  return v.key+'-'+v.target
+}
+const heat=s=>step(s,'heat',input(s))
+function cook(s,mode,ids){
+  const q=K.plan(s,mode,ids)
+  assert.equal(q.reason,'',mode+' '+q.reason)
+  const started=step(s,'start',[mode,...ids].join('-'))
+  const next=heat(started)
+  const done=heat(next)
+  assert.ok(!done.cooking)
+  assert.equal(done.t,s.t+q.min*60)
+  assert.equal(s.l.cash-done.l.cash,q.fee*100)
+  assert.deepEqual(K.boxes(done).at(-1).entry,q.entry)
+  return done
+}
+function shop(){
+  const blocked=base(['n01'],4)
+  blocked.l.notes=0
+  blocked.p.charge=0
+  assert.match(K.plan(blocked,'bench',['n01']).reason,/电量/)
+  refuse(blocked,'kitchen','start','bench-n01')
+  blocked.l.notes=2000
+  assert.equal(K.plan(blocked,'bench',['n01']).reason,'')
+  const s=base()
+  const one=action(s,'grocer','shop',{items:{n01:1}})
+  assert.equal(Grocer.water(one).uses,0)
+  refuse(one,'kitchen','start','tap-n01')
+  const two=action(one,'grocer','shop',{items:{n01:1}})
+  assert.equal(Grocer.water(two).uses,1)
+  const first=two.pantry.lots.find(x=>x.key==='n01').id
+  const q=K.plan(two,'tap',['n01'])
+  assert.equal(q.min,12)
+  assert.equal(q.entry.spicy,I.item('n01').spicy)
+  assert.equal(q.entry.nutrients.kcal,I.item('n01').nutrients.kcal)
+  const cooked=cook(two,'tap',['n01'])
+  assert.equal(I.qty(cooked,'n01'),1)
+  assert.ok(!cooked.pantry.lots.some(x=>x.id===first))
+  assert.equal(Grocer.water(cooked).uses,0)
+  assert.equal(K.payload(cooked),q.entry.grams)
+  assert.equal(I.payload(cooked),q.entry.grams+I.item('n01').grams)
+  refuse(cooked,'kitchen','start','tap-n01')
+  const fed=step(cooked,'eat','1')
+  assert.equal(K.payload(fed),0)
+  assert.equal(fed.eaten.at(-1).label,q.entry.name)
+  assert.ok(fed.metabolism.spice>0)
+  refuse(fed,'kitchen','eat','1')
+  const dry=base(['f97','f37'])
+  assert.match(K.plan(dry,'tap',['f97']).reason,/挂面/)
+  const after=clone(two)
+  after.t+=7*W.H
+  assert.match(K.plan(after,'tap',['n01']).reason,/再消费/)
+}
+function van(){
+  const kit=['d13','d17','d19','d20','d87','d11']
+  const ids=['f97','f40','f37','f44']
+  const s=base([...kit,...ids,'n01'])
+  const q=K.plan(s,'van',ids)
+  assert.equal(q.cell,30)
+  for(const k of ['groups','kcal','carbs','vitamin','salt']){
+    const expected=ids.map(id=>I.item(id).nutrients[k]).reduce((a,b)=>k==='groups'?a|b:a+b,0)
+    assert.equal(q.entry.nutrients[k],k==='vitamin'?Math.round(expected*.8):expected,k)
+  }
+  assert.ok(!q.fee&&q.min>20&&q.min<=45)
+  const start=step(s,'start','van-'+ids.join('-'))
+  for(const id of ids)assert.equal(I.qty(start,id),0)
+  assert.equal(start.provisions.cells,150)
+  assert.deepEqual(Resale.inventory(start).map(v=>v.id).sort(),[...kit].sort())
+  assert.ok(Resale.inventory(start).every(v=>v.condition<100))
+  refuse(start,'travel','1')
+  refuse(start,'kitchen','start','tap-n01')
+  for(const arg of ['0','1-0-0','1-1-4','1-0-11','1-0-2.5'])refuse(start,'kitchen','heat',arg)
+  const partial=heat(start)
+  refuse(partial,'kitchen','heat',input(start))
+  const stale=clone(partial)
+  stale.cooking.stage=0
+  assert.ok(!W.validSave(stale))
+  const done=heat(partial)
+  assert.ok(done.cabin.water>s.cabin.water&&done.cabin.trim>s.cabin.trim)
+  const hot=K.plan(done,'van',['n01'])
+  assert.ok(hot.residual&&hot.min===K.plan(s,'van',['n01']).min-4)
+  const cold=clone(done)
+  cold.t+=W.H
+  assert.equal(K.boxes(cold)[0].hot,false)
+  cold.t+=6*W.H
+  K.tick(cold,{note(){}})
+  assert.equal(K.boxes(cold).length,0)
+  const stopped=step(start,'stop','1')
+  assert.equal(K.boxes(stopped).length,0)
+  assert.equal(I.qty(stopped,ids[0]),0)
+  const wrong=step(start,'heat','1-0-1')
+  const failed=step(wrong,'heat','1-1-10')
+  assert.equal(K.boxes(failed).length,0)
+  assert.ok(!failed.cooking)
+  const reuse=base(['d13','d17','f13','f40','n01','d11','f97'])
+  const bowl=cook(reuse,'van',['f13','f40'])
+  assert.ok(Resale.assess(bowl,'d11').reason)
+  const left=cook(bowl,'van',['n01'])
+  assert.match(K.plan(left,'van',['f97']).reason,/上一份/)
+  refuse(left,'kitchen','wash')
+  const empty=clone(s)
+  empty.provisions.cells=5
+  refuse(empty,'kitchen','start','van-n01')
+  const charged=step(empty,'charge')
+  assert.equal(charged.provisions.cells,185)
+  assert.equal(charged.l.cash,empty.l.cash-900)
+  const saturated=clone(s)
+  saturated.cabin.water=150
+  refuse(saturated,'kitchen','start','van-n01')
+  refuse({...s,loaded:true},'kitchen','start','van-n01')
+  assert.ok(K.plan({...s,garage:{type:'none'}},'van',['n01']).reason)
+}
+function fire(){
+  const ids=['f13','f40']
+  const all=['d14','d15','d16','d18','d19','d34','d35','d36','d32','d33','d37','d37','d37',...ids,...ids,...ids,...ids,'n01']
+  const s=base(all)
+  const snow=base(all,0,W.forecast(s).coldest)
+  assert.match(K.plan(snow,'pan',ids).reason,/封闭/)
+  assert.match(K.plan({...s,loc:4},'pan',ids).reason,/灶位/)
+  assert.match(K.plan(s,'pan',['n01','f13']).reason,/炖煮/)
+  const first=cook(s,'pan',ids)
+  assert.equal(first.provisions.fuel,90)
+  assert.equal(I.qty(first,'d16'),0)
+  const second=cook(first,'pot',ids)
+  const third=cook(second,'pot',ids)
+  assert.match(K.plan(third,'pot',ids).reason,/洗锅/)
+  const clean=step(third,'wash')
+  assert.equal(clean.kitchen.soil,0)
+  assert.equal(I.qty(clean,'d35')+I.qty(clean,'d36'),0)
+  assert.ok(Resale.assess(clean,'d34').condition<100)
+  const fourth=cook(clean,'pan',ids)
+  assert.equal(fourth.provisions.fuel,0)
+  assert.equal(I.qty(fourth,'d37'),0)
+  assert.match(K.plan(fourth,'pot',['n01']).reason,/燃料/)
+  const bench=base(['f13','f40','d31','d37'])
+  const rental=cook(bench,'bench',ids)
+  assert.equal(bench.l.cash-rental.l.cash,800)
+  assert.equal(I.qty(rental,'d31')+I.qty(rental,'d37'),0)
+  const used=base(['f13','f40'],4,5)
+  const listing=Resale.offers(used).find(q=>q.id==='d14')
+  const contacted=action(used,'resale','contact',listing.key)
+  const seen=action(contacted,'resale','inspect',listing.key)
+  const pot=Resale.offers(seen).find(q=>q.id==='d14')
+  const bought=action(seen,'resale','buy',pot.key)
+  for(const id of ['d15','d16'])I.receive(bought,I.item(id),1)
+  bought.loc=5
+  const result=cook(bought,'pan',ids)
+  assert.ok(Resale.assess(result,'d14').condition<pot.condition)
+}
+function recipes(){
+  const primary=['f09','f11','f12','f13','f14','f16','f33','f34','f35','f36','f37','f55','f65','f68','f71','f72','f121','f122','f123','f124']
+  const vegetables=I.all.filter(e=>e.group==='叶菜瓜果').slice(0,24).map(e=>e.id)
+  const s=base(['d14','d15','d16',...primary,...vegetables])
+  const names=new Set()
+  for(const a of primary)for(const b of vegetables){
+    const q=K.plan(s,'pan',[a,b])
+    assert.ok(!q.reason,q.reason)
+    let r=W.step(s,'kitchen','start','pan-'+a+'-'+b)
+    for(let i=0;i<2;i++){
+      assert.equal(r.error,undefined)
+      r=W.step(r.s,'kitchen','heat',input(r.s))
+    }
+    assert.equal(r.error,undefined)
+    assert.ok(W.validSave(r.s))
+    assert.equal(K.boxes(r.s)[0].name,q.entry.name)
+    names.add(q.entry.name)
+    assert.ok(Number.isFinite(q.entry.nutrients.kcal))
+  }
+  assert.ok(names.size>=400)
+  for(const ids of [[],['d17'],['f43'],['f13','f13'],['__proto__'],['invalid'],['f13','f40','f43','f17','n01']])assert.ok(K.plan(s,'pan',ids).reason)
+  const dairy=base(['f181','n01','d11'])
+  const mixed=cook(dairy,'bench',['n01','f181'])
+  const ate=step(mixed,'eat','1')
+  assert.ok(ate.metabolism.mild>0)
+  console.log('Kitchen:',names.size,'distinct protein + produce combinations cooked.')
+}
+function portions(){
+  const s=base(['f189','f20','d11'],4)
+  const q=K.plan(s,'bench',['f20'])
+  assert.equal(q.entry.nutrients.vitamin,90)
+  assert.equal(q.entry.kind,'food')
+  const cooked=cook(s,'bench',['f189'])
+  const fed=step(cooked,'eat','1')
+  assert.equal(fed.eaten.at(-1).full,false)
+  assert.equal(fed.lastMeal,s.lastMeal)
+  assert.equal(fed.metabolism.portion,I.item('f189').nutrients.kcal)
+  const purchase=action(base(),'grocer','shop',{items:{n01:2}})
+  I.receive(purchase,I.item('v46'),1)
+  const cup=step(cook(purchase,'tap',['v46']),'eat','1')
+  assert.equal(cup.eaten.at(-1).full,false)
+  assert.equal(Metabolism.chart(cup).at(-1).water,260)
+}
+portions()
+function interfaceTest(){
+  const view={row:(id,title)=>id+' '+title,line:String,label:String,note:String,act:(id,title)=>id+' '+title}
+  const s=base(['d13','d17','n01','f37'])
+  const select=K.view(s,view,'van-n01-f37')
+  assert.match(select,/kitchen:start:van-n01-f37/)
+  assert.doesNotMatch(select,/undefined|null/)
+  const active=step(s,'start','van-n01-f37')
+  const dial=K.view(active,view)
+  assert.match(dial,/input type="range"/)
+  assert.match(dial,/data-kt="1-0"/)
+  const ready=K.view(heat(heat(active)),view)
+  assert.match(ready,/kitchen:eat:1/)
+  assert.doesNotMatch(ready,/undefined|null/)
+}
+interfaceTest()
+shop()
+van()
+fire()
+recipes()
+console.log('Kitchen: checkout, hot water, cooking controls, nutrition, conservation, receipts, cleanup, expiry and reload passed.')

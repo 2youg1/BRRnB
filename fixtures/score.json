@@ -1,0 +1,4174 @@
+[
+  [
+    "最后的早班",
+    "68 bpm. As dawn breaks over the port a single piano plays a tentative unanswered phrase against long bowed vibraphone resonance. Slow bowed bass and light brushed snare enter behind it, then the piano is alone again.",
+    {
+      "kind": "remaster",
+      "station": 0,
+      "family": "潮痕",
+      "score": 80,
+      "note": "琴音与金属长尾相叠，低八度在手机上容易把提问吞掉。",
+      "tone": {
+        "cut": 31,
+        "low": -2.8,
+        "focus": 2.3,
+        "side": -1.5,
+        "color": 0.6,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "沿防波堤走到尽头",
+    "沿防波堤走到尽头",
+    {
+      "kind": "new",
+      "family": "潮痕",
+      "station": 0,
+      "parts": [
+        {
+          "take": 2,
+          "title": "沿防波堤走到尽头",
+          "seconds": 167,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 68 bpm, lilting 6/8 in E flat minor. A close bass clarinet sighs over undulating harp harmonics and the dark body of a solo cello. Close acoustic detail in amber morning light under distant icy open orchestral space. A rising incomplete question passes between keys and bowed strings. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber orchestra",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "harbor dawn",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "The clarinet hesitates, the harp leaves a quarter bar of silence."
+            },
+            {
+              "start": 38,
+              "end": 126,
+              "label": "Development",
+              "description": "The cello overtakes the clarinet with a rising, fragile answer as violas begin to move. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 126,
+              "end": 167,
+              "label": "Departure",
+              "description": "Harp comes into focus under a suspended major ninth, everything else releases. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [],
+      "retired": {
+        "title": "打卡钟停在九点半",
+        "score": 43,
+        "note": "录音原有大段空档，剪后仍低频单薄、动态失衡，旧版响度范围 25.3 LU。"
+      }
+    }
+  ],
+  [
+    "门卡失效",
+    "Free time, close intimate felt piano hammers, almost imperceptible shimmer of aging circuitry. The harmonies slowly detune and an unaccompanied viola plays a wistful coda.",
+    {
+      "kind": "remaster",
+      "station": 0,
+      "family": "潮痕",
+      "score": 64,
+      "note": "弦的侧向残响强过中心，独声道收听时门口像突然空了。",
+      "tone": {
+        "cut": 27,
+        "low": -1.1,
+        "focus": 1.2,
+        "side": -10.8,
+        "color": 0,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "纸箱里的海",
+    "62 bpm, swaying lilting 6/8. Nylon fingerpicked guitar harmonics and soft electric piano in a very empty stairwell reverb. Sparse cello answer never quite catches the guitar.",
+    {
+      "kind": "keep",
+      "station": 0,
+      "family": "潮痕",
+      "score": 94,
+      "note": "近处的弦与后景的呼吸都清楚，海面从纸箱里慢慢打开。"
+    }
+  ],
+  [
+    "过期的工牌",
+    "Soft electroacoustic ambient. 78 bpm muted metal drum loop, wavering analog electric organ and a soft lonely descending electric bass line. Time stretches and dissolves into a dim trembling chord.",
+    {
+      "kind": "remaster",
+      "station": 0,
+      "family": "潮痕",
+      "score": 67,
+      "note": "开头的脚步感足，低频积压后，后段的木质音色退得太深。",
+      "tone": {
+        "cut": 33,
+        "low": -4.6,
+        "focus": 2,
+        "side": -1.4,
+        "color": 2.3,
+        "edge": -1.2,
+        "automation": [
+          [
+            0,
+            0
+          ],
+          [
+            84,
+            0
+          ],
+          [
+            100,
+            2
+          ],
+          [
+            108,
+            5
+          ],
+          [
+            117,
+            7
+          ],
+          [
+            126,
+            7
+          ],
+          [
+            135,
+            5
+          ],
+          [
+            143,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "天桥上的风",
+    "Very spare, no percussion, glassy echoing guitar swells and distant filtered synthesizer, slow undulating 52 bpm. A thin high bowed string gradually emerges then fades behind soft low pads.",
+    {
+      "kind": "keep",
+      "station": 0,
+      "family": "潮痕",
+      "score": 86,
+      "note": "收窄的音区像天桥包住耳朵，低声部一路连贯。"
+    }
+  ],
+  [
+    "雪落在旧宿舍",
+    "A quiet chamber miniature with bittersweet muted piano, breathy alto flute, two intimate pizzicato cellos. 71 bpm. One lonely unresolved suspended chord, rain-like pinpricks of piano.",
+    {
+      "kind": "remaster",
+      "station": 0,
+      "family": "潮痕",
+      "score": 82,
+      "note": "长呼吸动人，拨弦进入前的弱段在车声里不易辨认。",
+      "tone": {
+        "cut": 29,
+        "low": -1.4,
+        "focus": 1.4,
+        "side": -0.3,
+        "color": 0,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "卸下一场雾",
+    "卸下一场雾 / 桅杆各自摇晃",
+    {
+      "kind": "new",
+      "family": "潮痕",
+      "station": 0,
+      "parts": [
+        {
+          "take": 3,
+          "title": "卸下一场雾",
+          "seconds": 170,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 54 bpm. Cold high piano in A dorian trades short questions with a rounded muted horn. Spacious muted strings and soft resonant concert bass drum. Close acoustic detail in amber morning light under distant icy open orchestral space. A rising incomplete question passes between keys and bowed strings. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber orchestra",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "harbor dawn",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Piano floats over two slowly shifting bass notes."
+            },
+            {
+              "start": 38,
+              "end": 129,
+              "label": "Development",
+              "description": "Low winds and strings drift apart, muted horn gathers force under the high piano. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 129,
+              "end": 170,
+              "label": "Departure",
+              "description": "The first question returns upside down, dry and near. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 4,
+          "title": "桅杆各自摇晃",
+          "seconds": 166,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 76 bpm rocking 5/4. Two nylon string guitars pluck different registers of a suspended G harmony, over viola harmonics and warm bass. Close acoustic detail in amber morning light under distant icy open orchestral space. A rising incomplete question passes between keys and bowed strings. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber orchestra",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "harbor dawn",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "An irregular duet of guitars starts close together, then leaves small gaps."
+            },
+            {
+              "start": 38,
+              "end": 125,
+              "label": "Development",
+              "description": "One guitar rests while the viola sings an angular new line against a bass pedal. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 125,
+              "end": 166,
+              "label": "Departure",
+              "description": "Both guitars descend in loose contrary rhythm, like boats drifting into their moorings. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        3.2
+      ],
+      "retired": {
+        "title": "泊位已满",
+        "score": 35,
+        "note": "中部过久听不到有效乐句，抽到的低电平时段接近全长三分之一。"
+      }
+    }
+  ],
+  [
+    "不再回来的路",
+    "Solemn 64 bpm. Broad, deeply warm high-fidelity bowed strings with a rising brass breath and low analog hum; begin as a fragile violin solo, grow quietly, settle into spare piano in the middle and fall silent.",
+    {
+      "kind": "remaster",
+      "station": 0,
+      "family": "潮痕",
+      "score": 74,
+      "note": "前后景层次鲜明，中段低音突然抬高，挤窄了后面的独奏。",
+      "tone": {
+        "cut": 31,
+        "low": -3.6,
+        "focus": 1.8,
+        "side": -1.8,
+        "color": 2.1,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "回程的坡度",
+    "回程的坡度 / 分叉处的白灯",
+    {
+      "kind": "new",
+      "family": "高架",
+      "station": 1,
+      "parts": [
+        {
+          "take": 29,
+          "title": "回程的坡度",
+          "seconds": 127,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 84 bpm in F minor. Reverberant marimba, three close cellos, soft muted kick, analog pads. Kinetic but contemplative. Delicately articulated acoustic ostinati against deep analog electronics, one changing subdivision suggests crossing an overpass. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "electroacoustic score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "freight route",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Open on mallets tapping an uneven descending pattern."
+            },
+            {
+              "start": 38,
+              "end": 86,
+              "label": "Development",
+              "description": "Cellos divide the tempo, one glides to another key. The mallet line migrates to luminous glass. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 86,
+              "end": 127,
+              "label": "Departure",
+              "description": "A single low and high instrument reach the same pitch, very gentle. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0,
+            "automation": [
+              [
+                0,
+                0
+              ],
+              [
+                86,
+                0
+              ],
+              [
+                92,
+                7
+              ],
+              [
+                96,
+                14
+              ],
+              [
+                109,
+                13
+              ],
+              [
+                115,
+                10
+              ],
+              [
+                124,
+                8
+              ]
+            ]
+          }
+        },
+        {
+          "take": 30,
+          "title": "分叉处的白灯",
+          "seconds": 121,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 110 bpm muted piano ostinato and dry brushed kit, upright bass, shimmering granular electric piano. Kinetic but contemplative. Delicately articulated acoustic ostinati against deep analog electronics, one changing subdivision suggests crossing an overpass. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "electroacoustic score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "freight route",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A warm low bass and offbeat keys suggest white lane markings."
+            },
+            {
+              "start": 38,
+              "end": 80,
+              "label": "Development",
+              "description": "High electric piano fragments spin out of the rhythm and hover over newly exposed sustained strings. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 80,
+              "end": 121,
+              "label": "Departure",
+              "description": "One last low syncopated phrase folds into a warm unison. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 1.1,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        1.8
+      ],
+      "retired": {
+        "title": "北岸匝道",
+        "score": 42,
+        "note": "几乎一直是极低的窄音，旧版 42 Hz 以下能量太高，小扬声器难以还原。"
+      }
+    }
+  ],
+  [
+    "送到对岸",
+    "80 bpm muted motoric ostinato. Detuned warm pads, dry prepared piano and brushy noise, heartbeat-like soft kick. Build in distinct layers, break down to a bare piano.",
+    {
+      "kind": "keep",
+      "station": 1,
+      "family": "高架",
+      "score": 87,
+      "note": "低处碎拍和远处长音像隔着江来回应，尾端自然放轻。"
+    }
+  ],
+  [
+    "沿江线",
+    "94 bpm in 5/4, post rock softened with atmospheric echo, restrained rolling toms and slow guitars over a lonely resonant low bowed note. Lean and unheroic.",
+    {
+      "kind": "keep",
+      "station": 1,
+      "family": "高架",
+      "score": 89,
+      "note": "低音平直有方向，后半段弦的移动把前面走过的路拉长。"
+    }
+  ],
+  [
+    "干线末班",
+    "92 bpm. Melancholy electronic downtempo, clean soft sub bass and abstract metallic clicks, wide stereo delays around a small repeating celesta figure. Chord changes mark the passing of empty stops.",
+    {
+      "kind": "remaster",
+      "station": 1,
+      "family": "高架",
+      "score": 78,
+      "note": "抽离的节奏贴合空车，后半段次低频冲得过近。",
+      "tone": {
+        "cut": 33,
+        "low": -4.2,
+        "focus": 1.5,
+        "side": -2.3,
+        "color": 2.7,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "桥面结冰",
+    "76 bpm. Poised tension, delicate tremolo strings before a submerged bass synth pulse, low tuned drum hits like expansion joints on a bridge. A single horn remains as the ice thaws.",
+    {
+      "kind": "remaster",
+      "station": 1,
+      "family": "高架",
+      "score": 65,
+      "note": "绷紧的高弦与低鼓隔得太远，窄小扬声器里心跳时有时无。",
+      "tone": {
+        "cut": 42,
+        "low": -4.2,
+        "focus": 1.2,
+        "side": 0.8,
+        "color": 3.3,
+        "edge": 0,
+        "automation": [
+          [
+            0,
+            16
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            19,
+            16
+          ],
+          [
+            24,
+            14
+          ],
+          [
+            26,
+            5
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            30,
+            -3
+          ],
+          [
+            42,
+            -3
+          ],
+          [
+            60,
+            -3
+          ],
+          [
+            65,
+            0
+          ],
+          [
+            74,
+            5
+          ],
+          [
+            81,
+            7
+          ],
+          [
+            91,
+            6
+          ],
+          [
+            96,
+            0
+          ],
+          [
+            128,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "回程无货",
+    "81 bpm, minimal fragile trip hop, warm electric piano, dark bass, half time breaks and mournful tenor saxophone heard from far away. Leave lots of air between notes.",
+    {
+      "kind": "keep",
+      "station": 1,
+      "family": "高架",
+      "score": 88,
+      "note": "圆润的几个键音和稀疏鼓点交替，给驾驶留出呼吸。"
+    }
+  ],
+  [
+    "九号集装箱",
+    "83 bpm. Industrial minimalist score with woody prepared piano hits and metallic hand percussion over a warm cello ostinato, opens out to a large suspended synth harmony halfway through.",
+    {
+      "kind": "keep",
+      "station": 1,
+      "family": "高架",
+      "score": 92,
+      "note": "木头的短响、空箱的共鸣和远处的弦分得很开。"
+    }
+  ],
+  [
+    "高架以南",
+    "99 bpm. Fluid repeating arpeggios played on fingerpicked clean baritone guitar, a wide bed of vintage synth, unhurried brushed breakbeat. Break for a single pure melody on glassy keys.",
+    {
+      "kind": "remaster",
+      "station": 1,
+      "family": "高架",
+      "score": 70,
+      "note": "起步几乎全压在低端，清脆短音到后半段才浮出来。",
+      "tone": {
+        "cut": 34,
+        "low": -4,
+        "focus": 2.9,
+        "side": 0,
+        "color": 3,
+        "edge": -0.5
+      }
+    }
+  ],
+  [
+    "错过最后一个出口",
+    "68 bpm. Cinematic soft low reeds and deep slow muted strings, delicate higher piano figure, a slow build then gradually thin to a single bass clarinet over the eventual silence.",
+    {
+      "kind": "remaster",
+      "station": 1,
+      "family": "高架",
+      "score": 80,
+      "note": "长弓与光晕适合暮色，左右距离太大，低部旋律在正中发虚。",
+      "tone": {
+        "cut": 26,
+        "low": -2.6,
+        "focus": 1.5,
+        "side": -2.5,
+        "color": 0,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "洗衣店亮着灯",
+    "70 bpm intimate late-night Rhodes trio, upright bass played with fingers, featherlight snare brushes, wistful chord changes. In the middle the piano player hesitates and the bass takes over.",
+    {
+      "kind": "remaster",
+      "station": 2,
+      "family": "窗灯",
+      "score": 79,
+      "note": "细刷和低键像机器慢慢停下，但房间听起来过窄。",
+      "tone": {
+        "cut": 27,
+        "low": -2.2,
+        "focus": 2.1,
+        "side": 1.3,
+        "color": 1.5,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "玻璃里面的人",
+    "Loose 64 bpm. Slow noir jazz over future city ambience, aching muted trumpet and dusty electric guitar, very slow tremolo on minor ninth chords, distant reverb tails.",
+    {
+      "kind": "remaster",
+      "station": 2,
+      "family": "窗灯",
+      "score": 76,
+      "note": "亮的高音带出玻璃质地，特别尖的两个音和声场边沿容易刺耳。",
+      "tone": {
+        "cut": 28,
+        "low": -1.5,
+        "focus": -0.7,
+        "side": -3.6,
+        "color": 0,
+        "edge": -2.1
+      }
+    }
+  ],
+  [
+    "零点便利店",
+    "82 bpm. Quiet wonky tape-worn instrumental, restrained brushed beat over soft round synth bass, celesta and lonely glints of clean jazz guitar. Subtly displaced rhythms drift and return.",
+    {
+      "kind": "keep",
+      "station": 2,
+      "family": "窗灯",
+      "score": 91,
+      "note": "琴和弦都很近，像夜班后隔着玻璃遇到一个还没收摊的人。"
+    }
+  ],
+  [
+    "候车长椅的背面",
+    "候车长椅的背面 / 夜里还有半锅汤",
+    {
+      "kind": "new",
+      "family": "候车",
+      "station": 2,
+      "parts": [
+        {
+          "take": 18,
+          "title": "候车长椅的背面",
+          "seconds": 166,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Slow minor jazz waltz in G minor at 84 bpm. Close, round tenor sax with one brushed snare, archtop guitar and double bass. Restrained late train jazz, soft syncopation with a beat omitted here and there. An answering phrase arrives after the other player has stopped. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "cinematic jazz",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "station at dusk",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A lonely archtop plays in time, an answering tenor line joins."
+            },
+            {
+              "start": 38,
+              "end": 125,
+              "label": "Development",
+              "description": "The guitar improvises softly in single notes while the bass marks a growing three. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 125,
+              "end": 166,
+              "label": "Departure",
+              "description": "A brief key change into D major hushes the room. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 20,
+          "title": "夜里还有半锅汤",
+          "seconds": 168,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 62 bpm in E flat, warm close piano, large soft acoustic bass, subtle brush cymbal, low muted trombone. Restrained late train jazz, soft syncopation with a beat omitted here and there. An answering phrase arrives after the other player has stopped. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "cinematic jazz",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "station at dusk",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "The piano offers unusual gentle seventh chords and a three note tune."
+            },
+            {
+              "start": 38,
+              "end": 127,
+              "label": "Development",
+              "description": "Trombone slowly takes over the tune in a low register over sparse answering bass. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 127,
+              "end": 168,
+              "label": "Departure",
+              "description": "The tune sheds a note with each phrase until only brushed cymbal remains. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": -0.8,
+            "side": -1.8,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        2.7
+      ],
+      "retired": {
+        "title": "无人接听",
+        "score": 39,
+        "note": "原始空档超过一分钟，旧版只余约 62 秒，提示音之间缺少完整发展。"
+      }
+    }
+  ],
+  [
+    "月租已扣除",
+    "73 bpm. Dark but soft synth bass, understated shuffling drums and kalimba-like processed plucks. Narrow mechanical repeating pattern melts away into a soft acoustic piano duet.",
+    {
+      "kind": "remaster",
+      "station": 2,
+      "family": "窗灯",
+      "score": 77,
+      "note": "合成器有漂移感，重低频在两侧，弱的敲击没有落脚处。",
+      "tone": {
+        "cut": 31,
+        "low": -3.4,
+        "focus": 2.5,
+        "side": -3.1,
+        "color": 2,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "凌晨三点的电梯",
+    "A muted waltz, 75 bpm, solo clarinet with delicate lightly filtered orchestral strings and isolated vibraphone strikes, heard as if floating in an empty atrium. Unsettling major to minor turns.",
+    {
+      "kind": "keep",
+      "station": 2,
+      "family": "窗灯",
+      "score": 85,
+      "note": "短而完整，高处的音色和下沉的和弦形成几次很好的落差。"
+    }
+  ],
+  [
+    "三号楼没熄灯",
+    "69 bpm. Languid single-coil electric guitar with analog tremolo, soft electric piano, round bass. Drums only enter in second half and then fall out to a lonely muted string chord.",
+    {
+      "kind": "keep",
+      "station": 2,
+      "family": "窗灯",
+      "score": 86,
+      "note": "低键的停留恰到好处，后段温暖的和弦稳稳托住收尾。"
+    }
+  ],
+  [
+    "风把小票吹过街",
+    "91 bpm, muted plucked nylon guitar and glockenspiel traces, almost silent cardboard percussion, soft bowed harmonics build an enveloping minor-key halo. A fragile moment of human warmth.",
+    {
+      "kind": "remaster",
+      "station": 2,
+      "family": "窗灯",
+      "score": 75,
+      "note": "一头一尾落笔很轻，中间的低音几乎占满整首。",
+      "tone": {
+        "cut": 33,
+        "low": -3.8,
+        "focus": 2.3,
+        "side": -0.7,
+        "color": 2.2,
+        "edge": 0,
+        "automation": [
+          [
+            0,
+            4
+          ],
+          [
+            33,
+            3
+          ],
+          [
+            40,
+            1
+          ],
+          [
+            46,
+            0
+          ],
+          [
+            109,
+            0
+          ],
+          [
+            115,
+            2
+          ],
+          [
+            119,
+            7
+          ],
+          [
+            136,
+            8
+          ],
+          [
+            151,
+            6
+          ],
+          [
+            164,
+            5
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "陌生人的窗台",
+    "54 bpm bass flute and felt piano duet over a distant and very softly swelling filtered string pad. A handful of notes echo and slowly vanish into the distance. Very spacious.",
+    {
+      "kind": "remaster",
+      "station": 2,
+      "family": "窗灯",
+      "score": 74,
+      "note": "琴音留白漂亮，末段退得过久，按原音量容易听丢。",
+      "tone": {
+        "cut": 23,
+        "low": -1,
+        "focus": 2.4,
+        "side": -0.4,
+        "color": 0,
+        "edge": 0,
+        "automation": [
+          [
+            0,
+            0
+          ],
+          [
+            80,
+            0
+          ],
+          [
+            109,
+            1.5
+          ],
+          [
+            125,
+            3.5
+          ],
+          [
+            140,
+            4
+          ],
+          [
+            158,
+            6
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "黑潮预警",
+    "60 bpm. A slow swelling subharmonic drone cold as the harbor, low brass and contrabass strings, muted mallet impacts, fragile solitary high celesta line. Tremendous scale, quiet dynamics.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 81,
+      "note": "低弦漩涡很有规模，收紧低部，才听得到远处的点音。",
+      "tone": {
+        "cut": 32,
+        "low": -3.6,
+        "focus": 2.3,
+        "side": -1.8,
+        "color": 2.4,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "失温的信号",
+    "No drums. 48 bpm, broken glass harmonics and slow tape-stretched electric piano over very low analog sine waves, build into barely moving dissonant strings then let the glass return.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 75,
+      "note": "金属计时感很强，尖响和左右声像容易分走驾驶注意。",
+      "tone": {
+        "cut": 29,
+        "low": -2.8,
+        "focus": 1.5,
+        "side": -4.6,
+        "color": 2.1,
+        "edge": -2.2
+      }
+    }
+  ],
+  [
+    "大桥封闭",
+    "83 bpm in six. Cold agile viola ostinato, deep soft impacts and echoing orchestral low brass. Mounting but restrained pressure, full clean range and no bombastic percussion.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 71,
+      "note": "短促弦乐有急迫感，后面坠入过低的音区。",
+      "tone": {
+        "cut": 35,
+        "low": -4.1,
+        "focus": 2.3,
+        "side": -1.6,
+        "color": 3.1,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "七分钟余电",
+    "88 bpm. Highly restrained suspense music with rapidly fluttering analog synth ticks, dreamy sub bass, a single mournful minor-third piano call. The electronic pulse becomes less regular and dies away.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 70,
+      "note": "断续点击有耗尽感，耳机里风一样的低频过重。",
+      "tone": {
+        "cut": 48,
+        "low": -5,
+        "focus": 2.4,
+        "side": -0.7,
+        "color": 4,
+        "edge": 0,
+        "automation": [
+          [
+            0,
+            -1.6
+          ],
+          [
+            61,
+            -1.6
+          ],
+          [
+            88,
+            2
+          ],
+          [
+            99,
+            4
+          ],
+          [
+            105,
+            5
+          ],
+          [
+            112,
+            8
+          ],
+          [
+            117,
+            5
+          ],
+          [
+            122,
+            3
+          ],
+          [
+            135,
+            2
+          ],
+          [
+            157,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "冰下的船",
+    "Acoustic ambient score, wineglass resonances, bass flute, low distant horn, resonant plucked piano strings. No beat. Sound rises from a soft minor dissonance to a deep warm open fifth.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 68,
+      "note": "远号层层相叠，最底一层模糊且过宽，合并两声道后音色变薄。",
+      "tone": {
+        "cut": 37,
+        "low": -4.9,
+        "focus": 2.5,
+        "side": -4.1,
+        "color": 3.3,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "零下二十一度",
+    "56 bpm mournful cinematic strings. Low cello tremolo close to the bridge, rising analog synth mist and a lonely bowed double bass melody, high string harmonics like frost at the end.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 77,
+      "note": "有力度的弓弦渐长，正中偏空，长尾几乎消失。",
+      "tone": {
+        "cut": 27,
+        "low": -3.5,
+        "focus": 2.1,
+        "side": -4.8,
+        "color": 2.3,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "末班除雪车",
+    "77 bpm. Muted deep metal industrial rhythm under steady waves of clean post rock guitar, distant piano octaves, subtle cello. Slow accumulation, then just the percussion rolls by.",
+    {
+      "kind": "keep",
+      "station": 3,
+      "family": "逆温",
+      "score": 90,
+      "note": "带颗粒的旋律穿过远处的持续音，风雪里依然有方向。"
+    }
+  ],
+  [
+    "冻雨无声",
+    "No beat. Extremely intimate and desolate, isolated percussive piano notes ring in a huge dark space with bowed vibraphone over a breath of high spectral synthesizer. Light and shadow, not horror.",
+    {
+      "kind": "remaster",
+      "station": 3,
+      "family": "逆温",
+      "score": 71,
+      "note": "高音的水滴有辨识度，但侧声比主声更清楚。",
+      "tone": {
+        "cut": 26,
+        "low": -0.7,
+        "focus": -1,
+        "side": -9.6,
+        "color": 0,
+        "edge": -1,
+        "automation": [
+          [
+            0,
+            0
+          ],
+          [
+            39,
+            0
+          ],
+          [
+            55,
+            4.5
+          ],
+          [
+            76,
+            6
+          ],
+          [
+            90,
+            3
+          ],
+          [
+            100,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "在风里过年",
+    "62 bpm. Stripped back nocturne with a lone erhu answering dark warm bass clarinet and fingerpicked acoustic guitar. Long warm reverberation, wistful nontraditional harmony. Closes on a suspended lonely guitar.",
+    {
+      "kind": "keep",
+      "station": 3,
+      "family": "逆温",
+      "score": 94,
+      "note": "弓弦的细颤与低处回答彼此照应，年节有一点人味。"
+    }
+  ],
+  [
+    "车窗起雾",
+    "65 bpm. Close soft felt piano with distant breathy low analog pad, quiet picked upright bass and very low tape ambience. Brief gentle major key interlude with slow lyrical piano.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 73,
+      "note": "空调般的陪衬很贴车内，琴音之间暗部下陷过多。",
+      "tone": {
+        "cut": 29,
+        "low": -2.7,
+        "focus": 2,
+        "side": -0.5,
+        "color": 1.4,
+        "edge": 0,
+        "automation": [
+          [
+            0,
+            2
+          ],
+          [
+            12,
+            0
+          ],
+          [
+            53,
+            0
+          ],
+          [
+            60,
+            1.5
+          ],
+          [
+            70,
+            3.5
+          ],
+          [
+            88,
+            6
+          ],
+          [
+            102,
+            7
+          ],
+          [
+            118,
+            7
+          ],
+          [
+            121,
+            5
+          ],
+          [
+            124,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "无人在后座",
+    "Free calm slow tempo, with a lonely nylon guitar repeated pattern interrupted by muted cello improvisations, almost no other sound. Hear the small noises of the strings.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 69,
+      "note": "几下拨弦支住了大段空白，靠近结尾的长音有点薄。",
+      "tone": {
+        "cut": 24,
+        "low": -2.2,
+        "focus": 1.9,
+        "side": 0.5,
+        "color": 0,
+        "edge": -0.8
+      }
+    }
+  ],
+  [
+    "给春天的欠条",
+    "67 bpm. Intimate chamber pop instrumental without vocals. Sparse warm harmonium, piano and soft mallet percussion. An intimate cello phrase grows into a wide string section before dropping away.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 78,
+      "note": "弦的重心在最后几个音，前半段需要更近一点。",
+      "tone": {
+        "cut": 29,
+        "low": -1.7,
+        "focus": 1.7,
+        "side": -0.3,
+        "color": 0,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "两盏尾灯",
+    "72 bpm slow electronic lullaby. Two alternately pulsing soft synths over a quiet spacious low bass and gentle glistening electric guitar. Piano appears as a distant echo, the pulses go out one by one.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 76,
+      "note": "一串信号音很好认，却像真的在报警，宜往后放。",
+      "tone": {
+        "cut": 28,
+        "low": -1.4,
+        "focus": -1.7,
+        "side": 0,
+        "color": 0,
+        "edge": -1.2
+      }
+    }
+  ],
+  [
+    "夜泊十七码头",
+    "51 bpm slow tide of ambient jazz, low muted trumpet with almost imperceptible brushed drums and deep undulating upright bass. Lonely floating suspended electric piano chords.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 68,
+      "note": "颤动的高频像缆绳摩擦，久听偏刺，金属尾音比和声还清楚。",
+      "tone": {
+        "cut": 27,
+        "low": -1,
+        "focus": -1.1,
+        "side": -2.6,
+        "color": 0,
+        "edge": -3.9
+      }
+    }
+  ],
+  [
+    "闹钟没响",
+    "68 bpm. Quiet piano with an intimate close-miked worn key action, gentle high tremulous reed tones, warm synth and soft brush percussion. Moving from broken minor fragments to a steady calm cadence.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 75,
+      "note": "琴声亲密，低音涌起的十几秒遮住了细线。",
+      "tone": {
+        "cut": 32,
+        "low": -3.2,
+        "focus": 2.3,
+        "side": 1.3,
+        "color": 2.1,
+        "edge": 0
+      }
+    }
+  ],
+  [
+    "雪线以北",
+    "Spacious restrained orchestral adagio 55 bpm. Solo viola and double bass over a glowing soft sustained horn section, gentle acoustic guitar harmonics drop in and out. A single high phrase finds open space.",
+    {
+      "kind": "keep",
+      "station": 4,
+      "family": "背风",
+      "score": 89,
+      "note": "一片暗色和声有持续变化，末尾一次细碎响动打破寒意。"
+    }
+  ],
+  [
+    "解冻前一晚",
+    "78 bpm. Echoing solo electric guitar and dream pop textures, a gently insistent acoustic drum pulse with deep quiet bass, slowly unfurling string quartet. Final quiet guitar stays unresolved.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 81,
+      "note": "吉他的孤独感足，进入转折处，层次突然退得太远。",
+      "tone": {
+        "cut": 26,
+        "low": -1.6,
+        "focus": 2.4,
+        "side": -0.8,
+        "color": 0,
+        "edge": 0,
+        "automation": [
+          [
+            0,
+            0
+          ],
+          [
+            78,
+            0
+          ],
+          [
+            83,
+            4
+          ],
+          [
+            90,
+            9
+          ],
+          [
+            97,
+            9
+          ],
+          [
+            102,
+            6
+          ],
+          [
+            110,
+            2
+          ],
+          [
+            117,
+            0
+          ]
+        ]
+      }
+    }
+  ],
+  [
+    "雨水",
+    "65 bpm. The closing cue of a deeply lonely winter. Soft intimate acoustic piano opens in the lowest register, brushed strings grow to a restrained luminous orchestral peak then withdraw. The piano lands alone on a tender unresolved chord and decays naturally.",
+    {
+      "kind": "remaster",
+      "station": 4,
+      "family": "背风",
+      "score": 82,
+      "note": "结尾有整季向前的力量，冲向两边的弦部让低键失去中心。",
+      "tone": {
+        "cut": 26,
+        "low": -1.6,
+        "focus": 1.2,
+        "side": -3.7,
+        "color": 0,
+        "edge": -0.5
+      }
+    }
+  ],
+  [
+    "第一艘渡轮",
+    "Dawn over cold water. Flowing moderate 77 bpm piano ostinato sustained by plucked cello, overlaid tubular bell pulse, distant falling woodwinds, quiet, interlocking movement. Keep the music playing throughout.",
+    {
+      "kind": "keep",
+      "station": 0,
+      "family": "潮痕",
+      "score": 92,
+      "note": "清脆点音有很好的远近感，晨雾里的轮廓一层层出现。"
+    }
+  ],
+  [
+    "热汤留到早上",
+    "Tender piano and warm string trio, 80 bpm in a lilting seven. Close-mic gentle plucking, broken chords, long melodic rise. Final phrase in the low viola. Continuous music.",
+    {
+      "kind": "keep",
+      "station": 0,
+      "family": "潮痕",
+      "score": 91,
+      "note": "弦的强弱起伏自然，各声部贴得近，情绪很暖。"
+    }
+  ],
+  [
+    "八车道",
+    "96 bpm quiet tense motor rhythms from bass viols and an analog drum machine. A clean expanse of glowing electronic music with delicate melodic electric guitar, propelled by the same dry beat.",
+    {
+      "kind": "remaster",
+      "station": 1,
+      "family": "高架",
+      "score": 72,
+      "note": "滚动的底鼓适合赶路，除了低频，路面只剩很轻的几粒响声。",
+      "tone": {
+        "cut": 32,
+        "low": -3.1,
+        "focus": 2.2,
+        "side": 0,
+        "color": 2.1,
+        "edge": -0.6
+      }
+    }
+  ],
+  [
+    "天桥从车顶掠过",
+    "黑色的盘山路 / 天桥从车顶掠过",
+    {
+      "kind": "new",
+      "family": "高架",
+      "station": 1,
+      "parts": [
+        {
+          "take": 27,
+          "title": "黑色的盘山路",
+          "seconds": 152,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 90 bpm, A minor, propulsive round bass synthesizer and chamber cellos over a clicking wooden rim rhythm. Kinetic but contemplative. Delicately articulated acoustic ostinati against deep analog electronics, one changing subdivision suggests crossing an overpass. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "electroacoustic score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "freight route",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A steady syncopated low bass figure against measured plucked cello."
+            },
+            {
+              "start": 38,
+              "end": 111,
+              "label": "Development",
+              "description": "A second, sustained line slowly opens above the pulse. Soft drums drop out while strings propel the middle section. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 111,
+              "end": 152,
+              "label": "Departure",
+              "description": "A final muted bass ascent against slowing wood clicks, disappearing into silence. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 1.1,
+            "edge": 0
+          }
+        },
+        {
+          "take": 28,
+          "title": "天桥从车顶掠过",
+          "seconds": 164,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 102 bpm. Plucked viola and clean delayed electric guitar above warm bass, muted low drums and piano. A glistening nocturnal drive in E dorian. Kinetic but contemplative. Delicately articulated acoustic ostinati against deep analog electronics, one changing subdivision suggests crossing an overpass. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "electroacoustic score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "freight route",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "An echoing high guitar figure moves across a smooth bass pulse."
+            },
+            {
+              "start": 38,
+              "end": 123,
+              "label": "Development",
+              "description": "Low piano notes pull against the regular pace and violas build a slow counterline. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 123,
+              "end": 164,
+              "label": "Departure",
+              "description": "Delay vanishes until only dry guitar notes and the dark body of a viola remain. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 1.1,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        2.4
+      ],
+      "retired": {
+        "title": "忽明忽暗的隧道",
+        "score": 40,
+        "note": "单个低频音型长期占据前景，缺少行驶时可听见的中高频运动。"
+      }
+    }
+  ],
+  [
+    "转角理发厅",
+    "A sleepy 69 bpm bossa nova in a minor key. Playful plucked electric bass, intimate hollow body jazz guitar and a burdened wandering oboe. Tender sadness in a place that once was home.",
+    {
+      "kind": "keep",
+      "station": 2,
+      "family": "窗灯",
+      "score": 85,
+      "note": "底部的拨弦很实，高处旋律像店里灯泡轻轻摇动。"
+    }
+  ],
+  [
+    "灰蓝色早班船",
+    "钢梁下的潮汐表 / 灰蓝色早班船",
+    {
+      "kind": "new",
+      "family": "潮痕",
+      "station": 0,
+      "parts": [
+        {
+          "take": 5,
+          "title": "钢梁下的潮汐表",
+          "seconds": 171,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 60 bpm in C minor, celesta, double bass, muted violas and softly struck timpani. A blurred line separates the immense and the tiny. Close acoustic detail in amber morning light under distant icy open orchestral space. A rising incomplete question passes between keys and bowed strings. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber orchestra",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "harbor dawn",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Celesta comes slowly into focus against a soft unison bowed bass."
+            },
+            {
+              "start": 38,
+              "end": 130,
+              "label": "Development",
+              "description": "Violins build a measured forward surge as bass moves underneath. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 130,
+              "end": 171,
+              "label": "Departure",
+              "description": "Timpani rolls dissolve into celesta broken octaves and an open fifth. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 6,
+          "title": "灰蓝色早班船",
+          "seconds": 168,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 70 bpm. Quiet flugelhorn in B minor with dry felt piano, wood bass and warm divided strings, rich soft middle register. Close acoustic detail in amber morning light under distant icy open orchestral space. A rising incomplete question passes between keys and bowed strings. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber orchestra",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "harbor dawn",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Short flugelhorn fragments against low piano, almost out of earshot."
+            },
+            {
+              "start": 38,
+              "end": 127,
+              "label": "Development",
+              "description": "The bass begins a swaying two-note stride as strings carry a long achingly plain melody across it. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 127,
+              "end": 168,
+              "label": "Departure",
+              "description": "The pulse drops away, only one piano key answers the last horn phrase. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.8
+      ]
+    }
+  ],
+  [
+    "起重机转身",
+    "起重机转身",
+    {
+      "kind": "new",
+      "family": "潮痕",
+      "station": 0,
+      "parts": [
+        {
+          "take": 52,
+          "title": "起重机转身",
+          "seconds": 147,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Almost weightless in G minor, 78 beats per minute, dry muted upright piano, bassoon in a low swing, a solo viola and dark brushed mallets. Close acoustic detail in amber morning light under distant icy open orchestral space. A rising incomplete question passes between keys and bowed strings. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber orchestra",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "harbor dawn",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Start with a short unrelated piano and bassoon pair, open, barely awake."
+            },
+            {
+              "start": 38,
+              "end": 106,
+              "label": "Development",
+              "description": "The melody turns downwards in wide, slow arcs against the warmer pulse of mallets. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 106,
+              "end": 147,
+              "label": "Departure",
+              "description": "The bassoon is alone for a bar, the piano quietly rejoins and resolves. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": -0.6,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "空教室的北墙",
+    "门房里的一杯水 / 空教室的北墙",
+    {
+      "kind": "new",
+      "family": "夜巡",
+      "station": 5,
+      "parts": [
+        {
+          "take": 7,
+          "title": "门房里的一杯水",
+          "seconds": 169,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 57 bpm, B flat suspended, prepared upright piano, bowed glass and low bassoon. Delicate nocturnal chamber counterpoint in a half-empty school corridor. The upper-register tune casts a second shadow one beat late. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "modern classical",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "night watch",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Dry uneven wood key impacts and three calm piano notes."
+            },
+            {
+              "start": 38,
+              "end": 128,
+              "label": "Development",
+              "description": "As night settles the bassoon reveals a deeper line. Bowed glass creates a glancing reflection high above. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 128,
+              "end": 169,
+              "label": "Departure",
+              "description": "Piano turns the rhythm into a tiny waltz, a last bassoon note disappears. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": -0.8,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 8,
+          "title": "空教室的北墙",
+          "seconds": 172,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. A small string quintet plays in C sharp minor at 72 bpm. Real room air and quiet rosin, no percussion. Delicate nocturnal chamber counterpoint in a half-empty school corridor. The upper-register tune casts a second shadow one beat late. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "modern classical",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "night watch",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Solo viola descends across slowly glowing harmonics."
+            },
+            {
+              "start": 38,
+              "end": 131,
+              "label": "Development",
+              "description": "A counterpoint emerges in five parts, gathering into one long rising mass of sound. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 131,
+              "end": 172,
+              "label": "Departure",
+              "description": "The fifth string drops to silence and the viola is left in the dark. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": -0.8,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.2
+      ]
+    }
+  ],
+  [
+    "巡逻表背面",
+    "巡逻表背面",
+    {
+      "kind": "new",
+      "family": "夜巡",
+      "station": 5,
+      "parts": [
+        {
+          "take": 9,
+          "title": "巡逻表背面",
+          "seconds": 167,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Subtle 7/8 at 96 bpm, close plucked piano strings, soft woody temple blocks, bass clarinet and a deeply filtered synth bass. Delicate nocturnal chamber counterpoint in a half-empty school corridor. The upper-register tune casts a second shadow one beat late. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "modern classical",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "night watch",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Piano and wood carry uneven steps, a soft bass pedal grows."
+            },
+            {
+              "start": 38,
+              "end": 126,
+              "label": "Development",
+              "description": "The bass clarinet tries several different directions until the pulse lengthens to even meter. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 126,
+              "end": 167,
+              "label": "Departure",
+              "description": "The steps stop. Open harmonics suspended over a final B natural. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 1.1,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "凌晨的篮球架",
+    "凌晨的篮球架",
+    {
+      "kind": "new",
+      "family": "夜巡",
+      "station": 5,
+      "parts": [
+        {
+          "take": 10,
+          "title": "凌晨的篮球架",
+          "seconds": 170,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. E major over a C natural bass, 66 bpm. Clean electric guitar swells, soft violins, a flugel answering across the stereo field. Delicate nocturnal chamber counterpoint in a half-empty school corridor. The upper-register tune casts a second shadow one beat late. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "modern classical",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "night watch",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A muted string pluck decays into the soft electric guitar."
+            },
+            {
+              "start": 38,
+              "end": 129,
+              "label": "Development",
+              "description": "Flugelhorn asks a short phrase that grows longer each time. Guitars open a wide high register. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 129,
+              "end": 170,
+              "label": "Departure",
+              "description": "Extremely close lower guitar notes alone. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 1,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "五点四十的交班",
+    "巡更人与流星 / 五点四十的交班",
+    {
+      "kind": "new",
+      "family": "夜巡",
+      "station": 5,
+      "parts": [
+        {
+          "take": 53,
+          "title": "巡更人与流星",
+          "seconds": 167,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. A hushed original chamber score, felt piano and three low cellos against soft glass harmonics 69 bpm in E minor. Delicate nocturnal chamber counterpoint in a half-empty school corridor. The upper-register tune casts a second shadow one beat late. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "modern classical",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "night watch",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Piano plays an ascending dotted rhythm while deep strings sustain."
+            },
+            {
+              "start": 38,
+              "end": 126,
+              "label": "Development",
+              "description": "A brief high bowed glissando carries into a slow dance played softly by all three cellos. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 126,
+              "end": 167,
+              "label": "Departure",
+              "description": "Lights recede, piano resolves on a suspended sonority. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 11,
+          "title": "五点四十的交班",
+          "seconds": 166,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 78 bpm. Bass flute, harp, muted piano and an airy string ensemble in F minor gradually moving toward D flat major. Delicate nocturnal chamber counterpoint in a half-empty school corridor. The upper-register tune casts a second shadow one beat late. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "modern classical",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "night watch",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A soft breath of bass flute appears in short phrases, separated by harp."
+            },
+            {
+              "start": 38,
+              "end": 125,
+              "label": "Development",
+              "description": "Piano awakens in the lower-middle register. Soft string movements increase in width and warmth toward the only major cadence. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 125,
+              "end": 166,
+              "label": "Departure",
+              "description": "A clear final duet of piano and harp, as a pale light enters the room. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": -1.2,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.0
+      ]
+    }
+  ],
+  [
+    "门帘后面的光",
+    "门帘后面的光 / 锁扣第三次合上",
+    {
+      "kind": "new",
+      "family": "背风",
+      "station": 6,
+      "parts": [
+        {
+          "take": 12,
+          "title": "门帘后面的光",
+          "seconds": 171,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Very close nylon guitar, cello, low harmonium with soft bellows, in a quietly rocking 61 bpm A minor. Intensely intimate chamber recording. Low wooden resonance. The melodic line curls inward and settles into the small room between two neighboring notes. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber music",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "shelter",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Fingerpicked guitar whispers over a restrained cello pedal."
+            },
+            {
+              "start": 38,
+              "end": 130,
+              "label": "Development",
+              "description": "The harmonium opens a deeper room while guitar unexpectedly climbs the neck. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 130,
+              "end": 171,
+              "label": "Departure",
+              "description": "Close on a single string, leave the third undecided. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 1,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 16,
+          "title": "锁扣第三次合上",
+          "seconds": 167,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 73 bpm D minor, chamber trio of muted upright piano, dark bass clarinet and cello with a small muted brass key struck softly in time. Intensely intimate chamber recording. Low wooden resonance. The melodic line curls inward and settles into the small room between two neighboring notes. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber music",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "shelter",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Three short plucks on muted piano strings."
+            },
+            {
+              "start": 38,
+              "end": 126,
+              "label": "Development",
+              "description": "Bass clarinet and cello climb together out of phase. Long, painfully warm chords bloom and fold into a soft two-note ostinato. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 126,
+              "end": 167,
+              "label": "Departure",
+              "description": "The ostinato drops a note, repeats only once and leaves the piano alone. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        3.7
+      ]
+    }
+  ],
+  [
+    "二十厘米",
+    "二十厘米 / 瓶盖里有一小片海",
+    {
+      "kind": "new",
+      "family": "背风",
+      "station": 6,
+      "parts": [
+        {
+          "take": 13,
+          "title": "二十厘米",
+          "seconds": 168,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. B minor in gentle 3/4, 72 bpm, small upright, plucked double bass and a single singing viola. Intensely intimate chamber recording. Low wooden resonance. The melodic line curls inward and settles into the small room between two neighboring notes. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber music",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "shelter",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "High sparse piano keys trace a compact motif."
+            },
+            {
+              "start": 38,
+              "end": 127,
+              "label": "Development",
+              "description": "The bass fills out the missing beat. A viola emerges against the piano with an asymmetrical new melody. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 127,
+              "end": 168,
+              "label": "Departure",
+              "description": "A falling bass answer alone, with real piano strings ringing sympathetically. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 1,
+            "color": 1.1,
+            "edge": 0
+          }
+        },
+        {
+          "take": 15,
+          "title": "瓶盖里有一小片海",
+          "seconds": 172,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Sparse low piano and delicate hammered dulcimer, two cellos and distant vibraphone in B flat major, 56 bpm. Intensely intimate chamber recording. Low wooden resonance. The melodic line curls inward and settles into the small room between two neighboring notes. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber music",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "shelter",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Small merest particles of dulcimer over a very low, warm piano pedal."
+            },
+            {
+              "start": 38,
+              "end": 131,
+              "label": "Development",
+              "description": "Interleaved cello phrases, glimmering resonant keys lift like sunlight reflected in a cabin. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 131,
+              "end": 172,
+              "label": "Departure",
+              "description": "Dulcimer gently stops and one thread of bowed cello trails away. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.8
+      ]
+    }
+  ],
+  [
+    "左边的口袋",
+    "左边的口袋",
+    {
+      "kind": "new",
+      "family": "背风",
+      "station": 6,
+      "parts": [
+        {
+          "take": 14,
+          "title": "左边的口袋",
+          "seconds": 169,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. One close unamplified baritone acoustic guitar in open C tuning, solitary, played fingerstyle at 58 bpm, tiny incidental finger shifts. Intensely intimate chamber recording. Low wooden resonance. The melodic line curls inward and settles into the small room between two neighboring notes. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber music",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "shelter",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Natural harmonics appear over individual bass notes at uneven intervals."
+            },
+            {
+              "start": 38,
+              "end": 128,
+              "label": "Development",
+              "description": "Move into supple alternating bass, the inner voice slowly turning minor. No additional instruments. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 128,
+              "end": 169,
+              "label": "Departure",
+              "description": "Sparse high arpeggios descend into an unfretted low chord. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 1,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "后门外的雨",
+    "后门外的雨",
+    {
+      "kind": "new",
+      "family": "背风",
+      "station": 6,
+      "parts": [
+        {
+          "take": 54,
+          "title": "后门外的雨",
+          "seconds": 154,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Slow irregular 5/4 nylon guitar, a small viola and soft hammered dulcimer, B minor, 70 bpm. Intensely intimate chamber recording. Low wooden resonance. The melodic line curls inward and settles into the small room between two neighboring notes. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber music",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "shelter",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Guitar overtones and viola meet, close enough for the sound of moving strings."
+            },
+            {
+              "start": 38,
+              "end": 113,
+              "label": "Development",
+              "description": "The scattered notes form a fluid accompaniment to a long, beautiful melody for viola. Intimate variations on the first measure. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 113,
+              "end": 154,
+              "label": "Departure",
+              "description": "The highest dulcimer notes and then the lowest guitar bass ring out, treble lingering. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "小票上看不清的字",
+    "小票上看不清的字",
+    {
+      "kind": "new",
+      "family": "候车",
+      "station": 7,
+      "parts": [
+        {
+          "take": 17,
+          "title": "小票上看不清的字",
+          "seconds": 170,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. A dry muted trumpet over thin brushes, woody upright bass and a modest Wurlitzer piano in C minor at 79 bpm. Restrained late train jazz, soft syncopation with a beat omitted here and there. An answering phrase arrives after the other player has stopped. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "cinematic jazz",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "station at dusk",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Sparse electric piano chords with a raw, bittersweet trumpet question."
+            },
+            {
+              "start": 38,
+              "end": 129,
+              "label": "Development",
+              "description": "A bass walk changes direction, passing a quiet solo to the keys. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 129,
+              "end": 170,
+              "label": "Departure",
+              "description": "Brushes fade, trumpet transposes the start toward a more hopeful key. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 1,
+            "color": 0,
+            "edge": -1.8
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "驿站里的两只钟",
+    "驿站里的两只钟",
+    {
+      "kind": "new",
+      "family": "候车",
+      "station": 7,
+      "parts": [
+        {
+          "take": 19,
+          "title": "驿站里的两只钟",
+          "seconds": 171,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 87 bpm. Wooden marimba and mellow jazz piano, bass clarinet and upright bass oscillate between grouped 5 and 4. Restrained late train jazz, soft syncopation with a beat omitted here and there. An answering phrase arrives after the other player has stopped. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "cinematic jazz",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "station at dusk",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Two delicate different rhythms on wood bars and soft keys."
+            },
+            {
+              "start": 38,
+              "end": 130,
+              "label": "Development",
+              "description": "A bass clarinet toys gently with the uneven pulse as it softens into even time. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 130,
+              "end": 171,
+              "label": "Departure",
+              "description": "The two rhythms find each other for one quiet measure of music. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "往南的列车停靠三分钟",
+    "往南的列车停靠三分钟",
+    {
+      "kind": "new",
+      "family": "候车",
+      "station": 7,
+      "parts": [
+        {
+          "take": 21,
+          "title": "往南的列车停靠三分钟",
+          "seconds": 169,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 94 bpm cool instrumental modal jazz in F dorian, soft ride, vibraphone, guitar, double bass. Restrained late train jazz, soft syncopation with a beat omitted here and there. An answering phrase arrives after the other player has stopped. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "cinematic jazz",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "station at dusk",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A clean guitar picks up a displaced offbeat over floating metal bars."
+            },
+            {
+              "start": 38,
+              "end": 128,
+              "label": "Development",
+              "description": "Vibraphone opens a flowing solo over a two-note bass figure and controlled cymbals. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 128,
+              "end": 169,
+              "label": "Departure",
+              "description": "The rhythm relaxes, guitar closes on an unaccompanied phrase. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "最后一个通宵窗口",
+    "最后一个通宵窗口",
+    {
+      "kind": "new",
+      "family": "候车",
+      "station": 7,
+      "parts": [
+        {
+          "take": 55,
+          "title": "最后一个通宵窗口",
+          "seconds": 161,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Woody double bass, low baritone sax and an intimate acoustic piano trio play at 73 bpm in D minor with soft brush drums. Restrained late train jazz, soft syncopation with a beat omitted here and there. An answering phrase arrives after the other player has stopped. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "cinematic jazz",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "station at dusk",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Bass starts alone in three, a fluttering piano response."
+            },
+            {
+              "start": 38,
+              "end": 120,
+              "label": "Development",
+              "description": "Low mellow baritone sax surprises the trio. A brief slip into suspended warmer harmony. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 120,
+              "end": 161,
+              "label": "Departure",
+              "description": "The players cut away to an intimate piano coda. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 1,
+            "color": 1.1,
+            "edge": 0,
+            "automation": [
+              [
+                0,
+                0
+              ],
+              [
+                117,
+                0
+              ],
+              [
+                121,
+                2
+              ],
+              [
+                124,
+                7
+              ],
+              [
+                129,
+                11
+              ],
+              [
+                141,
+                10
+              ],
+              [
+                154,
+                6
+              ]
+            ]
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "零下四十七度",
+    "零下四十七度 / 预警送达之前 / 冰河把桥托起",
+    {
+      "kind": "new",
+      "family": "逆温",
+      "station": 3,
+      "parts": [
+        {
+          "take": 22,
+          "title": "零下四十七度",
+          "seconds": 132,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Bowed contrabass in E minor, tuned glass, tremolo strings and restrained bass trombones at 48 bpm, vast stillness. Quietly monumental modern orchestral writing. Widely separated registers narrow slowly in contrary motion. All tension comes from harmony, never from trailer hits. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "polar night",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Start with two moving threads of glass, a very deep string tone directly beneath."
+            },
+            {
+              "start": 38,
+              "end": 91,
+              "label": "Development",
+              "description": "Slow pressure rises as bass trombones blend with an expanding string chorale. A single deep pulse gathers quietly like a heartbeat. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 91,
+              "end": 132,
+              "label": "Departure",
+              "description": "Reduce to a bowed bass harmonic and let a fragile low E emerge out of empty space. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 1.1,
+            "edge": 0
+          }
+        },
+        {
+          "take": 23,
+          "title": "预警送达之前",
+          "seconds": 125,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 68 bpm in mixed meter. An urgent but quiet line for low piano and divided string orchestra is answered by contrabassoon. Quietly monumental modern orchestral writing. Widely separated registers narrow slowly in contrary motion. All tension comes from harmony, never from trailer hits. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "polar night",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "One nocturnal piano line feels the floor tilt under a dissonant bass pedal."
+            },
+            {
+              "start": 38,
+              "end": 84,
+              "label": "Development",
+              "description": "Dense inner parts take up the angular piano rhythms under smoothly shifting harmony. One expansive orchestral crest. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 84,
+              "end": 125,
+              "label": "Departure",
+              "description": "Come back abruptly to the same piano line in a gentler voicing. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": -2.0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 24,
+          "title": "冰河把桥托起",
+          "seconds": 133,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Adagio for antiphonal low brass, basses, solo cello and treble harp, 52 bpm. A flat minor suspended chords. Quietly monumental modern orchestral writing. Widely separated registers narrow slowly in contrary motion. All tension comes from harmony, never from trailer hits. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "polar night",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A close cello line enters in the space between two harmonic pillars."
+            },
+            {
+              "start": 38,
+              "end": 92,
+              "label": "Development",
+              "description": "Low brass slowly expands as an opposite line of harp notes circles overhead. The orchestra seems impossibly large but weightless. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 92,
+              "end": 133,
+              "label": "Departure",
+              "description": "The last chord leads into a lone light harp phrase and clear decay. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": -2.8,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.2,
+        3.8
+      ]
+    }
+  ],
+  [
+    "寒流过境时",
+    "寒流过境时 / 向内结冰的窗",
+    {
+      "kind": "new",
+      "family": "逆温",
+      "station": 3,
+      "parts": [
+        {
+          "take": 25,
+          "title": "寒流过境时",
+          "seconds": 125,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Slow 57 bpm low woodwind quartet with dark analog swells, soft muted string chords and granular mallet overtones. Quietly monumental modern orchestral writing. Widely separated registers narrow slowly in contrary motion. All tension comes from harmony, never from trailer hits. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "polar night",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Bass clarinet and bassoon fold around one another in close intervals."
+            },
+            {
+              "start": 38,
+              "end": 84,
+              "label": "Development",
+              "description": "Strings enter high in natural harmonics, digital shadows move very slowly behind them in the lower octaves. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 84,
+              "end": 125,
+              "label": "Departure",
+              "description": "Muted strings lower by a half step and fall back into fading woodwinds. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 26,
+          "title": "向内结冰的窗",
+          "seconds": 132,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 66 bpm, close struck dulcimer notes against lithe stacked viola ostinati in D flat minor. A tight private panic slowly settles. Quietly monumental modern orchestral writing. Widely separated registers narrow slowly in contrary motion. All tension comes from harmony, never from trailer hits. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "polar night",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Only the dulcimer comes through clearly, strings make a shifting halo."
+            },
+            {
+              "start": 38,
+              "end": 91,
+              "label": "Development",
+              "description": "Uneven repeated violas become a dark surge. The line moves downward and pace stretches as piano enters. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 91,
+              "end": 132,
+              "label": "Departure",
+              "description": "A single unaccompanied piano melody transforms the opening intervals into a lullaby. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": -0.8,
+            "side": -0.9,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.6
+      ]
+    }
+  ],
+  [
+    "解封线",
+    "解封线",
+    {
+      "kind": "new",
+      "family": "逆温",
+      "station": 3,
+      "parts": [
+        {
+          "take": 56,
+          "title": "解封线",
+          "seconds": 172,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Steady 80 bpm, dark cellos in contrary motion against a quiet brushed concert bass drum, low French horn and cool synth pedal, A minor. Quietly monumental modern orchestral writing. Widely separated registers narrow slowly in contrary motion. All tension comes from harmony, never from trailer hits. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "polar night",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A rhythmic tension in muted cellos and bows moving in their lowest registers."
+            },
+            {
+              "start": 38,
+              "end": 131,
+              "label": "Development",
+              "description": "Strings climb high, horn and bass harmonize a solemn slow theme. One luminous moment of opening. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 131,
+              "end": 172,
+              "label": "Departure",
+              "description": "Low cello eases into stillness under a single fading horn. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": -6.9,
+            "color": 1.1,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "绕行以后",
+    "绕行以后",
+    {
+      "kind": "new",
+      "family": "高架",
+      "station": 1,
+      "parts": [
+        {
+          "take": 31,
+          "title": "绕行以后",
+          "seconds": 140,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 73 bpm downtempo. Dense but soft low-end synth, delicate understated brushed snare, solo horn and atmospheric guitar. Kinetic but contemplative. Delicately articulated acoustic ostinati against deep analog electronics, one changing subdivision suggests crossing an overpass. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "electroacoustic score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "freight route",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A close guitar phrase drifts through a chord of low synthesizer."
+            },
+            {
+              "start": 38,
+              "end": 99,
+              "label": "Development",
+              "description": "Drums establish an easy forward motion, horn opens an unexpected sweeping line over a darker harmony. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 99,
+              "end": 140,
+              "label": "Departure",
+              "description": "A held guitar harmonic narrows to the center, a low horn answers. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "称台归零",
+    "称台归零 / 点亮最后一排展柜",
+    {
+      "kind": "new",
+      "family": "过磅",
+      "station": 8,
+      "parts": [
+        {
+          "take": 32,
+          "title": "称台归零",
+          "seconds": 117,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 86 bpm, interlocking seven beat muted wood and brass percussion, expressive bass clarinet, upright bass and bass marimba. Patient, highly musical irregular rhythms of mallets and low bowed strings. Warm, precise finger playing against the cold weight of a modern factory. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "contemporary chamber score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "factory chamber music",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Bare mallets and the very soft low attack of a bass clarinet."
+            },
+            {
+              "start": 38,
+              "end": 76,
+              "label": "Development",
+              "description": "Woodwind uncovers a long jagged phrase while a walking bass crosses the bar line. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 76,
+              "end": 117,
+              "label": "Departure",
+              "description": "High marimba notes scatter over one final bass cadence. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 1.1,
+            "edge": 0
+          }
+        },
+        {
+          "take": 36,
+          "title": "点亮最后一排展柜",
+          "seconds": 131,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 78 bpm, glassy celesta, a tuned woodblock rhythm, deep electric bass and small chamber strings in C dorian. Patient, highly musical irregular rhythms of mallets and low bowed strings. Warm, precise finger playing against the cold weight of a modern factory. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "contemporary chamber score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "factory chamber music",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Keys flicker one after another interrupted by small pockets of quiet."
+            },
+            {
+              "start": 38,
+              "end": 90,
+              "label": "Development",
+              "description": "A long, careful viola line broadens into the full chamber texture, doubling the hollow rhythm. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 90,
+              "end": 131,
+              "label": "Departure",
+              "description": "Return to the luminous keys at half density, the room grows dim. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": -0.8,
+            "side": -1.9,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        2.7
+      ]
+    }
+  ],
+  [
+    "船底有人写字",
+    "船底有人写字",
+    {
+      "kind": "new",
+      "family": "过磅",
+      "station": 8,
+      "parts": [
+        {
+          "take": 33,
+          "title": "船底有人写字",
+          "seconds": 146,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 64 bpm in F sharp minor. A deep piano, spacious bowed metal percussion, four resonant cellos and a few gentle low horn tones. Patient, highly musical irregular rhythms of mallets and low bowed strings. Warm, precise finger playing against the cold weight of a modern factory. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "contemporary chamber score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "factory chamber music",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Slow brushed metal against one widely spaced piano figure."
+            },
+            {
+              "start": 38,
+              "end": 105,
+              "label": "Development",
+              "description": "The cellos patiently trade chromatic phrases in a gradual warm swell and an open answering horn. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 105,
+              "end": 146,
+              "label": "Departure",
+              "description": "A single scrape of bowed metal gives way to a clear, full piano. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "第三十三只空箱",
+    "第三十三只空箱",
+    {
+      "kind": "new",
+      "family": "过磅",
+      "station": 8,
+      "parts": [
+        {
+          "take": 34,
+          "title": "第三十三只空箱",
+          "seconds": 149,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 100 bpm, asymmetric meter. Tactile pizzicato string quartet, muted piano and quiet frame drums. Patient, highly musical irregular rhythms of mallets and low bowed strings. Warm, precise finger playing against the cold weight of a modern factory. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "contemporary chamber score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "factory chamber music",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Plucked strings exchange short angular figures, lightly amused and lonely."
+            },
+            {
+              "start": 38,
+              "end": 108,
+              "label": "Development",
+              "description": "The same pulse goes into a warmly bowed extended minor melody that never quite repeats. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 108,
+              "end": 149,
+              "label": "Departure",
+              "description": "One pizzicato note is left out each measure until only quiet piano remains. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -1.2,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "钢轨不在黑夜里合拢",
+    "钢轨不在黑夜里合拢",
+    {
+      "kind": "new",
+      "family": "过磅",
+      "station": 8,
+      "parts": [
+        {
+          "take": 35,
+          "title": "钢轨不在黑夜里合拢",
+          "seconds": 169,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 88 bpm in G minor. Articulate low marimba, contrabass, dark trombone, steady soft snare and distant string harmonics. Patient, highly musical irregular rhythms of mallets and low bowed strings. Warm, precise finger playing against the cold weight of a modern factory. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "contemporary chamber score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "factory chamber music",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Bass notes separated like islands, a marimba taps softly in anticipation."
+            },
+            {
+              "start": 38,
+              "end": 128,
+              "label": "Development",
+              "description": "The pulses seem to chase one another under a single long, strained trombone melody. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 128,
+              "end": 169,
+              "label": "Departure",
+              "description": "The bass drops out, the upper instruments fall slowly in semitones toward a restful cadence. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 28,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "隔街的厨房",
+    "隔街的厨房 / 回家有几种走法 / 热水房里的旧抹布",
+    {
+      "kind": "new",
+      "family": "窗灯",
+      "station": 2,
+      "parts": [
+        {
+          "take": 37,
+          "title": "隔街的厨房",
+          "seconds": 138,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 72 bpm, warm plucked zhongruan lute, quiet upright piano, bass and a single mellow cello, restrained and contemporary. Lyric, lightly weathered chamber folk. The comfort of a light across a courtyard, intimacy with strangers against a much larger city, unforced breathing rubato. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber folk",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A closely recorded lute plucks a question, piano replies in very low register."
+            },
+            {
+              "start": 38,
+              "end": 97,
+              "label": "Development",
+              "description": "Simple, fluid cello melody blooms, plucked notes move against it. Briefly explore a distant key. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 97,
+              "end": 138,
+              "label": "Departure",
+              "description": "Let the cello stop mid phrase and the lute answer the final note. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 38,
+          "title": "回家有几种走法",
+          "seconds": 121,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. F major shadowed by D minor, 68 bpm slow waltz, small reed accordion, nylon strings, viola, plucked bass. Lyric, lightly weathered chamber folk. The comfort of a light across a courtyard, intimacy with strangers against a much larger city, unforced breathing rubato. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber folk",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A quiet accordion answers a careful nylon guitar."
+            },
+            {
+              "start": 38,
+              "end": 80,
+              "label": "Development",
+              "description": "The viola drifts away from the three beat step toward a long memory of a dance, until a key change gathers the ensemble. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 80,
+              "end": 121,
+              "label": "Departure",
+              "description": "A soft irregular unaccompanied guitar bids farewell. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 1,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 39,
+          "title": "热水房里的旧抹布",
+          "seconds": 127,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Sparse handmade acoustic chamber duet, intimate 55 bpm in A major with soft chromatic inner voices. Quiet piano, viola da gamba. Lyric, lightly weathered chamber folk. The comfort of a light across a courtyard, intimacy with strangers against a much larger city, unforced breathing rubato. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber folk",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Piano searches for a soft melody through spaced single middle keys."
+            },
+            {
+              "start": 38,
+              "end": 86,
+              "label": "Development",
+              "description": "Gently bowed gamba and piano weave independent lyrical lines, exchanging roles. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 86,
+              "end": 127,
+              "label": "Departure",
+              "description": "The gamba descends into its deepest register under three piano harmonics. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        4.1,
+        4.3
+      ]
+    }
+  ],
+  [
+    "给袜子配对",
+    "给袜子配对",
+    {
+      "kind": "new",
+      "family": "窗灯",
+      "station": 2,
+      "parts": [
+        {
+          "take": 40,
+          "title": "给袜子配对",
+          "seconds": 149,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. A shy lilting 80 bpm chamber pizzicato tune for bassoon and alto flute with muted violin, nylon guitar and upright bass. Lyric, lightly weathered chamber folk. The comfort of a light across a courtyard, intimacy with strangers against a much larger city, unforced breathing rubato. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber folk",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A low and high woodwind exchange unsteady but playful figures."
+            },
+            {
+              "start": 38,
+              "end": 108,
+              "label": "Development",
+              "description": "The guitar adds an unexpected minor shade, bassoon takes a long pensive solo. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 108,
+              "end": 149,
+              "label": "Departure",
+              "description": "The voices of flute and bassoon instruments finally settle in identical rhythm. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "只借一晚的窗",
+    "只借一晚的窗",
+    {
+      "kind": "new",
+      "family": "窗灯",
+      "station": 2,
+      "parts": [
+        {
+          "take": 41,
+          "title": "只借一晚的窗",
+          "seconds": 171,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Ballad in slow six at 60 bpm, softly ringing hammered dulcimer, wooden transverse flute in its low range, orchestral string trio. Lyric, lightly weathered chamber folk. The comfort of a light across a courtyard, intimacy with strangers against a much larger city, unforced breathing rubato. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "chamber folk",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "One isolated note on dulcimer widens into a tiny scale."
+            },
+            {
+              "start": 38,
+              "end": 130,
+              "label": "Development",
+              "description": "The flute follows its own rising line in long phrases while viola and cello trade soft accents. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 130,
+              "end": 171,
+              "label": "Departure",
+              "description": "Leave the pentatonic center for a suspended unresolved major seventh, warm and still. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": -0.8,
+            "side": -4.7,
+            "color": 0,
+            "edge": -1.8
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "还有一格信号",
+    "还有一格信号 / 订阅于零点到期 / 天亮以前道别",
+    {
+      "kind": "new",
+      "family": "低频",
+      "station": 4,
+      "parts": [
+        {
+          "take": 47,
+          "title": "还有一格信号",
+          "seconds": 119,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 81 bpm, acoustic vibraphone and upright bass in a soft irregular pinging electronic lattice, low brushed kick and soft piano. Soft detailed modern electroacoustic nocturne with imperfect clockwork rhythm. A signal fades and leaves a real instrument unexpectedly exposed. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "ambient electronica",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "urban solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Warm, slowly drifting pulses alternate with clear metallic notes."
+            },
+            {
+              "start": 38,
+              "end": 78,
+              "label": "Development",
+              "description": "The piano plays a long bittersweet melody above a subtly unsettled beat while the bass pushes in another direction. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 78,
+              "end": 119,
+              "label": "Departure",
+              "description": "The pulses thin, leaving a handful of resonant piano notes. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": -3.0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 48,
+          "title": "订阅于零点到期",
+          "seconds": 134,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. A 99 bpm subdued syncopated minimal electronic score in C minor with round low bass, marimba, violas and the smallest muted rim clicks. Soft detailed modern electroacoustic nocturne with imperfect clockwork rhythm. A signal fades and leaves a real instrument unexpectedly exposed. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "ambient electronica",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "urban solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Asymmetric key clicks and a new five beat melodic cell over four."
+            },
+            {
+              "start": 38,
+              "end": 93,
+              "label": "Development",
+              "description": "A bowed melody grows into the foreground until its length overflows the electronic pattern. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 93,
+              "end": 134,
+              "label": "Departure",
+              "description": "The digital clock disappears in the middle of a bar as strings lead a gentle close. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 46,
+          "title": "天亮以前道别",
+          "seconds": 134,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. A solitary grand piano played very softly in a real hall, 53 bpm, D minor with luminous modal shifts. Unadorned cinematic coda, instrumental piano alone. Expansive cinematic string writing, quiet high keys and a deep open bass. A cadence arrives only once, very late, allowing a long minute of music to exhale. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "thaw",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "An unhurried falling phrase triggered by one warm low key."
+            },
+            {
+              "start": 38,
+              "end": 93,
+              "label": "Development",
+              "description": "Each hand moves independently through a quiet expanding set of variations, reach into a bright upper register. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 93,
+              "end": 134,
+              "label": "Departure",
+              "description": "A deliberately unfinished soft cadence on a low open interval. Hear its resonance gently vanish. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        2.3,
+        3.5
+      ]
+    }
+  ],
+  [
+    "云端以外",
+    "云端以外",
+    {
+      "kind": "new",
+      "family": "低频",
+      "station": 4,
+      "parts": [
+        {
+          "take": 49,
+          "title": "云端以外",
+          "seconds": 164,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Slow 59 bpm, meditative warm modular chords, live bass clarinet, two bowed acoustic basses and tiny clean high glass bell tones. Soft detailed modern electroacoustic nocturne with imperfect clockwork rhythm. A signal fades and leaves a real instrument unexpectedly exposed. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "ambient electronica",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "urban solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A wide field of low tones, softly changing pitch, a clear line of bass clarinet."
+            },
+            {
+              "start": 38,
+              "end": 123,
+              "label": "Development",
+              "description": "The line becomes a duet with a live bowed bass, punctuated at wide intervals by small glass tones. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 123,
+              "end": 164,
+              "label": "Departure",
+              "description": "A long high woodwind tone sinks by an uneven interval, warm bass drifts away. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -2.8,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "收音机在睡觉",
+    "收音机在睡觉 / 未发送的语音",
+    {
+      "kind": "new",
+      "family": "低频",
+      "station": 4,
+      "parts": [
+        {
+          "take": 50,
+          "title": "收音机在睡觉",
+          "seconds": 126,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Muted tape-like electric piano, harmonium, warm Moog bass and subtle electronic drums at 71 bpm, jazz-tinged deep blue solitude. Soft detailed modern electroacoustic nocturne with imperfect clockwork rhythm. A signal fades and leaves a real instrument unexpectedly exposed. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "ambient electronica",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "urban solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Close keys emerge in small unresolved chords against low bass."
+            },
+            {
+              "start": 38,
+              "end": 85,
+              "label": "Development",
+              "description": "A mellow harmonium melody circles quietly through changing harmony and a syncopated rim pulse. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 85,
+              "end": 126,
+              "label": "Departure",
+              "description": "Electronic layers drop out in sequence to make way for one last live reed phrase. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 1,
+            "color": 0,
+            "edge": -1.8
+          }
+        },
+        {
+          "take": 51,
+          "title": "未发送的语音",
+          "seconds": 156,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 65 bpm pattering harmonics in F sharp dorian. Fingers on a muted upright, delicate plucked harp, distant analog swells and soft brushed tom. Soft detailed modern electroacoustic nocturne with imperfect clockwork rhythm. A signal fades and leaves a real instrument unexpectedly exposed. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "ambient electronica",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "urban solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "The feeling of a message hovering unsent, carried only by small gestures of harp and piano."
+            },
+            {
+              "start": 38,
+              "end": 115,
+              "label": "Development",
+              "description": "The harp takes a new long melodic path over irregular low toms and a slowly opening warm pad. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 115,
+              "end": 156,
+              "label": "Departure",
+              "description": "The pad narrows until only two muted piano notes remain, the second far softer than the first. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        3.2
+      ]
+    }
+  ],
+  [
+    "熄屏后的蓝",
+    "熄屏后的蓝",
+    {
+      "kind": "new",
+      "family": "低频",
+      "station": 4,
+      "parts": [
+        {
+          "take": 57,
+          "title": "熄屏后的蓝",
+          "seconds": 171,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 65 bpm, detuned soft electric keys, restrained analog bass pulses with tiny ascending glass tones and solo bass clarinet, F minor. Soft detailed modern electroacoustic nocturne with imperfect clockwork rhythm. A signal fades and leaves a real instrument unexpectedly exposed. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "ambient electronica",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "urban solitude",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Electronic keyboard chords gradually lose one note."
+            },
+            {
+              "start": 38,
+              "end": 130,
+              "label": "Development",
+              "description": "A wistful reed melody gently overtakes those keys as the bass forms a new, more fluid response. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 130,
+              "end": 171,
+              "label": "Departure",
+              "description": "Keys return gently under the ending with the missing note restored. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -1.2,
+            "focus": 1.7,
+            "side": 1,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ],
+  [
+    "河水最先从岸边化开",
+    "河水最先从岸边化开 / 有船回来 / 末班的轮迹",
+    {
+      "kind": "new",
+      "family": "近岸",
+      "station": 9,
+      "parts": [
+        {
+          "take": 42,
+          "title": "河水最先从岸边化开",
+          "seconds": 126,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Opening in G minor with a 63 bpm pulse gradually opening onto bright B flat. Divided low strings, felt piano, solo clarinet and quiet horn. Expansive cinematic string writing, quiet high keys and a deep open bass. A cadence arrives only once, very late, allowing a long minute of music to exhale. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "thaw",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Melting piano arpeggios rise from the lowest register behind a hesitant clarinet."
+            },
+            {
+              "start": 38,
+              "end": 85,
+              "label": "Development",
+              "description": "The opening notes pass through sections of strings, broaden and float above a subtle rising bass. Horn and clarinet separate into the open air. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 85,
+              "end": 126,
+              "label": "Departure",
+              "description": "One luminous new piano theme with an unexpectedly major ending. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 44,
+          "title": "有船回来",
+          "seconds": 124,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. Flowing 6/8, 74 bpm. Low oboe, nylon guitar harmonics and a small string orchestra in G major over muted timpani. Expansive cinematic string writing, quiet high keys and a deep open bass. A cadence arrives only once, very late, allowing a long minute of music to exhale. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "thaw",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A dark oboe line floats over lightly pulsing guitar."
+            },
+            {
+              "start": 38,
+              "end": 83,
+              "label": "Development",
+              "description": "The strings rise in large fourths while oboe holds steady against the growing texture. A deep soft timpani roll once. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 83,
+              "end": 124,
+              "label": "Departure",
+              "description": "Open the harmony wide over a disappearing guitar tone and let the oboe settle. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": -3.9,
+            "color": 0,
+            "edge": 0
+          }
+        },
+        {
+          "take": 45,
+          "title": "末班的轮迹",
+          "seconds": 128,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. E flat major and its relative minor, intimate 65 bpm, rolling acoustic piano figures, dark string section in two arcs, soft brushed cymbal. Expansive cinematic string writing, quiet high keys and a deep open bass. A cadence arrives only once, very late, allowing a long minute of music to exhale. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "thaw",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "Two notes rocking in the middle register of piano, a memory of movement."
+            },
+            {
+              "start": 38,
+              "end": 87,
+              "label": "Development",
+              "description": "A new melody begins in violas and rises into softly bowed violins above a very slow changing bass, then opens into bright consonance. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 87,
+              "end": 128,
+              "label": "Departure",
+              "description": "Remove half the piano figures, then half again. Hold a melodic suspension over a faint cymbal brush. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": 0,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": [
+        3.1,
+        4.0
+      ]
+    }
+  ],
+  [
+    "一百天以后",
+    "一百天以后",
+    {
+      "kind": "new",
+      "family": "近岸",
+      "station": 9,
+      "parts": [
+        {
+          "take": 43,
+          "title": "一百天以后",
+          "seconds": 147,
+          "caption": {
+            "description": "An original purely instrumental through-composed soundtrack cue. 58 bpm in E minor, with lyrical cello melody, warm woodwinds, deep piano and large acoustic strings. A restrained final orchestral statement. Expansive cinematic string writing, quiet high keys and a deep open bass. A cadence arrives only once, very late, allowing a long minute of music to exhale. Lonely and deeply human. Wide, clean stereo master, realistic acoustics, supple dynamics and controlled peaks. Develop distinct melodic material from the opening to a deliberately finished natural ending. No voices of any kind, no choir, speech, singing, humming, crowd, sound effects, crackle or hiss. Instruments only.",
+            "genres": [
+              "orchestral score",
+              "game soundtrack"
+            ],
+            "keywords": [
+              "thaw",
+              "cinematic",
+              "instrumental",
+              "intimate"
+            ]
+          },
+          "sections": [
+            {
+              "start": 0,
+              "end": 38,
+              "label": "First image",
+              "description": "A single cello holds a note as the piano enters hesitantly below."
+            },
+            {
+              "start": 38,
+              "end": 106,
+              "label": "Development",
+              "description": "Long fragile string counterpoint lifts in a wave to a broad high melody, warm woodwinds rise out of the bass in answer. Sustain melodic development through several registers with genuine intervals of quiet."
+            },
+            {
+              "start": 106,
+              "end": 147,
+              "label": "Departure",
+              "description": "The large ensemble slowly leaves. A new low piano voicing makes peace with an unanswered question. End in a soft resolved decay, no abrupt cut."
+            }
+          ],
+          "tone": {
+            "cut": 23,
+            "low": -0.4,
+            "focus": 0.6,
+            "side": -3.6,
+            "color": 0,
+            "edge": 0
+          }
+        }
+      ],
+      "joins": []
+    }
+  ]
+]
