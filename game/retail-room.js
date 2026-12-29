@@ -21,7 +21,7 @@
     Provisions.item(id)
       ? Aisle.art(Provisions.item(id), true)
       : '<canvas aria-hidden="true" data-goods="' + id + '" width="36" height="32"></canvas>'
-  let room, off, overlay, focus, page, glance, query, action, speech, street, going
+  let room, off, overlay, focus, page, glance, query, action, speech, street, going, pinned, motion
   function pause() {
     off?.()
     off = null
@@ -30,7 +30,8 @@
   function enter() {
     pause()
     page = glance = 0
-    overlay = focus = query = action = speech = ''
+    overlay = focus = query = action = speech = pinned = ''
+    motion = null
   }
   const title = (s) => R.store(s).name
   function talk(s) {
@@ -63,6 +64,11 @@
       focus = b
       overlay = 'inspect'
     }
+    if (a === 'pin') {
+      pinned = focus === pinned ? '' : focus
+      speech = pinned ? '记下' + R.product(s, pinned).name + '的价了。再拿一件比比。' : '抹去铅笔记号。'
+      overlay = ''
+    }
     if (a === 'index') overlay = overlay ? '' : 'index'
     if (a === 'turn') {
       page = Math.max(0, Number(b))
@@ -77,6 +83,25 @@
   }
   function after(_old, s, args, events) {
     action = args[1]
+    motion = null
+    const old = _old.retailShift
+    if (old) {
+      const selector = {
+        pick: '.rt-open, .rt-goods[data-id="' + args[2] + '"]',
+        red: '.rt-open, .rt-goods[data-id="' + args[2] + '"]',
+        lift: '.rt-load[data-i="' + args[2] + '"]',
+        bag: '.rt-held',
+        unpack: '.rt-bag[data-i="' + args[2] + '"]',
+        aside: '.rt-held',
+      }[action]
+      const source = selector && document.querySelector(selector)
+      if (source) {
+        const rect = source.getBoundingClientRect()
+        const id =
+          source.dataset.id || old.items[old.held]?.id || s.retailShift?.items[s.retailShift.held]?.id || args[2]
+        motion = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id, i: args[2] }
+      }
+    }
     overlay = speech = ''
     if (action === 'go') {
       const rack = R.shelves(s)[s.retailShift.rack]
@@ -87,6 +112,7 @@
       const q = R.product(s, args[2])
       speech = (action === 'red' ? '红签 · ' : '') + q.name + ' 落进篮子　¥' + R.cost(s, q, action === 'red')
     }
+    if (action === 'swap' && s.retailShift?.handle) overlay = 'basket'
     if (action === 'drop' && s.retailShift?.items.length) overlay = 'basket'
     if (action === 'turn')
       speech =
@@ -144,9 +170,9 @@
   const count = (n, unit) => Number((n / 1000).toFixed(3)) + ' ' + unit
   const money = (n) => '¥' + Number(n.toFixed(2))
   const liquid = (q) => q.kind === 'drink' || q.id === 's18'
-  const unit = (q) => {
+  const unit = (q, price = q.price) => {
     if (!q.grams || q.kind === 'bundle' || q.kind === 'daily') return ''
-    return money((q.price * 100) / q.grams) + '/100' + (liquid(q) ? 'mL' : 'g')
+    return money((price * 100) / q.grams) + '/100' + (liquid(q) ? 'mL' : 'g')
   }
   function footer(s) {
     const p = s.retailShift,
@@ -179,17 +205,33 @@
       '</div>'
     )
   }
+  const pushing = (p) =>
+    '<i class="rt-actor' +
+    (p.handle === 'hand' ? ' rt-toting' : '') +
+    '"><canvas width="72" height="52" aria-hidden="true"></canvas>' +
+    '<i class="rt-parcel">' +
+    p.items
+      .slice(-3)
+      .map((l) => art(l.id))
+      .join('') +
+    '</i></i>'
+  const grip = '<canvas class="rt-grip" aria-hidden="true" width="88" height="64"></canvas>'
+  const sticker = '<i class="rt-mini-tag">红签　余 1 天</i>'
   function floor(s) {
     const racks = R.shelves(s)
     const p = s.retailShift
     const results = find(s)
+    const order =
+      p.store === 'mart'
+        ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        : [9, 5, 0, 6, 7, 1, 2, 3, 8, 4, 14, 10, 11, 12, 13]
     const here = p.rack >= 0 ? racks[p.rack] : null
     const prompt =
       query && results.length
         ? '“' + txt(query) + '” 在 ' + results.map((r) => r.name).join('、')
         : here
           ? '从' + here.name + '架旁推出来了。'
-          : '推篮到货架前，或点架上的牌。'
+          : '拖篮子走，或点想逛的货架。'
     return (
       '<div class="rt-find"><input maxlength="20" autocomplete="off" placeholder="找水、面、猫粮…" aria-label="货架索引" value="' +
       txt(query) +
@@ -201,21 +243,21 @@
       racks
         .map((r, i) => {
           const hit = results.includes(r)
+          const type = Sections.departments.indexOf(r.name)
+          const lane = order.indexOf(type)
           return button(
             ':go:' + i,
-            '<i data-draw="shelf" data-i="' +
-              i +
-              '"></i>' +
-              '<b>' +
-              r.name +
-              '</b>' +
-              (r === here ? '<i class="rt-you"></i>' : ''),
-            'rt-island' + (hit ? ' rt-lit' : '') + (p.rack === i ? ' rt-here' : ''),
-            'data-target="aisle"'
+            '<i data-draw="shelf" data-i="' + type + '" data-order="' + lane + '"></i>' + '<b>' + r.name + '</b>',
+            'rt-island' +
+              (hit ? ' rt-lit' : '') +
+              (p.rack === i ? ' rt-here' : '') +
+              ([2, 3, 8, 9].includes(type) ? ' rt-freezer' : ''),
+            'data-target="aisle" style="order:' + lane + '"'
           )
         })
         .join('') +
       '</div>' +
+      pushing(p) +
       readout(speech || prompt) +
       footer(s)
     )
@@ -310,20 +352,35 @@
     const line = Provisions.item(q.id) ? Sections.section(q.id).aisle : '门市'
     const amount = q.grams ? q.grams + (liquid(q) ? ' mL' : ' g') : ''
     const data = [amount, age, unit(q)].filter(Boolean).join(' · ')
+    const other = pinned && pinned !== focus && R.product(s, pinned)
+    const facing = red ? '红签 ¥' + R.markdown(s, q) + '　余 1 天　' + unit(q, R.markdown(s, q)) : ''
+    const compare = other
+      ? '<div class="rt-compare">' +
+        art(other.id) +
+        sub('上件　' + other.name + '　¥' + other.price + mini(unit(other))) +
+        '</div>'
+      : ''
     const status = stock > 0 ? '剩 ' + stock + ' 件' : q.reason || '架上空了。'
     return (
       '<div class="rt-sample">' +
       '<div class="rt-open">' +
+      grip +
       art(q.id) +
+      (red ? sticker : '') +
       '<i class="rt-code"></i></div>' +
       '<div class="rt-paper"><b>' +
       q.name +
+      '　¥' +
+      q.price +
       '</b>' +
+      (facing ? '<strong>' + facing + '</strong>' : '') +
       sub(q.detail || line) +
       sub(data) +
       sub((q.origin || line) + ' · ' + status) +
       (q.lot ? mini('批号 ' + q.lot + (red ? ' · 红签前排' : '') + (q.hint ? '　' + q.hint : '')) : '') +
       (q.warning ? sub(q.warning) : '') +
+      compare +
+      button('view:pin', pinned === focus ? '擦掉记号' : '记下价签比一比', 'rt-pin') +
       (facts
         ? '<details><summary>包装营养表</summary>' +
           facts.rows.map(([k, v]) => sub(k + '　' + v)).join('') +
@@ -361,18 +418,22 @@
       '</b>' +
       mini(leaving ? '交还整篮，不扣款。' : '点一件放回原架。') +
       '</div>' +
-      '<div class="rt-laid">' +
+      '<div class="rt-laid' +
+      (p.items.length <= 2 ? ' rt-few' : '') +
+      '" data-draw="haul">' +
       p.items
         .map((l, i) => {
           const item = R.product(s, l.id)
           return button(
             ':drop:' + i,
             art(l.id) +
+              (l.red ? sticker : '') +
               ticket(
                 (l.red ? '红签 ' : '') + item.name,
                 '×' + l.qty + '　¥' + R.cost(s, item, l.red) * l.qty + '　放回'
               ),
-            'rt-piece'
+            'rt-piece',
+            'data-id="' + l.id + '"'
           )
         })
         .join('') +
@@ -390,15 +451,31 @@
   function queue(s) {
     const q = R.quote(s)
     return (
+      pushing(s.retailShift) +
       '<div class="rt-lines">' +
       R.queues(s)
         .map((lane, i) => {
-          const busy = lane.customers.length ? lane.customers.length + ' 人' : '空台'
+          const n = lane.customers.reduce((n, v) => n + v, 0)
+          const busy = lane.customers.length ? lane.customers.length + '人 ' + n + '件' : '空台'
+          const shoppers = lane.customers
+            .map(
+              (v, j) =>
+                '<canvas class="rt-customer" width="164" height="48" data-rank="' +
+                j +
+                '" data-n="' +
+                v +
+                '" style="top:' +
+                (15 + j * 22) +
+                '%"></canvas>'
+            )
+            .join('')
           return button(
             ':join:' + i,
             '<i data-draw="line" data-i="' +
               i +
-              '"></i>' +
+              '">' +
+              shoppers +
+              '</i>' +
               ticket((i ? '二号台' : '一号台') + ' · ' + busy, '预计 ' + (q.min + lane.delay) + ' 分钟取货'),
             'rt-line'
           )
@@ -447,7 +524,14 @@
         const q = R.product(s, l.id)
         return button(
           ':lift:' + i,
-          art(l.id) + '<span>' + (l.red ? '红签 ' : '') + q.name + ' ×' + l.qty + '</span>',
+          art(l.id) +
+            (l.red ? sticker : '') +
+            '<span>' +
+            (l.red ? '红签 ' : '') +
+            q.name +
+            ' ×' +
+            l.qty +
+            '</span>',
           'rt-load',
           'data-drag="lift" data-i="' + i + '" data-id="' + l.id + '"'
         )
@@ -474,7 +558,9 @@
     const goods = pick
       ? button(
           p.read ? ':aside' : ':turn',
-          art(item.id) +
+          grip +
+            art(item.id) +
+            (pick.red ? sticker : '') +
             (hidden(p) ? '<em>配料表</em>' : '<i class="rt-code"></i>') +
             ticket(p.read ? '撤扫放回' : '翻面'),
           'rt-held',
@@ -533,7 +619,7 @@
       '</div>' +
       pay +
       button(':back', '← 退队', 'rt-out') +
-      readout(speech || prompt)
+      readout(action === 'scan' && speech ? speech + '　' + prompt : speech || prompt)
     )
   }
   function receipt(s) {
@@ -541,8 +627,23 @@
       slip = p.slip
     const q = Grocer.water(s)
     const coupon = Grocer.coupon(s)
+    const packed = p.bags
+      .map((bag, i) =>
+        bag.length
+          ? '<i class="rt-ready" data-draw="ready" data-i="' +
+            i +
+            '">' +
+            bag
+              .slice(-3)
+              .map((index) => art(p.items[index].id))
+              .join('') +
+            '</i>'
+          : ''
+      )
+      .join('')
     const cat = s.cat && p.items.some((l) => ['d89', 'd90'].includes(l.id))
     return (
+      packed +
       '<div class="rt-slip"><b>' +
       title(s) +
       '</b>' +
@@ -564,7 +665,7 @@
       button(':leave', '提袋出店', 'rt-lane') +
       (p.store === 'depot'
         ? ''
-        : button(cat ? ':leave:cat' : ':leave:pantry', cat ? '回猫窝' : '出店看食袋', 'rt-path')) +
+        : button(cat ? ':leave:cat' : ':leave:pantry', cat ? '回猫窝' : '查看食袋', 'rt-path')) +
       '</div>'
     )
   }
@@ -622,13 +723,62 @@
     redraw()
     if (!street.complete) on(street, 'load', redraw)
     for (const c of root.querySelectorAll('[data-goods]')) RetailArt.tool(c, c.dataset.goods)
+    const here = root.querySelector('.rt-here')
+    if (here) {
+      const player = root.querySelector('.rt-actor')
+      const at = here.getBoundingClientRect()
+      player.style.left = Math.max(0, at.left - player.offsetWidth * 0.32) + 'px'
+      player.style.top = at.bottom - player.offsetHeight * 0.55 + 'px'
+    }
     let drag, move
+    const queueMoves = []
+    function join(el) {
+      if (going) return
+      const route = el.dataset.go
+      if (still) {
+        invoke(route)
+        return
+      }
+      const runner = root.querySelector('.rt-actor')
+      const start = runner.getBoundingClientRect()
+      const to = el.getBoundingClientRect()
+      const people = [...el.querySelectorAll('.rt-customer')]
+      const total = 260 + people.length * 108
+      const dx = to.left + to.width * 0.6 - start.x,
+        dy = to.top + to.height * 0.3 - start.y
+      const x = Math.round(dx) + 'px '
+      going = true
+      for (const [j, el] of people.entries()) {
+        queueMoves.push(
+          el.animate(
+            [
+              { translate: '0 0', opacity: 1 },
+              { translate: '0 ' + -j * 91 + '%', opacity: 1 },
+              { translate: '-12% ' + (-j * 91 - 38) + '%', opacity: 0 },
+            ],
+            { duration: 170 + 110 * j, easing: 'steps(9,end)', fill: 'forwards' }
+          )
+        )
+      }
+      move = runner.animate(
+        [{ translate: '0 0' }, { translate: x + '0' }, { translate: x + Math.round(dy) + 'px' }],
+        {
+          duration: total,
+          easing: 'steps(14,end)',
+          fill: 'forwards',
+        }
+      )
+      move.onfinish = () => {
+        if (root.isConnected && going) invoke(route)
+      }
+    }
     const stop = () => {
       drag?.ghost?.remove()
       root.querySelector('.rt-over')?.classList.remove('rt-over')
       drag = null
       move?.cancel()
-      root.querySelector('.rt-pusher')?.remove()
+      for (const m of queueMoves) m.cancel()
+
       going = false
     }
     off = () => {
@@ -649,29 +799,26 @@
           invoke('retailview:search')
         }
       })
-    const slide = (el) => {
+    function slide(el) {
       if (going) return
       const route = el.dataset.go
       if (still) {
         invoke(route)
         return
       }
-      const from = (root.querySelector('.rt-here') || root.querySelector('.rt-cart')).getBoundingClientRect()
+      const runner = root.querySelector('.rt-actor')
+      const from = runner.getBoundingClientRect()
       const to = el.getBoundingClientRect()
-      const x = from.x + from.width / 2,
-        y = Math.min(from.bottom, innerHeight - 50)
-      const xx = to.x + to.width / 2,
-        yy = to.bottom
-      const runner = document.createElement('i')
-      runner.className = 'rt-pusher'
-      root.append(runner)
+      const x = from.left,
+        y = from.top
+      const xx = to.left + to.width * 0.5 - from.width * 0.5
+      const yy = to.bottom - from.height * 0.46
+      const aisle = (x < xx ? to.left : to.right) - from.width * 0.5
       going = true
-      const frame = (a, b) => ({
-        transform: 'translate(' + Math.round(a - 17) + 'px,' + Math.round(b - 26) + 'px)',
-      })
-      move = runner.animate([frame(x, y), frame(to.left - 9, y), frame(to.left - 9, yy), frame(xx, yy)], {
-        duration: Math.min(625, 210 + Math.hypot(xx - x, yy - y) * 0.47),
-        easing: 'steps(16,end)',
+      const frame = (a, b) => ({ translate: Math.round(a - x) + 'px ' + Math.round(b - y) + 'px' })
+      move = runner.animate([frame(x, y), frame(aisle, y), frame(aisle, yy), frame(xx, yy)], {
+        duration: Math.min(510, 175 + Math.hypot(xx - x, yy - y) * 0.42),
+        easing: 'steps(20,end)',
         fill: 'forwards',
       })
       move.onfinish = () => {
@@ -690,10 +837,13 @@
           e.stopPropagation()
           return
         }
-        if (el?.dataset.target === 'aisle' || going) {
+        if (el?.dataset.target === 'aisle' || el?.matches('.rt-line') || going) {
           e.preventDefault()
           e.stopPropagation()
-          if (!going) slide(el)
+          if (!going) {
+            if (el.matches('.rt-line')) join(el)
+            else slide(el)
+          }
         }
       },
       true
@@ -719,9 +869,9 @@
           ? art(id)
           : d.el.dataset.drag === 'pay'
             ? '<b>¥' + d.el.dataset.total + '</b>'
-            : '<i class="rt-bin"></i>'
+            : d.el.querySelector('.rt-bin').outerHTML
         root.append(d.ghost)
-        for (const c of d.ghost.querySelectorAll('canvas')) RetailArt.tool(c, id)
+        for (const c of d.ghost.querySelectorAll('canvas')) RetailArt.tool(c, id || c.dataset.goods)
         swallow = true
       }
       const x = e.clientX,
@@ -799,6 +949,54 @@
         .sort((a, b) => a.length - b.length)[0]
       other?.el.focus()
     })
+    if (!still && motion) {
+      const dest = root.querySelector(
+        {
+          pick: '.rt-cart',
+          red: '.rt-cart',
+          lift: '.rt-held',
+          bag: '.rt-bag[data-i="' + motion.i + '"] i',
+          unpack: '.rt-held',
+          aside: '.rt-load[data-id="' + motion.id + '"]',
+        }[action]
+      )
+      if (dest) {
+        const ghost = document.createElement('i')
+        ghost.className = 'rt-carry'
+        ghost.innerHTML = art(motion.id)
+        root.append(ghost)
+        for (const el of ghost.querySelectorAll('[data-goods]')) RetailArt.tool(el, el.dataset.goods)
+        const box = dest.getBoundingClientRect()
+        const x = box.left + box.width / 2,
+          y = box.top + box.height * (action === 'bag' ? 0.18 : 0.45)
+        const at = (x, y, scale) => ({
+          translate: Math.round(x - 47) + 'px ' + Math.round(y - 48) + 'px',
+          scale: String(scale),
+        })
+        ghost.animate(
+          [at(motion.x, motion.y, 1.2), at((motion.x + x) / 2, (motion.y + y) / 2 - 32, 1.55), at(x, y, 0.77)],
+          { duration: 230, easing: 'steps(12,end)' }
+        ).onfinish = () => ghost.remove()
+      }
+      motion = null
+    }
+    if (!still && action === 'turn') {
+      root.querySelector('.rt-held')?.animate([{ scale: '-1 1' }, { scale: '0.05 1' }, { scale: '1 1' }], {
+        duration: 210,
+        easing: 'steps(9,end)',
+      })
+    }
+    if (!still && action === 'scan') {
+      const held = root.querySelector('.rt-held'),
+        glass = root.querySelector('.rt-glass')
+      if (held && glass) {
+        const dy = glass.offsetTop + glass.offsetHeight * 0.5 - held.offsetTop - held.offsetHeight * 0.5
+        held.animate([{ translate: '0 0' }, { translate: '0 ' + dy + 'px' }, { translate: '0 0' }], {
+          duration: 235,
+          easing: 'steps(10,end)',
+        })
+      }
+    }
     if (!still && ['red', 'pick', 'take', 'scan', 'bag', 'pay', 'door'].includes(action)) {
       const el = root.querySelector(
         action === 'pay'
