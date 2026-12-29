@@ -158,7 +158,12 @@
     const shortage = hot >= count ? '这一锅卖完了。' : missing ? '缺' + keyNames[missing[0]] + '。' : ''
     const reason = paused || timing(minutes) || shortage
     const left = Math.min(2 - take, stock.meals)
-    const packReason = closed || timing(5) || (take >= 2 ? '拆卖限两盒。' : !left ? '本地便当已售空。' : '')
+    const over = Pantry.excess(s, 'meal', 1)
+    const packReason =
+      closed ||
+      timing(5) ||
+      (take >= 2 ? '拆卖限两盒。' : !left ? '本地便当已售空。' : '') ||
+      (over ? '食袋装不下这盒便当，还得腾出 ' + Math.ceil(over) + ' 克。' : '')
     const flaskReason =
       paused ||
       timing(8) ||
