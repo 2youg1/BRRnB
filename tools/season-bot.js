@@ -427,7 +427,13 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   }
   function dine(key) {
     return (
-      act('galley', 'order', key) && act('galley', 'cook') && act('galley', 'collect') && act('galley', 'eat')
+      act('galley', 'order', key) &&
+      act('galley', 'cook') &&
+      city() &&
+      act('galley', 'collect', Galley.queue(s.galleyShift)) &&
+      city() &&
+      act('galley', 'seat', Galley.seats(s).find((t) => !t.occupied).key) &&
+      act('galley', 'eat')
     )
   }
   function meal(type = 0) {

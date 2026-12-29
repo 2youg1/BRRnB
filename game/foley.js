@@ -329,6 +329,7 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
+  else if (k === 'galleyview') tone = a === 'say' ? 'pocket' : a === 'hold' ? 'pin' : 'page'
   else if (k === 'barview')
     tone = a === 'bell' ? 'pin' : a === 'demo' ? 'bench' : a === 'measure' ? 'tap' : 'page'
   else if (k === 'nav') tone = a === 'bar' ? 'latch' : surfaces.get(a)
@@ -431,13 +432,28 @@ function action(old, s, args, still = false) {
     else if (key === 'take' || key === 'collect') gesture('page')
     else gesture('pin', 0, 1.2, 0.9)
   } else if (cmd === 'galley') {
-    if (key === 'lay' || key === 'flip') {
-      gesture('bench', 0, 1.2, 0.96)
-      if (!still) gesture('mist', 0.08, 1.3, 1.24)
+    if (key === 'lay' || key === 'flip' || key === 'lift') {
+      gesture('bench', 0, 1.2, key === 'lift' ? 1.2 : 0.96)
+      if (key === 'lift' || key === 'flip') gesture('pin', still ? 0 : 0.24, 0.74, 1.36)
     } else if (key === 'fire') gesture('dial')
-    else if (key === 'serve' || key === 'collect') gesture('hand')
-    else if (key === 'clean') gesture('canvas')
+    else if (key === 'cut' || key === 'shell') {
+      gesture('clasp', 0, 0.95, 1.14)
+      if (!still) gesture('clasp', 0.095, 0.83, 1.21)
+    } else if (key === 'pass' || key === 'seat') play('step', 0, 0.21, 1.18, 0.1, 0.53)
+    else if (key === 'stumble') play('rattle', 0, 0.29, 1.17, 0, 0.25)
+    else if (key === 'serve' || key === 'collect' || key === 'rice' || key === 'lid') gesture('hand')
+    else if (key === 'clean' || key === 'wipe' || key === 'glaze') gesture('canvas')
+    else if (key === 'tea') gesture('hand', 0, 0.82, 1.2)
     else gesture(key === 'take' || key === 'order' ? 'pencil' : 'tap')
+    if (!still && s.galleyShift?.steps && !['clock', 'pass', 'stumble', 'wipe'].includes(key)) {
+      const stove = Galley.replay(s.galleyShift, Galley.current(s))
+      if (stove.pans.some(Boolean)) {
+        const hot = stove.fire !== 'even'
+        gesture('mist', key === 'flip' ? 0.19 : 0.04, hot ? 1.8 : 1.3, 1.37)
+        gesture('mist', key === 'flip' ? 0.33 : 0.21, hot ? 1.4 : 1.05, 1.07)
+        play('rattle', 0.06, 0.056, 1.96, 0.05, 0.19)
+      }
+    }
   } else if (cmd === 'dock') {
     if (key === 'open' || key === 'close') gesture('latch')
     else if (key === 'mat' || key === 'roll') gesture('canvas')

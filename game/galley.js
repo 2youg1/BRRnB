@@ -239,10 +239,10 @@
     api.counter(s, d.label, d.fee)
     const bill = s.l.entries.at(-1).id
     const minor = code === 'soup' ? W.delayFor(s, 'eat', 'hot')?.key || '' : ''
-    s.galleyShift = { at: s.t, zone: s.loc, order: code, bill, minor, phase: 'cook', spice: '' }
+    s.galleyShift = { at: s.t, zone: s.loc, order: code, bill, minor, phase: 'cook', spice: '', seat: '' }
     advanceMeal(s, d.wait + 1, api, !d.wait)
     if (s.mode === 'city')
-      api.note(s, shop(s), '取餐号 ' + bill.slice(3) + ' · ' + d.meal.name + '，已付 ¥' + d.fee + '。')
+      api.note(s, shop(s), '取餐号 ' + queue(s.galleyShift) + ' · ' + d.meal.name + '，已付 ¥' + d.fee + '。')
   }
   function quoted(s) {
     const p = s.galleyShift
@@ -257,9 +257,23 @@
     if (!d || p.minor !== (p.order === 'soup' ? W.delayFor(original, 'eat', 'hot')?.key || '' : '')) return null
     return d
   }
+  const seatNames = { window: '临窗', counter: '吧台', stove: '炉边' }
+  const seated = (p) => Object.hasOwn(p, 'seat')
+  const queue = (p) => String(Number(p.bill.slice(3)) % 100).padStart(2, '0')
+  function seats(s, p = s.galleyShift) {
+    const h = (p.at % W.D) / W.H
+    const busy = (h >= 7 && h < 9) || (h >= 11 && h < 13) || (h >= 17 && h < 19)
+    const start = W.seedAt(s.seed, p.at, 'galley.seats') % 3
+    return Object.keys(seatNames).map((key, i) => ({
+      key,
+      name: seatNames[key],
+      occupied: i === start || (busy && i === (start + 1) % 3),
+    }))
+  }
   function validMeal(s, p) {
+    const room = seated(p)
     if (
-      Object.keys(p).length !== 7 ||
+      Object.keys(p).length !== (room ? 8 : 7) ||
       s.mode !== 'city' ||
       p.zone !== s.loc ||
       typeof p.bill !== 'string' ||
@@ -270,7 +284,7 @@
       !Number.isSafeInteger(p.at) ||
       p.at < 0 ||
       p.at > s.t ||
-      !['cook', 'collect', 'eat'].includes(p.phase) ||
+      (!['cook', 'collect', 'eat'].includes(p.phase) && !(room && p.phase === 'seat')) ||
       typeof p.spice !== 'string' ||
       (p.phase === 'cook' ? p.spice !== '' : !Object.hasOwn(seasoning, p.spice)) ||
       (p.minor && !s.cleared.includes(p.minor))
@@ -280,7 +294,20 @@
     if (!d || d.reason) return false
     const kitchen = Winter.kitchen({ ...s, t: p.at })
     if (kitchen.limited && s.soupStubs?.[s.loc] !== W.day({ t: p.at })) return false
-    const elapsed = d.wait + 1 + (p.phase === 'cook' ? 0 : d.cook) + Number(p.phase === 'eat')
+    if (
+      room &&
+      (p.phase === 'eat'
+        ? !seats(s, p).some(({ key, occupied }) => !occupied && (p.seat === key || p.seat === key + '+'))
+        : p.seat !== '')
+    )
+      return false
+    const elapsed =
+      (room && p.phase === 'eat' ? 1 + Number(p.seat.endsWith('+')) : 0) +
+      Number(p.phase === 'seat') +
+      d.wait +
+      1 +
+      (p.phase === 'cook' ? 0 : d.cook - Number(room)) +
+      Number(p.phase === 'eat')
     return (
       s.t === p.at + elapsed * 60 &&
       s.l.entries.some(
@@ -302,53 +329,157 @@
       if (s.mode === 'city') api.note(s, shop(s), '餐票留在了柜台，没退钱。')
       return
     }
+    const room = seated(p)
+    if (action === 'tea' && room && p.phase === 'eat' && !p.seat.endsWith('+') && !value) {
+      const reason = Hydration.gate(s, 150)
+      api.assert(!reason && Hydration.intake(s) <= 29850, reason || '喝不下了。')
+      p.seat += '+'
+      Hydration.take(s, 150)
+      advanceMeal(s, 1, api)
+      return
+    }
     api.assert(
-      action === p.phase && (action === 'cook' ? !value || Object.hasOwn(seasoning, value) : !value),
+      action === p.phase &&
+        (action === 'cook'
+          ? !value || Object.hasOwn(seasoning, value)
+          : room && action === 'collect'
+            ? value === queue(p)
+            : room && action === 'seat'
+              ? seats(s, p).some((t) => t.key === value && !t.occupied)
+              : !value),
       '再核对一下取餐票。'
     )
     if (action === 'cook') {
       p.phase = 'collect'
       p.spice = value || 'plain'
-      advanceMeal(s, d.cook, api)
+      advanceMeal(s, d.cook - Number(room), api)
     } else if (action === 'collect') {
+      p.phase = room ? 'seat' : 'eat'
+      advanceMeal(s, 1, api)
+    } else if (action === 'seat') {
       p.phase = 'eat'
+      p.seat = value
       advanceMeal(s, 1, api)
     } else {
       const entry = { ...d.meal, spicy: p.spice === 'chili' ? 2 : d.meal.spicy }
       api.eat(s, d.meal.name, { entry })
       delete s.galleyShift
-      advanceMeal(s, d.min - d.wait - d.cook - 2, api)
+      advanceMeal(
+        s,
+        d.min - d.wait - d.cook - 2 - Number(room && p.seat.endsWith('+')),
+        api,
+        !room || !p.seat.startsWith('window') || W.weather(s).feel > 0
+      )
       if (s.mode === 'city') api.note(s, d.meal.name, d.flavor)
     }
   }
+  const prep = {
+    mackerel: ['cut'],
+    squid: ['cut', 'thread'],
+    prawns: ['shell', 'thread'],
+    salmon: ['cut', 'glaze'],
+    shells: ['shell'],
+    eel: ['cut', 'glaze'],
+    tofu: ['cut'],
+    potato: ['cut'],
+    corn: ['thread'],
+  }
+  const tools = { cut: '改刀', thread: '穿串', glaze: '刷酱', shell: '剥壳' }
+  const face = (s, q) => {
+    const h = (s.t % W.D) / W.H
+    const batch = h < 10 ? [0, 2, 3, 5] : h < 16 ? [1, 4, 7, 10] : [6, 8, 9, 11]
+    return batch[q.guest % 4]
+  }
+  const shiftTicket = (s, number, at = s.t) => {
+    const original = { ...s, loc: 1, t: at }
+    const q = ticket(original, number)
+    if (!q) return null
+    const next = ticket(original, q.number + 1)
+    const w = W.weather(original, at, 1)
+    q.cold = w.feel <= -6 || w.gust >= 12
+    if (q.cold) q.warm--
+    q.guest = face(original, q)
+    q.next = next
+    q.lane = W.seedAt(s.seed, at + q.number, 'galley.run') % 2 ? 'left' : 'right'
+    q.block = q.cold || w.precip ? '雪水' : ['推车', '白鸥', '鱼筐'][(q.guest + q.number) % 3]
+    q.code += '.' + q.guest
+    return q
+  }
+  const current = (s, p = s.galleyShift) =>
+    p?.steps && p.line === undefined ? ticket(s) : shiftTicket(s, undefined, p?.at)
   const target = (pan, i) => fish[pan.key][1 + i]
   const burnt = (pan) => pan.heat.some((v, i) => v > target(pan, i) + 1)
   const cooked = (pan, q) =>
-    !burnt(pan) && pan.heat.every((v, i) => v >= target(pan, i) + Number(!i && pan.key === q.crisp))
-  const waiting = (k, stove) => !stove.tray[k] && !stove.pans.some((p) => p?.key === k)
-  const oldest = (stove) => stove.elapsed - Math.min(stove.elapsed, ...Object.values(stove.tray))
-  const ready = (stove, q) => q.items.every((k) => stove.tray[k]) && stove.side === q.side
+    !burnt(pan) &&
+    pan.heat.every((v, i) => v >= target(pan, i) + Number(!i && pan.key === (pan.next ? q.next : q).crisp))
+  const waiting = (k, stove) =>
+    !stove.tray[k] && !stove.pans.some((p) => p && (p.next ? k === 'next' : p.key === k))
+  const oldest = (stove) =>
+    Math.max(0, stove.elapsed - Math.min(stove.elapsed, ...Object.values(stove.tray)) - Number(!!stove.carrying))
+  const ready = (stove, q) => q.items.every((k) => stove.tray[k]) && stove.side === q.side && stove.rice !== false
+  const warm = (stove, q) => oldest(stove) <= q.warm + (stove.lid ? 2 : 0)
+  const ingredient = (q, k) => (k === 'next' ? q.next?.items[0] : q.items.includes(k) ? k : null)
+  const needed = (stove, q, k) => (stove.prep ? prep[ingredient(q, k)]?.[stove.prep[k] || 0] : undefined)
   const loads = {
     take: [0.91, 0.9, 0.78],
+    cut: [0.68, 1.4, 1.1],
+    glaze: [0.65, 1.19, 0.94],
+    shell: [0.65, 1.56, 1.07],
+    thread: [0.65, 1.3, 1.4],
+    rice: [0.76, 1.14, 0.83],
+    lid: [0.68, 0.82, 0.72],
     fire: [0.7, 0.54, 1.28],
     lay: [0.73, 1.03, 0.92],
     flip: [0.72, 1.74, 1.13],
     lift: [0.86, 1.29, 1.08],
     clean: [0.91, 1.68, 0.52],
     side: [0.61, 0.76, 0.81],
+    pass: [1.2, 0.92, 1.04],
+    stumble: [1.11, 0.87, 1.46],
+    wipe: [0.83, 1.24, 0.57],
     serve: [1.1, 0.85, 0.74],
     quit: [0.64, 0.46, 0.62],
   }
-  const minutes = (action) => ({ take: 4, clean: 2, serve: 2 })[action] || 1
+  const minutes = (action, line) =>
+    ({ take: line ? (line === 'n' ? 1 : 0) : 4, clean: 2, serve: line ? 1 : 2 })[action] ?? 1
   function cook(stove, q, action, value) {
     const { pans } = stove
     const [slot, item] = value.split('.')
     const index = ['left', 'right'].indexOf(slot)
     const pan = pans[index]
-    if (action === 'lay') {
-      if (index < 0 || pan || !q.items.includes(item) || value !== slot + '.' + item || !waiting(item, stove))
+    const modern = !!stove.prep
+    if (stove.carrying || action === 'pass') {
+      if (!modern || value) return false
+      if (action === 'pass' && !stove.carrying && ready(stove, q)) stove.carrying = true
+      else if (action === 'stumble' && stove.carrying && !stove.spill) stove.spill = true
+      else if (action === 'wipe' && stove.spill) stove.spill = false
+      else return false
+      stove.elapsed++
+      return true
+    }
+    if (Object.hasOwn(tools, action)) {
+      if (!modern || !ingredient(q, value) || needed(stove, q, value) !== action || !waiting(value, stove))
         return false
-      pans[index] = { key: item, face: 0, heat: [0, 0] }
+      stove.prep[value] = (stove.prep[value] || 0) + 1
+    } else if (action === 'rice') {
+      if (!modern || value || stove.rice) return false
+      stove.rice = true
+    } else if (action === 'lid') {
+      if (!modern || value || !warm(stove, q) || stove.lid || q.items.some((k) => !stove.tray[k])) return false
+      stove.lid = true
+    } else if (action === 'lay') {
+      if (
+        index < 0 ||
+        pan ||
+        !ingredient(q, item) ||
+        value !== slot + '.' + item ||
+        !waiting(item, stove) ||
+        needed(stove, q, item) ||
+        (!modern && item === 'next')
+      )
+        return false
+      pans[index] = { key: ingredient(q, item), face: 0, heat: [0, 0] }
+      if (item === 'next') pans[index].next = true
     } else if (action === 'fire') {
       if (!Object.hasOwn(fires, value) || !pans.some((p) => p && !burnt(p))) return false
       stove.fire = value
@@ -359,13 +490,14 @@
       if (!pan || slot !== value) return false
       if (action === 'clean' && burnt(pan)) {
         pans[index] = null
+        if (modern) delete stove.prep[pan.next ? 'next' : pan.key]
         stove.remade++
         stove.fire = 'even'
         stove.elapsed += minutes(action)
         return true
       }
       if (action === 'flip' && !burnt(pan)) pan.face = 1 - pan.face
-      else if (action === 'lift' && cooked(pan, q)) {
+      else if (action === 'lift' && cooked(pan, q) && !pan.next && stove.rice !== false) {
         stove.tray[pan.key] = stove.elapsed + 1
         pans[index] = null
       } else return false
@@ -387,8 +519,21 @@
     )
       return false
     stove.ms = Math.min(q.seconds * 1000, stove.ms + elapsed)
-    if (action === 'serve') return finish && !value && ready(stove, q)
+    if (action === 'serve')
+      return (
+        finish &&
+        ready(stove, q) &&
+        (stove.prep ? !!stove.carrying && !stove.spill && value === String(q.number + 1) + '.' + q.lane : !value)
+      )
     return cook(stove, q, action, value)
+  }
+  function carry(stove) {
+    const n = stove?.prep?.next
+    if (!n) return 'n'
+    const i = stove.pans.findIndex((p) => p?.next)
+    if (i < 0) return String(n)
+    const p = stove.pans[i]
+    return '' + n + i + p.face + p.heat.join('')
   }
   function replay(p, q) {
     const stove = {
@@ -396,9 +541,20 @@
       fire: 'even',
       tray: {},
       side: '',
-      elapsed: minutes('take'),
+      elapsed: minutes('take', p.line),
       remade: 0,
       ms: p.clock ?? 0,
+    }
+    if (p.line !== undefined) {
+      stove.prep = {}
+      stove.rice = false
+      stove.lid = false
+      if (p.line !== 'n') {
+        if (typeof p.line !== 'string' || !/^[12](?:[01][01][0-7][0-7])?$/.test(p.line)) return null
+        const key = q.items[0]
+        stove.prep[key] = +p.line[0]
+        if (p.line.length > 1) stove.pans[+p.line[1]] = { key, face: +p.line[2], heat: [+p.line[3], +p.line[4]] }
+      }
     }
     for (const step of p.steps) {
       if (
@@ -420,42 +576,74 @@
     ]),
     ...Object.keys(fires).map((key) => ['fire', key]),
     ...Object.keys(sides).map((key) => ['side', key]),
+    ['rice', ''],
+    ['lid', ''],
+    ['lay', 'left.next'],
+    ['lay', 'right.next'],
+    ...Object.entries(prep).flatMap(([key, ops]) => ops.map((op) => [op, key])),
+    ...Object.keys(tools).map((op) => [op, 'next']),
+    ['pass', ''],
+    ['stumble', ''],
+    ['wipe', ''],
   ]
+  const alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
   function receipt(p, stove) {
     const marks = p.steps.map(([action, record]) => {
       const [value] = record.split('~')
-      return moves.findIndex(([a, b]) => a === action && b === value).toString(36)
+      return alphabet[moves.findIndex(([a, b]) => a === action && b === value)]
     })
-    return stove.ms + '/' + marks.join('')
+    return stove.ms + '/' + (p.line ? p.at.toString(36) + '!' + p.line + '!' : '') + marks.join('')
   }
   function readReceipt(r, q) {
-    const [ms, marks] = r.id.split('/').slice(3)
-    if (!marks || marks.length > 840 || !/^[a-z0-9]+$/.test(marks) || !/^\d{1,5}$/.test(ms)) return null
-    const steps = []
+    const [ms, code] = r.id.split('/').slice(3)
+    if (!code || code.length > 858 || !/^\d{1,5}$/.test(ms)) return null
+    const [at, line, marks] = code.includes('!') ? code.split('!') : [undefined, undefined, code]
+    if (!marks || marks.length > 840 || !(line ? /^[a-zA-Z0-9]+$/ : /^[0-9a-t]+$/).test(marks)) return null
+    const p = { steps: [], clock: Number(ms), line, at: parseInt(at, 36) }
     for (const mark of marks) {
-      const move = moves[parseInt(mark, 36)]
+      const move = moves[alphabet.indexOf(mark)]
       if (!move) return null
-      steps.push([move[0], move[1] + '~0'])
+      p.steps.push([move[0], move[1] + '~0'])
     }
-    const stove = replay({ steps, clock: Number(ms) }, q)
-    if (!stove || !ready(stove, q) || receipt({ steps }, stove) !== r.id.split('/').slice(3).join('/'))
+    const stove = replay(p, q)
+    if (
+      !stove ||
+      !ready(stove, q) ||
+      (line && (!stove.carrying || stove.spill)) ||
+      receipt(p, stove) !== r.id.split('/').slice(3).join('/')
+    )
       return null
     return stove
   }
-  const bonus = (stove, q) => (!stove.remade && oldest(stove) <= q.warm ? q.bonus : 0)
+  const bonus = (stove, q) => (!stove.remade && warm(stove, q) ? q.bonus : 0)
   const rush = (stove, q) => (stove.ms < q.seconds * 1000 ? q.rush : 0)
   const label = (q) => '渔港饭摊 · ' + q.name
   function valid(s) {
     const p = s.galleyShift
     const days = new Map()
     let last = 0
-    let worked = 0
+    let worked = 0,
+      previous = 'n'
     for (const r of s.l.entries) {
       if (!r.id.startsWith('galley/')) continue
       const paid = { ...s, t: r.at, loc: 1 }
       const day = W.day(paid)
       const count = days.get(day) || 0
-      const q = ticket(paid, count)
+      const code = r.id.split('/')[4]
+      const modern = code?.includes('!')
+      const at = modern ? parseInt(code, 36) : 0
+      const line = modern && code.split('!')[1]
+      if (
+        modern &&
+        (!Number.isSafeInteger(at) ||
+          at < 0 ||
+          at > r.at ||
+          W.day({ t: at }) !== day ||
+          (line !== 'n' && (at !== last || line !== previous)))
+      )
+        return false
+      previous = 'n'
+      const q = modern ? shiftTicket(paid, count, at) : ticket(paid, count)
       const id = prefix(paid) + count
       if (!q || r.kind !== 'wage' || r.advance !== undefined || r.label !== label(q) || !s.workDays.includes(day))
         return false
@@ -465,10 +653,18 @@
         const stove = readReceipt(r, q)
         if (!stove || !r.id.startsWith(id + '/') || r.amount !== q.wage + bonus(stove, q) + rush(stove, q))
           return false
-        const elapsed = stove.elapsed + minutes('serve')
-        const at = r.at - elapsed * 60
-        const shop = hours({ ...paid, t: at })
-        if (at < last || shop.reason || r.at > shop.end || at + q.limit * 60 > shop.end) return false
+        const elapsed = stove.elapsed + minutes('serve', line)
+        const start = r.at - elapsed * 60
+        const shop = hours({ ...paid, t: start })
+        if (
+          (modern && at !== start) ||
+          start < last ||
+          shop.reason ||
+          r.at > shop.end ||
+          start + q.limit * 60 > shop.end
+        )
+          return false
+        previous = carry(stove)
         worked += elapsed
       }
       last = r.at
@@ -480,7 +676,8 @@
     if (p?.order) return validMeal(s, p)
     if (
       !p ||
-      Object.keys(p).length !== (Object.hasOwn(p, 'clock') ? 5 : 4) ||
+      Object.keys(p).length !== (Object.hasOwn(p, 'clock') ? 5 : 4) + Number(Object.hasOwn(p, 'line')) ||
+      (p.line !== undefined && p.line !== 'n' && (p.at !== last || p.line !== previous)) ||
       s.mode !== 'city' ||
       s.loc !== 1 ||
       busy(s) ||
@@ -494,7 +691,7 @@
       hours(s).reason
     )
       return false
-    const q = ticket(s)
+    const q = current(s)
     if (
       !q ||
       p.at < hours(s).start ||
@@ -513,13 +710,13 @@
     if (s.galleyShift?.order) return dining(s, action, value, api)
     if (action === 'order') return order(s, value, api)
     api.assert(Object.hasOwn(loads, action) || action === 'clock', '手上的单子不对。')
-    const q = ticket(s)
+    const q = current(s)
     const p = s.galleyShift
     let stove
     if (action === 'take') {
       const reason = issue(s)
       api.assert(!reason && !value, reason || '已经有一桌在等了。')
-      s.galleyShift = { at: s.t, number: q.number, code: q.code, steps: [] }
+      s.galleyShift = { at: s.t, number: q.number, code: q.code, steps: [], line: 'n' }
     } else {
       api.assert(q && p && s.loc === 1 && !busy(s), '还没接下这张单。')
       stove = replay(p, q)
@@ -535,13 +732,15 @@
       if (action === 'serve') api.assert(operate(stove, q, action, value, true), '客人的菜还没配齐。')
       else if (action === 'quit') api.assert(!value)
       else {
+        if (value.split('~')[0] === 'next')
+          api.assert(q.next && s.t + (3 + q.next.limit) * 60 <= hours(s).end, '下一桌来不及开了。')
         api.assert(operate(stove, q, action, value), '铲子先放下，再看一眼铁板和单子。')
         p.steps.push([action, value])
       }
     }
     const close = hours(s).end
     const start = s.t
-    const span = minutes(action)
+    const span = minutes(action, s.galleyShift?.line)
     s.labor = 'inside'
     api.timed(s, 'workMinutes', Math.min(span, (close - start) / 60), loads[action])
     delete s.labor
@@ -561,6 +760,11 @@
     api.assert(api.L.earn(s.l, id, label(q), q.wage + warm + fast, s.t), '这桌已经结过了。')
     if (!s.workDays.includes(W.day(s))) s.workDays.push(W.day(s))
     api.settle(s)
+    const line = carry(stove)
+    if (line !== 'n' && !issue(s)) {
+      const next = current(s)
+      s.galleyShift = { at: s.t, number: next.number, code: next.code, steps: [], line }
+    }
     const detail = warm
       ? '，连盘赏 ¥' + warm / 100
       : stove.remade
@@ -580,6 +784,17 @@
   }
   globalThis.Galley = Object.freeze({
     fish,
+    tools,
+    prep,
+    needed,
+    ingredient,
+    carry,
+    shiftTicket,
+    current,
+    warm,
+    queue,
+    seats,
+    seatNames,
     mains,
     sides,
     guests,

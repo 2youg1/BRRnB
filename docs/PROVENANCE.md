@@ -32,7 +32,7 @@
 
 - 汽修车间、四种工位的车辆和仪表、流动维修车以及尾门试锁由项目内的[绘图代码](../game/workshop-art.js)和[样式](../game/workshop.css)绘制，操作声取自已有拟音。
 
-- 饭摊、双灶、鱼排受热过程、装盘和取餐小票由项目内的[绘图代码](../game/galley-art.js)和[样式](../game/galley.css)绘制，操作声取自已有拟音。
+- 渔港饭摊和街坊堂食的窗景沿用项目 24 区街景图。厨师、食客、白鸥、菜品、双灶、备料工具和堂面由项目内的[像素画](../game/galley-art.js)、[交互](../game/galley-room.js)和[样式](../game/galley.css)绘制，复用[像素画笔](../game/camp-pixel.js)。落刀、热油和盘碗的声音由[已有拟音](../game/foley.js)组合。
 
 - 洗衣机、衣物、洗护工具和南湾的袖口台由项目内的[绘图代码](../game/laundry-art.js)和[样式](../game/laundry.css)绘制，操作声取自已有拟音。
 
