@@ -495,7 +495,7 @@
   content: '';
   position: absolute;
   background: #d6ac74;
-  inset: 0.85em 1em 2.3em;
+  inset: 0.85em 1em 3.1em;
   transform: rotate(-3deg);
   box-shadow: 0 3px #45291d;
 }
@@ -655,6 +655,7 @@
   border-left: 5px solid #a24331;
 }
 .aw-pages {
+  position: relative;
   justify-content: center;
   min-height: 44px;
 }
