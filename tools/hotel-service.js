@@ -30,7 +30,7 @@ function visit(start, step, cmd, a, b) {
     if (!s.innRoom.sealed && !(act('page', 'glass') && act('seal'))) return false
     if (!act('page', 'bed')) return false
     if (!s.innRoom.inspected && !act('inspect')) return false
-    if (!s.innRoom.linen && !p.fabric && s.innRoom.until - s.t > 45 * 60 && !act('linen')) return false
+    if (!s.innRoom.linen && !p.fabric && s.innRoom.until - s.t > 45 * 60 && !act('linen', p.fold)) return false
     for (const i of [0, 1])
       if (s.innRoom.ends[i] !== p.marks[i] && !act('tuck', i + '.' + p.marks[i])) return false
     if (!s.innRoom.pillow && !act('pillow', 'wall')) return false

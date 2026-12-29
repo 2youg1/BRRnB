@@ -1301,7 +1301,8 @@
       )
       return
     }
-    if (args[0] === 'drive' && $('#notice').classList.contains('rejected')) $('#notice').className = ''
+    if (['drive', 'inn'].includes(args[0]) && $('#notice').classList.contains('rejected'))
+      $('#notice').className = ''
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)

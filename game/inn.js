@@ -50,13 +50,20 @@
     const creases = marks.map((m) => (draw(2) ? m + 1 + draw(4 - m) : draw(m)))
     const story = draw(6)
     const leak = draw(4)
+    const fold = draw(3)
+    const wet = (fold + 1 + draw(2)) % 3
     return {
       side,
       num: key(s, side),
       name: sides[side] + ' · ' + pane[side],
       min,
       bus: pane[3],
-      vista: pane[4],
+      vista:
+        s.loc === 2 && side === 0
+          ? '高架上过车，桥洞底下是布草班车的站台。'
+          : s.loc === 2 && side === 1
+            ? '楼下洗衣房没打烊。风吹过来，一绳子床单都鼓了起来。'
+            : pane[4],
       tv,
       show,
       latch,
@@ -66,6 +73,8 @@
       creases,
       story,
       leak,
+      fold,
+      wet,
       deposit: price(side),
     }
   }
@@ -211,6 +220,7 @@
       ends: p.creases,
       pillow: '',
       linen: false,
+      rejected: 0,
       wool: false,
       sealed: !p.latch,
       curtain: false,
@@ -488,8 +498,18 @@
       return
     }
     if (action === 'linen') {
-      check(r.inspected && !r.linen, '床单刚换过。')
-      if (spend(7)) {
+      check(r.inspected && !r.linen && value !== '' && range(n, 0, 2), '掀开被面，再到架上选一床。')
+      check(!(r.rejected & (1 << n)), '这床刚看过。')
+      if (n !== p.fold) {
+        if (spend(1)) {
+          r.rejected = (r.rejected || 0) | (1 << n)
+          api.note(
+            s,
+            '布草架',
+            n === p.wet ? '角上的水印还没干，贴着脸有些凉。' : '只铺得开半张床。翻过来一看，是给小孩的。'
+          )
+        }
+      } else if (spend(7)) {
         r.linen = true
         r.pillow = ''
         r.ends = [...p.creases].reverse()
@@ -762,7 +782,13 @@
     )
       return false
     const p = profile(s.loc === r.zone ? s : { ...s, loc: r.zone }, r.side, r.began)
-    if (!r.inspected && (r.pillow || r.linen || r.wool || r.ends.some((v, i) => v !== p.creases[i]))) return false
+    if (r.rejected !== undefined && (!range(r.rejected, 0, 7) || r.rejected & (1 << p.fold))) return false
+    if (r.hush && (r.side !== 1 || r.hush < r.began || r.hush % D !== (p.show * 60 + 1800) % D)) return false
+    if (
+      !r.inspected &&
+      (r.rejected || r.pillow || r.linen || r.wool || r.ends.some((v, i) => v !== p.creases[i]))
+    )
+      return false
     if (r.pillow && r.ends.some((v, i) => v !== p.marks[i])) return false
     return r.plug < 0 || (room(s) && r.plug === p.slot && !!(r.probes & (1 << r.plug)) && !Charging.connected(s))
   }

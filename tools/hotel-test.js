@@ -178,6 +178,8 @@ function billTests(hall) {
     (s) => (s.innRoom.plug = 0),
     (s) => (s.innRoom.alarm = { at: s.t + D }),
     (s) => (s.innRoom.cup = 125),
+    (s) => (s.innRoom.rejected = 7),
+    (s) => (s.innRoom.hush = s.t + 3),
     (s) => (s.innShift.side = 2),
     (s) => (s.innShift.stage = 'bed'),
     (s) => (s.campShift = {}),
@@ -241,6 +243,12 @@ function economy() {
   const dark = ready()
   dark.p.charge = 0
   stop(choose(dark, 0), 'sign', 207)
+  assert.ok(Ledger.post(dark.l, 'paper', '出门带的钱', 0, dark.t, 15200 - dark.l.notes))
+  stop(choose(dark, 1), 'sign', 214)
+  const cash = checkin(dark, 2)
+  assert.equal(cash.l.notes, 0)
+  assert.equal(cash.p.charge, 0)
+  assert.equal(cash.l.cash, dark.l.cash - 15200)
   const frozen = W.step(W.create(2030, 'start', false, { savings: 700, months: 0 }), 'leave').s
   frozen.loc = 8
   frozen.t = Benefits.status(frozen).next
@@ -304,7 +312,19 @@ function supplies() {
   assert.ok(Inn.ambient(warmer).temp > Inn.ambient(bed).temp)
   const damp = prepare(enter(checkin(ready(2030, 14), 2)))
   assert.ok(Inn.ambient(damp).broken)
-  const clean = move(damp, 'linen')
+  const { wet, fold } = Inn.profileHere(damp)
+  stop(damp, 'linen')
+  stop(damp, 'linen', 3)
+  const first = move(damp, 'linen', wet)
+  assert.ok(!first.innRoom.linen)
+  assert.equal(first.innRoom.rejected, 1 << wet)
+  stop(first, 'linen', wet)
+  const second = move(first, 'linen', 3 - fold - wet)
+  assert.ok(Inn.ambient(second).broken)
+  const clean = move(second, 'linen', fold)
+  assert.equal(clean.t, damp.t + 9 * 60)
+  assert.equal(clean.innRoom.pillow, '')
+  stop(clean, 'linen', fold)
   assert.ok(!Inn.ambient(clean).broken)
   assert.ok(W.sleepPlan(clean, 'hotel').quality > W.sleepPlan(damp, 'hotel').quality)
   assert.ok(Inn.ambient(move(clean, 'wool')).comfort > Inn.ambient(clean).comfort)

@@ -9,6 +9,7 @@
     lamp: '床头',
     phone: '内线电话',
     lobby: '大堂',
+    album: '留念簿',
     desk: '钥匙柜',
     ledger: '登记台',
     renew: '续住',
@@ -45,6 +46,18 @@
     '楼上有人挪椅子。听这动静，是一桌八仙都到齐了。',
     '一阵风钻进来，留言簿往前翻了几个月。',
   ]
+  const margins = {
+    2: '借我一床印花被的船工，今天又让人捎来一只枕头。',
+    7: '值夜员说灯塔换了盏灯。我算了八秒，它还是认得我。',
+    8: '昨天雪地里画的起跑线，今早有只鸟帮我抢跑了。',
+    10: '一架夜航的飞机照进屋里，墙上我的影子也靠窗坐了。',
+    12: '旧雪杖换成了晾衣杆。它陪袜子在窗沿站了一夜。',
+    14: '洗衣绳上的手套被冻成了拳头。日出时，它先松开了手。',
+    16: '一大清早，新娘自己把车开出了站。新郎在副座上捧着花。',
+    19: '下夜班的人刚躺下，值夜员就给门铃裹了两层棉袄。',
+    20: '问过老校工才知道，钟楼没慢。下课铃一直早五分钟。',
+    22: '寒假到了，那个蓝箱子原来是给外出的孩子寄棉被的。',
+  }
   const cards = [
     '上次我把闹钟对到五点，隔壁按掉了。',
     '后来呢？后来床单上这条河，就成了我家的路。',
@@ -66,7 +79,9 @@
     reset = false,
     motion = '',
     serial = 0,
-    post = false
+    post = false,
+    album = false,
+    leaf = -1
   function enter() {
     say = motion = ''
     reset = true
@@ -76,16 +91,27 @@
     tried = 0
     number = -1
     focusX = 300
-    post = false
+    post = album = false
+    leaf = -1
   }
   function select(s, a, b) {
     const r = s.innRoom
+    if (a === 'album' || a === 'close') {
+      album = a === 'album'
+      leaf = -1
+      say = ''
+    }
+    if (a === 'leaf' && album) {
+      leaf = +b
+      say = ''
+    }
     if (a === 'extend') say = chatter[1]
     if (a === 'clerk') say = chatter[(s.loc + W.day(s) + serial++) % chatter.length]
     if (a === 'log') say = voices[(s.loc + W.day(s) + serial++) % voices.length]
     if (a === 'card') say = passage(Inn.profileHere(s))
     if (a === 'photo') say = Inn.profileHere(s).vista
-    if (a === 'clock') say = '按住表盘，顺着钟点拨红针。每一小格五分钟。'
+    if (a === 'clock') say = '按住表盘，把红针拨到想起床的时刻。每五分钟一格。'
+    if (a === 'shelf') say = '晒透的床单绣着小太阳。换一套要七分钟。'
     if (a === 'duck')
       say = StreetCat.home(s)
         ? '小黄毛自己挑了靠暖气的位置。看来它也懂行。'
@@ -198,7 +224,9 @@
     const c = s.innShift,
       r = s.innRoom
     const scene = !c
-      ? 'lobby'
+      ? album
+        ? 'album'
+        : 'lobby'
       : c.stage === 'room'
         ? c.page
         : c.stage === 'desk' && c.read
@@ -249,7 +277,40 @@
     }
     const flip = scene === 'ledger' || scene === 'renew'
     const out = () => hit('leave', r ? '外出留房' : '走出旅店', 0, 45, 77, 237)
-    if (scene === 'lobby') {
+    if (scene === 'album') {
+      const stamps = Inn.souvenirs(s)
+      hot.book = Object.keys(Inn.windows).map((v, i) => {
+        const zone = +v
+        const ticket = stamps.findLast((row) => row.stay.zone === zone)
+        const name = Shangnanze.lodging(zone)
+        const date = ticket ? W.when(ticket.innStamp).split(' ')[0] : ''
+        const room = ticket ? Inn.profile({ ...s, loc: zone }, ticket.inn?.side ?? 2, ticket.stay.start).num : 0
+        const x = i < 5 ? 110 : 327,
+          y = 98 + (i % 5) * 40
+        hit(
+          '@leaf:' + zone,
+          name + (date ? ' · ' + date + ' ' + room + ' 室' : ' · 未盖章'),
+          x - 10,
+          y - 19,
+          193,
+          38
+        )
+        return { name, date, zone, room, x, y, selected: leaf === zone }
+      })
+      const chosen = hot.book.find((q) => q.selected)
+      hot.count = hot.book.filter((q) => q.date).length
+      line = chosen
+        ? chosen.date
+          ? margins[chosen.zone]
+          : Inn.windows[chosen.zone][4]
+        : hot.count === 10
+          ? '十枚章都齐了。值夜员给本子换了根红丝带。'
+          : '封面缝着一句话。“在陌生的地方，也给自己留一盏灯。”'
+      guide = chosen?.date
+        ? chosen.name + ' · ' + chosen.date + ' · ' + chosen.room + ' 室'
+        : '床头抽屉里有留念章。点点地名，翻看各店的窗景。'
+      sign('innview:close', '合上本子')
+    } else if (scene === 'lobby') {
       const show = q.covered ? '按铃领回钥匙，留房到 ' + W.when(q.until) : '按一下黄铜铃，看看能住哪间'
       guide = s.loaded ? '先把货交完。' : q.open ? show : q.reason
       line = q.covered
@@ -258,7 +319,7 @@
           ? '“夜里也办入住。三楼不用押金，办好能住满一天。”'
           : '值夜员指了指柜台上的告示。'
       hit('@clerk', '跟值夜员说话', 237, 66, 124, 133)
-      hit('@log', '翻翻值班簿', 160, 200, 117, 48)
+      hit('@album', '翻开旅店留念簿', 160, 199, 117, 62)
       hit('bell', q.covered ? '取回钥匙' : '按铃看房', 278, 185, 73, 104, 'bell', q.open)
       hit('@log', '看看失物招领', 407, 47, 162, 129)
       hit('@extend', '问能否延退', 415, 197, 132, 48)
@@ -291,11 +352,14 @@
       if (scene === 'renew') hot.offer = Inn.offer(s)
       const quote = hot.offer
       const total = quote.fee + (scene === 'ledger' ? p.deposit : 0)
-      const due = total * 100 - s.l.cash
+      const mobile = Purse.chargeable(s)
+      const funds = mobile ? s.l.cash : Purse.notes(s)
+      if (!mobile) hot.money = '现钞 ' + cash(funds)
+      const due = total * 100 - funds
       guide = !quote.open
         ? quote.reason
         : due > 0
-          ? '还差 ' +
+          ? (mobile ? '还差 ' : '付款码没亮，现钞还差 ') +
             cash(due) +
             (scene === 'ledger' && p.deposit && due <= p.deposit * 100 ? '，可换免押木牌。' : '。')
           : '拖钢笔横划签名线，或点签字处支付 ¥' + total
@@ -334,7 +398,7 @@
       hit('@card', '核对房号 ' + p.num, 268, 216, 64, 78, 'fob')
     } else if (scene === 'counter') {
       line = (r.ticket ? '退押金 ¥' + Inn.bond + '。' : '木牌免押。') + '提前退房不退剩余房费，交回院内车位。'
-      if (hot.custody) line = '退房时原路退押，不退剩余房费。' + hot.custody + '。'
+      if (hot.custody) line = (r.ticket ? '原路退押。' : '木牌免押。') + '不退剩余房费。' + hot.custody + '。'
       guide = giving ? '点还卡槽退房，或点钥匙收回' : '还卡请把钥匙拖入槽里，续住请翻登记簿'
       hit('@clerk', '向值夜员打听', 217, 65, 157, 130)
       hit('@renew', '问续住价，再决定', 154, 194, 113, 93)
@@ -361,12 +425,26 @@
         s.dream?.kind === 'hotel' && s.dream.at === s.t
           ? s.history.findLast((e) => e.at === s.t && (e.title.includes('醒来') || e.title === '没睡着'))?.text
           : ''
+      const waking = recent && (r.alarm === null || s.dream.reason === 'urge')
+      const wakeGuide =
+        waking &&
+        (s.dream.reason === 'noise'
+          ? !p.side
+            ? '想接着睡，先扣窗拉帘，或挪枕头到靠墙这头。'
+            : p.side === 1
+              ? '内线拨 0 找前台，或把枕头换到靠窗那头。'
+              : '看看暖气和窗缝，想补觉可以再定闹铃。'
+          : s.dream.reason === 'cold'
+            ? '去看看哪条窗缝灌风，或在床架上找条毛毯。'
+            : s.dream.reason === 'urge'
+              ? '右手边是卫生间。回来想补觉可以再定闹铃。'
+              : '从走廊回前台退房，也能留着钥匙外出。')
       hot.temp = feel.temp
       hot.urge = Hydration.sensation(s)
       if (scene !== 'chamber') sign('inn:page:chamber', '回客房')
       if (scene === 'chamber') {
         line = recent || sound.tag + '。' + p.vista
-        guide = issue ? issue + ' 走近床铺、窗户或床头。' : '想睡了就去床头拉灯绳。'
+        guide = wakeGuide || (issue ? issue + ' 走近床铺、窗户或床头。' : '想睡了就去床头拉灯绳。')
         hit('hall', '到走廊 · 出门或退房', 13, 54, 85, 172)
         hit('page:bed', '掀被子，铺床，换床单', 108, 126, 159, 131, '', !ready || !r.pillow)
         hit('page:glass', '查风口，调暖气，坐一会儿', 334, 41, 149, 172)
@@ -419,7 +497,23 @@
               (art.hem(target) + 5) / 3.6 +
               '%"></i>'
           }
-          if (!r.linen) hit('linen', '取新床单，重新铺 · 7 分', 488, 85, 97, 82, 'sheets')
+          if (!r.linen) {
+            hit('@shelf', '翻找备用床单', 488, 80, 97, 28)
+            if ((!p.fabric && !ready) || motion === 'linen')
+              guide = '要换床单，挑绣着小太阳的那床。也能直接理被角。'
+            for (let i = 0; i < 3; i++) {
+              const pattern = i === p.fold ? '绣着小太阳' : i === p.wet ? '角上有蓝印' : '短了一截'
+              hit(
+                r.rejected & (1 << i) ? '@shelf' : 'linen:' + i,
+                pattern + ' · 拿到床上试试',
+                488,
+                108 + i * 19,
+                97,
+                19,
+                'sheets'
+              )
+            }
+          }
           hit('wool', (r.wool ? '收起' : '盖上') + '毛毯 · 2 分', 488, 178, 97, 93, 'sheets')
           if (ready) {
             hit('pillow:wall', '靠走廊 · 离窗远', 151, 65, 140, 64, 'head')
@@ -468,6 +562,7 @@
         guide = r.washed
           ? '浴巾还在滴水。水壶里剩 ' + r.jug + ' 毫升。'
           : '左右拧混水阀，试好温度拿浴巾。水壶里剩 ' + r.jug + ' 毫升。'
+        if (waking && s.dream.reason === 'urge') guide = wakeGuide
         hit('tap:' + ((r.tap + 1) % 9), '调水温 · ← →', 61, 131, 213, 51, 'tap')
         hit(
           'wash',
@@ -531,12 +626,10 @@
           ]
             .filter(Boolean)
             .join(' · ')
-        guide =
-          r.alarm === null
-            ? '拨表针定钟点，或按下面的发条钮选睡多久'
-            : issue || '睡前记得拔湿插头。往下拉灯绳就睡。'
+        guide = r.alarm === null ? '拨表针定钟点，或按下面的发条钮选睡多久' : issue || '往下拉灯绳就睡。'
+        if (waking && r.alarm === null) guide = wakeGuide
         if (post) {
-          guide = r.stamp ? '纪念章印在了收据背后。点抽屉合上。' : '抽屉深处拴着枚纪念章，按在纸上试试。'
+          guide = r.stamp ? '已收入前台的留念簿。点抽屉合上。' : '抽屉深处拴着枚纪念章，按在纸上试试。'
           if (!r.stamp) hit('stamp', '按纪念章 · 1 分', 36, 213, 186, 67, 'stamp')
         } else {
           for (let i = 0; i < 2; i++) {
@@ -570,15 +663,16 @@
     if (!stage) {
       const first = items.find((q) => q.active)
       focusX = first ? first.x + first.w / 2 : 300
-      if (scene === 'ledger' || scene === 'renew') focusX = 411
+      if (scene === 'ledger' || scene === 'renew') focusX = 406
     }
     if (scene === 'bed' && r.inspected) {
       focusX = r.ends[0] !== p.marks[0] ? 158 : r.ends[1] !== p.marks[1] ? 430 : 294
     }
+    if (scene === 'album') focusX = (hot.book.find((q) => q.selected)?.x ?? 110) + 86
     if (scene === 'desk' && p) focusX = 339
     if (scene === 'hall') focusX = art.gate(hot.doors.indexOf(p.num))
     if (scene === 'chamber' && r.pillow) focusX = 304
-    if (scene === 'lamp' && r.alarm !== null) focusX = 491
+    if (scene === 'lamp' && r.alarm !== null) focusX = 502
     if (scene === 'lamp' && post) focusX = 142
     next = { s, scene, items, hot, model: p, motion, stage }
     const controls = items
@@ -667,6 +761,7 @@
     const on = (el, type, listener) => el.addEventListener(type, listener, { signal: events.signal })
     let scale = 1,
       release = null,
+      cancelClick = false,
       hand = null,
       tick = 0,
       clock,
@@ -867,7 +962,14 @@
       }
       if (part === 'seal' && Math.hypot(dx, dy) > 11) action = item.key
       if (part === 'cord' && dy > 14) action = item.key
-      if (part === 'sheets' && dx < -30 && cur.x > 105 && cur.x < 447) action = item.key
+      if (part === 'sheets') {
+        if (dx < -30 && cur.x > 105 && cur.x < 447 && cur.y > 50 && cur.y < 320) action = item.key
+        const wool = item.key === 'inn:wool'
+        hand.ghost = ({ R, box }) => {
+          box(cur.x - 62, cur.y - 21, 97, 39, wool ? '#235769' : '#f7ddb6')
+          for (let j = 0; j < 3; j++) R(cur.x - 56, cur.y - 14 + j * 11, 84, 3, wool ? '#84acac' : '#d6ad88')
+        }
+      }
       if (part === 'shower' && dy > 13) action = item.key
       if (part === 'drawer' && Math.abs(dy) > 9) action = item.key
       if (part === 'receiver' && Math.abs(dx) + Math.abs(dy) > 10) action = item.key
@@ -885,6 +987,7 @@
       const el = object(e)
       if (!el || !e.isPrimary || e.button !== 0 || release) return
       const item = items[el.dataset.object]
+      cancelClick = false
       if (!item.tool) return
       release = { el, item, id: e.pointerId, start: at(e) }
       hand = at(e)
@@ -895,7 +998,14 @@
       if (release?.id === e.pointerId) trace(e)
       else if (e.pointerType === 'mouse') show(object(e)?.getAttribute('aria-label'), e.clientX, e.clientY)
     })
+    on(stage, 'click', (e) => {
+      if (!cancelClick || !e.detail) return
+      e.preventDefault()
+      e.stopPropagation()
+      cancelClick = false
+    })
     const cancel = () => {
+      if (release) cancelClick = true
       hand = release = null
       tip.hidden = true
       for (const item of stage.querySelectorAll('.ih-target')) item.classList.remove('ih-target')
@@ -904,6 +1014,7 @@
     function finish(e) {
       if (release?.id !== e.pointerId) return
       const { el, moved, command } = release
+      if (!moved && e.type === 'pointerup') release = null
       cancel()
       if (!moved || e.type !== 'pointerup') return
       e.preventDefault()
@@ -981,6 +1092,7 @@
   }
   function pause() {
     stop()
+    stop = () => {}
     next = null
   }
   function confirm(s, a, b) {
