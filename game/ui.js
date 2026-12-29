@@ -641,9 +641,16 @@
     const hours =
       place.kind === 'bar'
         ? '18:00–02:00'
-        : Grocer.channels({ ...s, loc: n }).find((c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id)
-            ?.hours
-    const link = n === s.loc ? row(place.go, address, hours, '前往', 'pin') : line(address, hours) + travel(n)
+        : place.kind === 'toilet'
+          ? '全天开放 · ' + fee(Hydration.toilet.fee)
+          : Grocer.channels({ ...s, loc: n }).find((c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id)
+              ?.hours
+    const link =
+      n !== s.loc
+        ? line(address, hours) + travel(n)
+        : place.kind === 'toilet'
+          ? Exposure.toiletLink(s, ui) || line(address, hours)
+          : row(place.go, address, hours, '前往', 'pin')
     return '<div class="am-address">' + link + act('unmark', '移除标记') + '</div>'
   }
   function area(n, selected = -1) {
@@ -688,6 +695,7 @@
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
+      (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
       (!s.parking?.hold && Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
@@ -1265,7 +1273,12 @@
     s = r.s
     Journey.prepare?.(old, s, args)
     if (oldPanel === 'bar' && s.mode === 'city') BarRoom.after(old, s, args, r.events)
-    if (s.mode === 'end' || args[0] === 'mark') path = []
+    if (
+      s.mode === 'end' ||
+      args[0] === 'mark' ||
+      (old.barShift?.customer && r.events.some((e) => e.title === '回过神来'))
+    )
+      path = []
     else if (s.barShift) path = ['bar']
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
@@ -1324,8 +1337,14 @@
     const sensation = Kitbag.feedback(old, s, args)
     const blackout = r.events.find((e) => e.title === '回过神来')
     if (blackout && s.mode === 'city') show(blackout.text, true)
+    else if (args[0] === 'sleep' && s.mode === 'city' && s.dream?.reason === 'urge')
+      show('被尿憋醒了。小腹胀得难受。', true)
     else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
       show(Habits.sensation(s))
+    else if (s.mode === 'city' && Hydration.urge(old) < 75 && Hydration.urge(s) >= 75)
+      show('小腹发胀，想找间公厕。', true)
+    else if (s.mode === 'city' && !Hydration.parched(old) && Hydration.parched(s))
+      show('喝得太少，舌头干得发涩，站起来有点晕。', true)
     else if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
     else if (sensation) show(sensation)
     else if (
@@ -1631,6 +1650,14 @@
             [k, a],
             ''
           )
+        } else if (Metabolism.intoxicated(s) && road(s, s.loc, +a).energy) {
+          confirm(
+            '酒后还要开车？',
+            Habits.sensation(s) + '遮阳板上贴着一行字，喝酒不开车。',
+            '仍然开往' + zones[a][0],
+            [k, a],
+            ''
+          )
         } else run([k, a], '', true)
         break
       case 'drive':
@@ -1756,7 +1783,8 @@
         drawPanel()
         break
       case 'bar': {
-        if (a === 'take') {
+        if (['soft', 'return', 'sip', 'savor'].includes(a)) BarRoom.request(s, [k, a], { fee, confirm, show })
+        else if (a === 'take') {
           const q = Mixology.ticket(s)
           const issue = Mixology.issue(s)
           if (issue) show(issue, true)
@@ -1775,17 +1803,8 @@
       case 'habit':
         if (a === 'buy')
           confirm('买一盒烟？', Habits.pack + ' 支装，花 5 分钟。', '支付 ' + fee(Habits.price), [k, a])
-        else if (a === 'bar') {
-          const v = Habits.cocktails.find((item) => item.id === b)
-          const reason = Habits.barIssue(s) || Metabolism.gate(s, v)
-          if (reason) show(reason, true)
-          else if (v)
-            confirm(v.name + ' · ' + v.proof + '°', v.flavor + '。一杯 20 分钟。', '支付 ' + fee(v.fee), [
-              k,
-              a,
-              b,
-            ])
-        } else run([k, a], 'same')
+        else if (a === 'bar') BarRoom.request(s, [k, a, b], { fee, confirm, show })
+        else run([k, a], 'same')
         break
       case 'ration':
         run([k, a, b], 'same', true)

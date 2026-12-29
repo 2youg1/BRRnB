@@ -228,6 +228,116 @@
     return { id, guest, drink, recipe, number, rim, request, choices, clue, wage: 8 + number * 2 }
   }
   const busy = (s) => s.job || s.loaded || s.bench || s.shift || s.journey || s.cooking || s.vendor?.shift
+  const soft = Object.freeze({
+    id: 'shuttle',
+    name: '零点班车',
+    flavor: '蔓越莓、青柠和苏打水',
+    fee: 18,
+    proof: 0,
+    grams: 200,
+    alcohol: 0,
+    kind: 'drink',
+    ingredients: ['v48'],
+    nutrients: Metabolism.pack(0, 12, 0, 0, 0, 0, 0, 0.85, 0, 188, 0, 12),
+    recipe: {
+      parts: { berry: 40, lime: 10 },
+      top: { soda: 150 },
+      mix: 'build',
+      rim: 'lime',
+      color: '#f58ca0',
+      glass: 'tall',
+      hint: '用单独的杯子。先倒果汁，再沿着冰块淋上苏打水。',
+    },
+  })
+  const beverage = (id) => (id === soft.id ? soft : Habits.cocktails.find((v) => v.id === id))
+  const cupRecipe = (v) => v.recipe || recipes[v.id]
+  const rims = (v) => {
+    const house = cupRecipe(v).rim
+    return { house, twist: house === 'lemon' ? 'orange' : 'lemon' }
+  }
+  const bill = (s, v) => Habits.bars[s.loc].split(' · ')[1] + ' · ' + v.name
+  const sample = (v) => v.name + ' · 尝了四分之一杯'
+  function portion(v, remainder) {
+    const share = remainder ? 0.75 : 0.25
+    const nutrients = { ...v.nutrients }
+    for (const key of Object.keys(nutrients)) if (key !== 'speed' && key !== 'groups') nutrients[key] *= share
+    return { ...v, remainder, portionRatio: share, grams: v.grams * share, alcohol: v.alcohol * share, nutrients }
+  }
+  function seated(s, min, api) {
+    s.warming = true
+    api.advance(s, min)
+    delete s.warming
+  }
+  function order(s, v, api) {
+    api.assert(!s.barShift && !busy(s), '手上的活还没交。')
+    api.assert(v, '酒单上没有这杯。')
+    const reason = Habits.barIssue(s) || Metabolism.gate(s, v)
+    api.assert(!reason, reason)
+    api.counter(s, bill(s, v), v.fee)
+    s.barShift = { customer: true, phase: 'paid', id: v.id, at: s.t, zone: s.loc, rim: '' }
+    seated(s, 1, api)
+    if (s.mode === 'city') api.note(s, '吧台点单', v.name + '，已付 ¥' + v.fee + '。')
+  }
+  function validOrder(s, p) {
+    const v = beverage(p.id)
+    const duration = { paid: 1, served: 4, tasted: 5 }
+    if (
+      !v ||
+      p.customer !== true ||
+      Object.keys(p).length !== 6 ||
+      typeof p.phase !== 'string' ||
+      !Object.hasOwn(duration, p.phase) ||
+      s.t !== p.at + duration[p.phase] * 60 ||
+      (p.phase === 'paid' ? p.rim !== '' : !Object.values(rims(v)).includes(p.rim)) ||
+      !s.l.entries.some(
+        (e) => e.kind === 'cash' && e.at === p.at && e.label === bill(s, v) && e.amount === -100 * v.fee
+      )
+    )
+      return false
+    const last = s.eaten.at(-1)
+    const when = p.at + 240
+    return p.phase === 'tasted'
+      ? last?.at === when &&
+          last.label === sample(v) &&
+          (!v.alcohol ||
+            (s.metabolism?.drinkAt === when && s.metabolism.ban === when + W.D && s.habits?.drinking > 0))
+      : !(last?.at > p.at || s.metabolism?.drinkAt > p.at)
+  }
+  function serve(s, action, value, api) {
+    const p = s.barShift
+    const v = beverage(p.id)
+    const tasted = p.phase === 'tasted'
+    if (action === 'return' && !value) {
+      delete s.barShift
+      seated(s, 1, api)
+      const text = p.phase === 'paid' ? '备好的料收走了。' : tasted ? '余下的倒掉了。' : '原杯收走，一口没动。'
+      if (s.mode === 'city') api.note(s, '收杯 · ' + v.name, text)
+      return
+    }
+    if (action === 'watch' && p.phase === 'paid' && Object.hasOwn(rims(v), value)) {
+      p.rim = rims(v)[value]
+      p.phase = 'served'
+      seated(s, 3, api)
+      if (s.mode === 'city')
+        api.note(s, '递上' + v.name, methods[cupRecipe(v).mix] + '，杯沿配' + garnish[p.rim] + '。')
+      return
+    }
+    api.assert(
+      !value && (tasted ? action === 'savor' : p.phase === 'served' && action === 'sip'),
+      '先看看眼前这杯。'
+    )
+    api.eat(s, tasted ? v.name + ' · 余下的四分之三杯' : sample(v), { entry: portion(v, tasted) })
+    if (tasted) delete s.barShift
+    else p.phase = 'tasted'
+    seated(s, tasted ? 15 : 1, api)
+    if (s.mode !== 'city') return
+    api.note(s, (tasted ? '空杯' : '试饮') + ' · ' + v.name, tasted ? '杯子被收走了。' : v.flavor + '。')
+    if (v.alcohol) {
+      const before = s.t
+      Habits.aftermath(s, api)
+      if (s.t !== before || s.mode !== 'city') delete s.barShift
+    }
+  }
   function issue(s) {
     return (
       Habits.barIssue(s) ||
@@ -356,14 +466,13 @@
       p.zone !== s.loc ||
       !Number.isSafeInteger(p.at) ||
       p.at < 0 ||
-      Metabolism.locked(s) ||
       p.at > s.t ||
       s.t >= closeAt(p.at) ||
-      Habits.barIssue({ ...s, t: p.at }) ||
-      !Array.isArray(p.steps) ||
-      p.steps.length > 480
+      Habits.barIssue({ ...s, t: p.at })
     )
       return false
+    if (p.customer !== undefined) return validOrder(s, p)
+    if (Metabolism.locked(s) || !Array.isArray(p.steps) || p.steps.length > 480) return false
     const q = ticket(s)
     if (!q || q.id !== p.id || q.number !== p.number) return false
     const result = replay(p, q)
@@ -372,6 +481,8 @@
   function act(s, action, value = '', api) {
     api.assert(typeof value === 'string', '这张单子看不清了。')
     let p = s.barShift
+    if (p?.customer) return serve(s, action, value, api)
+    if (!p && action === 'soft' && !value) return order(s, soft, api)
     const q = ticket(s)
     let task, cup
     if (action === 'take') {
@@ -424,6 +535,11 @@
     methods,
     recipes,
     garnish,
+    soft,
+    beverage,
+    cupRecipe,
+    rims,
+    order,
     unit,
     quantity,
     issue,

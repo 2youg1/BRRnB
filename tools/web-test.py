@@ -207,6 +207,13 @@ def test_layover(browser, base, _work):
     for word in ("宿醉", "中毒", "失控", "出车", "接班", "暖和", "恢复", "心情"):
         assert word not in menu + receipt
     go("yes")
+    assert game.data()["metabolism"]["dose"] == 0
+    assert game.data()["barShift"]["phase"] == "paid"
+    game.layout()
+    go("bar:watch:house", "bar:sip", "yes")
+    assert game.data()["barShift"]["phase"] == "tasted"
+    assert "还剩四分之三杯" in page.locator(".br-bill").inner_text()
+    go("bar:savor", "yes")
     assert game.data()["metabolism"]["dose"] > 0
     assert page.locator(".kb-drinks").inner_text() == menu
     go("habit:bar:mojito")
@@ -558,8 +565,26 @@ def test_bar(browser, base, _work):
     game.fixture(18, 2)
     go("nav:settings", "large", "close", "nav:area:2", "nav:bar")
     before = game.data()
+    go("barview:demo")
+    assert not page.locator(".br-stage").evaluate("el=>el.getAnimations({subtree:true}).length")
+    assert page.locator(".br-prop").is_visible()
+    go("barview:label:front")
+    assert "绝对精神" in page.locator(".br-label").inner_text()
+    assert page.locator(".br-label svg").count() == 1
+    game.layout()
+    game.button("barview:label:back").focus()
+    page.keyboard.press("Enter")
+    assert "扬弃" in page.locator(".br-fine").inner_text()
+    game.layout()
+    go("barview:menu")
+    assert game.data() == before
     go("barview:chat", "barview:bell", "barview:page:14")
     assert "长岛冰茶" in page.locator(".br-paper").inner_text()
+    game.layout()
+    go("barview:route", "barview:flip:0", "barview:flip:1")
+    assert "到站了" in page.locator(".br-puzzle").inner_text()
+    go("barview:ride")
+    assert game.data() == before
     game.layout()
     go("barview:menu", "bar:take", "no")
     assert game.data() == before
@@ -587,6 +612,20 @@ def test_bar(browser, base, _work):
     go("bar:wash", "yes", "bar:quit", "yes")
     assert game.data()["l"]["cash"] == before["l"]["cash"] + 1100
     assert not page.locator(".br-stage").evaluate("el=>el.getAnimations({subtree:true}).length")
+    go("bar:soft", "yes")
+    paid = game.data()
+    game.reload()
+    assert game.data() == paid
+    assert game.button("bar:return").is_visible()
+    game.button("bar:watch:house").focus()
+    page.keyboard.press("Enter")
+    assert "无酒精" in page.locator(".br-bill").inner_text()
+    assert not page.locator(".br-room").evaluate("el=>el.getAnimations({subtree:true}).length")
+    game.layout()
+    go("bar:sip", "yes", "bar:savor", "yes")
+    assert game.data()["metabolism"]["dose"] == 0
+    assert game.data()["l"]["cash"] == paid["l"]["cash"]
+    assert game.button("bar:take").count()
     game.close()
 
     game = Game(browser, base, 1280, 850, True)
@@ -597,11 +636,43 @@ def test_bar(browser, base, _work):
     page.wait_for_function("document.querySelector('.br-door').getBoundingClientRect().width > 0 && getComputedStyle(document.querySelector('.br-door')).visibility === 'hidden'")
     game.go("barview:demo")
     assert page.locator(".br-stage.br-do-shake .br-shake").count()
+    film = page.locator(".br-shake image")
+    assert film.get_attribute("href").endswith("bar-shake-roof.png")
+    assert film.evaluate("""el => {
+        const [roll] = el.getAnimations()
+        const keys = roll.effect.getKeyframes()
+        if (keys.length !== 25) return false
+        roll.pause()
+        const poses = keys.slice(0, -1).map((k, i) => {
+            roll.currentTime = (k.offset + keys[i + 1].offset) * roll.effect.getTiming().duration / 2
+            const m = new DOMMatrix(getComputedStyle(el).transform)
+            return -m.m41 / 200 - 6 * m.m42 / 126
+        })
+        roll.play()
+        return poses.every((pose, i) => pose === i)
+    }""")
     assert game.button("barview:demo").evaluate("el=>getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
     game.go("habit:bar:daiquiri", "yes")
-    assert game.data()["metabolism"]["dose"] > 0
+    assert game.data()["metabolism"]["dose"] == 0
+    assert page.locator(".br-do-order .br-docket").count()
+    game.go("bar:watch:twist")
+    assert page.locator(".br-do-shake .br-shake").count()
+    assert game.data()["barShift"]["rim"] == "lemon"
     assert game.button("bar:take").count() == 0
     page.wait_for_function("getComputedStyle(document.querySelector('.br-serve')).opacity === '1' && getComputedStyle(document.querySelector('.br-shake')).opacity === '0'")
+    game.go("barview:nose", "bar:sip", "yes")
+    assert page.locator(".br-do-sip .br-hold").count()
+    tasted = game.data()
+    assert tasted["metabolism"]["dose"] > 0
+    game.reload()
+    assert game.data() == tasted
+    assert not page.locator(".br-do-sip,.br-arrive").count()
+    game.go("bar:return", "no")
+    assert game.data() == tasted
+    game.go("bar:return", "yes")
+    assert page.locator(".br-do-return .br-returned").count()
+    assert "barShift" not in game.data() and game.data()["l"] == tasted["l"]
+    assert game.data()["metabolism"]["drinkAt"] == tasted["metabolism"]["drinkAt"]
     game.layout()
     game.go("close")
     assert not page.locator(".br-room").count()

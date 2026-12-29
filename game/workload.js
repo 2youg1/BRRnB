@@ -8,6 +8,12 @@
   const box = (x) => Math.max(0, Math.min(1, x || 0))
   const create = () => ({ back: 0, hand: 0, focus: 0, bout: 0, last: 0, used: 0, at: -1, warn: 0 })
   const state = (s) => s.workload || create()
+  function injure(s) {
+    const p = (s.workload ??= create())
+    p.hand = clamp(p.hand + 58)
+    p.back = clamp(p.back + 36)
+    s.strain = Math.min(360, (s.strain || 0) + 150)
+  }
   const roles = [
     [0.48, 0.96, 0.94],
     [0.95, 1.13, 0.73],
@@ -200,5 +206,15 @@
       finite(p.warn, 4)
     )
   }
-  globalThis.Workload = Object.freeze({ create, valid, log, tick, permitted, penalty, sensation, observe })
+  globalThis.Workload = Object.freeze({
+    create,
+    valid,
+    log,
+    tick,
+    injure,
+    permitted,
+    penalty,
+    sensation,
+    observe,
+  })
 })()

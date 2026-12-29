@@ -653,6 +653,9 @@
     if (caution) lines.push(caution)
     const habit = Habits.symptom(s)
     if (habit) lines.push(habit)
+    const urge = Hydration.sensation(s)
+    if (urge) lines.push(urge + '。')
+    if (Hydration.parched(s)) lines.push('喉咙干得发疼，腿脚也发软。')
     const gut = Metabolism.symptom(s)
     if (gut) lines.push(gut)
     if (Physiology.fatigue(s).debt >= 48) lines.push('连着几天少睡，脑子像浸在水里。')
@@ -1125,7 +1128,7 @@
       return
     }
     assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
-    assert(!s.barShift || cmd === 'bar', '先把围裙交回去。')
+    assert(!s.barShift || cmd === 'bar', s.barShift?.customer ? '先把杯子放回吧台。' : '先把围裙交回去。')
     assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
     Admission.prepare(s, cmd, a, b)
     const api = {
@@ -1147,12 +1150,7 @@
       else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, api)
       else settleTrip(s, part.duration)
     }
-    if (
-      Metabolism.locked(s) &&
-      (['load', 'reserve', 'clockin', 'academy'].includes(cmd) ||
-        (cmd === 'travel' && Garage.model(s) !== 'none'))
-    )
-      fail(Metabolism.stop(s))
+    if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
     if (cmd === 'wallet' && ['boost', 'cell'].includes(a) && !s.journey) return Purse.act(s, a, b, api)
     if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
     if (cmd === 'civic') return Benefits.act(s, a, api)
@@ -1609,6 +1607,18 @@
       for (const row of s.trail) if (row.label === '合照背面') row.label = '歇了一会儿'
     delete s.photos
     delete s.photoDay
+    const p = s.metabolism
+    if (
+      s.hydration?.urge === undefined &&
+      p?.waterAt === undefined &&
+      Number.isFinite(p?.dose) &&
+      p.dose > 0 &&
+      p.dose < 1 &&
+      p.drinkAt > 0 &&
+      p.ban <= s.t &&
+      s.lastRest > p.drinkAt
+    )
+      p.dose = 0
     if (s.sleep === undefined) s.sleep = []
     Ledger.restore(s.l, s.t)
     Benefits.restore(s)
@@ -1909,6 +1919,8 @@
       Frost.turn(s)
       const minor = delayFor(s, ...args)
       action(s, ...args)
+      if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
+        Hydration.relieve(s)
       afterAction(s, minor)
       Solvency.assess(s, physical, s.t >= end)
       if (s.mode === 'end') delete s.barShift

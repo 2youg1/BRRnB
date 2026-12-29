@@ -320,6 +320,7 @@ function record(s, question, id = '', history = [], k = 'm') {
       assert.ok(later.links.some((v) => v.go === 'nav:leaf:' + key))
     }
   }
+  assert.match(ask(s, '酒后能开车吗？').text, /喝酒不开车/)
   for (const question of ['喝酒能御寒吗？', '罐装啤酒有什么成分？', '酒后能开车吗？'])
     assert.doesNotMatch(ask(s, question).text, /发热|散热|耽误出车|别开车|宿醉|中毒/)
   const board = 'nav:grid:' + s.loc

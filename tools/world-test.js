@@ -52,6 +52,7 @@ function nextDay(s, kind, minutes = 480) {
   const day = W.day(s)
   s = reach(s, (day - 1) * W.D + 21 * W.H)
   if (s.mode === 'end') return s
+  if (Hydration.sensation(s) && s.l.cash >= 200) s = act(s, 'care', 'toilet')
   s = act(s, 'sleep', kind, minutes)
   return reach(s, day * W.D + 6 * W.H)
 }

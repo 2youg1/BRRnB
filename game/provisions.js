@@ -2231,11 +2231,18 @@
       const washes = ['d09', 'd26'].includes(id)
       const reason =
         busy ||
+        (id === 'd21' && s.loaded ? '还在送货。' : '') ||
         tooSoon(s, id) ||
         carOnly(s, ['d36', 'd38', 'd39'], id) ||
         (washes && fluid(s) < 0.5 ? '水压不够洗衣。' : '') ||
         (['d36', 'd38', 'd39'].includes(id) && !(s.cabin?.water > 0 || s.cabin?.trim >= 1) ? '窗沿干着。' : '')
-      option('care', title, min + (washes && fluid(s) < 0.66 ? 15 : 0), reason)
+      option(
+        'care',
+        title,
+        min + (washes && fluid(s) < 0.66 ? 15 : 0),
+        reason,
+        id === 'd21' ? Hydration.toilet.fee : 0
+      )
     } else if (packing[id]) {
       const [title, min] = packing[id]
       option(
@@ -2300,6 +2307,10 @@
     const op = actions(s, entry).find((x) => x.go === 'ration:' + id + ':' + key)
     assert(op && !op.reason, op?.reason || '现在用不了。')
     const wipe = cleanups[id]
+    if (id === 'd21') {
+      assert(s.t + op.minutes * 60 <= W.end, '来不及去公厕了。')
+      api.pay(s, Hydration.toilet.name, op.cost)
+    }
     const set = (hours) => {
       if (hours) ensure(s).timers[id] = s.t + hours * H
     }
@@ -2334,7 +2345,10 @@
         s.physio.grit = Math.max(0, s.physio.grit - wipe[2] * 0.7)
         if (['d09', 'd26'].includes(id)) s.physio.wet = Math.min(100, s.physio.wet + 23)
       }
-      if (id === 'd21') Metabolism.relieve?.(s)
+      if (id === 'd21') {
+        Hydration.relieve(s)
+        Metabolism.relieve(s)
+      }
       if (['d36', 'd38', 'd39'].includes(id)) {
         Moisture.wipe(s.cabin, { d36: 35, d38: 66, d39: 120 }[id])
         s.cabin.trim = Math.max(0, s.cabin.trim - { d36: 12, d38: 8, d39: 0 }[id])

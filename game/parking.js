@@ -245,7 +245,11 @@
   const work = (s) =>
     !s.reading &&
     ['inside', 'outside'].includes(s.labor) &&
-    !!((s.bench?.job && ['trade', 'academy', 'local'].includes(s.bench.job.kind)) || (s.job && s.loaded))
+    !!(
+      (s.bench?.job && ['trade', 'academy', 'local'].includes(s.bench.job.kind)) ||
+      (s.job && s.loaded) ||
+      (s.barShift && !s.barShift.customer)
+    )
   function patrol(s, p, z, t) {
     const [, chance, lot] = sites[z]
     const draw = W.seedAt(
@@ -296,7 +300,7 @@
   function movementIssue(s, trip) {
     if (!trip.blocked) return ''
     if (CabinAir.driveIssue(s)) return '头痛乏力，无法自行挪车。'
-    if (Metabolism.locked(s)) return Metabolism.stop(s)
+    if (Metabolism.intoxicated(s)) return Metabolism.moveIssue(s)
     if (s.job?.route) return '运单已锁定行车用量，无法另行挪车。'
     return '找位需留半公里挪车余量。' + (Energy.status(s).ev ? '可用电量不足。' : '余油不足。')
   }
@@ -670,8 +674,9 @@
     if (s.transit) return
     const p = ensure(s)
     if (p.manifest && s.t >= p.manifest.day * D + 6 * H) delete p.manifest
-    if (p.tick === s.t) return
-    p.tick = s.t
+    const stamp = Math.floor(s.t / 60) * 60
+    if (p.tick === stamp) return
+    p.tick = stamp
     const paid = booking(s)
     if (paid) {
       p.scan = p.next = Math.max(p.next, paid.until)
@@ -681,7 +686,7 @@
     if (p.position === 'impound') p.position = ''
     if (s.refueling || s.asleep || s.recline || s.labor === 'drive' || work(s)) {
       if (work(s)) {
-        const id = shiftDay(s.t) + '/' + s.loc + '/' + (s.bench?.job.kind || 'load')
+        const id = shiftDay(s.t) + '/' + s.loc + '/' + (s.bench?.job.kind || (s.barShift ? 'bar' : 'load'))
         if (p.employer !== id)
           api.note?.(s, '当班临时车位', '雇主担保本次装货或当班操作。停手离岗、阅读和留宿另计。')
         p.employer = id

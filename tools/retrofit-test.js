@@ -280,6 +280,7 @@ function run(raw, z) {
     const kind = 'park'
     if (CabinAir.site(s).high) s = go(s, 'air', 'away')
     if (CabinAir.reserve(s) < 375 * 10 * 3600) s = go(s, 'retrofit', 'charge')
+    if (Hydration.sensation(s)) s = go(s, 'care', 'toilet')
     assert.equal(W.day(s), first - 1 + nights.length)
     const q = W.sleepPlan(s, kind, 0, 480)
 

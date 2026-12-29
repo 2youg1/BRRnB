@@ -43,7 +43,12 @@ reject(base(18 * H, 0), 'bar', 'take')
 reject({ ...origin, workload: { hand: 95, back: 0, focus: 0 } }, 'bar', 'take')
 reject({ ...origin, job: { type: 'local' } }, 'bar', 'take')
 reject({ ...origin, shift: { zone: 2 } }, 'bar', 'take')
-reject(W.step(origin, 'habit', 'bar', 'mojito').s, 'bar', 'take')
+const seated = W.step(origin, 'habit', 'bar', 'mojito').s
+reject(seated, 'bar', 'take')
+const served = step(seated, 'watch', 'house')
+reject(served, 'bar', 'take')
+reject(step(step(served, 'sip'), 'return'), 'bar', 'take')
+assert.equal(step(step(served, 'return'), 'take').barShift.id, 'martini')
 reject(origin, 'bar', 'finish', 'olive')
 const first = step(origin, 'take')
 assert.equal(first.barShift.id, 'martini')
@@ -59,6 +64,10 @@ for (const cmd of [
   ['bar', 'take'],
   ['bar', 'mix', 'stir'],
   ['bar', 'wash'],
+  ['bar', 'soft'],
+  ['bar', 'sip'],
+  ['bar', 'return'],
+  ['bar', 'watch', 'house'],
   ['bar', 'finish', 'olive'],
   ['bar', 'pour', 'gin.25'],
   ['bar', 'pour', 'cube.30'],
@@ -74,6 +83,7 @@ for (const patch of [
   { zone: 3 },
   { number: 2 },
   { id: 'mule' },
+  { customer: true },
   { steps: [] },
   { steps: [['finish', 'olive']] },
   { steps: [['pour', 'gin.55']] },

@@ -14,6 +14,37 @@
   const relief = (s) =>
     stalled(s) && s.journey.stopped && !Benefits.eligible(s) && s.t >= (s.reliefAt ?? -7 * W.D) + 7 * W.D
   const canPack = (s) => !LocalHeat.patchIssue(s)
+  const impacts = {
+    door: '转弯慢了半拍，车尾擦上护栏。尾门撞歪了，锁扣合上又弹开。',
+    injury: '车轮撞上路缘，方向盘猛地一扭。手腕扭伤了，直起腰也疼。',
+  }
+  function drivingRisk(s, to) {
+    if (!Metabolism.intoxicated(s)) return ''
+    const draw = WorldSeed.stream(s.seed, 'journey.alcohol', s.t, s.loc, to)
+    const dose = s.metabolism.dose
+    if (draw(100) < 10) return 'dui'
+    if (draw(10000) < Math.min(6000, (dose - 55) * 120)) return 'crash'
+    if (draw(10000) < Math.min(8000, (dose - 20) * 125)) return s.door < 4 && draw(2) === 0 ? 'door' : 'injury'
+    return ''
+  }
+  function incident(s, result, api) {
+    if (!result || s.mode !== 'city') return
+    if (result === 'dui' || result === 'crash') {
+      const stopped = result === 'dui'
+      s.ending = result
+      s.failure = stopped
+        ? '交警示意靠边。吹气检查查出了酒驾，车钥匙和驾驶证一起留在了岗亭。'
+        : '酒后开车，没能及时踩住刹车。严重交通事故后，享平再也没能回到车上。'
+      s.mode = 'end'
+      delete s.journey
+      api.note(s, stopped ? '酒驾查处' : '交通事故', s.failure)
+      return
+    }
+    if (result === 'door') s.door = 4
+    else Workload.injure(s)
+    s.journey.impact = result
+    api.note(s, '酒后撞车', impacts[result])
+  }
   function pullOver(s, api, heat, wait = 30) {
     s.transit = true
     Repose.standby(s, W.shelter(s, heat, wait), api)
@@ -82,7 +113,9 @@
         if (s.failure || s.mode === 'end') return
         note(s, busStop.stop, W.clock(s.t) + ' · ' + busStop.sign + '发车。')
       }
+      const risk = bus ? '' : drivingRisk(s, to)
       leg(s, busStop ? first - wait : first, api, route.km / 2)
+      incident(s, risk, api)
       return
     }
     const j = s.journey
@@ -144,6 +177,7 @@
     const j = s.journey
     if (!j) return true
     if (
+      (j.impact !== undefined && (j.bus || typeof j.impact !== 'string' || !Object.hasOwn(impacts, j.impact))) ||
       (j.stopped !== undefined && j.stopped !== true) ||
       (j.lobby !== undefined && (!j.stopped || j.lobby !== true))
     )
@@ -327,6 +361,7 @@
     return (
       line(place(j.from) + ' → ' + place(j.to), W.clock(s.t)) +
       film +
+      (j.impact ? note(impacts[j.impact]) : '') +
       line(j.via, roadFeel(s, weather)) +
       (j.bus ? '' : note(scout.text)) +
       (clue ? note(clue) : '') +
@@ -418,5 +453,5 @@
       '</small>'
     )
   }
-  globalThis.Journey = { valid, act, view, curb, freight, prepare, loaded }
+  globalThis.Journey = { valid, act, view, curb, freight, prepare, loaded, drivingRisk }
 })()

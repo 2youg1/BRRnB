@@ -689,6 +689,7 @@
       winter: '冬天尽头',
       cold: '被冷醒',
       air: '值守员或设备示警',
+      urge: '被尿憋醒',
     }
     const dream = s.dream
     const last =
@@ -699,7 +700,10 @@
           wake[dream.reason] +
           '</b></div>'
         : ''
-    const beginning = header + controls(s, ui) + warmers(s, ui, 'rest') + alarm + last
+    const beforeBed =
+      (Metabolism.intoxicated(s) ? row('nav:quick:water', '找水喝', Habits.sensation(s), '', 'cup') : '') +
+      (Hydration.sensation(s) ? Exposure.toiletLink(s, ui) : '')
+    const beginning = header + controls(s, ui) + warmers(s, ui, 'rest') + alarm + last + beforeBed
     const rooms = dept(bar('本区住处', here ? '已入住' : '含停车'), lodging, 'kb-night')
     if (!car(s)) {
       const nearby = Object.keys(C().rooms)
@@ -776,7 +780,7 @@
   }
   const senses = {
     food: ['饥饿', 'food', '吃点东西'],
-    water: ['口渴', 'cup', '喝水'],
+    water: ['口渴', 'cup', '喝水与如厕'],
     sleep: ['困意', 'night', '找地方睡'],
     fatigue: ['疲劳', 'body', '歇一会儿'],
   }
@@ -789,8 +793,23 @@
   }
   function feelings(s, { act, I }, active) {
     const readings = W.condition(s)
+    const urgent = Hydration.urge(s) >= 75 && ready(s) && !s.loaded
     const buttons = Object.entries(senses).map(([id, [name, icon, action]]) => {
       const { level, reading, detail } = readings.find((r) => r.name === name)
+      if (urgent && id === 'water' && level < 3)
+        return act(
+          'nav:quick:water',
+          I('cup') + '<span>尿急</span>',
+          'urgent',
+          (active ? 'aria-pressed="' + (active === id) + '" ' : '') +
+            'aria-label="尿急，' +
+            reading +
+            '，喝水与如厕" title="' +
+            detail +
+            ' ' +
+            Hydration.sensation(s) +
+            '"'
+        )
       return act(
         'nav:quick:' + id,
         I(icon) + '<span>' + (brief[reading] || reading) + '</span>',
@@ -812,6 +831,16 @@
     const group = '<nav class="feelings" aria-label="身体感受">' + buttons.join('') + '</nav>'
     if (active) return group
     const top = readings.find((r) => Object.values(senses).some(([name]) => name === r.name))
+    if (urgent && top.level < 3)
+      return (
+        group +
+        act(
+          'nav:quick:water',
+          I('cup') + '尿急' + I('arrow'),
+          'feel-summary urgent',
+          'aria-label="尿急，喝水与如厕"'
+        )
+      )
     const [key, [, icon]] = Object.entries(senses).find(([, [name]]) => top.name === name)
     const text = top.level ? brief[top.reading] || top.reading : '身体感受'
     return (
@@ -826,6 +855,7 @@
   }
   function feedback(old, s, [cmd, id, action]) {
     if (s.mode !== 'city' || s.failure) return ''
+    if ((cmd === 'care' && id === 'toilet') || (cmd === 'ration' && id === 'd21')) return '小腹轻松了。'
     const item = cmd === 'ration' && action === 'eat' ? Provisions.item(id) : null
     if (item && (item.alcohol || Provisions.powderWater(item))) return ''
     const cup = cmd === 'care' && (id === 'water' || id === 'sip')
@@ -909,8 +939,20 @@
         sides +
         groups[1].join('') +
         (water ? '' : pick('meal'))
-      const nearby = water ? pick('water', 'refill') : pick('snack', 'aid')
+      const nearby = water ? pick('water', 'refill', 'toilet') : pick('snack', 'aid')
+      const record = water
+        ? ui.note(
+            [
+              '今天喝了约 ' + Math.round(Hydration.intake(s)) + ' mL',
+              Hydration.parched(s) ? '嘴里干得发苦' : '',
+              Hydration.sensation(s),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          )
+        : ''
       body =
+        record +
         (held || ui.note(water ? '手边没带水。' : '手边没带吃的。')) +
         dept(bar('附近', ''), nearby) +
         ui.foodBag()
@@ -935,7 +977,7 @@
       const kind = id.split(':')[1]
       const group = ['clinic', 'shelter', 'boost', 'cell', 'benefits'].includes(kind)
         ? urgent
-        : ['sip', 'refill', 'water'].includes(kind)
+        : ['sip', 'refill', 'water', 'toilet'].includes(kind)
           ? water
           : ['snack', 'aid', 'meal', 'bread'].includes(kind)
             ? food
@@ -982,7 +1024,7 @@
         Rhinitis.link(s, ui),
       'kb-attend'
     )
-    const waterbody = tray('饮水', s.flask?.sips ? '壶里还剩 ' + s.flask.sips + ' 杯' : '', water)
+    const waterbody = tray('饮水与如厕', s.flask?.sips ? '壶里还剩 ' + s.flask.sips + ' 杯' : '', water)
     const warmth = tray('暖身与洗漱', '', clothes)
     const snacks = dept(bar('吃点东西', ''), food.join('') + ui.foodBag(), 'kb-food')
     const recovery = globalThis.Complications?.panel(s, ui) || ''

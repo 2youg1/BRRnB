@@ -16,13 +16,14 @@
     'winter',
     'cold',
     'air',
+    'urge',
   ]
   const clip = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
   const five = (n) => Math.round(n / 5) * 5
   const inside = (kind) => ['hotel', 'berth', 'quilt', 'refuge'].includes(kind)
   const regular = (kind) => (kind === 'quilt' ? 'berth' : kind)
-  const restless = (s) =>
-    s.dream && s.t - s.dream.at <= H && ['noise', 'relocate', 'patrol', 'cold', 'air'].includes(s.dream.reason)
+  const disturbed = ['noise', 'relocate', 'patrol', 'cold', 'air', 'urge']
+  const restless = (s) => s.dream && s.t - s.dream.at <= H && disturbed.includes(s.dream.reason)
   function cycles(s, wish) {
     const ends = []
     let minutes = 0
@@ -461,6 +462,13 @@
     const fabric = Math.max(W.spread(s.bed) ? c.bedding : 0, c.trim, s.physio?.wet || 0)
     return clip(fabric / 70 + condensation * 0.35)
   }
+  function needsToilet(s, minutes) {
+    const hour = (s.t % D) / H
+    const urge = Hydration.urge(s)
+    if (urge < 75 || minutes < 45 || s.t % quarter || s.t >= s.bunkUntil || (hour >= 6 && hour < 22)) return false
+    const draw = WorldSeed.stream(s.seed, 'sleep.urge', s.loc, s.t)
+    return draw(1000) < 15 + 2.4 * (urge - 75)
+  }
   function rest(s, plan, api, projection = false, alarm = false) {
     const { kind, hotel, room, late, estimate } = plan
     const stop = projection ? { elapsed: estimate, reason: 'alarm' } : interruption(s, plan)
@@ -506,6 +514,10 @@
         stop.reason = 'cold'
         break
       }
+      if (!projection && s.asleep && !s.failure && !s.airWake && needsToilet(s, minutes)) {
+        stop.reason = 'urge'
+        break
+      }
     }
     const airWake = s.airWake
     if (airWake && !s.failure) stop.reason = 'air'
@@ -513,7 +525,7 @@
     Retrofit.finish(s)
     if (lining.next && !hotel)
       s.curtain = Thermal.plan(s, kind, W.forecast({ ...s, t: origin }), (s.t - origin) / 60).next
-    const interrupted = ['noise', 'relocate', 'patrol', 'cold', 'air', 'checkout'].includes(stop.reason)
+    const interrupted = disturbed.includes(stop.reason) || stop.reason === 'checkout'
     const { count, pending } = s.sleepCycle
     const partial = pending > 0 && (!count || minutes - s.sleepCycle.ends[count - 1] >= 20)
     const damp = dampness(s) >= 0.35
@@ -578,6 +590,7 @@
         : '两下敲窗声。把车挪到了下一个路口。',
       insomnia: '数到第七辆车，还是一点睡意也没有。',
       air: airWake,
+      urge: '小腹胀得难受，翻了个身，还是被尿憋醒了。',
       patrol: minutes ? '值守人员敲了几下车窗，把我叫醒了。' : '还没睡着，值守人员就来敲窗了。',
       cold: damp ? '身下又潮又凉，脚下那点热气散尽了，冻醒了。' : '冻醒时，脚趾还蜷在一起。',
       alarm: '伸手摸了两次，终于按掉闹钟。',

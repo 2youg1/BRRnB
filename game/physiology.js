@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Hydration) require('./hydration.js')
 
   const H = 3600
   const bound = (x) => Math.max(0, Math.min(100, x))
@@ -167,7 +168,7 @@
       (globalThis.Conditioning?.exertion(s) ?? 1)
     p.reserve = relax(p.reserve, 0, demand)
     p.stiff = relax(p.stiff, 100, 0.6 * demand)
-    s.thirst = bound((s.thirst || 0) + 2 * count)
+    Hydration.addThirst(s, 2 * count)
   }
   const sleeping = (s) => !!s.asleep
   function qualityOf(s, p) {

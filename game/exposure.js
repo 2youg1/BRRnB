@@ -35,7 +35,10 @@
     if (stop || frost)
       return frost && Frost.impaired(s) ? frost + stop.replace('手指冷得不听使唤。', '') : frost + stop
     const words = []
-    if (Hydration.strain(s) > 0.46)
+    const urge = Hydration.sensation(s)
+    if (urge) words.push(urge)
+    if (Hydration.parched(s)) words.push('水喝少了，嗓子干得发疼')
+    else if (Hydration.strain(s) > 0.46)
       words.push((s.thirst || 0) >= 60 ? '总是口渴，腿脚也发沉' : '嘴里润了些，身上还是发乏')
     else if (s.thirst >= 60) words.push('嘴里发干，想喝水')
     else if (s.thirst >= 35) words.push('抿了抿发干的嘴唇')
@@ -201,6 +204,18 @@
     else if (dry < 60 && s.thirst >= 60) api.note(s, '口渴', '嘴里发干，想喝水。')
   }
 
+  const canUseToilet = (s) => !s.journey && !s.loaded && !s.shift && !s.bench
+  function toiletLink(s, { row }) {
+    const { name, minutes, fee } = Hydration.toilet
+    if (!canUseToilet(s)) return ''
+    return row(
+      'care:toilet',
+      name,
+      (Hydration.sensation(s) || '全天开放') + ' · ' + minutes + ' 分钟',
+      '¥' + fee,
+      'pin'
+    )
+  }
   function choices(s) {
     const q = utility(s)
     const water = (s.items?.cup ? 5 : 10) + q.delay
@@ -235,6 +250,18 @@
         '靠着椅背闭了会儿眼。还得找个能躺下的地方好好睡一觉。',
       ],
     ]
+    if (canUseToilet(s)) {
+      const { name, minutes, fee } = Hydration.toilet
+      list.push([
+        'toilet',
+        name,
+        minutes,
+        fee,
+        'pin',
+        Hydration.sensation(s) || '全天开放',
+        '洗过手，走出来时小腹轻松了。',
+      ])
+    }
     if (s.flask?.sips) {
       const hot = s.t - s.flask.filled < 6 * hour
       const desc =
@@ -340,6 +367,10 @@
     const reason = drinkGate(s, a)
     api.assert(!reason, reason)
     const [, title, min, fee, , , text] = option
+    if (a === 'toilet') {
+      api.assert(s.t + min * 60 <= W.end, '来不及去公厕了。')
+      s.inside = null
+    }
     if (a === 'warm') globalThis.Admission?.rest(s, title, api)
     else if (fee) api.pay(s, title, fee)
     const food = ['meal', 'bread', 'snack', 'aid'].includes(a)
@@ -361,6 +392,7 @@
       if (labor) s.labor = labor
     }
     if (s.failure) return true
+    if (a === 'toilet') Hydration.relieve(s)
     const skipWater = a === 'aid' && !!Hydration.gate(s, cup)
     if (a === 'water' || (a === 'aid' && !skipWater)) Metabolism.sip(s, cup)
     if (a === 'sip') {
@@ -415,6 +447,7 @@
     status,
     cup,
     choices,
+    toiletLink,
     act,
     view,
     valid,
