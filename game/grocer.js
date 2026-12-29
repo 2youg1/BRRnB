@@ -275,6 +275,7 @@
   }
   function listed(item, channel, z) {
     const { kind, id, supply } = item
+    if (id === 'd89' || id === 'd90') return id === 'd89' || channel !== 'market'
     const web = channel === 'online',
       counter = channel === 'shop',
       market = channel === 'market'

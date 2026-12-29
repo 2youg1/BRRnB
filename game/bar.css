@@ -154,6 +154,14 @@
 .br-dialog span {
   flex: 1;
 }
+.br-pair {
+  display: flex;
+  grid-area: 1/2;
+  gap: 6px;
+}
+.br-dialog .br-pair button {
+  min-width: 4em;
+}
 .br-dialog button {
   font-size: 0.93em;
   min-width: 5.8em;

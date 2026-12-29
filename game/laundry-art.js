@@ -686,8 +686,7 @@
           rect(-3, -3, 68, 7, ink) + rect(0, -2, 62, 4, snow) + path('M0 2L-17 49H79L61 2Z', fill('beam'))
         )
       ) +
-      group(2, 29, washer(0, station)) +
-      group(76, 29, washer(1, station)) +
+      (window ? '' : group(2, 29, washer(0, station)) + group(76, 29, washer(1, station))) +
       group(
         235,
         5,

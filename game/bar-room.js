@@ -479,7 +479,10 @@
         ? seat.exit
         : active
           ? drink?.demo && page !== 'front' && page !== 'back'
-            ? act('barview:label:front', '看瓶标')
+            ? '<div class="br-pair">' +
+              act('barview:label:front', '看瓶标') +
+              act('barview:chat', '聊两句') +
+              '</div>'
             : act('barview:chat', '聊两句')
           : '') +
       '</div>'

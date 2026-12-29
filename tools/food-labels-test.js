@@ -8,7 +8,7 @@ const portion = (entry, nutrients = entry.nutrients) =>
   FoodLabels.label(entry.id, entry.name, entry.group, entry.kind, entry.grams, nutrients)
 const labels = Provisions.all.filter((e) => e.nutrients)
 const counts = { meal: 0, food: 0, snack: 0, noodle: 0, daily: 0, drink: 0 }
-assert.equal(Provisions.all.length, 664)
+assert.equal(Provisions.all.length, 666)
 assert.equal(labels.length, 580)
 for (const entry of Provisions.all) {
   const { id, kind, grams, alcohol, nutrients: n } = entry

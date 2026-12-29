@@ -1926,7 +1926,11 @@
     d44: [0, 0, 0, 0, 0, 30, 0, 0, 0],
   }
   if (!globalThis.Outfit) require('./outfit.js')
-  stock.daily.push(...Outfit.stock)
+  stock.daily.push(
+    ...Outfit.stock,
+    ['鸡肉全价猫粮', '一日份，独立小袋。开袋的声音能传很远。', 7, 0, 70, '宠物口粮'],
+    ['鲭鱼主食猫罐', '一日份，带拉环。罐底印着一只很瘦的猫。', 15, 0, 185, '宠物口粮']
+  )
   const all = Object.entries(stock).flatMap(([kind, rows]) =>
     rows.map(([name, detail, price, days, grams, group, ...facts], i) => {
       const id = (kind === 'drink' ? 'v' : kind === 'meal' ? 'b' : kind[0]) + String(i + 1).padStart(2, '0')
@@ -2211,6 +2215,16 @@
   const fluid = (s) => globalThis.Disruption?.grid?.(s)?.water ?? 1
   const carOnly = (s, ids, id) => (ids.includes(id) && !vehicle(s) ? '车还在车行。' : '')
   function actions(s, entry) {
+    if (entry.group === '宠物口粮')
+      return [
+        {
+          go: 'nav:cat',
+          title: s.cat?.phase === 'home' ? '看看小黄毛' : '猫用口粮',
+          minutes: 0,
+          reason: s.cat?.phase === 'home' ? '' : '猫用口粮。',
+          cost: 0,
+        },
+      ]
     if (Outfit.includes(entry.id)) return Outfit.actions(s, entry.id)
     const out = [],
       id = entry.id

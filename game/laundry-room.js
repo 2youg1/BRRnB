@@ -22,8 +22,8 @@
       '窗外卖鱼的灯牌，鱼尾亮起来，先来取烘好的。抢修那天大家都盯着看。',
     ],
   }
-  const remote = { name: '劳务送洗 · 代收点', keeper: '值班员' }
-  const park = { name: '南湾早班 · 洗护窗口', keeper: '陈师傅' }
+  const remote = { name: '劳务洗衣代收点', keeper: '值班员' }
+  const park = { name: '南湾早班洗护', keeper: '陈师傅' }
   const shopAt = (s) => shops[s.loc] || (s.loc === 11 ? park : remote)
   const phases = { bag: '分色', load: '装筒', coin: '付费', wash: '洗涤', dry: '干衣', collect: '取件' }
   const quick = { probe: '探袖', coin: '付费', scrub: '擦洗', hang: '挂烘', stamp: '贴票' }
