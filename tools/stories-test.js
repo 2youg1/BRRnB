@@ -1,6 +1,7 @@
 'use strict'
 const { repair } = require('./play-service.js')
 const { dine } = require('./play-service.js')
+const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
@@ -61,7 +62,7 @@ function trigger(s, type) {
     case 'kitchen':
       return dine(s)
     case 'pipes':
-      return act({ ...s, loc: 2, odor: 2 }, 'wash')
+      return launder({ ...s, loc: 2, odor: 2 }, 'van')
     case 'grid':
     case 'line':
       return act({ ...s, p: { ...s.p, charge: 0 } }, 'charge', 100)

@@ -574,7 +574,6 @@
       jobs: ['现场零工与当日货单', ...C.shifts[n]],
       freight: ['货运窗口 · 当日货单', 6, 21],
       charge: ['共享充电宝 · 可用现金', 0, 24],
-      wash: [n === 2 ? '洗护烘干 · ¥48' : '洗护烘干 · ¥60', n === 2 ? 7 : 6, n === 2 ? 19 : 21],
       shop: [
         '商店 · ' +
           shopKeys({ ...s, loc: n })
@@ -592,11 +591,10 @@
     const [desc, start, finish] = v
       ? [v.title + ' · ' + fee(v.fee) + ' · ' + timeLeft(v.min), v.start, v.finish]
       : spec[key]
-    const down = key === 'wash' && n === 4 && forecast(s).washClosed
-    const hours = down ? '水管抢修 · 暂停营业' : start === 0 && finish === 24 ? '全天' : range(start, finish)
+    const hours = start === 0 && finish === 24 ? '全天' : range(start, finish)
     if (v?.reason) return note(desc + '　' + v.reason) + (here ? '' : travel(n))
     if (!here) return line(desc, hours) + travel(n)
-    if ((!service(s, n, start, finish) && key !== 'jobs') || down) return note(desc + '　' + hours)
+    if (!service(s, n, start, finish) && key !== 'jobs') return note(desc + '　' + hours)
     if (v)
       return (
         line('营业时间', hours) +
@@ -615,8 +613,6 @@
         return jobBoard(n, key === 'freight')
       case 'shop':
         return markets() + buyRows(shopKeys(s)) + provisions()
-      case 'wash':
-        return row('wash', '清洗烘干', hours + ' · ' + timeLeft(W.washTime(s)), n === 2 ? '¥48' : '¥60')
       case 'hotel':
         return lodging(n)
       case 'bank':
@@ -696,7 +692,7 @@
       )
     const specific = C.roles[n]
       .map((key, i) =>
-        ['fix', 'repair', 'wash', 'battery', 'hotel', 'bank', 'sell'].includes(key) ? facility(n, i) : ''
+        ['fix', 'repair', 'battery', 'hotel', 'bank', 'sell'].includes(key) ? facility(n, i) : ''
       )
       .join('')
     return (
@@ -1800,15 +1796,6 @@
           run([k, a, b], 'same')
           break
         }
-        if (a === 'quick') {
-          const q = Commute.quick(s)
-          if (q.reason) {
-            show(q.reason, true)
-            break
-          }
-          confirm(q.name, fee(q.fee) + ' · ' + timeLeft(q.min) + '。' + q.detail, '快洗', [k, a], 'same')
-          break
-        }
         if (a === 'book') {
           const offer = Dispatch.offers(s).find((v) => v.zone === +b)
           if (offer)
@@ -2078,14 +2065,6 @@
       }
       case 'replace':
         confirm('更换电池', '新湾数码 · ¥499，90 分钟。旧电池交给店内回收。', '确认更换', ['replace'], 'battery')
-        break
-      case 'wash':
-        confirm(
-          '清洗烘干',
-          (s.loc === 2 ? '万家洗护 · ¥48，' : '东站清洗点 · ¥60，') + timeLeft(W.washTime(s)) + '。',
-          '送洗',
-          ['wash']
-        )
         break
       case 'sell':
         confirm('卖掉工具箱', '旧货摊出价 ¥90。工具一起交出，交易后无法取回。', '成交', ['sell'])

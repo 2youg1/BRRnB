@@ -1,4 +1,5 @@
 'use strict'
+const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 const Thermal = require('../game/thermal.js')
@@ -228,12 +229,12 @@ function market() {
   assert.equal(Thermal.info(bought).owned, true)
   assert.equal(Thermal.info(bought).hung, false)
   reject(bought, 'buy', 'curtain')
-  reject(bought, 'curtain', 'service')
+  reject(bought, 'laundry', 'use', 'curtain')
   const ready = act(bought, 'curtain', 'toggle')
   assert.equal(ready.t - bought.t, 600)
   assert.deepEqual(ready.curtain, hung.curtain)
   const morning = { ...ready, t: 10 * W.H + 25 * 60, curtain: { hung: true, damp: 4 } }
-  const paid = act(morning, 'curtain', 'service')
+  const paid = launder(morning, 'curtain')
   const free = act(clone(morning), 'curtain', 'dry')
   assert.equal(W.clock(paid.t), '10:45')
   assert.equal(W.clock(free.t), '11:25')
@@ -244,16 +245,16 @@ function market() {
   const job = W.orders(paid).find((j) => j.type === 'clean')
   assert.ok(act(act(paid, 'reserve', job.id), 'load').loaded)
   reject(free, 'reserve', job.id)
-  reject(paid, 'curtain', 'service')
-  reject({ ...morning, loc: 0 }, 'curtain', 'service')
-  reject({ ...morning, t: 19 * W.H }, 'curtain', 'service')
+  reject(paid, 'laundry', 'use', 'curtain')
+  reject({ ...morning, loc: 0 }, 'laundry', 'use', 'curtain')
+  reject({ ...morning, t: 19 * W.H }, 'laundry', 'use', 'curtain')
   const ice = W.create(2030, 'ice')
   ice.items.curtain = true
   ice.curtain = morning.curtain
-  reject(ice, 'curtain', 'service')
+  reject(ice, 'laundry', 'use', 'curtain')
   const poor = clone(morning)
   assert.ok(Ledger.post(poor.l, 'cash-test', '此前开销', 1799 - poor.l.cash, poor.t, -poor.l.notes, 'mix'))
-  reject(poor, 'curtain', 'service')
+  reject(poor, 'laundry', 'use', 'curtain')
 }
 
 function overnight() {

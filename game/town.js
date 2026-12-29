@@ -446,7 +446,7 @@
             const v = W.curtainPlan(s, cmd)
             if (v.error) return ''
             return row(
-              'curtain:' + cmd,
+              cmd === 'service' ? 'nav:laundry' : 'curtain:' + cmd,
               cmd === 'toggle'
                 ? c.hung
                   ? '收起帘子'

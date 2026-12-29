@@ -1,4 +1,5 @@
 'use strict'
+const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const name of ['cargo', 'power', 'ledger', 'incidents', 'city', 'fabrics', 'moisture', 'world'])
@@ -261,7 +262,7 @@ let city = step(W.create(2030), 'leave')
 assert.ok(city.cabin && W.validSave(city))
 reject(city, 'cabin', 'bogus')
 reject(city, 'cabin', 'wipe')
-reject(city, 'cabin', 'dry')
+reject(city, 'laundry', 'use', 'bed')
 const on = step(city, 'cabin', 'vent')
 assert.ok(on.cabin.vent)
 assert.equal(on.t - city.t, 5 * 60)
@@ -277,14 +278,14 @@ city.cabin.bedding = 70
 city.loc = 2
 const sunny = step(city, 'cabin', 'air')
 assert.ok(sunny.cabin.bedding < 70)
-const dry = step(city, 'cabin', 'dry')
+const dry = launder(city, 'bed')
 assert.equal(dry.cabin.bedding, 0)
 assert.equal(city.l.cash - dry.l.cash, 2200)
 reject({ ...city, t: 20 * H }, 'cabin', 'air')
 reject({ ...city, loaded: true }, 'cabin', 'air')
 const storm = W.create(2030, 'ice')
 M.ensure(storm, W).bedding = 50
-reject(storm, 'cabin', 'dry')
+reject(storm, 'laundry', 'use', 'bed')
 city.cabin.port = 90
 city.cabin.fault = true
 city.cabin.blocked = true

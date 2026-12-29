@@ -9,7 +9,9 @@
   const walk = 5
   const fare = 5
   const washName = '南湾早班 · 袖口快洗'
+  const washCharge = '南湾早班 · 袖口快洗投币'
   const cleaning = 10
+  const depositMinute = 2
   const fee = 9
   const eligible = (s) =>
     Garage.model(s) === 'none' && !s.job && !s.loaded && !s.shift && !s.bench && !s.journey && !s.vendor?.shift
@@ -49,35 +51,58 @@
     const notice = [trip.text, '车上 ' + ride + ' 分钟。', regular.notice].filter(Boolean).join(' ')
     return { ...regular, fee: fare, min, shuttle, notice }
   }
+  const payment = (r) => r.kind === 'cash' && r.amount === -fee * 100
+  const issued = (r) => r.at + (cleaning - depositMinute) * 60
+  function valid(s) {
+    const code = s.access?.cuff
+    return (
+      code === undefined ||
+      (typeof code === 'string' &&
+        s.l.entries.some(
+          (r) =>
+            r.id === code &&
+            r.label === washCharge &&
+            payment(r) &&
+            issued(r) <= s.t &&
+            s.history.some((event) => event.at === issued(r) && event.title === washName)
+        ))
+    )
+  }
   function until(s) {
     const rows = s.l?.entries || []
     for (let i = rows.length - 1; i >= 0; i--) {
       const r = rows[i]
       const end = r.at + (cleaning + 120) * 60
       if (end <= s.t) break
-      if (r.label === washName && r.kind === 'cash' && r.amount === -fee * 100 && s.t >= r.at + cleaning * 60)
-        return end
+      if (!payment(r)) continue
+      if (r.label === washName && s.t >= r.at + cleaning * 60) return end
+      if (r.label === washCharge && r.id === s.access?.cuff && issued(r) <= s.t)
+        return s.t < issued(r) + 120 * 60 ? issued(r) + 120 * 60 : 0
     }
     return 0
   }
   function quick(s) {
     const close = until(s)
+    const outage = s.loc === 11 && (Pressures.has(s, 'linen') || Disruption.grid(s, 11).water < 0.55)
+    const hours = s.t % W.D >= 390 * 60 && (s.t % W.D) + cleaning * 60 <= 500 * 60
     const reason =
       s.loc !== 11
         ? '只在南湾科创园受理。'
-        : s.loaded || s.job || s.shift || s.bench || s.journey
+        : s.mode !== 'city' || s.loaded || s.job || s.shift || s.bench || s.journey
           ? '先把手上的工作交清。'
           : close
             ? '快洗小票还有效。'
             : !Dispatch.dirty(s)
               ? '袖口还算干净。'
-              : Pressures.has(s, 'linen') || Disruption.grid(s, 11).water < 0.55
+              : outage
                 ? '今天减供，快洗机停用。'
-                : W.minute(s) < 390 || W.minute(s) + cleaning > 500
+                : !hours
                   ? '06:30 开机，08:10 收最后一件。'
                   : ''
     return {
       name: washName,
+      label: washCharge,
+      running: s.loc === 11 && !outage && (hours || s.laundryShift?.key === 'cuff'),
       fee,
       min: cleaning,
       until: s.t + (cleaning + 120) * 60,
@@ -85,15 +110,11 @@
       detail: '只洗袖口，工地签到认小票两小时。整件送洗另办。',
     }
   }
-  function wash(s, api) {
-    const q = quick(s)
-    api.assert(!q.reason, q.reason)
-    api.counter(s, q.name, q.fee)
-    s.warming = true
-    api.advance(s, q.min)
-    delete s.warming
-    if (s.mode === 'city')
-      api.note(s, q.name, '窗口在袖口贴了小票。' + W.clock(q.until) + ' 前签到有效，跑平台仍得换洗整件。')
+  function stamp(s, api) {
+    const row = s.l.entries.findLast((r) => r.label === washCharge && payment(r) && issued(r) === s.t)
+    api.assert(row && row.id !== s.access?.cuff, '对不上这张投币回单。')
+    s.access.cuff = row.id
+    api.note(s, washName, '小票贴在袖口。' + W.clock(until(s)) + ' 前签到有效，跑平台仍得换洗整件。')
   }
   function counter(s, ui) {
     const end = until(s)
@@ -103,12 +124,12 @@
     if (!Dispatch.dirty(s)) return ''
     return q.reason
       ? ui.note(q.name + ' · ' + q.reason)
-      : ui.row('dispatch:quick', q.name, q.min + ' 分钟 · ' + q.detail, '¥' + q.fee)
+      : ui.row('nav:laundry', q.name, q.min + ' 分钟 · ' + q.detail, '进店 ¥' + q.fee)
   }
   function view(s, ui) {
     const q = board(s)
     if (!q) return ''
     return ui.row('nav:area:' + q.to, q.sign, q.text, q.available ? '¥' + fare : '看站牌')
   }
-  globalThis.Commute = Object.freeze({ board, route, view, quick, wash, counter, until })
+  globalThis.Commute = Object.freeze({ board, route, view, quick, stamp, valid, counter, until })
 })()

@@ -307,15 +307,13 @@
     )
   }
 
-  function services(s, api) {
+  function services(s) {
     const h = (s.t / H) % 24
-    const covered =
-      (s.loc === 2 && h >= 7 && h < 19) || (s.loc === 4 && h >= 6 && h < 21 && !api.forecast(s).washClosed)
-    return { air: h >= 8 && h < 16, dry: covered, repair: s.loc === 3 && h >= 9 && h < 20 }
+    return { air: h >= 8 && h < 16, repair: s.loc === 3 && h >= 9 && h < 20 }
   }
 
-  function options(s, c, api) {
-    const service = services(s, api)
+  function options(s, c) {
+    const service = services(s)
     const { cloth } = Fabrics.gear(s)
     const rows = [
       [
@@ -345,14 +343,6 @@
         60,
         0,
         !hasBed(s) || c.bedding < 1 ? '没有要晾的寝具。' : !service.air ? '雨棚的晾绳已收起。' : '',
-      ],
-      [
-        'dry',
-        '寝具送烘',
-        '沿河洗护或东站洗衣，烘完取回。',
-        35,
-        22,
-        !hasBed(s) || c.bedding < 1 ? '没有要烘的寝具。' : !service.dry ? '这里暂时不能烘被。' : '',
       ],
       [
         'port',
@@ -410,10 +400,6 @@
       const rate = (9 + 21 * sunlight + Math.min(7, w.wind)) * Fabrics.bed(s).drying
       c.bedding = clamp(c.bedding - rate)
       text = '拍了拍被角，收回车里。摸上去' + dryName(c.bedding) + '。'
-    }
-    if (a === 'dry') {
-      c.bedding = 0
-      text = '玻璃门停了，抱出来的一团还蓄着热。'
     }
     if (a === 'port' || a === 'repair') {
       c.port = 0
