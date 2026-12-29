@@ -107,7 +107,8 @@ Object.assign(sold, { loc: 2, t: 18 * H })
 Object.assign(sold.metabolism, { drinkAt: sold.t, ban: sold.t + D, dose: 85 })
 const bus = step(sold, 'travel', 3)
 assert.ok(bus.journey.bus && !bus.journey.impact)
-assert.equal(step(saved(bus), 'drive', 'on').loc, 3)
+refuse(saved(bus), 'drive', 'on')
+assert.equal(through(step, saved(bus)).loc, 3)
 const poor = W.step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave').s
 poor.t = 23 * H
 poor.tank = { id: 'thin-0', raw: 0, last: -1, prime: 0 }
@@ -115,7 +116,7 @@ Ledger.earn(poor.l, 'delay', '次日应收', 7200, 31 * H)
 const held = step(poor, 'sleep', 'lot', 360)
 assert.ok(held.parking.hold)
 Object.assign(held.metabolism, { drinkAt: held.t, ban: held.t + D, dose: 100 })
-const walk = step(held, 'travel', 1)
+const walk = through(step, step(held, 'travel', 1))
 assert.ok(!walk.journey && walk.loc === 1 && walk.parking.hold)
 for (const [seed, ending] of [
   [20, 'frost'],

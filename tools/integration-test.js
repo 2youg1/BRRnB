@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function step(s, ...args) {
-  const r = W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
   assert.equal(r.error, undefined, args.join(' '))
   assert.ok(W.validSave(clone(r.s)))
   return clone(r.s)

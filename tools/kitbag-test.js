@@ -12,7 +12,7 @@ const fixture = (day, hour, z, source = city) => {
   return { ...structuredClone(source), t, lastRest: t, lastMeal: t, loc: z }
 }
 function step(s, ...params) {
-  const result = W.step(s, ...params)
+  const result = params[0] === 'walk' ? require('./transit-service.js').play(s, ...params) : W.step(s, ...params)
   assert.equal(result.error, undefined, params + ' ' + result.error)
   return result.s
 }
