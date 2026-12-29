@@ -90,19 +90,16 @@
     note(s, title, text + result)
   }
   function act(s, a, b, api) {
-    const { assert, note, advance } = api
-    const id = 'wallet' + ++s.seq
-    const { name, fee, time } = cashpoint(s)
+    const { assert, note } = api
+    if (a === 'bill') {
+      assert(chargeable(s), '付款码没亮，去泽行柜面刷卡。')
+      assert(Power.spend(s, 'wallet', scanCost(s), W.phoneTemp(s)))
+      return retry(s, api)
+    }
+    ++s.seq
     if (a === 'paper' || a === 'mobile') {
       s.tender = a
       note(s, '钱包', a === 'paper' ? '面交先用现金。' : '面交先出示付款码。')
-      return
-    }
-    if (a === 'bill') {
-      const due = s.l.bill?.arrears ?? 0
-      assert(due && digital(s) >= due, '电子余额不足以补扣。')
-      Ledger.retry(s.l, s.t)
-      note(s, '通信代收', '补扣 ¥' + (due / 100).toFixed(2) + '，账单已补齐。')
       return
     }
     if (a === 'cell') {
@@ -110,17 +107,19 @@
       assert(!issue, issue)
       return supply(s, true, minutes(true), api)
     }
+    assert(false, '请到自助机插卡。')
+  }
+  function retry(s, { assert, note }) {
+    const due = s.l.bill?.arrears ?? 0
+    assert(due && digital(s) >= due, '电子余额不足以补扣。')
+    assert(Ledger.retry(s.l, s.t), '没能补扣，请核对欠付联。')
+    note(s, '通信代收', '补扣 ¥' + (due / 100).toFixed(2) + '，账单已补齐。')
+  }
+  function transfer(s, a, yuan, { assert, note, advance }) {
+    const { name, fee, time } = cashpoint(s)
+    const id = 'wallet' + ++s.seq
     const draw = a === 'draw'
-    assert(draw || a === 'deposit')
-    const yuan = Number(b)
-    assert([20, 50, 100, 300].includes(yuan))
-    assert(!s.loaded, '先把货送完。')
     const amount = yuan * 100 * (draw ? 1 : -1)
-    if (draw)
-      assert(
-        amount + fee * 100 <= Ledger.withdrawable(s.l),
-        s.l.bill?.arrears ? '本期有欠付。' : '可取余额不足，未偿本金不能提取现金。'
-      )
     assert(
       Ledger.post(s.l, id, draw ? '取现 ¥' + yuan : '存现 ¥' + yuan, -fee * 100, s.t, amount, 'card'),
       draw ? '电子余额不够取现和付手续费。' : '钱包里的现钞不够。'
@@ -146,34 +145,6 @@
         'aria-pressed="' + (paper === (k === 'paper')) + '"'
       )
     const usable = Math.max(0, Ledger.withdrawable(s.l) - gate.fee * 100)
-    const choices = (k, t, amount) =>
-      '<div class="purse-choice"><b>' +
-      t +
-      '</b>' +
-      [20, 50, 100, 300]
-        .map((y) => {
-          const why = s.loaded
-            ? '先把货送完'
-            : y * 100 > amount
-              ? k === 'draw'
-                ? '可取现余额不足'
-                : '现金不足'
-              : ''
-          return act(
-            'wallet:' + k + ':' + y,
-            '¥' + y,
-            '',
-            'aria-label="' +
-              t +
-              y +
-              ' 元' +
-              (why ? '，' + why : '') +
-              '"' +
-              (why ? ' disabled title="' + why + '"' : '')
-          )
-        })
-        .join('') +
-      '</div>'
     const chip =
       '<svg aria-hidden="true" class="purse-chip" viewBox="0 0 50 40"><rect x="1" y="1" width="48" height="38" rx="9" fill="#f3d79c"/><path fill="none" stroke="#745a39" d="M15 1l6 8v19L16 39M35 1l-6 8v20l6 10M1 13h20M1 26h20M29 13h20M29 26h20M21 9h8m-8 19h8"/></svg>'
     const seal =
@@ -221,7 +192,7 @@
       (bill
         ? label('手机账单 · 周转款') +
           line(W.when(bill.due), cash(bill.amount)) +
-          (!s.phoneOff && bill.arrears
+          (on && bill.arrears
             ? row('wallet:bill', '补扣欠款', '欠付期间暂停线上购物和新订阅', cash(bill.arrears))
             : '')
         : '') +
@@ -229,8 +200,13 @@
       atm +
       line('可取现', cash(usable)) +
       (s.loaded ? note('先把货送完再存取款。') : '') +
-      choices('draw', '取现', usable) +
-      choices('deposit', '存现', notes(s)) +
+      row(
+        'nav:teller',
+        '到泽行网点',
+        '存取现金 · 专项代收' + (s.loc === 3 ? ' · 周转柜' : ''),
+        '进门',
+        'wallet'
+      ) +
       row('nav:receipts', '随车票夹', '收入、待结与还款明细', '', 'list') +
       row('nav:battery', '共享充电宝', s.borrowedPower ? '查看租借小票' : '手机电池与自备电源', '', 'phone') +
       '</section>'
@@ -305,6 +281,8 @@
     method,
     kiosk,
     act,
+    retry,
+    transfer,
     view,
     pulse,
     valid,

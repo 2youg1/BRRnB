@@ -10,7 +10,7 @@ const clone = (s) => JSON.parse(JSON.stringify(s))
 const initial = (seed) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s
 function act(s, ...args) {
   const before = clone(s)
-  const r = W.step(s, ...args)
+  const r = require('./teller-service.js').play(s, ...args)
   assert.equal(r.error, undefined, [args.join('/'), r.error].join(' '))
   assert.deepEqual(clone(s), before)
   assert.ok(W.validSave(clone(r.s)), args.join('/'))
@@ -60,6 +60,7 @@ function cashAndCard() {
   assert.equal(L.withdrawable(p.l), L.mobile(s.l))
   const a = act(p, 'wallet', 'draw', '300')
   deny(a, 'wallet', 'draw', '300')
+  assert.match(require('./teller-service.js').play(a, 'wallet', 'draw', '300').error, /可取余额不足/)
   const b = act(a, 'wallet', 'deposit', '300')
   assert.equal(b.l.cash, p.l.cash)
   assert.equal(b.l.notes, p.l.notes)

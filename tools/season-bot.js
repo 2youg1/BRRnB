@@ -242,6 +242,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const teller = require('./teller-service.js')
+    if (teller.handles(s, ...args)) {
+      do {
+        if (!act(...teller.command(s, ...args))) {
+          if (s.tellerShift) assert.ok(act('teller', 'leave'))
+          return false
+        }
+      } while (s.mode === 'city' && s.tellerShift)
+      if (s.mode !== 'city') return false
+      increment(commands, args.join(' '))
+      return true
+    }
     const mobile = require('./mobile-service.js')
     if (mobile.handles(s, ...args)) {
       do {

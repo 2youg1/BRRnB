@@ -10,9 +10,11 @@ function at(loc, h, m = 0, d = h < 10 ? 2 : 1) {
 }
 function act(s, ...args) {
   const r =
-    args[0] === 'walk'
-      ? require('./transit-service.js').play(s, ...args)
-      : require('./retail-service.js').play(s, ...args)
+    args[0] === 'wallet'
+      ? require('./teller-service.js').play(s, ...args)
+      : args[0] === 'walk'
+        ? require('./transit-service.js').play(s, ...args)
+        : require('./retail-service.js').play(s, ...args)
   assert.equal(r.error, undefined, [s.loc, W.when(s.t), ...args, r.error].join(' '))
   assert.equal(r.s.failure, '')
   assert.ok(Admission.valid(r.s))

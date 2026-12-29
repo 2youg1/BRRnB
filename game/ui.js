@@ -608,7 +608,6 @@
         24,
       ],
       hotel: ['住宿 · 24 小时 ¥' + W.lodging(s, n).price, 0, 24],
-      bank: ['泽行柜面 · 周转款与还款', 9, 17],
       sell: ['回收车用工具箱 · ¥90', 0, 24],
       battery: ['更换电池 · ¥499 · 90 分钟', 9, 20],
       walk: ['在附近走走 · 45 分钟', 0, 24],
@@ -650,8 +649,6 @@
         return markets() + buyRows(shopKeys(s)) + provisions()
       case 'hotel':
         return lodging(n)
-      case 'bank':
-        return bank('desk')
       case 'sell':
         return s.items.tool
           ? row('sell', '卖掉工具箱', '站前旧货摊', '+¥90', 'tool')
@@ -748,6 +745,7 @@
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
+      (n === 3 ? '' : row('nav:teller', Purse.cashpoint(s).name, '现金存取 · 专项代收', '进门', 'wallet')) +
       (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
       (s.waypoint === 'water-' + n ? '' : Exposure.waterLink(s, ui)) +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
@@ -1432,6 +1430,7 @@
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
     else if (old.mobileShift && !s.bench && !s.shift)
       path = [Mobile.service(old.mobileShift) ? 'area:' + s.loc : 'battery']
+    else if (old.tellerShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['teller']
     else if (old.waterpostShift) path = []
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
@@ -1464,7 +1463,7 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && args[0] !== 'scratch' && !s.mobileShift && !s.transitShift && !s.waterpostShift)
+    if (s.mode === 'city' && args[0] !== 'scratch' && !Venues.get(shift)?.ownReceipt)
       Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
@@ -1996,22 +1995,7 @@
         break
       }
       case 'wallet': {
-        const gate = Purse.cashpoint(s)
-        if (a === 'draw' || a === 'deposit')
-          confirm(
-            gate.name,
-            (a === 'draw' ? '取出' : '存入') +
-              ' ¥' +
-              b +
-              '。用时 ' +
-              gate.time +
-              ' 分钟，手续费 ¥' +
-              gate.fee +
-              '。',
-            '办理',
-            [k, a, b]
-          )
-        else if (a === 'bill')
+        if (a === 'bill')
           confirm('补扣手机账单', '扣除 ' + cash(s.l.bill.arrears) + '，恢复线上付款。', '补扣', [k, a])
         else run([k, a], 'same')
         break

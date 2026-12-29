@@ -387,7 +387,7 @@
     const pay = q.balance
       ? '<div class="bc-pay">' +
         row('civic:online', '在线缴费', W.date(q.unpaid[0]).md + ' · 电子余额', '¥' + monthly, 'phone') +
-        row('civic:desk', '去代收柜台', counterTime(s) + ' 分钟 · 现金或合付', '¥' + monthly, 'wallet') +
+        row('nav:teller', '去泽行代收柜台', counterTime(s) + ' 分钟 · 现金或合付', '¥' + monthly, 'wallet') +
         '</div>'
       : ''
     const bills =
