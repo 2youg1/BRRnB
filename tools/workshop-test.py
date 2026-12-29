@@ -299,6 +299,9 @@ def small(browser,url,_):
 def livery(g,name):
     data=g.page.evaluate("""key=>{
       const s=JSON.parse(localStorage.getItem(key)),car=Motorpool.card(s,Motorpool.current(s))||Motorpool.batch(Garage.model(s))
+      const rig=WorkshopArt.fleet(s)
+      if(!rig||rig.id!==Motorpool.current(s)||['cab','box','stripe','style','type','drive'].some(k=>rig[k]!==car[k]))
+        throw Error('送修车辆与实际车源不符')
       const canvas=document.querySelector('.wk-view')
       const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
       const pixels=new Map()
