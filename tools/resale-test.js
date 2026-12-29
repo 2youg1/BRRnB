@@ -1,5 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
+const retail = require('./retail-service.js')
 for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world', 'resale']) require('../game/' + p + '.js')
 const { Provisions: I, Resale: R, W } = globalThis
 const copy = (s) => JSON.parse(JSON.stringify(s))
@@ -213,6 +214,10 @@ function trade() {
 
   refused(acquired, 'resale', 'buy', q.key)
   refused(acquired, 'grocer', 'mart', { items: { d11: 1 } })
+  const duplicate = retail.play(acquired, 'grocer', 'mart', { items: { d11: 1 } })
+  assert.match(duplicate.error, /已经备好/)
+  assert.equal(duplicate.s.l.cash, acquired.l.cash)
+  assert.equal(I.qty(duplicate.s, id), I.qty(acquired, id))
   const fixed = step(acquired, 'resale', 'repair', id)
   assert.ok(R.assess(fixed, id).condition > offer(inspected, id).condition)
   refused(fixed, 'resale', 'repair', id)
@@ -225,7 +230,9 @@ function trade() {
   assert.equal(I.qty(sold, id), 0)
   refused(sold, 'resale', 'sell', id)
   refused({ ...sold, loc: 14 }, 'resale', 'buy', q.key)
-  const newItem = step(at(), 'grocer', 'mart', { items: { d14: 1 } })
+  const newItem = retail.visit(at(), step, 'grocer', 'mart', { items: { d14: 1 } })
+  assert.equal(I.qty(newItem, 'd14'), 1)
+  assert(!newItem.retailShift)
   const newSold = step(newItem, 'resale', 'sell', 'd14')
   assert.ok(newSold.l.cash < base.l.cash)
   const appointed = contact(at(9, 14), 'd17')
