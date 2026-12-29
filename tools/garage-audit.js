@@ -28,7 +28,8 @@ function run(s, ...cmd) {
   const result = W.step(s, ...cmd)
   assert(!result.error, cmd.join(' ') + ' ' + result.error)
   steps++
-  return loaded(result.s)
+  const after = loaded(result.s)
+  return cmd[0] === 'forecourt' ? after : require('./forecourt-service.js').finish(after, run)
 }
 const api = {
   L,
@@ -71,6 +72,7 @@ function trade(s, id, method, act = visit, inspect = true) {
       G.tick(s, api)
     }
   }
+  const log = s.history.length
   const before = G.position(s),
     q = G.quote(s, method, id)
   if (method.startsWith('finance')) assert.equal(q.count, Number(method.at(-1)))
@@ -91,13 +93,27 @@ function trade(s, id, method, act = visit, inspect = true) {
       before.vehicle -
       q.commission
   )
-  assert.equal(s.tank, undefined)
+  const parked = s.history.slice(log).filter((e) => e.text.includes('挪车 0.5 公里'))
+  const fresh = { ...s, tank: undefined, garage: { ...s.garage, driven: 0, distance: 0 } }
+  if (!parked.length) assert.equal(s.tank, undefined)
+  else {
+    assert.ok(id && act !== runLot)
+    const reposition = clone(fresh)
+    for (const e of parked) {
+      reposition.t = e.at
+      const q = E.relocation(reposition)
+      assert.ok(!q.blocked && e.text.includes(q.text))
+      E.reposition(reposition, q)
+    }
+    assert.deepEqual(s.tank, reposition.tank)
+    assert.equal(s.garage.distance, parked.length / 2)
+  }
   if (id) {
     assert(q.price >= 500000 && after.net < before.net)
-    const v = E.status(s)
+    const v = E.status(fresh)
     assert(Math.abs(v.raw / v.full - 0.325) <= 0.075001)
     assert.equal(v.raw, v.usable + Math.round(1000 * v.locked))
-    assert.equal(G.odometer(s), s.garage.start)
+    assert.equal(G.odometer(s), s.garage.start + Math.floor(parked.length / 2))
   } else {
     assert.equal(q.commission, method === 'offer' ? Resale.settlement(q.gross).fee : 0)
     assert.equal(E.status(s), null)
@@ -126,10 +142,14 @@ function matrix(seed) {
       const second = trade(clone(first), to, methods[(i + j) % 4], runLot, (i + j) % 3 !== 1)
       const cold = { ...clone(second), loc: 12, t: 65 * W.D + 5 * W.H }
       tank(cold, 0)
-      const route = W.road(cold, 12, 22, true)
-      E.burn(cold, route, api)
-      assert(E.valid(cold))
-      assert.equal(cold.tank.raw, route.energy.add - route.energy.used)
+      const freight = W.road(cold, 12, 22, true)
+      assert.throws(() => E.burn(cold, freight, api), /车况有变/)
+      const route = W.road(cold, 12, 22)
+      const start = clock(cold, cold.t)
+      const drive = require('./forecourt-service.js').step(start, 'travel', 22)
+      assert(!drive.error, drive.error)
+      assert(E.valid(drive.s))
+      assert.equal(drive.s.tank.raw, route.energy.add - route.energy.used)
       drives.add(source + '>' + tank(second, 1 - (j % 2)))
       const sold = trade(second, null, j % 2 ? 'sell' : 'offer', runLot)
       loss = Math.min(loss, before - sold.l.cash)
@@ -206,7 +226,16 @@ function closing(id) {
     const end = run(clock(billed, W.end - 600), 'wait', 30)
     assert(end.t === W.end && end.mode === 'end')
     assert.equal(end.ending === 'lost', short)
-    assert.equal(E.status(end).raw, E.status(car).raw)
+    const moves = end.history.slice(car.history.length).filter((e) => e.text.includes('挪车 0.5 公里'))
+    const expected = clone(car)
+    for (const move of moves) {
+      expected.t = move.at
+      const q = E.relocation(expected)
+      assert(!q.blocked && move.text.includes(q.text))
+      E.reposition(expected, q)
+    }
+    assert.equal(E.status(end).raw, E.status(expected).raw)
+    assert.equal(end.garage.distance, expected.garage.distance)
   }
   let late = buy(43)
   const first = G.due(late)

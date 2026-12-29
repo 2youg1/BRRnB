@@ -561,7 +561,13 @@
         : '') +
       (s.loaded
         ? row('nav:job', '先送货', s.job.name)
-        : primary('travel:' + n, (r.walk ? '步行去' : r.bus ? '乘公交去' : '开往') + zones[n][0]))
+        : (r.energy?.add && s.l.cash < r.fee * 100
+            ? row('nav:energy', '出车费不够', '到补给站看看预算和换油班', '进站', 'truck')
+            : '') +
+          primary(
+            'travel:' + n,
+            (r.walk ? '步行去' : r.bus ? '乘公交去' : r.energy?.add ? '先补给，再开往' : '开往') + zones[n][0]
+          ))
     )
   }
   const jobBoard = (n, freight = false) => Workdesk.board(s, ui, n, freight)
@@ -718,6 +724,9 @@
       CatView.link(s, ui, true) +
       CatView.vetLink(s, ui, n) +
       Parking.claim(s, ui) +
+      (car() && !s.parking?.hold
+        ? row('nav:energy', '沿街补给站', '全天自助 · 92 号油与直流快充', '进站', 'truck')
+        : '') +
       sites.map((_, i) => door(i)).join('') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
@@ -1112,7 +1121,10 @@
       path = ['shift']
     const key = get(),
       oldEl = $('.scroll')
-    if (priorPane !== key || pending) Venues.get(priorPane)?.view().pause?.()
+    if (priorPane !== key || pending) {
+      if (priorPane === 'energy') ForecourtRoom.pause()
+      else Venues.get(priorPane)?.view().pause?.()
+    }
     const scroll = oldEl?.scrollTop || 0
     if (priorPane !== key && (priorPane?.startsWith('aisle:') || priorPane === 'pantry') && key !== 'pantry')
       Aisle.clear()
@@ -1151,15 +1163,20 @@
     const prevFocus = document.activeElement?.dataset?.go
     const venue = Venues.get(key)
     const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
-    const stage = !!venue || driving
+    const stage = !!venue || driving || key === 'energy'
     const resting =
       ['settings', 'credits'].includes(key) &&
       path.some(
-        (k) => Venues.get(k) || (k === 'journey' && !s.journey?.bus) || (k === 'shift' && Driving.active(s))
+        (k) =>
+          Venues.get(k) ||
+          k === 'energy' ||
+          (k === 'journey' && !s.journey?.bus) ||
+          (k === 'shift' && Driving.active(s))
       )
     const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
     panels.classList.toggle('resting', resting)
     if (venue && !same) venue.view().enter(s)
+    if (key === 'energy' && !same) ForecourtRoom.enter(s)
     const [title, content] = key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
     const tools = sheetType === 'handset' ? handset().status(key) : ''
@@ -1200,6 +1217,7 @@
     const type =
       sheetType +
       (venue ? ' ' + venue.skin : '') +
+      (key === 'energy' ? ' forecourt' : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (driving ? ' driving' : '') +
@@ -1234,6 +1252,7 @@
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
+    if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
     if (venue)
       venue.view().mount(same, cfg.still, (ms) => {
         if (Venues.active(s) !== key) return false
@@ -1371,6 +1390,7 @@
     else if (old.journey || old.loc !== s.loc) path = ['curb']
     else if (s.bench || s.shift) path = ['shift']
     else if (old.dockShift) path = s.job ? ['job'] : []
+    else if (old.forecourtShift) path = s.job ? ['job'] : ['energy']
     else if (oldPanel.startsWith('quick:')) path = []
     else if (next === 'same' && s.job === null && get() === 'job') path = []
     else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
@@ -1623,6 +1643,11 @@
       return
     }
     const room = Venues.get(get())?.view()
+    if (get() === 'energy' && k === 'forecourtview') {
+      ForecourtRoom.select(s, a, b)
+      drawPanel()
+      return
+    }
     if (room && k === get() + 'view') {
       room.select(s, a, b)
       drawPanel()
@@ -1826,7 +1851,7 @@
             [k, a],
             ''
           )
-        } else if (Metabolism.intoxicated(s) && road(s, s.loc, +a).energy) {
+        } else if (Metabolism.intoxicated(s) && road(s, s.loc, +a).energy?.add === 0) {
           confirm(
             '酒后还要开车？',
             Habits.sensation(s) + '遮阳板上贴着一行字，喝酒不开车。',
@@ -2131,7 +2156,8 @@
         break
       case 'load':
         if (s.job.count) {
-          const fare = W.road(s, s.job.from, s.job.to, true).fee
+          const route = W.road(s, s.job.from, s.job.to, true)
+          const fare = route.fee
           confirm(
             '到场验收 · ' + s.job.name,
             '垫付货款 ¥' +
@@ -2140,7 +2166,7 @@
               '。装货约 ' +
               loadMin(s, s.job) +
               ' 分钟。未通过不扣款，中途交班不退。',
-            '付 ¥' + (s.job.cost + fare) + ' · 领货',
+            route.energy?.add ? '先去补给站核单' : '付 ¥' + (s.job.cost + fare) + ' · 领货',
             ['load'],
             'job'
           )

@@ -245,6 +245,9 @@
   function dispatch(s, j) {
     if (j.type === 'supply') remove(s, j.key, j.from, j.qty)
   }
+  function putBack(s, j) {
+    if (j.type === 'supply') s.supply.bins[id(j.key, j.from)] += j.qty
+  }
   function receive(s, j, note) {
     if (j.type !== 'supply') return
     const p = s.supply
@@ -379,6 +382,7 @@
     valid,
     assignment,
     dispatch,
+    putBack,
     receive,
     remove,
     view,
