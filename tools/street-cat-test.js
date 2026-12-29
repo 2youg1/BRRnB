@@ -17,7 +17,7 @@ function saved(s) {
 }
 function go(s, ...args) {
   const before = copy(s)
-  const r = W.step(s, ...args)
+  const r = require('./retail-service.js').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ': ' + r.error)
   assert.deepEqual(s, before)
   assert.ok(W.validSave(r.s), JSON.stringify(r.s.cat))

@@ -235,7 +235,7 @@ for (const k of ['meals', 'heat']) {
   const second = W.step(again, 'grocer', 'online', { items })
   assert.match(second.error, /限额/)
   assert.deepEqual(second.s.supply, again.supply)
-  const local = W.step(again, 'buy', k, 'local')
+  const local = require('./retail-service.js').play(again, 'buy', k, 'local')
   assert.equal(local.error, undefined)
   assert.equal(balance(local.s), balance(lock))
   assert.equal(local.s.supply.sold, lock.supply.sold + 2)

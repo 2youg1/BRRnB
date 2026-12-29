@@ -198,7 +198,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days = [],
     subscriptions = {},
     actions = {}
-  let roadInputs = 0,
+  let retailInputs = 0,
+    roadInputs = 0,
     pedalStrokes = 0
   let calls = 0,
     alert = 0,
@@ -239,6 +240,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const retail = require('./retail-service.js')
+    if (retail.handles(s, ...args)) {
+      const done = retail.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      if (s.retailShift) assert.ok(act('retail', 'leave', 'return'))
+      return !!done && !done.retailShift && done.mode === 'city'
+    }
     const hotel = require('./hotel-service.js')
     if (hotel.handles(s, ...args)) {
       const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
@@ -264,8 +271,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       roadInputs++
       if (route.pedal(args[1])) pedalStrokes++
     }
+    if (args[0] === 'retail' && args[1] !== 'door') retailInputs++
     assert.ok(
-      ++calls - roadInputs < 7000 && roadInputs < 7200 && pedalStrokes < 4800,
+      ++calls - roadInputs - retailInputs < 7000 &&
+        retailInputs < 3600 &&
+        roadInputs < 7200 &&
+        pedalStrokes < 4800,
       'Too many actions on day ' + d()
     )
     const r = W.step(s, ...args)
@@ -303,6 +314,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'shelter',
           'stall',
           'grocer',
+          'retail',
           'platform',
           'ration',
           'rhinitis',
@@ -321,7 +333,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (args[0] === 'sleep' && r.s.dream) increment(awakenings, r.s.dream.reason)
     if (args[0] === 'borrow') loans++
     if (args[0] === 'winter' && args[1] === 'register') registered = d()
-    if (args[0] === 'buy') increment(sales, args[1])
+    if (args[0] === 'retail' && args[1] === 'pay')
+      for (const { id, qty } of s.retailShift.items) sales[id] = (sales[id] || 0) + qty
     if (args[0] === 'grocer')
       for (const [id, n] of Object.entries(args[2].items)) sales[id] = (sales[id] || 0) + n
     if (args[0] === 'pantry' && args[1] === 'buy') increment(sales, args[2])
