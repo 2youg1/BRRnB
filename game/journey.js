@@ -50,6 +50,7 @@
   }
   function pullOver(s, api, heat, wait = 30) {
     s.transit = true
+    Driving.parked(s)
     Repose.standby(s, W.shelter(s, heat, wait), api)
     delete s.transit
     api.note(s, '靠边停车', Frost.summary(s))
@@ -138,6 +139,7 @@
       if (a === 'warm') assert(j.stopped && !j.lobby, '临时借座已到时。')
       s.transit = true
       Exposure.act(s, cmd, a, null, api)
+      Driving.parked(s)
       if (a === 'warm') j.lobby = true
       delete s.transit
       return
@@ -150,6 +152,7 @@
     if (a === 'stop') {
       assert(!j.stopped)
       j.stopped = true
+      Driving.parked(s)
       if (j.cab) Object.assign(j.cab, { mirror: '', report: 'stop', cloth: false })
       s.transit = true
       s.warming = true
@@ -245,9 +248,18 @@
     const prev = cuts.get(old)
     if (old.journey && !s.journey) {
       const j = old.journey
+      const turn = j.cab?.axle?.bay || a
       cuts.set(s, {
         road: j,
-        arrivalTurn: j.bus ? '' : a === 'left' ? '左转' : a === 'right' ? '右转' : a === 'ahead' ? '直行' : '',
+        arrivalTurn: j.bus
+          ? ''
+          : turn === 'left'
+            ? '左转'
+            : turn === 'right'
+              ? '右转'
+              : turn === 'ahead'
+                ? '直行'
+                : '',
         back: s.loc === j.from,
         was: j.bus ? (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)) : Driving.position(j),
       })
@@ -408,12 +420,12 @@
     const hold = s.job?.from === target ? line('登记截止', W.clock(s.job.deadline)) : ''
     const clue = Dispatch.clue(s, target)
     const route = j.cab?.back ? '折返' + place(j.from) : place(j.from) + ' → ' + place(j.to)
-    return (
+    const log =
       line(route, W.clock(s.t) + (car ? ' · 约 ' + W.clock(arrival) + ' 到' : '')) +
       (j.impact ? note(impacts[j.impact]) : '') +
       caution +
       (pause ? warn : '') +
-      film +
+      (car ? '' : film) +
       line(j.via, roadFeel(s, weather)) +
       (car ? note(scout.text) : '') +
       (clue ? note(clue) : '') +
@@ -432,7 +444,7 @@
             'back'
           )
         : '')
-    )
+    return car ? Cockpit.logbook(s, film, log, pause) : log
   }
   function enRoute(s, cut) {
     if (!cut?.road || cut.unload) return ''
@@ -500,13 +512,25 @@
     const cockpit = Driving.active(s) && Driving.observe(s)
     const report = b.cab?.done ? Driving.report(b.cab) : ''
     const r = Parking.scout(s, j.to, arrival)
+    const film = scene(s, road, progress(s), 'haul', r.high, cockpit).film
+    if (cockpit) return film
     return (
-      scene(s, road, progress(s), 'haul', r.high, cockpit).film +
+      film +
       '<small class="route-caption">' +
       report +
       (b.step === 0 ? route.via + '　→　' + place(j.to) : r.text) +
       '</small>'
     )
   }
-  globalThis.Journey = { valid, act, view, curb, freight, prepare, loaded, drivingRisk }
+  globalThis.Journey = {
+    motion: (s) => cuts.get(s)?.motion,
+    valid,
+    act,
+    view,
+    curb,
+    freight,
+    prepare,
+    loaded,
+    drivingRisk,
+  }
 })()

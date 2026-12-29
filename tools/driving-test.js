@@ -39,6 +39,26 @@ function until(s, kind) {
   }
   throw Error('没找到路况 ' + kind)
 }
+function roll(s, key, report) {
+  for (let i = 0; i < 9; i++) {
+    s = step(s, 'drive', key)
+    if (s.journey.cab.report === report) return s
+  }
+  throw Error('没有经过路况 ' + report)
+}
+function fork(s, rejectLast = false) {
+  const dir = Driving.observe(s).signs.indexOf(Driving.observe(s).goal) === 0 ? 1 : -1
+  for (let i = 0; i < 14; i++) {
+    const action = ride.next(s, dir)
+    if (rejectLast && W.step(s, ...action).error) {
+      reject(s, ...action)
+      return s
+    }
+    s = step(s, ...action)
+    if (!rejectLast && (s.journey?.cab || s.bench?.cab)?.missed) return s
+  }
+  throw Error('没有到分道口')
+}
 const base = at()
 const trip = step(base, 'travel', 8)
 const quote = W.road(base, 0, 8)
@@ -54,8 +74,8 @@ for (const args of [
   ['wait', 30],
   ['mark', ''],
   ['drive', 'ahead'],
-  ['drive', side],
-  ['drive', first.blocked],
+  ['drive', 'reverse'],
+  ['drive', 'turn'],
   ['drive', 'relief'],
   ['drive', 'beam'],
   ['drive', 'cloth'],
@@ -66,7 +86,12 @@ for (const args of [
 const mirror = step(trip, 'drive', side === 'left' ? 'lmirror' : 'rmirror')
 assert.equal(mirror.t, trip.t)
 assert.ok(Driving.observe(mirror).passing)
-const emergency = step(mirror, 'drive', side)
+const steering = step(trip, 'drive', side)
+assert.equal(steering.t, trip.t)
+assert.equal(Driving.observe(steering).a.z, 0)
+reject(steering, 'drive', 'gas')
+reject(step(trip, 'drive', first.blocked), 'drive', 'gas')
+const emergency = step(step(mirror, 'drive', side), 'drive', 'gas')
 assert.equal(emergency.t - mirror.t, 180)
 assert.equal(emergency.journey.cab.step, 0)
 assert.equal(emergency.garage.distance, trip.garage.distance)
@@ -74,7 +99,7 @@ assert.equal(emergency.journey.cab.report, 'panic')
 const clear = step(mirror, 'drive', 'brake')
 assert.equal(Driving.observe(clear).passing, '')
 reject(clear, 'drive', 'brake')
-const next = step(clear, 'drive', side)
+const next = until(step(clear, 'drive', side), 'cross')
 assert.equal(next.journey.cab.step, 1)
 assert.equal(next.journey.cab.mirror, '')
 const quick = ride.through(step, next)
@@ -85,29 +110,31 @@ assert.deepEqual(ride.finish(read(mirror)).s, quick)
 assert.equal(ride.finish(emergency).s.t - quick.t, 180)
 reject(quick, 'drive', side)
 const cross = until(next, 'cross')
-const hard = step(cross, 'drive', 'ahead')
-assert.equal(hard.t - cross.t, 180)
+const hard = roll(cross, 'gas', 'red')
+assert.equal(hard.t - cross.t, 180 + hard.journey.cab.axle.paid * 60)
 assert.equal(hard.journey.cab.step, cross.journey.cab.step)
 assert.equal(ride.finish(hard).s.t - quick.t, 180)
 const hole = until(next, 'hole')
-const bump = step(hole, 'drive', 'ahead')
+const bump = roll(hole, 'gas', 'knock')
 assert.equal(bump.journey.cab.report, 'knock')
 assert.equal(ride.finish(bump).s.t - quick.t, 360)
-const creep = step(step(hole, 'drive', 'brake'), 'drive', 'ahead')
+const creep = roll(step(hole, 'drive', 'brake'), 'coast', 'crawl')
 assert.equal(creep.journey.cab.report, 'crawl')
 assert.equal(ride.finish(creep).s.t - quick.t, 120)
 const sign = until(next, 'sign')
 assert.ok(!Driving.canReturn(sign.journey))
 reject(sign, 'drive', 'back')
-const wrong = (s) => (ride.next(s)[1] === 'left' ? 'right' : 'left')
-const missed = step(sign, 'drive', wrong(sign))
+const missed = fork(sign)
 const loop = Driving.observe(sign).loop
-assert.equal(missed.t - sign.t, 300)
-assert.equal(missed.journey.left, sign.journey.left)
+assert.equal(missed.t - sign.t, 300 + missed.journey.cab.axle.paid * 60)
+assert.equal(missed.journey.left + missed.journey.cab.axle.paid, sign.journey.left)
 assert.equal(missed.tank.raw, sign.tank.raw - loop.units)
-assert.equal(missed.garage.distance, sign.garage.distance + 1)
+assert.equal(
+  missed.garage.distance + Driving.remaining(missed.journey),
+  sign.garage.distance + Driving.remaining(sign.journey) + 1
+)
 assert.equal(missed.journey.cab.missed, true)
-reject(missed, 'drive', wrong(missed))
+assert.match(W.step(fork(missed, true), 'drive', 'coast').error, /挡杆/)
 const caught = ride.through(step, read(missed))
 assert.equal(caught.t - quick.t, 300)
 assert.equal(caught.l.cash, quick.l.cash)
@@ -116,27 +143,33 @@ assert.equal(caught.history.filter((e) => e.title === '错过路口').length, 1)
 assert.equal(caught.history.filter((e) => e.title.startsWith('行车联')).length, 1)
 const dry = copy(sign)
 dry.tank.raw = 0
-for (const action of ['demist', 'warm', wrong(sign)]) reject(dry, 'drive', action)
+for (const action of ['demist', 'warm']) reject(dry, 'drive', action)
+const noExit = fork(dry, true)
+assert.match(W.step(noExit, 'drive', 'coast').error, /油电/)
+const stoppedShort = step(noExit, 'drive', 'brake')
+const retreat = step(stoppedShort, 'drive', 'reverse')
+assert.equal(retreat.t - stoppedShort.t, 60)
+assert.equal(ride.finish(retreat).s.loc, 8)
 assert.equal(ride.through(step, dry).loc, 8)
 const late = at(21)
 const dark = step(late, 'travel', 8)
 let dusk = dark
 while (Driving.observe(dusk).kind !== 'hole') dusk = step(dusk, ...ride.next(dusk))
 assert.ok(Driving.observe(dusk).unlit)
-reject(dusk, 'drive', 'ahead')
+reject(dusk, 'drive', 'gas')
 const flash = step(dusk, 'drive', 'beam')
 assert.ok(!Driving.observe(flash).unlit)
 assert.equal(ride.finish(flash).s.t, late.t + W.road(late, 0, 8).min * 60)
 const cold = step(W.create(2030, 'ice'), 'travel', 1)
 const wet = Driving.observe(cold)
 assert.ok(wet.fog && wet.spray)
-reject(cold, 'drive', 'left')
+reject(cold, 'drive', 'gas')
 const demisted = step(cold, 'drive', 'demist')
 assert.equal(demisted.tank.raw, cold.tank.raw - wet.fan.units)
 assert.ok(demisted.cabin.glass > cold.cabin.glass)
 assert.ok(!Driving.observe(demisted).fog)
 reject(demisted, 'drive', 'demist')
-reject(demisted, 'drive', 'ahead')
+reject(demisted, 'drive', 'gas')
 const warmed = step(demisted, 'drive', 'warm')
 assert.equal(warmed.tank.raw, demisted.tank.raw - wet.warm.units)
 assert.ok(warmed.cabin.temp > cold.cabin.temp)
@@ -324,13 +357,13 @@ function freight() {
   assert.ok(board.wide)
   assert.equal(board.goal, W.zones[run.to][0])
   const wrong = board.signs[0] === board.goal ? 'right' : 'left'
-  reject(lastJob, 'drive', wrong)
+  reject(step(lastJob, 'drive', wrong), 'drive', 'gas')
   let sideView = step(lastJob, 'drive', wrong === 'left' ? 'lmirror' : 'rmirror')
   if (Driving.observe(sideView).passing) sideView = step(sideView, 'drive', 'brake')
-  const detour = step(read(sideView), 'drive', wrong)
+  const detour = fork(read(sideView))
   assert.equal(detour.garage.distance, 1)
   assert.equal(detour.tank.raw, paidHeat.tank.raw - board.loop.units)
-  assert.equal(detour.workMinutes - lastJob.workMinutes, 5)
+  assert.equal(detour.workMinutes - lastJob.workMinutes, 5 + detour.bench.cab.axle.paid)
   assert.ok(detour.bench.cab.missed)
   reject(detour, 'task', lastJob.bench.task.answer)
   for (const road of [lastJob, detour]) {

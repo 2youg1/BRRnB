@@ -1252,6 +1252,8 @@
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
+    if (driving && !pending) Cockpit.mount(s, cfg.still, Journey.motion(s))
+    else Cockpit.pause()
     if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
     if (venue)
       venue.view().mount(

@@ -77,6 +77,8 @@ def test_street(browser, base, _work):
             assert not game.button('drive:on').count()
             assert '喝过酒，先靠边' in page.locator('.dc-warning').inner_text()
             assert game.button('drive:stop').count()
+            page.locator(".dc-shoulder summary").click()
+            page.wait_for_selector(".dc-field .ra-film:not([inert])")
             game.drive(lambda action: enter(game, action))
             assert game.data()['loc'] == 3
     load(game, 31, 22, 85, 100)

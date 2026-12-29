@@ -238,7 +238,7 @@
     const share = b.segments === 1 ? min : !b.step ? Math.ceil(min / 2) : last ? Math.floor(min / 2) : 0
     return Math.max(0, Math.min(share, chunk(b) - 1 - (last ? 12 * s.job.count : 0)))
   }
-  const driven = (s) => (s.bench.cab?.done ? roadTime(s) : 0)
+  const driven = (s) => (s.bench.cab?.done ? roadTime(s) : s.bench.cab?.axle?.paid || 0)
   const worked = (s) => Math.floor((s.bench.duration * s.bench.step) / s.bench.segments) + driven(s)
   function onRoad(s, min, api, extra) {
     const t = s.t
@@ -280,8 +280,7 @@
     assert(!warning, warning)
     if (Driving.active(s)) {
       assert(cmd === 'drive', '手还握着方向盘，先把这段路开过去。')
-      if (Driving.steer(s, a, api, onRoad) === 'passed') {
-        onRoad(s, roadTime(s), api, 0)
+      if (Driving.steer(s, a, api, onRoad, roadTime(s)) === 'passed') {
         b.cab.done = true
         if (s.mode === 'city') note(s, '货运途中', Driving.report(b.cab))
       }
@@ -341,10 +340,9 @@
           )) +
       (offer && !pending && s.shift.hit ? note('复核单退回，返工多留 ' + offer.late + ' 分钟。') : '') +
       (b.feedback ? note(b.feedback) : '')
-    return (
+    const log =
       (driving ? line(b.job.name + '　' + s.job.count + ' 笼', W.clock(s.t)) : '') +
       (urgent ? Exposure.view(s, ui) : '') +
-      (driving ? Journey.freight(s) : '') +
       status +
       note(notice(s)) +
       (driving ? '' : Journey.freight(s)) +
@@ -352,7 +350,7 @@
       (urgent ? '' : Exposure.view(s, ui)) +
       Physiology.buttons(s, ui) +
       row('retire', '提前收工', '放弃本班收入，垫付款不退')
-    )
+    return driving ? Cockpit.logbook(s, Journey.freight(s), log, urgent) : log
   }
   globalThis.Bench = {
     hiring,
