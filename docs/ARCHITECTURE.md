@@ -2,13 +2,42 @@
 
 [本地运行与检查](../README.md) · [试玩操作](PLAY.md) · [界面标准](INTERFACE.md) · [素材与字体](PROVENANCE.md)
 
+[从点击到结算](#从点击到结算) · [场所接入](#场所接入) · [种子与存档](#一个世界一份进度) · [机制索引](#改动落点) · [验证](#改动怎么验证) · [构建与发布](#构建与发布)
+
 ## 从点击到结算
 
-1. [浏览器入口](../src/main.ts)按依赖顺序加载模块。游戏代码使用 JavaScript，页面外壳和图表使用 Solid 与 TypeScript。[HTML](../game/index.html)定义场景层、浮层、反馈和样式表顺序。界面经 [ui.js](../game/ui.js) 分派操作，[Shell](../src/shell.tsx) 渲染。
-2. 玩家动作经 [W.step](../game/world.js) 传入世界。它在输入的副本上检查准入、执行命令、结算动作后果，返回新状态及新增记录。拒绝时返回原状态和错误。读图、切换面板、播放音乐不走模拟时钟。开局从 `W.begin` 进入，测试可用 `W.create` 直接布置场景。
-3. 世界时刻以秒表示。长动作经 `advance` 分段，按整点、到账、到期、关门等边界推进。身体、天气、供给和支付在途中生效。一个班次、一趟行程或一锅饭可跨多次输入。过场画面只呈现已经发生的结果。
-4. [账本](../game/ledger.js)按整数分记账，金额与商店以元计的报价在业务入口换算。交易标识用于去重。电子款和现钞是同一笔现金的不同部分。应收款按到期时刻结算。缺口由[偿付核对](../game/solvency.js)读取账本、车行合同和[专项扣除](../game/benefits.js)计算。
-5. 有效操作后保存整个世界。导入和启动都经过 `W.restore` 与 `W.validSave`。导出的 JSON 不包含音乐偏好、DOM、程序或外部文件。复现问题时固定开局、种子和输入顺序，比较同一模拟时刻的完整状态。
+在桌面浏览器里调试时，先找到玩家提交的命令和当时的世界状态 `s`。如果票面金额错了，从报价规则查起。如果账本金额正确，画面仍显示旧价，就查场所视图和重绘。
+
+| 环节 | 入口 | 职责 |
+| --- | --- | --- |
+| 启动 | [main.ts](../src/main.ts) · [index.html](../game/index.html) | Bun 从 TypeScript 入口按依赖顺序加载脚本。许多 JavaScript 模块执行时把接口挂在 `globalThis`。HTML 定义场景层、浮层和样式表顺序。 |
+| 输入 | [ui.js](../game/ui.js) · [Solid 外壳](../src/shell.tsx) | `Shell.scene` 和 `Shell.panel` 承载画面。界面分派命令、切换视图，读图和播放电台不推进世界时间。 |
+| 规则 | [world.js](../game/world.js) · [准入](../game/admission.js) | 新局从 `W.begin` 进入。一般操作经 `W.step(state, ...args)` 在副本上执行，`action` 检查当前模式、在办事务和准入条件，再分派到对应规则。 |
+| 结果 | [ui.js](../game/ui.js) · [slot.js](../game/slot.js) | 成功返回 `{ s, events }`，界面采用新状态，保存进度并呈现反馈。拒绝返回原状态、`error` 和空事件列表，界面保留原进度。 |
+
+### 三种容易混淆的边界
+
+- **演出和计时。** 鼠标悬停、拖动预览和镜头动画可以只存在于视图。需要实时计时的场所由 `mount` 接收回调，界面检查场所仍在活动，再提交 `W.step(s, key, 'clock', String(ms))`。例如[双灶](../game/galley.js)自行解释传入的毫秒数。改变帧率或开启减动时，要验证相同输入的结算。
+- **拒绝和中断。** 世界时刻 `s.t` 以秒计。`advance(s, min, ...)` 接受分钟数，换算为秒后按整点、到账和到期等边界推进。长动作途中可能触发失温或结局。已经过去的时间和已经发生的收支要保留。拒绝的命令则不能消耗时间或物品。
+- **报价和入账。** 许多店铺以元报价，[账本](../game/ledger.js)以整数分记录流水。核对业务入口的换算、支付来源、交易标识和应收款到期时间。电子款和现钞同属现金，押金返还不计工钱。[偿付核对](../game/solvency.js)还会读取车行合同和[专项扣除](../game/benefits.js)。
+
+## 场所接入
+
+### 跟一次避寒站入住
+
+以[避寒站](HAVEN.md)为例。玩家已登记且床位资格生效，从街口进站，盖章付款，出门后再回来。沿这条路径可以分别检查现场进度、登记资格和付费入住记录。
+
+1. **进站。** [界面](../game/ui.js)在符合条件时将 `winter` 入口转为 `haven enter`。[场所表](../game/venues.js)用键 `haven` 关联规则 `Haven`、视图 `HavenRoom`、样式名和离站提示。`action` 将命令交给 `venue.rules.act(s, a, b, api)`。
+2. **核价。** [haven.js](../game/haven.js) 用 `s.havenShift` 记录排队、窗口、盖章等进度。`invoice` 读取 [Winter](../game/winter.js) 的报价。提交 `pay` 时规则重查资格和票面金额，旧报价失效就拒绝。要调登记费、低温加价或限价，查 `winter.js` 的 `dorms`、`tariff` 和 `quote`。
+3. **入住。** 登记会写入 `s.berth`，其中的 `ready` 决定何时可以租床。付房费后，`Winter.held` 从住宿记录判断有效期，`Winter.current` 还核对街区。离开场所可结束 `havenShift`，已付床位仍由住宿记录确认。`Haven.tidy` 清理已失效的铺位布置。
+4. **呈现。** [haven-room.js](../game/haven-room.js) 处理现场操作，[haven-art.js](../game/haven-art.js) 和 [haven.css](../game/haven.css) 绘制场景。若刷新后还能住却要重新付费，先核对房卡和流水。若能接着住但看不到床，检查视图挂载和画布尺寸。
+
+### 增加或修改一个场所
+
+- **找入口。** [Venues.site](../game/venues.js) 按街面角色或固定位置匹配一部分门面。另一些场所由地图、手机、工牌或休息页进入。先查 [ui.js](../game/ui.js) 的实际命令，再核对营业时间、地点和离场条件。
+- **确定进度存在哪里。** `Venues.active` 通常读取 `s[key + 'Shift']`，灶间键 `kitchen` 使用 `s.cooking`。`Venues.valid` 检查在办场所最多一个，并调用每个场所的 `rules.valid`。新增字段时要处理无该字段的旧档、离场清理和结局。旅店的 `innShift` 与 `innRoom` 也分别管理[现场和房间](HOTEL.md)。
+- **接好两种运行环境。** 浏览器要检查 [main.ts](../src/main.ts) 的导入顺序和 [index.html](../game/index.html) 的样式引用。Node 规则测试还需检查 [venues.js](../game/venues.js) 的条件加载，确保无 DOM 时也能执行。
+- **检查交互。** 对照[界面标准](INTERFACE.md)检查鼠标、键盘、触摸、大字和减动。在拖到一半、已扣款和离场后分别刷新，核对物件、时刻和流水，尤其注意重复提交和取消操作。
 
 ## 一个世界，一份进度
 
@@ -17,26 +46,45 @@
 - 用 `WorldSeed.at(seed, index, channel, ...keys)` 取指定位置的值，或用 `WorldSeed.stream(seed, channel, ...keys)` 在一次生成中连续抽取。天气、车况、排班和事件使用不同的 channel。新增随机项应选稳定的对象标识、日期和序号，避免依赖界面重绘次数和全局调用顺序。
 - 每个世界只有一个根种子。数字种子的历史映射集中在同一模块，业务代码调用同样的接口。固定向量和跨系统回放见[种子测试](../tools/seeds-test.js)。分享种子重建初始条件，分享存档才能继续同一份进度。
 - [存档](../game/slot.js)是浏览器 localStorage 里的 JSON，当前 `schema_version` 为 1。只有一个可玩的槽位，正常换档会尽力保留上一份有效快照。导入前先检查 3 MB 上限、版本、世界记录和[账目一致性](../game/ledger.js)，确认后再替换。导出完整备份保留问津对话，分享副本仅略去顶层 `chats`。显示外部文本时用 [htmlText](../game/plain-text.js)，保持存档原文不变。
-- [借还单](../game/charging.js)由押金流水记录取件时刻、借出街区和支付来源。随身使用量读取同一段模拟时间，[电池](../game/power.js)统一结算各电源的功率、低温余量和损耗。退款记现金流，不计作工钱。
+
+核对旧档时，沿 [`Slot.read`](../game/slot.js) → [`W.restore` 和 `W.validSave`](../game/world.js) → [`Ledger.intact`](../game/ledger.js) 排查。3 MB 限制针对文件导入，本机已有存档走 `resident`。恢复缺省值后仍要核对工单、物品和流水能否互相印证。可用[存档测试](../tools/slot-test.js)检查替换失败时的恢复行为。
 
 ## 改动落点
 
-| 要改什么 | 约束与主要代码 |
+| 要改什么 | 玩法说明与主要代码 |
 | --- | --- |
-| 城区、门面、楼层 | [街区图](ATLAS.md) · [步道留影](HIKE.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) |
-| 开车、驻车和换车 | [装卸货](DOCK.md) · [沿途](JOURNEY.md) · [驾驶室](DRIVING.md) · [路耗](ENERGY.md) · [补给](FORECOURT.md) · [停车](PARKING.md) · [车宿](CAMP.md) · [车行](GARAGE.md) |
-| 工作与突发状况 | [工种](SHIFTS.md) · [准入](../game/admission.js) · [工序](../game/bench.js) · [在场规则](../game/venues.js) · [汽修工位](WORKSHOP.md) · [交班小摊](HAWKER.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧短工](PIER.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) |
-| 温度与身体 | [门诊](CLINIC.md) · [气象](CLIMATE.md) · [受冻](FROST.md) · [旅店](HOTEL.md) · [公共浴场](BATH.md) · [睡眠保暖](THERMAL.md) · [凝露](MOISTURE.md) · [体力](PHYSIOLOGY.md) · [病伤](COMPLICATIONS.md) |
-| 市场与营养 | [供给](GRID.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) · [旧市彩票站](LOTTERY.md) |
+| 街区与出行 | [街区图](ATLAS.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) · [公交与步行](TRANSIT.md) · [步道留影](HIKE.md) |
+| 驾驶与货运 | [驾驶室](DRIVING.md) · [车轮与踏板](AXLE.md) · [沿途](JOURNEY.md) · [装卸货](DOCK.md) · [路耗](ENERGY.md) · [补给站](FORECOURT.md) |
+| 车宿与换车 | [停车](PARKING.md) · [车宿](CAMP.md) · [暖风工坊](POWER-BAY.md) · [车行合同](GARAGE.md) · [寄售场](MOTORS.md) · [汽修工位](WORKSHOP.md) |
+| 招工与交接 | [工种](SHIFTS.md) · [工序](../game/bench.js) · [劳务邮局](POST.md) · [交班小摊](HAWKER.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧](PIER.md) |
+| 城市与寒潮 | [气象](CLIMATE.md) · [供给](GRID.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) · [避寒站](HAVEN.md) · [旅店](HOTEL.md) · [住宿计价](../game/winter.js) |
+| 身体与休息 | [体力](PHYSIOLOGY.md) · [受冻](FROST.md) · [保暖](THERMAL.md) · [凝露](MOISTURE.md) · [病伤](COMPLICATIONS.md) · [门诊](OUTPATIENT.md) · [随访](CLINIC.md) · [浴场](BATH.md) |
+| 饮食与补水 | [早市](PRODUCE.md) · [卖场](RETAIL.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [灶间](STOVE.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) · [公厕与饮水](WATERPOST.md) · [饮水记录](../game/hydration.js) |
+| 钱款与物件 | [银行](TELLER.md) · [旧货摊](SALVAGE.md) · [彩票站](LOTTERY.md) · [充电宝借还和押金](../game/charging.js) · [电池余量和损耗](../game/power.js) |
 | 街边的苹果箱 | [相遇、养护与离别](../game/street-cat.js) · [每日故事](../game/cat-stories.js) · [操作与日记](../game/cat-view.js) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
-| 信息和声音 | [手机与支付](HANDSET.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
-
-[场所注册表](../game/venues.js)连接街区、招工纸和在办的工单。结算在世界层调用场所规则，读档时只接受一张在办单。界面仅保管光标、动作和未提交的工具位置。
+| 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
 
 ## 改动怎么验证
 
-- 规则先跑对应的 `tools/*-test.js`。需要其他系统一起运行时，参数见[统一入口](../tools/test.ts)。整季策略用 `node tools/season-study.js --seeds=上南泽,BRR-6B5E-631B-B073-51F7,BRR-0-2030 --policies=prepared,frugal --restoreEvery=1 --json`。每个模拟日结束回读一次，进度写入标准错误，标准输出只给 JSON。前两个输入在同一策略下应产生相同记录。工具中的策略可使用固定时刻和测试状态，不等同于真实玩家表现。
-- 页面先构建，再对照 [web-test](../tools/web-test.py) 与 [town-test](../tools/town-test.py)。观察加载、按下、转场、打断、返回、刷新后继续。按模块选用手机、街区、楼内、工位等浏览器脚本。录像和采样落到 `local/`。
-- 馆藏由 `reading-*.js` 与 `evidence-*.js` 关联。用 `node tools/research.js` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
+从仓库根目录执行。复现时固定游戏版本、种子、开局选项、地点、时刻和命令顺序。规则测试可以用 `W.create` 布置场景。浏览器测试从玩家能操作的入口检查转场、打断、返回和刷新。
+
+| 范围 | 命令 | 核对内容 |
+| --- | --- | --- |
+| 单个场所 | [`node tools/haven-test.js`](../tools/haven-test.js) | 比较操作前后的输入对象、拒绝结果、存读档前后重放的状态。 |
+| 场所与世界 | [`node tools/venues-test.js`](../tools/venues-test.js) · [`bun run test`](../tools/test.ts) | 检查在办事务，再跑全部 `*-test.js`。部分套件由统一入口附加 `--integrated`。 |
+| 桌面 Web | `bun run build` 后运行 [`python -B tools/haven-test.py`](../tools/haven-test.py) | 需要 Python Playwright 和 Chromium。按场所单独运行，补充 [web-test](../tools/web-test.py)、[town-test](../tools/town-test.py) 和[存档测试](../tools/save-test.py)。 |
+| 行为改动 | [`bun run verify`](../package.json) | 检查、排版、规则测试、构建和指定的浏览器套件。场所专用的 Python 脚本要核对是否包含在 `browser` 中。 |
+
+用[整季模拟](../tools/season-study.js)检查跨日变化。下例每个模拟日结束时回读一次，标准输出为 JSON，进度写入标准错误。前两个种子在同一策略下应产生相同记录。模拟策略可以使用固定时刻和测试状态，评估玩家体验仍要实玩。
+
+```sh
+node tools/season-study.js --seeds=上南泽,BRR-6B5E-631B-B073-51F7,BRR-0-2030 --policies=prepared,frugal --restoreEvery=1 --json
+```
+
+馆藏由 `reading-*.js` 与 `evidence-*.js` 关联。用 `node tools/research.js` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
+
+## 构建与发布
+
 - [工作区清单](../tools/workspace.py)读取根目录忽略规则。[构建](../tools/build.ts)只把运行文件复制到暂存目录，拟音直接嵌入脚本。校验通过再替换 `dist/`，发现手动改动时将旧目录保留在 `local/`。原生模式把[启动器](../native/launcher.ts)编译成本机可执行程序，仍需旁边的 `web/`。源码包和网页包均在[打包时](../tools/package_build.py)按清单生成。
 - [Release 工作流](../.github/workflows/release.yml)在推送新版本标签 `vX.Y.Z` 时运行。标签去掉 `v` 后须与该提交的 `package.json` 版本一致。工作流从标签取代码，按 `packageManager` 安装 Bun，调用 `bun run package`。发布前复核标签指向和校验值，随后上传含 Linux x64 AOT 启动器的离线包、源码包和 SHA-256 清单。补发已有标签时，从 Actions → Release → Run workflow 选择 `main` 并填写目标标签。已公开的同名版本会保留原有附件。
+- [npm 启动器](NPM.md)独立发布。根 [package.json](../package.json) 标记为 `private`，[npm 打包脚本](../tools/npm-pack.ts) 在临时目录生成单独的清单和启动包。[启动入口](../native/npm.ts) 按 npm 包版本查找同版本 Release，校验并缓存网页文件。排查启动版本差异时，分别核对 npm 的 `latest` 和 GitHub 的最新正式版。

@@ -1,40 +1,56 @@
 <h1 align="center">BRR&amp;B</h1>
 
-> 我一个人没办法完成这个游戏所有的设想，因此我想借助社区的力量做得能比一个人所想的更好，欢迎参与到游戏的开发中，和大家一起讨论灵感或贡献你的力量。
-
 <p align="center">
-  <a href="https://github.com/2youg1/BRRnB/discussions"><b>讨论灵感</b></a>　·
-  <a href=".github/CONTRIBUTING.md"><b>参与开发</b></a>　·
-  <a href="https://github.com/2youg1/BRRnB/issues/new/choose">反馈问题</a>
+  <a href="https://deepwiki.com/2youg1/BRRnB"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://www.npmjs.com/package/@2youg1/brrnb"><img src="https://img.shields.io/npm/v/@2youg1/brrnb" alt="npm 启动器版本"></a>
+  <a href="https://github.com/2youg1/BRRnB/releases/latest"><img src="https://img.shields.io/github/v/release/2youg1/BRRnB?label=Release" alt="GitHub 最新发行版"></a>
 </p>
 
-![上南泽入夜，高架上的车灯沿河亮起。享平捧着热饮，坐在货厢门口。](game/art/title.png)
+<p align="center"><b>一辆车，过完一百天。</b>　可以离线玩的中文单人城市生存经营游戏</p>
 
-<p align="center"><b>上南泽市　·　2030 年冬　·　客满</b></p>
 <p align="center">
   <a href="https://github.com/2youg1/BRRnB/releases/latest"><b>下载游戏</b></a>　·
   <a href="#在本地玩">运行方法</a>　·
   <a href="docs/PLAY.md">第一夜</a>　·
   <a href="docs/ATLAS.md">街区图</a>　·
   <a href="docs/OST.md">上南泽电台</a>　·
-  <a href="#roadmap">Roadmap</a>
+  <a href="#roadmap">Roadmap</a>　·
+  <a href="#一起做上南泽">参与开发</a>
 </p>
+
+![上南泽入夜，高架上的车灯沿河亮起。享平捧着热饮，坐在货厢门口。](game/art/title.png)
+
+<p align="center"><b>上南泽市　·　2030 年冬　·　客满</b></p>
 
 > 还剩半片吐司，回来再吃。
 
 享平出门时还在担心迟到。等他抱着纸箱回家，公寓已经换了锁。
 
-**一辆车，过完一百天。** 白天拉货，晚上铺床。接下最后一趟远单，就得先把被子收起来。等货送完，洗衣店早就不收客了。好在车载电台还有信号。
-
-BRR&B 是一款可以离线玩的中文单人城市生存经营游戏。手机订阅、配送和问答都在本机模拟，只花游戏里的钱。
+白天拉货，晚上铺床。接下最后一趟远单，就得先把被子收起来。等货送完，洗衣店早就不收客了。好在车载电台还有信号。
 
 ## 在本地玩
 
-**[下载试玩包](https://github.com/2youg1/BRRnB/releases/latest)**　在 Assets 中选择 `BRRnB-版本号.zip`，例如 `BRRnB-0.1.4.zip`。完整解压，打开「开始游戏.html」。Linux x64 也可以在解压目录运行 `./BRRnB`，保留旁边的 `web/` 目录。操作与存档见[享平的第一夜](docs/PLAY.md)。
+**想玩最新版，先[下载试玩包](https://github.com/2youg1/BRRnB/releases/latest)。** 在 Assets 中选 `BRRnB-版本号.zip`，完整解压后双击「开始游戏.html」。Linux x64 也可以运行 `./BRRnB`，保留旁边的 `web/` 目录。操作和存档见[享平的第一夜](docs/PLAY.md)。
 
-**用 Bun 启动**　安装 Bun 1.5 或更新版本，运行 `bunx @2youg1/brrnb`。首次启动会下载试玩包并打开浏览器。参见 [Bun 启动器](docs/NPM.md)。
+手机订阅、配送和问答都在本机模拟，只花游戏里的钱。
 
-**从源码开始**　从同一版 Release 下载以 `-Source.zip` 结尾的源码包并解压，准备 Bun 1.5、Node.js 24 和 Python 3.12。在项目根目录运行下面两行。
+<details>
+<summary><b>用 Bun 启动</b></summary>
+
+安装 [Bun](https://bun.com/) 1.5 或更新版本，在终端运行以下命令。
+
+```sh
+bunx @2youg1/brrnb
+```
+
+[启动器](docs/NPM.md)首次运行会下载与 npm 包同版本的试玩包并打开浏览器。npm 和 GitHub Release 分别发布，版本可能不同。游戏期间请保持终端运行。
+
+</details>
+
+<details>
+<summary><b>从源码构建</b></summary>
+
+克隆本仓库，或从 [Releases](https://github.com/2youg1/BRRnB/releases) 下载以 `-Source.zip` 结尾的源码包并解压。准备 Bun 1.5、Node.js 24 和 Python 3.12，在项目根目录运行以下命令。
 
 ```sh
 bun install --frozen-lockfile
@@ -43,15 +59,21 @@ bun run build
 
 构建完成后打开[开始游戏.html](开始游戏.html)。如果浏览器限制本地文件，运行 `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web`，再访问 [127.0.0.1:8000](http://127.0.0.1:8000/)。
 
-### 把这个冬天交给朋友
+</details>
+
+### 存档与分享
+
+游戏只有一个当前存档。浏览器按站点分别保存进度，切换启动方式或浏览器前，先在设置里导出「完整备份」。
 
 | 想怎么玩 | 在哪儿操作 |
 | --- | --- |
 | 从同一个早晨出发 | 在工资单填同一个世界种子，比如 `鱼在车窗上游泳`。约好游戏版本、存款和离职补偿，再看各自把车停在了哪儿。 |
 | 把第十七天交给另一个人 | 在设置里选「分享副本」。朋友用「载入存档」打开 JSON，就能接着玩。副本会去掉问津对话，保留账本和随车本。 |
-| 给自己留一份进度 | 有效行动后自动保存。换浏览器或载入别人的档之前，先选「完整备份」。游戏只有一个当前存档。 |
+| 带着进度换设备 | 在新设备上选「载入存档」，打开完整备份。确认前先检查是否需要保留新设备上的进度。 |
 
 ## 这座城里有什么
+
+天没亮，去渔港[早市](docs/PRODUCE.md)挑菜。中午到渔港[照看两口灶](docs/GALLEY.md)，趁鱼还没煎焦把另一份端出去。下班时起了风，去[避寒站](docs/HAVEN.md)查供暖、灌个热水袋，到共享灶[做顿晚饭](docs/STOVE.md)。
 
 | 去处 | 你会碰到什么 |
 | --- | --- |
@@ -65,20 +87,29 @@ bun run build
 
 ## Roadmap
 
+### 接下来的计划
+
 | 版本 | 重点 | 目标 |
 | --- | --- | --- |
-| V0.1.0 | 游戏整体框架 | 从离职当天玩到第 100 天。打工、补给、停车、车宿和手机服务共用一条时间线，支持自动存档、备份分享、世界种子与多种结局。 |
-| V0.1.1 | 停车、睡眠与日常开销 | 付不起泊位费时可以应急留宿，欠费留车后能步行接活。睡眠按周期恢复，新增烟摊、两家酒吧和设置里的「放弃本局」。 |
-| V0.1.2 | 体感、问路与手机布局 | 在地图上点开体感就能吃喝或休息。问津可以查店名、标路线，小屏上把图层和缩放等工具收进「更多」。 |
-| V0.1.3 | 驾驶、装卸与街区生活 | 看镜开车，在街口下车进店。亲手装卸签收、倒车入位、加油充电和试驾换车，也能住店、接修车和洗护短工、到渔港掌勺，或在夜班吧台调酒。 |
-| **V0.1.4 · 当前** | 从早市到避寒站 | 坐公交赶早市，买菜回车做饭。白天在银行、诊所和劳务邮局办事，逛旧货摊或到东站刮票。傍晚沿[海堤拍照](docs/HIKE.md)，降温前去[避寒站](docs/HAVEN.md)查供暖、领床位。修复了旅店空屏和地图重影，货运停车后能直接看见交接物件。 |
 | V0.2.0 | 车辆改装 | 让床铺、储物和载货争用车厢空间。细化内饰、供暖、保温与通风，让改装影响油电开销和睡眠。 |
 | V0.3.0 | 数值、机制与城市设计 | 调整街区功能、通勤、岗位和物价的联动。用多组百日模拟检验不同谋生方式与寒潮下的生存难度。 |
 | V0.4.0 | 文本与文献 | 精简操作说明，把线索放进票据、街谈和手机消息。补充馆藏与预报的研究依据，标明来源和适用范围。 |
 
+### 已发布版本
+
+| 版本 | 重点 | 变化 |
+| --- | --- | --- |
+| [**V0.1.4**](https://github.com/2youg1/BRRnB/releases/tag/v0.1.4) | 从早市到避寒站 | 卖车后可以搭[公交](docs/TRANSIT.md)出行。早市买菜，共享灶开饭。白天在银行、诊所和劳务邮局办事，逛旧货摊或到东站刮票。傍晚沿[海堤拍照](docs/HIKE.md)，降温前去[避寒站](docs/HAVEN.md)查供暖、领床位。修复了旅店空屏和地图重影，货运停车后能直接看见交接物件。 |
+| V0.1.3 | 驾驶、装卸与街区生活 | 看镜开车，在街口下车进店。亲手装卸签收、倒车入位、加油充电和试驾换车，也能住店、接修车和洗护短工、到渔港掌勺，或在夜班吧台调酒。 |
+| V0.1.2 | 体感、问路与手机布局 | 在地图上点开体感就能吃喝或休息。问津可以查店名、标路线，小屏上把图层和缩放等工具收进「更多」。 |
+| V0.1.1 | 停车、睡眠与日常开销 | 付不起泊位费时可以应急留宿，欠费留车后能步行接活。睡眠按周期恢复，新增烟摊、两家酒吧和设置里的「放弃本局」。 |
+| V0.1.0 | 游戏整体框架 | 从离职当天玩到第 100 天。打工、补给、停车、车宿和手机服务共用一条时间线，支持自动存档、备份分享、世界种子与多种结局。 |
+
 ## 一起做上南泽
 
-你上过的夜班、一张看不懂的工资单，或是一场让你改变计划的降温，都可以写进[讨论区](https://github.com/2youg1/BRRnB/discussions)。欢迎带着一段经历来，也欢迎从[第一处改动](.github/CONTRIBUTING.md)开始。
+[讨论灵感](https://github.com/2youg1/BRRnB/discussions) · [反馈问题](https://github.com/2youg1/BRRnB/issues/new/choose) · [贡献指南](.github/CONTRIBUTING.md)
+
+一个人做不完这座城，我想请大家一起把它补全。你上过的夜班、一张看不懂的工资单，或是一场让你改变计划的降温，都可以写进讨论区。哪怕只有一个细节也欢迎。
 
 [代码结构与机制索引](docs/ARCHITECTURE.md) · [界面与文案](docs/INTERFACE.md) · [项目约定](AGENTS.md) · [素材与许可](docs/PROVENANCE.md)
 
