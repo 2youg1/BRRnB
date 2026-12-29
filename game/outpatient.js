@@ -52,6 +52,21 @@
     if (burn && !burn.dressed) choices.push('burn')
     return choices
   }
+  function carried(s, k) {
+    if (k === 'nose') return s.rhinitis?.visits ? 'nose' : ''
+    const o = current(s)
+    if (!o || o.loc !== s.loc || !options(s).includes(k)) return ''
+    if (k === 'lab') return 'request'
+    if (k === 'review' && report(s)) return 'report'
+    if (k === 'fill') return 'script'
+    return ''
+  }
+  function referral(s, p = F(s)) {
+    if (p?.stage !== 'receipt' || !['visit', 'lab', 'review'].includes(p.kind)) return ''
+    const k = options(s).find((k) => ['lab', 'review', 'fill'].includes(k))
+    if (!k || !carried(s, k)) return ''
+    return !quote(s, k).issue || editable(s, k) ? k : ''
+  }
   function quote(s, k) {
     if (k === 'nose') {
       const c = Rhinitis.clinic(s)
@@ -61,10 +76,20 @@
     }
     return Clinic.quote(s, k)
   }
-  function allowed(s, k, api) {
+  function editable(s, k) {
+    const o = current(s)
+    return (
+      !!o &&
+      o.loc === s.loc &&
+      ['request', 'fill'].includes(o.stage) &&
+      ['fill', 'lab', 'review'].includes(k) &&
+      Clinic.counterOpen(s)
+    )
+  }
+  function allowed(s, k, api, edit = false) {
     api.assert(kinds.includes(k), '挂号单上没有这项。')
     const q = quote(s, k)
-    api.assert(!q.issue, q.issue)
+    api.assert(!q.issue || (edit && editable(s, k)), q.issue)
     api.assert(options(s).includes(k), '请核对病历上的科室。')
     return q
   }
@@ -95,7 +120,7 @@
   function needed(s, p = F(s)) {
     switch (p.kind) {
       case 'visit':
-        return report(s) ? ['notes', 'report', 'meal'] : ['notes', 'meal']
+        return report(s) ? ['notes', 'report'] : ['notes', 'meal']
       case 'review':
         return report(s) ? ['report'] : ['notes']
       case 'lab':
@@ -141,7 +166,13 @@
         '鼻科',
         s.rhinitis?.visits ? '复诊单' : '旧票根',
         s.rhinitis?.visits
-          ? '上回在随诊卡上圈了 ' + W.date(s.rhinitis.consult).md + '。'
+          ? s.rhinitis.memory
+            ? '上回写了「' +
+              Rhinitis.caption(s.rhinitis.memory) +
+              '」，圈了 ' +
+              W.date(s.rhinitis.consult).md +
+              '。'
+            : '上回在随诊卡上圈了 ' + W.date(s.rhinitis.consult).md + '。'
           : '白塔医院，2029 年 12 月 9 日。纸薄得能透光。',
       ],
       script: ['取药联', o ? date(o.opened) : '', o?.kind === 'followup' ? '取药联，随诊。' : '取药联，舒护。'],
@@ -187,7 +218,8 @@
           (old ? W.when(previous.at) + ' 那回是 ' + old.value + '。' : '还没有同项旧单。'),
       })
     }
-    if (p.kind === 'visit' || !rows.length) {
+    if ((p.kind === 'visit' && p.paper !== 'report') || !rows.length) {
+      rows.splice(2)
       rows.unshift({ key: 'notes', name: '近况', left: '口述', right: '享平', text: firstNote(s) })
       if (rows.length < 5)
         rows.push({
@@ -206,7 +238,20 @@
           text: '睡醒那会儿是 ' + W.when(s.lastRest) + '。',
         })
     }
+    if (p.paper === 'meal') rows.sort((a, b) => +(b.key === 'meal') - +(a.key === 'meal'))
     return rows.slice(0, 5)
+  }
+  function memories(s) {
+    const last = s.rhinitis.memory
+    return [
+      { key: 'wind', name: '风口', text: W.zones[s.loc][0] + '，窗外' + W.weather(s).sky + '。' },
+      { key: 'wake', name: '睡醒', text: '享平翻过一页。' + Rhinitis.symptom(s.rhinitis) + '。' },
+      {
+        key: 'ticket',
+        name: '票根',
+        text: last ? '旧单夹在下面。上回写了「' + Rhinitis.caption(last) + '」。' : '旧票根，白塔的印还在。',
+      },
+    ].map((l) => ({ ...l, value: Rhinitis.caption(Rhinitis.memory(s, l.key)) }))
   }
   const count = (s, p = F(s)) => (p.kind === 'take' ? 5 : p.kind === 'lab' ? Clinic.order(s).keys.length : 1)
   function strip(s, p = F(s)) {
@@ -233,7 +278,14 @@
   function ready(s, p = F(s)) {
     if (p.kind === 'fill') return parcels(s, p).every((v, i) => !good(s, p, v) || p.packed & (1 << i))
     if (numbered(p))
-      return p.mark === strip(s, p).at && (p.kind === 'nose' || p.kind === 'burn' || p.length === count(s, p))
+      return (
+        p.mark === strip(s, p).at &&
+        (p.kind === 'nose'
+          ? !!p.memory
+          : p.kind === 'burn'
+            ? !LocalHeat.wound(s) || p.unwrapped === true
+            : p.length === count(s, p))
+      )
     return !!p.mark
   }
   const label = (s, k, q) => (k === 'nose' ? Rhinitis.clinic(s).name : Clinic.site(s).name + ' · ' + q.name)
@@ -263,22 +315,42 @@
     if (!ready(s, p)) {
       if (k === 'fill') api.assert(false, '药袋还缺东西。核对联上勾过的包装。')
       if (numbered(p)) {
-        if (k === 'nose') api.assert(false, '月历上的圈和医生写的日期没对上。')
+        if (k === 'nose') {
+          api.assert(p.mark === strip(s, p).at, '月历上的圈和医生写的日期没对上。')
+          api.assert(false, '随诊卡还空着。挑一件今天想记住的事。')
+        }
         api.assert(p.mark === strip(s, p).at, '压线底下的号码和自己的票根对不上。')
+        if (k === 'burn') api.assert(false, '领用联还粘在包上，先把纸封拆开。')
         api.assert(false, '纸边没对齐。夹口要露出全部勾过的行。')
       }
       api.assert(false, '医生把铅笔递了过来。“你先指给我看。”')
     }
+    const memory = k === 'nose' ? Rhinitis.memory(s, p.memory) : undefined
+    const focus = k === 'visit' || k === 'review' ? topics(s, p).find((l) => l.key === p.mark).name : ''
     api.indoors(s, minutes[k])
     if (s.failure) return
-    if (k === 'nose') Rhinitis.finish(s, api)
-    else Clinic.finish(s, k, { name: k === 'burn' ? '烫伤检查与包扎' : titles[k], price: p.price }, api)
+    if (k === 'nose') Rhinitis.finish(s, api, memory)
+    else Clinic.finish(s, k, { name: k === 'burn' ? '烫伤检查与包扎' : titles[k], price: p.price, focus }, api)
     const { at, loc, origin, kind, price, id, min } = p
     s.outpatientShift = { at, loc, origin, kind, price, id, min, stage: 'receipt' }
   }
   function desk(s, p, a, b, api) {
     const { assert, index } = api
     if (a === 'give') return give(s, p, api)
+    if (p.kind === 'nose' && a === 'memory') {
+      assert(
+        memories(s).some((l) => l.key === b),
+        '这枚图章不在随诊卡旁。'
+      )
+      p.memory = b
+      return
+    }
+    if (p.kind === 'burn' && a === 'unwrap') {
+      assert(LocalHeat.wound(s), '医生把材料原封放回。')
+      assert(!p.unwrapped, '领用联已经拆开了。')
+      p.unwrapped = true
+      return
+    }
     if (p.kind === 'fill') {
       const i = index(b),
         item = parcels(s, p)[i]
@@ -307,10 +379,17 @@
     const p = F(s),
       { assert, index } = api
     assert(s.mode === 'city' && !s.failure && !s.asleep && Clinic.site(s), '请到门诊窗口办理。')
-    if (a === 'ticket') {
-      assert(!p || (p.stage === 'form' && p.kind === b), '先收好手上这张号纸。')
-      allowed(s, b, api)
-      s.outpatientShift = { loc: s.loc, at: s.t, kind: b, origin: p?.origin || 'street', stage: 'queue' }
+    if (['ticket', 'attach', 'transfer'].includes(a)) {
+      if (a === 'transfer') assert(b && referral(s, p) === b, '这张回单接不上下一窗。')
+      else assert(!p || (p.stage === 'form' && p.kind === b), '先收好手上这张号纸。')
+      allowed(s, b, api, true)
+      const ticket = { loc: s.loc, at: s.t, kind: b, origin: p?.origin || 'street', stage: 'queue' }
+      if (a !== 'ticket') {
+        const sheet = carried(s, b)
+        assert(sheet && papers(s, ticket).some((l) => l.key === sheet), '夹里没有配套的旧单。')
+        ticket.paper = sheet
+      }
+      s.outpatientShift = ticket
       return
     }
     assert(p, '请先取一张号纸。')
@@ -343,8 +422,11 @@
         api.advance(s, q.extra)
         api.note(s, '过号重排', '走错窗口，绕回队尾多等了 ' + q.extra + ' 分钟。')
         p.at = s.t
-        if (s.failure || quote(s, p.kind).issue) delete s.outpatientShift
-        else if (!papers(s, p).some((l) => l.key === p.paper)) delete p.paper
+        const reason = quote(s, p.kind).issue
+        if (s.failure || (reason && !editable(s, p.kind))) {
+          if (!s.failure) api.note(s, '过号停诊', '多排 ' + q.extra + ' 分钟。' + reason)
+          delete s.outpatientShift
+        } else if (!papers(s, p).some((l) => l.key === p.paper)) delete p.paper
       } else p.stage = 'counter'
       return
     }
@@ -366,10 +448,26 @@
     desk(s, p, a, b, api)
   }
   function receipt(s, p) {
-    if (p.kind === 'nose') return s.rhinitis?.visits > 0 && s.rhinitis.consult >= s.t + 30 * W.D
-    if (p.kind === 'visit') return Clinic.order(s)?.opened === s.t
-    if (p.kind === 'fill') return !Clinic.order(s) && Clinic.receipt(s)?.t === s.t
-    if (p.kind === 'take' || p.kind === 'lab') return report(s)?.t === s.t
+    if (p.kind === 'nose')
+      return (
+        s.rhinitis?.visits > 0 &&
+        s.rhinitis.consult >= s.t + 30 * W.D &&
+        s.rhinitis.memory?.at === s.t - minutes.nose * 60 &&
+        s.rhinitis.memory.loc === p.loc
+      )
+    if (p.kind === 'visit')
+      return (
+        Clinic.order(s)?.opened === s.t && Clinic.order(s).loc === p.loc && Clinic.order(s).stage === 'request'
+      )
+    if (p.kind === 'fill')
+      return (
+        !Clinic.order(s) &&
+        Clinic.receipt(s)?.t === s.t &&
+        s.clinic.pickup.loc === p.loc &&
+        s.clinic.pickup.price === p.price
+      )
+    if (p.kind === 'take' || p.kind === 'lab')
+      return report(s)?.t === s.t && report(s).loc === p.loc && report(s).price === p.price
     if (p.kind === 'review') return !Clinic.order(s) || Clinic.order(s).stage === 'fill'
     return !LocalHeat.wound(s) || LocalHeat.wound(s).dressed
   }
@@ -423,7 +521,12 @@
     const before = { ...s, t: p.at }
     if (!options(before).includes(p.kind) && !(p.kind === 'burn' && paid)) return false
     const q = quote(before, p.kind)
-    if (paid ? q.price !== p.price || q.min !== p.min : q.issue && p.stage !== 'counter') return false
+    if (
+      paid
+        ? q.price !== p.price || q.min !== p.min
+        : q.issue && ((!queued && p.stage !== 'counter') || !editable(s, p.kind))
+    )
+      return false
     if (!form) {
       fields.push('paper')
       if ((!queued || p.paper !== undefined) && !needed(s, p).includes(p.paper)) return false
@@ -443,6 +546,14 @@
         fields.push('mark')
         if (numbered(p)) {
           if (!int(p.mark, 0, 6)) return false
+          if (p.kind === 'nose') {
+            fields.push('memory')
+            if (p.memory !== undefined && !memories(s).some((l) => l.key === p.memory)) return false
+          }
+          if (p.kind === 'burn') {
+            fields.push('unwrapped')
+            if (p.unwrapped !== undefined && p.unwrapped !== true) return false
+          }
           if (['lab', 'take'].includes(p.kind)) {
             fields.push('length')
             if (!int(p.length, 0, 5)) return false
@@ -461,11 +572,15 @@
     titles,
     rooms,
     options,
+    carried,
+    referral,
     quote,
     call,
     needed,
     papers,
     topics,
+    memories,
+    editable,
     count,
     strip,
     numbered,

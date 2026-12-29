@@ -205,12 +205,145 @@ for (const loc of [19, 9, 3]) {
   const seen = next(next(next(next(form))))
   assert.equal(seen.rhinitis.visits, 0)
   assert.match(deny(seen, 'outpatient', 'give'), /月历/)
-  const recovered = receipt(next(seen))
+  const marked = next(seen)
+  assert.match(deny(marked, 'outpatient', 'give'), /空着/)
+  deny(marked, 'outpatient', 'memory', 'unknown')
+  bad(marked, { memory: 'unknown' }, { unwrapped: true })
+  const wake = go(marked, 'memory', 'wake')
+  const recovered = receipt(wake)
+  assert.equal(recovered.rhinitis.memory.value, seen.lastRest)
+  assert.equal(recovered.rhinitis.memory.choice, 'wake')
+  assert.match(Rhinitis.caption(recovered.rhinitis.memory), /醒来/)
+  const wind = receipt(next(marked))
+  assert.equal(wind.rhinitis.memory.choice, 'wind')
+  assert.equal(wind.rhinitis.memory.value, Math.round(W.weather(seen).gust))
+  assert.equal(wind.rhinitis.burden, recovered.rhinitis.burden)
+  const altered = copy(wind)
+  altered.rhinitis.memory.value = -1
+  assert.ok(!W.validSave(altered))
   assert.equal(recovered.rhinitis.visits, 1)
   assert.equal(recovered.t, a.t + q.min * 60)
   assert.equal(recovered.rhinitis.consult, O.strip(seen).due)
   assert.equal(recovered.l.cash, a.l.cash - q.cost * 100)
   deny(recovered, 'outpatient', 'ticket', 'nose')
+  deny(recovered, 'outpatient', 'attach', 'nose')
+  const back = copy(recovered)
+  back.loc = 3
+  back.t = back.rhinitis.consult - 2 * W.D
+  back.lastMeal = back.lastRest = back.t
+  Supply.tick(back)
+  const book = go(back, 'attach', 'nose')
+  assert.equal(book.outpatientShift.paper, 'nose')
+  assert.equal(book.t, back.t)
+  assert.equal(book.l.cash, back.l.cash)
+  assert.ok(
+    O.papers(book)
+      .find((l) => l.key === 'nose')
+      .text.includes(Rhinitis.caption(recovered.rhinitis.memory))
+  )
+  const again = receipt(next(next(next(next(book)))))
+  assert.equal(again.rhinitis.visits, 2)
+  assert.equal(again.rhinitis.consult, recovered.rhinitis.consult + 30 * W.D)
+  const old = copy(recovered)
+  delete old.rhinitis.memory
+  assert.ok(W.validSave(old))
+}
+{
+  const s = patient(3)
+  s.t = 8 * W.D + 10 * W.H
+  s.lastRest = s.lastMeal = s.t
+  Supply.tick(s)
+  for (const min of [1, 25, 70]) {
+    const burn = copy(s)
+    burn.localHeat = {
+      at: s.t,
+      cell: null,
+      mode: 0,
+      hand: null,
+      bottle: false,
+      filled: null,
+      liner: false,
+      body: 0,
+      fingers: 0,
+      warned: true,
+      residue: null,
+      wound: { at: s.t - 8 * W.D + 60 * min, seen: null, site: 'hand' },
+    }
+    assert.ok(W.validSave(burn))
+    const q = Clinic.quote(burn, 'burn')
+    const paid = next(next(next(go(burn, 'ticket', 'burn'))))
+    const aligned = next(paid)
+    let served = aligned
+    if (LocalHeat.wound(aligned)) {
+      assert.match(deny(aligned, 'outpatient', 'give'), /领用联/)
+      served = go(aligned, 'unwrap')
+      deny(served, 'outpatient', 'unwrap')
+      bad(served, { unwrapped: 'yes' }, { memory: 'wind' })
+    } else deny(aligned, 'outpatient', 'unwrap')
+    const done = receipt(served)
+    assert.equal(done.t, s.t + q.min * 60)
+    assert.equal(done.l.cash, s.l.cash - q.price * 100)
+    if (min <= q.min) assert.equal(LocalHeat.wound(done), null)
+    else assert.ok(LocalHeat.wound(done).dressed)
+  }
+}
+{
+  const s = patient(3)
+  deny(s, 'outpatient', 'attach', 'visit')
+  deny(s, 'outpatient', 'transfer', 'lab')
+  const front = go(s, 'ticket', 'visit')
+  const visit = go(next(next(next(next(front)))), 'give')
+  deny(visit, 'outpatient', 'transfer', 'fill')
+  const carry = go(visit, 'transfer', 'lab')
+  const folder = go(visit, 'collect')
+  for (const action of ['ticket', 'attach']) deny({ ...folder, job: { id: 1 } }, 'outpatient', action, 'lab')
+  const later = go(folder, 'attach', 'lab')
+  const separate = go(go(folder, 'ticket', 'lab'), 'pin', 'request')
+  assert.deepEqual(copy(carry), copy(later))
+  assert.deepEqual(copy(carry), copy(separate))
+  assert.equal(carry.l.cash, visit.l.cash)
+  assert.equal(carry.t, visit.t)
+  assert.equal(carry.outpatientShift.paper, 'request')
+  deny(carry, 'outpatient', 'pay', 'mobile')
+  deny(carry, 'outpatient', 'transfer', 'lab')
+  const result = go(next(next(next(next(carry)))), 'give')
+  const review = go(result, 'transfer', 'review')
+  assert.equal(review.outpatientShift.paper, 'report')
+  const checked = play(s, 'checkup', 'take').s
+  const notes = go(go(checked, 'ticket', 'visit'), 'pin', 'notes')
+  const old = go(go(checked, 'ticket', 'visit'), 'pin', 'report')
+  assert.ok(O.topics(notes).some((l) => l.key === 'rest'))
+  assert.deepEqual(
+    O.topics(old).map((l) => l.key),
+    Conditioning.items(Clinic.reports(checked)[0]).map((l) => l.key)
+  )
+  const seen = play(s, 'checkup', 'visit').s
+  const amount = Clinic.quote(seen, 'lab').price
+  const thin = copy(seen)
+  assert.ok(Ledger.post(thin.l, 'other', '过冬物资', amount * 100 - thin.l.cash - 1, thin.t, 0, 'mobile'))
+  if (thin.l.notes > thin.l.cash) thin.l.notes = 0
+  assert.ok(W.validSave(thin))
+  assert.match(deny(thin, 'checkup', 'lab'), /不够/)
+  let counter = next(next(go(thin, 'ticket', 'lab')))
+  deny(counter, 'outpatient', 'pay', 'paper')
+  const cut = Clinic.lines(counter).find((l) => l.selected)
+  counter = go(counter, 'drop', cut.key)
+  assert.equal(Clinic.quote(counter, 'lab').price, amount - cut.price)
+  const reduced = next(counter)
+  assert.equal(thin.l.cash - reduced.l.cash, (amount - cut.price) * 100)
+  const late = copy(s)
+  late.t = W.end - W.D + 20 * W.H
+  late.lastMeal = late.lastRest = late.t
+  Supply.tick(late)
+  assert.match(deny(late, 'outpatient', 'ticket', 'take'), /挂号/)
+  const finalDay = copy(s)
+  finalDay.t = W.end - W.D + 10 * W.H
+  finalDay.lastMeal = finalDay.lastRest = finalDay.t
+  Supply.tick(finalDay)
+  const last = play(finalDay, 'checkup', 'take')
+  assert.ok(!last.error)
+  assert.equal(Clinic.reports(last.s)[0].t, last.s.t)
+  assert.ok(W.validSave(last.s))
 }
 {
   const s = patient(2)

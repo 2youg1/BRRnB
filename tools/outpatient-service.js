@@ -30,6 +30,8 @@ function command(s) {
   if (Outpatient.numbered(p)) {
     const strip = Outpatient.strip(s)
     if (strip.cells[p.mark] !== strip.tag) return action('mark', strip.cells.indexOf(strip.tag))
+    if (p.kind === 'nose') return action('memory', 'wind')
+    if (p.kind === 'burn') return action('unwrap')
     return action('length', Outpatient.count(s))
   }
   return action('mark', Outpatient.topics(s)[0].key)
