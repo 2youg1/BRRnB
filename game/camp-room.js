@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   const art = CampArt
+  let frame, endPaint, hover
   const why = {
     stop: '挡车器就在后轮下。往前挪一点。',
     left: '左后角快挨上护柱了。先往前带一把。',
@@ -20,20 +21,31 @@
   }
   const meters = (cm) => (cm / 100).toFixed(2) + ' m'
   const number = (i) => '0' + (i + 1)
+  const region = (x, y, width, height) =>
+    'style="--x:' +
+    (100 * x) / 768 +
+    '%;--y:' +
+    (100 * y) / 432 +
+    '%;--w:' +
+    (100 * width) / 768 +
+    '%;--h:' +
+    (100 * height) / 432 +
+    '%;"'
+  const area = (label, ...dims) => 'aria-label="' + label + '" ' + region(...dims)
   const pressed = (y) => 'aria-pressed="' + !!y + '"'
   const box = (id, body) => '<div class="cp-' + id + '">' + body + '</div>'
-  const speech = (body) => '<p class="cp-message" role="status">' + body + '</p>'
   const active = (id) => document.querySelector('.cp-room:not([inert] *) [data-go="' + id + '"]:not(:disabled)')
-  let tab, notice, motion, reset, fromCar, fromAngle, hold, page, last, activeStage, bump
+  let tab, notice, motion, reset, fromCar, hold, page, last, activeStage, bump
   function enter() {
     tab = 'bed'
+    hover = ''
     notice = motion = ''
     reset = true
     page = 0
     fromCar = last = null
-    fromAngle = 0
   }
   function select(s, action) {
+    hover = ''
     if (action === 'tab') tab = tab === 'bed' ? 'glass' : 'bed'
     if (action === 'kiosk') {
       notice = [
@@ -54,11 +66,11 @@
     const c = s.campShift
     if (!c) return
     const prev = old.campShift
+    hover = ''
     motion = args[1]
     reset = c.stage !== prev.stage
     if (reset) tab = 'bed'
     fromCar = motion === 'roll' ? Camp.track(old).car : null
-    fromAngle = c.steer
     notice = ''
     if (motion === 'bed')
       notice =
@@ -148,44 +160,7 @@
                 ? '班车已经开走了'
                 : l.bus[0]
               : '地上有风吹过的雪痕'
-    const direct = (b) => 'camp:choose:' + b.id
-    const canvas =
-      art.lot(s, l) +
-      act('campview:kiosk', '', 'cp-hit cp-booth', 'aria-label="问问值守员"') +
-      (blocked || q
-        ? ''
-        : l.bays
-            .map((b) =>
-              act(
-                direct(b),
-                '',
-                'cp-hit cp-bay cp-bay' + b.id,
-                'aria-label="进 ' + number(b.id) + ' 号' + b.name + '" tabindex="-1"'
-              )
-            )
-            .join(''))
-    const availability = q
-      ? '车在 ' + number(q.spot) + ' 号位 · ' + Camp.layout(s, { ...c, site: q.site }).bays[q.spot].name
-      : '钥匙收好，留在车里'
-    const park = blocked || q ? act('camp:stay', availability, 'cp-gold') : ''
-    const signs = l.bays
-      .map((b) =>
-        act(
-          direct(b),
-          '<b>' +
-            number(b.id) +
-            '</b><span><strong>' +
-            b.name +
-            '</strong><small>' +
-            name(b) +
-            '</small></span><em>' +
-            meters(b.width) +
-            '</em>',
-          'cp-bayrow' + (b.issue ? ' cp-watch' : ''),
-          'data-space="' + b.type + '"'
-        )
-      )
-      .join('')
+
     const price = Camp.nights.includes(c.kind) ? W.sleepPlan(s, c.kind, 0, c.minutes || undefined) : null
     const fee = price?.parking.due
       ? '欠 ¥' + price.parking.due / 100
@@ -196,24 +171,60 @@
             : c.kind === 'stealth'
               ? 0
               : W.shelter(s, c.kind === 'warm').fee))
-    return [
-      canvas,
-      box(
-        'row cp-dim',
-        '<span>车高 ' + meters(car.height) + '</span><span>车宽 ' + meters(car.width) + '</span>'
-      ) +
-        park +
-        (blocked
-          ? speech(blocked) + '<p>值守员把单夹到了雨刷下。</p>'
-          : q
-            ? '<p>还在上一排。上车后可以换位。</p>'
-            : (Camp.previous(s) ? '<p>车还在另一边。选好位再开过去，要 5 分钟和半公里油电。</p>' : '') +
-              box('bays', signs)) +
-        box('row cp-fare', '<span>' + places[c.kind] + '</span><b>' + fee + '</b>'),
-      notice ||
-        CabinAir.warning(s) ||
-        (Camp.curb(c.kind) ? Parking.scout(s, s.loc).text : '入口亮着绿灯。车身两侧的白线已经扫过雪。'),
-    ]
+    const other = Camp.previous(s) && !q
+    const mark = q ? '原位 · ' + number(q.spot) + ' 号' : '留在车里'
+    const controls =
+      act('campview:kiosk', '<i>问问值班员</i>', 'cp-hit cp-booth', area('问问值班员', 20, 93, 92, 114)) +
+      act('campview:duck', '', 'cp-hit cp-duck', area('碰一碰小黄鸭', 695, 291, 38, 35))
+    const spots =
+      blocked || q
+        ? act('camp:stay', mark, 'cp-stay cp-stamp')
+        : l.bays
+            .map((b) => {
+              const tag = number(b.id) + '　' + b.name + ' · ' + meters(b.width) + '　' + name(b)
+              const hint =
+                (other ? '车还在另一边。移车要 5 分钟和半公里油电。' : '') +
+                (b.issue || (b.type === 'bus' && !l.gone ? '车窗上贴了张发车表。' : ''))
+              return act(
+                'camp:choose:' + b.id,
+                '<i>' + b.name + '</i>',
+                'cp-hit cp-bayrow' + (b.issue ? ' cp-watch' : ''),
+                'data-space="' +
+                  b.type +
+                  '" data-note="' +
+                  tag +
+                  ' ' +
+                  hint +
+                  '" ' +
+                  area(tag, art.stopX(b.id) - 53, 202, 106, 99)
+              )
+            })
+            .join('')
+    return {
+      tools:
+        controls +
+        spots +
+        box(
+          'paper',
+          '<b>' +
+            places[c.kind] +
+            '　' +
+            fee +
+            '</b><span>高 ' +
+            meters(car.height) +
+            '　宽 ' +
+            meters(car.width) +
+            '</span>'
+        ),
+      text:
+        notice ||
+        blocked ||
+        (q
+          ? '车还在上一排。上车后可以换位。'
+          : other
+            ? '车还在另一边。选好位再开过去，要 5 分钟和半公里油电。'
+            : '看看车位，留心地锁和横梁。直接点白线里倒车。'),
+    }
   }
   const angle = (v) => Math.round((Math.abs(v) * 180) / Math.PI)
   function drive(s, ui) {
@@ -224,7 +235,6 @@
     const heading =
       angle(q.car.a) < 1 ? '车身正直' : '车尾朝' + (q.car.a < 0 ? '左' : '右') + ' ' + angle(q.car.a) + '°'
     const wheel = ['左满', '左半', '回正', '右半', '右满']
-    const steer = wheel.map((n, i) => act('camp:steer:' + i, n, '', pressed(i === c.steer + 2))).join('')
     bump = q.bump
     const message = q.bump
       ? why[q.bump]
@@ -245,146 +255,155 @@
                 : q.warning === 'left' || q.warning === 'right'
                   ? (q.warning === 'left' ? '左' : '右') + '后角的红线碰到护柱了。倒车时，车尾往打轮的方向偏。'
                   : '黄虚线是车尾两角的走向，车身摆直就回正。'
-    return [
-      art.drive(s, q),
-      box(
-        'radar',
-        '<span>左侧<b>' +
-          radar(q.left) +
-          '</b></span><span>后距<b>' +
-          radar(q.back) +
-          '</b></span><span>右侧<b>' +
-          radar(q.right) +
-          '</b></span>'
-      ) +
-        box(
-          'helm',
-          act('camp:steer:2', art.wheel(c.steer), 'cp-rim', 'aria-label="拖方向盘，点按回正"') +
-            box(
-              'gear',
-              act('camp:roll:ahead', '↑ 前进') +
-                act('camp:roll:pull', '微进') +
-                act('camp:roll:back', '↓ 倒车', 'cp-go') +
-                act('camp:roll:inch', '微倒')
-            )
-        ) +
+
+    const steer = wheel.map((n, i) => act('camp:steer:' + i, n, '', pressed(i === c.steer + 2))).join('')
+    const close = (x) => (x < 25 ? ' cp-near' : '')
+    const mirrors = box(
+      'radar',
+      '<span class="cp-left' +
+        close(q.left) +
+        '">左　' +
+        radar(q.left) +
+        '</span><span class="cp-back' +
+        close(q.back) +
+        '">后距　' +
+        radar(q.back) +
+        '</span><span class="cp-right' +
+        close(q.right) +
+        '">右　' +
+        radar(q.right) +
+        '</span>'
+    )
+    return {
+      tools:
+        mirrors +
+        box('angle', '<span>' + heading + '</span><b>' + wheel[c.steer + 2] + '</b>') +
+        '<button type="button" class="cp-hit cp-rim" ' +
+        area('横拖转向，点按回正', 12, 235, 171, 164) +
+        '><i>拖动打轮 · 点按回正</i></button>' +
         box('steer', steer) +
-        box('row cp-angle', '<span>' + heading + '</span><span>方向盘 · ' + wheel[c.steer + 2] + '</span>') +
-        act('camp:brake', 'P　拉手刹', q.issue ? 'cp-stop' : 'cp-gold') +
-        '<small class="cp-key">← → 转向　空格回正　↑ ↓ 挪车　P 驻车</small>',
-      message,
-    ]
+        act('camp:roll:ahead', '前进', 'cp-hit cp-pedal cp-forward', area('前进', 615, 241, 77, 48)) +
+        act('camp:roll:pull', '微进', 'cp-hit cp-pedal cp-less', area('微进', 694, 243, 35, 46)) +
+        act('camp:roll:back', '倒车', 'cp-hit cp-pedal cp-backward', area('倒车', 615, 304, 77, 48)) +
+        act('camp:roll:inch', '微倒', 'cp-hit cp-pedal cp-inch', area('微倒', 694, 307, 35, 46)) +
+        act(
+          'camp:brake',
+          'P　拉手刹',
+          'cp-hit cp-stop' + (!q.issue ? ' cp-gold' : ''),
+          area('拉手刹', 607, 369, 133, 42)
+        ) +
+        '<small class="cp-key">← → 转向　空格回正　↑ ↓ 挪车　Shift 微调　P 驻车</small>',
+      text: message,
+    }
   }
   function windshield(s, ui, m) {
-    const { act } = ui
-    const c = s.campShift
-    const cloth = Fabrics.gear(s).cloth
-    const label = cloth ? '擦水布' : '旧报纸'
-    const can = (i) => m.water >= 1 && !(c.wiped & (1 << i))
-    const pane = (i) => ['左窗', '正中', '右窗'][i]
-    const areas = [0, 1, 2]
-    const wipe = areas
-      .map((i) =>
-        can(i)
-          ? act(
-              'camp:wipe:' + i,
-              '',
-              'cp-hit cp-wipe cp-wipe' + i,
-              'tabindex="-1" aria-label="刮' + pane(i) + '"'
-            )
-          : ''
-      )
-      .join('')
-    const list = areas
-      .map((i) => act('camp:wipe:' + i, can(i) ? '刮' + pane(i) : '已擦', '', can(i) ? '' : 'disabled'))
-      .join('')
-    const l = Camp.layout(s)
-    const b = Camp.bay(s)
+    const { act } = ui,
+      c = s.campShift,
+      l = Camp.layout(s),
+      b = Camp.bay(s)
     const visible = m.water < 20 || !!(c.wiped & 1)
-    const sign =
+    const label =
       b.type === 'bus' && !l.gone
         ? visible
           ? l.bus[0] + ' · ' + W.clock(l.depart) + ' 发车'
           : '左窗一层白，班车的发车牌看不清。'
         : sound(s)
-    const vent = m.vent ? '合上风口' : '打开风口'
-    const shade = c.shade ? '翻起遮阳板' : '压下遮阳板'
-    return [
-      art.glass(s, m) +
-        wipe +
-        act('camp:vent', '', 'cp-hit cp-vent', 'tabindex="-1" aria-label="' + vent + '"') +
-        act('camp:shade', '', 'cp-hit cp-shade', 'tabindex="-1" aria-label="' + shade + '"') +
-        act('campview:duck', '', 'cp-hit cp-duck', 'aria-label="拨一下小黄鸭"'),
-      box('row', '<strong>' + m.window + '</strong><span>' + label + '</span>') +
-        (areas.some(can)
-          ? box('three', list) +
-            '<small>横拖窗面或分块擦。' +
-            (cloth ? '整窗 5 分钟。' : '每块 5 分钟。') +
-            '</small>'
-          : '') +
-        box('two', act('camp:vent', vent + ' · 5 分') + act('camp:shade', shade)) +
-        box('row cp-quiet', act('camp:listen', '听一听') + '<span>' + sign + '</span>') +
-        (c.heard && visible && b.type === 'bus' && !l.gone ? '<small>' + l.bus[1] + '</small>' : ''),
-    ]
+    const wipe = ['左窗', '中窗', '右窗']
+      .map((name, i) =>
+        m.water >= 1 && !(c.wiped & (1 << i))
+          ? act(
+              'camp:wipe:' + i,
+              '<i>擦' + name + '</i>',
+              'cp-hit cp-wipe cp-wipe' + i,
+              area('擦' + name, 19 + 244 * i, 120, 242, 177)
+            )
+          : ''
+      )
+      .join('')
+    return (
+      wipe +
+      act(
+        'camp:vent',
+        m.vent ? '合风口' : '开风口',
+        'cp-hit cp-vent',
+        area('调风口，5 分钟', 570, 323, 157, 49)
+      ) +
+      act(
+        'camp:shade',
+        '<i>' + (c.shade ? '翻回遮阳板' : '放遮阳板') + '</i>',
+        'cp-hit cp-shade',
+        area('遮阳板', 66, 43, 196, 69)
+      ) +
+      act('campview:duck', '', 'cp-hit cp-duck', area('碰一碰小黄鸭', 695, 295, 38, 32)) +
+      box(
+        'glass-note',
+        '<span>' +
+          label +
+          '</span><small>' +
+          m.window +
+          ' · ' +
+          (Fabrics.gear(s).cloth ? '擦水布' : '旧报纸') +
+          '</small>'
+      )
+    )
   }
   function bunk(s, ui, m) {
-    const { act } = ui
-    const c = s.campShift
-    const shade = Thermal.info(s)
-    const cloth = shade.hung ? '收起保温帘' : '挂上保温帘'
-    const bed = W.spread(s.bed)
-    const has = s.bed !== 'removed'
-    const ready = bed ? '摊平被角' : has ? '放下寝具 · 10 分' : '放倒座椅'
-    const id = bed ? 'spread' : has ? 'lay' : 'seat'
-    const pillow = (side, cls = '') =>
-      act(
-        'camp:head:' + side,
-        cls ? '' : '枕头靠' + (side === 'front' ? '车头' : '尾门'),
-        cls,
-        cls
-          ? 'tabindex="-1" aria-label="' + (side === 'front' ? '枕头靠车头' : '枕头靠尾门') + '"'
-          : pressed(c.head === side)
-      )
+    const c = s.campShift,
+      { act } = ui,
+      shade = Thermal.info(s),
+      bed = W.spread(s.bed),
+      has = s.bed !== 'removed'
+    const tag = bed ? '摊平被角' : has ? '拉开铺盖 · 10 分' : '放倒座椅'
     const floor = c.rest
-      ? pillow('front', 'cp-hit cp-front') + pillow('rear', 'cp-hit cp-rear')
+      ? act(
+          'camp:head:front',
+          '<i>枕头靠车头</i>',
+          'cp-hit cp-front',
+          pressed(c.head === 'front') + ' ' + area('枕头靠车头', 236, 191, 303, 70)
+        ) +
+        act(
+          'camp:head:rear',
+          '<i>枕头靠尾门</i>',
+          'cp-hit cp-rear',
+          pressed(c.head === 'rear') + ' ' + area('枕头靠尾门', 203, 273, 362, 83)
+        )
       : act(
-          'camp:bed:' + id,
-          '',
-          'cp-hit cp-bed ' + (bed || !has ? '' : 'cp-folded'),
-          'aria-label="' + ready + '" tabindex="-1"'
+          'camp:bed:' + (bed ? 'spread' : has ? 'lay' : 'seat'),
+          '<i>' + tag + '</i>',
+          'cp-hit cp-bed',
+          area(tag, ...(!has ? [453, 116, 116, 151] : [249, 238, 272, 99]))
+        ) +
+        (!bed && has
+          ? act('camp:bed:seat', '<i>放倒座椅</i>', 'cp-hit cp-seat', area('放倒座椅', 459, 120, 103, 104))
+          : '')
+    const curtain = shade.owned
+      ? act(
+          'camp:drape',
+          '<i>' + (shade.hung ? '收保温帘' : '拉保温帘') + '</i>',
+          'cp-hit cp-hook',
+          area('拉动保温帘', 68, 88, 94, 108)
         )
-    const spread = !c.rest
-      ? box(
-          'two cp-mat',
-          act('camp:bed:' + id, ready, 'cp-go') + (!bed && has ? act('camp:bed:seat', '放倒座椅') : '')
-        )
-      : box('two', pillow('front') + pillow('rear'))
-    const hooks = shade.owned
-      ? act('camp:drape', '', 'cp-hit cp-hook', 'tabindex="-1" aria-label="' + cloth + '"')
       : ''
-    const towel = shade.owned
-      ? box('row cp-quiet', act('camp:drape', cloth + ' · 10 分') + '<span>' + shade.label + '</span>')
-      : ''
-    return [
-      art.berth(s, m) + floor + hooks + act('campview:cup', '', 'cp-hit cp-cup', 'aria-label="摸摸杯沿"'),
+    return (
+      floor +
+      curtain +
+      act('campview:cup', '<i>搪瓷杯</i>', 'cp-hit cp-cup', area('摸摸杯沿', 651, 236, 72, 68)) +
       box(
-        'row',
-        '<span>' + (has ? W.bedName(s) : '驾驶室 · 双座') + '</span><strong>' + (has ? m.bed : '') + '</strong>'
-      ) +
-        spread +
-        towel +
-        box(
-          'row cp-quiet',
-          act('camp:listen', '听一听') + '<span>' + m.window + ' · ' + (m.vent ? '风口开' : '风口关') + '</span>'
-        ),
-    ]
+        'thermo',
+        '<b>' +
+          m.window +
+          '</b><span>' +
+          (m.vent ? '风口开' : '风口关') +
+          ' · ' +
+          (has ? m.bed : '驾驶座') +
+          '</span>'
+      )
+    )
   }
   function cabin(s, ui) {
-    const c = s.campShift
-    const { act } = ui
-    const m = Moisture.meter(s)
-    const glass = tab === 'glass'
-    const [scene, tools] = glass ? windshield(s, ui, m) : bunk(s, ui, m)
+    const c = s.campShift,
+      m = Moisture.meter(s),
+      glass = tab === 'glass'
     const n = Camp.nights.includes(c.kind)
     const suffix = c.minutes ? ':' + c.minutes : ''
     const q = n ? W.sleepPlan(s, c.kind, 0, c.minutes || undefined) : W.shelter(s, c.kind === 'warm')
@@ -405,81 +424,81 @@
     const final = n ? 'sleep:' + c.kind + suffix : 'shelter:' + (c.kind === 'warm' ? 'heat' : 'plain')
     const problem = q.issue || q.parkingIssue || ''
     const afford = Parking.canPay(s, q.fee * 100)
-    const sleep = act(
-      final,
-      (n ? '躺下' : '歇脚') + ' · ' + price,
-      'cp-gold',
-      c.head && !problem && afford ? '' : 'disabled'
-    )
-    const last = problem || (!afford ? '得先凑够泊位费。' : '') || CabinAir.warning(s) || notice || sound(s)
-    return [
-      scene,
-      box(
-        'two cp-tab',
-        act(glass ? 'campview:tab' : 'campview:bed', '货厢铺位', '', pressed(!glass)) +
-          act(glass ? 'campview:glass' : 'campview:tab', '前挡与风口', '', pressed(glass))
-      ) +
-        tools +
-        box('row cp-fare', '<span>' + places[c.kind] + '</span><b>' + limit + '</b>') +
-        (glass && !c.head ? act('campview:tab', '回后排安顿', 'cp-go') : sleep),
-      last,
-    ]
+
+    const go = c.head && !problem && afford
+    const tools =
+      (glass ? windshield(s, ui, m) : bunk(s, ui, m)) +
+      ui.act('campview:tab', glass ? '回到后排' : '望向前挡', 'cp-switch cp-handle') +
+      ui.act('camp:listen', '听动静', 'cp-ear cp-handle') +
+      ui.act(
+        final,
+        (n ? '熄灯躺下' : '歇脚') + '　' + price + '<small>' + limit + '</small>',
+        'cp-lamp cp-stamp',
+        go ? '' : 'disabled'
+      )
+    const advice = glass
+      ? '横擦前挡，风口在右下角。'
+      : !c.rest
+        ? '先铺好寝具，或把座椅放倒。'
+        : !c.head
+          ? '把枕头拖向车头或尾门。'
+          : '灯还亮着。'
+    return {
+      tools,
+      text: problem || (!afford ? '得先凑够泊位费。' : '') || CabinAir.warning(s) || notice || advice,
+    }
   }
   function slip(s, ui) {
-    const c = s.campShift
-    const paid = c.kind === 'permit'
-    return [
-      art.counter(s) +
-        (paid ? ui.act('permit', '', 'cp-hit cp-tear', 'aria-label="抽出日票" tabindex="-1"') : ''),
-      '<strong>' +
-        places[c.kind] +
-        '</strong>' +
-        '<p>' +
-        (paid
-          ? '领票起 ' + Parking.hours(s) + ' 小时可离场再进。06:00 至 18:00 可在票内休息，留宿另计。'
-          : '这条街没有停车线。留神路边的巡查车。') +
-        '</p>' +
-        ui.act(c.kind, paid ? '取日票 · ¥' + Parking.dayRate(s) : '熄火，往路口看看', 'cp-gold'),
-      paid ? '小票口的纸露出了一截。' : Parking.scout(s, s.loc).text,
-    ]
+    const c = s.campShift,
+      paid = c.kind === 'permit'
+    return {
+      tools:
+        ui.act(
+          c.kind,
+          '<i>' + (paid ? '抽出日票' : '熄火，往路口看看') + '</i>',
+          'cp-hit cp-tear cp-gold',
+          area(paid ? '抽出日票' : '熄火', 237, 198, 296, 133)
+        ) + box('ticket', paid ? '日票可离场再进，06:00 至 18:00 可休息，留宿另计。' : '路边没有停车线。'),
+      text: paid ? '往下拉小票。' : '留神巡查车。' + Parking.scout(s, s.loc).text,
+    }
   }
   function view(s, ui) {
     const c = s.campShift
     if (!c) return ['停车', Parking.view(s, ui)]
-    const fn = { choose: choice, drive, cabin, slip }[c.stage]
-    const [image, desk, text] = fn(s, ui)
-    const weather = W.weather(s)
-    const place = Camp.bay(s)
-    const lot = Parking.summary(s).split(' · ')[0]
+    frame = s
+    const { tools, text } = { choose: choice, drive, cabin, slip }[c.stage](s, ui)
+    const weather = W.weather(s),
+      place = Camp.bay(s)
+    const title = Camp.curb(c.kind) ? W.zones[s.loc][0] + ' · 背街' : Parking.summary(s).split(' · ')[0]
     activeStage = c.stage
-    const title =
-      (Camp.curb(c.kind) ? W.zones[s.loc][0] + ' · 背街' : lot) +
-      '\n' +
-      (c.stage === 'choose' ? '选泊位' : place.id < 0 ? '原地' : number(place.id) + ' 号 · ' + place.name)
-    const back = c.stage === 'drive' ? '退出车位' + (c.moves.length ? ' · 2 分' : '') : '换一排 · 5 分'
     const again = c.stage !== 'choose' && !Camp.reason(s)
-    const exit =
-      (Camp.ticket(c.kind) ? '回停车表' : '回睡觉页') + (c.stage === 'drive' && c.moves.length ? ' · 2 分' : '')
-    const rail = box('foot', (again ? ui.act('camp:again', back) : '') + ui.act('camp:leave', exit))
+    const retreat = c.stage === 'drive' ? '退出车位' + (c.moves.length ? ' · 2 分' : '') : '换一排 · 5 分'
+    const leave = c.stage === 'drive' && c.moves.length ? '离场 · 2 分' : '离场'
+    const strip =
+      '<b>' +
+      title +
+      '</b><time>' +
+      W.clock(s.t) +
+      '</time><span>' +
+      weather.sky +
+      '　' +
+      weather.temp +
+      '℃</span><span>' +
+      weather.dir +
+      ' ' +
+      weather.wind +
+      ' m/s</span>' +
+      (place.id < 0 ? '' : '<em>' + number(place.id) + ' · ' + place.name + '</em>')
+    const rail =
+      ui.act('camp:leave', leave, 'cp-leave cp-handle') +
+      (again ? ui.act('camp:again', retreat, 'cp-again cp-handle') : '')
+    const drawing = '<canvas width="768" height="432" aria-hidden="true"></canvas>'
+    const body =
+      box('strip', strip) +
+      box('controls', tools + rail + '<p aria-live="polite" class="cp-message">' + text + '</p>')
     return [
       title,
-      box(
-        'room cp-' + c.stage,
-        box(
-          'strip',
-          '<strong>' +
-            W.clock(s.t) +
-            '</strong><span>' +
-            weather.sky +
-            '　' +
-            weather.temp +
-            '℃</span><span>' +
-            weather.dir +
-            ' ' +
-            weather.wind +
-            ' m/s</span>'
-        ) + box('layout', box('visual', box('scene', image) + speech(text)) + box('controls', desk + rail))
-      ),
+      box('room cp-' + c.stage + (tab === 'glass' ? ' cp-window' : ''), box('scene', drawing + body)),
     ]
   }
   function release() {
@@ -547,21 +566,17 @@
         dy = e.clientY - y
       if (tool.matches('.cp-wipe')) stroke(e)
       if (still) return
+
       if (tool.matches('.cp-rim'))
-        tool.querySelector('svg').style.transform = 'rotate(' + ((point(e) - 2) * 59 - fromAngle * 59) + 'deg)'
-      if (tool.matches('.cp-vent,.cp-hook,.cp-bed,.cp-rear,.cp-front')) {
-        const shift = room.querySelector(
-          tool.matches('.cp-bed') ? '.cp-quilt' : tool.matches('.cp-hook') ? '.cp-drape' : '.cp-cushion'
-        )
-        if (shift)
-          shift.style.translate = Math.max(-60, Math.min(60, dx)) + 'px ' + Math.max(-32, Math.min(32, dy)) + 'px'
-      }
+        room.querySelector('.cp-scene').dispatchEvent(new CustomEvent('turn', { detail: point(e) - 2 }))
+      if (tool.matches('.cp-bed,.cp-front,.cp-rear,.cp-hook,.cp-tear'))
+        tool.style.translate = Math.max(-50, Math.min(50, dx)) + 'px ' + Math.max(-32, Math.min(32, dy)) + 'px'
     })
     room.addEventListener('pointercancel', () => {
       origin = null
+      room.querySelector('.cp-scene').dispatchEvent(new CustomEvent('turn', { detail: null }))
       for (const item of room.querySelectorAll('.cp-cleared')) item.classList.remove('cp-cleared')
-      for (const item of room.querySelectorAll('.cp-rim svg,.cp-cushion,.cp-drape,.cp-quilt'))
-        item.removeAttribute('style')
+      for (const item of room.querySelectorAll('.cp-hit')) item.style.removeProperty('translate')
     })
     room.addEventListener('pointerup', (e) => {
       if (origin?.id !== e.pointerId) return
@@ -577,7 +592,7 @@
         for (const key of hits) click(key)
       } else if (tool.matches('.cp-front,.cp-rear')) {
         const pos = room.querySelector('.cp-scene').getBoundingClientRect()
-        click('camp:head:' + (e.clientY < pos.y + pos.height * 0.75 ? 'front' : 'rear'))
+        click('camp:head:' + (e.clientY < pos.y + pos.height * 0.63 ? 'front' : 'rear'))
       } else if (tool.matches('.cp-vent,.cp-hook,.cp-bed,.cp-shade,.cp-tear')) click(command)
     })
   }
@@ -589,46 +604,55 @@
     const scene = room.querySelector('.cp-scene')
     if (activeStage === 'drive') {
       sheet.onkeydown = (e) => handlebars(room, e)
+      room.querySelector('.cp-rim').addEventListener('click', (e) => {
+        e.stopPropagation()
+        active('camp:steer:2')?.click()
+      })
       if (bump) room.classList.add('cp-bump')
     } else sheet.onkeydown = null
     if (reset || !same) {
       room.closest('.scroll').scrollTop = 0
       if (motionOK) scene.classList.add('cp-enter')
     }
+
     if (motionOK) {
       room.classList.add('cp-live')
       if (motion) room.classList.add('cp-do-' + motion)
-      if (fromCar) {
-        const car = room.querySelector('.cp-car')
-        if (car) {
-          const p = car.transform.baseVal.getItem(0).matrix
-          const body = car.firstElementChild
-          const angle = body.transform.baseVal.getItem(1).angle
-          body.animate(
-            [
-              { transform: 'rotate(' + ((-fromCar.a * 180) / Math.PI - angle) + 'deg)' },
-              { transform: 'rotate(0)' },
-            ],
-            { duration: 190, easing: 'ease-out', composite: 'add' }
-          )
-          car.animate(
-            [
-              { transform: 'translate(' + (fromCar.x - p.e) + 'px, ' + (fromCar.y - p.f) + 'px)' },
-              { transform: 'translate(0,0)' },
-            ],
-            { duration: 190, easing: 'ease-out', composite: 'add' }
-          )
-        }
-      }
     }
     drag(room, !motionOK)
+    const msg = room.querySelector('.cp-message')
+    const original = msg.textContent
+    for (const item of room.querySelectorAll('[data-note]')) {
+      const on = () => {
+        if (msg.textContent === item.dataset.note) return
+        msg.textContent = item.dataset.note
+        hover = item.dataset.go
+      }
+      const off = () => {
+        if (hover === item.dataset.go) {
+          msg.textContent = original
+          hover = ''
+        }
+      }
+      item.addEventListener('focus', on)
+      item.addEventListener('pointermove', on)
+      item.addEventListener('blur', off)
+      item.addEventListener('pointerleave', off)
+    }
+    endPaint?.()
+    endPaint = CampLife.play(scene, frame, tab, fromCar, motionOK)
     reset = false
     motion = ''
     fromCar = null
+  }
+  function pause() {
+    release()
+    endPaint?.()
+    endPaint = null
   }
   document.addEventListener('pointerup', release, true)
   document.addEventListener('pointercancel', release, true)
   document.addEventListener('visibilitychange', release)
   globalThis.addEventListener('blur', release)
-  globalThis.CampRoom = Object.freeze({ view, select, enter, mount, after, confirm, pause: release })
+  globalThis.CampRoom = Object.freeze({ view, select, enter, mount, after, confirm, pause })
 })()
