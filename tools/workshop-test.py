@@ -103,6 +103,7 @@ def setup(g,name,touch=False):
     p=g.page
     if name=='wheel':
         picture(g,'lift')
+        assert g.button('workshopview:handle').evaluate('e=>e===document.activeElement')
         before=g.data()
         x,y=center(g.button('workshopview:handle'))
         a,b=center(g.button('workshop:pad:'+str(q['slot'])))
@@ -122,6 +123,10 @@ def setup(g,name,touch=False):
         picture(g,'bad-lift')
         assert g.data()['t']==before['t']+60
         drag(g,g.button('workshopview:handle'),g.button('workshop:pad:'+str(q['slot'])))
+        assert g.button('workshopview:handle').evaluate('e=>e===document.activeElement')
+        assert p.locator('[data-go="workshopview:handle"]').count()==1
+        g.go('workshopview:tray')
+        assert '磁铁' in p.locator('.wk-speech').inner_text()
     else:g.go('workshop:pad:'+str(q['slot']))
     g.go('workshop:lift:'+str(q['height']))
     assert not g.button('workshop:diagnose:0').count()
@@ -233,7 +238,16 @@ def desktop(browser,url,_):
     before=g.data()
     g.go('workshopview:bucket','workshopview:chess','workshopview:pump','workshopview:lift','workshopview:tea')
     assert before==g.data()
-    g.go('workshopview:ticket:wheel','workshop:take:wheel','no')
+    for item in ['lamp','wheel']:
+        g.go('workshopview:ticket:'+item)
+        assert not g.button('workshop:inspect').count()
+        assert g.button('workshop:take:'+item).evaluate('e=>e===document.activeElement')
+        p.keyboard.press('Enter')
+        assert g.button('yes').count() and before==g.data()
+        g.go('no','workshopview:back')
+        assert not g.button('workshop:take:'+item).count()
+        assert g.button('workshopview:ticket:'+item).evaluate('e=>e===document.activeElement')
+        assert g.button('workshop:inspect').count()==1
     assert before==g.data()
     q=setup(g,'wheel')
     op,i=ticket(g)['hint']

@@ -31,10 +31,24 @@ def service(game, picture=None, touch=False):
         game.go('no')
         assert game.data()==quote
         go('authorize')
-    game.go('yes')
+    if picture and spec['owner']:
+        confirmation=game.button('yes')
+        if touch:
+            confirmation.tap()
+        else:
+            confirmation.click(trial=True)
+            r=confirmation.bounding_box()
+            page.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2)
+            page.mouse.down()
+            assert game.data()==quote
+            page.mouse.up()
+    else:game.go('yes')
     paid=game.data()
     assert paid['workshopShift']['phase']=='opened'
     assert paid['l']['cash']<quote['l']['cash']
+    if picture and spec['owner'] and not touch:
+        page.mouse.up()
+        assert game.data()==paid
     if picture:
         shot('opened')
         game.reload()
