@@ -79,7 +79,11 @@ def check(browser, base):
             assert after['t'] < order['due']
             fits()
             delivery_controls()
-            go('platform:wait:'+str(order['id']))
+            go('nav:time')
+            while data()['t'] < order['due']:
+                go('walk:block')
+                page.wait_for_timeout(300)
+            go('nav:aisle:orders')
             assert data()['t'] >= order['due']
             go('platform:collect:'+str(order['id']))
             assert not data()['platform']['orders']

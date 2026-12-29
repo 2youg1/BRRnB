@@ -224,8 +224,11 @@ def run(args):
                                 route(go)
                             save(page,key,"water",'touch' if thumb else 'keyboard')
                             route("close")
+                            if not page.locator('[data-go="nav:time"]:visible').count():
+                                route("nav:maptools")
                             route("nav:time")
-                            route("wait:30")
+                            route("walk:block")
+                            route("close")
                             route("nav:rest")
                             route("nav:winter")
                             save(page,key,"desk",'touch' if thumb else 'keyboard')

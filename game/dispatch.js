@@ -326,7 +326,7 @@
       const z = api.index(b)
       const q = phone(s, z)
       api.assert(!q.reason, q.reason)
-      api.energy(s, q.energy)
+      api.energy(s, q.energy, 'jobs')
       api.advance(s, q.min)
       if (s.mode === 'end') return
       const book = (s.access ??= { soil: 0 })

@@ -160,12 +160,7 @@
       return row(
         'garage:contact:' + id,
         '联系卖家',
-        '约异地看车 · ' +
-          cost.min +
-          ' 分钟 · ' +
-          cost.energy +
-          ' mAh' +
-          (x ? '。改约后，取消与' + visitName(s, x.id) + '的会面。' : ''),
+        '约异地看车 · ' + cost.min + ' 分钟' + (x ? '。改约后，取消与' + visitName(s, x.id) + '的会面。' : ''),
         x ? '改约' : '约三天'
       )
     }
@@ -198,7 +193,7 @@
     api.assert(!s.l.bill?.arrears, '通信费欠付，先补缴。')
     api.assert(appointment(s)?.id !== id, '这台车已经约好了。')
     const { energy, min } = callCost(s, id)
-    api.energy(s, energy)
+    api.energy(s, energy, 'call')
     api.advance(s, min)
     const where = site(s, id, s.loc),
       at = s.t
@@ -388,9 +383,9 @@
     if (g.appointment && g.appointment.until <= s.t) delete g.appointment
     const ad = g.ad
     if (ad && s.t >= ad.until) {
-      api.note(s, '挂牌已撤下', buyers[ad.who] + '已经看了别家的车。中介把卡片收回去了。')
+      if (!s.phoneOff) api.note(s, '挂牌已撤下', buyers[ad.who] + '已经看了别家的车。中介把卡片收回去了。')
       g.ad = null
-    } else if (ad && !ad.seen && ready(s)) {
+    } else if (ad && !ad.seen && ready(s) && !s.phoneOff) {
       ad.seen = true
       api.note(
         s,

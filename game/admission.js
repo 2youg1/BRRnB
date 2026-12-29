@@ -25,7 +25,17 @@
     'record',
     'bankPlug',
   ])
-  const phoneActions = new Set(['ask', 'aiPlan', 'open', 'subscribe', 'listen'])
+  const phoneActions = new Set([
+    'ask',
+    'aiPlan',
+    'open',
+    'subscribe',
+    'listen',
+    'stream',
+    'openStream',
+    'handset',
+    'replyJob',
+  ])
   const remote = (cmd, a) =>
     (cmd === 'dispatch' && a === 'call') ||
     phoneActions.has(cmd) ||
@@ -431,7 +441,9 @@
       return '<button data-go="' + go + '">' + (next[go.split(':')[1]] || '查看') + ' ›</button>'
     }
     const power = review.energy
-      ? (review.night ? '楼梯照明' : '拍照上传') + ' · 签到用电 ' + review.energy + ' mAh'
+      ? review.night
+        ? '签到需要手机照亮楼梯。'
+        : '签到需要手机拍照上传。'
       : review.night
         ? '手电筒已开，不用手机照明。'
         : ''
@@ -473,6 +485,7 @@
     valid,
     reading,
     prepare,
+    remote,
     indoor,
     atm,
     atmInside,
