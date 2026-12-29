@@ -1,4 +1,5 @@
 import runpy
+from laundry_play import finish_wash
 from pathlib import Path
 
 web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
@@ -10,33 +11,43 @@ def counter(browser, url, _work):
     game = Game(browser, url, 1280, 800)
     page = game.page
     go = game.go
+    page.set_default_timeout(6000)
     game.fixture(11, 2)
     go("nav:settings", "still", "close", "nav:area:2", "site:1", "nav:laundry")
     names = page.locator(".lw-room").evaluate("""e=>e.getAnimations({subtree:true})
         .map(a=>a.animationName)""")
-    assert {"lw-arrive", "lw-spin", "lw-ferry"} <= set(names), names
+    assert "lw-arrive" in names, names
+    canvas=page.locator(".lw-room canvas")
+    def pixels():
+        return canvas.evaluate("e=>e.toDataURL()")
+    frame=pixels()
+    page.wait_for_timeout(570)
+    assert frame!=pixels()
+    frame=pixels()
+    page.wait_for_timeout(220)
+    assert frame!=pixels()
     game.layout()
     start = game.data()
-    go("laundryview:duck", "laundryview:chat", "laundryview:book", "laundryview:counter")
+    go("laundryview:duck", "laundryview:chat", "laundryview:book", "laundryview:home", "laundryview:counter")
     assert game.data() == start
     go("laundry:use:worn", "laundryview:sort:0", "laundryview:sort:1")
     assert game.button("laundry:bag:01").is_disabled()
     go("laundryview:sort:1", "laundryview:sort:3", "laundry:bag:03")
     go("laundryview:spray:6", "laundryview:spray:10", "laundryview:spray:12")
-    go("laundry:load:6ac", "laundry:coin")
-    assert "¥7" in page.locator(".confirm").inner_text()
-    go("no")
+    go("laundry:load:6ac", "laundryview:pay")
+    assert "¥7" in page.locator(".lw-copy").inner_text()
+    go("laundryview:pay")
     assert game.data()["l"]["cash"] == start["l"]["cash"]
-    go("laundry:coin", "yes")
+    go("laundryview:pay", "laundry:coin")
     paid = game.data()
     assert paid["l"]["cash"] == start["l"]["cash"] - 700
     game.reload()
     assert game.data() == paid
-    go("laundryview:dial:r", "laundry:wash:fine", "laundry:dry:low", "laundry:collect")
+    finish_wash(game)
     assert "laundryShift" not in game.data()
     assert game.data()["t"] == start["t"] + 28 * 60
-    assert "实付 ¥7" in page.locator(".lw-speech").inner_text()
-    go("laundryview:board", "laundry:take:fold", "yes")
+    assert "实付 ¥7" in page.locator(".lw-talk").inner_text()
+    go("laundryview:job:fold", "laundry:take:fold")
     page.locator(".lw-fabric").first.drag_to(page.locator(".lw-fabric").nth(1))
     folded = game.data()
     assert folded["laundryShift"]["steps"] == [["fold", "l"]]
@@ -46,12 +57,12 @@ def counter(browser, url, _work):
     assert game.data() == folded
     go("laundry:fold:r", "laundry:fold:d", "laundry:fold:d")
     assert "压在里面" in page.locator(".lw-error").inner_text()
-    go("laundry:reset", "yes", "laundry:fold:d")
+    go("laundryview:ask:reset", "laundry:reset", "laundry:fold:d")
     game.reload()
     go("laundry:fold:d", "laundry:fold:l", "laundry:fold:r", "laundry:finish")
     assert game.data()["l"]["cash"] == paid["l"]["cash"] + 900
     go("laundryview:book")
-    assert "铁瓶盖" in page.locator(".lw-paper").inner_text()
+    assert "铁瓶盖" in page.locator(".lw-copy").inner_text()
     game.layout()
     game.close()
 
@@ -60,11 +71,12 @@ def small(browser, url, _work):
     game = Game(browser, url, 320, 568)
     page = game.page
     go = game.go
+    page.set_default_timeout(6000)
     game.fixture(11, 2)
     go("nav:settings", "large", "close", "nav:area:2", "nav:laundry")
     assert not page.locator(".lw-room").evaluate("e=>e.getAnimations({subtree:true}).length")
     game.layout()
-    go("laundryview:board", "laundry:take:iron", "yes")
+    go("laundryview:job:iron", "laundry:take:iron")
     game.button("laundry:press:2").focus()
     page.keyboard.press("ArrowRight")
     assert page.evaluate("document.activeElement.dataset.go") == "laundry:press:3"
@@ -83,11 +95,11 @@ def small(browser, url, _work):
     game.layout()
     game.button("laundry:finish").press("Enter")
     assert game.data()["l"]["entries"][-1]["amount"] == 1000
-    go("laundry:take:sock", "yes", "laundry:clip:0")
+    go("laundryview:job:sock", "laundry:take:sock", "laundry:clip:0")
     assert "纸签" in page.locator(".lw-error").inner_text()
     game.layout()
-    go("laundry:quit", "no", "laundry:quit", "yes")
-    go("laundry:take:sock", "yes")
+    go("laundryview:ask:quit", "laundryview:ask:", "laundryview:ask:quit", "laundry:quit")
+    go("laundryview:job:sock", "laundry:take:sock")
     page.locator(".lw-lower").first.drag_to(page.locator(".lw-lower").nth(2))
     assert game.data()["laundryShift"]["steps"] == [["turn", "r2"]]
     go("laundry:clip:0")
@@ -96,7 +108,7 @@ def small(browser, url, _work):
     assert game.data()["l"]["entries"][-1]["amount"] == 1000
     game.layout()
     game.fixture(18, 4)
-    go("nav:area:4", "site:2", "nav:laundry", "laundryview:board", "laundry:take:fold", "yes")
+    go("nav:area:4", "site:2", "nav:laundry", "laundryview:job:fold", "laundry:take:fold")
     game.layout()
     go("laundry:fold:l", "laundry:fold:l", "laundry:fold:u", "laundry:fold:d", "laundry:finish")
     assert game.data()["l"]["entries"][-1]["amount"] == 1100
@@ -121,6 +133,7 @@ def morning(browser, url, _work):
     }""", web["save_key"])
     game.reload()
     go = game.go
+    page.set_default_timeout(6000)
     go("nav:settings", "large", "still", "close", "nav:area:11", "nav:dispatch")
     assert "袖口快洗" in game.button("nav:laundry").inner_text()
     go("nav:laundry")
@@ -128,14 +141,14 @@ def morning(browser, url, _work):
         "e=>e.offsetHeight < 1.8 * parseFloat(getComputedStyle(e).fontSize)")
     assert not page.locator(".lw-room").evaluate("e=>e.getAnimations({subtree:true}).length")
     start = game.data()
-    go("laundry:use:cuff")
+    go("laundryview:counter","laundry:use:cuff")
     game.layout()
     before = game.data()
     go("laundry:probe:l")
     assert game.data() == before
-    go("laundry:probe:r", "laundry:coin", "no")
+    go("laundry:probe:r", "laundryview:pay", "laundryview:pay")
     assert game.data()["l"]["cash"] == start["l"]["cash"]
-    go("laundry:coin", "yes")
+    go("laundryview:pay", "laundry:coin")
     game.layout()
     page.locator(".lw-brush").first.drag_to(page.locator('[data-stain="1"]'))
     wiped = game.data()
@@ -161,7 +174,7 @@ def morning(browser, url, _work):
     assert done["t"] == start["t"] + 600
     assert done["l"]["cash"] == wiped["l"]["cash"]
     assert "laundryShift" not in done
-    assert "10:10" in page.locator(".lw-speech").inner_text()
+    assert "10:10" in page.locator(".lw-talk").inner_text()
     game.layout()
     go("close", "nav:area:11", "nav:dispatch")
     assert "10:10 到期" in page.locator(".sheet").inner_text()
