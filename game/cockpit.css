@@ -830,7 +830,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   body:not(.still) .dc-pullout .dc-pane {
-    animation: dc-roll-out 0.54s steps(16) both;
+    animation: dc-roll-out 0.4s steps(12) both;
   }
 }
 @keyframes dc-roll-out {
