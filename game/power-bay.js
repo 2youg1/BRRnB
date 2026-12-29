@@ -45,13 +45,36 @@
     if (p.a === 'liner' || p.a === 'fan') return ['roof']
     return ['wall']
   }
+  function consignment(s, p) {
+    if (!deliveries.includes(p.a)) return number(s, p, 'tag')
+    const { order, pack } = HousePower.status(s)
+    const receipt = (id) => s.l.entries.findLast((row) => row.id === id)
+    const source = (id) => receipt(id)?.housePower?.source
+    const key =
+      p.a === 'return'
+        ? source(p.paid ? source(p.paid) : pack?.id)
+        : p.paid && ['collect', 'cancel'].includes(p.a)
+          ? source(p.paid)
+          : order?.id
+    const row = key && receipt(key)
+    const invoice = row?.housePower || quote(s, p.a)
+    if (!invoice?.ready) return number(s, p, 'tag')
+    return WorldSeed.stream(
+      s.seed,
+      'powerbay.package',
+      invoice.zone,
+      invoice.ready,
+      invoice.kind,
+      row?.at ?? p.at
+    )(880)
+  }
   function stock(s, p) {
     if (fits.includes(p.a)) {
       const sizes = [260, 280, 320]
       return { title: '厢长适配', value: length(s) + ' cm', options: sizes.map((n) => n + ' cm') }
     }
     const service = p.a === 'service'
-    const numberTag = number(s, p, 'tag')
+    const numberTag = consignment(s, p)
     const tag = service ? (s.retrofit?.fresh ? '防霜芯' : '旧机芯') : 'Z' + (100 + (numberTag % 880))
     const options = service
       ? ['防霜芯', '旧机芯', '风机网']
@@ -331,10 +354,16 @@
       p.bolt = n
       return
     }
-    if (step === 'seal' && cmd === 'press') {
-      const i = integer(value, 3)
-      ok(marks(s, p).includes(i) && !p.marks.includes(i), '这一段已经干净了。')
-      p.marks += i
+    if (step === 'seal' && (cmd === 'press' || cmd === 'stroke')) {
+      const segments = cmd === 'press' ? String(integer(value, 3)) : value
+      ok(typeof segments === 'string' && /^[0-3]{1,2}$/.test(segments))
+      for (const j of segments) {
+        ok(
+          marks(s, p).includes(+j) && !p.marks.includes(j),
+          a === 'service' ? '这一段已经干净了。' : '这一段已经压平了。'
+        )
+        p.marks += j
+      }
       return
     }
     if (step === 'seal' && cmd === 'roll' && empty) {

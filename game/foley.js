@@ -462,7 +462,7 @@ function action(old, s, args, still = false) {
       close: 'latch',
       hold: 'punch',
       sort: 'bench',
-      read: 'paper',
+      read: 'page',
       pick: 'pin',
       unplug: 'clasp',
       connect: 'clasp',
