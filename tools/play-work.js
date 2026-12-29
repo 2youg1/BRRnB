@@ -6,6 +6,7 @@ module.exports = function complete(s, ...args) {
   let left = 30
   while (!result.error && result.s.mode === 'city' && (result.s.bench || result.s.dockShift) && --left) {
     if (result.s.dockShift) result = W.step(result.s, ...require('./dock-service.js').command(result.s))
+    else if (Driving.active(result.s)) result = require('./follow-route.js').finish(result.s)
     else {
       const task = result.s.bench.task
       const reply = task.items.findIndex((_, i) => Tasks.grade(task, i).ok)

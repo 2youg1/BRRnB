@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
@@ -48,7 +49,7 @@ function runLot(s, op, id) {
   assert(G.valid(s) && E.valid(s))
   return s
 }
-const arrive = (s, z = 0) => (s.loc === z ? s : run(run(s, 'travel', z), 'drive', 'on'))
+const arrive = (s, z = 0) => (s.loc === z ? s : through(run, run(s, 'travel', z)))
 const visit = (s, ...args) => run(s, 'garage', ...args)
 function trade(s, id, method, act = visit, inspect = true) {
   if (id) {

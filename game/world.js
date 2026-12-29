@@ -984,7 +984,8 @@
     if (!s.workDays.includes(day(s))) s.workDays.push(day(s))
     const minutes = (j.loadSpent || 0) + trip
     s.effort = (s.effort || 0) + (j.count ? minutes + 20 * j.count : Math.round((minutes * 2) / 3))
-    const timeText = Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + (minutes % 60) + ' 分钟' : '')
+    const actual = j.stow && j.attendance ? s.workMinutes - j.attendance.work : minutes
+    const timeText = Math.floor(actual / 60) + ' 小时' + (actual % 60 ? ' ' + (actual % 60) + ' 分钟' : '')
     const due = j.delay ? period(s) + D * j.delay + 8 * H : s.t
     assert(L.earn(s.l, 'work' + j.id, j.name, j.gross * 100, due, Math.min(j.cost || 0, j.gross) * 100))
     note(
@@ -1204,7 +1205,7 @@
       Resale.use(s, a, api, b)
       return
     }
-    if (cmd === 'task' || cmd === 'retire') return Bench.act(s, cmd, a, api)
+    if (cmd === 'task' || cmd === 'retire' || (cmd === 'drive' && s.bench)) return Bench.act(s, cmd, a, api)
     assert(
       !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
       '还没交班。打开当班工牌，做完手里的活。'
@@ -1623,6 +1624,7 @@
     Ledger.restore(s.l, s.t)
     Benefits.restore(s)
     Garage.restore(s)
+    Bench.restore(s)
     if (
       s.mode === 'office' &&
       s.started === 9.5 * H &&

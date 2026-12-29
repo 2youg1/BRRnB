@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
 const { W, Slot, Hydration, Metabolism, Journey, Provisions } = globalThis
@@ -89,8 +90,8 @@ for (const [seed, outcome] of [
   assert.equal(next.door, outcome === 'door' ? 4 : 0)
   assert.equal(next.workload.hand >= 50 && next.workload.back >= 30, outcome === 'injury')
   assert.equal(saved({ ...next, journey: { ...next.journey, impact: 'fake' } }), null)
-  const onward = step(saved(next), 'drive', 'on')
-  const back = step(next, 'drive', 'back')
+  const onward = through(step, saved(next))
+  const back = through(step, next, true)
   assert.equal(onward.loc, 3)
   assert.equal(back.loc, 2)
   for (const trip of [onward, back]) {

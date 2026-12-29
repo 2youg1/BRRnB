@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers']) require('../game/' + p + '.js')
 const { Answers: A, W, Provisions: I } = globalThis
@@ -117,7 +118,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.match(ask(rented, '怎么用自备充电宝？').text, /换线前先拔掉共享宝/)
   assert.equal(Charging.status({ ...rented, t: rented.t + 30 * 60 }).fee, 3)
   assert.equal(Charging.status({ ...rented, t: rented.t + 30 * 60 + 1 }).fee, 6)
-  const arrived = step(step(rented, 'travel', 5), 'drive', 'on')
+  const arrived = through(step, step(rented, 'travel', 5))
   assert.equal(arrived.loc, 5)
   assert.ok(arrived.borrowedPower)
   const quote = ask(arrived, '拔掉了怎么还收费？')
@@ -161,7 +162,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   const refused = W.step(dead, 'ask', 'c', { text: '手机黑屏了怎么办？' })
   assert.ok(refused.error)
   assert.deepEqual(refused.s, dead)
-  const seat = step(step(step(seed.s, 'travel', 8), 'drive', 'on'), 'floor', 4)
+  const seat = step(through(step, step(seed.s, 'travel', 8)), 'floor', 4)
   for (const [id, pattern] of [
     ['h10', /黑屏.*内袋.*插卡/],
     ['h12', /共享柜.*二十九分钟.*三十一分钟.*八成.*押金/],

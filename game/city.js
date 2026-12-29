@@ -160,6 +160,26 @@
     networks.set(storm, grid)
     return grid
   }
+  function itinerary(network, from, to) {
+    const result = [from]
+    let n = from
+    while (n !== to) {
+      const base = network[n][to]
+      const names = base.via.split(' › ')
+      if (names.length < 2) break
+      const name = names.shift(),
+        rest = names.join(' › ')
+      const next = network[n].findIndex(
+        (leg, i) => leg.via === name && network[i][to].via === rest && leg.min + network[i][to].min === base.min
+      )
+      if (next < 0 || result.includes(next)) break
+      n = next
+      result.push(next)
+    }
+    if (from !== to) result.push(to)
+    return result
+  }
+
   const opportunities = [
     ['船厂焊材', 6, 0, 5, 15, 2, 262, 48, 2, 190, '堆在船台北门。要赶在换班前进厂。'],
     ['淡季撤床', 7, 2, 9, 16, 3, 237, 38, 0, 180, '客房封楼，旧床垫送回老城翻新。'],
@@ -193,6 +213,7 @@
     rooms,
     lodging,
     network,
+    itinerary,
     routes,
   }
 })()

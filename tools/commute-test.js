@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
 const { W, Commute: C, Dispatch, Supply, Slot, Laundry, Ledger, Disruption, Pressures } = globalThis
@@ -138,7 +139,7 @@ for (let d = 0; d < 100; d++) {
   assert.ok(c.tags.includes(c.number))
   assert.ok([0, 1, 2].some((n) => n !== c.blocked && n + c.width <= 4 && n + c.width !== c.blocked))
 }
-const west = act(act(washed, 'travel', 8), 'drive', 'on')
+const west = through(act, act(washed, 'travel', 8))
 assert.equal(west.loc, 8)
 assert.ok(!Dispatch.status(west, 8).clothes)
 assert.ok((west.t - source.t) / 60 <= 60)

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from drive_play import road_action, finish_driving
 
 root = Path(__file__).resolve().parents[1]
 save_key = "shangnanze.2030.game.2"
@@ -25,8 +26,9 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 class Game:
-    def __init__(self, browser, url, width, height, sound=False):
-        self.page = page = browser.new_page(viewport={"width": width, "height": height})
+    def __init__(self, browser, url, width, height, sound=False, touch=False):
+        options = {"has_touch": True} if touch else {}
+        self.page = page = browser.new_page(viewport={"width": width, "height": height}, **options)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda e: self.errors.append(e.text) if e.type == "error" else None)
@@ -77,7 +79,8 @@ class Game:
                 assert page.locator(".am-list-row").count() == 24
             if action.startswith("travel:"):
                 assert self.data()["journey"]["to"] == int(action.split(":")[1])
-                self.go("drive:on", "close")
+                self.drive()
+                self.go("close")
             if action == "deliver":
                 self.finish()
                 finish_dock(page)
@@ -85,11 +88,20 @@ class Game:
                     self.go("close")
             assert not self.errors, self.errors
 
+    def road_action(self):
+        return road_action(self.page)
+
+    def drive(self, press=None):
+        finish_driving(self.page, press or self.go)
+
     def finish(self):
         for _ in range(16):
             bench = self.data().get("bench")
             if not bench:
                 return
+            if bench.get("cab") and not bench["cab"]["done"] and self.button("drive:lmirror").count():
+                self.drive()
+                continue
             key = "task:" + str(bench["task"]["answer"])
             if not self.button(key).count():
                 key = next((f"care:{name}" for name in ("shelter","warm","water","meal","snack")

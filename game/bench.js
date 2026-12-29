@@ -123,8 +123,17 @@
     const p = ticket(s)
     if (p && !p.attendance) p.attendance = { start: s.t, work: s.workMinutes || 0, shelter: 0 }
   }
+  function restore(s) {
+    if (!byRoad(s) || s.bench.cabVersion !== undefined) return
+    if (s.bench.cab !== undefined) s.bench.cabVersion = 1
+    else if (s.job.roadSpent === undefined) Driving.freight(s, roadTime(s))
+  }
   function valid(s) {
     const a = ticket(s)?.attendance
+    if (byRoad(s)) {
+      if (s.bench.cabVersion !== 1 || !Driving.validFreight(s, roadTime(s))) return false
+      if (s.mode !== 'end' && s.workMinutes - a.work < s.job.loadSpent + worked(s)) return false
+    } else if (s.bench?.cab !== undefined || s.bench?.cabVersion !== undefined) return false
     const first = s.shift?.first
     if (
       first !== undefined &&
@@ -215,9 +224,29 @@
       feedback: '',
     }
     s.bench.task = current(s, s.bench)
+    if (byRoad(s)) Driving.freight(s, roadTime(s))
   }
   const chunk = (b) =>
     Math.floor((b.duration * (b.step + 1)) / b.segments) - Math.floor((b.duration * b.step) / b.segments)
+  const byRoad = (s) => s.bench?.job?.kind === 'drive' && s.job?.stow && s.job.route && s.job.from !== s.job.to
+  function roadTime(s) {
+    const b = s.bench
+    const min = s.job.route.min
+    const last = b.step + 1 === b.segments
+    const share = b.segments === 1 ? min : !b.step ? Math.ceil(min / 2) : last ? Math.floor(min / 2) : 0
+    return Math.max(0, Math.min(share, chunk(b) - 1 - (last ? 12 * s.job.count : 0)))
+  }
+  const driven = (s) => (s.bench.cab?.done ? roadTime(s) : 0)
+  const worked = (s) => Math.floor((s.bench.duration * s.bench.step) / s.bench.segments) + driven(s)
+  function onRoad(s, min, api, extra) {
+    const t = s.t
+    s.labor = 'drive'
+    s.transit = true
+    api.timed(s, 'workMinutes', min)
+    delete s.labor
+    delete s.transit
+    if (extra && s.t - t === min * 60) Garage.drive(s, min, extra)
+  }
   const reviewing = (b) => b?.command === 'clockout' && b.step === 0
   function environment(b) {
     if (b.job.kind === 'drive') return 'drive'
@@ -244,9 +273,19 @@
       assert(b || s.shift, '这会儿没有班。')
       return retire(s, note)
     }
-    assert(b && cmd === 'task', '请先做完这一段。')
+    assert(b, '请先做完这一段。')
     const warning = Exposure.warning(s)
     assert(!warning, warning)
+    if (Driving.active(s)) {
+      assert(cmd === 'drive', '手还握着方向盘，先把这段路开过去。')
+      if (Driving.steer(s, a, api, onRoad) === 'passed') {
+        onRoad(s, roadTime(s), api, 0)
+        b.cab.done = true
+        if (s.mode === 'city') note(s, '货运途中', Driving.report(b.cab))
+      }
+      return
+    }
+    assert(cmd === 'task', '请先做完这一段。')
     const grade = Tasks.grade(b.task, a)
     assert(grade, '请在面前的台子上选一项。')
     const penalty = grade.ok ? 0 : 15
@@ -256,7 +295,7 @@
       b.misses++
       b.feedback += Dispatch.mark(s, note)
     }
-    const min = chunk(b) + penalty
+    const min = chunk(b) - driven(s) + penalty
     s.labor = environment(b)
     const unload = b.job.kind === 'drive' && b.step + 1 === b.segments ? Math.min(min, 12 * s.job.count) : 0
     const within = s.t + (min - unload) * 60 <= W.end
@@ -272,6 +311,7 @@
     } else {
       b.started = s.t
       b.task = current(s, b)
+      if (byRoad(s)) Driving.freight(s, roadTime(s))
     }
   }
   function view(s, ui) {
@@ -281,8 +321,10 @@
     const jobLabel = { outside: '露天', inside: '室内', drive: '在途' }[environment(b)]
     const pending = reviewing(b)
     const offer = b.command === 'clockout' ? Trades.options(s)[b.a] : null
+    const driving = Driving.active(s)
+    const urgent = driving && warning
     const status =
-      line(b.job.name, W.when(s.t)) +
+      (driving ? '' : line(b.job.name, W.when(s.t))) +
       '<div class="workline" aria-hidden="true">' +
       Array.from(
         { length: pending ? 1 : b.segments },
@@ -293,16 +335,19 @@
         ? line(jobLabel + '　待复核', '常规 ' + timeLeft(offer.min))
         : line(
             jobLabel + '　第 ' + (b.step + 1) + ' 段，共 ' + b.segments + ' 段',
-            '本段 ' + timeLeft(chunk(b))
+            '本段 ' + timeLeft(chunk(b) - driven(s))
           )) +
       (offer && !pending && s.shift.hit ? note('复核单退回，返工多留 ' + offer.late + ' 分钟。') : '') +
       (b.feedback ? note(b.feedback) : '')
     return (
+      (driving ? line(b.job.name + '　' + s.job.count + ' 笼', W.clock(s.t)) : '') +
+      (urgent ? Exposure.view(s, ui) : '') +
+      (driving ? Journey.freight(s) : '') +
       status +
       note(notice(s)) +
-      Journey.freight(s) +
-      (warning ? '' : Tasks.view(b.task)) +
-      Exposure.view(s, ui) +
+      (driving ? '' : Journey.freight(s)) +
+      (warning || driving ? '' : Tasks.view(b.task)) +
+      (urgent ? '' : Exposure.view(s, ui)) +
       Physiology.buttons(s, ui) +
       row('retire', '提前收工', '放弃本班收入，垫付款不退')
     )
@@ -317,6 +362,8 @@
     environment,
     segments,
     current,
+    worked,
+    restore,
     open,
     valid,
     protect,

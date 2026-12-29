@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
 for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
@@ -100,7 +101,7 @@ function incoming() {
   assert.match(Winter.view(s, ui), /旧名册/)
   assert.doesNotMatch(Winter.view(s, ui), /审核八天/)
   refused(s, 'winter', 'register')
-  return act(act(s, 'travel', 8), 'drive', 'on')
+  return through(act, act(s, 'travel', 8))
 }
 
 function signed(s) {

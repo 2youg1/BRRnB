@@ -1,4 +1,5 @@
 'use strict'
+const route = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
 const {
@@ -324,9 +325,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (s.loc === z) return true
     if (!act('travel', z)) return false
     if (city() && s.journey && Exposure.warning(s)) act('drive', 'stop')
-    if (city() && s.journey && !act('drive', 'on')) {
+    while (city() && s.journey) {
+      if (act(...route.next(s))) continue
       care()
-      if (city() && s.journey && !act('drive', 'on')) throw Error('Drive blocked')
+      if (city() && s.journey && !act(...route.next(s))) throw Error('Drive blocked')
     }
     return city() && s.loc === z
   }
@@ -339,6 +341,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         continue
       }
       if (care()) continue
+      if (Driving.active(s)) {
+        for (let i = 0; city() && Driving.active(s); i++) {
+          assert.ok(i < 12 && act(...route.next(s)), 'Freight drive blocked')
+        }
+        continue
+      }
       const { items, ref, prompt, mode } = s.bench.task
       const i = solve({ items, ref, prompt, mode })
       assert.ok(Number.isInteger(i) && i >= 0 && i < items.length, 'Unresolved prompt ' + mode + ' ' + prompt)

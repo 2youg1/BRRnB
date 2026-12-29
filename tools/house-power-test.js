@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
 const { W, HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = globalThis
@@ -311,7 +312,7 @@ for (const [s, lint, ice] of [
   assert.equal(run.retrofit.ice, ice)
 }
 let ev = step(boot, 'garage', 'contact', 'm02')
-ev = step(step(ev, 'travel', Garage.appointment(ev).where), 'drive', 'on')
+ev = through(step, step(ev, 'travel', Garage.appointment(ev).where))
 ev = step(ev, 'garage', 'check', 'm02')
 ev = step(step(ev, 'garage', 'review', 'finance4-m02'), 'garage', 'finance4', 'm02')
 assert.ok(Energy.status(ev).ev)

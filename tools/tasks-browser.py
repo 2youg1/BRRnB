@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from drive_play import finish_driving
 
 
 class Local(http.server.SimpleHTTPRequestHandler):
@@ -43,6 +44,9 @@ def test(browser, url):
     finish_dock(pg, keyboard=True)
     pg.locator('[data-go=deliver]').first.click()
     assert data()['bench']['task']['station'] and data()['bench']['segments'] >= 3
+    departed = data()
+    assert not departed['bench']['cab']['done'] and not pg.locator('.jobsim').count()
+    finish_driving(pg)
     pg.locator('.jobsim').wait_for()
     pg.locator('.jobsim').evaluate("el=>el.scrollIntoView({block:'center'})")
     assert pg.evaluate("document.querySelector('.jobsim').getAnimations({subtree:true}).length===0")
@@ -68,6 +72,7 @@ def test(browser, url):
     assert state['bench']['step'] == 1 and state['bench']['misses'] == 1
     assert '15 分钟' in state['bench']['feedback']
     while state.get('bench'):
+        finish_driving(pg)
         task = state['bench']['task']
         matches = pg.locator('.jobsim .jt-pick')
         assert matches.count() == len(task['items'])
@@ -86,7 +91,7 @@ def test(browser, url):
     finish_dock(pg, keyboard=True)
     state = data()
     assert not state['loaded'] and state['loc'] == before['job']['to']
-    assert state['workMinutes'] - before['workMinutes'] == before['bench']['duration'] + 15
+    assert state['workMinutes'] - departed['workMinutes'] == departed['bench']['duration'] + 15
     pg.close()
     print('Touch cancel, touch release, retry, keyboard and delivery passed at 320 × 568.')
 

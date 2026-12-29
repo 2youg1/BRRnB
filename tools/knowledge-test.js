@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 require('./season-bot.js')
 require('../game/slot.js')
@@ -61,7 +62,7 @@ const paper = (s) => Library.page(s, 'k15', { row: () => '', note: (v) => v })
 assert.match(paper(asked), /先借/)
 refuse(asked, /西山图书馆/, 'read', 'k15')
 function visit(s) {
-  const arrival = step(step(s, 'travel', 8), 'drive', 'on')
+  const arrival = through(step, step(s, 'travel', 8))
   assert.equal(arrival.loc, 8)
   const hall = step(arrival, 'floor', 4, 'lift')
   assert.equal(hall.inside.floor, 4)
@@ -76,7 +77,7 @@ assert.equal(read.t - hall.t, 3600)
 assert.equal(read.l.cash, hall.l.cash)
 assert.equal(read.pages.k15, read.t)
 refuse(read, /已经/, 'read', 'k15')
-const home = step(step(read, 'travel', 0), 'drive', 'on')
+const home = through(step, step(read, 'travel', 0))
 assert.equal(home.loc, 0)
 const backup = Slot.read(Slot.exportText(home)).state
 const copy = Slot.exportText(home, true)

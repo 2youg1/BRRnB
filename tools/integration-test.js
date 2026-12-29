@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
@@ -36,11 +37,11 @@ const bridge = step(initial, 'travel', issue.from)
 assert.equal(bridge.journey.to, issue.from)
 assert.equal(bridge.loc, initial.loc)
 assert.ok(W.step(bridge, 'travel', 2).error)
-assert.equal(step(bridge, 'drive', 'back').loc, initial.loc)
+assert.equal(through(step, bridge, true).loc, initial.loc)
 const stop = step(bridge, 'drive', 'stop')
 assert.equal(stop.t - bridge.t, 30 * 60)
 assert.ok(W.step(stop, 'drive', 'stop').error)
-const dock = step(stop, 'drive', 'on')
+const dock = through(step, stop)
 assert.equal(dock.loc, issue.from)
 assert.equal(dock.t, initial.t + (W.road(initial, initial.loc, issue.from).min + 30) * 60)
 let s = step(step(dock, 'reserve', issue.id), 'load')
@@ -51,6 +52,7 @@ s = require('./dock-service.js').finish(s, step)
 s = step(s, 'deliver')
 assert.ok(s.bench)
 while (s.bench) {
+  s = through(step, s)
   const task = s.bench.task
   s = step(
     s,

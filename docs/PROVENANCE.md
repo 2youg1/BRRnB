@@ -24,6 +24,7 @@
 - [主画面](../game/art/title.png)、[货棚结局](../game/art/last-air.png)等场景与人物由 OpenAI 图像生成工具为本项目绘制。[三号公寓](../game/art/home.png)借用下北泽建筑意象，门牌、地理与环境均为虚构。其他人物见[人物图集](../game/art/neighbors.png)。
 - [小黄毛](../game/art/cat.png)和[同行日常](../game/art/cat-days.png)由 OpenAI 图像生成工具于 2026 年 12 月 29 日为本项目绘制，参考委托方提供的两张猫照和游戏主画面。昵称、耳朵和博古架的细节参照[圆头猫爹](https://zh.wikipedia.org/zh-cn/圆头猫爹)，相遇、养护与故事均为虚构。原照片、动图和百科原文未打包。两幅静态图集各四格，可按[样式表](../game/cat.css)中的位置替换。街边和车厢的像素猫、爪印、口粮图标由项目代码绘制。生成图沿用下述素材分发说明。
 - [中心](../game/art/city.png)、[近郊](../game/art/outer.png)、[北线](../game/art/north.png)与[海湾](../game/art/coast.png)构成分区图。[街景组件](../game/avenue.js)从六幅街景图集选取画面，叠加行人、灯光、天气与点击位置。更换图片时同步热点和车流坐标。
+- [驾驶室](../game/cockpit.js)里的路面、路牌、灯光、桥梁、楼群、行人、方向盘与镜中车流均由项目内原创 SVG 和[样式](../game/cockpit.css)绘制。开关、转向和雨刷使用已有[拟音](../game/foley.js)。
 - [原声与片头](OST.md)由 Sound 按原创器乐要求生成。[曲目清单](../fixtures/score.json)与曲目 ID 对应，工程使用 MP3。替换时同步播放列表、标题和时长。
 - [字体来源与声明](FONTS.md)列出缝合像素、八丁饰尾体、站酷庆科黄油体、Noto Sans SC、Noto Serif SC 和 IBM Plex Mono。缝合像素沿用原包字形，其余五款为改名子集。`game/fonts/` 保留六个 WOFF2 和九份上游声明。
 - 代码许可与素材许可分别适用。生成的场景、肖像与音乐未附加 MPL 或公共领域声明。发行前仍需核实肖像授权、生成素材的使用条件、分发范围、音频内容及署名。
