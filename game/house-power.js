@@ -347,6 +347,11 @@
     )
     return s.l.entries.at(-1)
   }
+  function receive(s) {
+    const { kind } = stock(s).pack
+    CabinAir.reset(s)
+    s.retrofit.power = (plans[kind].capacity * 7) / 10
+  }
   function act(s, a, api) {
     const q = offer(s, a)
     api.assert(q && s.mode === 'city' && !q.reason, q?.reason || '没有这张电池工单。')
@@ -364,13 +369,13 @@
       api.pay(s, name, q.fee)
       s.l.entries.at(-1).housePower = meta
     }
-    if (action === 'collect' || (action === 'return' && q.desk)) s.warming = true
+    if (action === 'collect') return
+    if (action === 'return' && q.desk) s.warming = true
     api.advance(s, q.min)
     delete s.warming
     if (s.mode === 'end') return
     if (q.refund) refund(s, q, action, source, kind, api).housePower = meta
-    if (action === 'collect' || action === 'return') CabinAir.reset(s)
-    if (action === 'collect') s.retrofit.power = (plans[kind].capacity * 7) / 10
+    if (action === 'return') CabinAir.reset(s)
     if (action === 'return' && s.retrofit) {
       s.retrofit.power = 0
       s.retrofit.mode = 'off'
@@ -441,7 +446,8 @@
         )
           return false
         pack = packOf(r)
-        if (pack.at > s.t && !s.failure) return false
+        if (pack.at > s.t && !s.failure && !(s.retrofitShift?.a === 'collect' && s.retrofitShift.paid === r.id))
+          return false
         paid = r
         order = null
       } else if (action === 'cancel') {
@@ -478,54 +484,6 @@
     if (pack && serial === lot(s) && Garage.owned(s) !== 'none' && !s.retrofit?.installed.cell) return false
     return true
   }
-  function view(s, ui) {
-    const { label, line, note, row, travel } = ui
-    const { order, pack, live, capacity, deposit } = status(s)
-    const action = (a) => {
-      const q = offer(s, a)
-      if (!q) return ''
-      const price = q.refund ? '退 ¥' + q.refund : '¥' + q.fee
-      return q.reason
-        ? note(q.name + ' · ' + q.reason)
-        : row('retrofit:' + a, q.name, q.min + ' 分钟 · ' + q.detail, price)
-    }
-    let out = label('驻车电池 · 电源座另装')
-    for (const q of posted(s)) {
-      out += note(rotationText(q))
-      if (q.zone === s.loc) out += travel(q.alternate)
-    }
-    if (pack) {
-      out += line(plans[pack.kind]?.name || '原有电池', capacity / 200 + ' kWh')
-      if (live)
-        out +=
-          line(
-            '电芯温度 / 可用电量',
-            Math.round(s.cabinAir?.cell ?? 20) + '℃ · ' + (CabinAir.reserve(s) / 3600000).toFixed(2) + ' kWh'
-          ) + note('电池铭牌 · 放电下限 −20℃，车辆转充下限 5℃。')
-      if (pack.until)
-        out +=
-          line(live ? '到期停供' : '已停供', W.when(pack.until)) +
-          line('押金', '¥' + deposit) +
-          note('租期结束自动停用，不续扣。交还后退押金。') +
-          action('return')
-    }
-    if (order) {
-      out +=
-        line(plans[order.kind].name + ' · 已预付', '¥' + order.paid) +
-        line(print(order.zone), W.when(order.ready) + ' 到货') +
-        line('保留至', W.when(order.until)) +
-        action('collect') +
-        action('cancel')
-      if (s.loc !== order.zone) out += travel(order.zone)
-    } else if (pack?.kind === 'used') out += action('upgrade')
-    else if (!pack && Garage.model(s) !== 'none')
-      out +=
-        note('预付抵尾款。撤单扣 ¥20，到货后扣 ¥60。') +
-        action('order-used') +
-        action('order-new') +
-        action('order-rent')
-    return out
-  }
   globalThis.HousePower = Object.freeze({
     shops,
     docks,
@@ -545,6 +503,6 @@
     exitIssue,
     hasNewHeater,
     valid,
-    view,
+    receive,
   })
 })()

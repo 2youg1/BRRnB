@@ -562,20 +562,8 @@
     api.assert(action, '没有这项车厢操作。')
     api.assert(!action.reason, action.reason)
     if (id === 'vent') return Moisture.use(s, 'cabin', 'vent', null, api)
-    if (id === 'fit') {
-      api.counter(s, '车厢 · ' + rig.name, rig.fee)
-      const payment = s.l.entries.at(-1)
-      s.warming = true
-      try {
-        api.advance(s, rig.min)
-      } finally {
-        delete s.warming
-      }
-      if (s.mode === 'end') return
-      payment.airKit = { lot: s.garage?.lot || 0, zone: s.loc }
-      const a = (s.cabinAir ??= defaults(s.t))
-      a.fan = 'auto'
-    } else if (id === 'clear') {
+    if (id === 'fit') return PowerBay.start(s, 'fan', api, 'air')
+    if (id === 'clear') {
       api.advance(s, 15)
       if (s.mode === 'end') return
       s.cabinAir.ice = 0
@@ -610,6 +598,16 @@
     api.note(s, action.title, action.detail)
   }
   globalThis.CabinAir = Object.freeze({
+    fit(s, id) {
+      const index = s.l.entries.findIndex((r) => r.id === id)
+      s.l.entries[index] = { ...s.l.entries[index], airKit: { lot: s.garage?.lot || 0, zone: s.loc } }
+      const a = (s.cabinAir ??= defaults(s.t))
+      a.fan = 'auto'
+    },
+    kit(s) {
+      const q = panel(s)?.actions.find((item) => item.go === 'air:fit')
+      return q ? { ...rig, a: 'fan', detail: q.detail, reason: q.reason || '' } : null
+    },
     coldTransfer,
     cookIssue,
     advance,

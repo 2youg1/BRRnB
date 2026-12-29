@@ -83,7 +83,7 @@
       ring: draw(3),
       lid: (i + offset) % j.count,
     }))
-    const deck = Cargo.plan(s.bed, s.locker, j.count, Garage.model(s))
+    const deck = Cargo.plan(s.bed, s.locker, j.count, Garage.model(s), s.retrofit?.rail)
     const wet = j.rig?.wet ?? false
     return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
   }
@@ -96,6 +96,7 @@
     if (r.x < 0 || r.y < 0 || r.x + r.w > length || r.y + r.h > width) return '有一角还在车外。'
     const stops = (b) => b && overlap(r, b) && b.x + b.w > r.x
     if (stops(bed)) return '这边蹭着寝具了。'
+    if (stops(p.plan.rack)) return '电源尾架挡着，往另一侧让一让。'
     if (stops(locker)) return '这条线上有工具箱，推不过去。'
     const index = p.boxes.findIndex(stops)
     return index < 0 ? '' : p.plan.load[index].number + ' 号笼挡着。先把靠车头的推进去。'
@@ -354,6 +355,7 @@
       plate: Motorpool.current(s) || Garage.model(s),
       bed: s.bed,
       locker: s.locker,
+      ...(s.retrofit?.rail === 'tail' ? { rack: true } : {}),
       wet: !s.liner && (w.storm || w.precip > 0 || w.sky === '小雪'),
       to: j.to,
       cost: j.cost,
@@ -374,7 +376,14 @@
     try {
       if (j?.rig !== undefined) {
         const { rig, attendance } = j
-        guard(rig && nat(rig.budget) && rig.budget >= handling(j.count) && s.loaded && attendance)
+        guard(
+          rig &&
+            !!rig.rack === (s.retrofit?.rail === 'tail') &&
+            nat(rig.budget) &&
+            rig.budget >= handling(j.count) &&
+            s.loaded &&
+            attendance
+        )
         guard((j.from === j.to || j.route) && Object.entries(stamp(s)).every(([k, v]) => v === rig[k]))
         if (q?.trip === 0)
           guard(q.work === attendance.work + rig.budget - handling(j.count) && j.loadSpent === rig.budget)

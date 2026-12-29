@@ -1279,7 +1279,7 @@
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
-      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
+      (['energy', 'air', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
@@ -1301,7 +1301,6 @@
     if (cmd === 'ask') return AskDesk.act(s, a, b, api)
     if (cmd === 'aiPlan') return AIAccount.subscribe(s, a, api)
     if (cmd === 'grocer') return Grocer.act(s, cmd, a, b, api)
-    if (cmd === 'retrofit') return Retrofit.act(s, a, api)
     if (cmd === 'winter') return Winter.act(s, a, api, b)
     if (cmd === 'stall') return Stalls.act(s, a, b, api)
     if (cmd === 'dispatch') return Dispatch.act(s, a, b, api)

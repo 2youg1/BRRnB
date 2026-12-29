@@ -1,4 +1,5 @@
 'use strict'
+const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
@@ -7,7 +8,7 @@ const clone = (s) => JSON.parse(JSON.stringify(s))
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...args) {
   const before = clone(s)
-  const r = W.step(s, ...args)
+  const r = bay.play(s, ...args)
   assert.equal(r.error, undefined, [...args, r.error].join(' '))
   assert.deepEqual(clone(s), before)
   const file = Slot.read(Slot.exportText(r.s))

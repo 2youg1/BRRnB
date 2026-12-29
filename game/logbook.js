@@ -44,8 +44,9 @@
     const count = s.loaded ? s.job.count : 0
     const cost = 10 + W.delay(s, 'move')
     const model = Garage.model(s)
-    const capacity = (bed = s.bed, locker = s.locker) => Cargo.plan(bed, locker, 0, model).capacity
-    const plan = Cargo.plan(s.bed, s.locker, count, model)
+    const capacity = (bed = s.bed, locker = s.locker) =>
+      Cargo.plan(bed, locker, 0, model, s.retrofit?.rail).capacity
+    const plan = Cargo.plan(s.bed, s.locker, count, model, s.retrofit?.rail)
     const due = Object.keys(W.apps).filter((k) => W.level(s, k) && s.subs[k].until <= s.t + cost * 60)
     const conflict =
       !s.loaded && (s.bed !== 'removed' || s.locker !== 'none') && due.length
@@ -76,6 +77,7 @@
       plate(s, Garage.name(s), plan.length * 20 + ' × ' + plan.width * 20 + ' cm') +
       layout +
       stage +
+      (plan.rack ? note('尾架占去 40 × 40 cm，斜线处推不进货笼。工坊可改到壁轨。') : '') +
       (wait
         ? '<div class="lb-load">' +
           (missing

@@ -9,7 +9,12 @@
   if (!globalThis.Inn) require('./inn.js')
   if (!globalThis.Forecourt) require('./forecourt.js')
   if (!globalThis.Motors) require('./motors.js')
+  if (!globalThis.PowerBay) require('./power-bay.js')
   const rooms = new Map([
+    [
+      'retrofit',
+      { rules: PowerBay, view: () => PowerBayRoom, skin: 'powerbay', stop: '电源工单还在台上，先收好线。' },
+    ],
     ['inn', { rules: Inn, view: () => InnRoom, skin: 'inn', stop: '还在旅店。先从前台出去。' }],
     ['motors', { rules: Motors, view: () => MotorsRoom, skin: 'motors', stop: '先把车场钥匙放回去。' }],
     ['camp', { rules: Camp, view: () => CampRoom, skin: 'camp', stop: '先把车停稳。' }],

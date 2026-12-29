@@ -237,6 +237,20 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const bay = require('./power-bay-service.js')
+    if (bay.handles(s, ...args)) {
+      if (!act(...bay.open(...args))) return false
+      while (s.mode === 'city' && s.retrofitShift) {
+        if (!act(...bay.command(s))) {
+          if (s.retrofitShift.paid) throw Error('已付的工单被打断')
+          act('retrofit', 'leave')
+          return false
+        }
+      }
+      if (s.mode !== 'city') return false
+      increment(commands, args.join(' '))
+      return true
+    }
     const hotel = require('./hotel-service.js')
     if (hotel.handles(s, ...args)) {
       const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
@@ -691,7 +705,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           W.folds[s.bed] && W.spread(s.bed) ? W.folds[s.bed] : s.bed,
           s.locker,
           j.count,
-          Garage.model(s)
+          Garage.model(s),
+          s.retrofit?.rail
         ).fits
       )
         continue
