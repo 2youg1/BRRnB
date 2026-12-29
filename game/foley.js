@@ -756,7 +756,8 @@ function action(old, s, args, still = false) {
     else if (key === 'slide') gesture('dial')
     else if (key === 'pin' || key === 'seal') gesture('punch')
     else if (key === 'money' || key === 'ticket' || key === 'bid') gesture('page')
-    else if (key === 'part' || key === 'mend') gesture('pin')
+    else if (key === 'part' || key === 'mend' || key === 'scoop') gesture('pin')
+    else if (key === 'circle') gesture('pencil')
     else if (key === 'give' || key === 'unpack') gesture('clasp')
     else gesture('fold')
   } else if (cmd === 'garage' || cmd === 'resale') {

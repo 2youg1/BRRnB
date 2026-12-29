@@ -33,7 +33,7 @@
       ? toolbox(s)
       : /^d\d\d$/.test(ref)
         ? Resale.assess(s, ref)
-        : Resale.offers(s).find((q) => q.key === ref)
+        : Resale.offers(s, ref).find((q) => q.key === ref)
   const trade = (q) => (q.id === 'tool' ? 'tool' : q.key ? 'buy' : 'sell')
   function issue(s, q, min) {
     if (!q) return '货架上找不到这件。'
@@ -178,16 +178,19 @@
       face,
       code: tags[(serial >>> 15) % tags.length] + String(100 + (serial % 900)),
       shift,
+      spot: q.checked ? (q.condition + shift) % 3 : -1,
     }
   }
   const load = (m, v) => m.weights.reduce((n, g, i) => (v.pan & (1 << i) ? n + g : n), 0)
   const balanced = (m, v) => v.pan === m.all && v.tick === m.total
   const ready = (v) => v.clean === 7
+  const claimable = (q) => !!q.checked && q.shown > q.condition + 5 && q.asking >= 5
+  const counter = '再商量一下价钱。'
   function prices(q, v) {
     const buy = !!q.key
     const tag = buy ? q.asking : q.offer
     const revised =
-      buy && q.checked && ready(v)
+      buy && claimable(q) && v.proof
         ? Math.min(
             q.fee,
             Math.floor(tag * 0.2),
@@ -215,7 +218,7 @@
       if (q.id === 'tool' && !ready(v)) return '整套得看厂印，先擦出来。'
       const { low, high, buy, limit } = prices(q, v)
       if (!int(price, low, high) || (q.id === 'tool' && price !== 90)) return '开价超出算盘了。'
-      if (buy ? price < limit : price > limit) return '再商量一下价钱。'
+      if (buy ? price < limit : price > limit) return counter
     }
     return issue(s, q, left(v, slip))
   }
@@ -245,6 +248,7 @@
         pinned: false,
         face: 0,
         clean: 0,
+        proof: false,
         checked: false,
         bargain: 0,
         ...empty,
@@ -268,7 +272,14 @@
     }
     if (!v.pinned) {
       const i = amount(b)
-      if (a === 'part' || a === 'take') {
+      if (a === 'scoop') {
+        assert(typeof b === 'string' && /^[012]{2,3}$/.test(b), '先拢好两件。')
+        for (const ch of b) {
+          const bit = 1 << Number(ch)
+          assert(bit <= m.all && !(v.pan & bit), '手里没拢到这些。')
+          v.pan |= bit
+        }
+      } else if (a === 'part' || a === 'take') {
         assert(int(i, 0, m.parts.length - 1), '查查包里的件数。')
         const bit = 1 << i
         assert(a === 'part' ? !(v.pan & bit) : v.pan & bit, '这件已经挪过了。')
@@ -281,6 +292,11 @@
         assert(v.pan === m.all, '包里还有东西，得一起称。')
         assert(balanced(m, v), v.tick < m.total ? '秤盘沉了，游砣往右拨。' : '游砣太远，往左收一点。')
         v.pinned = true
+        if (q.checked) {
+          v.clean = 7
+          v.face = m.face
+          v.proof = claimable(q) && !!s.resale.circled?.includes(q.key)
+        }
         advance(s, 2)
       }
       return
@@ -288,6 +304,17 @@
     if (!v.slip) {
       if (a === 'flip') {
         v.face = 1 - v.face
+        return
+      }
+      if (a === 'circle') {
+        assert(claimable(q) && ready(v) && !v.proof && m.face === v.face, '货得先验清，印记朝上。')
+        assert(
+          amount(b) === m.spot,
+          m.fabric ? '这段针脚还连着。看看旁边的断线。' : '这道是浅擦痕。斜着看，找磨断的地方。'
+        )
+        v.proof = true
+        v.bargain = 0
+        ;(s.resale.circled ??= []).push(q.key)
         return
       }
       if (a === 'wipe') {
@@ -302,7 +329,7 @@
       assert(a === 'bid' || (a === 'ticket' && ['inspect', 'repair'].includes(b)), '先找摊主开条。')
       const price = a === 'bid' ? amount(b) : slip === 'inspect' ? q.fee : q.repair
       const error = plan(s, v, q, slip, price)
-      if (error === '再商量一下价钱。') {
+      if (error === counter) {
         assert(price !== v.bargain, '刚才谈过这个数了。')
         v.bargain = price
         return
@@ -429,6 +456,12 @@
     const q = find(s, v.ref)
     if (!q || q.reason || startIssue({ ...s, t: v.at }, q)) return false
     const m = marks(s, q)
+    if (
+      typeof v.proof !== 'boolean' ||
+      (v.pinned && q.checked && !ready(v)) ||
+      v.proof !== (v.pinned && claimable(q) && !!s.resale.circled?.includes(q.key))
+    )
+      return false
     if (v.pan > m.all || (!v.unpacked && (v.pan || v.tick)) || (v.pinned && !balanced(m, v))) return false
     if (!v.pinned && (v.slip || v.checked || v.clean || v.face || v.bargain)) return false
     if (
@@ -440,7 +473,7 @@
         ))
     )
       return false
-    if (v.bargain && (v.slip || plan(s, v, q, trade(q), v.bargain) !== '再商量一下价钱。')) return false
+    if (v.bargain && (v.slip || plan(s, v, q, trade(q), v.bargain) !== counter)) return false
     if (!v.slip) return !v.fix && !v.price && !v.money && !v.seal
     if (plan(s, v, q, v.slip, v.price) || (v.money && !v.seal)) return false
     return v.slip === 'repair' ? !v.seal || v.fix === 7 : !v.fix
@@ -456,6 +489,7 @@
     load,
     balanced,
     prices,
+    claimable,
     issue,
     startIssue,
     plan,

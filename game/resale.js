@@ -106,13 +106,14 @@
     '成交 ' + money(gross) + '，手续费 ' + money(fee) + '，转卖到账 ' + money(net) + '。'
   const place = (s) => [4, 14].includes(s.loc)
   const open = (s, minutes = 0) =>
-    place(s) && W.minute(s) >= 480 && W.minute(s) + minutes <= 1080 && s.t + minutes * 60 <= W.end
+    place(s) && W.minute(s) >= 480 && (s.t % W.D) + minutes * 60 <= 18 * W.H && s.t + minutes * 60 <= W.end
   const current = (s) => s.resale || { goods: {}, bought: [], checked: [], contacts: [], cycle: period(s) }
   function ensure(s) {
     const p = (s.resale ??= current(s))
     if (p.cycle !== period(s)) {
       p.cycle = period(s)
       p.checked = []
+      delete p.circled
       p.contacts = []
       delete p.legacy
       p.bought = []
@@ -217,23 +218,29 @@
       defect,
     }
   }
-  function listings(s) {
+  function listings(s, ref) {
     const p = current(s),
       cycle = period(s)
     const same = p.cycle === cycle
     const legacy = same && (p.legacy || !p.contacts)
     const arriving = new Set((globalThis.Platform?.orders(s) || []).flatMap((order) => Object.keys(order.items)))
-    return racks.flatMap((_, k) =>
-      lots(s, k, cycle, legacy).map((id) => {
-        const q = listing(s, id, cycle, legacy)
-        const gone = same && p.bought.includes(q.key)
-        const checked = same && p.checked.includes(q.key)
-        const contacted = checked || (same && !!p.contacts?.includes(q.key))
-        const reason = gone
-          ? '已售'
-          : Provisions.canReceive(s, [{ id, qty: 1 }]) || (arriving.has(id) && '已有同款在路上。') || ''
-        return { ...q, gone, checked, contacted, reason }
-      })
+    const target = ref === undefined ? null : stock[Number(ref) - cycle * 1000 - 100]
+    if (ref !== undefined && !target) return []
+    return racks.flatMap((rack, k) =>
+      !target || rack.includes(target)
+        ? lots(s, k, cycle, legacy)
+            .filter((id) => !target || id === target)
+            .map((id) => {
+              const q = listing(s, id, cycle, legacy)
+              const gone = same && p.bought.includes(q.key)
+              const checked = same && p.checked.includes(q.key)
+              const contacted = checked || (same && !!p.contacts?.includes(q.key))
+              const reason = gone
+                ? '已售'
+                : Provisions.canReceive(s, [{ id, qty: 1 }]) || (arriving.has(id) && '已有同款在路上。') || ''
+              return { ...q, gone, checked, contacted, reason }
+            })
+        : []
     )
   }
   function visible(q) {
@@ -244,7 +251,7 @@
     if (!q.contacted) delete view.where
     return view
   }
-  const offers = (s) => listings(s).map(visible)
+  const offers = (s, ref) => listings(s, ref).map(visible)
   const meeting = (q) => stalls[Number(q.zone === 14)][0] + ' · ' + q.start + '–' + q.finish + ' 时'
   const inspectText = (q) => (q.defect ? q.defect + '。' : '') + report(q) + '。'
   function contact(s, q) {
@@ -271,7 +278,7 @@
       ? '先联系卖家，约好见面。'
       : s.loc !== q.zone
         ? '约在' + meeting(q) + '。'
-        : W.minute(s) < q.start * 60 || W.minute(s) + min > q.finish * 60 || s.t + min * 60 > W.end
+        : W.minute(s) < q.start * 60 || (s.t % W.D) + min * 60 > q.finish * W.H || s.t + min * 60 > W.end
           ? '见面时间 ' + q.start + '–' + q.finish + ' 时，留出 ' + min + ' 分钟。'
           : ''
   }
@@ -352,7 +359,7 @@
     const { assert, advance, note } = api
     assert(a === 'contact' && typeof b === 'string', '请到旧货摊当面看货。')
     const p = ensure(s)
-    const q = listings(s).find((row) => row.key === b)
+    const q = listings(s, b).find((row) => row.key === b)
     assert(q && !q.reason, q?.reason || '这一批已经换走了。')
     const cost = contact(s, q)
     assert(!cost.reason, cost.reason)
@@ -377,6 +384,7 @@
   }
   function transfer(s, api) {
     const { assert, pay, counter, note } = api
+    assert(s.salvageShift?.seal && s.salvageShift.money && Salvage.valid(s), '货和联单没对齐。')
     const { ref, slip, price } = s.salvageShift
     const p = ensure(s)
     if (slip === 'tool') {
@@ -385,7 +393,7 @@
       s.locker = 'none'
       note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
     } else if (slip === 'inspect' || slip === 'buy') {
-      const q = listings(s).find((row) => row.key === ref)
+      const q = listings(s, ref).find((row) => row.key === ref)
       assert(q && !q.reason, q?.reason || '这一批已经换走了。')
       if (slip === 'inspect') {
         assert(!q.checked, '拿过验货条了。')
@@ -444,6 +452,14 @@
       )
         return false
     }
+    if (
+      p.circled !== undefined &&
+      (!Array.isArray(p.circled) ||
+        p.circled.length > 12 ||
+        new Set(p.circled).size !== p.circled.length ||
+        p.circled.some((k) => !p.checked.includes(k)))
+    )
+      return false
     if (p.contacts) {
       const live = new Set(
         racks
