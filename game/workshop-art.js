@@ -1,1541 +1,1269 @@
 ;(() => {
   'use strict'
-  const ink = '#102033',
-    jet = '#0b1627',
-    edge = '#486883',
-    steel = '#829faf',
-    chrome = '#c3dcd8',
-    ice = '#edfff1',
-    gum = '#6be1c4',
-    lit = '#ffefa7',
-    gold = '#ffb947',
-    rust = '#c65630',
-    red = '#ed523e'
-  const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
-  const rect = (x, y, w, h, c) =>
-    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>'
-  const dot = (x, y, r, c) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '"/>'
-  const path = (d, c, stroke = '', w = 1) =>
-    '<path d="' +
-    d +
-    '" fill="' +
-    c +
-    '"' +
-    (stroke ? ' stroke="' + stroke + '" stroke-width="' + w + '"' : '') +
-    '/>'
-  const line = (d, c, w = 1) => path(d, 'none', c, w)
-  const type = (x, y, body, c, size = 8) =>
-    '<text x="' +
-    x +
-    '" y="' +
-    y +
-    '" fill="' +
-    c +
-    '" font-family="Fusion Pixel SC,monospace" font-size="' +
-    size +
-    '" font-weight="bold">' +
-    body +
-    '</text>'
-  const group = (x, y, body, cls = '') =>
-    '<g transform="translate(' +
-    x +
-    ' ' +
-    y +
-    ')">' +
-    (cls ? '<g class="wk-' + cls + '">' + body + '</g>' : body) +
-    '</g>'
-  const turn = (i, body) => '<g transform="rotate(' + i + ')">' + body + '</g>'
-  const svg = (w, h, body) =>
-    '<svg viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges" aria-hidden="true">' + body + '</svg>'
-  const paint = (id) => 'url(#wk-' + id + ')'
-  function gradient(id, colors, radial = false) {
-    const tag = radial ? 'radialGradient' : 'linearGradient'
-    return (
-      '<' +
-      tag +
-      ' id="wk-' +
-      id +
-      '"' +
-      (radial ? '' : ' x2="0" y2="1"') +
-      '>' +
-      colors.map((c, i) => '<stop offset="' + i / (colors.length - 1) + '" stop-color="' + c + '"/>').join('') +
-      '</' +
-      tag +
-      '>'
-    )
-  }
-  function wheel(x, y) {
-    return group(
-      x,
-      y,
-      dot(0, 0, 14, jet) +
-        dot(0, 0, 12, '#1a2c3d') +
-        dot(0, 0, 10, ink) +
-        dot(0, 0, 8, steel) +
-        dot(0, 0, 7, chrome) +
-        dot(0, 0, 6, edge) +
-        repeat(6, (i) => turn(i * 60, rect(-1, -7, 2, 6, steel) + rect(-1, -6, 1, 4, chrome))) +
-        dot(0, 0, 3, ink) +
-        dot(0, 0, 2, chrome) +
-        rect(-1, -1, 2, 1, ice),
-      'hub'
-    )
-  }
-  const paintwork = [
-    ['#ffbd45', '#ba582c'],
-    ['#7dddb3', '#28878a'],
-    ['#57bfe1', '#236e9f'],
-    ['#f395aa', '#b03c6a'],
-    ['#b090e7', '#6455a6'],
-    ['#e95947', '#a53142'],
-    ['#c6deda', '#6486a0'],
-    ['#ffc84a', '#c95727'],
-    ['#81bdb0', '#39717d'],
-    ['#ed9d53', '#ac4740'],
-    ['#aed4e8', '#5268ba'],
-    ['#7bddce', '#2b939d'],
-    ['#f6ce96', '#bd6743'],
-    ['#a4d162', '#538e58'],
-    ['#ea6f49', '#a33436'],
-    ['#edf1df', '#8c95af'],
-    ['#85adca', '#426990'],
+  const ink = '#0b1424',
+    shadow = '#132038',
+    steel = '#628198',
+    ice = '#d7e7ed',
+    sun = '#ffcc78',
+    gold = '#d78736',
+    fire = '#a4422b',
+    mint = '#8af3cd',
+    white = '#fff3cd'
+  const grime = ['#000b1b36', '#bed8ff2b', '#f8c57723', '#1126442f']
+  const bright = ['#ffebbc4d', '#fdf8db94', '#fff9cc5e']
+  const bodies = [
+    ['#634331', '#b26b2e', '#e99d39', '#ffc962', '#fff6ac'],
+    ['#395270', '#6b8ea3', '#97bdc9', '#bdd8dc', '#fff5db'],
+    ['#193844', '#256369', '#408789', '#76af9f', '#c3eddf'],
+    ['#60303b', '#9a3e3a', '#ce6049', '#f28262', '#ffdfac'],
+    ['#453245', '#75445a', '#a45c69', '#de8a81', '#f7c7af'],
+    ['#222c42', '#354867', '#486489', '#6a93b2', '#add6e4'],
   ]
-  function truck(k) {
-    const [body, shade] = paintwork[k]
-    const sedan = [0, 5, 15].includes(k),
-      pickup = [2, 7, 14].includes(k),
-      windows = [1, 8, 11, 12, 13].includes(k)
-    const design = sedan
-      ? 'M3 48V32H8V29L30 25L44 8H92L112 24L132 26V48Z'
-      : pickup
-        ? 'M4 48V25L23 21L33 5H72V24H134V48Z'
-        : 'M4 48V24H10L26 4H58V1H135V48Z'
-    const glass = sedan
-      ? 'M33 25L46 11H65V25ZM70 11H90L107 25H70Z'
-      : pickup
-        ? 'M25 22L35 8H53V22ZM57 8H68V22H57Z'
-        : 'M14 24L28 7H36V24ZM40 7H54V24H40Z'
-    const top = sedan ? 8 : pickup ? 5 : 1
-    const checker = repeat(14, (i) => rect(37 + i * 5, 34 + (i % 2) * 4, 5, 4, ink))
-    const sign =
-      k === 0
-        ? rect(54, 2, 19, 6, ink) + rect(56, 3, 15, 4, lit) + rect(58, 4, 10, 2, rust) + checker
-        : k === 7 || k === 2
-          ? rect(36, 0, 18, 5, ink) + rect(37, -1, 7, 4, red) + rect(44, -1, 8, 4, chrome)
-          : ''
-    const side = windows
-      ? repeat(3, (i) =>
-          group(
-            63 + i * 23,
-            8,
-            rect(0, 0, 20, 16, ink) +
-              rect(1, 1, 18, 13, '#2d4c6a') +
-              path('M3 2H13L5 12H1V5Z', '#6097ab') +
-              rect(2, 1, 15, 1, steel)
-          )
-        )
-      : sedan || pickup
-        ? ''
-        : rect(63, 6, 66, 25, shade) +
-          rect(64, 7, 64, 22, body) +
-          type(
-            76,
-            22,
-            [
-              '',
-              '',
-              '',
-              '花    市',
-              '巡 回 劇 團',
-              '',
-              '送  货',
-              '',
-              '',
-              '乔 迁',
-              '冷  藏',
-              '',
-              '',
-              '',
-              '',
-              '',
-              '北  岸',
-            ][k],
-            shade,
-            10
-          )
-    const stripe = k === 0 ? '' : rect(7, 34, 124, 4, shade) + rect(8, 33, 123, 1, lit)
-    const cap = sedan
-      ? rect(45, 9, 45, 1, lit)
-      : pickup
-        ? rect(34, 6, 36, 1, lit)
-        : rect(59, 2, 74, 2, ice) + rect(27, 5, 31, 2, lit) + rect(57, 5, 2, 38, shade)
-    return (
-      rect(9, 43, 123, 9, jet) +
-      path(design, body, jet, 3) +
-      path(design, body) +
-      cap +
-      rect(6, 40, 124, 8, shade) +
-      stripe +
-      side +
-      path(glass, '#2e566f', ink, 2) +
-      path(
-        sedan
-          ? 'M45 12H61L50 23H36ZM80 12H89L77 23H71V20Z'
-          : pickup
-            ? 'M36 9H51L40 20H29Z'
-            : 'M29 8H35V12L25 22H18ZM41 8H50L41 17Z',
-        '#89b8c0'
-      ) +
-      rect(38, 26, 2, 14, shade) +
-      rect(50, 28, 6, 2, jet) +
-      rect(30, 21, 10, 6, ink) +
-      rect(31, 21, 7, 3, chrome) +
-      rect(7, 28, 17, 2, lit) +
-      rect(5, 31, 7, 5, ice) +
-      rect(4, 34, 6, 2, lit) +
-      rect(1, 42, 14, 6, ink) +
-      rect(2, 42, 12, 2, chrome) +
-      rect(121, 42, 16, 6, ink) +
-      rect(123, 42, 13, 2, steel) +
-      rect(130, 29, 5, 11, '#79313b') +
-      group(131, 30, rect(0, 0, 4, 6, red) + rect(0, 0, 3, 2, lit), 'tail-light') +
-      rect(131, 37, 4, 2, ice) +
-      repeat(2, (i) =>
-        group(
-          29 + 79 * i,
-          46,
-          path('M-17 2V-6L-9 -14H9L17 -6V2Z', ink) + rect(-9, -15, 18, 1, lit) + wheel(0, 2),
-          'axle-' + i
-        )
-      ) +
-      sign +
-      rect(47, 46, 39, 1, chrome) +
-      rect(64, 39, 10, 1, lit) +
-      rect(66, top + 2, 5, 1, ice)
-    )
+  const color = (skin) => bodies[[0, 1, 2, 4, 4, 3, 1, 0, 2, 0, 5, 1, 1, 5, 2, 3, 1][skin] ?? 1]
+  const sedan = (skin) => [0, 5, 15].includes(skin)
+  const pickup = (skin) => [2, 7, 14].includes(skin)
+  function sheet(p, x, y, w, h, c, depth = 3) {
+    const { rect, patch } = p
+    rect(x - 1, y - 1, w + 2, h + depth + 2, ink)
+    rect(x, y, w, h + depth, '#192738')
+    rect(x, y, w, h, c)
+    rect(x, y, w, 1, '#ffe8cd73')
+    rect(x, y + 1, 1, h - 1, '#e4f3fd4d')
+    rect(x + w - 2, y + 1, 2, h - 1, '#0611284d')
+    rect(x, y + h - 1, w, 1, '#05162f63')
+    patch(x, y, w, h, grime, (w * h) / 61)
   }
-  const car = (k, extra = '') => svg(140, 66, group(1, 3, truck(k)) + extra)
-  const touched = (u, i) => (u.examined.at(-1) === i ? 'probe-hit' : '')
-  const mat = (parts) =>
-    svg(212, 110, rect(0, 0, 212, 110, ink) + repeat(21, (i) => rect(i * 11, 0, 1, 110, '#233750')) + parts)
-  function lamps(q, u) {
-    const [body, shade] = paintwork[q.skin]
-    const sedan = q.skin === 5,
-      pickup = q.skin === 7
-    const outline = sedan
-      ? 'M19 89V54L25 49H31L49 18H163L181 49H187L193 54V89Z'
-      : pickup
-        ? 'M19 89V45H35L39 15H173L177 45H193V89Z'
-        : 'M19 89V9H193V89Z'
-    const glass =
-      sedan || pickup
-        ? path(sedan ? 'M41 48L53 23H159L171 48Z' : 'M42 45V20H170V45Z', '#335673', jet, 3) +
-          path('M55 25H85L67 43H47ZM91 25H101L83 43H73Z', '#608b9d') +
-          (pickup
-            ? rect(102, 21, 4, 23, ink) +
-              rect(88, 10, 36, 6, jet) +
-              rect(90, 11, 16, 4, red) +
-              rect(106, 11, 16, 4, ice)
-            : repeat(4, (i) => rect(55, 27 + i * 5, 102, 1, '#95a9ad80')) + rect(93, 44, 26, 3, red))
-        : rect(26, 16, 160, 35, shade) +
-          rect(29, 19, 154, 29, body) +
-          type(78, 38, q.skin === 4 ? '巡 回 劇 團' : '家 電 速 送', shade, 12) +
-          repeat(2, (i) => rect(23 + i * 158, 22, 8, 4, steel) + rect(23 + i * 158, 39, 8, 4, steel))
-    const lights = repeat(2, (i) => {
-      const live = u.examined.includes(i) && q.fault !== i
-      return group(
-        i ? 182 : 30,
-        66,
-        rect(-11, -10, 22, 22, jet) +
-          rect(-9, -8, 18, 14, '#722b3c') +
-          rect(-8, -7, 16, 11, live ? red : '#482635') +
-          rect(-8, 6, 16, 4, gold) +
-          (live ? dot(0, 0, 20, '#ff863556') + dot(0, 0, 12, '#ff5139c7') + rect(-5, -4, 10, 7, lit) : '') +
-          (u.examined.includes(i)
-            ? group(
-                0,
-                0,
-                line(i ? 'M4 -1L15 -20V-33' : 'M-4 -1L-15 -20V-33', i ? red : chrome, 2) +
-                  rect(i ? 11 : -19, -32, 8, 16, ink) +
-                  rect(i ? 12 : -18, -31, 6, 13, i ? red : steel),
-                touched(u, i)
-              )
-            : '')
-      )
-    })
-    return mat(
-      rect(15, 96, 182, 7, jet) +
-        repeat(2, (i) => rect(26 + i * 141, 80, 19, 21, jet)) +
-        path(outline, body, jet, 4) +
-        glass +
-        rect(23, 51, 166, 3, lit) +
-        rect(43, 55, 126, 25, shade) +
-        rect(45, 55, 122, 22, body) +
-        rect(96, 57, 20, 4, ink) +
-        rect(88, 64, 36, 10, jet) +
-        type(93, 72, '泽 ' + (6032 + q.skin * 17), lit, 6) +
-        rect(19, 80, 174, 11, shade) +
-        rect(16, 85, 180, 7, jet) +
-        rect(17, 85, 178, 3, chrome) +
-        lights
-    )
+  function hex(p, x, y, r, c) {
+    const { shape, line } = p
+    const n = Math.round(r * 0.55)
+    shape([x - r, y - n, x, y - r, x + r, y - n, x + r, y + n, x, y + r, x - r, y + n], c)
+    line(x - r, y - n, x, y - r, '#fffedd89')
+    line(x + r, y + n, x, y + r, '#06142a88')
   }
-  function inspect(q, u) {
-    if (q.id === 'lamp') return lamps(q, u)
-    if (q.id === 'latch') return tailgate('probe', { q, u })
-    const marks = u.examined
-      .map((i) => {
-        const bad = i === q.fault
-        const trace =
-          q.id === 'wheel'
-            ? group(
-                i ? 109 : 30,
-                51,
-                line('M0 1V-20L10 -30', jet, 3) +
-                  dot(10, -30, 9, ink) +
-                  dot(10, -30, 7, ice) +
-                  line(bad ? 'M10 -30L15 -33' : 'M10 -30L5 -33', bad ? red : edge, 2) +
-                  dot(10, -30, 2, jet) +
-                  dot(0, 0, 3, gold)
-              )
-            : group(
-                i ? 119 : 19,
-                27,
-                rect(-15, -7, 30, 17, '#0d203bb5') +
-                  repeat(5, (j) =>
-                    group(-10 + j * 5, 0, line(bad ? 'M0 -6V-3Q6 0 0 4V8' : 'M0 -6V8', j === 2 ? lit : ice, 2))
-                  )
-              )
-        return group(0, 0, trace, touched(u, i))
-      })
-      .join('')
-    return car(q.skin, marks)
-  }
-  function sample(q, u, i) {
-    const tested = u.examined.includes(i)
-    const bad = i === q.fault
-    const lamp = bad ? '#ff785a' : gum
-    const image = {
-      wheel:
-        line('M4 19H59', edge) +
-        line(
-          bad
-            ? 'M4 19H9L14 5L19 29L23 19H32L37 5L42 29L46 19H59'
-            : 'M4 19L14 18L19 20L23 19H32L37 18L42 20L46 19H59',
-          lamp,
-          2
-        ),
-      lamp: type(9, 24, bad ? '0.0 V' : '12 V', lamp, 16),
-      latch:
-        rect(8, 4, 48, 10, edge) +
-        rect(8, 24, 48, 7, edge) +
-        rect(23, 7, 17, 19, steel) +
-        group(bad ? 39 : 16, 14, rect(0, 0, bad ? 20 : 30, 7, lit) + rect(2, 2, 16, 2, rust), 'strip'),
-      panel: repeat(5, (j) => group(8 + j * 11, 0, line(bad ? 'M0 4V9Q12 20 0 26V31' : 'M0 4V31', lamp, 3))),
+  function bolt(p, x, y, r, tight = false, off = false) {
+    const { ellipse, line } = p
+    ellipse(x, y + 2, r + 3, r + 2, '#0b1526aa')
+    ellipse(x, y, r + 2, r + 2, '#2f4051')
+    ellipse(x, y, r + 1, r + 1, off ? '#697882' : '#a2b0b4')
+    ellipse(x, y, r, r, ink)
+    if (off) {
+      for (let j = 0; j < 3; j++) line(x - r + 2, y + j * 2, x + r - 2, y + j * 2 - 4, '#acb2bc42')
+      return
     }
-    return svg(
-      64,
-      36,
-      rect(0, 0, 64, 36, jet) +
-        repeat(7, (n) => rect(3 + 9 * n, 2, 1, 32, '#1e3140')) +
-        (tested ? group(0, 0, image[q.id], touched(u, i)) : line('M18 18H27M35 18H44', steel, 2))
+    hex(p, x, y + 2, r, '#4e545a')
+    hex(p, x, y, r, tight ? '#7b887c' : '#b5bfc0')
+    hex(p, x, y, r * 0.6, '#65717d')
+    hex(p, x, y, r * 0.4, '#364056')
+    if (tight) line(x, y - 1, x + r + 3, y - 2, sun, 2)
+  }
+  function tag(p, x, y, text, c = '#182331', fg = white, size = 12) {
+    const w = Math.ceil(text.split('').reduce((t, v) => t + (v.charCodeAt(0) < 128 ? 0.58 : 1), 0) * size) + 10
+    p.rect(x - w / 2, y - size / 2 - 2, w, size + 5, c)
+    p.label(x, y, text, size, fg)
+  }
+  function wire(p, points, width = 3, c = ink) {
+    p.path(points, c, width)
+    p.path(
+      points.map((n, i) => (i % 2 ? n - 1 : n)),
+      '#c7d8df32',
+      1
     )
   }
-  function tester(id) {
-    const tools = {
-      wheel:
-        rect(14, 8, 3, 22, steel) + dot(15, 12, 11, jet) + dot(15, 12, 8, lit) + line('M15 12L10 8', rust, 2),
-      lamp: repeat(2, (i) =>
-        group(
-          i ? 21 : 9,
-          4,
-          rect(-1, -2, 2, 25, chrome) + rect(-4, 6, 8, 18, i ? red : jet) + rect(-5, 7, 10, 3, steel)
-        )
-      ),
-      latch: rect(4, 6, 22, 17, ice) + repeat(3, (i) => rect(6, 9 + i * 4, 15, 2, rust)),
-      panel: rect(2, 4, 26, 21, ink) + repeat(4, (i) => rect(5 + 6 * i, 6, 3, 17, lit)),
+  function lamp(p, x, y, r = 16) {
+    const { line, rect, shape, ellipse, halo } = p
+    line(x, 0, x, y - 12, ink, 2)
+    rect(x - 4, y - 14, 8, 7, '#1c2738')
+    rect(x - 2, y - 12, 2, 6, '#51617a')
+    shape([x - r, y - 3, x - 6, y - 9, x + 6, y - 9, x + r, y - 3, x + r, y, x - r, y], ink)
+    line(x - r + 1, y - 3, x - 6, y - 8, '#8f7a71')
+    rect(x - r, y - 2, 2 * r, 1, '#69534c')
+    ellipse(x, y, r - 2, 2, '#efa65f')
+    shape([x - r, y, x + r, y, x + r * 4, y + 114, x - r * 4, y + 114], '#ffbf6611')
+    halo(x, y + 18, r * 4, '#eb8f3539')
+    halo(x, y + 3, r * 2, '#ff9b3659')
+    halo(x, y + 1, r, '#ffc6439c')
+    rect(x - r + 2, y, 2 * r - 4, 2, sun)
+    rect(x - r + 5, y, 2 * r - 10, 2, '#fffdda')
+  }
+  function hoist(p, x, y, level, color = '#943b36') {
+    const { rect, patch, line } = p
+    sheet(p, x - 12, y - 181, 24, 182, color)
+    rect(x - 7, y - 177, 11, 177, '#1e2c3e')
+    rect(x - 6, y - 174, 5, 174, '#566277')
+    rect(x - 5, y - 172, 2, 172, '#9caeb2')
+    for (let j = -170; j < 0; j += 9) rect(x + 6, y + j, 3, 3, ink)
+    rect(x - 18, y - 4, 36, 7, ink)
+    rect(x - 17, y - 4, 33, 3, '#536075')
+    for (let j = -33; j < 0; j += 8) line(x - 12, y + j, x - 8, y + j - 4, '#f2b04e', 3)
+    const h = y - 14 - level
+    sheet(p, x - 15, h - 12, 30, 22, '#bd743c')
+    rect(x - 20, h - 6, 40, 10, shadow)
+    rect(x - 20, h - 6, 40, 6, '#717b82')
+    patch(x - 12, y - 148, 22, 120, grime, 82)
+  }
+  function rack(p, x, y, width, harbor) {
+    const { rect, rand, patch, pick, ellipse, line } = p
+    rect(x, y - 128, width, 129, ink)
+    for (let i = 0; i < 3; i++) {
+      const v = y - i * 42
+      rect(x, v - 39, width, 34, '#1b2636')
+      rect(x, v - 20, width, 16, '#313746')
+      for (let j = 4; j < width - 16;) {
+        const w = 10 + rand(18)
+        if (i === 1 && w > 18) {
+          ellipse(x + j + 9, v - 14, 10, 10, '#485061')
+          ellipse(x + j + 9, v - 13, 9, 9, ink)
+          ellipse(x + j + 9, v - 13, 6, 6, '#697180')
+          ellipse(x + j + 9, v - 12, 5, 5, '#21293b')
+          rect(x + j + 5, v - 22, 6, 1, steel)
+          j += 22
+        } else if (w > 16) {
+          const h = 10 + rand(14)
+          const c = harbor ? pick(['#2c4e59', '#745650', '#824c37']) : pick(['#77574b', '#936449', '#865944'])
+          sheet(p, x + j, v - 4 - h, w, h, c, 1)
+          rect(x + j + w * 0.4, v - 4 - h, 3, h, '#d9af7745')
+          rect(x + j + 3, v - 10, 7, 4, '#ccb395')
+          rect(x + j + 5, v - 9, 4, 1, '#665047')
+          j += w + 2
+        } else {
+          const h = 14 + rand(13)
+          sheet(p, x + j, v - 4 - h, 9, h, pick(['#345764', '#8f372e', '#ab7933', '#275061']), 1)
+          rect(x + j + 1, v - 4 - h - 4, 4, 4, '#ba6642')
+          rect(x + j + 1, v - 12, 7, 6, '#bba77a')
+          j += 12
+        }
+      }
+      rect(x, v - 4, width, 2, '#6a7882')
+      rect(x, v - 2, width, 2, '#2a3344')
+      patch(x, v - 5, width, 3, grime, width / 3)
     }
-    return svg(30, 30, tools[id])
+    for (let j = 0; j < width; j += 84) {
+      rect(x + j, y - 130, 5, 130, '#35475c')
+      rect(x + j, y - 130, 1, 130, '#77838a')
+      for (let k = 8; k < 130; k += 8) rect(x + j + 2, y - k, 2, 3, ink)
+    }
+    line(x, y - 130, x + width, y - 130, '#8b7763')
   }
-  function skyline(late, snow) {
-    const roofs = repeat(8, (i) =>
-      group(
-        i * 20,
-        42 + ((i * 7) % 14),
-        rect(0, 0, 17, 41, '#6884a6') +
-          path('M-2 0L17 -7V1Z', '#516b91') +
-          repeat(4, (j) => rect(j * 4 + 1, 4, 2, 7, (i + j) % 3 ? '#b2cdd7' : lit))
-      )
-    )
-    const stacks = repeat(3, (i) =>
-      group(
-        19 + i * 39,
-        19 + ((i * 13) % 18),
-        rect(-3, 0, 8, 43, '#695b72') +
-          rect(0, 0, 5, 43, '#996356') +
-          repeat(3, (j) => rect(-3, j * 13, 8, 5, '#f1dbb9')) +
-          rect(-4, -1, 10, 2, '#664851') +
-          group(
-            0,
-            -2,
-            repeat(6, (j) => dot(4 * j, -j * 2, 2 + j, '#fff6d7a8')),
-            'smoke'
-          )
-      )
-    )
-    return (
-      rect(0, 0, 160, 99, paint('sky')) +
-      dot(49, 34, 36, paint('halo')) +
-      dot(49, 34, 13, late ? '#ffb064' : '#ffefcb') +
-      stacks +
-      roofs +
-      path('M0 76H164V95H0Z', '#b4d9e6') +
-      rect(0, 73, 158, 4, '#39546d') +
-      rect(0, 72, 158, 2, ice) +
-      repeat(11, (i) => rect(i * 14, 66, 2, 27, '#324964')) +
-      rect(0, 67, 150, 2, ink) +
-      repeat(32, (i) => rect((i * 73) % 158, 79 + ((i * 11) % 16), 3 + (i % 12), 1, i % 3 ? '#88afca' : ice)) +
-      (snow
-        ? group(
-            0,
-            -28,
-            repeat(49, (i) => rect((i * 53) % 166, (i * 47) % 120, 1 + (i % 2), 1, ice)),
-            'snow'
-          )
-        : '')
-    )
+  function tyrePile(p, x, y, n = 3) {
+    const { rect, ellipse, rand, patch } = p
+    ellipse(x, y, 38, 6, '#0c162bc4')
+    for (let i = 0; i < n; i++) {
+      const u = x + rand(6) - 3,
+        v = y - i * 17
+      ellipse(u, v - 3, 30, 5, ink)
+      rect(u - 30, v - 17, 61, 14, ink)
+      for (let j = 0; j < 3; j++) {
+        rect(u - 29, v - 15 + j * 5, 57, 3, '#213047')
+        rect(u - 20, v - 15 + j * 5, 9, 3, '#35445b')
+        patch(u - 26, v - 15 + j * 5, 45, 2, grime, 10)
+      }
+      for (let j = -26; j <= 27; j += 5) p.line(u + j, v - 15, u + j + 3, v - 4, '#0c172b', 1, 3)
+      ellipse(u, v - 17, 30, 5, '#455267')
+      ellipse(u, v - 16, 28, 4, '#283449')
+      ellipse(u, v - 17, 19, 3, ink)
+      rect(u - 24, v - 20, 11, 1, '#77879b')
+    }
   }
-  const hazard = (x, y, count) =>
-    group(
-      x,
-      y,
-      rect(0, 0, count * 10 + 4, 6, ink) + repeat(count, (i) => group(10 * i, 0, path('M0 6L4 0H9L5 6Z', gold)))
+  function workshop(p, m) {
+    const { s, weather, harbor, road } = m
+    const { w, h, rect, patch, line, rand, shape, fade, halo, ellipse } = p
+    const floor = p.floor,
+      day = W.minute(s) >= 426 && W.minute(s) < 1020
+    const left = road ? 0 : Math.round(w * 0.08)
+    const span = road ? w : Math.round(w * (harbor ? 0.62 : 0.52))
+    const sky = Math.max(0, Math.min(floor - 0.59 * span, p.small ? Math.max(52, floor * 0.24) : floor))
+    fade(0, 0, w, h, day ? '#24384b' : '#192737', '#413435')
+    if (!road) {
+      for (let x = 0; x < w; x += 13) {
+        rect(x, 0, 3, floor, '#12203990')
+        rect(x + 3, 0, 1, floor, '#8db5d937')
+        rect(x + 5, 0, 4, floor, '#121c2b30')
+      }
+      rect(0, floor - 77, w, 77, harbor ? '#244759' : '#455660')
+      rect(0, floor - 76, w, 3, harbor ? '#bd6538' : '#a77b55')
+      for (let j = 0; j < 5; j++) {
+        line(0, floor - 14 * j, w, floor - 14 * j, '#172a403f')
+        for (let x = j % 2 ? 0 : 21; x < w; x += 42) line(x, floor - 14 * j, x, floor - 14 * j - 14, '#19293853')
+      }
+      patch(0, 0, w, floor, grime, (w * floor) / 68, 2, 4)
+      for (let i = 0; i < 2; i++) {
+        const v = floor - 143 - i * 11
+        rect(0, v, w, 8, ink)
+        rect(0, v + 1, w, 5, '#663734')
+        rect(0, v + 2, w, 1, '#b66946')
+        for (let x = 12; x < w; x += 83) sheet(p, x, v - 1, 5, 7, '#454f5f')
+      }
+    }
+    rect(left - 7, sky - 4, span + 14, floor - sky + 4, ink)
+    const frame = Math.max(span, Math.ceil((floor - sky) / 0.59))
+    p.clip([left, sky, left + span, sky, left + span, floor, left, floor], () =>
+      CampPixel.district(p, s, left + (span - frame) / 2, sky, frame, floor - sky, day)
     )
-  function bay(late, snow) {
-    return (
-      '<defs>' +
-      gradient('sky', late ? ['#343d77', '#fb8474', '#ffdc85'] : ['#568abd', '#8ad9e5', '#ffe0af']) +
-      gradient('wall', ['#142638', '#305168', '#29415a']) +
-      gradient('light', ['#d8fbe542', '#aefef400']) +
-      gradient('floor', ['#537484', '#2c425d', '#172538']) +
-      gradient('halo', ['#fff6ac8a', '#ffd47300'], true) +
-      gradient('lamp', ['#77fff346', '#71dffc00'], true) +
-      '</defs>' +
-      skyline(late, snow) +
-      rect(120, 0, 320, 94, paint('wall')) +
-      repeat(
-        9,
-        (i) =>
-          rect(120, i * 11, 322, 1, '#0d1a2944') +
-          repeat(12, (j) => rect(124 + j * 28 + (i % 2) * 14, i * 11, 1, 11, '#12203255'))
-      ) +
-      rect(123, 78, 317, 17, ink) +
-      rect(120, 75, 320, 3, red) +
-      rect(120, 72, 320, 2, chrome) +
-      rect(0, 94, 440, 51, paint('floor')) +
-      repeat(12, (i) => line('M' + i * 33 + ' 94l' + (i - 4) * 12 + ' 51', '#1e3048')) +
-      repeat(38, (i) =>
-        rect((i * 31) % 440, 97 + ((i * 9) % 45), 2 + (i % 18), 1, i % 3 ? '#10203380' : '#9fdbe36b')
-      ) +
-      path('M0 94H126L94 115H0ZM100 111L131 94H182L156 111Z', '#ffe4ac65') +
-      path('M53 139L135 95H138L66 139ZM256 96H259L307 139H292Z', '#e89c45') +
-      repeat(2, (i) =>
-        group(6 + i * 109, 0, rect(0, 0, 9, 98, jet) + rect(2, 0, 5, 94, edge) + rect(2, 0, 1, 94, chrome))
-      ) +
-      rect(0, 0, 440, 9, jet) +
-      rect(0, 8, 440, 3, edge) +
-      rect(0, 11, 440, 2, jet) +
-      rect(0, 14, 440, 3, '#244359') +
-      repeat(10, (i) => group(i * 43, 0, line('M0 1L13 9H32L42 1', '#405975', 2))) +
-      rect(247, 15, 193, 3, rust) +
-      rect(246, 15, 194, 1, gold) +
-      group(139, 16, rect(0, 0, 44, 19, jet) + rect(1, 1, 42, 17, '#27576a') + type(7, 14, 'B - 01', ice, 10)) +
-      repeat(2, (i) =>
-        group(
-          19 + i * 174,
-          14,
-          path('M4 3H79L108 99H-29Z', paint('light')) +
-            rect(0, 0, 84, 4, ink) +
-            rect(4, 3, 76, 3, ice) +
-            rect(4, 6, 76, 1, gum)
-        )
-      ) +
-      group(
-        390,
-        0,
-        rect(0, 0, 3, 23, jet) +
-          dot(1, 31, 47, paint('halo')) +
-          path('M-8 23H10L18 31H-16Z', jet) +
-          rect(-15, 31, 32, 2, gold) +
-          rect(-12, 32, 26, 2, lit)
-      )
-    )
-  }
-  function wrench() {
-    return (
-      path('M-3 16L-2 -5L-6 -9V-14L-3 -17V-11H2V-17L6 -14V-9L2 -5L3 16L0 19Z', steel, ink) +
-      rect(-2, -6, 1, 21, ice) +
-      rect(1, -5, 1, 19, edge) +
-      dot(0, 15, 2, ink) +
-      rect(3, -13, 1, 4, chrome)
-    )
-  }
-  function wallTools() {
-    return (
-      group(
-        277,
-        23,
-        rect(0, 0, 159, 48, ink) +
-          rect(2, 2, 155, 44, '#5d433a') +
-          repeat(5, (i) => repeat(17, (j) => rect(6 + 9 * j, 5 + i * 9, 2, 2, '#362b31'))) +
-          repeat(4, (i) => group(11 + 13 * i, 21 + (i % 2) * 3, wrench())) +
-          repeat(4, (i) =>
-            group(
-              i * 10 + 70,
-              4,
-              rect(-1, 4, 3, 30, steel) +
-                rect(-3, 5, 7, 17, [gold, red, gum, chrome][i]) +
-                rect(-2, 7, 2, 12, '#ffffff70')
-            )
-          ) +
-          group(
-            133,
-            24,
-            dot(0, 0, 19, ink) +
-              dot(0, 0, 17, steel) +
-              dot(0, 0, 14, ink) +
-              group(
-                0,
-                0,
-                repeat(4, (i) => turn(i * 90, path('M0 0Q-10 -10 -3 -12L4 -10L3 -3Z', '#79b5bc'))),
-                'fan'
-              ) +
-              dot(0, 0, 3, gold) +
-              line('M-16 0H16M0 -16V16M-11 -11L11 11M11 -11L-11 11', jet)
-          )
-      ) +
-      group(
-        277,
-        75,
-        rect(0, 0, 161, 26, jet) +
-          rect(0, 0, 161, 3, steel) +
-          repeat(10, (i) =>
-            group(3 + i * 16, 4, rect(0, 0, 14, 14, '#365c6c') + rect(3, 2, 8, 2, chrome) + rect(3, 5, 8, 1, jet))
-          )
-      ) +
-      group(
-        106,
-        35,
-        rect(-5, -4, 10, 55, ink) +
-          rect(-4, -3, 8, 54, red) +
-          rect(-3, -2, 2, 53, '#ff9b54') +
-          rect(-6, 5, 12, 19, ink) +
-          dot(0, 10, 3, gum) +
-          dot(0, 18, 3, red) +
-          line('M-3 17Q-22 50 -1 59V65', jet, 2)
-      )
-    )
-  }
-  function compressor() {
-    return group(
-      51,
-      99,
-      rect(-36, 11, 76, 4, '#10203399') +
-        repeat(2, (i) => group(-22 + i * 42, 9, dot(0, 0, 7, jet) + dot(0, 0, 3, steel))) +
-        line('M-27 -10L-37 -29H-45', ink, 3) +
-        line('M19 -16C70 -31 14 32 50 11Q58 8 59 14', rust, 3) +
-        rect(-32, -11, 63, 18, jet) +
-        rect(-28, -15, 54, 26, jet) +
-        rect(-30, -9, 60, 14, '#d34332') +
-        rect(-25, -13, 51, 21, '#e05d3b') +
-        rect(-20, -11, 39, 2, '#ffb060') +
-        rect(-24, 4, 48, 3, '#973033') +
-        type(-15, 1, 'AIR', lit, 10) +
-        rect(-9, -20, 29, 7, jet) +
-        group(
-          -3,
-          -25,
-          rect(-10, -6, 22, 12, ink) +
-            repeat(5, (i) => rect(-8 + i * 4, -4, 2, 9, steel)) +
-            rect(-7, -9, 16, 3, jet),
-          'pump'
-        ) +
-        group(
-          -23,
-          -23,
-          dot(0, 0, 10, ink) +
-            dot(0, 0, 8, chrome) +
-            dot(0, 0, 6, lit) +
-            group(0, 0, line('M0 1L4 -5', red, 2), 'needle') +
-            dot(0, 0, 2, ink)
-        ) +
-        group(
-          21,
-          -23,
-          dot(0, 0, 11, jet) +
-            dot(0, 0, 9, steel) +
-            dot(0, 0, 8, ink) +
-            repeat(3, (i) => turn(i * 120, rect(-1, 0, 2, 8, steel))) +
-            dot(0, 0, 3, gold),
-          'belt'
-        )
-    )
-  }
-  function mine(s) {
-    if (Garage.model(s) === 'none' || Parking.impounded(s)) return ''
-    const card = Motorpool.card(s, Motorpool.current(s))
-    const body = card ? Motorpool.art(card) : Motorpool.legacy(s)
-    return body.replace('<svg ', '<svg width="143" height="66" ')
-  }
-  function lift(s, k) {
-    return (
-      rect(103, 121, 184, 6, '#081526b2') +
-      rect(121, 110, 143, 12, '#0815269c') +
-      repeat(2, (i) =>
-        group(
-          128 + i * 132,
-          19,
-          rect(-7, 0, 16, 96, ink) +
-            rect(-5, 2, 12, 92, '#2e728e') +
-            rect(-4, 2, 2, 90, '#90cfd9') +
-            rect(2, 4, 3, 84, jet) +
-            rect(-9, 92, 20, 6, ink) +
-            rect(-10, 91, 21, 3, steel) +
-            repeat(8, (j) => rect(-2, j * 9 + 6, 2, 3, jet))
-        )
-      ) +
-      group(
-        195,
-        109,
-        rect(-23, -26, 46, 30, jet) +
-          rect(-18, -26, 33, 28, steel) +
-          rect(-11, -26, 7, 27, chrome) +
-          rect(-2, -22, 10, 20, edge) +
-          rect(-30, 1, 60, 8, ink) +
-          rect(-27, 1, 54, 3, rust)
-      ) +
-      group(
-        125,
-        26,
-        rect(-9, 61, 158, 7, jet) +
-          rect(-9, 60, 158, 4, gold) +
-          hazard(-9, 64, 15) +
-          group(-1, -1, k === 16 ? mine(s) : truck(k), 'drive') +
-          rect(-8, 60, 161, 1, lit) +
-          repeat(2, (i) => rect(5 + i * 125, 59, 7, 3, ink)),
-        'hoist'
-      )
-    )
-  }
-  function mechanic() {
-    const hair = '#342638',
-      skin = '#f7b485',
-      shade = '#cd7262',
-      blue = '#2c7078',
-      sky = '#5db5b3'
-    const face =
-      path('M-25 -3V-14L-15 -24H14L24 -14L26 5L22 20L9 26H-12L-23 19Z', jet) +
-      path('M-22 -10L-9 -18H13L22 -9V14L14 22H-11L-20 15Z', skin) +
-      path('M-20 11L-12 17L1 20L16 16L22 12L16 21L9 24H-10L-20 16Z', shade) +
-      path(
-        'M-26 7L-30 -11L-21 -24L-9 -28H11L24 -22L29 -11V6L24 15L19 7L16 -6L5 -11L9 -5L-5 -8L-11 -13L-14 -5H-21L-22 8Z',
-        hair,
-        jet
-      ) +
-      dot(24, 8, 5, shade) +
-      rect(21, 6, 4, 4, skin) +
-      rect(24, 10, 2, 3, gold) +
-      path('M-28 -14L-24 -23L-15 -29H9L21 -25L27 -17L26 -7L18 -10H-18Z', red, ink, 2) +
-      path('M-23 -20L-14 -27H3L8 -24H-7L-18 -18Z', '#ffaf55') +
-      path('M-36 -12L-31 -16L8 -16L19 -11H-14L-24 -8H-36Z', '#b93839', ink) +
-      rect(-31, -13, 32, 2, gold) +
-      group(
-        0,
-        -20,
-        rect(-17, -3, 36, 5, ink) +
-          repeat(2, (i) =>
-            group(
-              -10 + 16 * i,
-              0,
-              rect(-7, -5, 14, 10, jet) +
-                rect(-6, -4, 12, 8, edge) +
-                path('M-4 3L1 -3H5L0 3Z', gum) +
-                rect(-5, -3, 6, 1, ice)
-            )
-          )
-      ) +
-      repeat(2, (i) =>
-        group(
-          -14 + i * 20,
-          4,
-          path('M-5 -5L-4 -7H4L6 -5Z', hair) +
-            group(
-              0,
-              0,
-              rect(-2, -2, 5, 7, hair) + rect(-2, -1, 2, 2, ice) + rect(-2, 4, 4, 1, '#a05543'),
-              'eyes'
-            ) +
-            rect(-4, 7, 8, 2, '#ee8867')
-        )
-      ) +
-      path('M-7 9L-5 7H-3L-4 10Z', shade) +
-      path('M-7 13H0L3 11L1 15H-5Z', hair) +
-      rect(-17, 12, 3, 1, '#844037') +
-      group(
-        27,
-        9,
-        repeat(4, (i) => group((i % 2) * 3, i * 7, path('M-4 -4H3L6 2L1 7H-4L-7 1Z', hair, ink))) +
-          rect(-2, 25, 7, 3, red),
-        'braid'
-      )
-    const body =
-      path('M-30 71V39L-23 28L-9 20H12L26 29L33 46L26 66H18V71Z', jet) +
-      path('M-27 70V40L-20 29L-8 25H9L23 31L30 47L25 62H18V70Z', blue) +
-      path('M-15 25L-3 44L10 24L1 26Z', ink) +
-      path('M-19 28L-3 44L-15 39L-12 36L-20 34ZM12 26L-1 44L10 40L9 37L17 33Z', sky) +
-      rect(-2, 43, 2, 23, ink) +
-      rect(0, 43, 1, 20, steel) +
-      rect(4, 44, 14, 8, ink) +
-      rect(5, 45, 12, 5, lit) +
-      rect(7, 46, 2, 3, red) +
-      rect(10, 46, 5, 1, edge) +
-      rect(-24, 59, 48, 8, ink) +
-      rect(-8, 59, 11, 6, chrome) +
-      rect(-6, 61, 7, 2, ink) +
-      path('M22 36L31 48L27 59L15 63L7 58L20 53L17 48Z', blue, ink, 2) +
-      path('M18 51L27 47V54L20 58L13 57Z', sky) +
-      rect(8, 54, 11, 8, gold) +
-      rect(7, 54, 9, 2, lit)
-    const tool = group(
-      -29,
-      39,
-      path('M13 -6L12 14L4 18H-7L-13 8L-10 -2L0 0L4 5L6 -2Z', blue, ink, 2) +
-        path('M-9 8H4L7 14H-6Z', sky) +
-        group(-6, -9, turn(-21, wrench())) +
-        rect(-13, -7, 14, 14, ink) +
-        rect(-12, -6, 12, 11, '#d77737') +
-        rect(-12, -5, 10, 7, gold) +
-        rect(-11, -4, 7, 2, lit) +
-        rect(-6, -1, 6, 1, rust) +
-        rect(-4, 1, 4, 1, rust),
-      'tool'
-    )
-    return group(321, 69, body + group(0, 0, face, 'head') + tool, 'mechanic')
-  }
-  function foreground(brass) {
-    const can =
-      rect(0, 0, 24, 24, ink) +
-      rect(2, 2, 20, 20, '#d13238') +
-      rect(3, 3, 4, 17, red) +
-      rect(1, 1, 22, 2, '#ff8553') +
-      rect(2, 4, 20, 2, '#982d33') +
-      line('M2 5L4 14H20L22 5', steel) +
-      rect(8, 13, 8, 3, jet)
-    const chess =
-      path('M0 15L9 0H58L67 15Z', '#c88046', ink, 2) +
-      repeat(6, (i) => line('M' + (4 + 11 * i) + ' 13L' + (10 + 9 * i) + ' 2', '#784233')) +
-      repeat(4, (i) => rect(10 - i * 2, i * 3 + 3, 47 + i * 4, 1, '#784233')) +
-      repeat(7, (i) =>
-        group(
-          11 + 7 * i,
-          (i * 13) % 11,
-          dot(0, 0, 4, ink) + dot(0, -1, 3, lit) + dot(0, -2, 1, i % 2 ? red : ink)
-        )
-      ) +
-      group(
-        33,
-        11,
-        dot(0, 0, 5, jet) +
-          dot(0, -1, 4, brass ? gold : chrome) +
-          (brass ? type(-3, 0, '馬', ink, 6) : rect(-3, -2, 6, 2, red)),
-        'piece'
-      )
-    return (
-      group(97, 111, rect(-3, 23, 30, 3, '#081627ab') + group(0, 0, can, 'bucket')) +
-      group(
-        0,
-        129,
-        rect(0, 1, 80, 18, jet) +
-          rect(0, 0, 81, 4, edge) +
-          repeat(4, (i) =>
-            group(
-              4 + i * 18,
-              -12,
-              rect(0, 0, 12, 11, ink) + rect(2, -3, 8, 4, steel) + rect(1, 1, 10, 8, [rust, steel, gold, red][i])
-            )
-          )
-      ) +
-      group(
-        250,
-        121,
-        rect(0, 0, 191, 22, jet) +
-          rect(2, 5, 188, 16, '#7d3530') +
-          rect(1, 1, 190, 3, gold) +
-          repeat(3, (i) =>
-            group(
-              8 + 61 * i,
-              7,
-              rect(0, 0, 55, 12, '#d1533a') + rect(2, 1, 51, 3, ink) + rect(4, 1, 47, 2, steel)
-            )
-          ) +
-          group(114, -11, chess) +
-          group(3, 0, turn(90, wrench())) +
-          group(
-            97,
-            -13,
-            rect(9, 2, 6, 7, ink) +
-              rect(10, 3, 4, 4, steel) +
-              rect(0, 0, 11, 12, chrome) +
-              rect(1, 1, 9, 2, ink) +
-              rect(1, 5, 9, 2, red) +
-              group(6, 0, line('M0 -1L-2 -5L1 -8L0 -11', '#f8fff588'), 'steam')
-          )
-      )
-    )
-  }
-  function room(s, k, brass) {
-    const late = W.minute(s) > 16 * 60 || W.minute(s) < 8 * 60
-    return svg(
-      440,
-      144,
-      bay(late, /雪|雨/.test(W.forecast(s).sky)) +
-        (s.loc === 6 ? dock() : '') +
-        wallTools() +
-        compressor() +
-        lift(s, k) +
-        (s.loc === 6 || (s.workshopShift?.id === 'owner' && W.minute(s) < 480)
-          ? fitter()
-          : W.minute(s) >= 8 * 60
-            ? mechanic()
-            : group(
-                316,
-                91,
-                rect(-5, -23, 8, 55, ink) +
-                  rect(-30, -26, 58, 34, ink) +
-                  rect(-29, -25, 56, 32, gold) +
-                  type(-24, -13, '老周八点到', ink, 10) +
-                  type(-22, 0, '先上架', ink, 10)
-              )) +
-        foreground(brass)
-    )
-  }
-  function dock() {
-    return (
-      rect(0, 14, 115, 80, '#87b5c4') +
-      dot(27, 37, 18, paint('halo')) +
-      dot(27, 37, 11, lit) +
-      rect(0, 67, 115, 27, '#31648b') +
-      repeat(20, (i) => rect((i * 17) % 108, 68 + ((i * 5) % 24), 3 + (i % 8), 1, i % 2 ? chrome : steel)) +
-      group(
-        11,
-        59,
-        path('M0 0H89L79 12H11Z', ink) +
-          rect(10, -13, 23, 13, ice) +
-          rect(14, -9, 16, 3, edge) +
-          rect(20, -20, 5, 7, red) +
-          repeat(3, (i) => rect(36 + i * 15, -9, 14, 9, [gold, rust, edge][i])),
-        'boat'
-      ) +
-      line('M65 68L78 30L92 68M45 23H104M61 23L75 16L90 23', rust, 4) +
-      line('M65 68L78 30L92 68M45 22H104', gold, 2) +
-      group(48, 23, line('M0 0V17L-2 19H2V16', ink, 1), 'cable') +
-      rect(0, 81, 115, 3, jet) +
-      repeat(6, (i) => rect(7 + i * 20, 76, 3, 18, ink)) +
-      group(139, 16, rect(0, 0, 46, 19, ink) + type(4, 13, '坞修 06', gum, 10))
-    )
-  }
-  function fitter() {
-    return group(
-      322,
-      74,
-      path('M-32 55V29L-20 15H15L31 27V54Z', ink) +
-        path('M-29 54V31L-18 17H14L28 28V54Z', '#45628c') +
-        rect(-23, 35, 45, 4, gold) +
-        rect(-23, 39, 45, 2, lit) +
-        rect(-3, 26, 3, 25, ink) +
-        group(
-          0,
-          0,
-          path('M-23 -23H18L23 -8V11L13 24H-11L-22 15Z', ink) +
-            path('M-20 -18H17V10L7 18H-12L-19 9Z', '#e29969') +
-            rect(-23, -8, 43, 12, jet) +
-            rect(-20, -6, 14, 8, '#49888c') +
-            rect(-2, -6, 14, 8, '#49888c') +
-            path('M-17 1L-11 -5H-8L-14 1ZM2 1L8 -5H11L5 1Z', gum) +
-            path('M-18 14L-10 11H1L9 13L16 7L15 17L7 23H-10Z', '#49323b') +
-            rect(-8, 14, 8, 2, chrome) +
-            path('M-28 -10L-21 -26L-10 -30H9L20 -24L24 -9Z', gold, ink, 2) +
-            rect(-33, -13, 58, 5, rust) +
-            rect(-33, -14, 58, 2, lit) +
-            rect(-8, -29, 7, 15, lit) +
-            rect(-11, -24, 12, 7, ink) +
-            rect(-9, -23, 8, 5, gum),
-          'head'
-        ) +
-        group(-31, 41, turn(-30, wrench()) + rect(-6, -3, 16, 10, chrome) + rect(-4, 3, 15, 5, steel), 'tool'),
-      'mechanic'
-    )
-  }
-  function handTool(grease, dock) {
-    const cuff = dock ? '#4c6896' : '#298798'
-    const glove = dock ? chrome : gold
-    const tool = grease
-      ? rect(-2, 0, 4, 12, chrome) +
-        rect(-6, 11, 12, 24, ink) +
-        rect(-5, 12, 10, 22, ice) +
-        rect(-5, 18, 10, 6, red) +
-        path('M-1 0L-3 -4H1L3 0Z', ice)
-      : group(0, 14, wrench())
-    return group(
-      0,
-      0,
-      tool +
-        path('M-8 31V21L-3 20L-1 16H8L12 23L8 33Z', glove, ink, 2) +
-        repeat(3, (i) => rect(-6, 22 + i * 3, 8, 1, dock ? edge : rust)) +
-        path('M-6 31H10L20 52H-8Z', cuff, ink, 2) +
-        rect(-6, 34, 17, 3, lit),
-      grease ? 'oiler' : 'spanner'
-    )
-  }
-  function road(s) {
-    const night = W.minute(s) < 7 * 60 || W.minute(s) >= 17 * 60
-    const wet = /雪|雨/.test(W.forecast(s).sky)
-    const houses = repeat(16, (i) => {
-      const y = 5 + (((s.loc + 3) * (i + 7) * 7) % 36)
-      return group(
-        i * 29,
-        y,
-        rect(0, 0, 27, 64, night ? '#1c344a' : '#54738e') +
-          rect(0, 0, 27, 2, wet ? ice : edge) +
-          repeat(4, (j) =>
-            repeat(3, (k) => rect(3 + k * 8, 5 + j * 10, 5, 6, (s.loc + i + j + k) % 4 ? edge : lit))
-          )
-      )
-    })
-    const cones = repeat(3, (i) =>
-      group(
-        [27, 118, 397][i],
-        117 + (i % 2) * 4,
-        path('M-10 0L-2 -25H2L10 0Z', red, ink, 2) + path('M-6 -8L-4 -14H4L6 -8Z', lit) + rect(-13, 0, 26, 4, jet)
-      )
-    )
-    const service = group(
-      259,
-      36,
-      truck(7) +
-        rect(76, 11, 55, 21, jet) +
-        rect(77, 12, 53, 19, '#da733b') +
-        type(82, 26, '流动检修', lit, 11) +
-        group(43, -3, dot(0, 0, 15, '#ffdb6360') + rect(-5, -3, 10, 4, lit), 'beacon'),
-      'service-truck'
-    )
-    const streetlight = group(
-      164,
-      0,
-      rect(0, 11, 4, 58, ink) +
-        rect(-27, 9, 31, 3, ink) +
-        rect(-27, 12, 17, 3, lit) +
-        path('M-26 15H-11L45 111H-82Z', '#ffe1a028')
-    )
-    return svg(
-      440,
-      130,
-      rect(0, 0, 440, 130, night ? '#18253c' : '#94c4d6') +
-        dot(115, 20, 14, night ? ice : lit) +
-        houses +
-        rect(0, 55, 440, 16, ink) +
-        repeat(26, (i) => rect(i * 18, 57, 2, 19, steel)) +
-        rect(0, 59, 440, 3, wet ? ice : chrome) +
-        rect(0, 70, 440, 60, '#34475e') +
-        repeat(68, (i) =>
-          rect((i * 127) % 440, 72 + ((i * 17) % 56), 8 + (i % 13), 1, i % 3 ? '#273448' : '#42576a')
-        ) +
-        rect(0, 102, 440, 2, gold) +
-        rect(0, 106, 440, 1, gold) +
-        repeat(8, (i) => rect(i * 64, 120, 37, 4, steel)) +
-        rect(36, 92, 370, 7, '#101a2eaa') +
-        streetlight +
-        group(33, 34, mine(s)) +
-        service +
-        group(-104, 2, fitter()) +
-        group(
-          160,
-          118,
-          rect(-29, 0, 58, 9, ink) +
-            rect(-8, 1, 16, 7, steel) +
-            rect(-5, 3, 10, 3, jet) +
-            rect(14, -14, 13, 9, ink) +
-            rect(15, -13, 11, 4, lit)
-        ) +
-        group(
-          281,
-          97,
-          rect(-4, 0, 47, 23, jet) +
-            rect(-2, 2, 43, 18, red) +
-            rect(-2, 8, 43, 2, ink) +
-            rect(12, 5, 12, 8, steel) +
-            line('M7 1V-5H28V1', ink, 3)
-        ) +
-        cones +
-        (wet
-          ? group(
-              0,
-              -10,
-              repeat(83, (i) => rect((i * 47) % 440, (i * 53) % 130, 2, 2, '#f0fcff9e')),
-              'snow'
-            )
-          : '')
-    )
-  }
-  function tyre(open, fixed) {
-    const hub = group(
-      59,
-      53,
-      dot(0, 0, 45, jet) +
-        repeat(32, (i) => turn(i * 11.25, rect(-3, -47, 6, 13, '#24354b'))) +
-        dot(0, 0, 37, ink) +
-        dot(0, 0, 34, chrome) +
-        dot(0, 0, 30, edge) +
-        repeat(6, (i) => turn(i * 60, rect(-4, -28, 8, 25, steel) + dot(0, -16, 3, ink))) +
-        dot(0, 0, 10, jet) +
-        dot(0, 0, 8, steel) +
-        group(27, 0, rect(-2, -4, 11, 8, jet) + rect(4, -2, 11, 4, fixed ? gold : rust), 'valve')
-    )
-    const air = group(
-      151,
-      38,
-      dot(0, 0, 30, jet) +
-        dot(0, 0, 27, chrome) +
-        dot(0, 0, 24, lit) +
-        repeat(11, (i) => turn(-120 + i * 24, rect(-1, -23, 2, i % 2 ? 4 : 6, edge))) +
-        group(0, 0, turn(fixed ? 54 : -16, path('M-2 5L0 -19L2 5Z', rust)) + dot(0, 0, 4, ink), 'air-meter') +
-        rect(-30, 32, 68, 20, jet) +
-        type(-25, 46, (fixed ? '230' : '156') + ' kPa', fixed ? gum : gold, 13)
-    )
-    return (
-      hub +
-      (!fixed ? path('M22 92H96L102 100H16Z', jet) : '') +
-      (open
-        ? line('M98 53Q106 86 147 64', jet, 5) +
-          air +
-          (!fixed
-            ? group(
-                99,
-                44,
-                repeat(4, (i) => dot(i * 3, -4 * i, 2 + (i % 2), chrome)),
-                'bubbles'
-              )
-            : '')
-        : '') +
-      (fixed ? group(100, 53, turn(-60, handTool(false, true)), 'field-hand') : '')
-    )
-  }
-  function rail(open, fixed) {
-    const bar = fixed ? 'M19 55H194' : 'M19 55L35 54Q106 19 179 54L194 55'
-    return (
-      rect(9, 16, 194, 75, '#41647e') +
-      repeat(9, (i) => rect(12 + 22 * i, 17, 15, 72, steel) + rect(13 + 22 * i, 17, 2, 72, chrome)) +
-      group(
-        0,
-        0,
-        rect(18, 51, 176, 9, jet) +
-          line(bar, ink, 12) +
-          line(bar, fixed ? chrome : '#cb8a58', 8) +
-          repeat(2, (i) =>
-            group(28 + 157 * i, 55, dot(0, 0, 7, ink) + dot(0, 0, 5, gold) + line('M-3 0H3M0 -3V3', ink, 2))
-          ),
-        'bed-rail'
-      ) +
-      (open
-        ? group(
-            78,
-            21,
-            rect(16, 0, 23, 68, '#f2c464') +
-              repeat(11, (i) => rect(19, 3 + i * 6, i % 2 ? 5 : 9, 1, ink)) +
-              rect(39, 2, 45, 17, jet) +
-              type(44, 15, (fixed ? '0' : '6') + ' mm', fixed ? gum : gold, 13),
-            'gauge'
-          )
-        : '') +
-      (fixed
-        ? group(28, 55, turn(-39, handTool(false, true)), 'field-hand') +
-          group(185, 55, turn(38, handTool(false, true)), 'field-end')
-        : '')
-    )
-  }
-  function sensor(open, fixed, checked) {
-    const color = fixed ? gum : gold
-    const wire = repeat(3, (i) => line('M0 ' + (51 + i * 10) + 'H212', [gold, steel, red][i], 6))
-    return (
-      wire +
-      rect(34, 34, 56, 55, jet) +
-      rect(36, 37, 52, 49, edge) +
-      repeat(6, (i) => rect(47 + i * 6, 40, 4, 43, steel)) +
-      repeat(3, (i) => rect(86, 49 + i * 10, fixed || i !== 1 ? 28 : 7, 5, gold)) +
-      group(
-        fixed ? 91 : 114,
-        35,
-        rect(0, 0, 59, 54, jet) +
-          rect(2, 2, 55, 50, edge) +
-          repeat(6, (i) => rect(12 + i * 6, 6, 4, 43, steel)) +
-          rect(5, 1, 12, 51, fixed ? '#42b798' : rust) +
-          rect(0, 23, 54, 8, ink),
-        'plug'
-      ) +
-      (open
-        ? rect(70, 3, 72, 26, jet) +
-          type(80, 21, fixed ? (checked ? '0 kg' : '10 kg') : '18 kg', color, 16) +
-          dot(132, 15, 4, color)
-        : '') +
-      (fixed
-        ? group(102, 55, turn(-44, handTool(false, true)), 'field-hand') +
-          group(
-            177,
-            84,
-            line('M-6 0V-8H6V0', steel, 3) + rect(-18, 0, 36, 19, jet) + type(-14, 13, '10 kg', ice, 10),
-            'weight-test'
-          )
-        : '')
-    )
-  }
-  function field(variant, phase, kit) {
-    const checked = phase === 'checked' || phase === 'collect'
-    const fixed = checked || phase === 'repaired'
-    const measured = kit || fixed || phase === 'quote'
-    return mat(
-      [tyre, rail, sensor][variant](measured, fixed, checked) +
-        group(0, 0, rect(5, 2, 202, 1, gum), 'laser') +
-        (checked
-          ? group(190, 19, dot(0, 0, 15, jet) + dot(0, 0, 13, gum) + line('M-8 0L-2 6L8 -6', ink, 3), 'ok')
-          : '')
-    )
-  }
-  function tailgate(stage, { q, u, dock, wear, bed, owner } = {}) {
-    const checked = stage === 'checked' || stage === 'collect'
-    const repaired = stage === 'repaired' || stage === 'pushed' || checked
-    const align = repaired || q ? 0 : wear >= 4 ? 5 : 2
-    const card = owner && Motorpool.card(owner, Motorpool.current(owner))
-    const vehicleColor = { thin: '#bda989', long: '#e1ce9f', insulated: '#ccd6dd' }
-    const color = q ? paintwork[q.skin][0] : card ? '#' + card.box : vehicleColor[Garage.model(owner)]
-    const shade = q ? paintwork[q.skin][1] : card ? '#' + card.stripe : '#6c7275'
-    const ajar = stage === 'repaired'
-    const doors = repeat(2, (i) =>
-      group(
-        i ? 0 : -71,
-        i ? align : 0,
-        rect(0, -40, 71, 78, jet) +
-          rect(2, -38, 67, 74, shade) +
-          rect(2, -38, 65, 69, color) +
-          rect(3, -35, 63, 2, chrome) +
-          rect(3, 18, 62, 3, '#3e5e77') +
-          repeat(
-            4,
-            (j) =>
-              rect(9 + j * 14, -30, 8, 38, edge) +
-              rect(10 + j * 14, -30, 7, 37, shade) +
-              rect(11 + j * 14, -30, 7, 1, chrome)
-          ) +
-          rect(5, 24, 59, 4, lit) +
-          repeat(3, (j) => rect(5 + j * 21, 24, 13, 4, red)) +
-          repeat(2, (j) =>
-            group(
-              i ? 57 : -1,
-              j * 43 - 26,
-              rect(0, 0, 15, 6, ink) +
-                rect(1, 1, 13, 4, steel) +
-                rect(1, 1, 11, 1, chrome) +
-                dot(4, 3, 1, jet) +
-                dot(11, 3, 1, jet)
-            )
-          ),
-        i ? 'right-door' : 'left-door'
-      )
-    )
-    const lock = group(
-      ajar ? 12 : 0,
-      align,
-      rect(-17, -3, 34, 21, jet) +
-        rect(-16, -2, 32, 19, edge) +
-        rect(-15, -1, 30, 2, chrome) +
-        group(
-          align,
-          0,
-          rect(-10, 3, 20, 10, ink) + rect(-8, 5, 16, 6, gold) + rect(-5, 7, 10, 2, rust),
-          'strike'
-        ) +
-        rect(-16, 5, 7, 6, ink) +
-        rect(-15, 6, 6, 3, chrome) +
-        dot(13, 7, 2, ice) +
-        (repaired
-          ? group(0, 0, path('M-5 11L-2 9H4L6 11V14H-3Z', ice), 'grease')
-          : line('M-11 13H8M1 15H10', gold, 2)),
-      'lock'
-    )
-    const tools = ajar
-      ? group(68, -23, turn(30, handTool(false, dock)), 'hinge-work') +
-        group(13, 7, turn(-42, handTool(false, dock)), 'lock-work') +
-        group(0, 10, turn(40, handTool(true, dock)), 'grease-work')
-      : ''
-    const clips =
-      q?.id === 'latch'
-        ? repeat(2, (i) =>
-            group(
-              0,
-              i ? 23 : -23,
-              rect(-11, -6, 22, 12, jet) +
-                rect(-10, -5, 20, 10, steel) +
-                rect(-6, -3, 12, 6, ink) +
-                (u.examined.includes(i)
-                  ? group(
-                      i === q.fault ? 10 : -3,
-                      -2,
-                      rect(0, 0, 29, 5, lit) + rect(3, 2, 20, 1, rust),
-                      touched(u, i)
-                    )
-                  : '')
-            )
-          )
-        : ''
-    return mat(
-      group(
-        106,
-        49,
-        rect(-87, 41, 174, 9, jet) +
-          rect(-80, 40, 160, 4, chrome) +
-          rect(-80, -42, 160, 82, jet) +
-          repeat(2, (i) =>
-            group(
-              i ? 72 : -80,
-              0,
-              rect(0, -38, 8, 74, edge) +
-                rect(0, 10, 8, 22, '#7e2e3d') +
-                rect(1, 12, 6, 10, red) +
-                rect(1, 23, 6, 5, gold) +
-                rect(1, 30, 6, 2, ice)
-            )
-          ) +
-          (ajar && bed
-            ? rect(0, -14, 14, 27, '#883c3c') + repeat(4, (i) => rect(0, -13 + i * 6, 14, 2, lit))
-            : '') +
-          doors +
-          (clips || lock) +
-          tools +
-          group(0, 0, path('M-59 -22H53M-61 -21H51', gum), 'laser') +
-          (checked
-            ? group(
-                0,
-                0,
-                dot(42, -16, 18, ink) + dot(42, -16, 16, gum) + line('M32 -16L40 -9L53 -24', ink, 4),
-                'ok'
-              )
-            : '') +
-          rect(-18, 40, 36, 8, ink) +
-          type(-13, 47, q ? '泽 ' + (6032 + q.skin * 17) : card ? '北 ' + card.id.slice(1) : '北  2030', lit, 6)
-      )
-    )
-  }
-  function balance(u) {
-    const scale = 57 / Math.max(5, Workshop.radius(u.x, u.y))
-    const ring =
-      dot(0, 0, 109, jet) +
-      repeat(36, (i) => turn(i * 10, rect(-5, -109, 8, 12, '#27364b'))) +
-      dot(0, 0, 99, edge) +
-      dot(0, 0, 95, chrome) +
-      dot(0, 0, 92, steel) +
-      dot(0, 0, 89, ink) +
-      repeat(6, (i) => turn(i * 60, path('M53 -10L94 -22V22L53 10Z', edge) + rect(61, -8, 30, 16, steel))) +
-      u.weights
-        .map((n, i) =>
-          turn(
-            i * 60,
-            repeat(n, (j) =>
-              group(
-                86,
-                26 + j * 6,
-                rect(-8, -3, 16, 6, jet) + rect(-7, -2, 13, 4, chrome) + rect(-6, -1, 9, 1, edge)
-              )
-            )
-          )
-        )
-        .join('') +
-      dot(0, 0, 66, chrome) +
-      dot(0, 0, 63, '#06232b')
-    const grid =
-      repeat(Math.max(5, Workshop.radius(u.x, u.y)), (i) => {
-        const r = (i + 1) * scale
-        return line(
-          'M' +
-            r +
-            ' 0L' +
-            r / 2 +
-            ' ' +
-            r * 0.866 +
-            'H' +
-            -r / 2 +
-            'L' +
-            -r +
-            ' 0L' +
-            -r / 2 +
-            ' ' +
-            -r * 0.866 +
-            'H' +
-            r / 2 +
-            'Z',
-          '#2c5357'
-        )
-      }) +
-      repeat(3, (i) => turn(i * 60, line('M-58 0H58', '#418589'))) +
-      rect(-7, -1, 14, 2, lit) +
-      rect(-1, -7, 2, 14, lit)
-    const orb = group(
-      (u.x + u.y / 2) * scale,
-      u.y * scale * 0.866,
-      dot(0, 0, 6, ice) + dot(0, 0, 5, u.x || u.y ? red : gum) + rect(-2, -3, 3, 2, ice),
-      'orb'
-    )
-    return svg(244, 220, group(122, 110, group(0, 0, ring, 'rim') + grid + orb))
-  }
-  function wire(mask, on) {
-    const tube = repeat(4, (i) =>
-      !(mask & (1 << i))
-        ? ''
-        : turn(
-            i * 90,
-            rect(-6, -27, 12, 26, jet) +
-              rect(-4, -27, 8, 28, on ? gum : '#c17447') +
-              rect(-2, -27, 2, 27, on ? ice : lit)
-          )
-    )
-    return svg(
-      54,
-      54,
-      rect(0, 0, 54, 54, ink) +
-        rect(2, 2, 50, 50, '#304b61') +
-        rect(4, 4, 46, 46, '#46657b') +
-        group(
-          27,
-          27,
-          dot(0, 0, 23, '#253f50') +
-            dot(0, 0, 20, '#1a3044') +
-            tube +
-            dot(0, 0, 9, '#233142') +
-            dot(0, 0, 7, on ? lit : steel) +
-            turn(-45, rect(-4, -1, 8, 2, ink)),
-          'rotor'
-        )
-    )
-  }
-  function metal(dent, press) {
-    const y = dent ? -7 : 0
-    return svg(
-      54,
-      54,
-      rect(0, 0, 54, 54, '#5a848f') +
-        rect(0, 2, 54, 50, '#80b8ba') +
-        (dent
-          ? dot(27, 27, 23, '#41647a') +
-            dot(27, 28, 22, '#253c55') +
-            dot(27, 33, 17, '#466984') +
-            rect(17, 46, 20, 2, gum)
-          : '') +
-        repeat(3, (i) =>
-          group(
-            0,
-            12 + i * 14,
-            line('M0 0H6Q27 ' + y * 2 + ' 48 0H54', i === 1 ? ice : '#add8cc', i === 1 ? 3 : 2)
-          )
-        ) +
-        (dent ? group(27, 25, dot(0, 0, 11, ink) + path('M-5 -4H5L0 4Z', gold)) : '') +
-        (press
-          ? group(
-              27,
-              27,
-              dot(0, 0, 22, ink) +
-                dot(0, 0, 19, edge) +
-                dot(0, 0, 15, '#142635') +
-                rect(-13, -6, 26, 10, jet) +
-                rect(-11, -4, 22, 6, gold) +
-                rect(-10, -3, 16, 2, lit),
-              'sucker'
-            )
-          : '')
-    )
-  }
-  function latch(u) {
-    const [a, b] = u.rails
-    return svg(
-      194,
-      128,
-      rect(0, 0, 194, 128, ink) +
-        group(
-          97,
-          64,
-          repeat(
-            13,
-            (i) => rect(-60 + i * 10, -60, 1, 121, '#315065') + rect(-60, -60 + i * 10, 121, 1, '#315065')
-          ) +
-            repeat(2, (i) =>
-              turn(
-                i ? 45 : -45,
-                rect(-73, -5, 146, 10, jet) + rect(-72, -3, 144, 6, steel) + rect(-72, -1, 144, 2, edge)
-              )
-            ) +
-            rect(-15, -13, 30, 26, ink) +
-            rect(-13, -11, 26, 22, gold) +
-            rect(-10, -8, 20, 16, jet) +
-            group(
-              9 * (a - b),
-              9 * (a + b),
-              rect(-16, -16, 32, 32, 'transparent') +
-                rect(-9, -6, 18, 12, jet) +
-                rect(-8, -5, 16, 10, chrome) +
-                rect(-6, -3, 12, 6, ink) +
-                rect(-3, -2, 6, 4, gum),
-              'hook'
-            ) +
-            repeat(2, (i) =>
-              group(
-                i ? 79 : -79,
-                0,
-                rect(-10, -46, 20, 92, jet) +
-                  repeat(7, (j) => rect(-6, -37 + j * 12, 12, 2, j === 3 ? gold : edge)) +
-                  rect(-8, u.rails[i] * 12 - 3, 16, 6, u.loose[i] ? gum : chrome) +
-                  rect(-6, u.rails[i] * 12, 12, 1, ink)
-              )
-            )
-        )
-    )
-  }
-  function assembly(q, u) {
-    const done = (i) => u.fitted.includes(i)
-    const turnIn = (i, x, y, image) => group(x, y, image, 'bolt-' + i)
-    const bolt = (i, x, y) =>
-      turnIn(
-        i,
-        x,
-        y,
-        dot(0, 0, 9, jet) +
-          (done(i)
-            ? path('M0 -7L6 -4V4L0 7L-6 4V-4Z', gum) + rect(-4, -1, 8, 2, edge)
-            : dot(0, 0, 4, steel) + dot(0, 0, 2, jet))
-      )
-    function mounted() {
-      if (q.id === 'wheel') {
-        const points = [
-          [-14, -14],
-          [14, -14],
-          [14, 14],
-          [-14, 14],
-        ]
-        return (
-          dot(0, 0, 41, jet) +
-          dot(0, 0, 37, steel) +
-          dot(0, 0, 35, edge) +
-          repeat(8, (i) => turn(i * 45, rect(-4, -35, 8, 12, chrome))) +
-          dot(0, 0, 12, ink) +
-          dot(0, 0, 7, steel) +
-          (u.fitted.length ? line('M' + u.fitted.map((i) => points[i].join(' ')).join('L'), gold, 2) : '') +
-          points.map(([x, y], i) => bolt(i, x, y)).join('')
+    if (!road) {
+      const y = Math.max(22, sky + 7)
+      for (let x = left; x <= left + span; x += Math.ceil(span / 6)) {
+        rect(x, sky, 4, Math.max(0, floor - sky - 66), '#19293cd1')
+        rect(x, sky, 1, Math.max(0, floor - sky - 66), '#9b9ca1be')
+      }
+      for (let i = 0; i < 3; i++) rect(left, y + i * 9, span, 8, '#2a3a4e')
+      rect(left, y + 26, span, 4, ink)
+      rect(left, y + 28, span, 1, '#9d9288')
+      rect(left, floor - 68, span, 4, '#202f41')
+      rect(left, floor - 69, span, 1, '#a3aeae')
+      for (const x of [left - 8, left + span]) {
+        sheet(p, x, sky - 4, 9, floor - sky, '#4b4d5a')
+        for (let v = 0; v < 59; v += 12) line(x, floor - v, x + 7, floor - v - 8, '#d29643', 4)
+      }
+      if (harbor) {
+        for (let j = 0; j < 7; j++) {
+          const x = left + span - 28 + (j % 2),
+            v = 42 + j * 7
+          ellipse(x, v, 3, 6, '#0b1729')
+          ellipse(x, v, 1, 4, '#5a646f')
+        }
+        p.path(
+          [
+            left + span - 27,
+            89,
+            left + span - 27,
+            103,
+            left + span - 34,
+            109,
+            left + span - 40,
+            105,
+            left + span - 40,
+            100,
+          ],
+          '#302936',
+          5
         )
       }
-      if (q.id === 'lamp')
-        return (
-          dot(0, -6, 31, ink) +
-          dot(0, -6, 26, '#732739') +
-          dot(0, -6, 22, done(1) && u.lit ? lit : '#ae3b34') +
-          repeat(6, (i) => rect(-17, i * 5 - 20, 34, 2, '#ffb847a1')) +
-          repeat(2, (i) =>
-            turnIn(
-              i,
-              i ? 15 : -15,
-              done(i) ? 14 : 28,
-              line('M-4 10V35M4 10V35', i ? red : steel, 4) +
-                rect(-12, -6, 24, 21, jet) +
-                rect(-10, -4, 20, 16, done(i) ? gum : gold) +
-                repeat(3, (j) => rect(-6 + j * 5, -3, 3, 9, ink))
-            )
-          )
-        )
-      if (q.id === 'latch')
-        return (
-          rect(-42, -26, 84, 52, jet) +
-          rect(-39, -23, 78, 46, steel) +
-          rect(-19, -18, 38, 36, ink) +
-          rect(-15, -14, 30, 28, edge) +
-          rect(-11, -8, 22, 16, gold) +
-          rect(-8, -5, 16, 10, jet) +
-          repeat(2, (i) => bolt(i, i ? 29 : -29, 0))
-        )
-      return (
-        rect(-40, -31, 80, 62, ink) +
-        rect(-38, -29, 76, 58, '#56829b') +
-        repeat(4, (i) => rect(-38, -24 + i * 15, 76, 5, done(1) ? ice : steel)) +
-        (done(0) ? '' : path('M-38 -29H38V10L15 29H-38Z', '#b7dee6b0') + path('M15 29V10H38Z', ice)) +
-        turnIn(
-          1,
-          done(1) ? 15 : -20,
-          8,
-          dot(0, 0, 19, jet) +
-            dot(0, 0, 17, lit) +
-            dot(0, 0, 12, rust) +
-            dot(0, 0, 9, ink) +
-            rect(-3, 0, 6, 37, steel)
-        )
-      )
     }
-    const dial = group(
-      124,
-      45,
-      dot(0, 0, 31, jet) +
-        dot(0, 0, 29, edge) +
-        dot(0, 0, 27, ink) +
-        repeat(4, (i) => turn(-108 + i * 72, rect(-2, -25, 4, 7, u.dial === i ? gum : chrome))) +
-        dot(0, 0, 16, steel) +
-        dot(0, 0, 14, '#37556a') +
-        turn(u.dial === null ? 180 : -108 + u.dial * 72, path('M-3 5L0 -19L3 5Z', gold) + dot(0, 0, 4, jet)),
-      'dial'
-    )
-    return svg(
-      159,
-      90,
-      rect(0, 0, 159, 90, ink) +
-        rect(1, 1, 157, 88, edge) +
-        rect(2, 2, 155, 86, '#1c3548') +
-        group(45, 45, mounted()) +
-        dial +
-        repeat(4, (i) => rect(103 + i * 12, 78, 8, 4, u.dial === i ? gold : steel))
-    )
+    fade(0, floor, w, h - floor, road ? '#596c84' : '#686768', '#142339')
+    for (let i = -8; i <= 8; i++) {
+      const x = w * 0.4 + i * 64
+      line(x, floor, x + i * 69, h, '#1a273a70')
+      line(x + 1, floor, x + 1 + i * 69, h, '#d7c1a32b')
+    }
+    for (let i = 0; i < 7; i++) rect(0, floor + i * i * 8, w, 1, '#19202f49')
+    for (let j = 0; j < 95; j++) {
+      const x = rand(w),
+        y = floor + rand(h - floor)
+      ellipse(x, y, rand(30) + 2, rand(3) + 1, p.pick(['#19283c21', '#c79b7721', '#adcfff21']))
+    }
+    const end = left + span
+    patch(0, floor, w, h - floor, grime, (w * (h - floor)) / 16, 5, 1)
+    patch(left, floor, span, Math.min(90, h - floor), ['#9bc9ff33', '#c6dfff37', '#a9c9ea25'], span * 1.6, 12)
+    shape([left, floor, end, floor, end + 37, h, 0, h], '#b9daff1c')
+    rect(left, floor, span, 2, '#d9e4eeaf')
+    for (let x = left; x < end; x += 3) rect(x, floor - 1, 4, rand(3) + 1, ice)
+    if (road) return
+    for (const x of [left - 30, end + 24]) line(x, floor, x + (x > w * 0.5 ? 106 : -106), h, '#df994a', 3, 17)
+    rack(p, end + 14, floor, w - end, harbor)
+    tyrePile(p, end + 48, floor + 14)
+    if (w > 480) tyrePile(p, left - 17, floor + 22, 4)
+    fade(0, 0, w, 82, '#0a1121c4', '#0e162500')
+    for (let j = 0; j < w; j += 136) {
+      shape([j - 4, 0, j + 4, 0, j + 68, 32, j + 124, 0, j + 136, 0, j + 68, 41], ink)
+      line(j + 6, 1, j + 66, 32, '#435065')
+      line(j + 70, 32, j + 123, 0, '#3a4553')
+      wire(p, [j + 2, 24, j + 24, 38, j + 48, 44, j + 77, 47, j + 98, 44, j + 126, 33, j + 141, 24], 2)
+    }
+    for (const v of [4, 25]) {
+      rect(0, v, w, 12, ink)
+      rect(0, v + 2, w, 5, '#273348')
+      rect(0, v + 8, w, 1, '#545663')
+    }
+    for (let j = 0; j < w; j += 136) {
+      sheet(p, j, 23, 12, 14, '#304054')
+      rect(j + 3, 26, 2, 2, '#0c1524')
+      rect(j + 6, 33, 2, 2, '#ced3d4')
+    }
+    halo(w * 0.74, 94, 145, '#f5842c25')
+    if (weather.precip) rect(left, 38, span, floor - 38, '#7596c334')
   }
-  function part(code, i, done) {
-    const color = done ? gum : gold
-    const pieces = {
-      wheel: path('M0 -12L11 -6V6L0 12L-11 6V-6Z', color, ink, 2) + dot(0, 0, 6, ink) + rect(-3, -1, 6, 2, steel),
-      lamp:
-        rect(-10, -10, 20, 20, ink) +
-        rect(-8, -9, 16, 12, color) +
-        repeat(3, (j) => rect(-6 + 5 * j, 4, 3, 6, chrome)),
-      panel: i
-        ? dot(0, 0, 12, chrome) + dot(0, 0, 8, color) + dot(0, 0, 3, ink)
-        : path('M-10 -10H10V1L1 10H-10Z', ice) + path('M1 10V1H10Z', gold),
-      latch: dot(0, 0, 11, jet) + dot(0, 0, 9, color) + rect(-4, -1, 8, 2, ink),
+  function tread(p, x, y, r, angle = 0) {
+    const { ellipse, line } = p
+    ellipse(x, y + 1, r + 1, r + 1, '#0d1622')
+    for (const [d, c] of [
+      [1, '#344359'],
+      [0.955, '#151f2e'],
+      [0.9, '#212e40'],
+      [0.83, '#111a27'],
+      [0.79, '#293344'],
+      [0.73, '#121e2e'],
+      [0.68, '#607384'],
+      [0.65, '#d0c7af'],
+      [0.61, '#4a5361'],
+      [0.56, '#202a35'],
+    ])
+      ellipse(x, y, r * d, r * d, c)
+    const radial = (a, r1, r2, c, b = 1) =>
+      line(
+        x + Math.cos(a) * r * r1,
+        y + Math.sin(a) * r * r1,
+        x + Math.cos(a) * r * r2,
+        y + Math.sin(a) * r * r2,
+        c,
+        b
+      )
+    for (let j = 0; j < 84; j++) {
+      const a = (j * Math.PI) / 42 + angle
+      radial(a, 0.926, 1, j % 2 ? ink : '#445163', Math.max(1, (r / 42) | 0))
+      if (j % 2 === 0) radial(a, 0.82, 0.88, '#374155', Math.max(1, (r / 44) | 0))
+      if (j % 7 === 0) {
+        radial(a, 0.24, 0.56, '#55616e', Math.max(2, (r * 0.11) | 0))
+        radial(a + 0.05, 0.22, 0.55, '#a0a7a5', Math.max(1, (r * 0.064) | 0))
+        radial(a + 0.08, 0.5, 0.55, ice, 1)
+      }
     }
-    return svg(28, 28, group(14, 14, pieces[code]))
+    ellipse(x, y, r * 0.32, r * 0.32, '#b3b5ae')
+    ellipse(x, y, r * 0.28, r * 0.28, '#566273')
+    ellipse(x, y, r * 0.16, r * 0.16, '#152437')
+    ellipse(x, y, r * 0.12, r * 0.12, '#adb4b1')
+    ellipse(x, y - 1, r * 0.07, r * 0.07, '#778691')
+  }
+  function glass(p, pts, x, y, w, h) {
+    p.shape(pts, ink)
+    p.clip(pts, () => {
+      p.fade(x, y, w, h, '#112438', '#42607a')
+      p.rect(x, y + h * 0.6, w, h * 0.4, '#273a4c')
+      p.shape([x + 4, y + h - 4, x + 13, y + h - 21, x + 26, y + h - 21, x + 33, y + h, x + 4, y + h], shadow)
+      p.rect(x + 13, y + h - 26, 12, 8, '#18273c')
+      for (let i = 1; i <= 2; i++) {
+        const j = x + w * 0.5 + i * 6
+        p.shape([j, y, j + i * 5, y, j - 23 + i * 5, y + h, j - 23, y + h], '#afd9ef2b')
+      }
+      p.rect(x, y + 1, w, 2, '#58829e')
+      p.rect(x, y + h - 2, w, 1, '#8da3ae')
+    })
+    p.path([...pts, pts[0], pts[1]], ink, 2)
+  }
+  function fleet(s) {
+    const spec = Motorpool.paintwork(s)
+    if (!spec) return null
+    return { ...spec, id: Motorpool.current(s), name: Garage.name(s), owner: true }
+  }
+  function freight(skin, own) {
+    if (skin === 16) return own
+    if (![3, 4, 6, 9, 10].includes(skin)) return null
+    const cold = skin === 10 || skin === 3
+    const type = cold ? 'insulated' : skin === 6 ? 'thin' : 'long'
+    const palette = color(skin)
+    return {
+      type,
+      style: skin,
+      cab: palette[2].slice(1),
+      box: cold ? 'd2d9d6' : palette[3].slice(1),
+      stripe: palette[0].slice(1),
+      drive: 'petrol',
+    }
+  }
+  function dims(rig) {
+    const tall = rig?.type === 'long',
+      cold = rig?.type === 'insulated'
+    return {
+      tall,
+      cold,
+      right: tall ? 330 : cold ? 308 : 285,
+      height: tall ? 154 : cold ? 141 : 128,
+      rear: tall ? 206 : cold ? 194 : 181,
+    }
+  }
+  function truck(p, x, y, k, rig, light) {
+    const { placed, rect, line, patch, halo, ellipse, shape, path } = p
+    const { right: r, height: h, tall, cold } = dims(rig)
+    const cab = '#' + rig.cab,
+      box = '#' + rig.box,
+      band = '#' + rig.stripe
+    const front = 55,
+      rear = r - (tall ? 51 : 44),
+      roof = -h
+    placed(x + (334 - r) * k * 0.5, y, k, () => {
+      rect(15, -45, r - 16, 21, ink)
+      rect(30, -42, r - 40, 4, '#435161')
+      rect(23, -35, r - 38, 2, '#576572')
+      for (let j = 102; j < r - 32; j += 26) {
+        rect(j, -43, 5, 20, '#313640')
+        rect(j + 1, -43, 2, 20, '#656f74')
+        rect(j + 1, -38, 2, 3, ink)
+      }
+      for (const a of [front, rear]) {
+        if (tall && a === rear) tread(p, a - 6, -22, 22)
+        rect(a + 21, -29, 6, 24, ink)
+        rect(a + 23, -28, 3, 20, '#2c323e')
+        ellipse(a, -25, 27, 27, ink)
+        tread(p, a, -22, 22)
+        ellipse(a, -22, 13, 13, '#87949e')
+        ellipse(a, -22, 11, 11, '#475465')
+        for (let j = 0; j < 8; j++) {
+          const dx = Math.sin((j * Math.PI) / 4),
+            dy = Math.cos((j * Math.PI) / 4)
+          ellipse(a + 9 * dx, -22 + 9 * dy, 1.8, 1.8, ink)
+          line(a + 6 * dx, -22 + 6 * dy, a + 7 * dx, -22 + 7 * dy, ice)
+        }
+        bolt(p, a, -22, 4, true)
+      }
+      sheet(p, 100, -39, tall ? 60 : 46, 22, '#596372', 1)
+      rect(102, -35, tall ? 56 : 42, 3, '#8798a0')
+      for (let i = 0; i < 2; i++) rect(107 + i * (tall ? 44 : 31), -38, 4, 21, '#263341')
+      const end = rear - 33
+      for (let j = -32; j < -15; j += 11) {
+        rect(149, j, end - 149, 6, ink)
+        rect(150, j + 1, end - 151, 3, '#bcbab0')
+        rect(150, j + 3, end - 151, 1, '#69798a')
+      }
+      for (const i of [165, end - 8]) rect(i, -41, 4, 21, '#374353')
+      if (rig.drive === 'electric') {
+        sheet(p, 100, -40, end - 102, 16, '#425162')
+        rect(102, -38, end - 107, 2, mint)
+        for (let j = 108; j < end - 7; j += 7) rect(j, -34, 2, 8, shadow)
+      }
+      sheet(p, r - 13, -36, 11, 20, '#485668')
+      sheet(p, r - 18, -18, 24, 5, '#a5b2b8', 1)
+      rect(r - 14, -33, 16, 7, '#922532')
+      rect(r - 13, -32, 13, 3, '#fa7b49')
+      const outline = [
+        9, -21, 6, -45, 8, -66, 17, -74, 31, -105, 39, -112, 90, -112, 97, -105, 98, -40, 92, -23, 82, -23, 77,
+        -37, 69, -46, 53, -50, 40, -46, 30, -36, 26, -22,
+      ]
+      shape(outline, cab)
+      path([...outline, 9, -21], ink, 3)
+      p.clip(outline, () => {
+        rect(9, -101, 11, 80, '#0a172944')
+        rect(17, -71, 79, 3, '#f4ffdf7c')
+        rect(15, -62, 83, 4, band)
+        rect(14, -56, 85, 1, band)
+        rect(6, -35, 93, 14, '#26364a59')
+        rect(90, -104, 7, 90, '#18243642')
+        patch(9, -58, 86, 38, grime, 161, 3)
+        patch(72, -37, 19, 15, ['#4037316a', '#c1915c63', '#cc96554a'], 60, 3)
+      })
+      path([18, -73, 32, -105, 38, -111, 89, -111, 94, -107], '#fcf3c9d9', 2)
+      path(
+        [21, -71, 36, -104, 44, -106, 86, -106, 88, -101, 88, -39, 81, -35, 72, -46, 57, -52, 41, -49, 30, -40],
+        '#262636ac'
+      )
+      glass(p, [24, -73, 37, -103, 43, -103, 32, -73], 24, -103, 21, 30)
+      glass(p, [37, -73, 46, -103, 82, -103, 82, -73], 37, -104, 45, 30)
+      rect(64, -101, 2, 28, '#17293b')
+      rect(46, -102, 36, 2, '#b7d9e885')
+      rect(69, -85, 9, 11, '#152232')
+      line(45, -82, 51, -77, '#6a8594', 2)
+      rect(24, -74, 66, 2, ink)
+      rect(76, -68, 9, 4, '#293744')
+      rect(77, -68, 7, 1, '#e8e5dc')
+      rect(21, -70, 14, 2, ice)
+      path([22, -92, 32, -91, 31, -75, 38, -69], ink, 3)
+      sheet(p, 18, -91, 10, 18, '#1e2d40', 1)
+      rect(19, -90, 3, 13, '#59748a')
+      rect(21, -90, 4, 2, '#a4c4d6')
+      rect(24, -76, 3, 7, '#404758')
+      rect(6, -48, 19, 12, ink)
+      rect(8, -47, 14, 7, light ? '#fff4b7' : '#bcc8c7')
+      for (let j = 0; j < 4; j++) rect(9 + j * 3, -46, 1, 6, '#dbdcbe')
+      rect(9, -39, 12, 3, gold)
+      rect(8, -59, 9, 9, ink)
+      for (let j = 0; j < 3; j++) rect(8, -58 + j * 3, 8, 1, '#727c88')
+      sheet(p, 3, -32, 23, 11, '#57636e', 2)
+      rect(5, -30, 19, 2, '#adb8bd')
+      rect(4, -23, 17, 2, '#27313f')
+      path([25, -22, 29, -37, 40, -47, 52, -51, 65, -49, 75, -43, 82, -33, 84, -23], '#31384a', 4)
+      path([26, -24, 31, -38, 40, -46, 53, -50, 67, -47, 76, -40], '#bdc1b5')
+      rect(84, -26, 12, 7, '#192435')
+      rect(85, -26, 10, 2, ice)
+      if (tall) {
+        shape([42, -113, 57, -127, 78, -133, 96, -132, 96, -111], cab)
+        path([43, -114, 59, -128, 79, -133, 97, -133], '#ffe8ba', 2)
+        rect(64, -120, 31, 3, band)
+        rect(74, -126, 19, 2, '#ffe6bf8f')
+      } else {
+        rect(46, -116, 38, 5, '#67717a')
+        rect(48, -116, 34, 1, ice)
+        rect(53, -121, 23, 5, band)
+        rect(54, -121, 20, 2, sun)
+      }
+      for (let i = 0; i < 2; i++) {
+        rect(98 + i * 3, -96, 2, 45, i ? steel : shadow)
+        rect(98 + i * 3, -106, 2, 11, '#20283b')
+      }
+      const start = 105,
+        width = r - start
+      sheet(p, start, roof, width, h - 43, box, 3)
+      const wall = h - 54
+      rect(start + 5, roof + 5, width - 11, wall, box)
+      rect(start + 6, roof + 6, width - 13, 6, '#faf8dd46')
+      rect(start + 6, roof + 13, width - 12, 1, '#ffffff68')
+      rect(start + 7, -73, width - 13, 21, '#1c293118')
+      rect(start + 6, -56, width - 13, 5, '#1b273629')
+      const stripe = rig.style % 4
+      if (stripe === 0 || stripe === 2) {
+        for (let i = 0; i < 4; i++) {
+          const t = Math.ceil((width - 7) / 4),
+            u = start + 4 + i * t
+          rect(u, -73 - i * (stripe === 2 ? 4 : 0), t, 9, band)
+          rect(u, -77 - i * (stripe === 2 ? 4 : 0), t, 2, band)
+        }
+      } else if (stripe === 1) {
+        rect(start + 3, roof + 8, width - 6, 5, band)
+        rect(start + 4, -68, 53, 6, band)
+        rect(start + 66, -68, width - 75, 6, band)
+      } else {
+        for (const j of [start + 10, r - 21]) rect(j, roof + 7, 9, h - 67, band)
+        rect(start + 8, -68, width - 14, 6, band)
+      }
+      for (let i = start + 31; i < r - 10; i += 30) {
+        rect(i, roof + 6, 2, wall, '#52606927')
+        rect(i + 2, roof + 7, 1, wall, '#eef4e744')
+        for (let j = roof + 14; j < -52; j += 16) rect(i, j, 1, 1, '#28354b8f')
+      }
+      const mid = (r + start) / 2
+      const emblemY = roof + (h - 71) * 0.43
+      const sign = rig.owner
+        ? ''
+        : { 3: '鲜 花', 4: '剧 团', 6: '家 电', 9: '搬 家', 10: '冻 品' }[rig.style] || ''
+      if (sign) {
+        sheet(p, mid - 30, emblemY - 10, 60, 20, band, 1)
+        p.label(mid, emblemY, sign, 13, white)
+      } else Motorpool.paintEmblem(p.ctx, rig, mid, emblemY, 2)
+      const railColor = '#707c86'
+      for (const j of [start, r - 6]) {
+        rect(j, roof, 6, h - 45, railColor)
+        rect(j + 1, roof, 2, h - 45, ice)
+        rect(j + 4, roof, 1, h - 45, '#334256')
+        for (let a = roof + 7; a < -45; a += 16) rect(j + 1, a, 2, 2, '#454957')
+      }
+      for (const j of [roof, -50]) {
+        rect(start - 1, j, width + 2, 6, '#5a6472')
+        rect(start, j, width, 2, '#bec8ca')
+        rect(start + 1, j + 4, width - 2, 1, '#22303d')
+        for (let a = start + 7; a < r; a += 25) rect(a, j + 1, 2, 2, '#3b4551')
+      }
+      for (let j = start + 8; j < r - 20; j += 33) {
+        rect(j, -56, 16, 3, '#a04639')
+        rect(j + 16, -56, 11, 3, '#eee7d0')
+        rect(j + 8, -56, 5, 1, '#ffa97f')
+      }
+      for (const j of [roof + 20, -77]) {
+        sheet(p, r - 10, j, 11, 7, '#929999', 1)
+        rect(r - 6, j, 3, 6, '#415165')
+      }
+      for (const j of [roof + 4, -53]) {
+        rect(r - 7, j, 8, 4, fire)
+        rect(r - 6, j, 6, 2, '#ff763b')
+      }
+      patch(start + 2, roof + 5, width - 7, wall, ['#6b573628', '#8caebe1f', '#fffad649'], width * 0.94)
+      patch(start + 6, -61, width - 11, 16, grime, width * 0.92, 2, 3)
+      const rack = rig.style === 9 || rig.style === 1
+      if (rack) {
+        for (let j = start + 19; j < r - 16; j += 38) rect(j, roof - 9, 4, 10, '#495569')
+        sheet(p, start + 17, roof - 10, width - 31, 4, '#80828a', 1)
+        sheet(p, start + 26, roof - 19, 60, 10, '#834633', 1)
+        rect(start + 33, roof - 19, 4, 10, '#d59c59')
+        rect(start + 70, roof - 19, 4, 10, '#d59c59')
+      }
+      if (cold) {
+        sheet(p, 86, roof + 4, 20, 34, '#c6d4d7', 1)
+        for (let j = 0; j < 5; j++) rect(89, roof + 9 + j * 4, 14, 2, '#4a6975')
+        wire(p, [89, roof + 39, 91, -94, 102, -80, 107, -80], 3)
+        halo(90, roof + 34, 9, '#a6efff45')
+      }
+      if (light) {
+        halo(12, -44, 32, '#ffd56078')
+        halo(r, -31, 19, '#ff613539')
+      }
+    })
+  }
+  function car(p, x, y, k, skin, light = false) {
+    const rig = freight(skin, p.m.own)
+    if (rig) return truck(p, x, y, k, rig, light)
+    const { placed, ellipse, rect, path, line, shape, patch, halo } = p
+    placed(x, y, k, () => {
+      const low = sedan(skin),
+        bed = pickup(skin)
+      const [a, b, c, d, e] = color(skin)
+      const cut = low ? -86 : bed ? -108 : -119
+      const roof = low
+        ? [23, -57, 78, -63, 118, cut, 221, cut, 271, -60, 318, -55]
+        : bed
+          ? [18, -65, 62, -72, 92, cut, 193, cut, 198, -67, 326, -67]
+          : [15, -68, 47, -76, 84, cut, 306, cut, 318, cut + 6, 325, -69]
+      const body = [7, -25, 8, -48, ...roof, 328, -51, 330, -23, 321, -14, 18, -14, 7, -25]
+      shape(body, c)
+      path(body, ink, 3)
+      rect(20, -24, 299, 12, '#151d28')
+      rect(51, -18, 239, 4, '#384153')
+      p.clip(body, () => {
+        p.fade(5, cut + 3, 326, -cut - 24, '#e2e9c011', '#1623382b')
+        rect(10, -58, 322, 26, c)
+        rect(10, -56, 322, 3, d)
+        rect(9, -52, 322, 1, e)
+        rect(10, -49, 322, 2, '#fefdd449')
+        rect(10, -38, 322, 6, b)
+        rect(10, -36, 322, 4, '#162437cc')
+        rect(16, -29, 313, 10, b)
+        rect(14, -23, 311, 7, a)
+        rect(18, -24, 305, 1, d)
+        patch(14, -43, 306, 22, grime, 312, 3, 1)
+        if (!low && !bed) {
+          rect(162, cut + 7, 144, 50, b)
+          rect(164, cut + 9, 140, 48, d)
+          rect(164, cut + 9, 140, 46, c)
+          for (let i = 0; i < 4; i++) {
+            rect(179, cut + 14 + i * 9, 110, 2, b + '78')
+            rect(181, cut + 16 + i * 9, 108, 1, d)
+          }
+          for (const j of [160, 308]) line(j, cut + 3, j, -23, a)
+          if ([4, 8, 11, 13].includes(skin))
+            for (let i = 0; i < 2; i++)
+              glass(
+                p,
+                [170 + 67 * i, cut + 10, 229 + 67 * i, cut + 10, 229 + 67 * i, -66, 170 + 67 * i, -66],
+                170 + 67 * i,
+                cut + 10,
+                61,
+                43
+              )
+          else {
+            rect(206, cut + 20, 60, 22, b)
+            rect(207, cut + 21, 58, 19, a)
+            p.label(
+              236,
+              cut + 30,
+              ['', '晨食', '', '鲜花', '', '', '送装', '', '', '搬家', '冷运', '', '烤坊', '', '', '', '南泽'][
+                skin
+              ] || '货运',
+              14,
+              white
+            )
+          }
+        }
+        if (bed) {
+          for (let j = 203; j <= 321; j += 14) {
+            rect(j, -65, 4, 24, b)
+            rect(j + 4, -65, 2, 22, d)
+          }
+          rect(199, -67, 131, 5, '#2e3949')
+        }
+        const l = low ? 111 : bed ? 106 : 87,
+          r = low ? 166 : bed ? 182 : 149
+        glass(p, [l - 23, -61, l + 5, cut + 5, r, cut + 5, r, -61], l - 22, cut + 5, r - l + 26, -cut - 65)
+        if (low) glass(p, [r + 7, -61, r + 7, cut + 5, 219, cut + 5, 250, -61], r + 7, cut + 5, 77, 21)
+        for (const j of [l - 24, r + 3, ...(low ? [242] : [])]) {
+          line(j, -59, j, -24, a)
+          line(j + 1, -57, j + 1, -24, d)
+        }
+        for (const j of [r - 17, ...(low ? [221] : [])]) {
+          rect(j, -50, 15, 4, a)
+          rect(j, -51, 14, 2, '#dfdbc8')
+          rect(j + 2, -49, 13, 2, '#364556')
+        }
+        if (skin === 0) for (let i = 0; i < 21; i++) rect(97 + 6 * i, -44 + (i % 2) * 3, 6, 3, '#5c3e34')
+      })
+      path(roof, d, 2)
+      path(
+        roof.map((n, i) => n - (i % 2)),
+        e
+      )
+      const mirror = low ? 95 : bed ? 86 : 66
+      rect(mirror, -63, 15, 4, ink)
+      shape([mirror - 5, -70, mirror + 8, -70, mirror + 10, -64, mirror + 4, -60, mirror - 6, -62], a)
+      rect(mirror - 5, -70, 11, 6, b)
+      rect(mirror - 4, -70, 10, 2, d)
+      for (const xx of [61, 270]) {
+        ellipse(xx, -20, 29, 29, a)
+        ellipse(xx, -20, 27, 27, ink)
+        rect(xx - 28, -19, 57, 8, '#101a29')
+        tread(p, xx, -20, 22)
+        line(xx - 22, -39, xx - 10, -47, d, 2)
+        line(xx - 8, -48, xx + 10, -48, e)
+        line(xx + 10, -47, xx + 21, -38, b, 2)
+      }
+      for (const xx of [6, 310]) {
+        rect(xx, -30, 21, 12, ink)
+        rect(xx, -29, 20, 5, '#56606a')
+        rect(xx + 1, -29, 17, 2, '#b2bdbc')
+      }
+      rect(8, -47, 21, 10, ink)
+      rect(10, -46, 18, 7, light ? '#fff8bc' : '#a1b6ba')
+      for (let i = 0; i < 5; i++) rect(11 + i * 3, -45, 1, 6, '#e7e6b8ae')
+      rect(10, -40, 6, 3, '#ff9e3d')
+      rect(312, -56, 13, 20, '#692a32')
+      rect(313, -55, 11, 9, '#e45332')
+      rect(313, -52, 11, 2, '#ff8a45')
+      rect(313, -44, 11, 4, '#f9d89f')
+      if (skin === 0 || skin === 7) {
+        sheet(p, 149, cut - 9, 29, 8, skin === 0 ? '#f7ddb0' : '#e07638', 1)
+        rect(153, cut - 6, 21, 2, ink)
+        halo(164, cut - 6, 21, '#ffa44348')
+      }
+      if (light) {
+        halo(11, -44, 30, '#ffcc6c57')
+        halo(320, -46, 18, '#ff59325c')
+      }
+    })
+  }
+  function freightRear(p, x, y, k, rig, open, glow) {
+    const { placed, ctx, rect, patch, path, label, halo } = p
+    const { rear: h, tall, cold } = dims(rig)
+    const roof = -h
+    const cab = '#' + rig.cab,
+      box = '#' + rig.box,
+      band = '#' + rig.stripe
+    const style = rig.style % 4
+    placed(x, y, k, () => {
+      for (const i of [-1, 1]) {
+        const a = i * 77
+        rect(a - 14, -39, 28, 39, ink)
+        rect(a - 13, -20, 26, 18, '#1c2939')
+        for (let j = -10; j <= 11; j += 5) rect(a + j, -18, 3, 16, '#0e1625')
+        if (tall) rect(a - 3, -19, 5, 19, ink)
+        const u = i * 109
+        sheet(p, u - 8, -121, 16, 76, cab)
+        rect(u - 6, -117, 12, 18, '#152435')
+        rect(u - 5, -115, 11, 7, '#5b7991')
+        rect(u - 7, -83, 14, 5, band)
+        rect(u - 6, -70, 7, 15, '#20283e30')
+        path([u, -100, u + 17 * i, -104, u + 17 * i, -130, u, -136], ink, 3)
+        sheet(p, u + 16 * i - 8, -132, 16, 31, '#2f3c49', 1)
+        rect(u + 16 * i - 6, -130, 12, 18, '#657c8c')
+        rect(u + 16 * i - 5, -130, 10, 3, '#92a4b1')
+        rect(u + 16 * i - 6, -110, 12, 6, '#46576b')
+        rect(u + 16 * i - 6, -108, 12, 1, '#70849c')
+      }
+      sheet(p, -107, roof + 4, 214, h - 29, '#304459')
+      rect(-104, roof + 6, 209, h - 43, '#111c2c')
+      rect(-96, roof + 13, 192, h - 55, '#0b1929')
+      for (let i = -88; i < 96; i += 11) rect(i, roof + 18, 4, h - 62, '#16283a')
+      rect(-104, roof, 208, 11, steel)
+      rect(-105, roof, 210, 3, ice)
+      rect(-105, roof + 4, 210, 2, '#9facb4')
+      rect(-104, roof + 9, 208, 1, '#a2b4bc')
+      for (let a = -93; a < 96; a += 17) rect(a, roof + 4, 2, 2, ink)
+      sheet(p, -21, roof + 4, 43, 6, '#932f29', 1)
+      for (let a = -18; a < 20; a += 4) rect(a, roof + 5, 2, 3, glow ? sun : '#e65c3d')
+      for (const i of [-1, 1]) {
+        const pole = i * 100
+        rect(pole - 5, roof + 10, 11, h - 45, '#536479')
+        rect(pole - 5, roof + 11, 8, h - 50, '#9da7a5')
+        rect(pole - 4, roof + 11, 2, h - 50, '#c9d9d6')
+        for (let j = roof + 20; j < -47; j += 29) rect(pole - 2, j, 2, 3, '#323d52')
+        rect(pole - 8, roof + 3, 17, 10, shadow)
+        rect(pole - 7, roof + 4, 15, 8, '#a13135')
+        rect(pole - 6, roof + 5, 13, 3, glow ? '#ffe375' : '#eb5943')
+        ctx.save()
+        if (i > 0 && open) {
+          ctx.translate(92, 0)
+          ctx.scale(1 - open / 90, 1)
+          ctx.translate(-92, 0)
+          rect(-4, roof + 14, 6, h - 55, '#192838')
+          rect(-2, roof + 16, 3, h - 61, '#505c67')
+        }
+        const a = i < 0 ? -92 : 2
+        sheet(p, a, roof + 13, 90, h - 52, '#71818a', 2)
+        rect(a + 2, roof + 16, 86, h - 58, box)
+        rect(a + 2, roof + 16, 86, 3, '#ffffff4d')
+        rect(a + 3, -56, 83, 13, '#1a253525')
+        const y = roof + 23
+        if (cold) {
+          for (let j = 0; j < 7; j++) {
+            rect(a + 6 + 11 * j, y, 4, h - 92, '#2a415218')
+            rect(a + 7 + 11 * j, y + 1, 1, h - 93, '#ffffff52')
+          }
+        } else {
+          for (let j = 0; j < 3; j++) {
+            rect(a + 6 + 26 * j, y + 6, 23, h - 105, '#3f484a38')
+            rect(a + 7 + 26 * j, y + 8, 20, h - 109, box)
+            rect(a + 27 + 26 * j, y + 7, 1, h - 107, '#ffffff7a')
+          }
+        }
+        if (style === 1) rect(a + 2, roof + 19, 86, 6, band)
+        if (style === 3) rect(a + (i < 0 ? 7 : 76), y - 1, 7, h - 74, band)
+        const waist = style === 2 ? -92 : -77
+        rect(a + 2, waist, 86, style === 0 || style === 2 ? 9 : 6, band)
+        if (style === 0) rect(a + 2, -81, 86, 2, band)
+        patch(a + 2, roof + 15, 84, h - 59, grime, 161, 2, 4)
+        patch(a + 1, -58, 87, 15, ['#684c323d', '#23243044', '#ffe0ae4c'], 119, 3)
+        for (let j = 0; j < 4; j++) rect(a + 5 + 20 * j, -49, 20, 4, j % 2 ? '#ab3832' : '#e7e5c9')
+        for (let j = roof + 22; j < -44; j += 21) {
+          rect(a + 4, j, 2, 2, '#34445872')
+          rect(a + 83, j, 2, 2, '#34445872')
+        }
+        const rod = a + (i < 0 ? 64 : 30)
+        rect(rod - 3, roof + 14, 9, h - 53, '#17243371')
+        rect(rod - 3, roof + 13, 6, h - 52, '#435161')
+        rect(rod - 2, roof + 13, 3, h - 52, '#c1cac7')
+        rect(rod - 2, roof + 13, 1, h - 52, '#f1e5c6')
+        for (const v of [roof + 18, -114, -61, -43]) {
+          sheet(p, rod - 7, v - 3, 15, 6, '#828e95', 1)
+          rect(rod - 2, v - 4, 4, 7, '#c2c6bf')
+          rect(rod - 6, v, 2, 2, shadow)
+          rect(rod + 4, v, 2, 2, shadow)
+        }
+        for (const v of [-135, -57]) {
+          const u = i < 0 ? -89 : 83
+          sheet(p, u - 8, v - 6, 24, 12, '#848e95', 1)
+          rect(u - 5, v - 7, 6, 14, '#435167')
+          rect(u - 4, v - 7, 2, 14, '#d6d1b7')
+          rect(u + 4, v - 4, 9, 2, '#bfc3be')
+          rect(u + 5, v, 2, 2, shadow)
+          rect(u + 11, v, 2, 2, shadow)
+        }
+        ctx.restore()
+        const lamp = pole - 7
+        rect(lamp - 2, -90, 18, 32, ink)
+        for (let j = 0; j < 3; j++) {
+          rect(lamp, -89 + j * 10, 14, 9, ['#e26e2f', '#b12d31', '#cad1ca'][j])
+          rect(lamp + 2, -89 + j * 10, 3, 8, '#fff3cd7d')
+          for (let g = 2; g < 9; g += 3) rect(lamp + 1, -89 + j * 10 + g, 13, 1, '#4b253356')
+        }
+        if (glow) {
+          halo(pole, -74, 31, '#ff42189f')
+          rect(lamp + 1, -77, 12, 4, '#ffbd63')
+        }
+      }
+      if (cold) {
+        sheet(p, -56, roof + 30, 31, 22, '#334354')
+        label(-40, roof + 41, '−18°', 10, mint)
+      }
+      sheet(p, -49, -94, 22, 8, shadow, 1)
+      rect(-47, -93, 18, 2, ice)
+      const offset = Math.round(open * 0.79)
+      sheet(p, offset + 7, -90, 29, 10, shadow, 1)
+      rect(offset + 8, -89, 25, 3, '#8b9da9')
+      rect(offset + 10, -89, 16, 1, ice)
+      rect(offset + 30, -90, 5, 9, '#75818a')
+      rect(offset + 31, -87, 2, 2, ink)
+      sheet(p, -80, -68, 42, 15, rig.drive === 'electric' ? '#286957' : '#203e68', 1)
+      label(-59, -60, rig.owner ? (rig.id ? '北 ' + rig.id.slice(1) : '上南泽') : '厢 · ' + rig.style, 10, white)
+      sheet(p, -109, -35, 218, 13, '#465262')
+      rect(-107, -34, 213, 3, '#c2ccc4')
+      for (let a = -102; a < 102; a += 7) rect(a, -30, 3, 4, shadow)
+      for (const u of [-90, -48, 43, 85]) {
+        rect(u - 2, -30, 10, 16, ink)
+        rect(u, -30, 5, 14, '#84919c')
+      }
+      rect(-97, -20, 194, 8, ink)
+      rect(-95, -19, 190, 5, '#8b96a3')
+      for (let a = -91; a < 91; a += 24) rect(a, -18, 12, 3, '#a43f39')
+      patch(-102, -31, 201, 12, grime, 151, 4)
+    })
+  }
+  function passengerRear(p, x, y, k, skin, glow) {
+    const { placed, shape, ellipse, rect, patch, path, line, label, halo } = p
+    const [a, b, c, d, e] = color(skin)
+    const bed = pickup(skin)
+    const high = bed ? -157 : -138
+    placed(x, y, k, () => {
+      for (const i of [-1, 1]) {
+        const xx = i * 82
+        rect(xx - 14, -52, 29, 52, ink)
+        rect(xx - 12, -40, 25, 38, '#1e2c41')
+        for (let j = -10; j < 12; j += 6) rect(xx + j, -22, 3, 19, '#101a2a')
+        line(i * 90, -77, i * 113, -85, ink, 5)
+        sheet(p, i * 115 - 10, -94, 20, 10, b, 2)
+        rect(i * 115 - 9, -93, 18, 3, d)
+      }
+      path([-74, -16, -54, -31, 54, -31, 74, -16], '#1c2333', 7)
+      rect(-74, -24, 149, 5, ink)
+      if (bed) ellipse(0, -19, 13, 8, '#1e2a3e')
+      const outline = bed
+        ? [-100, -62, -88, -144, -73, high, 72, high, 88, -144, 100, -62]
+        : [
+            -108,
+            -54,
+            -102,
+            -80,
+            -83,
+            -116,
+            -74,
+            -130,
+            -57,
+            high,
+            58,
+            high,
+            74,
+            -130,
+            85,
+            -116,
+            102,
+            -80,
+            108,
+            -54,
+          ]
+      shape(outline, c)
+      path(outline, ink, 3)
+      path([-83, high + 18, -70, high + 6, -55, high + 2, 56, high + 2, 71, high + 6, 82, high + 18], d, 3)
+      const win = bed ? [-77, -105, -72, -143, 72, -143, 77, -105] : [-89, -90, -65, -127, 66, -127, 89, -90]
+      glass(p, win, -90, high + 10, 180, 48)
+      p.clip(win, () => {
+        for (let j = 0; j < 7; j++) line(-90, high + 17 + j * 5, 90, high + 17 + j * 5, '#dba97530')
+        for (const v of [-44, 44]) {
+          sheet(p, v - 12, high + 31, 24, 11, '#192436')
+          rect(v - 15, high + 43, 30, 10, '#152335')
+        }
+        if (bed) {
+          rect(-32, -147, 3, 49, ink)
+          rect(32, -147, 3, 49, ink)
+        }
+      })
+      rect(-18, bed ? high + 6 : -95, 36, 4, '#74212b')
+      rect(-16, bed ? high + 7 : -94, 32, 2, glow ? sun : '#c84b39')
+      if (bed) {
+        sheet(p, -104, -102, 209, 66, b, 2)
+        rect(-98, -100, 197, 6, shadow)
+        for (let j = -87; j < 90; j += 14) rect(j, -95, 8, 54, '#34293042')
+        line(-107, -99, -90, -120, steel, 4)
+        line(107, -99, 90, -120, steel, 4)
+        line(-91, -121, 91, -121, '#92a3aa', 4)
+      }
+      const top = bed ? -93 : -84
+      const boot = [
+        -107,
+        -34,
+        -109,
+        top + 13,
+        -99,
+        top + 4,
+        -80,
+        top,
+        80,
+        top,
+        99,
+        top + 4,
+        109,
+        top + 13,
+        107,
+        -34,
+        90,
+        -23,
+        -90,
+        -23,
+      ]
+      shape(boot, c)
+      path([...boot, -107, -34], ink, 3)
+      rect(-96, top + 4, 192, 4, d)
+      rect(-94, top + 5, 188, 1, e)
+      rect(-82, -44, 164, 10, b)
+      for (const i of [-1, 1]) {
+        const edge = bed ? 84 : 72
+        path([i * (edge + 7), top + 1, i * edge, top + 12, i * edge, -38, i * (edge - 7), -34, 0, -34], a, 2)
+        rect(i * edge - 1, top + 14, 2, 22, d)
+        if (bed) {
+          for (let j = 0; j < 6; j++) {
+            rect(i * (31 + j * 8) - 3, -77, 5, 25, b)
+            rect(i * (31 + j * 8) - 2, -76, 4, 24, d)
+          }
+          sheet(p, i * 96 - 9, -81, 19, 40, '#622431', 1)
+          for (let j = 0; j < 3; j++) {
+            rect(i * 96 - 7, -79 + j * 12, 15, 11, ['#c97337', '#be3033', '#f7d8af'][j])
+            rect(i * 96 - 5, -77 + j * 12, 3, 9, '#ffdfa181')
+          }
+        } else {
+          const v = i < 0 ? -105 : 55
+          sheet(p, v - 1, -74, 52, 23, '#472137', 1)
+          for (let j = 0; j < 3; j++) {
+            const xx = i < 0 ? v + j * 16 : v + 34 - j * 16
+            rect(xx, -72, 15, 18, ['#c25821', '#bb2d31', '#dfa78a'][j])
+            for (let m = 0; m < 4; m++) rect(xx + 2 + m * 3, -71, 1, 15, '#ffb17d66')
+            rect(xx, -70, 15, 2, '#ffd4a252')
+            rect(xx, -58, 14, 2, '#53163256')
+          }
+        }
+        if (glow) {
+          halo(i * 92, -62, 29, '#ff502cde')
+          rect(i * 92 - 7, -66, 13, 5, '#ffeabc')
+        }
+      }
+      sheet(p, -17, top + 9, 34, 8, shadow, 1)
+      rect(-14, top + 9, 28, 3, ice)
+      if (!bed) {
+        ellipse(0, -66, 7, 5, a)
+        ellipse(0, -67, 6, 4, ice)
+        rect(-4, -68, 9, 2, steel)
+      }
+      sheet(p, -31, -58, 62, 18, '#204375', 2)
+      label(0, -49, bed ? '沿河 · 07' : '北岸 · 05', 11, white)
+      sheet(p, -104, -36, 208, 14, a, 4)
+      rect(-103, -36, 206, 3, d)
+      for (const v of [-92, 68]) {
+        rect(v, -31, 23, 5, '#752734')
+        rect(v + 2, -30, 19, 2, '#d25939')
+      }
+      patch(-103, -46, 206, 21, grime, 165, 4)
+      sheet(p, 46, -21, 19, 6, '#566174', 1)
+      rect(47, -19, 17, 4, ink)
+    })
+  }
+  function rear(p, x, y, k, skin, open = 0, glow = false) {
+    const rig = freight(skin, p.m.own)
+    if (rig) return freightRear(p, x, y, k, rig, open, glow)
+    if (sedan(skin) || pickup(skin)) return passengerRear(p, x, y, k, skin, glow)
+    const { placed, ellipse, rect, patch, line, path, halo } = p
+    placed(x, y, k, () => {
+      const [a, b, c, d, e] = color(skin)
+      for (const i of [-1, 1]) {
+        const xx = i * 81
+        rect(xx - 13, -19, 26, 19, ink)
+        rect(xx - 12, -25, 23, 23, '#1b293b')
+        for (let j = 0; j < 4; j++) rect(xx - 10 + j * 6, -18, 3, 16, ink)
+        rect(i * 98 - 21, -115, 41, 5, ink)
+        sheet(p, i * 117 - 8, -129, 16, 30, '#273344')
+        rect(i * 117 - 5, -126, 10, 24, '#64758b')
+        rect(i * 117 - 5, -109, 10, 4, '#46556c')
+      }
+      sheet(p, -105, -175, 210, 155, a)
+      rect(-103, -178, 206, 144, c)
+      rect(-99, -180, 197, 4, d)
+      rect(-92, -181, 183, 2, e)
+      rect(-95, -170, 190, 140, ink)
+      rect(-92, -166, 184, 132, '#152638')
+      for (let j = -80; j <= 80; j += 16) rect(j, -162, 3, 119, '#304358')
+      for (const i of [-1, 1]) {
+        const xx = i < 0 ? -91 : 2 + open
+        sheet(p, xx, -168, 89, 135, b)
+        rect(xx + 1, -163, 86, 126, c)
+        rect(xx + 2, -161, 83, 92, d)
+        rect(xx + 3, -160, 80, 90, c)
+        rect(xx + 2, -72, 84, 3, b)
+        rect(xx + 2, -67, 84, 1, e)
+        rect(xx + 3, -50, 82, 11, b)
+        rect(xx + 3, -49, 82, 2, d)
+        patch(xx + 2, -83, 83, 43, grime, 114, 4)
+        glass(p, [xx + 8, -156, xx + 80, -156, xx + 80, -101, xx + 8, -101], xx + 8, -156, 72, 55)
+        line(xx + 18, -109, xx + 61, -104, '#142133', 2)
+        line(xx + 61, -104, xx + 62, -95, ink, 2)
+        for (const v of [-135, -57]) {
+          const u = i < 0 ? -91 : 83 + open
+          sheet(p, u - 3, v - 5, 15, 10, '#687986', 1)
+          rect(u, v - 6, 4, 11, '#394554')
+          rect(u + 1, v - 6, 1, 11, '#bbc9d1')
+          rect(u + 7, v - 2, 2, 2, ink)
+        }
+        const u = i * 99 - 6
+        rect(u - 1, -88, 14, 47, ink)
+        for (let j = 0; j < 4; j++) {
+          rect(u, -87 + j * 11, 12, 10, ['#d6572d', '#a9272e', '#eecc97', '#ae3434'][j])
+          rect(u + 1, -87 + j * 11, 2, 9, '#ffffff60')
+          for (let g = 1; g < 8; g += 3) rect(u + 1, -87 + j * 11 + g, 9, 1, '#4b25333b')
+        }
+        if (glow) {
+          halo(u + 6, -73, 30, '#f939218e')
+          rect(u + 2, -74, 8, 4, '#ffefba')
+        }
+      }
+      sheet(p, open + 7, -90, 27, 9, shadow, 1)
+      rect(open + 9, -89, 22, 3, '#75818a')
+      sheet(p, -58, -65, 42, 15, '#22416c', 1)
+      p.label(-37, -57, '客 · ' + skin, 10, white)
+      rect(-108, -32, 216, 20, ink)
+      rect(-106, -31, 212, 11, '#3c4756')
+      rect(-105, -31, 210, 3, '#798793')
+      patch(-102, -31, 201, 12, grime, 112, 6)
+      for (const v of [-98, 80]) rect(v, -26, 17, 4, '#b94335')
+      path([-13, -172, -13, -175, 13, -175, 13, -172], '#ff7745', 3)
+      for (const i of [-1, 1]) ellipse(i * 88, -171, 4, 2, sun)
+    })
+  }
+  function worktop(p, y, wood = false) {
+    const { w, h, rect, patch, fade, line, rand } = p
+    rect(0, y - 3, w, 4, ink)
+    rect(0, y - 1, w, 1, '#bc9771')
+    fade(0, y, w, h - y, wood ? '#ad704a' : '#475969', wood ? '#533537' : '#17273d')
+    for (let i = 0; i < w; i += 41) {
+      line(i, y, i + (i - w * 0.5) * 0.4, h, wood ? '#814b3930' : '#bac6d010')
+    }
+    for (let i = 0; i < h - y; i += 36) {
+      rect(0, y + i, w, 2, wood ? '#502d2b' : '#18273c')
+      rect(0, y + i + 2, w, 1, wood ? '#d59b67' : '#93aac2')
+      for (let j = 0; j < 15; j++) rect(rand(w), y + i + rand(33), rand(72), 1, '#ebbe813a')
+      for (const x of [9, w - 9]) bolt(p, x, y + i + 8, 3)
+    }
+    patch(0, y, w, h - y, grime, (w * (h - y)) / 31, wood ? 8 : 4)
+    patch(0, y, w, 4, bright, w / 3, 5)
+  }
+  function keys(p, x, y, k = 1) {
+    const { placed, rect, ellipse } = p
+    placed(x, y, k, () => {
+      ellipse(1, 5, 27, 9, '#05102367')
+      ellipse(-9, -4, 9, 9, ink)
+      ellipse(-9, -5, 9, 9, '#e9ce99')
+      ellipse(-9, -5, 7, 7, '#584230')
+      ellipse(-9, -5, 6, 6, '#907050')
+      rect(-1, -2, 29, 7, '#6d675f')
+      rect(3, -3, 26, 4, '#eee2bf')
+      rect(3, 0, 21, 2, '#a5a9a4')
+      for (let i = 0; i < 3; i++) rect(13 + i * 5, 2, 3, 4, '#d7d1ae')
+      sheet(p, -8, -7, 17, 15, '#242c3d', 1)
+      rect(-5, -5, 11, 1, '#65788a')
+      rect(-2, -2, 5, 6, '#bf6444')
+      p.line(-15, -3, -20, 5, ink, 2)
+      sheet(p, -29, 3, 17, 12, '#bf432e', 1)
+      rect(-28, 7, 13, 2, '#e8bf84')
+    })
+  }
+  function slip(p, x, y, w, h, used = false) {
+    const { rect, patch, line } = p
+    rect(x + 3, y + 4, w + 1, h + 2, '#1d132475')
+    rect(x, y, w, h, used ? '#aca496' : '#f2d7a0')
+    rect(x, y, w, 2, '#fff2cc')
+    rect(x + 2, y + 4, 1, h - 7, '#c0543671')
+    patch(x, y, w, h, ['#5d45221a', '#fffffb22'], (w * h) / 52)
+    for (let j = 16; j < h - 3; j += 14) rect(x, y + j, w, 1, '#302c531d')
+    for (let j = 0; j < w; j += 5) rect(x + j, y + h - 1, 3, 2, '#d4b987')
+    rect(x + w / 2 - 8, y - 2, 16, 6, '#3f3739')
+    rect(x + w / 2 - 7, y - 3, 14, 3, '#718596')
+    line(x + w / 2 - 4, y - 3, x + w / 2 - 5, y - 8, '#d8d8bd')
+    line(x + w / 2 + 4, y - 3, x + w / 2 + 5, y - 8, '#d8d8bd')
+    line(x + w / 2 - 5, y - 8, x + w / 2 + 5, y - 8, '#d8d8bd')
+  }
+  function tool(p, x, y, id, k = 1, angle = 0) {
+    const { ctx, rect, line, path, shape, ellipse, halo, placed } = p
+    placed(x, y, k, () => {
+      ctx.rotate(angle)
+      ellipse(0, 6, 23, 5, '#0c122662')
+      const bar = (x1, y1, x2, y2, c, w) => {
+        line(x1, y1 + 2, x2, y2 + 2, '#101729', w + 1)
+        line(x1, y1, x2, y2, c, w)
+        line(x1, y1 - 1, x2, y2 - 1, '#ffffff60', 1)
+      }
+      if (id === 'hand') {
+        for (let i = 0; i < 4; i++) bar(-10, -7 + 5 * i, 11 - Math.abs(i - 1) * 3, -7 + 5 * i, '#dbbd87', 5)
+        bar(-9, 6, 1, 14, '#d1a571', 6)
+        rect(-16, -10, 7, 22, '#8c3932')
+        rect(-13, -9, 1, 18, '#d36f47')
+      } else if (id === 'torch') {
+        bar(-17, 0, 8, 0, '#bb5731', 11)
+        for (let j = -17; j < 0; j += 4) rect(j, -5, 2, 10, '#582735')
+        shape([4, -6, 13, -11, 20, -11, 20, 11, 13, 11, 4, 6], '#1a2533')
+        rect(13, -9, 5, 5, '#506277')
+        rect(19, -9, 2, 18, white)
+        halo(21, 0, 15, '#ffe3878c')
+        rect(0, -6, 5, 3, '#202838')
+      } else if (id === 'rag' || id === 'paper') {
+        const c = id === 'rag' ? '#b5523e' : '#faeacc'
+        shape([-17, -10, 13, -10, 17, -5, 21, 9, 17, 11, -14, 8, -19, 7], c)
+        path([-16, -8, -10, -5, 10, -4, 19, 7], '#65262362', 2)
+        for (let j = -13; j < 12; j += 3) rect(j, 4, 1, 4, id === 'rag' ? '#dd7b54' : '#5a8ab3')
+      } else if (id === 'stripe') {
+        bar(-20, 0, 20, 0, '#243348', 13)
+        for (let i = -4; i < 5; i++) rect(i * 4, -5, 2, 10, white)
+        halo(0, 0, 23, '#f7ee9663')
+      } else if (id === 'vibe' || id === 'meter') {
+        wire(p, [-5, 6, -1, 12, 13, 14, 17, 8, 19, -8], 2, '#bc462f')
+        sheet(p, -16, -14, 25, 28, '#dfa23c', 1)
+        sheet(p, -13, -12, 19, 22, '#2b3746', 1)
+        rect(-12, -10, 17, 8, '#b0d0b7')
+        line(-7, -5, 1, -5, '#394e48')
+        ellipse(-4, 4, 5, 5, steel)
+        rect(-5, 0, 3, 8, ink)
+        bar(18, -4, 18, -10, '#d64129', 4)
+        line(18, -11, 18, -16, ice)
+      } else if (['pliers', 'clip', 'pluck', 'crimp'].includes(id)) {
+        for (const i of [-1, 1]) {
+          bar(-20, i * 8, -4, i * 3, id === 'clip' ? '#e1862b' : id === 'pliers' ? '#c13e30' : '#237f81', 5)
+          bar(-4, i * 3, 9, -i * 3, '#a7b4b9', 4)
+          bar(8, -i * 3, 19, id === 'pluck' ? 0 : -i * 3, '#8499a7', 4)
+        }
+        bolt(p, 3, 0, 2)
+      } else if (['sucker', 'buff'].includes(id)) {
+        ellipse(8, 6, 16, 6, '#172132')
+        ellipse(8, 4, 16, 6, id === 'buff' ? white : '#738090')
+        ellipse(8, 2, 12, 5, '#233044')
+        rect(3, -5, 11, 8, '#5c6971')
+        bar(-16, -6, 11, -6, id === 'buff' ? '#2d7986' : '#d45f34', 7)
+        rect(-13, -3, 6, 3, ink)
+      } else if (id === 'blade' || id === 'driver') {
+        bar(-4, 0, 18, 0, '#99a7ac', 3)
+        bar(-18, 0, -5, 0, id === 'blade' ? '#309b9e' : '#bf492e', 9)
+        if (id === 'blade') rect(13, -4, 9, 8, steel)
+        else rect(18, -2, 4, 4, ice)
+      } else {
+        bar(-18, 0, 13, 0, '#a3b2be', 6)
+        if (id === 'spanner') {
+          for (const i of [-1, 1]) {
+            ellipse(17 * i, 0, 8, 8, '#b9c5c9')
+            rect(i === 1 ? 16 : -27, -4, 11, 8, '#263444')
+            line(15 * i, -6, 21 * i, -6, ice)
+          }
+        } else {
+          bar(-21, 0, -7, 0, id === 'torque' ? '#b5412c' : '#203743', 8)
+          for (let j = -18; j < -8; j += 4) rect(j, -4, 1, 8, '#131e34')
+          bolt(p, 14, 0, 6)
+          rect(10, 4, 9, 7, '#a7b7bf')
+          rect(11, 5, 3, 5, '#d4e3e3')
+        }
+      }
+    })
+  }
+  function arm(p, x, y, side, kind, k = 1) {
+    const { ctx, placed, shape, path, patch, rect, line } = p
+    placed(x, y, k, () => {
+      if (side === 1) ctx.scale(-1, 1)
+      shape([-264, 58, -147, 25, -81, 15, -46, -3, -27, -2, -15, 20, -43, 44, -74, 79, -147, 122, -264, 165], ink)
+      shape(
+        [-264, 61, -147, 27, -81, 17, -46, -1, -27, 0, -17, 20, -43, 42, -74, 77, -147, 119, -264, 162],
+        '#2e475e'
+      )
+      shape([-264, 101, -147, 80, -59, 28, -89, 57, -42, 34, -71, 78, -147, 119, -264, 162], '#19293d')
+      path([-264, 67, -147, 33, -83, 19, -48, 2, -38, 1], '#6d8591', 3)
+      path([-177, 52, -150, 37, -132, 49, -142, 39, -120, 51], '#1c3046', 3)
+      path([-98, 28, -65, 19, -72, 32, -53, 20, -48, 27], '#182c40', 4)
+      for (let j = 0; j < 2; j++) line(-92 + j * 7, 21, -70 + j * 6, 74, '#c8753e', 4)
+      patch(-129, 33, 72, 30, grime, 110)
+      shape([-52, 2, -34, -10, -9, -7, 9, 15, -26, 31, -39, 32], '#9a633c')
+      shape([-52, 1, -34, -11, -9, -8, -2, 7, -27, 25, -39, 29], '#cc9c62')
+      patch(-37, -4, 23, 21, grime, 24)
+      line(-46, -2, -31, 26, '#734332', 2)
+      line(-49, 1, -36, 29, '#f1bc75', 2)
+      tool(p, 2, -4, kind, 1.4, -0.53)
+      for (let j = 0; j < 4; j++) {
+        const a = -16 + j * 6,
+          v = 7 - j * 4
+        line(a, v, a + 6, v + 9, '#4c3433', 6)
+        line(a, v, a + 6, v + 8, '#b97f4f', 5)
+        line(a, v - 1, a + 5, v + 5, '#e9b471', 2)
+      }
+      line(-24, -7, -13, -14, '#654335', 10)
+      line(-24, -8, -12, -15, '#e1ad69', 8)
+      rect(-16, -18, 5, 1, '#f6d493')
+    })
   }
   globalThis.WorkshopArt = Object.freeze({
-    room,
-    mine,
-    road,
-    field,
-    car,
-    tailgate,
-    balance,
+    ink,
+    shadow,
+    steel,
+    ice,
+    sun,
+    gold,
+    fire,
+    mint,
+    white,
+    grime,
+    bright,
+    color,
+    fleet,
+    freight,
+    dims,
+    sedan,
+    pickup,
+    sheet,
+    hex,
+    bolt,
+    tag,
     wire,
-    metal,
-    latch,
-    part,
-    inspect,
-    sample,
-    tester,
-    assembly,
+    lamp,
+    hoist,
+    rack,
+    tyrePile,
+    workshop,
+    tread,
+    car,
+    rear,
+    worktop,
+    keys,
+    slip,
+    tool,
+    arm,
   })
 })()

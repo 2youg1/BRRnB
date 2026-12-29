@@ -6,10 +6,10 @@ function done(result) {
 }
 function repair(s, call) {
   if (call) s = done(W.step(s, 'workshop', 'call', call))
-  for (const action of ['inspect', 'authorize', 'verify', 'collect']) {
-    s = done(W.step(s, 'workshop', action))
+  do {
     if (s.mode !== 'city') break
-  }
+    s = done(W.step(s, 'workshop', ...require('./workshop-service.js')(s)))
+  } while (s.workshopShift)
   return s
 }
 exports.repair = repair
