@@ -342,7 +342,7 @@
   function fleet(s) {
     const spec = Motorpool.paintwork(s)
     if (!spec) return null
-    return { ...spec, name: Garage.name(s), owner: true }
+    return { ...spec, id: Motorpool.current(s), name: Garage.name(s), owner: true }
   }
   function freight(skin, own) {
     if (skin === 16) return own
