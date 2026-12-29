@@ -24,24 +24,37 @@ def load(game, small=False, hour=22, zone=2):
 
 
 def photo(game, name):
+    page = game.page
     game.layout()
-    game.page.wait_for_timeout(445)
-    game.page.locator(".sheet").screenshot(
-        path=web["root"] / "local" / ("hotel-" + name + ".png")
-    )
-    assert game.page.evaluate(
+    page.wait_for_timeout(550)
+    page.mouse.move(1, 1)
+    bounds = page.locator(".ih-room").bounding_box()
+    assert (
+        bounds["width"] >= page.viewport_size["width"] - 1
+        and bounds["height"] >= page.viewport_size["height"] - 1
+    ), bounds
+    page.screenshot(path=web["root"] / "local" / ("hotel-" + name + ".png"))
+    assert page.evaluate(
         "key => W.validSave(JSON.parse(localStorage.getItem(key)))", key
     )
 
 
 def drag(page, start, end):
-    x = page.locator(start)
-    x.scroll_into_view_if_needed()
-    a = x.bounding_box()
-    b = page.locator(end).bounding_box()
+    element = page.locator(start).first
+    element.scroll_into_view_if_needed()
+    a = element.bounding_box()
+    if isinstance(end, tuple):
+        base = page.locator(".ih-scene").bounding_box()
+        destination = (
+            base["x"] + base["width"] * end[0] / 600,
+            base["y"] + base["height"] * end[1] / 360,
+        )
+    else:
+        b = page.locator(end).first.bounding_box()
+        destination = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
     page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
     page.mouse.down()
-    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=12)
+    page.mouse.move(*destination, steps=9)
     page.mouse.up()
 
 
@@ -51,43 +64,73 @@ def desktop(browser, url, _):
     load(game)
     go("nav:area:2", "site:2", "nav:inn")
     photo(game, "lobby")
-    assert (
-        page.locator(".ih-scene").evaluate("x=>x.getAnimations({subtree:true}).length")
-        > 0
-    )
-    go("innview:clerk", "inn:bell", "inn:look:1", "inn:listen", "inn:flip")
+    assert page.locator(".ih-live").count()
+    clock = "()=>document.querySelector('.ih-room canvas').toDataURL()"
+    prior = page.evaluate(clock)
+    page.wait_for_timeout(460)
+    assert page.evaluate(clock) != prior
+    go("innview:clerk", "inn:bell", "inn:look:1", "inn:listen")
     photo(game, "desk")
+    go("inn:flip")
+    photo(game, "signature")
     before = data()
-    go("inn:sign:214", "no")
+    drag(page, ".ih-sign", (420, 215))
     assert data() == before
-    go("inn:sign:214", "yes")
+    go("inn:flip", "inn:flip")
+    page.wait_for_timeout(400)
+    drag(page, ".ih-sign", (480, 212))
     paid = data()
     assert paid["l"]["cash"] == before["l"]["cash"] - 17200
     photo(game, "hall")
     go("inn:door:215")
     assert data() == paid
+    photo(game, "wrong")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.wait_for_timeout(500)
     drag(page, ".ih-fob", '.ih-scene [data-go="inn:door:214"]')
     assert data()["innShift"]["stage"] == "room", data()["innShift"]
     photo(game, "room")
-    go("inn:inspect")
+    go("inn:page:bed", "inn:inspect")
     photo(game, "bed")
     drag(page, ".ih-grip0", ".ih-mark-0")
     assert data()["innRoom"]["ends"][0] == 3
     half = data()
+    page.keyboard.press("Escape")
+    assert not page.locator(".ih-room").count()
+    page.wait_for_timeout(340)
+    page.keyboard.press("Escape")
+    assert page.locator(".ih-room").count()
+    assert data() == half
     game.reload()
     assert data() == half
     drag(page, ".ih-grip1", ".ih-mark-1")
-    go("inn:pillow:window", "inn:page:glass")
+    go(
+        "inn:pillow:window",
+        "inn:page:chamber",
+        "inn:page:phone",
+        "inn:receiver",
+        "innview:dial:3",
+    )
+    photo(game, "call")
+    go("inn:call", "inn:page:chamber", "inn:page:glass")
     photo(game, "glass")
-    go("inn:call", "inn:curtain", "inn:page:sink")
+    go("inn:curtain", "inn:page:chamber", "inn:page:sink")
     photo(game, "sink")
-    go("inn:pour:125", "inn:drink", "inn:toilet", "inn:tap:4", "inn:tap:5", "inn:wash")
+    drag(page, ".ih-pot", (509, 192))
+    assert data()["innRoom"]["cup"] == 125
+    go("inn:drink", "inn:toilet")
+    drag(page, ".ih-tap", (190, 158))
+    assert data()["innRoom"]["tap"] == 5
+    go("inn:wash")
     assert data()["innRoom"]["washed"]
-    go("inn:page:lamp", "inn:probe:1")
+    go("inn:page:chamber", "inn:page:lamp", "inn:probe:1")
     photo(game, "lamp")
-    go("inn:probe:0", "inn:plug:0", "innview:drawer", "inn:alarm:480")
+    go("inn:probe:0")
+    drag(page, ".ih-wire", (96, 96))
+    assert data()["innRoom"]["plug"] == 0
+    go("innview:drawer", "inn:alarm:480")
     photo(game, "ready")
-    go("inn:lights", "yes")
+    go("inn:lights")
     awake = data()
     assert awake["dream"]["minutes"] == 480 and awake["dream"]["reason"] == "alarm", (
         awake["dream"]
@@ -98,15 +141,22 @@ def desktop(browser, url, _):
     game.reload()
     assert data() == awake
     photo(game, "awake")
-    go("inn:hall", "inn:counter")
+    go("innview:drawer", "inn:stamp")
+    photo(game, "stamp")
+    assert data()["innRoom"]["stamp"] == data()["t"]
+    go("innview:drawer", "inn:page:chamber", "inn:hall", "inn:counter")
     photo(game, "return")
-    drag(page, ".ih-fob", '.ih-scene [data-go="inn:return:214"]')
-    go("yes")
+    drag(page, ".ih-fob", ".ih-slot")
     assert data()["l"]["cash"] == before["l"]["cash"] - 15200
     photo(game, "out")
     go("inn:leave")
     assert not data().get("innShift")
+    assert not page.locator(".ih-room").count()
     game.close()
+    print(
+        "桌面旅店，取消签字、错门、铺床和读档、内线、冲澡、饮水、充电、夜宿、退押通过",
+        flush=True,
+    )
 
 
 def handheld(browser, url, _):
@@ -121,7 +171,7 @@ def handheld(browser, url, _):
             game.layout()
 
     def keypress(action, letter="Enter"):
-        control = page.locator('.ih-panel [data-go="' + action + '"]').first
+        control = game.button(action)
         control.focus()
         page.keyboard.press(letter)
         game.layout()
@@ -133,27 +183,27 @@ def handheld(browser, url, _):
     tap("inn:look:2", "inn:flip")
     photo(game, "small-desk")
     before = data()
-    tap("inn:sign:301", "yes")
+    tap("inn:sign:301")
     assert data()["l"]["cash"] == before["l"]["cash"] - 15200
     keypress("inn:door:301")
-    tap("inn:inspect")
+    tap("inn:page:bed", "inn:inspect")
     photo(game, "small-bed")
     keypress("inn:tuck:0.2", "ArrowDown")
     assert data()["innRoom"]["ends"] == [2, 2]
     keypress("inn:tuck:0.3")
     keypress("inn:tuck:1.3")
     keypress("inn:pillow:wall")
-    tap("inn:page:glass", "inn:seal", "inn:curtain")
+    tap("inn:page:chamber", "inn:page:glass", "inn:seal", "inn:curtain")
     photo(game, "small-glass")
-    tap("inn:page:lamp")
+    tap("inn:page:chamber", "inn:page:lamp")
     keypress("inn:alarm:180", "ArrowRight")
     alarm = data()["innRoom"]["alarm"]["at"]
     assert alarm == 25 * 3600 + 300
     photo(game, "small-alarm")
-    tap("inn:lights", "yes")
+    tap("inn:lights")
     assert data()["t"] == alarm
     assert data()["dream"]["reason"] == "alarm"
-    tap("inn:leave")
+    tap("inn:page:chamber", "inn:hall", "inn:leave")
     assert "innShift" not in data()
     game.close()
     print("窄屏、减动静音、大字、触摸、键盘拨针、免押木牌通过", flush=True)

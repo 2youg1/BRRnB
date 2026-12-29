@@ -21,7 +21,15 @@
     22: ['货站路', '冷库', '航灯', '换班客车', '整条路的黄灯，照着一个孤零零的蓝箱子。'],
   }
   const television = ['球赛', '戏曲重播', '地方新闻', '厨艺大赛', '连续剧']
-  const panels = ['bed', 'glass', 'sink', 'lamp']
+  const stations = {
+    bed: ['inspect', 'tuck', 'linen', 'pillow', 'wool'],
+    glass: ['valve', 'seal', 'strip', 'curtain', 'sit'],
+    lamp: ['alarm', 'plug', 'probe', 'stamp', 'lights'],
+    sink: ['pour', 'wash', 'tap', 'drink', 'toilet'],
+    phone: ['receiver', 'call'],
+  }
+  const panels = ['chamber', ...Object.keys(stations)]
+  const spot = (action) => Object.keys(stations).find((key) => stations[key].includes(action))
   const range = (x, a, b) => Number.isSafeInteger(x) && x >= a && x <= b
   const room = (s) => s.innShift?.stage === 'room' && s.innRoom
   const price = (side) => (side === 2 ? 0 : bond)
@@ -41,6 +49,7 @@
     const marks = [1 + draw(3), 1 + draw(3)]
     const creases = marks.map((m) => (draw(2) ? m + 1 + draw(4 - m) : draw(m)))
     const story = draw(6)
+    const leak = draw(4)
     return {
       side,
       num: key(s, side),
@@ -56,10 +65,13 @@
       marks,
       creases,
       story,
+      leak,
       deposit: price(side),
     }
   }
   const profileHere = (s) => profile(s, s.innRoom.side)
+  const draft = (s) => profileHere(s).latch && s.innRoom.strip !== profileHere(s).leak
+  const souvenirs = (s) => s.l.entries.filter((row) => row.innStamp)
   function timetable(s, at = s.t) {
     const p = profileHere(s)
     const floor = night(at) * D
@@ -74,7 +86,11 @@
     const coach = street && at >= p.busAt - 1200 && at < p.busAt + 900
     const pipes = r.valve === 2 && Winter.utility(s, s.loc, W.day({ t: at })).cold
     const head = r.pillow === 'window'
-    const base = (street ? 1 : 0.37) * (r.sealed ? 0.19 : 0.88) * (r.curtain ? 0.58 : 1) * (head ? 1.3 : 0.8)
+    const base =
+      (street ? 1 : 0.37) *
+      (r.sealed ? (draft(s) ? 0.38 : 0.19) : 0.88) *
+      (r.curtain ? 0.58 : 1) *
+      (head ? 1.3 : 0.8)
     const hum = tv ? (head ? 0.14 : 0.65) : pipes ? 0.18 : 0
     return {
       scale: base,
@@ -85,7 +101,7 @@
           ? p.bus + '在热车'
           : pipes
             ? '暖气管在响'
-            : !r.sealed
+            : !r.sealed || draft(s)
               ? '窗缝漏风'
               : street && !r.curtain
                 ? '隔着玻璃能听见车声'
@@ -114,7 +130,7 @@
       base.comfort +
       (r.side === 2 ? -3 : r.side === 0 ? 1 : 0) +
       3 * flow -
-      (r.sealed ? 0 : 4) +
+      (r.sealed ? (draft(s) ? 2 : 0) : 4) +
       Number(r.curtain)
     const comfort = temp + (r.wool ? 4 : 0) - (damp ? 4 : 0)
     const stress = Math.max(0, 15 - comfort, comfort - 23)
@@ -198,6 +214,8 @@
       wool: false,
       sealed: !p.latch,
       curtain: false,
+      strip: -1,
+      stamp: 0,
       valve: 1,
       hush: 0,
       probes: 0,
@@ -214,7 +232,7 @@
     const c = s.innShift
     const r = s.innRoom
     api.assert(
-      c && (r ? c.stage === 'hall' && q.start === r.until : c.stage === 'desk' && c.read && c.side >= 0),
+      c && (r ? c.stage === 'counter' && q.start === r.until : c.stage === 'desk' && c.read && c.side >= 0),
       '前台还没登记房号。'
     )
     const deposit = r ? 0 : price(c.side)
@@ -234,7 +252,11 @@
     )
     if (!r) book(s, { ...q, id }, c.side, ticket)
     else {
+      if (s.parking && r.bay?.lot === s.parking.lot && s.parking.local[r.zone]?.grace === r.until) {
+        s.parking.local[r.zone].grace = q.until
+      }
       r.id = id
+      r.stamp = 0
       r.until = q.until
       r.jug = 500
       r.cup = 0
@@ -262,8 +284,13 @@
     s.l.entries.at(-1).innOut = r.id
     const p = s.parking
     if (p && p.zone === r.zone && !p.hold) {
-      if (p.local[r.zone]?.grace === r.until) p.local[r.zone].grace = s.t
-      for (const k of ['next', 'scan']) if (p[k] === r.until) p[k] = s.t
+      const area = p.local[r.zone]
+      if (area?.grace === r.until) {
+        if (r.bay?.lot === p.lot) area.grace = r.bay.prior
+        else if (r.legacy) area.grace = s.t
+      }
+      for (const k of ['next', 'scan'])
+        if (p[k] === r.until) p[k] = Math.max(s.t, area?.grace || 0, area?.permit || 0)
     }
     const message =
       (late ? '到点销卡。' : '前台把房号从黑板上擦掉了。') +
@@ -316,7 +343,8 @@
         heard: false,
         read: false,
         minutes: value === '' ? 0 : n,
-        page: 'bed',
+        page: 'chamber',
+        receiver: false,
       }
       return
     }
@@ -352,6 +380,13 @@
     const r = s.innRoom
     const p = profileHere(s)
     if (c.stage === 'counter') {
+      if (action === 'renew') {
+        const q = offer(s)
+        check(q.open && !q.covered, q.reason)
+        Winter.checkin(s, 'hotel', 1440, api)
+        c.stage = 'hall'
+        return
+      }
       if (action === 'hall') {
         c.stage = 'hall'
         return
@@ -364,30 +399,71 @@
         c.stage = 'counter'
         return
       }
-      if (action === 'renew') {
-        const q = offer(s)
-        check(q.open && !q.covered, q.reason)
-        return Winter.checkin(s, 'hotel', 1440, api)
-      }
       check(action === 'door', '先回到房门口。')
       check(n === p.num, (p.side === 2 ? '钥匙插不进去。' : '门上亮了红灯。') + '再对一眼房号。')
       c.stage = 'room'
+      c.page = 'chamber'
       return
     }
     check(c.stage === 'room', '先找对房间。')
     function spend(min) {
-      check(s.t + min * 60 <= Math.min(r.until, W.end), '时间不够，前台在催退房了。')
+      const end = s.t + min * 60,
+        limit = Math.min(r.until, W.end)
+      check(end < limit || (end === limit && action === 'sit'), '时间不够，前台在催退房了。')
       api.indoors(s, min)
       return s.mode === 'city' && s.innRoom === r
     }
     if (action === 'hall') {
       c.stage = 'hall'
+      c.receiver = false
+      c.page = 'chamber'
       r.plug = -1
       return
     }
     if (action === 'page') {
       check(panels.includes(value), '房里没有这东西。')
       c.page = value
+      c.receiver = false
+      return
+    }
+    check(spot(action) === c.page, '先走到跟前。')
+    if (action === 'receiver') {
+      c.receiver = !c.receiver
+      return
+    }
+    if (action === 'strip') {
+      check(!r.curtain && range(n, 0, 3) && n !== r.strip, '拉开窗帘，挑一处窗缝。')
+      if (spend(1)) {
+        r.strip = n
+        api.note(
+          s,
+          '封窗胶条',
+          draft(s)
+            ? '纸条还在抖。贴偏了，可以揭下来再试。'
+            : p.latch
+              ? '风声一点点小了，纸条也垂下来了。'
+              : '玻璃原本就严实。'
+        )
+      }
+      return
+    }
+    if (action === 'stamp') {
+      check(!r.stamp, '这一页盖过了。')
+      if (spend(1)) {
+        r.stamp = s.t
+        const i = s.l.entries.findLastIndex((row) => row.id === r.id)
+        s.l.entries[i] = { ...s.l.entries[i], innStamp: s.t }
+        const count = new Set(souvenirs(s).map((row) => row.stay.zone)).size
+        api.note(
+          s,
+          '旅店留念章',
+          Shangnanze.lodging(s.loc) +
+            ' · ' +
+            p.num +
+            ' 室。' +
+            (count === 10 ? '十间旅店，印泥用完的那天也盖满了。' : '本子上有 ' + count + ' 家旅店的印记。')
+        )
+      }
       return
     }
     if (action === 'inspect') {
@@ -440,11 +516,13 @@
       return
     }
     if (action === 'call') {
+      check(c.receiver, '先拿起听筒。')
       check(r.side === 1 && r.hush <= s.t, '走廊里没人说话。')
       const t = timetable(s)
       check(s.t >= t.tvAt - 3 * H && s.t < t.tvAt + 1800, '电话那头说隔壁还没开电视。')
       if (spend(3)) {
         r.hush = t.tvAt + 1800
+        c.receiver = false
         api.note(s, '前台回电', '“人家拿的空调遥控器，越按屋里越热。现在关上了。”')
       }
       return
@@ -568,6 +646,11 @@
         )
           return false
       }
+      if (
+        row.innStamp !== undefined &&
+        (row.stay?.kind !== 'hotel' || !range(row.innStamp, row.at + 1, Math.min(row.stay.start + D, s.t)))
+      )
+        return false
       if (row.inn !== undefined && row.stay?.kind !== 'hotel') return false
       if (row.stay) {
         const { start, kind, zone } = row.stay
@@ -600,6 +683,7 @@
           ticket,
           zone,
           modern: !!q,
+          stamp: row.innStamp || 0,
           legacy: !q || !!(continuing && current.legacy),
           began: continuing ? current.began : start,
           until: start + D,
@@ -614,6 +698,7 @@
           row.kind !== 'cash' ||
           row.at > current.until ||
           row.at < current.began ||
+          row.at < current.stamp ||
           row.stay
         )
           return false
@@ -641,6 +726,7 @@
       r.began !== current.began ||
       r.legacy !== current.legacy ||
       r.side !== current.side ||
+      r.stamp !== current.stamp ||
       r.ticket !== current.ticket
     )
       return false
@@ -652,11 +738,16 @@
       r.ends.length !== 2 ||
       !r.ends.every((e) => range(e, 0, 4)) ||
       !['', 'wall', 'window'].includes(r.pillow) ||
+      (r.bay !== undefined &&
+        (!range(r.bay?.lot, 0, Number.MAX_SAFE_INTEGER) ||
+          !range(r.bay?.prior, 0, s.t + 2 * D) ||
+          Object.keys(r.bay).length !== 2)) ||
       !range(r.valve, 0, 2) ||
       !range(r.hush, 0, s.t + D) ||
       !range(r.probes, 0, 3) ||
       !range(r.plug, -1, 1) ||
       !range(r.tap, 0, 8) ||
+      !range(r.strip, -1, 3) ||
       !range(r.jug, 0, 500) ||
       !range(r.cup, 0, 250) ||
       r.jug + r.cup > 500 ||
@@ -694,6 +785,8 @@
     if (
       typeof c.heard !== 'boolean' ||
       typeof c.read !== 'boolean' ||
+      typeof c.receiver !== 'boolean' ||
+      (c.receiver && (c.stage !== 'room' || c.page !== 'phone')) ||
       !panels.includes(c.page) ||
       !(c.minutes === 0 || Repose.presets.includes(c.minutes))
     )
@@ -707,6 +800,9 @@
     sides,
     profile,
     profileHere,
+    spot,
+    draft,
+    souvenirs,
     noise,
     knock,
     ambient,
