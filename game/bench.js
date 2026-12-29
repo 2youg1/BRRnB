@@ -123,12 +123,17 @@
     const p = ticket(s)
     if (p && !p.attendance) p.attendance = { start: s.t, work: s.workMinutes || 0, shelter: 0 }
   }
+  function restore(s) {
+    if (!byRoad(s) || s.bench.cabVersion !== undefined) return
+    if (s.bench.cab !== undefined) s.bench.cabVersion = 1
+    else if (s.job.roadSpent === undefined) Driving.freight(s, roadTime(s))
+  }
   function valid(s) {
     const a = ticket(s)?.attendance
     if (byRoad(s)) {
-      if (!Driving.validFreight(s, roadTime(s))) return false
+      if (s.bench.cabVersion !== 1 || !Driving.validFreight(s, roadTime(s))) return false
       if (s.mode !== 'end' && s.workMinutes - a.work < s.job.loadSpent + worked(s)) return false
-    } else if (s.bench?.cab !== undefined) return false
+    } else if (s.bench?.cab !== undefined || s.bench?.cabVersion !== undefined) return false
     const first = s.shift?.first
     if (
       first !== undefined &&
@@ -358,6 +363,7 @@
     segments,
     current,
     worked,
+    restore,
     open,
     valid,
     protect,

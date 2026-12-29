@@ -259,9 +259,36 @@ function freight() {
   const skipped = copy(resting)
   Object.assign(skipped.bench.cab, { done: true, report: 'merge' })
   assert.equal(read(skipped), null)
+  const version = copy(depart)
+  version.bench.cabVersion++
+  assert.equal(read(version), null)
   const erased = copy(depart)
   delete erased.bench.cab
   assert.equal(read(erased), null)
+  delete erased.bench.cabVersion
+  assert.deepEqual(read(erased), copy(depart))
+  let current = depart
+  while (current.bench) {
+    const prior = copy(current)
+    delete prior.bench.cab
+    delete prior.bench.cabVersion
+    const resumed = read(prior)
+    assert.deepEqual(resumed, copy(current))
+    assert.deepEqual(read(resumed), resumed)
+    assert.equal(Driving.active(resumed), resumed.bench.step !== 1)
+    const arriving = ride.through(step, resumed)
+    current = answer(arriving)
+  }
+  const migrated = unload(current)
+  assert.equal(migrated.loc, run.to)
+  assert.equal(migrated.t - depart.t, duration * 60)
+  assert.equal(migrated.workMinutes - depart.workMinutes, duration)
+  assert.equal(migrated.tank.raw, depart.tank.raw)
+  assert.equal(migrated.job, null)
+  assert.equal(migrated.punches.length, 1)
+  assert.equal(W.bills(migrated), run.gross * 100)
+  assert.equal(migrated.l.cash, depart.l.cash)
+  assert.equal(migrated.garage.distance, paid.km)
   delete erased.job.stow
   assert.ok(read(erased))
   const oldTruck = require('./play-work.js')(read(erased), 'task', erased.bench.task.answer).s
@@ -270,6 +297,10 @@ function freight() {
   const paidHeat = step(depart, 'drive', 'warm')
   assert.equal(paidHeat.tank.raw, paid.energy.to - Driving.observe(depart).warm.units)
   assert.deepEqual(paidHeat.job.route, paid)
+  const damaged = copy(paidHeat)
+  delete damaged.bench.cabVersion
+  delete damaged.bench.cab
+  assert.equal(read(damaged), null)
   const altered = copy(paidHeat)
   altered.job.roadSpent++
   assert.equal(read(altered), null)
