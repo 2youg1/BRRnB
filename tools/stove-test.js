@@ -184,6 +184,71 @@ function oil() {
   assert.equal(done.pantry.lots.length, 0)
   bad(done, 'seal', '1')
 }
+function overlap() {
+  const s = base('f48', 'f40')
+  const begin = move(s, 'hire', 'bench-1-2')
+  let a = move(move(begin, 'rinse', 0), 'drop', 0)
+  a = move(move(move(a, 'pour', 400), 'cover'), 'flame', 2)
+  a = move(a, 'watch', 5)
+  const prepped = move(move(move(move(a, 'rinse', 1), 'cut', 'thin'), 'line'), 'cover')
+  assert.equal(Stove.saved(read(prepped)), 4)
+  bad(prepped, 'line')
+  bad(prepped, 'cut', 'thin')
+  bad(prepped, 'rinse', 1)
+  const toggled = move(move(prepped, 'cover'), 'cover')
+  assert.equal(Stove.saved(read(toggled)), 4)
+  const waited = move(toggled, 'watch', 5)
+  assert.equal(Stove.saved(read(W.restore(clone(waited)))), 4)
+  let late = waited
+  while (read(late).fire) late = move(late, 'watch', 5)
+  assert.equal(Stove.saved(read(late)), 0)
+  const poor = clone(late)
+  poor.l.cash = 199
+  bad(poor, 'extend')
+  const extra = move(late, 'extend')
+  assert.equal(Stove.saved(read(extra)), 0)
+  assert.equal(extra.l.cash, late.l.cash - 200)
+  assert.equal(Stove.deadline(extra.cooking) - Stove.deadline(late.cooking), 360)
+  bad(extra, 'extend')
+  const salvaged = continueCooking(extra)
+  assert.equal(salvaged.t, Stove.deadline(extra.cooking))
+  assert.equal(salvaged.kitchen.boxes.length, 1)
+  const done = continueCooking(prepped)
+  const regular = continueCooking(begin)
+  assert.equal(regular.t - done.t, 240)
+  assert.equal(regular.l.cash, done.l.cash)
+  assert.equal(regular.kitchen.boxes.length, done.kitchen.boxes.length)
+}
+function cooling() {
+  const s = base('f40', 'f48')
+  let batch = move(s, 'hire', 'bench-1-2')
+  for (const turn of [
+    ['rinse', 0],
+    ['cut', 'thin'],
+    ['drop', 0],
+    ['scour'],
+    ['rinse', 1],
+    ['drop', 1],
+    ['line'],
+    ['pour', 400],
+    ['flame', 2],
+    ['stir'],
+    ['stir'],
+    ['stir'],
+    ['stir'],
+  ])
+    batch = move(batch, ...turn)
+  bad(batch, 'pack', 'all')
+  const packed = move(batch, 'pack', 0)
+  bad(packed, 'pack', 0)
+  const cooled = move(move(packed, 'watch', 5), 'watch', 5)
+  const age = Stove.cooling(read(cooled))
+  assert.equal(age, 11)
+  const done = continueCooking(cooled)
+  const regular = continueCooking(move(s, 'hire', 'bench-1-2'))
+  assert.equal(regular.t, done.t)
+  assert.equal(regular.kitchen.boxes[0].hotUntil - done.kitchen.boxes[0].hotUntil, age * 60)
+}
 function fire() {
   const both = move(base('f40', 'f13', 'f43', 'f85', 'd14', 'd15', 'd16', 'd11'), 'hire', 'pan-1-2-3-4')
   bad(both, 'oil', '1-5')
@@ -222,6 +287,32 @@ function fire() {
   assert.equal(done.kitchen.soil, 0)
   assert.equal(Provisions.qty(done, 'd35'), 0)
 }
+function battery() {
+  const s = base('d17')
+  s.provisions.cells = 340
+  bad(s, 'charge')
+  const poor = clone(s)
+  poor.l.cash = 899
+  bad(poor, 'dock', 9)
+  const start = move(s, 'dock', 9)
+  bad(start, 'feed', 1)
+  const loaded = move(start, 'plug')
+  bad(loaded, 'plug')
+  bad(loaded, 'seal', 1)
+  assert.equal(move(loaded, 'stop', 1).l.cash, s.l.cash)
+  const fed = move(loaded, 'feed', 1)
+  assert.equal(fed.t - s.t, Kitchen.charge(s).min * 60)
+  assert.equal(fed.provisions.cells, 360)
+  assert.equal(fed.l.cash, s.l.cash - 900)
+  bad(fed, 'feed', 1)
+  const wrong = clone(fed)
+  wrong.provisions.cells = 299
+  assert(!W.validSave(wrong))
+  const done = move(fed, 'seal', 1)
+  assert.equal(done.provisions.cells, 360)
+  assert.equal(done.t, fed.t)
+  bad(done, 'dock', 9)
+}
 function interruption() {
   const s = base('n01', 'd13', 'd17')
   const a = move(s, 'hire', 'bench-1')
@@ -259,7 +350,10 @@ function interruption() {
 batches()
 simmer()
 oil()
+overlap()
+cooling()
 fire()
+battery()
 interruption()
 console.log(
   'Stove · chosen lots, utensils, cross contamination, active minutes, steam, smoke, rescue, shutdown and old saves passed'

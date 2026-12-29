@@ -2,6 +2,15 @@
   background: #17141f;
   overflow: hidden;
 }
+#panels:has(.stage.scullery) ~ #notice {
+  top: 58px;
+  bottom: auto;
+  background: #0b1324ed;
+  border: none;
+  border-left: 3px solid #ffba5b;
+  box-shadow: none;
+  padding: 4px 9px;
+}
 .st-kitchen {
   position: absolute;
   inset: 0;

@@ -141,7 +141,8 @@ function van() {
   const empty = clone(s)
   empty.provisions.cells = 5
   refuse(empty, 'kitchen', 'start', 'van-n01')
-  const charged = step(empty, 'charge')
+  const charged = stove.visit(step(empty, 'charge'), action)
+  assert.equal(charged.t - empty.t, K.charge(empty).min * 60)
   assert.equal(charged.provisions.cells, 185)
   assert.equal(charged.l.cash, empty.l.cash - 900)
   const saturated = clone(s)

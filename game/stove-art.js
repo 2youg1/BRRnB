@@ -255,7 +255,7 @@
     }
   }
   function cat(p, x, y) {
-    const { rect, ellipse, shape, line } = p
+    const { rect, ellipse, shape } = p
     for (const [d, c] of [
       [0, ink],
       [2, '#e3ceb0'],
@@ -280,9 +280,6 @@
     }
     ellipse(x + 17, y - 11, 8, 6, '#8e5540')
     ellipse(x - 12, y - 19, 4, 6, '#af5c32')
-    line(x + 21, y - 6, x + 31, y - 9, ink, 5)
-    line(x + 31, y - 10, x + 31, y - 20, ink, 4)
-    line(x + 31, y - 20, x + 26, y - 23, ink, 4)
     for (const j of [-10, 0]) {
       rect(x + j, y - 18, 2, 3, ink)
       rect(x + j - 1, y - 5, 5, 4, milk)
@@ -604,13 +601,27 @@
       if (!cut) return produce(t, e)
       const colorsOf = colors(e)
       const thin = cut === 'thin'
-      for (let i = 0; i < (thin ? 7 : 4); i++) {
-        const u = thin ? 5 + i * 5 : 8 + (i % 2) * 19,
-          v = thin ? 13 + i : 9 + Math.floor(i / 2) * 13
-        t.line(u - 1, v + 6, u + 7, v - 7, ink, thin ? 6 : 13)
-        t.line(u - 1, v + 6, u + 7, v - 7, colorsOf[1], thin ? 5 : 11)
-        t.line(u - 1, v + 5, u + 7, v - 8, colorsOf[3], thin ? 3 : 9)
-        t.line(u - 1, v + 3, u + 7, v - 10, colorsOf[2], thin ? 1 : 4)
+      if (!thin) {
+        const [face, side, flash, top] = colorsOf
+        for (let i = 0; i < 4; i++) {
+          const u = 13 + (i % 2) * 20,
+            v = 8 + Math.floor(i / 2) * 13 + (i % 2 === 0 ? 2 : 0)
+          t.shape([u - 10, v - 2, u + 2, v - 7, u + 10, v - 4, u + 10, v + 5, u - 3, v + 10, u - 10, v + 7], ink)
+          t.shape([u - 8, v - 1, u, v + 1, u + 8, v - 3, u + 8, v + 4, u - 2, v + 8, u - 8, v + 6], side)
+          t.shape([u - 2, v + 1, u + 8, v - 3, u + 8, v + 4, u - 2, v + 8], face)
+          t.shape([u - 9, v - 2, u + 2, v - 6, u + 9, v - 4, u - 2, v + 1], top)
+          t.line(u - 8, v - 2, u + 2, v - 5, flash)
+          t.rect(u - 2, v + 1, 1, 6, flash)
+        }
+        return
+      }
+      for (let i = 0; i < 7; i++) {
+        const u = 5 + i * 5,
+          v = 14 + i
+        t.line(u - 1, v + 6, u + 7, v - 7, ink, 6)
+        t.line(u - 1, v + 6, u + 7, v - 7, colorsOf[1], 5)
+        t.line(u - 1, v + 5, u + 7, v - 8, colorsOf[3], 3)
+        t.line(u - 1, v + 3, u + 7, v - 10, colorsOf[2], 1)
       }
     })
   }
@@ -624,13 +635,13 @@
       p.rect(x - 4, y - 5, 4, 2, milk)
       return
     }
-    if (e.kind === 'noodle' || e.group === '干面') {
+    if (e.kind === 'noodle' || e.group === '干面' || /炒面|拌面|拉面/.test(n)) {
       for (let j = 0; j < 5; j++)
         for (let i = -width; i <= width; i++)
           p.rect(x + i, y + j * 3 - 6 + Math.sin(i / 4 + j) * 2, 2, 2, j % 2 ? gold : milk)
       return
     }
-    const grain = e.group === '干粮' || e.id === 'f48' || /米饭|盖饭|粥/.test(n)
+    const grain = e.group === '干粮' || e.id === 'f48' || /饭|粥/.test(n)
     if (grain) {
       p.ellipse(x, y + 1, width, width * 0.49, '#9b5f35')
       p.ellipse(x, y - 1, width, width * 0.47, '#e2b572')
@@ -767,9 +778,9 @@
     rect(x + 12, y - 4, 10, 1, gold)
     rect(x + 8, y - 5, 3, 5, brass)
   }
-  function jug(p, x, y, n, marked) {
+  function jug(p, x, y, n, marked, held = false) {
     const { line, path, ellipse, rect } = p
-    shade(p, x, y + 25, 21, 5)
+    if (!held) shade(p, x, y + 25, 21, 5)
     path([x + 12, y - 12, x + 23, y - 12, x + 25, y + 7, x + 11, y + 11], ink, 7)
     path([x + 12, y - 12, x + 22, y - 12, x + 24, y + 5, x + 11, y + 10], steel, 4)
     path([x + 12, y - 13, x + 21, y - 13, x + 23, y + 4], mist, 2)
@@ -1024,7 +1035,7 @@
     line(x - 60, y - 6, x + 59, y - 6, '#fff9d655')
     for (const a of [-65, 65]) screw(p, x + a, y - 2)
   }
-  function timer(p, x, y, remaining, total) {
+  function timer(p, x, y, remaining, total, saved = 0, simmering = false) {
     const { rect, line, ellipse } = p
     shade(p, x, y + 15, 22, 6)
     for (const s of [-1, 1]) {
@@ -1041,12 +1052,23 @@
       const a = (i * Math.PI) / 6
       rect(x + Math.sin(a) * 12, y - 1 - Math.cos(a) * 12, i % 3 ? 1 : 2, 2, soot)
     }
+    if (saved || simmering) {
+      line(x - 23, y + 14, x - 27, y + 26, ink, 6)
+      line(x - 23, y + 13, x - 27, y + 25, aqua, 4)
+      line(x - 22, y + 13, x + 21, y + 13, ink, 4)
+      line(x - 22, y + 12, x + 21, y + 12, sea, 2)
+      for (let j = 0; j < saved; j++) {
+        ellipse(x - 16 + j * 9, y + 12, 4, 4, ink)
+        ellipse(x - 16 + j * 9, y + 11, 3, 3, '#85cb5d')
+        rect(x - 17 + j * 9, y + 10, 3, 1, milk)
+      }
+    }
     const t = (remaining / total) * Math.PI * 2
     line(x, y - 1, x + Math.sin(t) * 11, y - 1 - Math.cos(t) * 11, rust, 2)
     line(x, y - 1, x - 6, y + 1, ink, 2)
     ellipse(x, y - 1, 2, 2, ink)
   }
-  function pot(p, x, y, mode, z) {
+  function pot(p, x, y, mode, z, parcel = []) {
     const { ellipse, rect, line, shape, patch } = p
     const pan = mode === 'pan',
       steam = z.steam,
@@ -1167,20 +1189,22 @@
         line(x + i * 9, y - len, x + i * 9, y + len, '#693627', 5)
         line(x + i * 9 - 1, y - len, x + i * 9 - 1, y + len, gold, 2)
       }
-      let j = 0
-      for (const v of z.slots)
-        if (v === 2) {
-          const index = z.turned ? z.slots.length - 1 - j : j
-          const a = (index / z.slots.length) * Math.PI * 2
-          lunch(
-            p,
-            x + (z.slots.length > 1 ? 55 : 0) * Math.cos(a),
-            y + 12 * Math.sin(a),
-            z.slots.length > 3 ? 36 : 49,
-            true
-          )
-          j++
-        }
+      for (const [j, v] of z.slots.entries()) {
+        if (v !== 2) continue
+        const a = (j / z.slots.length) * Math.PI * 2 + (z.turned ? Math.PI : 0)
+        lunch(
+          p,
+          x + (z.slots.length > 1 ? 55 : 0) * Math.cos(a),
+          y + 14 * Math.sin(a),
+          z.slots.length > 3 ? 36 : 49,
+          true,
+          parcel
+        )
+      }
+      const tab = x + (z.turned ? -1 : 1) * (r - 13)
+      rect(tab - 5, y - 6, 10, 13, ink)
+      rect(tab - 4, y - 5, 8, 11, z.turned ? aqua : red)
+      rect(tab - 2, y - 3, 4, 5, milk)
     } else if (fill) {
       const parts = z.food.filter((l) => l.where === 'pot')
       const [color, bright] = broth(parts, z)
@@ -1212,12 +1236,33 @@
           rect(x - r + 12 + i * 4, yy, 7, 1, i === Math.round(z.mark / 100) - 1 ? tomato : mist)
         }
       }
+      p.ctx.save()
+      p.ctx.beginPath()
+      p.ctx.ellipse(x, y, r - 6, pan ? 30 : 27, 0, 0, 2 * Math.PI)
+      p.ctx.clip()
       const filling = parts.filter((l) => !l.spice)
       const span = Math.min(tap ? 43 : 67, rx - 5)
       filling.forEach((l, i) => {
         const u = x + (((i + 0.5) * 2) / filling.length - 1) * span
         const size = Math.min(30, (span + 9) / filling.length)
         const v = y + 3 + (i % 2 === 0 ? -2 : 3)
+        if (filling.length === 1 && l.rice) {
+          ellipse(x, y + 6, span, 18, '#dfa056')
+          for (let j = 0; j < 520; j++) {
+            const k = Math.sqrt(j / 520),
+              theta = j * 2.4
+            const u = x + Math.cos(theta) * k * span,
+              v = y + 4 + Math.sin(theta) * k * 18
+            rect(
+              u,
+              v,
+              Stove.ready(l) ? 4 : 3,
+              j % 4 ? 2 : 1,
+              j % 4 === 0 ? '#d59d56' : j % 2 ? '#fff5d2' : '#ffe4a6'
+            )
+          }
+          return
+        }
         if (filling.length === 1 && !l.egg && !tap) {
           for (const side of [-1, 1]) garnish(p, l.e, x + side * 43, v + 3, 19, Stove.ready(l), l.cut === 'thin')
         } else if (filling.length === 2 && !l.egg && !tap) {
@@ -1237,6 +1282,7 @@
           rect(u, v, 2, 1, d)
         }
       }
+      p.ctx.restore()
       if (z.singe > 0)
         for (let i = 0; i < z.singe * 8; i++)
           rect(x - r * 0.53 + p.rand(r), y + p.rand(19) - 6, 2 + p.rand(7), 1 + p.rand(3), '#381626b6')
@@ -1293,6 +1339,56 @@
     if (hot)
       for (let i = -1; i <= 1; i++) p.line(x + i * 12, y - w * 0.21, x + i * 12 + 4, y - w * 0.3, '#fcf2d9a3', 2)
   }
+  function portion(p, x, y, w, row, open, food, hot) {
+    const cup = row.mode === 'tap'
+    if (!row.vessel && !cup) return lunch(p, x, y, w, open, food, hot)
+    if (!food.length) {
+      cloth(p, x - w * 0.38, y - w * 0.15, w * 0.76, w * 0.32)
+      if (cup) {
+        p.ellipse(x, y - 1, w * 0.24, w * 0.12, ink)
+        p.ellipse(x, y - 2, w * 0.22, w * 0.1, milk)
+        p.ellipse(x, y - 2, w * 0.15, w * 0.07, red)
+      } else {
+        for (const dir of [-1, 1]) {
+          p.line(x + dir * 21, y + 6, x + dir * 4, y - 10, ink, 8)
+          p.line(x + dir * 21, y + 5, x + dir * 4, y - 11, red, 5)
+        }
+      }
+      return
+    }
+    if (row.vessel) kettle(p, x, y, w * 0.85, row.mode)
+    else {
+      const scale = w * 0.49
+      shade(p, x, y + scale * 0.48, scale * 0.51, scale * 0.1)
+      for (const [i, c] of [
+        [0, ink],
+        [2, milk],
+      ]) {
+        p.shape(
+          [
+            x - scale * 0.53 + i,
+            y - scale * 0.41,
+            x + scale * 0.53 - i,
+            y - scale * 0.41,
+            x + scale * 0.4 - i,
+            y + scale * 0.48 - i,
+            x - scale * 0.4 + i,
+            y + scale * 0.48 - i,
+          ],
+          c
+        )
+      }
+      p.rect(x - scale * 0.39, y - scale * 0.18, scale * 0.78, scale * 0.47, red)
+      p.rect(x - scale * 0.21, y - scale * 0.11, scale * 0.42, scale * 0.28, gold)
+      p.rect(x - scale * 0.15, y - scale * 0.06, scale * 0.3, scale * 0.17, milk)
+      p.ellipse(x, y - scale * 0.4, scale * 0.57, scale * 0.17, ink)
+      p.ellipse(x, y - scale * 0.41, scale * 0.55, scale * 0.15, milk)
+      p.ellipse(x, y - scale * 0.41, scale * 0.47, scale * 0.12, umber)
+      if (food[0].e.kind !== 'drink') garnish(p, food[0].e, x, y - scale * 0.4, scale * 0.36, true)
+    }
+    if (hot)
+      for (let i = -1; i <= 1; i++) p.line(x + i * 10, y - w * 0.2, x + i * 10 + 4, y - w * 0.31, '#fcf2d9aa', 2)
+  }
   function ladle(p, x, y) {
     p.line(x - 9, y + 6, x + 16, y - 21, ink, 7)
     p.line(x - 8, y + 5, x + 16, y - 21, steel, 4)
@@ -1314,20 +1410,281 @@
     p.rect(x - 12, y + 4, 9, 6, ink)
     p.rect(x + 4, y + 4, 6, 6, milk)
   }
-  function effect(p, m, t) {
-    const { q, z, stoveX: x, stoveY: y, zoom: k = 1 } = m
-    p.ctx.clearRect(0, 0, p.w, p.h)
-    if (!z || z.wash) {
-      if (m.out || m.weather.precip > 0) {
-        for (let j = 0; j < 50; j++) {
-          const u = (j * 197 + t * 0.02) % p.w
-          if (m.out || (u > p.w * 0.25 && u < p.w * 0.8))
-            p.rect(u, 17 + ((j * 37 + t * 0.036) % (m.top - 30)), 2, 2, '#effaff84')
+  function outlet(p, q, z) {
+    const { rect, ellipse, path, patch } = p
+    const current = z.fed ? Math.min(360, q.base + 180) : q.base
+    metal(p, 57, -86, 90, 116, '#ac8b66')
+    for (const x of [62, 142]) for (const y of [-80, 24]) screw(p, x, y)
+    metal(p, 73, -75, 57, 44, '#cbb58e')
+    ellipse(101, -54, 21, 20, ink)
+    ellipse(101, -54, 19, 18, '#64443f')
+    ellipse(101, -52, 17, 16, soot)
+    for (const x of [93, 105]) {
+      rect(x, -56, 5, 10, ink)
+      rect(x + 1, -54, 3, 6, brass)
+    }
+    rect(72, -24, 60, 24, ink)
+    rect(75, -22, 54, 20, !z.plugged ? iron : z.fed ? sea : rust)
+    rect(77, -20, 50, 12, !z.plugged ? steel : z.fed ? aqua : red)
+    rect(77, -20, 50, 2, mist)
+    rect(100, -19, 3, 10, milk)
+    rect(96, -17, 11, 2, milk)
+    const lit = !z.plugged ? iron : z.fed ? '#73e8a2' : gold
+    for (const x of [82, 102, 122]) {
+      ellipse(x, 12, 6, 5, ink)
+      ellipse(x, 11, 4, 4, lit)
+      rect(x - 2, 9, 3, 1, mist)
+    }
+    shade(p, -62, 53, 94, 18)
+    rect(-111, -77, 99, 32, ink)
+    rect(-106, -72, 89, 21, sea)
+    rect(-99, -65, 75, 16, soot)
+    rect(-95, -62, 67, 15, umber)
+    metal(p, -143, -54, 163, 103, sea, 10)
+    rect(-141, -51, 159, 13, '#307773')
+    rect(-141, -49, 159, 2, aqua)
+    for (let j = 0; j < 7; j++) {
+      const y = 3 + 5 * j
+      rect(-133, y, 25, 3, ink)
+      rect(-134, y + 3, 26, 1, '#71a59c')
+    }
+    for (const x of [-137, 14]) for (const y of [-48, 43]) screw(p, x, y)
+    metal(p, -126, -31, 126, 26, iron)
+    rect(-122, -28, 118, 20, ink)
+    for (let i = 0; i < 12; i++) {
+      const v = Math.max(0, Math.min(14, Math.floor(((current - i * 30) * 14) / 30)))
+      rect(-118 + i * 9, -25, 7, 14, '#273542')
+      if (v) {
+        rect(-118 + i * 9, -11 - v, 7, v, i > 9 ? '#96eba4' : '#76cec1')
+        rect(-118 + i * 9, -11 - v, 7, 1, milk)
+      }
+    }
+    rect(-103, 3, 69, 34, ink)
+    rect(-100, 6, 63, 27, '#d3ae69')
+    rect(-100, 6, 63, 3, milk)
+    patch(-100, 9, 63, 24, grain, 69)
+    ellipse(-6, 21, 16, 16, ink)
+    ellipse(-6, 21, 14, 13, iron)
+    ellipse(-6, 21, 10, 10, ink)
+    ellipse(-6, 21, 8, 8, rust)
+    const x = z.plugged ? 100 : 53,
+      y = z.plugged ? -53 : 66
+    const wire = z.plugged
+      ? [-4, 23, 21, 71, 44, 78, 82, 75, 147, 52, 157, 2, 149, -23, 104, -48]
+      : [-4, 23, 11, 63, 22, 81, 51, 94, 88, 88, 87, 71, x + 7, y]
+    path(wire, '#100f2145', 12)
+    path(wire, ink, 9)
+    path(wire, iron, 5)
+    path(wire, steel, 1)
+    plug(p, x, y, z.plugged)
+  }
+  function plug(p, x, y, fitted = false) {
+    if (!fitted)
+      for (const v of [y - 6, y + 4]) {
+        p.rect(x - 26, v, 14, 5, ink)
+        p.rect(x - 25, v + 1, 15, 3, gold)
+        p.rect(x - 21, v + 1, 6, 1, milk)
+      }
+    p.rect(x - 14, y - 12, 29, 24, ink)
+    p.rect(x - 12, y - 10, 24, 19, '#932e1b')
+    p.rect(x - 12, y - 10, 22, 14, '#cf5832')
+    for (let i = -6; i < 8; i += 4) p.line(x + i, y - 8, x + i, y + 4, '#f99d54', 2)
+    p.rect(x + 13, y - 7, 6, 14, ink)
+    p.rect(x + 13, y - 5, 4, 10, rust)
+  }
+  function windowsill(p, m, t) {
+    const { rect, ellipse, line } = p
+    const { u, top, hostX, catX, catY, out, mobile, z } = m
+    const responding = u.action === 'person' && t && performance.now() - u.motion < 1800
+    const alarm = !!z && (z.singe || z.spill || z.dirty === 2)
+    if (m.weather.precip > 0) {
+      for (let j = 0; j < (out ? 64 : 34); j++) {
+        const u = (j * 197 + t * (out ? 0.04 : 0.018)) % p.w
+        if (out || (u > p.w * (mobile ? 0.1 : 0.25) && u < p.w * 0.8))
+          rect(u, 17 + ((j * 37 + t * 0.036) % (top - 46)), j % 3 ? 1 : 2, 2, '#effaff90')
+      }
+    }
+    const catLooks = u.action === 'cat' && t && performance.now() - u.motion < 1800
+    const facing = catLooks || (!!z && z.heat > 83)
+    p.placed(catX, catY, 1, () => {
+      const dx = Math.round(Math.sin(0.003 * t) * (facing ? 5 : 3))
+      const h = facing ? 28 : 19
+      line(21, -6, 31, -9, ink, 5)
+      line(31, -10, 31 + dx, -h, ink, 4)
+      line(31 + dx, -h, 26 + dx, -h - 3, ink, 4)
+      rect(25 + dx, -h - 4, 4, 2, milk)
+      if (facing) {
+        line(-9, -13, -20, -12, milk)
+        line(-9, -12, -20, -9, milk)
+        line(-1, -13, 9, -10, milk)
+        rect(-11, -19, 3, 3, ink)
+        rect(-1, -19, 3, 3, ink)
+        rect(-11, -19, 1, 1, milk)
+        rect(-1, -19, 1, 1, milk)
+        ellipse(-4, -10, 2, 1, umber)
+      }
+      if (t % 6570 > 6150) {
+        for (const a of [-10, 0]) {
+          rect(a, -18, 2, 2, a ? '#af5c32' : '#e3ceb0')
+          rect(a - 1, -16, 4, 1, ink)
         }
+      }
+    })
+    if (out) {
+      for (const [x, d] of [
+        [-18, 1],
+        [-2, 2],
+        [10, 1],
+      ]) {
+        const y = top - 13
+        rect(hostX + x, y, d, 1, Math.sin(t * 0.005 + x) > 0 ? gold : red)
       }
       return
     }
+    p.placed(hostX, top, mobile ? 0.71 : 1, () => {
+      const blink = t % 5170 > 4950
+      for (const a of [-13, 9]) {
+        if (responding || alarm || blink) {
+          rect(a - 6, -49, 9, 7, '#ffdfa5')
+          if (blink) line(a - 5, -44, a + 1, -44, ink)
+          else rect(a - (alarm ? 5 : 2), -48, 3, 6, ink)
+          if (alarm) line(a - 5, -55, a + 2, -52, soot, 2)
+        }
+        if (z && z.heat > 90 && !z.covered) {
+          rect(a - 7, -49, 14, 7, '#e3eff788')
+          line(a - 5, -43, a, -48, milk)
+        }
+      }
+      if (alarm || responding) {
+        if (t % 500 < 335 || alarm) {
+          ellipse(-2, -35, 4, alarm ? 3 : 2, umber)
+          rect(-4, -34, 5, 1, '#f48263')
+        }
+        const y = alarm ? -36 : Math.round(-22 + Math.sin(0.012 * t) * 6)
+        const x = alarm ? -36 : -43
+        line(-32, -6, x, y, ink, 14)
+        line(-32, -7, x, y, '#8e4736', 10)
+        line(-32, -7, x, y, '#b7644d', 4)
+        rect(x - 7, y - 5, 15, 12, ink)
+        rect(x - 5, y - 4, 11, 10, '#ffba79')
+        line(x - 3, y - 3, x - 16, y - 15, soot, 5)
+        line(x - 3, y - 3, x - 16, y - 15, brass, 3)
+        ellipse(x - 19, y - 18, 7, 6, ink)
+        ellipse(x - 19, y - 18, 6, 5, gold)
+        ellipse(x - 18, y - 17, 5, 4, brass)
+        rect(x - 23, y - 21, 4, 1, milk)
+        for (let i = 0; i < 3; i++) line(x - 4 + i * 3, y, x - 4 + i * 3, y + 3, '#c76e4d')
+        if (alarm) {
+          rect(26, -48, 2, 5, '#9cf8ff')
+          ellipse(27, -42, 2, 3, '#b4edff')
+        }
+      }
+    })
+  }
+  function grip(p, x, y) {
+    const { rect, line, ellipse } = p
+    line(x + 2, y + 3, x + 18, y + 22, ink, 14)
+    line(x + 2, y + 2, x + 18, y + 21, sea, 11)
+    for (let i = 0; i < 3; i++)
+      line(x + i * 3, y + 11 + i * 3, x + 10 + i * 3, y + 2 + i * 3, i === 2 ? gold : aqua, 2)
+    ellipse(x, y, 9, 7, ink)
+    ellipse(x, y - 1, 8, 6, '#cd7448')
+    ellipse(x - 1, y - 2, 7, 5, '#f8ab69')
+    line(x - 6, y - 4, x + 2, y - 4, milk)
+    for (let i = 0; i < 3; i++) rect(x - 6 + i * 3, y, 1, 4, '#ae5342')
+    ellipse(x + 4, y + 3, 4, 2, '#ffca85')
+  }
+  function movement(p, m, f) {
+    const { u, z, stoveX: x, stoveY: y, zoom: k } = m
+    const { rect, ellipse } = p
+    const a = u.action
+    const arc = Math.sin(Math.PI * f)
+    const path = (from, to, step = f) => from + (to - from) * step
+    if ((a === 'pour' || (a === 'oil' && u.held !== 'oil')) && !z.covered) {
+      const water = a === 'pour'
+      const source = water ? m.jug : u.from
+      if (!source) return
+      const g = Math.min(1, 4 * f, 4 * (1 - f))
+      const j = path(source.x, x - 39 * k, g),
+        h = path(source.y, y - 53 * k, g) - arc * 8
+      if (g > 0.84) {
+        const color = water ? '#91e4e8' : '#f1ad34'
+        const point = j + 27 * k,
+          end = h + 7 * k
+        for (let i = 0; i < 21; i++) {
+          const r = i / 20
+          const u = point + r * 20 * k,
+            v = path(end, y + 1, r * r)
+          rect(u, v, water ? 5 : 3, 5, color)
+          rect(u, v, 1, Math.floor(i + f * 22) % 3 === 0 ? 2 : 4, milk)
+        }
+        for (let i = 0; i < 10; i++) {
+          const r = (i * 0.09 + f * 5) % 1
+          rect(x + (i % 2 ? 1 : -1) * 16 * r, y - Math.sin(r * Math.PI) * 11, 2, 2, water ? mist : gold)
+        }
+      }
+      p.placed(j, h, k, () => {
+        p.ctx.rotate(1.05 * g)
+        p.ctx.scale(-1, 1)
+        if (water) jug(p, 0, 0, Math.ceil(+u.dropping * (1 - f)), z.mark, true)
+        else ingredient(p, source.e, 0, 0, 43)
+      })
+      grip(p, j - (20 - 10 * g) * k, h - (2 + 16 * g) * k)
+    } else if (a === 'rinse' && m.sink) {
+      const { x: u0, y: v } = m.sink
+      for (let i = 0; i < 11; i++) {
+        const r = (i / 11 + f * 3) % 1
+        rect(u0 + (i % 3), v + r * 24, 2, 6, '#98d9e4de')
+        ellipse(u0 + (i % 2 ? 1 : -1) * r * 19, v + 26 - r * 7, 2, 1, milk)
+      }
+      const r = Math.max(0, 2 * f - 1)
+      const a = path(u0, m.block.x, r),
+        b = path(v + 24, m.block.y, r) - arc * 5
+      ingredient(p, z.food[+u.dropping].e, a, b, 44)
+      grip(p, a + 12, b + 10)
+    } else if (a === 'cut' || a === 'scour') {
+      const blade = a === 'cut'
+      const thin = u.dropping === 'thin'
+      const n = (thin ? 3 : 2) * Math.PI
+      const u0 = m.block.x + (blade ? (f - 0.5) * 26 : Math.sin(f * n) * 34)
+      const v = m.block.y - (blade ? Math.abs(Math.cos(n * f)) * 22 : 4)
+      if (blade) {
+        knife(p, u0, v, thin)
+        grip(p, u0 + 18, v - 2)
+      } else {
+        sponge(p, u0, v)
+        grip(p, u0 + 6, v - 3)
+      }
+    } else if (a === 'stir' || a === 'pack') {
+      const scoop = a === 'pack'
+      const r = f * Math.PI * 2
+      const a1 = scoop ? path(x, m.lunch.x) : x - Math.cos(r) * 47 * k
+      const b = scoop ? path(y, m.lunch.y) - arc * 39 : y + Math.sin(r) * 10 * k
+      p.placed(a1, b, k, () => {
+        ladle(p, 10, -7)
+        const l = scoop ? u.from?.[0] : z.food.find((l) => l.where === 'pot' && !l.spice)
+        if (l && (scoop || arc > 0.4)) garnish(p, l.e, 1, 1, 10, Stove.ready(l), l.cut === 'thin')
+        grip(p, 21, -18)
+      })
+    } else if (a === 'drop' && u.from) {
+      const part = z.food[+u.dropping]
+      const xx = path(u.from.x, x),
+        yy = path(u.from.y, y) - arc * 70
+      ingredient(p, part.e, xx, yy, 45, part.cut)
+      if (f < 0.66) grip(p, xx - 17, yy - 5)
+    }
+  }
+  function effect(p, m, t) {
+    const { q, z, stoveX: x, stoveY: y, zoom: k = 1 } = m
+    p.ctx.clearRect(0, 0, p.w, p.h)
+    windowsill(p, m, t)
+    if (!z || z.wash || z.cell) return
     const { ellipse, line, rect, halo } = p
+    const f = t ? (performance.now() - m.u.motion) / (m.u.action === 'stir' ? 660 : 490) : 1
+    const moving = f >= 0 && f < 1 ? m.u.action : ''
+    if (m.jug && moving !== 'pour') jug(p, m.jug.x, m.jug.y, m.u.measure, z.mark)
+    if (m.knife && moving !== 'cut') p.placed(m.knife.x, m.knife.y, m.knife.k, () => knife(p, 0, 0, m.u.thin))
+    if (m.ladle && moving !== 'stir' && moving !== 'pack') ladle(p, m.ladle.x, m.ladle.y)
     p.placed(x, y, k, () => {
       if (z.fire && !z.tap) {
         const vanish = q.mode === 'van'
@@ -1374,6 +1731,7 @@
         }
       }
     })
+    if (moving) movement(p, m, f)
   }
   globalThis.StoveArt = Object.freeze({
     scene,
@@ -1395,8 +1753,11 @@
     meter,
     pot,
     lunch,
+    portion,
     ladle,
     battery,
+    plug,
+    outlet,
     effect,
   })
 })()
