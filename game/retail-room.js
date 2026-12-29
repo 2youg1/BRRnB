@@ -79,7 +79,16 @@
       if (query && !find(s).length) speech = '“' + txt(query) + '？手边这张货架单上没有。”'
     }
     if (a === 'clear') query = ''
-    if (a === 'tip') speech = Grocer.voucherText
+    if (a === 'tip') {
+      const kind = s.retailShift.store
+      const q = Grocer.water(s)
+      speech =
+        kind === 'mart'
+          ? Grocer.voucherText
+          : kind === 'shop'
+            ? q.text + '　还可接 ' + q.uses + ' 杯。'
+            : '“门市按组卖。看准工具箱的扳手，雪花印在保冷袋上。”'
+    }
   }
   function after(_old, s, args, events) {
     action = args[1]
@@ -127,6 +136,7 @@
     const sh = R.store(s)
     const label = sh.id === 'depot' ? '街坊门市' : sh.id === 'mart' ? '百货食品馆' : '便利商店'
     const reason = sh.open ? '营业中 · ' + sh.hours : sh.reason
+    const prop = { shop: '看热水炉', mart: '看购物券', depot: '看工具样品' }[sh.id]
     return (
       '<div class="rt-board"><span>✦ ' +
       label +
@@ -137,6 +147,7 @@
       '</div>' +
       (sh.open
         ? button('view:chat', '', 'rt-clerk', 'aria-label="问店员"') +
+          button('view:tip', mini(prop), 'rt-extra', 'data-draw="extra" aria-label="' + prop + '"') +
           button(':take:hand', '<i data-draw="hand"></i>' + ticket('提手篮', '六件以内'), 'rt-grab rt-hand') +
           button(
             ':take:wheel',
@@ -151,7 +162,7 @@
                   ? '“晚班的红签刚贴好。日子短，价钱也低。”'
                   : '“外面冷，把门带上。篮子随便拿。”')
           )
-        : readout('卷帘门拉到底了。' + reason)) +
+        : readout(speech || '卷帘门拉到底了。' + reason)) +
       button(':leave', '← 出门', 'rt-out')
     )
   }
@@ -173,6 +184,11 @@
   const unit = (q, price = q.price) => {
     if (!q.grams || q.kind === 'bundle' || q.kind === 'daily') return ''
     return money((price * 100) / q.grams) + '/100' + (liquid(q) ? 'mL' : 'g')
+  }
+  function describe(item, n) {
+    if (item.id === 'heat') return '取暖包 ' + item.units * n + ' 片（' + n + ' 组）'
+    if (item.id === 'meals') return '便当 ' + item.units * n + ' 份（' + n + ' 组）'
+    return item.name + ' × ' + n
   }
   function footer(s) {
     const p = s.retailShift,
@@ -198,7 +214,7 @@
               R.limit(p) +
               mini(n ? '合计 ¥' + v.total : '空着')
           ),
-        'rt-cart',
+        'rt-cart' + (p.handle === 'wheel' ? ' rt-steel' : ''),
         'data-target="basket"'
       ) +
       button(':queue', '收银台 →' + (n ? mini('约 ' + v.min + ' 分钟') : ''), 'rt-lane', n ? '' : 'disabled') +
@@ -357,7 +373,16 @@
     const compare = other
       ? '<div class="rt-compare">' +
         art(other.id) +
-        sub('上件　' + other.name + '　¥' + other.price + mini(unit(other))) +
+        sub(
+          '上件　' +
+            other.name +
+            '　¥' +
+            other.price +
+            mini(unit(other)) +
+            (front(s, other)
+              ? mini('红签 ¥' + R.markdown(s, other) + '　' + unit(other, R.markdown(s, other)))
+              : '')
+        ) +
         '</div>'
       : ''
     const status = stock > 0 ? '剩 ' + stock + ' 件' : q.reason || '架上空了。'
@@ -407,7 +432,25 @@
       const item = R.product(s, l.id)
       return n + (item.days || l.id === 'meals' ? item.grams * l.qty : 0)
     }, Provisions.payload(s))
-    const note = q.reason || '食袋预计 ' + count(weight, 'kg') + '　现可装 ' + count(Provisions.capacity(s), 'kg')
+    const bundles = p.store === 'depot'
+    const gear = q.lines.find((l) => l.warning)
+    const extra = p.items.reduce(
+      (n, l) => n + (['d03', 'coldbag'].includes(l.id) ? 1200 : ['d04', 'drybox'].includes(l.id) ? 2400 : 0),
+      0
+    )
+    const capacity = Provisions.capacity(s) + extra
+    const note =
+      q.reason ||
+      gear?.warning ||
+      (bundles && !extra && !p.items.some((l) => l.id === 'meals')
+        ? q.lines.some((l) => l.id === 'tool')
+          ? '工具箱收进车尾，装车前记得挪位。'
+          : '门市提货按组计价。'
+        : '食袋预计 ' +
+          count(weight, 'kg') +
+          '　' +
+          (extra ? '添好器具可装 ' : '现可装 ') +
+          count(capacity, 'kg'))
     return (
       '<div class="rt-check"><b>' +
       (p.handle === 'hand' ? '手篮' : '推车') +
@@ -429,8 +472,8 @@
             art(l.id) +
               (l.red ? sticker : '') +
               ticket(
-                (l.red ? '红签 ' : '') + item.name,
-                '×' + l.qty + '　¥' + R.cost(s, item, l.red) * l.qty + '　放回'
+                (l.red ? '红签 ' : '') + describe(item, l.qty),
+                '¥' + R.cost(s, item, l.red) * l.qty + '　放回'
               ),
             'rt-piece',
             'data-id="' + l.id + '"'
@@ -524,14 +567,7 @@
         const q = R.product(s, l.id)
         return button(
           ':lift:' + i,
-          art(l.id) +
-            (l.red ? sticker : '') +
-            '<span>' +
-            (l.red ? '红签 ' : '') +
-            q.name +
-            ' ×' +
-            l.qty +
-            '</span>',
+          art(l.id) + (l.red ? sticker : '') + '<span>' + (l.red ? '红签 ' : '') + describe(q, l.qty) + '</span>',
           'rt-load',
           'data-drag="lift" data-i="' + i + '" data-id="' + l.id + '"'
         )
@@ -543,7 +579,7 @@
         done
           ? '应收　¥' + q.subtotal + (q.discount ? '　抵 ¥' + q.discount : '')
           : item
-            ? item.name + ' ×' + pick.qty + '　¥' + line(pick)
+            ? describe(item, pick.qty) + '　¥' + line(pick)
             : '待扫 ' + p.items.filter((l, i) => R.packed(p, i) < 0).length + ' 笔'
       ) +
       '<b>' +
@@ -649,7 +685,7 @@
       '</b>' +
       mini(W.when(s.t) + '　收银联') +
       slip.lines
-        .map(([id, qty, c]) => '<div>' + sub(R.product(s, id).name + ' × ' + qty) + sub('¥' + c) + '</div>')
+        .map(([id, qty, c]) => '<div>' + sub(describe(R.product(s, id), qty)) + sub('¥' + c) + '</div>')
         .join('') +
       (slip.discount ? '<div>购物券' + sub('抵 ¥' + slip.discount) + '</div>' : '') +
       '<strong>已付　¥' +
@@ -778,7 +814,6 @@
       drag = null
       move?.cancel()
       for (const m of queueMoves) m.cancel()
-
       going = false
     }
     off = () => {

@@ -22,6 +22,7 @@ function command(s, order) {
     return go('join', lane)
   }
   if (p.stage === 'till') {
+    if (order.coupon && !p.coupon) return go('coupon')
     if (Retail.full(p)) return go('pay', Retail.quote(s).total)
     if (p.held < 0) {
       const pending = p.items
@@ -35,7 +36,7 @@ function command(s, order) {
     return go('scan')
   }
   const id = Object.keys(order.items).find((k) => order.items[k] > (p.items.find((l) => l.id === k)?.qty || 0))
-  if (!id) return go(order.coupon && !p.coupon ? 'coupon' : 'queue')
+  if (!id) return go('queue')
   const rack = Retail.rackOf(s, id)
   if (p.stage === 'floor') return go('go', rack)
   if (p.rack !== rack) return go('back')
