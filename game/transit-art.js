@@ -7,6 +7,24 @@
     gold = '#ffc270'
   const round = Math.round
   const wrap = (n, m) => ((n % m) + m) % m
+  const tiles = new Map()
+  function sprite(p, key, x, y, k, w, h, cx, cy, draw) {
+    let canvas = tiles.get(key)
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      const block = CampPixel.create(canvas, 234, w, h)
+      block.placed(cx, cy, 1, () => draw(block))
+      if (tiles.size >= 100) tiles.delete(tiles.keys().next().value)
+      tiles.set(key, canvas)
+    }
+    p.ctx.drawImage(canvas, round(x - cx * k), round(y - cy * k), round(w * k), round(h * k))
+  }
+  function bolt(p, x, y) {
+    p.ellipse(x, y, 3, 3, '#533e36')
+    p.ellipse(x, y - 1, 2, 2, '#a7a18f')
+    p.rect(x - 1, y - 2, 2, 1, '#f6e3b1')
+    p.line(x - 1, y + 1, x + 1, y - 1, '#4d463b')
+  }
   function rim(p, x, y, w, h, fill, light = '#869798', shade = '#192b3c', d = 2) {
     const r = p.rect
     r(x, y, w, h, shade)
@@ -67,7 +85,7 @@
     const scarf = ['#ed9f39', '#53708f', '#e2c493', '#aa3930', '#fac858', '#e1845e']
     const tint = style % coats.length
     const move = round(step * 3)
-    p.placed(x, y, k, () => {
+    sprite(p, 'person' + style + '-' + move + flip, x, y, k, 36, 55, 17, 50, (p) => {
       const c = p.ctx
       if (flip) c.scale(-1, 1)
       const r = p.rect
@@ -119,6 +137,23 @@
       r(-6, -30, 7, 1, '#fff0c477')
       r(-9, -29, 4, 7, scarf[tint])
       r(-9, -24, 4, 1, '#6b3631')
+      r(-6, -27, 7, 1, '#ffce975b')
+      r(2, -26, 1, 11, '#162833')
+      r(1, -26, 1, 10, '#f2c2785e')
+      for (let i = 0; i < 3; i++) r(4, -25 + i * 4, 1, 1, '#c0a374')
+      r(-7 + move, -23, 1, 6, '#fce2a942')
+      r(-7 + move, -19, 5, 1, '#254556')
+      r(-6 + move, -16, 2, 1, '#ffd390')
+      if (style === 3 || style === 2) {
+        r(-11, -45, 6, 6, '#283448')
+        r(-10, -46, 4, 4, '#f4dbb4')
+      }
+      if (style === 1 || style === 4) {
+        r(7 - move, -15, 5, 4, '#482d30')
+        r(6 - move, -14, 8, 8, '#b98652')
+        r(6 - move, -14, 8, 2, '#daa567')
+        r(12 - move, -13, 2, 7, '#815434')
+      }
     })
   }
   function breathe(p, x, y, k, time) {
@@ -239,7 +274,7 @@
     p.rect(x - 2, y - 2, 5, 5, '#75819a')
   }
   function car(p, x, y, k, left = false) {
-    p.placed(x, y, k, () => {
+    sprite(p, 'car' + left, x, y, k, 233, 65, 116, 54, (p) => {
       if (left) p.ctx.scale(-1, 1)
       const r = p.rect
       p.ellipse(0, -1, 60, 4, '#06122387')
@@ -252,12 +287,121 @@
       p.shape([-3, -30, -4, -40, 9, -40, 25, -30], '#35526b')
       r(-48, -25, 92, 2, pale)
       r(-50, -17, 101, 3, '#334051')
+      for (const a of [-23, -4, 23]) {
+        r(a, -28, 1, 15, '#1423339a')
+        r(a + 2, -23, 7, 2, '#363841')
+        r(a + 3, -23, 4, 1, '#bcb49f')
+      }
+      r(-17, -44, 27, 1, '#e0e8ec')
+      r(11, -36, 5, 7, '#172536')
+      r(13, -34, 4, 3, '#db9a61')
+      r(19, -29, 7, 3, '#bdb5a3')
+      r(34, -26, 12, 2, '#dec697')
       for (const x of [-32, 31]) wheel(p, x, -10, 10)
       r(-51, -25, 7, 4, '#e16946')
       r(46, -23, 8, 4, '#f8f4b9')
       p.halo(53, -21, 21, '#ffdb69a4')
       p.shape([54, -20, 99, -15, 113, -6, 54, -16], '#fae59837')
     })
+  }
+  function secondBus(p, t) {
+    const b = t.box.across
+    if (!b || t.other.closed || t.other.idle) return
+    const { rect: r, w } = p
+    const right = Math.min(w + 3, b.x + b.w + Math.max(15, w * 0.035))
+    const left = Math.max(8, b.x - w * (t.thin ? 0.26 : 0.407))
+    const roof = b.y - 9
+    const base = Math.max(b.y + b.h + 9, t.thin ? t.box.front.y + 4 : p.h * 0.35)
+    const width = right - left
+    const tall = base - roof
+    const cabin = left + Math.max(12, width * 0.06)
+    const doorWidth = Math.max(14, tall * 0.37)
+    const mid = base - tall * 0.24
+    p.ellipse(left + width * 0.5, base + 2, round(width * 0.53), 5, '#10172a91')
+    r(left - 2, roof + 7, width + 4, tall - 11, ink)
+    r(left, roof + 3, width, tall - 5, '#ded4b0')
+    r(left, roof + 6, width, mid - roof - 6, '#15253a')
+    r(left, mid + 3, width, base - mid - 5, t.other.special ? '#bd7d34' : '#9c483e')
+    r(left, mid + 5, width, 2, '#de8460')
+    r(left + 3, roof + 11, cabin - left - 6, mid - roof - 15, '#537283')
+    r(left + 2, mid + 5, 7, 4, '#fff5d3')
+    p.halo(left + 4, mid + 6, 22, '#ffc96484')
+    r(cabin - 2, roof + 8, doorWidth + 4, tall - 9, ink)
+    p.fade(cabin, roof + 10, doorWidth, tall - 13, '#caab78', '#585363')
+    r(cabin + 2, roof + 11, doorWidth - 4, 2, '#fffac6')
+    r(cabin + doorWidth * 0.6, roof + 10, 2, tall - 20, '#d3a555')
+    for (let i = 0; i < 3; i++) r(cabin, base - 12 + i * 4, doorWidth, 2, '#c5b28a')
+    for (let x = cabin + doorWidth + 4; x < right - 16; x += 29) {
+      r(x, roof + 10, 25, mid - roof - 13, '#415d74')
+      r(x + 1, roof + 11, 23, 2, '#ede6ca')
+      r(x + 5, roof + 14, 1, mid - roof - 17, '#967857')
+      p.ellipse(x + 12, mid - 13, 4, 6, '#1d2c3a')
+      r(x + 12, mid - 16, 5, 5, '#ae7956')
+      r(x + 5, mid - 8, 16, 5, '#2a3d53')
+      p.shape([x + 10, roof + 11, x + 21, roof + 11, x + 9, mid - 5, x, mid - 5], '#dae7ec20')
+    }
+    for (const dx of [0.21, 0.85]) wheel(p, left + dx * width, base - 1, Math.max(6, round(tall * 0.11)))
+    for (let i = 0; i < 2; i++)
+      person(p, cabin + doorWidth * (0.3 + i * 0.9), base - 7 + i * 8, Math.min(1, tall / 70), i + 2, 0.4, true)
+    r(left - 5, roof + 10, 12, 2, ink)
+    r(left - 7, roof + 11, 5, 10, ink)
+    const lamp = left + 4
+    r(lamp, mid + 5, 5, 5, '#fffadd')
+    p.halo(lamp, mid + 7, 30, '#ffcf7c68')
+    r(lamp + 4, mid + 7, 6, 2, '#ffd263')
+    r(left + 3, base - 5, cabin - left - 3, 5, '#112033')
+    r(left + 5, roof + 12, 1, mid - roof - 17, '#f1dda66a')
+    snowcap(p, left + 1, roof, width - 2, 4)
+    rim(p, b.x - 3, b.y - 2, b.w + 6, b.h + 4, '#182128', '#899da3', '#0d182b', 2)
+    for (let i = 2; i < b.h; i += 3) r(b.x, b.y + i, b.w, 1, '#cd765833')
+  }
+  function emptyStop(p, t) {
+    const { rect: r, h } = p
+    const { door: d, front: b } = t.box
+    tube(p, b.c, b.y, h * 0.74 - b.y, 9)
+    enamel(p, b, '#303e4a')
+    const y = d.y + d.h * 0.66
+    for (const x of [d.x + 3, d.x + d.w - 8]) tube(p, x, y, 22, 6)
+    for (let i = 0; i < 3; i++) rim(p, d.x - 7, y - 21 + i * 9, d.w + 14, 9, '#8f593c', '#c68865', night)
+    snowcap(p, d.x - 6, y - 22, d.w + 10)
+    const top = b.y + b.h + 5
+    const k = Math.max(9, Math.min(d.w * 0.52, (y - 33 - top) * 0.5))
+    const a = top + 6 + k
+    p.ellipse(d.c, a, round(k) + 3, round(k) + 3, night)
+    p.ellipse(d.c, a, round(k), round(k), '#efe0b6')
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6
+      r(d.c + Math.sin(angle) * (k - 3) - 1, a + Math.cos(angle) * (k - 3) - 1, 2, 2, night)
+    }
+    if (k >= 22) {
+      for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI * 0.5
+        p.label(
+          d.c + Math.sin(angle) * (k - 10),
+          a - Math.cos(angle) * (k - 10),
+          String(i === 0 ? 12 : i * 3),
+          9,
+          night
+        )
+      }
+    }
+    const m = t.s.t / 60
+    p.line(
+      d.c,
+      a,
+      d.c + Math.sin((m * Math.PI) / 360) * k * 0.5,
+      a - Math.cos((m * Math.PI) / 360) * k * 0.5,
+      ink,
+      3
+    )
+    p.line(
+      d.c,
+      a,
+      d.c + Math.sin((m * Math.PI) / 30) * k * 0.8,
+      a - Math.cos((m * Math.PI) / 30) * k * 0.8,
+      '#953b25',
+      2
+    )
   }
   function bus(p, t) {
     const b = t.box.front,
@@ -267,7 +411,7 @@
     const edge = Math.min(w + 2, Math.max(b.x + b.w + 31, d.x + d.w * 1.72))
     const roof = b.y - 14,
       base = h * 0.695
-    const start = Math.min(-5, edge - k * 620)
+    const start = t.thin ? Math.min(-5, edge - k * 620) : Math.max(w * 0.265, edge - k * 464)
     const width = edge - start
     const bh = base - roof
     const hue = t.q.special ? '#df7c37' : t.u.at ? '#517bac' : '#368883'
@@ -293,7 +437,7 @@
       2
     )
     const unit = Math.max(55, round(bh * 0.42))
-    for (let x = d.x - 9 - unit; x > start - unit; x -= unit) {
+    for (let x = d.x - 9 - unit; x > start; x -= unit) {
       const top = roof + 20
       r(x, top, unit - 5, mid - top - 6, '#233e51')
       p.fade(x + 1, top + 1, unit - 7, mid - top - 9, '#142642', '#6b8693')
@@ -304,14 +448,38 @@
       for (let j = 0; j < 2; j++) {
         const a = round(x + unit * (0.23 + j * 0.49)),
           y = mid - 19 - p.rand(13)
-        p.ellipse(a, y, 7, 9, '#151f2c')
-        r(a - 8, y - 5, 17, 3, p.pick(['#d69d6d', '#3a434d', '#915657']))
-        r(a + 5, y, 3, 5, '#bb9470')
-        p.shape([a - 11, mid - 7, a - 8, y + 7, a + 8, y + 6, a + 13, mid - 7], '#26394d')
+        const cap = p.pick(['#b57247', '#213246', '#8d4f4a', '#9f8f74'])
+        const coat = p.pick(['#354357', '#3e4c47', '#59434a', '#334357'])
+        p.ellipse(a, y - 4, 8, 10, '#151f2c')
+        r(a - 7, y - 10, 12, 3, '#65463e')
+        r(a + 1, y - 8, 6, 9, '#bd8a64')
+        r(a + 6, y - 4, 3, 3, '#d19c6c')
+        r(a + 5, y - 5, 1, 2, ink)
+        r(a - 8, y - 13, 15, 6, cap)
+        r(a - 9, y - 9, 18, 3, '#b3b19e')
+        r(a - 6, y - 5, 4, 4, '#62443e')
+        p.shape([a - 12, mid - 7, a - 8, y + 1, a + 8, y + 2, a + 13, mid - 7], coat)
+        r(a - 7, y + 2, 16, 3, '#bf875a')
+        r(a - 6, y + 5, 3, mid - y - 13, '#a8785254')
+        const cx = a - 5
+        p.path([cx, top + 7, cx, top + 16, cx - 3, top + 22, cx + 4, top + 22, cx, top + 16], '#e5d7ad', 1)
+        r(a - 7, mid - 12, 13, 5, '#24394b')
+        r(a - 6, mid - 12, 11, 1, '#536c77')
       }
       p.shape([x + 11, top, x + 29, top, x + 13, mid - 7, x, mid - 7], '#bedfea29')
+      p.patch(x, top + 2, unit - 5, mid - top - 11, ['#deeff63d', '#91c4cd3f'], unit / 3, 2, 2)
       r(x - 3, top, 2, mid - top - 3, '#4f6065')
       r(x, mid + 6, 1, bh * 0.28, '#132f3e9a')
+    }
+    if (start > 0) {
+      const tail = d.x - 9 - unit * Math.floor((d.x - 9 - start) / unit)
+      if (tail - start > 19) {
+        r(start + 7, roof + 22, tail - start - 11, mid - roof - 31, '#314b60')
+        r(start + 7, roof + 24, tail - start - 13, 2, '#dad6b4')
+      }
+      for (let i = 0; i < 6; i++) r(start + 12, mid + 18 + 3 * i, 29, 1, '#183945')
+      r(start + 1, mid + 9, 5, 17, '#ea7150')
+      p.halo(start + 3, mid + 13, 23, '#ff61483f')
     }
     for (const z of [edge - width * 0.81, Math.min(d.x - bh * 0.26, edge - bh * 0.23)]) {
       const a = round(bh * 0.132)
@@ -327,13 +495,29 @@
       r(x + 7, base - 23 + i * 7, d.w - 3, 5, '#1b2d36')
       r(x + 7, base - 23 + i * 7, d.w - 3, 2, '#ffe293')
     }
+    r(x + 5, y + 10, d.w * 0.32, base - y - 42, '#344451')
+    r(x + 8, y + 13, d.w * 0.25, base - y - 57, '#52616b')
+    r(x + d.w * 0.84, y + 7, d.w * 0.14, base - y - 40, '#372e29')
+    r(x + d.w * 0.83, y + 8, 3, base - y - 41, '#d4a75b')
+    for (let i = 0; i < 3; i++) r(x + d.w * 0.85, base - 41 - 8 * i, d.w * 0.13, 2, '#94714a')
     tube(p, x + d.w * 0.73, y + 2, base - y - 28, 4, true)
+    const height = Math.min(1.45, (base - y - 30) / 52)
+    person(p, d.c - 5, base - 24, height, 5, 1)
+    r(d.c + d.w * 0.31, y + 16, 5, 14, '#45576a')
+    r(d.c + d.w * 0.31, y + 18, 4, 4, '#9ce49c')
     r(x + 2, y + 2, 5, base - y - 5, hue)
     r(x + 6 + d.w, y, 3, base - y - 2, '#e1d1ac')
     const dx = d.x + d.w + 12
     if (edge - dx > 15) {
       p.fade(dx, y + 4, edge - dx - 6, mid - y - 7, '#365765', '#213143')
       p.shape([dx + 5, y + 6, edge - 8, y + 6, edge - 14, mid - 6, dx + 2, mid - 6], '#8bdbef35')
+      if (edge - dx > 33) {
+        p.clip([dx, y + 6, edge - 7, y + 6, edge - 7, mid - 6, dx, mid - 6], () => {
+          person(p, dx + (edge - dx) * 0.54, mid + 17, Math.min(1.3, (mid - y + 8) / 48), 1)
+          r(dx + 4, mid - 19, edge - dx - 6, 4, '#516573')
+          r(dx + 4, mid - 17, edge - dx - 6, 11, night)
+        })
+      }
       r(dx + 5, mid - 16, edge - dx - 8, 12, night)
       r(edge - 8, roof + 35, 11, 4, ink)
       r(edge - 3, roof + 38, 8, 16, ink)
@@ -346,7 +530,11 @@
     }
     r(edge - 48, base - 9, 46, 6, '#202e38')
     r(edge - 24, base - 12, 24, 2, '#a5bac2')
-    if (!t.q.closed) {
+    for (let j = 0; j < 5; j++) r(edge - 35, mid + 17 + j * 3, 20, 1, '#112934')
+    for (let j = 0; j < 3; j++) r(edge - 5, mid + 17 + j * 3, 3, 2, '#ee9158')
+    for (let i = 0; i < 4; i++) r(edge + i * 9, base + 4 + i * 2, 16, 1, '#ffd97951')
+    for (let j = 0; j < 8; j++) r(x - 47, mid + 18 + j * 2, 28, 1, '#0e283957')
+    if (!(t.q.closed || t.q.idle)) {
       p.halo(d.c, base - 48, 64, '#ffd17b59')
       p.shape([x + 2, base, x + d.w + 6, base, x + d.w + 57, base + 29, x - 43, base + 29], '#f8bf6819')
     }
@@ -402,7 +590,6 @@
     r(a.x + 2, a.y + a.h * 0.68, a.w - 4, 1, '#bfc8ab6b')
     r(a.x + 4, a.y + a.h * 0.72, a.w - 8, a.h * 0.25, '#0d2e3b84')
     if (b.warm) kettle(p, b.warm)
-    if (b.across) enamel(p, b.across, '#834437', false)
     if (b.foot) {
       const f = b.foot
       enamel(p, f, '#17584f', true)
@@ -590,23 +777,66 @@
         p.ellipse(x + 1, y - 1, 4, 4, '#bdb6a2')
         r(x - 3, y, 6, 1, '#484544')
       }
+    for (let i = 1; i < 47; i++) {
+      const x = left + (width * i) / 47
+      r(x, h * 0.125, 1, i % 5 === 0 ? 7 : 3, '#896d5094')
+      r(x, h * 0.84, 1, i % 5 === 0 ? 5 : 3, '#a4886574')
+    }
     for (let i = 0; i < t.plans.length; i++) {
       const b = t.box['route' + i]
-      const y = b.y - h * 0.035
-      const color = i === 0 ? '#22675d' : '#ad4a32'
-      const a = left + width * 0.15,
-        c = right - width * 0.15
-      p.path([a, y, w * 0.46, y, w * 0.5, y - 9, w * 0.54, y, c, y], color, 6)
-      for (const x of [a, w * 0.5, c]) {
-        const k = x === w * 0.5 ? y - 9 : y
-        p.ellipse(x, k, 9, 9, color)
-        p.ellipse(x, k, 5, 5, '#f2efcf')
+      const q = t.plans[i]
+      const y = h * (0.326 + i * 0.35)
+      const color = i === 0 ? '#1c655c' : '#a7462d'
+      const a = left + width * 0.16,
+        c = right - width * 0.16
+      const stop = (x, size, solid = false) => {
+        p.ellipse(x, y, size, size, color)
+        p.ellipse(x, y, size - 3, size - 3, '#f4e6bb')
+        if (solid) p.ellipse(x, y, size - 6, size - 6, color)
       }
-      if (t.u.plan === i) {
-        p.ellipse(w * 0.5, y - 9, 4, 4, '#293d43')
-        r(b.x, b.y + b.h, b.w, 2, color)
+      const span = (ls, x, end) => {
+        p.line(x, y, end, y, color, 5)
+        const step = (end - x) / ls.length
+        for (let j = 0; j < ls.length; j++) {
+          const u = x + j * step
+          if (step > 35) {
+            const m = u + step * 0.52
+            p.shape([m - 5, y - 6, m + 6, y, m - 5, y + 6], color)
+          }
+          if (j) stop(u, t.thin ? 5 : 6)
+        }
       }
-      for (let j = 0; j < 7; j++) r(left + width * 0.05 + j * 5, h * (0.142 + i * 0.37), 2, 8, color)
+      span(q.line, a, q.next ? w * 0.5 : c)
+      if (q.next) {
+        span(q.rest, w * 0.5, c)
+        stop(w * 0.5, 11, true)
+      }
+      stop(a, 9)
+      stop(c, 9)
+      if (q.current) {
+        p.ellipse(a, y, 4, 4, '#983123')
+        r(b.c - b.w * 0.17, b.y + b.h, b.w * 0.34, 2, color)
+      }
+      const top = h * (0.151 + i * 0.35)
+      if (!t.thin) {
+        for (let j = 0; j < 10; j++) r(left + width * 0.03 + j * 5, top, 2, 5, color)
+        const x = right - width * 0.11
+        r(x - 15, top + 1, width * 0.115 + 2, h * 0.093, '#5d402134')
+        r(x - 16, top, width * 0.115, h * 0.09, '#f5dfa4')
+        p.patch(x - 16, top, width * 0.115, h * 0.09, ['#8b632334', '#fffce633'], width * 0.16, 2, 2)
+        r(x - 10, top - 3, 18, 7, '#cdb68e9e')
+      }
+      if (i) p.line(left + 10, h * 0.492, right - 10, h * 0.492, '#75583873', 1, 4)
+    }
+    if (t.plans.length === 1) {
+      const x = left + width * 0.07,
+        y = h * 0.525
+      const span = width * 0.86
+      r(x + 2, y + 6, span, h * 0.265, '#7745324f')
+      r(x, y, span, h * 0.265, '#f3e9c5')
+      p.patch(x, y, span, h * 0.265, ['#d6b89440', '#fffee75a'], width, 3, 1)
+      for (const i of [0.08, 0.9]) r(x + i * span - 13, y - 6, 29, 16, '#c7a6799a')
+      for (const i of [0.1, 0.88]) r(x + span * 0.045, y + h * 0.265 * i, span * 0.91, 1, '#b3855e')
     }
     p.halo(w * 0.33, h * 0.1, h * 0.61, '#fff3c92c')
   }
@@ -642,7 +872,8 @@
       r(0, y - 2, w, 2, '#bd8744')
       for (let j = 2; j < w; j += 9) r(j, y + 12, 5, 2, '#2a3749')
     }
-    p.placed(x, h * 0.57, Math.min(h / 310, w / 420), () => {
+    sprite(p, 'driver', x, h * 0.57, Math.min(h / 310, w / 420), 211, 154, 109, 102, (p) => {
+      const r = p.rect
       rim(p, -73, -15, 154, 48, '#364756', '#5c6a77', night)
       r(-58, -9, 98, 10, '#0f1b2d')
       p.ellipse(-7, 0, 33, 12, ink)
@@ -700,12 +931,64 @@
       p.path([d.c - u, d.cy - u * 0.7, d.c - u * 1.2, d.cy, d.c - u, d.cy + u * 0.7], pale, 2)
       p.path([d.c + u, d.cy - u * 0.7, d.c + u * 1.2, d.cy, d.c + u, d.cy + u * 0.7], pale, 2)
     }
+    for (const dir of [-1, 1]) {
+      const side = dir < 0 ? a + 6 : end - 8
+      r(side, top + 6, 2, base - top - 9, dir < 0 ? '#ffffae57' : '#6c392953')
+      r(side + dir * 3, top + 21, 2, base - top - 26, '#fcf1bd45')
+      for (let j = 0; j < 3; j++) bolt(p, side - dir * (j === 1 ? 2 : 1), [top + 8, m.y + m.h + 11, base - 7][j])
+      for (let j = 0; j < 24; j++) {
+        const y = top + 6 + p.rand(base - top - 16)
+        r(
+          side - dir * p.rand(6),
+          y,
+          2 + p.rand(5),
+          1 + p.rand(3),
+          p.pick(['#66452b63', '#fbd89185', '#b86d388d'])
+        )
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = side - dir * 11
+        if (Math.abs(d.c - x) > d.w * 0.5 + 9) {
+          r(x - 3, d.cy - 14 + i * 4, 9, 2, '#a8592c')
+          r(x - 3, d.cy - 14 + i * 4, 9, 1, '#754931')
+        }
+      }
+    }
+    p.patch(d.x + 2, d.y + 2, d.w - 4, d.h - 4, ['#dbeae831', '#0d1e2b4d'], d.w * 0.35, 4, 2)
+    p.shape(
+      [
+        d.x + d.w * 0.3,
+        d.y + 3,
+        d.x + d.w * 0.53,
+        d.y + 3,
+        d.x + d.w * 0.3,
+        d.y + d.h - 2,
+        d.x + 3,
+        d.y + d.h - 2,
+      ],
+      '#dceafd0f'
+    )
+    r(d.x + 5, d.y + d.h - 5, 14, 1, '#56727c')
+    r(d.x + d.w - 14, d.y + d.h - 5, 9, 1, '#56727c')
+    const ledY = d.y - 10
+    r(d.c - 14, ledY, 28, 3, '#2d413f')
+    r(d.c - 13, ledY + 1, t.card ? 26 : 12, 2, t.card ? '#8fffc5' : '#617d8e')
+    for (let y = m.y + 2; y < m.y + m.h - 3; y += 4) r(m.x + 2, y, m.w - 3, 1, '#36807419')
+    if (base - d.y - d.h > 30 && body > 150) {
+      const x = end - 43
+      r(x, base - 24, 32, 15, '#8b5f3e')
+      r(x + 1, base - 25, 31, 14, '#d7d4ae')
+      for (let i = 0; i < 12; i++) r(x + 3 + i * 2, base - 22, 1 + (i % 3 === 0), 5, '#403e3b')
+      r(x + 3, base - 15, 22, 1, '#7e6c56')
+      r(a + 16, base - 27, 17, 12, '#7f442b')
+      for (let i = 0; i < 4; i++) p.line(a + 17 + i * 4, base - 17, a + 20 + i * 4, base - 25, '#fbda81', 2)
+    }
     if (t.card) p.halo(d.c, d.cy, d.w * 0.7, '#67ffda61')
     p.halo(m.c, m.y + m.h / 2, m.w * 0.75, '#ffd36512')
   }
   function hand(p, t, drag) {
     const b = t.box.card
-    const { w, h, rect: r } = p
+    const { w, h } = p
     const x = drag?.kind === 'card' && drag.moved ? drag.x * w : b.c
     const y = drag?.kind === 'card' && drag.moved ? drag.y * h : b.cy
     const k = Math.min(b.w * 0.012, b.h * 0.01)
@@ -714,7 +997,14 @@
     p.shape([0, h, w * 0.34, h, X + 19 * k, Y + 28 * k, X - 29 * k, Y], ink)
     p.shape([0, h, w * 0.29, h, X + 8 * k, Y + 23 * k, X - 24 * k, Y + 4 * k], '#405879')
     p.line(X - 33 * k, Y + 9 * k, X + 4 * k, Y + 31 * k, '#7585a0', Math.max(2, round(7 * k)))
-    p.placed(x, y, k, () => {
+    for (let i = 0; i < 9; i++) {
+      const dx = X - (30 - i * 3.7) * k,
+        dy = Y + (10 + i * 2.2) * k
+      p.line(dx, dy, dx - 4 * k, dy + 6 * k, '#22384b', Math.max(1, round(2 * k)))
+    }
+    p.line(X - 26 * k, Y + 20 * k, X - 12 * k, Y + 27 * k, '#566e90', round(3 * k))
+    sprite(p, t.token === '现钞' ? 'note' + t.notes : t.token, x, y, k, 130, 134, 65, 65, (p) => {
+      const r = p.rect
       p.shape([-47, -15, -25, -32, 27, -14, 33, 18, 9, 49, -19, 59, -53, 45, -53, 8], '#663a32')
       p.shape([-45, -13, -23, -29, 24, -11, 31, 17, 7, 47, -17, 56, -49, 43, -49, 9], '#c37e50')
       if (t.token === '换乘票' || t.token === '现钞') {
@@ -810,7 +1100,8 @@
     const k = Math.max(0.55, Math.min(1.6, w / 550, h / 330))
     for (const x of [-13, w]) {
       const dir = x < 0 ? 1 : -1
-      p.placed(x, h * 0.9, k, () => {
+      sprite(p, 'seat' + dir, x, h * 0.9, k, 186, 201, 93, 103, (p) => {
+        const r = p.rect
         if (dir < 0) p.ctx.scale(-1, 1)
         p.shape([0, -74, 53, -71, 70, -60, 82, -15, 84, 80, 0, 80], '#0b1b2c')
         p.shape([1, -70, 52, -67, 67, -58, 75, -14, 78, 80, 1, 80], '#385175')
@@ -827,10 +1118,11 @@
     }
   }
   function passengers(p, t, yaw) {
-    const { w, h, rect: r } = p
-    const a = t.thin ? 1 : Math.min(2, h / 205)
-    const x = w * 0.12
-    p.placed(x, h * 0.956, a, () => {
+    const { w, h } = p
+    const a = t.thin ? Math.min(1.38, w / 310) : Math.min(2, h / 215)
+    const x = w * (t.thin ? 0.097 : 0.12)
+    sprite(p, 'passenger' + yaw, x, h * (t.thin ? 0.828 : 0.956), a, 128, 172, 56, 110, (p) => {
+      const r = p.rect
       const dx = round(yaw * 1.6)
       p.shape([-40, 0, -34, -40, -20, -58, 12, -58, 24, -38, 38, -3], '#132332')
       r(-31, -6, 66, 42, '#15283c')
@@ -861,17 +1153,94 @@
       r(43, -63, 9, 15, '#b0be99')
       r(40, -51, 8, 4, '#e9ad70')
       p.halo(40, -52, 20, '#bbd19148')
+      r(-20 + dx, -91, 29, 1, '#d97f4b')
+      for (let i = 0; i < 9; i++) {
+        r(-22 + dx + i * 5, -86, 2, 5, '#cc7540')
+        r(-18 + dx + i * 4, -59, 2, 4, '#bb8e5d')
+      }
+      r(-17 + dx, -81, 21, 2, '#d5814a')
+      r(-12 + dx, -71, 7, 9, '#ab704a')
+      r(-10 + dx, -70, 4, 6, '#da925c')
+      r(-5 + dx, -72, 12, 2, '#1a2636')
+      r(6 + dx, -73, 17, 1, '#beac79')
+      r(8 + dx, -72, 4, 1, '#fff4c4')
+      r(9 + dx, -71, 2, 2, '#cfe6de')
+      r(20 + dx, -65, 3, 1, '#f5c789')
+      r(14 + dx, -63, 6, 1, '#723a30')
+      p.path([-20, -51, -27, -45, -28, -40], '#547384', 2)
+      for (let i = 0; i < 4; i++) {
+        r(-24, -35 + i * 6, 28, 1, '#11283c')
+        r(-22, -34 + i * 6, 25, 1, '#527183')
+      }
+      r(-22, -44, 14, 2, '#283f54')
+      r(-17, -42, 2, 4, '#cfab66')
+      r(-3, -48, 3, 39, '#142735')
+      r(-4, -47, 1, 38, '#878069')
+      r(-17, -8, 6, 19, '#1b3443')
+      r(5, -7, 5, 27, '#233448')
+      r(43, -62, 9, 3, '#326455')
+      for (let i = 0; i < 3; i++) r(44, -58 + i * 3, 5 + i, 1, '#4d736e')
+      r(45, -45, 4, 1, '#7b817d')
+      r(40, -51, 5, 2, '#fac07c')
+      r(47, -49, 4, 4, '#ba7956')
+      p.path([1, -31, 22, -12, 28, -14], '#0c2436', 2)
+      r(32, -35, 7, 2, '#65838b')
+      p.patch(-19, -47, 18, 34, ['#9eabac33', '#192c3a33'], 36, 3, 1)
     })
+    if (!t.thin)
+      sprite(p, 'paper' + yaw, w * 1.006, h * 0.95, a * 0.93, 103, 152, 92, 113, (p) => {
+        const r = p.rect
+        const dx = -yaw
+        p.shape([0, 44, -32, 44, -47, -13, -27, -49, 0, -57], '#17293a')
+        p.shape([2, 41, -25, 41, -40, -12, -21, -46, 1, -51], '#726454')
+        r(-28 + dx, -86, 35, 39, '#392f35')
+        r(-31 + dx, -80, 23, 25, '#ce8650')
+        r(-28 + dx, -79, 11, 23, '#e5a66b')
+        r(-25 + dx, -77, 15, 8, '#633a31')
+        r(-31 + dx, -69, 4, 2, ink)
+        r(-30 + dx, -71, 6, 1, '#794838')
+        r(-34 + dx, -65, 6, 4, '#edb476')
+        r(-11 + dx, -70, 6, 9, '#cd8358')
+        r(-28 + dx, -92, 40, 14, '#314958')
+        r(-31 + dx, -84, 42, 8, '#597376')
+        r(-26 + dx, -86, 33, 3, '#a8a88b')
+        r(-34 + dx, -81, 34, 2, '#415c63')
+        r(-27 + dx, -54, 35, 11, '#703233')
+        r(-28 + dx, -51, 33, 3, '#bd5544')
+        for (let i = 0; i < 5; i++) r(-23 + i * 5, -52, 2, 9, '#a5483e')
+        const u = yaw * 2
+        p.shape([-77, -38 + u, -53, -33 + u, -40, -35 + u, -30, -7, -65, -6], '#d2c5a4')
+        p.path([-74, -36 + u, -56, -31 + u, -40, -33 + u], '#75524a', 2)
+        p.line(-56, -31 + u, -49, -7, '#977d60')
+        for (let i = 0; i < 7; i++) {
+          r(-72 + i, -27 + i * 3, 15, 1, '#847f72')
+          r(-52 + i, -28 + i * 3, 12, 1, '#7a7972')
+        }
+        r(-47, -18, 11, 9, '#cf8856')
+        r(-49, -18, 8, 4, '#eaaa71')
+        p.path([2, -29, -23, -7, -34, -12], '#202434', 16)
+        p.path([2, -32, -22, -11, -35, -16], '#836b54', 12)
+        p.path([2, -37, -24, -16, -32, -19], '#a98e69', 2)
+        r(-36, -23, 3, 12, '#56493e')
+      })
   }
   function handle(p, t, time, drag) {
     const b = t.box.rail
+    const r = p.rect
     const shift = drag?.kind === 'rail' ? drag.pull : 0
     const h = p.h,
       w = p.w
-    const angle = Math.sin(time * 0.003) * 0.06 + Math.sin(0.019 * time) * 0.1 * Math.max(0, 1 - time / 950)
+    const moving = ['tap', 'roll'].includes(t.motion?.action)
+    const braking = t.mode === 'doors' ? 1 : -1
+    const kick = moving ? Math.exp(-time / 530) * Math.sin(time * 0.0105) * 0.39 * braking : 0
+    const angle = Math.sin(time * 0.0029) * 0.068 + kick
     const draw = (x, y, size, off) => {
-      const dx = round(x + Math.sin(angle + off) * size * 2.4),
-        top = 0.218 * h
+      const top = Math.max(0.218 * h, t.box.display.y + t.box.display.h + 6)
+      const pull =
+        off === 0 && drag?.kind === 'rail' ? Math.max(-0.42, Math.min(0.42, (drag.x - drag.start.x) * 2.9)) : 0
+      const swing = angle + off * Math.sin(time * 0.003 + x) + pull
+      const dx = round(x + Math.sin(swing) * (y - top))
+      y -= round((1 - Math.cos(swing)) * (y - top))
       p.line(x, top, dx, y - size, '#081322', 8)
       p.line(x - 2, top, dx - 2, y - size, '#4a5f69', 2)
       rim(p, x - 8, top - 4, 16, 11, '#627887', '#a6b5b7', '#122334')
@@ -891,6 +1260,91 @@
       p.path(g, '#e2dac4', 6)
       p.line(dx - size, y + size * 0.53, dx + size, y + size * 0.53, '#e9a83d', 6)
       p.line(dx - size, y + size * 0.53 - 2, dx + size, y + size * 0.53 - 2, '#fff9ce', 2)
+      r(x - 2, top + 2, 4, 4, '#304652')
+      const grip = y + size * 0.53
+      for (let i = 0; i < 5; i++) r(dx + size * (0.5 + i * 0.07), grip - 1, 1, 3, '#946028')
+      r(dx - size * 0.5, grip + 2, size * 0.97, 2, '#a96428')
+      if (shift > 0 && off === 0) {
+        const k = Math.max(0.85, size / 16)
+        const bottom = h + 3
+        const elbow = Math.min(dx + 91 * k, p.w * 0.89)
+        p.shape(
+          [
+            dx - 11 * k,
+            grip + 4 * k,
+            dx + 13 * k,
+            grip + 2 * k,
+            dx + 19 * k,
+            grip + 22 * k,
+            elbow + 43 * k,
+            bottom,
+            elbow - 16 * k,
+            bottom,
+            dx - 7 * k,
+            grip + 24 * k,
+          ],
+          ink
+        )
+        p.shape(
+          [
+            dx - 10 * k,
+            grip + 5 * k,
+            dx + 11 * k,
+            grip + 3 * k,
+            dx + 17 * k,
+            grip + 22 * k,
+            dx - 6 * k,
+            grip + 23 * k,
+          ],
+          '#b46a4b'
+        )
+        p.shape(
+          [dx - 6 * k, grip + 17 * k, dx + 12 * k, grip + 10 * k, elbow + 38 * k, bottom, elbow - 14 * k, bottom],
+          '#415b80'
+        )
+        p.shape(
+          [dx + 7 * k, grip + 13 * k, dx + 14 * k, grip + 11 * k, elbow + 39 * k, bottom, elbow + 20 * k, bottom],
+          '#223952'
+        )
+        p.shape(
+          [
+            dx - 9 * k,
+            grip + 15 * k,
+            dx + 15 * k,
+            grip + 10 * k,
+            dx + 20 * k,
+            grip + 23 * k,
+            dx - 5 * k,
+            grip + 30 * k,
+          ],
+          '#273e5b'
+        )
+        p.line(dx - 8 * k, grip + 17 * k, dx + 15 * k, grip + 11 * k, '#8092a8', round(3 * k))
+        p.line(dx - 5 * k, grip + 28 * k, dx + 19 * k, grip + 22 * k, '#a99772', round(3 * k))
+        for (let i = 0; i < 9; i++)
+          p.line(
+            dx + (-6 + i * 2.4) * k,
+            grip + (19 - i * 0.62) * k,
+            dx + (-3 + i * 2.4) * k,
+            grip + (26 - i * 0.62) * k,
+            '#596d83',
+            1
+          )
+        for (let j = 0; j < 3; j++) {
+          const y = grip + (38 + j * 14) * k
+          p.line(dx + (j * 6 + 1) * k, y, dx + (j * 6 + 15) * k, y + 5 * k, '#72849a', 2)
+          p.line(dx + (j * 6 + 2) * k, y + 2, dx + (j * 6 + 16) * k, y + 6 * k, '#223854', 3)
+        }
+        for (let i = 0; i < 4; i++) {
+          const x = dx + (i - 2) * 6 * k
+          rim(p, x, grip - 7 * k, 7 * k, 16 * k, '#ce7d49', '#ffcd8c', '#764332', 1)
+          r(x + k, grip - 4 * k, 4 * k, 3 * k, '#fed399')
+          r(x + k, grip + 4 * k, 3 * k, 1, '#944b32')
+        }
+        p.line(dx - 10 * k, grip + 10 * k, dx + 2 * k, grip + 4 * k, '#894627', round(8 * k))
+        p.line(dx - 11 * k, grip + 9 * k, dx + 2 * k, grip + 4 * k, '#df9b68', round(6 * k))
+        r(dx - k, grip + 2 * k, 4 * k, 2 * k, '#fed399')
+      }
     }
     const k = Math.min(b.h * 0.41, b.w * 0.39)
     draw(b.c, b.cy + k * 0.96 * shift, k, 0)
@@ -911,7 +1365,7 @@
       )
     const z = t.stops[t.u.cursor]
     const sign = t.u.over ? Transit.street(z.z, (z.z + 3) % 6) : z.name
-    const x = w * (t.mode === 'doors' ? 0.38 : 0.42) + a * w
+    const x = w * (t.mode === 'doors' ? (t.thin ? 0.32 : 0.38) : 0.42) + a * w
     const y = h * 0.47
     const width = Math.min(155, w * 0.32)
     tube(p, x, y, h * 0.31, 7)
@@ -959,7 +1413,16 @@
       waiting = !a.naturalWidth
       if (platform) {
         street(q, t, 0.38, 0.716)
-        if (t.mode === 'stop') bus(q, t)
+        const other = t.box.across
+        if (other && (!t.other || t.other.closed || t.other.idle)) {
+          tube(q, other.c, other.y, h * 0.38 - other.y, 7)
+          enamel(q, other, '#834437')
+        }
+        if (t.mode === 'stop') {
+          secondBus(q, t)
+          if (t.q.closed || t.q.idle) emptyStop(q, t)
+          else bus(q, t)
+        }
         shelter(q, t)
       }
       if (t.mode === 'street') crossing(q, t)
@@ -971,6 +1434,20 @@
     const powder = t.w.precip > 0.02 || t.w.storm
     if (cabin) {
       const haze = t.w.temp < 0 ? '#b1cfe1b0' : '#b1cfe143'
+      glass.ctx.save()
+      glass.ctx.globalAlpha = t.sun ? 0.105 : 0.17
+      for (const x of [w * 0.11, w * 0.67, w * 0.95]) {
+        const dx = x + w * 0.087
+        glass.rect(x, h * 0.264, w * 0.09, 3, '#fff3ca')
+        glass.rect(x + 1, h * 0.273, w * 0.09, 1, '#efd99b')
+        glass.rect(x, h * 0.316, 2, h * 0.38, '#f3c188')
+        glass.path([dx, h * 0.23, dx, h * 0.29, dx - 9, h * 0.328, dx + 9, h * 0.328, dx, h * 0.29], '#ffffff', 3)
+      }
+      glass.clip([0, h * 0.27, w, h * 0.27, w, h * 0.75, 0, h * 0.75], () => {
+        person(glass, w * 0.195, h * 0.84, h / 109, 4, 0, true)
+        person(glass, w * 0.7, h * 0.83, h / 107, 3)
+      })
+      glass.ctx.restore()
       glass.fade(0, h * 0.23, w, h * 0.44, haze, '#aac4df0b')
       glass.fade(0, h * 0.59, w, h * 0.2, '#c2ddea03', haze)
       glass.patch(0, h * 0.24, w, h * 0.53, ['#aec3d31d', '#dce6f135', '#f9f9e40e'], w * h * 0.008, 4, 2)
@@ -1005,7 +1482,7 @@
       }
       ctx.drawImage(layer, 0, 0)
       if (cabin) {
-        if (!t.thin || t.mode !== 'doors') passengers(p, t, round(span * 2 * Math.cos(time * 0.013)))
+        if (!t.thin || t.mode !== 'doors') passengers(p, t, round(bump * 2 * Math.cos(time * 0.013)))
         handle(p, t, time, drag)
       }
       if (t.mode === 'street') {
@@ -1013,18 +1490,58 @@
         const c = t.c
         const x = b.walker.c
         const y = b.walker.y + b.walker.h
-        const moved = action === 'step' && t.motion.previous?.foot?.step !== t.u.foot.step && c.far
-        const ease = moved ? Math.max(0, span * 2 - 1) : 0
+        const f = t.u.foot
+        const old = t.motion?.previous?.foot
         const active = drag?.kind === 'walk' && drag.moved
-        const dx = active ? (drag.x * w - x) * 0.84 : 0
-        const xx = x + (w * 0.5 - x) * ease + dx
-        const yy = y + (h * 0.914 - y) * ease - (active ? h * 0.17 * drag.progress : 0)
+        const moved = (action === 'step' || action === 'retreat') && old && !active
+        const rate = t.u.pace === 1 ? 1.76 : t.u.pace === -1 ? 0.73 : 1
+        const ease = moved && !still ? Math.max(0, 1 - (time * rate) / 430) : 0
+        const initial = (n) => (n.step % 2 ? 0.565 : 0.92)
+        const base = (n) => (n.step % 2 ? 0.222 : 0.358) * (n.progress || 0) * 0.25
+        const offset = (n) => (n.progress ? n.side : n.step % 2 ? n.lane : -1)
+        const at = (i) => (i === -1 ? 0.5 : i ? 0.75 : 0.25)
+        let xx = x,
+          yy = y
+        if (active) {
+          const start = at(offset(f)) * w
+          const target = at(drag.retreat ? (c.far ? f.lane : -1) : drag.lane) * w
+          const a = Math.max(
+            0,
+            Math.min(1, drag.retreat ? 1 : Math.abs(drag.x - drag.start.x) * 4 + drag.progress * 2)
+          )
+          xx = start + (target - start) * a
+          yy = h * (initial(f) - (c.far ? 0.222 : 0.358) * drag.progress)
+        } else if (ease > 0) {
+          const dx = at(offset(old)) * w
+          const dy = h * (initial(old) - base(old))
+          const route = old.step !== f.step && !c.far
+          xx = x + ease * ease * (dx - x)
+          yy = route ? y : y + ease * (dy - y)
+        }
+        const go = !!ease || active
+        if (f.progress || active || c.far) {
+          const start = c.far ? h * 0.566 : h * 0.919
+          const length = round(Math.max(0, start - yy) / 9)
+          for (let i = 0; i < length; i++) {
+            const step = (i % 2 ? 1 : -1) * 4
+            r(xx + step - 2, start - i * 9, 4, 7, '#203246a6')
+            r(xx + step - 1, start - i * 9, 3, 1, '#394d5d')
+          }
+        }
         const red = c.lanes.findIndex((l) => l.issue === 'red')
         const flow = wrap(time * 0.117, w + 260) - 120
         car(p, flow, c.far ? 0.737 * h : 0.492 * h, k * 0.88, c.far)
         if (red >= 0) car(p, w * (red === 0 ? 0.25 : 0.75), h * (c.far ? 0.496 : 0.735), k * 1.09, !c.far)
-        person(p, xx, yy, k * (c.far ? 1.04 : 1.34), 0, Math.sin(time * 0.029) * Number(ease > 0), xx > w * 0.52)
-        breathe(p, xx + 12 * k, yy - 44 * k, k, time)
+        const height = k * (c.far ? 1.04 : 1.34)
+        person(p, xx, yy, height, 0, go ? Math.sin((time * 0.025 + yy * 0.2) * rate) : 0, xx > w * 0.52)
+        breathe(p, xx + (xx > w * 0.52 ? -10 : 10) * height, yy - 33 * height, height, time)
+        if (active) {
+          const color = c.lanes[drag.lane].blocked ? '#ee8d5c' : '#ffdc8e'
+          const tx = xx - 20,
+            ty = yy + 7
+          const dots = drag.steps + (drag.lane === f.side ? f.progress : 0)
+          for (let i = 0; i < 4; i++) rim(p, tx + i * 10, ty, 9, 5, i < dots ? color : steel, ink, night, 1)
+        }
         for (let i = 0; i < 2; i++)
           if (over === 'lane' + i || (drag?.kind === 'walk' && drag.lane === i)) {
             const lane = b['lane' + i]
@@ -1035,14 +1552,31 @@
       }
       if (platform) {
         const k = Math.min(1.83, h / 298, w / 190)
-        const x = w * (t.thin ? 0.507 : 0.545),
+        const x = w * (t.mode === 'lost' ? 0.36 : t.thin ? 0.507 : 0.545),
           y = h * 0.89
         person(p, x, y, k)
         breathe(p, x + 10 * k, y - 33 * k, k, time)
-        if (!t.thin) person(p, w * 0.63, h * 0.835, k * 0.87, 2, 0, true)
+        if (t.mode === 'stop' && !(t.q.closed || t.q.idle)) {
+          const a = still ? 0.4 : Math.max(0, Math.min(1, (time - 220) / 2300))
+          if (!t.thin) {
+            const dx = w * (0.62 + 0.069 * a)
+            const dy = h * (0.832 - 0.087 * a)
+            person(p, dx, dy, k * 0.92, 2, a === 1 ? 0 : Math.sin(time * 0.018))
+            if (time > 1250 || still)
+              person(
+                p,
+                w * (0.876 - 0.059 * Math.min(1, (time - 1250) / 3000)),
+                h * 0.718,
+                k * 0.85,
+                4,
+                -0.56,
+                true
+              )
+          } else person(p, w * 0.581, h * 0.735, k * 0.76, 2, -0.55)
+        }
         if (b.warm) breathe(p, b.warm.c, b.warm.y + 3, 1.1, time + 920)
         if (t.mode === 'lost') car(p, wrap(time * 0.123, w + 180) - 90, h * 0.55, t.scale, true)
-        if (b.door && !t.q.closed) {
+        if (b.door && !(t.q.closed || t.q.idle)) {
           const a = still ? 0.6 : 0.42 + 0.29 * Math.cos(time * 0.004)
           ctx.globalAlpha = a
           p.halo(b.door.c, b.door.y + b.door.h, 50, '#ffdf935e')
@@ -1052,6 +1586,11 @@
       if (t.mode === 'reader') {
         if (drag?.ready) p.halo(b.pad.c, b.pad.cy, b.pad.h, '#90ffb3b0')
         hand(p, t, drag)
+        if (t.card || drag?.ready) {
+          const y = b.pad.y + 8 + wrap(time * 0.053, b.pad.h - 16)
+          r(b.pad.x + 8, y, b.pad.w - 16, 1, '#83f7ca')
+          r(b.pad.x + 8, y + 1, b.pad.w - 16, 4, '#60dfc233')
+        }
       }
       if (!cabin && t.mode !== 'reader' && t.mode !== 'map') {
         if (powder || wind > 6)

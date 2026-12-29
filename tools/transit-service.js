@@ -13,7 +13,7 @@ function command(s) {
       const q = T.service(s)
       return [
         'transit',
-        q.wrong ? 'cross' : q.closed ? (q.special ? 'line' : 'wait') : 'hail',
+        q.wrong ? 'cross' : q.idle ? 'wait' : q.closed ? 'line' : 'hail',
         ...(q.closed && q.special ? ['1'] : []),
       ]
     }
