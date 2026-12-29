@@ -1,1177 +1,1533 @@
 ;(() => {
   'use strict'
-  const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
-  const box = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`
-  const oval = (x, y, w, h, c) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
-  const path = (d, c, stroke = '') => `<path d="${d}" fill="${c}"${stroke ? ' stroke="' + stroke + '"' : ''}/>`
-  const line = (d, c) => path(d, 'none', c)
-  const text = (x, y, n, c, body) =>
-    `<text x="${x}" y="${y}" font-size="${n}" fill="${c}" font-family="Fusion Pixel SC, sans-serif" font-weight="bold">${body}</text>`
-  const group = (name, b) => `<g class="gy-${name}">${b}</g>`
-  const at = (x, y, b, scale = 1) => `<g transform="translate(${x} ${y}) scale(${scale})">${b}</g>`
-  const svg = (w, h, body) =>
-    `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`
-  const grad = (name, colors, halo = false) => {
-    const tag = halo ? 'radialGradient' : 'linearGradient'
-    return (
-      `<${tag} id="gy-${name}"${halo ? '' : ' x2="0" y2="1"'}>` +
-      colors.map((c, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${c}"/>`).join('') +
-      `</${tag}>`
-    )
-  }
-  const ink = '#122536',
-    cream = '#fff2d2',
-    glow = '#ffda76',
-    red = '#eb573b',
-    dark = '#4c2930',
-    blue = '#238687'
-  const steam = (x, y, smoke = false) =>
-    at(
-      x,
-      y,
-      rep(3, (i) =>
-        at(
-          i * 11 - 11,
-          0,
-          group(
-            'vapor gy-v' + i,
-            path(
-              'M-3 1V-8L1 -13V-18L-2 -24V-31L2 -36L1 -30L4 -23L6 -17V-10L2 -6V1Z',
-              smoke ? '#403b48cd' : '#fffde2a1'
-            )
-          )
-        )
-      )
-    )
-  const raw = {
-    mackerel: ['#4c95af', '#a8deda', '#315373'],
-    squid: ['#c9838c', '#ffe2cc', '#873951'],
-    prawns: ['#a3b8bc', '#e1f1db', '#688093'],
-    salmon: ['#ed7858', '#ffdab3', '#b44d44'],
-    shells: ['#e2b5a1', '#fff0ce', '#ad6770'],
-    eel: ['#805769', '#d49589', '#573644'],
-    tofu: ['#f9e6ba', '#fff9de', '#dcb381'],
-    potato: ['#f5c863', '#fff19e', '#ad7953'],
-    corn: ['#deb34c', '#ffe392', '#b58446'],
-  }
-  const seared = ['#e28c37', '#ffe3a0', '#9b4532']
-  const char = ['#613b36', '#9d5943', '#352834']
-  function fillet(key, level = 2, face = 0) {
-    const [c, light, shade] = level === 3 ? char : level === 2 ? seared : raw[key]
-    const skin = level === 3 ? ink : level === 2 ? dark : shade
-    const stripes = (x, y, n) =>
-      rep(n, (i) => at(x + 6 * i, y, path('M0 0H2L-2 8H-4Z', skin) + line('M3 0L-1 8', light)))
-    let body
-    if (key === 'mackerel') {
-      body =
-        path('M1 5L15 12L24 6L32 4H44L52 8L56 16L52 22L41 26H27L15 20L2 26L6 16Z', ink) +
-        path('M3 8L16 14L25 8L34 6H44L51 10L54 16L49 21L40 24H28L16 18L5 23L8 16Z', c) +
-        path('M14 16L25 11L34 10L44 10L39 6H33L25 8Z', shade) +
-        path('M16 18L30 21H42L51 18L48 22L39 24H28Z', light) +
-        stripes(25, 11, 3) +
-        box(46, 12, 4, 4, skin) +
-        box(47, 12, 2, 2, cream) +
-        line('M42 11L40 15L42 20', skin)
-    } else if (key === 'squid') {
-      body =
-        path('M5 29L47 5L51 7L7 31Z', '#a66139') +
-        line('M6 29L50 5', glow) +
-        at(12, 21, path('M0 -4L-6 -7H-11V-4H-7L0 0L-7 -2H-11V1H-6L0 4L9 5L13 0L4 -9H-2Z', c, skin)) +
-        rep(4, (i) =>
-          at(
-            19 + 7 * i,
-            17 - i * 3,
-            path('M0 -6L6 -8L13 5L7 8L3 7L-3 -4Z', c, skin) +
-              path('M-1 -5L3 -6L7 1L4 2Z', light) +
-              box(7, 3, 3, 2, shade)
-          )
-        )
-    } else if (key === 'prawns') {
-      body = rep(2, (i) =>
-        at(
-          4 + i * 23,
-          3 + i * 3,
-          path(
-            'M0 6L6 2H16L22 6L25 12V17L21 22H14L10 18L4 24L2 19L5 16L1 11L7 12L12 16H16L17 12L13 9H4Z',
-            c,
-            skin
-          ) +
-            path('M3 6L8 3H14L19 6L17 8L11 5H7Z', light) +
-            line('M14 3L12 9M20 5L15 10M23 10L18 12M24 15L17 14M22 20L17 16', shade) +
-            box(6, 5, 3, 3, ink) +
-            line('M5 7L-4 10M6 8L-1 13', skin)
-        )
-      )
-    } else if (key === 'salmon') {
-      body =
-        path('M3 23V13L8 7L21 3H35L46 7L53 15V26H43L36 17H21L15 26H6Z', ink) +
-        path('M5 20V13L10 8L22 5H34L44 8L51 16V24H44L36 15H20L14 24H8Z', c) +
-        line('M28 5V14M23 5L20 10L15 14L10 23M17 7L12 12L7 15M33 5L36 10L42 14L48 24M39 7L43 11L51 15', light) +
-        box(23, 11, 10, 3, shade) +
-        box(26, 10, 4, 2, light)
-    } else if (key === 'shells') {
-      body = rep(2, (i) =>
-        at(
-          1 + i * 25,
-          1 + i * 5,
-          path(
-            'M3 14L1 8L5 4H9L12 1H17L20 4H24L28 9L25 15L19 21L20 24H9L10 21Z',
-            level === 3 ? shade : '#efad88',
-            ink
-          ) +
-            line('M5 6L12 19M9 4L14 19M15 2V19M21 4L16 20M25 6L18 20', dark) +
-            oval(15, 14, 8, 6, shade) +
-            oval(15, 12, 7, 5, c) +
-            box(11, 9, 6, 2, light) +
-            box(17, 13, 3, 2, skin)
-        )
-      )
-    } else if (key === 'eel') {
-      body = rep(3, (i) =>
-        at(
-          1 + 17 * i,
-          3 + (i % 2) * 3,
-          path('M5 0H21L16 21H0Z', ink) +
-            path('M6 2H19L15 18H2Z', c) +
-            rep(4, (j) => at(5 - j, 4 + j * 4, box(1, 0, 11, 2, shade) + box(4, 0, 6, 1, light)))
-        )
-      )
-    } else if (key === 'corn') {
-      body = rep(2, (i) =>
-        at(
-          3 + 23 * i,
-          3 + i * 3,
-          path('M3 3H21L24 7V18L20 22H3L0 18V6Z', shade, ink) +
-            rep(4, (j) => rep(4, (k) => box(1 + j * 5, 4 + k * 4, 4, 3, (k + j) % 4 ? c : light))) +
-            box(22, 7, 2, 10, light)
-        )
-      )
-    } else if (key === 'potato') {
-      body = rep(4, (i) =>
-        at(
-          3 + i * 11,
-          3 + (i % 2) * 7,
-          path('M1 18L9 1H15L17 9L7 19Z', shade, skin) +
-            path('M1 17L10 2H14L8 16Z', c) +
-            line('M5 14L11 4', light)
-        )
-      )
-    } else {
-      body = rep(2, (i) =>
-        at(
-          3 + i * 23,
-          4 + i * 4,
-          path('M0 13L6 0H25V7L19 21H0Z', shade, ink) +
-            path('M0 13L6 0H25L19 13Z', c) +
-            box(2, 14, 16, 2, light) +
-            stripes(9, 3, 3)
-        )
-      )
+  const ink = '#131521',
+    black = '#101222',
+    rim = '#ffde94',
+    milk = '#fff4dc',
+    clay = '#843934',
+    night = '#13263b',
+    umber = '#492427'
+  const sprites = new Map()
+  function stamp(p, id, x, y, w, sw, sh, fn) {
+    if (!sprites.has(id)) {
+      if (sprites.size > 176) sprites.delete(sprites.keys().next().value)
+      const el = document.createElement('canvas')
+      const brush = CampPixel.create(el, id.length * 831 + 1155, sw, sh)
+      fn(brush)
+      sprites.set(id, el)
     }
-    if (level === 1) body += box(20, 15, 16, 1, '#fff1bf9c') + box(22, 17, 4, 1, cream)
-    if (level === 2)
-      body += rep(6, (i) => box(12 + ((i * 7) % 30), 10 + ((i * 5) % 9), 3, 1, i % 2 ? cream : dark))
-    return face ? '<g transform="translate(56 0) scale(-1 1)">' + body + '</g>' : body
+    p.ctx.drawImage(
+      sprites.get(id),
+      Math.round(x - w / 2),
+      Math.round(y - (w * sh) / sw / 2),
+      Math.round(w),
+      Math.round((w * sh) / sw)
+    )
   }
-  function pickle(k) {
-    const [a, b] = {
-      kelp: ['#1a6752', '#6bbe60'],
-      radish: ['#f3c774', '#fff3be'],
-      kimchi: ['#cb4f2b', '#ff9f51'],
-    }[k]
-    return (
-      path('M1 8H31L27 18H5Z', ink) +
-      path('M3 9H29L25 16H7Z', '#90c6bc') +
-      oval(16, 8, 15, 6, cream) +
-      oval(16, 8, 13, 5, a) +
-      rep(7, (i) =>
-        at(
-          5 + ((i * 8) % 18),
-          2 + ((i * 7) % 8),
-          k === 'kelp' ? path('M0 0L7 2L5 6L1 4H4V3L-1 2Z', i % 2 ? a : b) : path('M0 3L4 0L8 1L7 4L3 5Z', b, a)
-        )
+  function wood(p, x, y, w, h, pale = false) {
+    const { rect, rand, line, pick, patch } = p
+    rect(x - 1, y - 1, w + 2, h + 3, ink)
+    const dark = pale ? '#874431' : '#4e292a'
+    for (let j = 0; j < h; j += 18) {
+      const l = Math.min(18, h - j)
+      rect(
+        x,
+        y + j,
+        w,
+        l - 1,
+        pick(pale ? ['#c5804d', '#cf8e55', '#cc894e'] : ['#8c4736', '#954c38', '#9e5339', '#8b4a3b'])
       )
-    )
-  }
-  function rice(k, side) {
-    return (
-      oval(34, 39, 30, 5, '#1a223474') +
-      path('M4 19H64L58 32L46 40H22L10 32Z', ink) +
-      path('M6 20H62L56 31L46 38H22L12 31Z', '#b43f31') +
-      path('M9 24H59L57 28H11Z', red) +
-      box(23, 37, 23, 2, glow) +
-      oval(34, 20, 30, 10, cream) +
-      oval(34, 19, 26, 8, '#b4caba') +
-      oval(34, 17, 25, 9, '#fff9df') +
-      rep(23, (i) => box(14 + ((i * 13) % 40), 13 + ((i * 17) % 12), 2, 1, '#cfb499')) +
-      at(6, 0, fillet(k)) +
-      at(45, 26, pickle(side), 0.83)
-    )
-  }
-  const food = (k, done = false) => svg(56, 32, fillet(k, done ? 2 : 0))
-  const sideDish = (k) => svg(32, 20, pickle(k))
-  function burner(hot, w = 68) {
-    return at(
-      -w / 2,
-      0,
-      rep(11, (i) =>
-        at(
-          3 + (i * (w - 5)) / 11,
-          0,
-          group(
-            'blaze gy-b' + (i % 3),
-            path('M-3 0V-6L0 -11L3 -6V0Z', hot ? red : '#428ddc') +
-              path('M-2 0L0 -7L2 0Z', hot ? glow : '#84fffe')
-          )
-        )
-      )
-    )
-  }
-  function hob(p, fire, last) {
-    const burnt = p && Galley.burnt(p)
-    const level = p
-      ? burnt
-        ? 3
-        : p.heat[1 - p.face] >= Galley.target(p, 1 - p.face)
-          ? 2
-          : p.heat[p.face]
-            ? 1
-            : 0
-      : 0
-    const point = (x, y, delay) =>
-      at(x, y, group('oil gy-v' + delay, box(-1, -1, 3, 2, cream) + box(0, -2, 1, 4, glow)))
-    const skillet =
-      path('M90 39L135 20L141 26L96 46Z', ink) +
-      path('M98 37L134 22L138 25L101 41Z', '#ad6542') +
-      line('M102 36L133 23', glow) +
-      box(98, 35, 6, 6, '#e0c6a7') +
-      oval(66, 43, 47, 20, ink) +
-      oval(66, 41, 46, 18, '#966151') +
-      box(32, 49, 70, 5, '#4b4450') +
-      oval(66, 37, 47, 18, '#f4cf8c') +
-      oval(66, 37, 45, 17, '#64545c') +
-      oval(66, 38, 40, 14, '#38404b') +
-      oval(66, 40, 36, 11, '#212d39') +
-      rep(4, (i) => box(41 + i * 11, 48 + (i % 2), 8, 1, '#b99057')) +
-      (p
-        ? oval(66, 40, 33, 10, '#c8903447') +
-          rep(12, (i) => box(37 + ((i * 9) % 60), 36 + ((i * 7) % 10), 2, 1, '#ffcc4c'))
-        : '')
-    const plate = at(
-      66,
-      35,
-      (p ? group('catch', at(-28, -16, fillet(p.key, level, p.face))) : '') +
-        (last ? group('gone', at(-28, -16, fillet(last))) : '') +
-        (p && fire && !burnt ? point(30, 0, 1) + point(-28, -4, 0) + point(-23, 7, 2) : '') +
-        (p && (burnt || level === 2) ? steam(0, 0, burnt) : '')
-    )
-    const base =
-      box(8, 52, 116, 17, ink) +
-      box(10, 54, 112, 13, '#375961') +
-      box(10, 54, 112, 3, '#75a699') +
-      box(16, 55, 100, 10, ink) +
-      box(27, 62, 79, 4, '#9e6240') +
-      box(30, 62, 72, 1, '#d59a57') +
-      (p && fire && !burnt ? at(66, 62, burner(fire === 2, 74)) : '') +
-      rep(2, (i) => box(18 + 90 * i, 52, 6, 12, '#8e8979') + box(19 + 90 * i, 52, 3, 2, cream))
-    const turner = at(
-      88,
-      44,
-      group(
-        'blade',
-        path('M-31 3L-21 -6H1L3 -2H37V3H4L1 7H-24Z', '#ebebcd', ink) +
-          rep(4, (i) => box(i * 4 - 17, -3, 2, 7, '#62818a')) +
-          box(19, -4, 30, 9, red) +
-          box(23, -3, 24, 2, glow)
-      )
-    )
-    return svg(142, 70, base + group('iron', skillet) + plate + turner)
-  }
-  function tugboat() {
-    return (
-      path('M0 0H55L48 10H8Z', ink) +
-      path('M4 3H51L48 7H7Z', red) +
-      box(15, -10, 27, 10, cream) +
-      box(13, -12, 31, 3, '#b84e36') +
-      rep(4, (i) => box(17 + i * 6, -8, 4, 4, blue)) +
-      box(26, -27, 2, 16, ink) +
-      path('M28 -26H37L34 -24L37 -22H28Z', glow) +
-      line('M0 -1L27 -20L55 -1', dark) +
-      box(6, -7, 5, 7, '#3b5164') +
-      rep(3, (i) => box(9 + i * 16, 10 + (i % 2), 11, 1, cream))
-    )
-  }
-  function port(s, coastal) {
-    const hour = W.minute(s) / 60
-    const dusk = hour >= 16 || hour < 8
-    const night = hour >= 18 || hour < 7
-    const snow = /雨|雪/.test(W.forecast(s).sky)
-    const sky = night
-      ? ['#101d43', '#503956', '#cf6b53']
-      : dusk
-        ? ['#4d648b', '#fe9671', '#ffdf92']
-        : ['#2384ad', '#89d7dc', '#ffdf9f']
-    const defs =
-      '<defs>' +
-      grad('sky', sky) +
-      grad('sea', night ? ['#40507a', '#19233c'] : ['#6bb8ba', '#274f70']) +
-      grad('sun', ['#ffdb89c4', '#fff7c000'], true) +
-      grad('lamp', ['#ffcf58bc', '#ff763900'], true) +
-      grad('tile', ['#26333c', '#4b6b6a', '#c2865e']) +
-      grad('pine', ['#eea04a', '#a15337', '#842f2d']) +
-      '</defs>'
-    if (!coastal) return defs + town(s)
-    const skyline = rep(24, (i) => {
-      const h = 5 + ((17 * i) % 19)
-      return at(
-        i * 21,
-        75 - h,
-        box(0, 0, 22, h, i % 3 ? '#406175' : '#56687f') +
-          box(3, -3, 9, 3, '#416172') +
-          rep(5, (j) => box(2 + j * 4, 2 + ((i * j) % 4), 2, 2, (j + i) % 2 && dusk ? glow : '#8a9995'))
-      )
-    })
-    const crane =
-      path('M0 0L7 -36H15L20 0H15L12 -22L10 -24L5 0Z', '#32475d') +
-      box(0, -30, 18, 7, '#974637') +
-      box(2, -29, 8, 4, glow) +
-      path('M5 -31L47 -55L49 -52L13 -29Z', '#425773') +
-      line('M1 -31L8 -46L12 -46L19 -40M9 -45L48 -54M47 -52V-27', ink) +
-      box(46, -29, 3, 4, ink) +
-      box(39, -26, 16, 8, '#9e553d') +
-      rep(4, (i) => box(40 + i * 4, -25, 1, 6, '#ed8864'))
-    const sea =
-      box(0, 75, 480, 46, 'url(#gy-sea)') +
-      rep(2, (k) =>
-        group(
-          'wave gy-w' + k,
-          rep(45, (i) =>
-            box(
-              (i * 157 + k * 83) % 480,
-              76 + ((i * 13 + k) % 29),
-              4 + ((i * 7) % 18),
-              1,
-              [cream, '#2e6687', '#d87e64', '#88d2c4'][i % 4]
-            )
-          )
-        )
-      ) +
-      at(0, 86, group('boat', group('bob', tugboat()))) +
-      at(396, 80, group('bob', tugboat()), 0.72)
-    return (
-      defs +
-      box(0, 0, 480, 80, 'url(#gy-sky)') +
-      oval(396, 50, 49, 49, 'url(#gy-sun)') +
-      oval(396, 50, 14, 14, cream) +
-      rep(12, (i) => box((i * 73) % 459, 22 + ((i * 13) % 40), 20 + ((i * 31) % 34), 2 + (i % 4), '#ffefd65a')) +
-      rep(5, (i) => at(48 + i * 12, 37 + ((i * 7) % 15), path('M-5 -3L-2 -2L0 0L3 -3H5L0 2Z', cream))) +
-      skyline +
-      at(82, 77, crane) +
-      at(325, 77, crane, 0.76) +
-      sea +
-      (snow
-        ? group(
-            'snow',
-            rep(129, (i) => box((i * 71) % 506, ((i * 43) % 134) - 26, 2, 1 + (i % 2), cream))
-          )
-        : '') +
-      box(0, 97, 480, 4, ink) +
-      box(0, 97, 480, 1, '#9a6e53') +
-      rep(8, (i) => box(6 + i * 64, 93, 5, 19, ink))
-    )
-  }
-  const sprinkles = (spice) =>
-    spice && spice !== 'plain'
-      ? rep(8, (i) =>
-          box(
-            21 + ((i * 11) % 26),
-            9 + ((i * 7) % 14),
-            3,
-            2,
-            { pepper: ink, chili: red, vinegar: '#853436' }[spice]
-          )
-        )
-      : ''
-  const noodles = (zone) =>
-    rep(6, (i) => at(11, 13 + i * 2, line('M0 3L8 1L20 4L32 0L44 3', i % 2 ? glow : cream))) +
-    (zone === 1
-      ? rep(3, (i) =>
-          at(
-            23 + i * 11,
-            14 + (i % 2) * 5,
-            oval(0, 1, 6, 6, '#e5a272') + oval(0, 0, 5, 5, cream) + box(-3, -3, 4, 2, '#fff')
-          )
-        )
-      : '')
-  function localFood(zone) {
-    const pork = '#9f4831'
-    const onion = '#267b4a'
-    const squash = '#ffb832'
-    const spread = (n, piece) => rep(n, (i) => at(12 + ((i * 13 + 7) % 32), 8 + ((i * 7 + 4) % 10), piece(i)))
-    const cube = (c, top = glow) =>
-      path('M0 3L4 0H12V7L8 10H0Z', c, dark) + path('M1 3L4 0H11L8 3Z', top) + line('M8 4V9', dark)
-    const strips = (c, top) =>
-      rep(4, (i) => at(0, i * 4, path('M0 2L9 -2L20 0L17 4L1 6Z', c, dark) + line('M3 2L10 0L15 1', top)))
-    const leaf = (c) => path('M0 0L6 -3L11 2L11 5L5 8L0 5Z', c, onion) + line('M3 1L8 5', cream)
-    const egg =
-      oval(32, 16, 19, 10, '#e3ac77') +
-      oval(32, 14, 19, 10, cream) +
-      oval(32, 13, 8, 6, '#ff992d') +
-      box(29, 10, 6, 2, glow)
-    switch (zone) {
-      case 0:
-        return spread(12, (i) => (i % 3 ? leaf(i % 2 ? '#bfce56' : cream) : cube(pork)))
-      case 1:
-        return rep(5, (i) =>
-          at(
-            8 + i * 9,
-            8 + (i % 2) * 7,
-            path('M0 9L1 4L6 0H11L16 4L18 9L13 12H4Z', cream, '#995d38') +
-              line('M2 8L7 6L11 6L16 8M6 6L5 2M10 5V1M13 7L14 3', '#d09153')
-          )
-        )
-      case 6:
-        return oval(28, 17, 20, 9, '#b4492c') + spread(10, (i) => cube(i % 3 ? pork : '#d98031'))
-      case 7:
-        return spread(8, (i) =>
-          i % 2
-            ? path('M0 0L15 3L11 13L1 9Z', '#224141')
-            : path('M-3 1L4 3L10 -2L12 3L18 1L13 11L5 12Z', cream, '#bf8239') + oval(8, 7, 4, 3, '#ffa46c')
-        )
-      case 8:
-        return egg
-      case 9:
-        return spread(7, (i) =>
-          i % 2 ? cube(squash, cream) : box(0, 1, 16, 3, cream) + oval(8, 3, 6, 5, pork) + line('M5 1H11', glow)
-        )
-      case 10:
-        return (
-          oval(27, 18, 18, 9, '#b35723') +
-          rep(5, (i) =>
-            at(
-              11 + 8 * i,
-              8 + Math.abs(2 - i) * 2,
-              path('M0 1H7L11 13L5 16Z', '#d87e25', dark) + line('M2 3L6 13', cream) + box(4, 5, 2, 3, glow)
-            )
-          )
-        )
-      case 11:
-        return at(12, 9, strips('#b03425', '#ff9664')) + at(36, 9, strips('#edc189', cream))
-      case 12:
-        return (
-          spread(4, () => cube(cream)) +
-          rep(3, (i) =>
-            at(
-              12 + i * 12,
-              6 + i * 3,
-              path('M0 11L9 0L17 2L12 13H0Z', glow, pork) + path('M1 10L14 8L11 12H1Z', pork)
-            )
-          )
-        )
-      case 13:
-        return (
-          spread(30, (i) => box(0, 4, 3, 2, i % 2 ? '#ab6d3a' : '#9c4b53')) +
-          path('M30 9L52 17L55 14L58 18L55 23L52 21L32 15Z', cream, dark) +
-          path('M14 15L19 7L29 4L43 11L40 18L27 23H18Z', '#a54b2e', dark) +
-          line('M18 14L23 9L31 8', glow)
-        )
-      case 14:
-        return rep(5, (i) =>
-          at(
-            10 + i * 9,
-            5 + (i % 2) * 6,
-            box(4, 6, 6, 9, '#edbb77') + oval(7, 5, 8, 6, '#773e2e') + line('M4 2L10 7M10 2L4 7', cream)
-          )
-        )
-      case 15:
-        return (
-          oval(34, 18, 24, 9, '#cc4a2e') +
-          spread(8, (i) =>
-            i % 2 ? cube(pork) : path('M0 5L12 -2L16 5L12 11H5Z', red, dark) + line('M4 6L10 7L13 3', glow)
-          )
-        )
-      case 16:
-        return rep(3, (i) =>
-          at(
-            11 + i * 8,
-            15 + i * 3,
-            path('M0 5L15 -7L25 4L4 8Z', '#e5a54a', dark) + box(10, 0, 4, 2, red) + box(16, 2, 3, 1, onion)
-          )
-        )
-      case 17:
-        return spread(16, (i) =>
-          path('M0 1L11 -2L17 5H14L8 2L0 6Z', i % 2 ? '#5aaa35' : '#df8344', i % 2 ? onion : pork)
-        )
-      case 18:
-        return spread(8, (i) =>
-          i % 2 ? cube(pork) : path('M0 -2L7 3L16 -1L14 10L7 7L1 12Z', onion, ink) + box(6, 2, 4, 6, '#93ad45')
-        )
-      case 19:
-        return spread(7, () => leaf('#8bb739')) + at(9, 3, fillet('mackerel', 1), 0.9)
-      case 20:
-        return egg + at(8, 8, fillet('tofu'), 0.72)
-      case 21:
-        return spread(7, () => leaf('#eab963')) + at(29, 8, strips('#ed9a6f', cream))
-      case 22:
-        return (
-          oval(33, 17, 24, 11, squash) +
-          spread(14, (i) => box(0, 0, 8, 5, i % 3 ? '#ffe795' : '#c76725')) +
-          rep(5, (i) => at(13 + i * 8, 8, line('M0 0L5 5L1 12', cream)))
-        )
-      case 23:
-        return rep(3, (i) =>
-          at(
-            12 + i * 15,
-            8,
-            rep(16, (j) => box((j * 7) % 11, (j * 3) % 15, 4, 4, [onion, squash, pork][i]))
-          )
-        )
-      default:
-        return ''
-    }
-  }
-  function servedBowl(d, zone, spice = 'plain') {
-    const seasoning = sprinkles(spice)
-    if (d.side) return rice(d.key, d.side) + seasoning
-    const soup = d.key === 'soup'
-    const clay = !soup && [0, 14, 18, 21, 22].includes(zone)
-    const rim = soup
-      ? path('M5 19H63L55 34L45 40H23L12 34Z', ink) +
-        path('M7 20H61L54 32L44 38H24L14 32Z', '#82bdbe') +
-        rep(7, (i) => at(16 + i * 5, 27, box(0, 0, 3, 6, cream)))
-      : clay
-        ? box(0, 20, 68, 5, dark) + path('M4 19H64L58 38H10Z', '#8d4032', ink) + box(12, 32, 43, 2, '#e59249')
-        : path('M4 19H64L57 34L44 40H24L11 34Z', dark) +
-          path('M6 20H62L55 32L44 38H24L13 32Z', red) +
-          box(16, 31, 35, 2, glow)
-    const broth =
-      oval(34, 20, 30, 10, clay ? dark : cream) +
-      oval(34, 20, 27, 8, soup || clay ? '#b66531' : [1, 7, 12].includes(zone) ? '#e4b956' : '#fff6cf')
-    const filled = soup ? noodles(zone) : localFood(zone)
-    return (
-      oval(34, 39, 32, 5, '#182d3d66') +
-      rim +
-      broth +
-      group('topping', filled) +
-      rep(9, (i) => box(14 + ((i * 17) % 40), 11 + ((i * 7) % 14), 4, 2, i % 2 ? '#84a52d' : '#1c7366')) +
-      seasoning
-    )
-  }
-  const bowl = (d, zone) => svg(72, 45, servedBowl(d, zone))
-  function closeup(d, zone, phase, spice) {
-    const table =
-      box(0, 0, 234, 85, '#844032') +
-      rep(6, (i) => box(0, i * 15, 234, 14, i % 2 ? '#ba663b' : '#ab5434')) +
-      rep(40, (i) => box((i * 37) % 231, (i * 17) % 85, 4 + ((i * 9) % 26), 1, '#febb5b57')) +
-      path('M28 4H192L206 80H14Z', ink) +
-      path('M30 6H190L203 77H17Z', '#42615c') +
-      rep(4, (i) => box(29, 24 + i * 11, 162, 1, '#294045')) +
-      box(27, 69, 167, 3, glow)
-    const plate = at(55, 1, group('pickup', servedBowl(d, zone, spice) + steam(31, 16)), 1.63)
-    const bite =
-      d.key === 'soup'
-        ? rep(5, (i) => at(i * 2 - 6, 0, line('M0 0L2 8L-2 16L0 23', glow)))
-        : d.side
-          ? at(-7, -2, fillet(d.key), 0.37)
-          : oval(0, 0, 8, 5, cream) + box(1, -3, 5, 3, red)
-    const chop = at(
-      129,
-      31,
-      group(
-        'sticks',
-        path('M0 7L66 -27L70 -22Z', cream, dark) +
-          path('M1 15L72 0L73 -4Z', cream, dark) +
-          box(56, -17, 17, 21, '#a84d34') +
-          box(58, -16, 22, 19, '#ffbf7d') +
-          box(53, -9, 15, 6, '#ffd799') +
-          box(76, -18, 37, 32, ink) +
-          box(77, -16, 35, 28, '#337c7b') +
-          (phase === 'eaten' ? at(1, 10, bite) : '')
-      )
-    )
-    const empty = at(
-      66,
-      28,
-      group(
-        'empty',
-        oval(43, 12, 42, 19, cream) +
-          oval(43, 12, 36, 13, '#a9d5cd') +
-          box(20, 10, 34, 1, blue) +
-          box(28, 13, 4, 2, red)
-      )
-    )
-    const soup = d.key === 'soup'
-    const filling = soup ? noodles(zone) : d.side ? at(7, 0, fillet(d.key)) : localFood(zone)
-    const flakes = group('flakes', sprinkles(spice))
-    const contents = at(-44, -43, filling + flakes, 1.32)
-    const noodleLift = at(
-      -13,
-      -26,
-      group(
-        'noodle-lift',
-        path('M-6 0L69 -24L70 -21L-6 2ZM-7 4L67 -15L68 -12L-6 5Z', cream, dark) +
-          rep(6, (i) => at(i * 2, 0, line('M0 1L2 7L0 9L2 14', i % 2 ? glow : cream)))
-      )
-    )
-    const ladle = group(
-      'ladle',
-      line('M-8 -27L42 -45M-8 -28L42 -46', cream) +
-        oval(-8, -27, 12, 6, '#a8d0bd') +
-        oval(-8, -27, 9, 4, '#bb643e') +
-        box(-10, -31, 5, 3, cream)
-    )
-    const pot = at(
-      108,
-      61,
-      burner(true, 65) +
-        path('M-42 -25H42L36 -5H-36Z', '#859c9c', ink) +
-        box(-34, -22, 64, 11, '#52777c') +
-        box(-33, -22, 9, 11, cream) +
-        box(-24, -8, 49, 3, blue) +
-        oval(0, -26, 43, 12, ink) +
-        oval(0, -26, 40, 10, '#b75a2e') +
-        group(
-          'bubbles',
-          rep(19, (i) => oval(((i * 19) % 61) - 32, ((i * 11) % 10) - 31, 3, 2, i % 3 ? glow : cream))
-        ) +
-        at(0, -4, contents) +
-        (soup ? noodleLift : at(-12, 0, ladle)) +
-        steam(-15, -32) +
-        steam(14, -32)
-    )
-    const jar = at(
-      27,
-      23,
-      box(0, 0, 23, 32, ink) +
-        box(2, 1, 19, 27, '#d98342') +
-        rep(7, (i) => box(3 + i * 2, -11 - (i % 3) * 3, 1, 17, cream)) +
-        box(4, 8, 15, 14, red) +
-        text(5, 20, 12, cream, '筷')
-    )
-    const side = d.side
-      ? at(165, 48, pickle(d.side), 0.8)
-      : at(
-          165,
-          55,
-          group('saucer', oval(14, 4, 14, 6, cream) + oval(14, 3, 11, 4, '#743830') + box(10, 2, 3, 1, glow))
-        )
-    const bottle =
-      spice === 'plain'
-        ? ''
-        : at(175, 44, group('shaker', supply(0, 0, { pepper: ink, vinegar: '#873827', chili: red }[spice])), 1.25)
-    const iron = at(
-      111,
-      55,
-      burner(true, 78) +
-        oval(0, -9, 50, 18, ink) +
-        oval(0, -11, 48, 16, '#776758') +
-        oval(0, -10, 44, 15, '#273542') +
-        path('M40 -15L91 -34L94 -27L40 -8Z', dark, ink) +
-        group('toss', at(0, 9, contents)) +
-        steam(-12, -19)
-    )
-    const knife =
-      path('M-29 -8H4V-5H28V-1H4V7H-30Z', '#b3dcd2', ink) +
-      box(-27, 3, 31, 3, cream) +
-      box(3, -6, 27, 7, dark) +
-      box(8, -4, 18, 2, '#be6438')
-    const board = at(
-      109,
-      53,
-      path('M-47 -31H48L57 9H-56Z', '#b7683d', dark) +
-        path('M-47 -34H48L57 5H-56Z', '#f5b962', dark) +
-        rep(5, (i) => line('M-43 ' + (i * 7 - 28) + 'h88', '#de9556')) +
-        at(2, 5, contents) +
-        at(7, -26, group('chopper', knife))
-    )
-    const fire = d.side || [8, 12, 17, 20].includes(zone)
-    const cutting = !soup && !d.side && [10, 11, 16].includes(zone)
-    const cook = (cutting ? board : !soup && fire ? iron : pot) + bottle
-    const thumbs = at(
-      56,
-      52,
-      group(
-        'thumbs',
-        rep(2, (i) =>
-          at(
-            117 * i,
-            0,
-            path('M-9 9L-10 -6H-4L-2 1H5L8 -7L13 -4L10 10Z', '#f5ad6a', dark) +
-              box(-10, 9, 20, 29, blue) +
-              box(-10, 10, 20, 4, '#52ad9f') +
-              box(-9, -5, 4, 8, '#ffd49c')
-          )
-        )
-      )
-    )
-    const pickup = group('from-stove', cook) + plate + thumbs
-    const done = empty + group('finish-dish', plate + chop)
-    return svg(
-      234,
-      85,
-      table +
-        jar +
-        side +
-        (phase === 'cook' ? cook : phase === 'eaten' ? done : phase === 'collect' ? pickup : plate + chop)
-    )
-  }
-  function town(s) {
-    const z = s.loc
-    const h = W.minute(s) / 60
-    const night = h < 7 || h >= 18
-    const sky = night ? ['#112044', '#4c4f84', '#fd815c'] : ['#438bba', '#9cd8e2', '#ffda9a']
-    const cold = night ? '#3c4b72' : '#6196a9'
-    const blocks = rep(23, (i) => {
-      const height = 16 + ((i * 61 + z * 43) % 44)
-      return at(
-        21 * i,
-        95 - height,
-        box(0, 0, 20, height, i % 2 ? cold : '#446078') +
-          box(3, -3, 15, 3, cream) +
-          rep(6, (j) => box(3 + (j % 2) * 8, 4 + Math.floor(j / 2) * 6, 5, 3, (j + z + i) % 3 ? glow : blue))
-      )
-    })
-    const rail = [4, 5, 12, 16, 17].includes(z)
-    const trees = [8, 9, 14, 20, 21].includes(z)
-    const aircraft = z === 10 || z === 22
-    const train =
-      box(0, 87, 480, 4, ink) +
-      group(
-        'train',
-        rep(4, (i) =>
-          at(
-            i * 49,
-            75,
-            box(0, 0, 48, 12, cream) + box(0, 7, 48, 3, red) + rep(7, (t) => box(2 + t * 6, 2, 4, 4, blue))
-          )
-        )
-      )
-    const park = rep(12, (i) =>
-      at(
-        7 + i * 43,
-        96 - (i % 3) * 2,
-        box(0, -16, 4, 21, dark) +
-          path('M-16 -8L-8 -20H-13L-5 -35H-9L2 -55L12 -35H8L16 -20H11L20 -8Z', '#265454') +
-          path('M-8 -34L2 -55L12 -34L5 -39L1 -34L-3 -39Z', cream)
-      )
-    )
-    const plane = group('plane', path('M0 0H23L17 -8H22L34 0H43L48 4H38L25 10H17L24 4H5L-3 -3Z', cream, ink))
-    return (
-      box(0, 0, 480, 90, 'url(#gy-urban)') +
-      oval(385, 46, 13, 13, cream) +
-      path('M0 60L35 41L80 54L135 38L230 70L363 53L416 61L454 43L480 58V90H0Z', cold) +
-      blocks +
-      box(0, 90, 480, 25, '#b8d5d7') +
-      (rail
-        ? train
-        : trees
-          ? park
-          : aircraft
-            ? plane
-            : rep(4, (i) => box(0, 92 + i * 5, 480, 2, i % 2 ? blue : ink))) +
-      '<defs>' +
-      grad('urban', sky) +
-      '</defs>'
-    )
-  }
-  function cookFace(zone, color) {
-    const hair = ['#4e3034', '#9a5034', '#263142', '#987e73'][zone % 4]
-    const skin = ['#efad73', '#f8bf91', '#d9895b'][zone % 3]
-    const specs = zone % 3 === 2 ? line('M-22 1H22M-19 1V9H-4V1M4 1V9H19V1', ink) : ''
-    const bun = zone % 3 ? '' : oval(20, -14, 11, 12, ink) + oval(20, -14, 9, 10, hair)
-    const whiskers = zone % 4 === 1 ? path('M-12 14L-7 10H7L12 14H3L0 12L-3 14Z', hair) : ''
-    const cap =
-      zone % 2
-        ? path('M-21 -7L-24 -18L-19 -24H-12L-8 -30H7L13 -24H20L25 -18L21 -7Z', cream, ink) +
-          line('M-18 -14L-19 -20M-5 -12V-27M9 -24L7 -14M18 -13L20 -19', '#caaf91')
-        : path('M-21 -8L-20 -15L-11 -23H11L23 -16V-7Z', color, ink) + box(-6, -21, 12, 7, cream)
-    return (
-      bun +
-      oval(0, 0, 26, 25, ink) +
-      oval(0, 0, 24, 23, hair) +
-      path('M-22 4L-17 -8L-4 -2L1 -7L16 -2L22 4V13L13 21H-10L-20 15Z', skin, ink) +
-      cap +
-      box(-22, -13, 45, 6, cream) +
-      box(-21, -9, 43, 2, color) +
-      rep(2, (i) =>
-        at(
-          i ? 10 : -10,
-          4,
-          group('eyes', box(-2, -2, 4, 6, ink) + box(-1, -2, 2, 2, cream)) +
-            box(-4, -5, 8, 2, hair) +
-            box(-4, 5, 8, 2, '#ef8769')
-        )
-      ) +
-      specs +
-      line('M-5 14L-3 16H3L5 14', dark) +
-      whiskers
-    )
-  }
-  function chef(color, zone) {
-    const fur = '#ae6448',
-      outer = '#6d3f38',
-      bright = '#ffdca9'
-    const coat =
-      path('M-35 45V31L-27 16L-12 10H12L28 19L36 34V50H-35Z', ink) +
-      path('M-31 46V30L-24 18L-12 13H13L26 23L33 38V47Z', cream) +
-      path('M-17 18H-11V27H13V18H19V28L25 45H-24L-17 27Z', color) +
-      path('M-13 17L2 21L-5 34L0 37L6 21L12 17Z', red) +
-      box(10, 30, 8, 4, glow)
-    const face =
-      rep(2, (i) =>
-        at(i ? 26 : -26, -13, oval(0, 0, 10, 10, ink) + oval(0, 0, 8, 8, fur) + oval(0, 0, 5, 5, '#ee9678'))
-      ) +
-      path('M-30 -5L-26 -16L-14 -26H14L27 -16L31 -2L35 3V13L28 21L14 26H-12L-26 21L-34 12V4Z', ink) +
-      path('M-28 -4L-24 -15L-14 -23H13L25 -15L29 -1L33 5V12L26 19L13 23H-11L-24 19L-31 11V5Z', fur) +
-      path('M-25 -3H-18L-8 4H9L17 -3H25L31 7L30 13L24 18L13 22H-11L-23 18L-29 13L-30 7Z', bright) +
-      rep(2, (i) =>
-        at(
-          i ? 15 : -15,
+      rect(x, y + j, w, 1, pale ? '#f8c378' : '#ce7546')
+      rect(x, y + j + l - 2, w, 1, dark)
+      for (let i = 0; i < w / 4; i++) {
+        const dx = rand(w),
+          dy = rand(l)
+        rect(
+          x + dx,
+          y + j + dy,
+          Math.min(w - dx, 1 + rand(34)),
           1,
-          group(
-            'eyes',
-            box(-3, -4, 6, 9, ink) + box(-4, -3, 8, 6, ink) + box(-2, -3, 3, 3, cream) + box(1, 2, 1, 2, outer)
-          ) +
-            box(-4, -9, 8, 2, outer) +
-            box(i ? 2 : -12, 6, 10, 3, '#f09471') +
-            box(i ? 1 : -12, 7, 10, 3, '#f09471')
+          pick(['#ffcc781c', '#31142a24', '#2b1a281f', '#ffc06614'])
         )
-      ) +
-      oval(-6, 10, 9, 7, cream) +
-      oval(6, 10, 9, 7, cream) +
-      path('M-6 7L-3 4H3L6 7L2 11H-2Z', ink) +
-      box(-2, 5, 3, 2, '#ae8077') +
-      line('M0 10V13L-3 15H-7L-9 13M0 13L3 15H7L10 12', ink) +
-      path('M-4 16H4V18H-3Z', red) +
-      line('M-19 10L-37 8M-18 13L-35 16M19 10L36 8M18 13L35 17', cream) +
-      rep(6, (i) => box((i % 2 ? 8 : -10) + ((i % 3) - 1) * 2, 8 + (i % 3) * 2, 2, 1, outer))
-    const band =
-      path('M-27 -15L-19 -25L-12 -31H11L22 -26L28 -17L26 -11L11 -16H-13L-26 -11Z', ink) +
-      path('M-24 -16L-17 -25L-9 -29H10L21 -24L24 -16L10 -19H-13Z', color) +
-      path('M-27 -19L-14 -23H13L26 -19L27 -11L12 -14H-12L-27 -11Z', cream, ink) +
-      rep(7, (i) => box(i * 6 - 19, -20 + (i < 2 || i > 4 ? 2 : 0), 3, 3, color)) +
-      path('M25 -16L36 -25H42V-19L32 -14L43 -11L39 -6L26 -10Z', red, ink) +
-      oval(-1, -19, 5, 5, red) +
-      box(-3, -21, 3, 1, glow)
-    const paw =
-      oval(0, 0, 9, 8, ink) +
-      oval(0, 0, 7, 6, zone === 1 ? fur : '#efad73') +
-      rep(3, (i) => box(-5 + i * 3, 0, 2, 4, outer)) +
-      box(-4, -4, 8, 2, '#ec9567')
-    const arm = group(
-      'arm',
-      path('M-26 24L-35 15L-46 22L-41 33L-28 40L-20 33Z', cream, ink) +
-        path('M-37 26L-53 -1L-59 0L-64 -10L-54 -16L-47 -5L-50 -2L-33 24Z', '#c5e8d9', ink) +
-        line('M-60 -9L-56 -3M-57 -11L-53 -5M-54 -12L-50 -6', blue) +
-        path('M-44 11L-40 8L-31 25L-35 29Z', red, ink) +
-        at(-37, 23, paw)
-    )
-    const ladle = group(
-      'paws',
-      path('M26 38L42 23L51 32L36 43H23Z', cream, ink) +
-        path('M32 11L36 9L56 47H52Z', '#c8ddc2', ink) +
-        at(40, 26, paw)
-    )
-    const head = zone === 1 ? face + band : cookFace(zone, color)
-    return at(220, 65, group('chef', coat + group('head', head) + arm + ladle))
+      }
+      patch(x, y + j, w, l, ['#35192540', '#fde49a2b', '#e392593f'], w / 4, 4)
+      for (let i = 0; i < Math.floor(w / 90); i++) {
+        const dx = x + 8 + rand(w - 16),
+          dy = y + j + rand(l)
+        line(dx - 3, dy, dx + 3, dy, dark)
+        line(dx - 6, dy + 1, dx + 5, dy + 1, '#fee2a32b')
+      }
+    }
+    p.fade(x, y, w, h, '#100b2026', '#4c142619')
   }
-  function guest(j) {
-    const coat = ['#306770', '#9d4641', '#3b546a', '#b57037', '#555875', '#78685e'][j % 6]
-    const hair = ['#533536', '#1c2d40', '#873c2d', '#b7a597'][j % 4]
-    const cap =
-      j % 4 === 0
-        ? box(-24, -26, 47, 5, ink) +
-          box(-18, -40, 38, 15, blue) +
-          box(-14, -43, 28, 4, blue) +
-          box(1, -39, 4, 12, glow)
-        : j % 4 === 3
-          ? path('M-20 -31L-11 -39H7L19 -28V-22H-20Z', glow, ink) + box(-26, -26, 49, 4, '#dc8443')
-          : j % 4 === 2
-            ? oval(2, -31, 20, 13, red) +
-              oval(3, -45, 6, 6, cream) +
-              box(-20, -31, 44, 9, '#b34334') +
-              rep(10, (i) => box(i * 4 - 19, -30, 1, 6, '#f29261'))
-            : ''
-    const face =
-      path('M-16 -34H13L20 -26V-10L13 -1H5V8H-10V1H-18L-22 -5V-21Z', ink) +
-      path('M-15 -31H10L17 -24V-10L11 -3H2V6H-8V-1H-17L-20 -6V-21Z', '#f6b277') +
-      path('M-21 -18V-30L-12 -39H7L18 -33L23 -21V-8L14 0H7V-12L0 -20L-7 -23L-6 -17L-14 -22Z', hair) +
-      line('M-19 -29L-10 -36H8L16 -31', glow) +
-      oval(4, -10, 4, 5, '#d9845e') +
-      group('eyes', box(-17, -14, 3, 6, ink) + box(-5, -14, 3, 6, ink)) +
-      box(-5, -8, 7, 3, '#f1885e') +
-      box(-16, -4, 6, 1, dark) +
-      (j % 3 ? '' : line('M-23 -15H1V-8H-9V-15H-12V-8H-23Z', ink)) +
-      cap
-    const body =
-      path('M-30 39V17L-21 9L-13 3H10L23 10L30 22V42Z', ink) +
-      path('M-28 40V19L-19 10L-10 5H10L21 12L27 24V40Z', coat) +
-      path('M-21 2L-5 6L13 -1L16 8L-1 16L-24 10Z', j % 2 ? red : blue, ink) +
-      line('M-20 6L-1 12L13 5M-4 16V37', glow) +
-      box(7, 21, 12, 7, cream) +
-      box(8, 23, 7, 2, red)
-    const hand = at(
-      -20,
-      25,
-      group(
-        'hand',
-        path('M4 -4L-3 -7L-13 -5V2L-6 5L5 4Z', '#f8bc7f', ink) + line('M-7 -4L-31 4M-7 -3L-29 8', cream)
+  function metal(p, x, y, w, h) {
+    const { rect, patch, fade } = p
+    rect(x - 2, y - 1, w + 4, h + 4, black)
+    rect(x - 1, y, w + 2, h, '#46526a')
+    fade(x, y, w, h, '#78676a', '#263044')
+    rect(x, y, w, 2, '#cbab8c')
+    patch(x, y + 1, w, h - 2, ['#201f3038', '#c7c6cb2c', '#ffe7c83d'], (w * h) / 13, 5)
+    for (const xx of [x + 3, x + w - 6])
+      for (const yy of [y + 4, y + h - 5]) {
+        rect(xx, yy, 3, 3, black)
+        rect(xx, yy, 2, 2, '#9d8f82')
+        rect(xx, yy, 1, 1, '#e7d29f')
+      }
+  }
+  function board(p, x, y, w, h, paper = false) {
+    const { rect, line, patch } = p
+    rect(x + 4, y + 6, w, h, '#0c0e208c')
+    if (paper) {
+      rect(x, y, w, h, '#e8c28c')
+      rect(x + 2, y + 1, w - 4, h - 4, '#ffebbd')
+      for (let i = 1; i < w; i += 4) rect(x + i, y + h - 2, 2, 3, '#ecd7ab')
+      for (let j = 16; j < h - 3; j += 10) rect(x + 2, y + j, w - 4, 1, '#bf756523')
+      rect(x + 8, y + 3, 1, h - 7, '#c1605733')
+      patch(x, y, w, h, ['#b87f6033', '#fffbd44b'], (w * h) / 14, 3)
+      for (const k of [x + 5, x + w - 13]) {
+        rect(k - 1, y - 4, 9, 9, ink)
+        rect(k, y - 4, 6, 8, '#728495')
+        rect(k, y - 4, 2, 6, milk)
+        rect(k - 2, y + 3, 10, 2, '#484351')
+      }
+    } else {
+      wood(p, x, y, w, h)
+      rect(x + 5, y + 4, w - 10, h - 9, '#2d161f')
+      rect(x + 6, y + 5, w - 12, h - 11, '#233735')
+      patch(x + 6, y + 5, w - 12, h - 11, ['#7395731f', '#eaf4bf12', '#040d241e'], (w * h) / 6, 3)
+      for (const xx of [x + 3, x + w - 4]) for (const yy of [y + 3, y + h - 4]) line(xx, yy, xx + 1, yy, rim)
+    }
+  }
+  function lamp(p, x, y, len, k) {
+    const { rect, line, halo, ellipse, shape } = p
+    line(x, -1, x, y, ink, 2)
+    rect(x - 4, y - 9, 9, 10, black)
+    rect(x - 2, y - 8, 2, 8, '#8d5140')
+    ellipse(x, y, len, Math.floor(len / 2), ink)
+    rect(x - len - 1, y, len * 2 + 3, 3, ink)
+    ellipse(x, y - 2, len - 2, Math.floor(len / 2) - 2, k ? '#a03825' : '#234453')
+    rect(x - len + 2, y - 2, len * 2 - 4, 2, k ? '#ee682a' : '#578184')
+    shape([x - len, y + 3, x + len, y + 3, x + len * 4, y + 96, x - len * 4, y + 96], '#ffa94c0c')
+    halo(x, y + 3, 80, '#ff882b55')
+    halo(x, y + 2, 31, '#ffbe4eb0')
+    ellipse(x, y + 3, len - 1, 3, '#ff9736')
+    ellipse(x, y + 3, len - 4, 2, '#fff3ad')
+    rect(x - 4, y + 4, 8, 3, milk)
+    rect(x - len - 2, y + 1, len * 2 + 5, 1, rim)
+  }
+  function bottle(p, x, y, h, color) {
+    const { rect, ellipse } = p
+    ellipse(x, y, 7, 2, '#120e2399')
+    rect(x - 5, y - h + 6, 11, h - 6, ink)
+    rect(x - 4, y - h + 6, 9, h - 8, color)
+    rect(x - 2, y - h + 1, 5, 5, ink)
+    rect(x - 1, y - h + 1, 3, 5, color)
+    rect(x - 3, y - h, 7, 3, '#cb7250')
+    rect(x - 3, y - h, 5, 1, rim)
+    rect(x - 3, y - h + 7, 1, h - 10, '#ffebae9c')
+    rect(x - 3, y - h + 9, 7, 6, '#e4c487')
+    rect(x - 1, y - h + 10, 3, 4, '#af4230')
+  }
+  function shop(p, m, top, work = false) {
+    const { w, h, rect, rand, line, patch, fade, halo } = p
+    const { s, weather: wthr, compact } = m
+    const hour = (s.t / 3600) % 24
+    const day = hour >= 7 && hour < 16,
+      dusk = hour >= 16 && hour < 18
+    const reach = compact ? w : Math.round(w * 0.84)
+    const wx = Math.round((w - reach) / 2)
+    rect(0, 0, w, h, night)
+    const sky = CampPixel.image(s.loc)
+    if (sky.naturalWidth) {
+      const sw = Math.floor(sky.naturalWidth / 2),
+        sh = Math.floor(sky.naturalHeight / 2)
+      const sx = sw * (s.loc % 2),
+        sy = sh * Number(s.loc % 4 >= 2)
+      const crop = Math.min(sw - 4, Math.max(Math.round(top * 1.6), Math.round(sw * (compact ? 0.65 : 1)) - 4))
+      const dh = Math.min(sh - 5, Math.round((crop * top) / reach))
+      p.ctx.drawImage(
+        sky,
+        sx + Math.floor((sw - crop) / 2),
+        sy + (s.loc === 1 ? 2 : Math.floor((sh - dh) * 0.44)),
+        crop,
+        dh,
+        wx,
+        0,
+        reach,
+        top
       )
+    }
+    fade(
+      wx,
+      0,
+      reach,
+      top,
+      day ? '#82c3f954' : dusk ? '#e08c5455' : '#121e472c',
+      day ? '#f5efe636' : dusk ? '#cf573447' : '#09193681'
     )
-    return at(390, 81, body + group('diner', face) + hand)
+    m.glass = { wx, reach, top: top - 23 }
+    if (wthr.feel < 0 || wthr.precip) {
+      patch(wx, 0, reach, top, ['#dfefff7a', '#c4cbf078', '#b3d4e662'], (reach * top) / 83, 1, 2)
+      const cold = wthr.temp <= 0
+      const glaze = Math.min(0.32, 0.07 + Math.max(0, -wthr.temp) / 120)
+      fade(wx, top * 0.47, reach, top * 0.53, '#c4e2ff00', cold ? '#b8d8f68e' : '#c3e7ff25')
+      for (let i = 0; i < reach / 5; i++) {
+        const a = wx + rand(reach - 10) + 5,
+          b = top - 22 - rand(Math.floor(top * glaze))
+        if (cold) {
+          const l = rand(9) + 3
+          line(a, b, a + l * 0.35, b - l, '#c8e2f973', 2)
+          for (let j = 0; j < l; j += 3) {
+            const dx = a + j * 0.35
+            line(dx, b - j, dx + 3, b - j - 2, '#e2f7ff92')
+            line(dx, b - j, dx - 3, b - j - 4, '#e8f1ff80')
+          }
+        } else {
+          const y = 23 + rand(top - 60)
+          line(a, y, a + 1, y + rand(9) + 3, '#ecf5ff6f')
+          rect(a + 1, y + 7, 2, 3, '#97bfea89')
+          rect(a + 1, y + 7, 1, 2, '#ffefdb')
+        }
+      }
+    }
+    const posts = compact ? [0, w - 2] : [wx, Math.floor(w * 0.32), Math.floor(w * 0.7), w - wx]
+    for (const x of posts) {
+      rect(x - 6, 0, 13, top, ink)
+      rect(x - 4, 0, 10, top, '#563338')
+      rect(x - 4, 0, 2, top, '#945644')
+      rect(x + 4, 0, 1, top, '#cca77d')
+      patch(x - 3, 0, 7, top, ['#211b2d63', '#eba0662f'], top / 2, 1, 13)
+    }
+    for (let i = 0; i < w; i += 2) {
+      const n = rand(6) + (i % 20 === 0 ? rand(18) : 0)
+      rect(i, top - 17 - n, 2, n + 2, '#bdd6f3ca')
+      rect(i, top - 18 - n, 2, 1, '#f7f6ffdb')
+    }
+    rect(0, top - 16, w, 17, ink)
+    rect(0, top - 15, w, 6, '#875345')
+    rect(0, top - 15, w, 1, '#ffc58d')
+    rect(0, top - 9, w, 2, '#352031')
+    if (!compact) {
+      for (const xx of [0, w - wx - 4]) {
+        rect(xx, 0, wx + 3, top, '#3a232e')
+        for (let i = 0; i < wx; i += 6) rect(xx + i, 0, 1, top, '#281d2d')
+        for (let j = top - 10; j > 15; j -= 39) {
+          for (let i = xx + 8; i < xx + wx; i += 13)
+            bottle(p, i, j - 3, 20 + rand(12), p.pick(['#b03922', '#824337', '#997638', '#305854']))
+          rect(xx, j, wx + 2, 4, '#7d453a')
+          rect(xx, j, wx + 2, 1, '#efa55a')
+          rect(xx, j + 4, wx + 2, 3, '#1b1724')
+        }
+        halo(xx + wx / 2, top - 30, 84, '#da552a4e')
+      }
+    }
+    fade(0, 0, w, top * 0.42, '#11102ba0', '#14132600')
+    wood(p, 0, -4, w, 16)
+    rect(0, 11, w, 4, ink)
+    for (let i = 0; i < w; i += compact ? 71 : 88) {
+      const l = 12 + rand(work ? 10 : 19)
+      const ww = (compact ? 71 : 88) - 3
+      p.rect(i, 5, ww, l, '#461d26')
+      p.rect(i + 1, 6, ww - 4, l - 3, s.loc % 3 === 1 ? '#8e3131' : '#294555')
+      p.rect(i + 3, l, ww - 9, 1, '#f8ba7a80')
+      for (let a = i + 6; a < i + ww; a += 10) p.rect(a, 6, 2, l - 6, '#100f241f')
+    }
+    lamp(p, compact ? 39 : Math.round(w * 0.34), work ? 30 : 37, compact ? 13 : 19, 0)
+    lamp(p, compact ? w - 48 : Math.round(w * 0.69), work ? 38 : 48, compact ? 13 : 16, 1)
+    if (!compact) lamp(p, Math.round(w * 0.53), work ? 18 : 26, 12, 1)
+    wood(p, -1, top, w + 2, h - top)
+    rect(0, top - 2, w, 3, '#d7884c')
+    rect(0, top + 1, w, 2, umber)
+    for (let i = 0; i < w; i += 30) rect(i, top - 2, rand(26) + 5, 1, '#ffe6ac56')
+    fade(0, top, w, h - top, '#ff9a3218', '#24102345')
+    fade(0, 0, w * 0.14, h, '#120e2957', '#140e2400', false)
+    fade(w * 0.86, 0, w * 0.14, h, '#140e2400', '#120e2962', false)
+    halo(w * 0.35, top + 12, 144, '#ffbc5836')
+    halo(w * 0.66, top + 18, 100, '#ff88322b')
+    if (!work) {
+      for (let i = 0; i < 14; i++) {
+        const x = rand(w),
+          y = top + rand(h - top)
+        line(x, y, x + rand(18), y, '#ffe48945')
+      }
+    }
   }
-  function gull() {
-    const bird =
-      path('M-16 -4L2 -4L3 -15L8 -20H16L21 -14V-3L17 5L7 10H-4L-10 7L-21 8Z', cream, ink) +
-      path('M20 -13L30 -9L20 -7Z', glow, ink) +
-      box(11, -15, 4, 4, ink) +
-      box(13, -15, 1, 1, cream) +
-      box(15, -9, 3, 2, '#ee9586') +
-      path('M-14 -1L-2 -4L7 -2L3 4L-11 5L-19 7Z', '#83a6b1', ink) +
-      box(-15, 2, 6, 3, ink) +
-      path('M3 -17L-1 -22H16L17 -17Z', blue, ink) +
-      box(14, -19, 10, 2, ink) +
-      box(10, -22, 4, 2, glow)
-    return at(56, 70, box(-3, 8, 2, 6, '#cc6f34') + box(8, 8, 2, 6, '#cc6f34') + group('bird', bird))
+  const coats = [
+    '#357582',
+    '#df7840',
+    '#955043',
+    '#2c627f',
+    '#92764d',
+    '#557364',
+    '#3c497b',
+    '#a14a48',
+    '#557082',
+    '#336e85',
+    '#8e5d62',
+    '#d69239',
+  ]
+  function person(p, x, y, w, n, mode = 'guest') {
+    const chef = mode === 'chef' || mode === 'stir',
+      grin = mode === 'happy' || mode === 'eat'
+    stamp(p, 'face' + n + mode, x, y, w, 64, 74, (b) => {
+      const { rect, line, ellipse, shape, patch } = b
+      const coat = chef ? '#f4e4c6' : coats[n]
+      const cap = chef ? '#ffeed2' : ['#df8551', '#48727a', '#88434a', '#827964', '#a65037', '#442e36'][n % 6]
+      const light = '#ffcca0',
+        shadow = '#b65c41',
+        skin = '#ef9f6c',
+        hair = n === 5 || n === 10 || n === 2 ? '#79717b' : n === 0 || n === 7 ? '#6e3137' : '#352233'
+      const hood = n % 3 === 0
+      shape([5, 74, 8, 56, 13, 49, 25, 44, 39, 44, 52, 49, 58, 56, 62, 74], ink)
+      shape([7, 74, 10, 56, 16, 50, 30, 45, 39, 46, 52, 51, 56, 57, 60, 74], coat)
+      shape([7, 74, 11, 58, 15, 53, 22, 51, 20, 72, 41, 73, 43, 51, 54, 55, 48, 64, 51, 74], '#21182c48')
+      line(9, 69, 11, 56, '#ffe6b979', 2)
+      line(12, 55, 19, 50, '#ffe7b779', 2)
+      line(52, 54, 56, 60, '#5a303c6b', 2)
+      line(32, 53, 32, 73, ink, 2)
+      for (let i = 0; i < 3; i++) rect(35, 59 + i * 6, 2, 2, '#dfbf85')
+      rect(25, 39, 15, 12, ink)
+      rect(26, 42, 13, 10, shadow)
+      if (hood && !chef) {
+        ellipse(31, 36, 22, 19, ink)
+        ellipse(31, 36, 21, 18, coat)
+        ellipse(31, 35, 18, 16, '#29202b')
+      }
+      if (!chef) {
+        const scarf = [
+          '#cb5e38',
+          '#264b54',
+          '#c89343',
+          '#29496e',
+          '#4a7049',
+          '#48858a',
+          '#9a2e24',
+          '#dd8146',
+          '#393b53',
+          '#bbc2bf',
+          '#674467',
+          '#aa3a49',
+        ][n]
+        shape([16, 45, 46, 46, 48, 51, 35, 58, 19, 51], ink)
+        shape([17, 43, 44, 46, 46, 51, 36, 56, 18, 50], scarf)
+        line(19, 47, 33, 51, '#fff1aa81')
+        line(43, 49, 35, 54, '#4d203973')
+        rect(39, 54, 5, 13, scarf)
+        rect(39, 63, 5, 2, rim)
+      } else {
+        rect(20, 49, 4, 12, '#174058')
+        rect(40, 49, 4, 12, '#174058')
+        rect(19, 57, 27, 17, '#16415a')
+        rect(22, 59, 19, 15, '#235969')
+        rect(25, 63, 14, 7, '#d57745')
+        line(26, 66, 37, 66, '#ffdf9a')
+        shape([18, 47, 31, 51, 43, 47, 38, 54, 27, 54], clay)
+      }
+      ellipse(31, 27, 17, 19, ink)
+      rect(15, 23, 33, 13, ink)
+      ellipse(15, 32, 4, 5, ink)
+      ellipse(47, 32, 4, 5, ink)
+      ellipse(15, 32, 3, 4, shadow)
+      ellipse(47, 32, 3, 4, skin)
+      ellipse(32, 30, 15, 15, shadow)
+      rect(18, 26, 27, 11, skin)
+      shape([18, 26, 22, 20, 43, 19, 45, 35, 42, 41, 36, 45, 27, 45, 22, 41, 18, 37], skin)
+      shape([19, 26, 24, 22, 39, 22, 42, 32, 39, 38, 34, 40, 24, 39, 20, 35], light)
+      rect(19, 28, 2, 7, '#ffe0ae')
+      rect(20, 34, 5, 2, '#f58962')
+      rect(39, 34, 4, 2, '#e27e57')
+      rect(30, 33, 2, 2, '#d88356')
+      rect(31, 35, 3, 1, shadow)
+      rect(29, 38, 6, 1, '#8c4336')
+      if (grin || chef) {
+        rect(28, 37, 1, 1, clay)
+        rect(35, 37, 1, 1, clay)
+      }
+      for (const i of [23, 37]) {
+        if (grin || chef) {
+          line(i, 31, i + 2, 29, hair)
+          line(i + 2, 29, i + 4, 31, hair)
+        } else {
+          rect(i, 30, 3, 4, ink)
+          rect(i, 30, 1, 1, milk)
+        }
+        rect(i - 1, 26, 5, 1, hair)
+        if ([4, 7, 8].includes(n) && !chef) {
+          rect(i - 4, 28, 11, 1, '#563437')
+          rect(i - 3, 34, 9, 1, '#563437')
+          rect(i - 4, 29, 1, 5, '#563437')
+          rect(i + 6, 29, 1, 5, '#563437')
+          rect(i - 3, 29, 2, 2, milk)
+          rect(29, 29, 6, 1, ink)
+        }
+      }
+      if (n === 5 || n === 8 || n === 1 || n === 10 || chef) {
+        rect(26, 36, 5, 2, hair)
+        rect(33, 36, 6, 2, hair)
+        rect(28, 42, 8, 3, hair)
+      }
+      if ([0, 2, 7, 11].includes(n) && !chef) {
+        rect(15, 24, 3, 18, hair)
+        rect(44, 22, 3, 21, hair)
+      }
+      rect(16, 19, 4, 11, hair)
+      rect(42, 18, 4, 11, hair)
+      for (let i = 0; i < 5; i++) rect(19 + i * 5, 17, 6, 5 + ((i * 7 + n) % 4), hair)
+      ellipse(31, 16, 18, 13, ink)
+      ellipse(31, 16, 17, 12, cap)
+      if (chef) {
+        for (const xx of [19, 29, 40]) {
+          ellipse(xx, 10, 10, 9, ink)
+          ellipse(xx, 10, 9, 8, cap)
+        }
+        rect(16, 9, 31, 9, cap)
+        rect(26, 4, 2, 10, '#dcc3a5')
+        rect(42, 5, 2, 10, '#dcc3a5')
+        rect(28, 13, 8, 4, '#a43c32')
+      } else {
+        for (let i = 0; i < 7; i++) rect(17 + i * 4, 10, 2, 7, '#301b2742')
+        patch(22, 7, 20, 8, ['#ffee9f56', '#090d284d'], 12)
+        if (n % 3 === 0) {
+          ellipse(31, 4, 4, 4, ink)
+          ellipse(31, 4, 3, 3, rim)
+        }
+      }
+      rect(12, 16, 39, 6, ink)
+      rect(14, 17, 35, 4, cap)
+      rect(14, 17, 27, 1, '#ffedbc94')
+      rect(37, 18, 6, 3, chef ? '#b83e2f' : rim)
+      rect(45, 17, 4, 4, '#2c19274f')
+      if (!chef) {
+        if (n === 1 || n === 9) {
+          const tint = n === 1 ? '#f4a52c' : '#c4d2d8'
+          ellipse(32, 16, 20, 14, ink)
+          ellipse(32, 17, 19, 13, tint)
+          rect(9, 17, 46, 5, ink)
+          rect(10, 18, 44, 3, tint)
+          rect(14, 18, 35, 1, milk)
+          rect(28, 2, 7, 15, '#b06836')
+          rect(29, 2, 4, 14, rim)
+          line(15, 14, 21, 7, milk, 2)
+          rect(17, 50, 6, 20, '#cd9c5f')
+          rect(40, 52, 6, 17, '#cc955c')
+          rect(10, 61, 44, 4, rim)
+          if (n === 9) {
+            rect(8, 22, 8, 15, ink)
+            rect(48, 22, 8, 15, ink)
+            rect(9, 23, 6, 12, '#a84439')
+            rect(49, 23, 6, 12, '#a84439')
+          }
+        } else if (n === 3 || n === 6) {
+          const tint = n === 6 ? '#274269' : '#748998'
+          shape([10, 7, 31, 2, 53, 6, 48, 21, 16, 21], ink)
+          shape([12, 8, 31, 3, 51, 7, 47, 16, 16, 16], tint)
+          rect(12, 17, 39, 6, ink)
+          rect(16, 17, 31, 2, rim)
+          ellipse(31, 11, 4, 4, rim)
+          rect(30, 8, 2, 6, ink)
+          for (const u of [14, 40]) {
+            rect(u, 50, 11, 4, ink)
+            rect(u + 3, 50, 2, 4, rim)
+          }
+        } else if (n === 4) {
+          ellipse(34, 13, 18, 10, '#50845a')
+          rect(15, 14, 36, 5, '#9d7138')
+          rect(5, 18, 53, 6, ink)
+          rect(6, 19, 51, 3, '#859153')
+          line(19, 47, 31, 62, ink, 2)
+          line(44, 47, 33, 62, ink, 2)
+        } else if (n === 10 || n === 5) {
+          ellipse(32, 16, 18, 14, hair)
+          ellipse(31, 15, 12, 11, n === 5 ? '#b8a397' : '#f4bd8c')
+          rect(14, 17, 36, 6, hair)
+          rect(20, 12, 24, 11, n === 5 ? '#b8a397' : '#f4bd8c')
+          rect(26, 15, 12, 1, '#c17950')
+          rect(25, 18, 14, 1, '#d79468')
+          for (let j = 0; j < 12; j++) {
+            const xx = 15 + j * 3
+            rect(xx, 40 + Math.round(Math.sin(j * 0.31) * 5), 4, 4 + Math.round(Math.sin(j * 0.28) * 6), hair)
+          }
+          if (n === 5) {
+            rect(13, 16, 37, 6, '#674635')
+            rect(16, 17, 28, 2, '#996e43')
+          } else {
+            ellipse(31, 41, 12, 4, '#9d928b')
+            line(27, 41, 36, 41, ink)
+          }
+        } else if (n === 7 || n === 11) {
+          ellipse(32, 10, 10, 10, ink)
+          ellipse(32, 9, 8, 8, hair)
+          ellipse(31, 18, 19, 11, hair)
+          for (const xx of [12, 44]) {
+            rect(xx, 19, 6, 32, hair)
+            rect(xx + 1, 30, 2, 16, '#a05945')
+          }
+          shape([19, 23, 25, 18, 39, 21, 46, 29, 41, 30, 36, 25, 20, 25], hair)
+          rect(22, 6, 18, 3, n === 7 ? '#eea342' : '#e1b4aa')
+          if (n === 7) {
+            line(47, 30, 54, 16, '#cd6b26', 3)
+            rect(53, 15, 2, 3, rim)
+          } else {
+            ellipse(17, 19, 5, 5, '#ce3c54')
+            rect(16, 18, 3, 3, milk)
+          }
+        } else if (n === 2) {
+          shape([9, 29, 11, 12, 27, 3, 46, 7, 53, 27, 58, 25, 53, 44, 44, 39, 44, 24, 23, 18], ink)
+          shape([11, 27, 13, 13, 27, 5, 45, 9, 50, 26, 56, 28, 52, 41, 46, 37, 46, 22, 23, 16], '#99412d')
+          line(14, 18, 23, 13, '#d9792b', 3)
+          line(26, 13, 43, 19, '#f2a03e', 2)
+          for (let j = 0; j < 9; j++) rect(18 + j * 3, 13 - (j % 3) * 2, 2, 2, '#ffdc8c')
+          rect(18, 47, 4, 22, '#4c646c')
+          rect(41, 48, 4, 21, '#60787d')
+          rect(18, 55, 26, 16, '#749499')
+          line(20, 58, 41, 58, '#bed8ce')
+          rect(44, 35, 2, 3, rim)
+        } else if (n === 0) {
+          for (const u of [11, 47]) {
+            rect(u, 17, 6, 25, coat)
+            rect(u, 23, 6, 10, milk)
+            rect(u + 1, 43, 5, 8, hair)
+          }
+          rect(13, 15, 37, 7, '#c5a783')
+          patch(14, 16, 33, 6, [milk, '#f2c887'], 32)
+        }
+        if (mode === 'frown') {
+          line(20, 25, 28, 28, ink, 2)
+          line(42, 25, 34, 28, ink, 2)
+          rect(29, 38, 6, 3, umber)
+          rect(43, 31, 2, 4, '#99dfe2')
+        }
+      }
+      if (mode === 'stir') {
+        b.ctx.clearRect(48, 48, 16, 26)
+        rect(47, 48, 1, 26, ink)
+      }
+      for (const i of [12, 49]) {
+        if (i === 49 && (mode === 'eat' || mode === 'stir')) continue
+        if (mode === 'guest' && (n === 0 || (n === 2 && i === 12))) continue
+        const raised = !chef && (mode === 'frown' || grin) && i === 49
+        const h = raised ? 48 : 68
+        if (raised) {
+          line(55, 66, 50, 49, ink, 12)
+          line(55, 66, 50, 49, coat, 9)
+          line(47, 49, 47, 41, skin, 4)
+        }
+        ellipse(i, h + 1, 8, 5, ink)
+        ellipse(i, h, 7, 4, skin)
+        rect(i - 5, h - 2, 8, 2, light)
+        line(i - 2, h, i - 2, h + 2, shadow)
+        line(i + 1, h, i + 1, h + 2, shadow)
+      }
+      if (!chef && mode === 'guest') {
+        if (n === 4) {
+          rect(17, 50, 29, 21, ink)
+          rect(21, 48, 9, 4, '#535165')
+          rect(18, 52, 27, 3, '#838695')
+          ellipse(33, 60, 9, 9, '#ac936d')
+          ellipse(33, 60, 8, 8, ink)
+          ellipse(33, 59, 5, 5, '#174259')
+          ellipse(35, 58, 2, 2, '#b5f3fb')
+        }
+        if (n === 10 || n === 7 || n === 11) {
+          const c = n === 7 ? '#e8c274' : '#f3deb0'
+          shape([12, 47, 33, 51, 50, 46, 48, 67, 29, 71, 14, 66], ink)
+          shape([13, 48, 33, 52, 49, 47, 47, 66, 29, 70, 15, 65], c)
+          line(32, 52, 29, 69, '#b99466')
+          for (let j = 0; j < 3; j++) line(18, 52 + j * 4, 28, 54 + j * 4, '#b4734f')
+          if (n === 10) b.path([34, 56, 40, 58, 40, 61, 46, 62], '#5284a8', 2)
+          else rect(36, 54, 6, 7, '#b03931')
+        }
+        if (n === 2) {
+          line(16, 67, 17, 45, ink, 12)
+          line(16, 67, 17, 45, coat, 9)
+          ellipse(17, 43, 7, 6, skin)
+          rect(11, 41, 9, 2, light)
+          line(15, 39, 14, 32, light, 4)
+          rect(29, 37, 6, 3, '#9f4236')
+        }
+        if (n === 5) {
+          b.path([8, 59, 15, 50, 23, 64, 34, 49, 42, 63, 51, 51, 56, 66], '#a09d78', 2)
+          for (let j = 0; j < 4; j++) line(12 + j * 10, 54, 24 + j * 10, 68, '#caaa74')
+          line(22, 65, 35, 52, '#ebe0ae', 2)
+          line(14, 65, 19, 51, '#e57e34', 3)
+        }
+        if (n === 0) {
+          line(12, 70, 23, 54, coat, 12)
+          line(51, 70, 37, 54, coat, 12)
+          rect(21, 48, 19, 16, ink)
+          rect(22, 49, 17, 14, milk)
+          ellipse(30, 49, 8, 2, '#84382c')
+          ellipse(21, 55, 6, 5, skin)
+          ellipse(39, 55, 6, 5, skin)
+        }
+      }
+    })
   }
-  function lantern(x, y) {
-    return at(
-      x,
-      y,
-      group(
-        'swing',
-        box(-1, -30, 2, 27, ink) +
-          oval(0, 12, 31, 31, 'url(#gy-lamp)') +
-          box(-6, -6, 12, 4, ink) +
-          box(-5, 27, 10, 6, ink) +
-          box(-2, 31, 4, 8, red) +
-          path('M-6 -3H6L12 4V21L6 28H-6L-12 21V4Z', '#b03226', ink) +
-          oval(0, 12, 9, 15, '#f26836') +
-          oval(-1, 12, 6, 14, glow) +
-          rep(5, (i) => box(-11, 3 + i * 5, 23, 1, '#b3322c88')) +
-          box(-6, 6, 2, 11, cream)
-      )
-    )
+  function frozen(p, x, y, w) {
+    stamp(p, 'frozen', x, y, w, 109, 69, (b) => {
+      const { rect, line, ellipse, patch, shape } = b
+      rect(9, 5, 17, 60, ink)
+      rect(7, 48, 96, 17, ink)
+      rect(10, 6, 14, 57, '#6889a3')
+      rect(16, 49, 86, 14, '#6889a3')
+      rect(11, 6, 4, 53, '#acc9d8')
+      rect(14, 50, 88, 3, '#b0cddb')
+      for (const v of [31, 83]) {
+        rect(v, 46, 8, 21, ink)
+        rect(v + 1, 46, 6, 19, '#324968')
+        rect(v + 2, 47, 3, 7, '#afd0e1')
+      }
+      for (let j = 0; j < 6; j++) {
+        const h = 4 + b.rand(11)
+        const u = 15 + b.rand(77)
+        shape([u - 3, 53, u + 1, 53 + h, u + 4, 51], '#c4f3fc')
+        line(u - 1, 53, u, 53 + h - 3, milk)
+      }
+      rect(52, 15, 9, 36, ink)
+      rect(53, 17, 4, 34, '#a0b5be')
+      ellipse(56, 24, 18, 17, '#231429')
+      ellipse(56, 23, 16, 15, '#c54328')
+      ellipse(56, 23, 12, 11, '#37283a')
+      for (const d of [-1, 1]) line(46, 23 + d * 9, 66, 23 - d * 9, '#c44d34', 4)
+      ellipse(56, 23, 6, 6, '#1f2031')
+      ellipse(56, 22, 5, 5, '#e48c4d')
+      rect(55, 21, 5, 2, rim)
+      patch(9, 13, 15, 42, ['#e6feff9b', '#d4ecf087'], 69, 3, 4)
+      patch(33, 46, 62, 9, ['#cee8f7ce', '#eff8f8d6'], 97, 5, 2)
+      patch(38, 4, 32, 8, ['#e2f2fbad', '#f3ffffce'], 48, 4, 3)
+    })
   }
-  function stall(s, color) {
-    const portName = s.loc === 1 ? '双潮铁板' : Galley.shop(s).split(' · ').at(-1)
-    return (
-      box(136, 0, 176, 114, 'url(#gy-tile)') +
-      rep(5, (i) =>
-        at(
-          136,
-          22 + i * 17,
-          box(0, 0, 176, 1, '#1b3543') + rep(7, (j) => box(j * 26 + (i % 2) * 12, 0, 1, 16, '#28454d'))
-        )
-      ) +
-      rep(2, (i) =>
-        at(130 + i * 178, 0, box(0, 0, 10, 115, ink) + box(2, 0, 5, 115, '#9a5034') + box(2, 0, 1, 115, glow))
-      ) +
-      box(0, 0, 480, 17, ink) +
-      box(0, 13, 480, 3, '#a55734') +
-      rep(24, (i) =>
-        at(
-          i * 20,
-          0,
-          path('M0 0H20V15L17 19H3L0 16Z', i % 2 ? '#fecc8e' : color) +
-            box(1, 11, 18, 2, i % 2 ? '#925133' : cream)
-        )
-      ) +
-      box(153, 1, 136, 29, ink) +
-      box(156, 3, 130, 24, '#174749') +
-      box(157, 4, 128, 22, '#ffc978') +
-      box(158, 5, 126, 20, '#16434b') +
-      text(221 - portName.length * 8, 21, 16, cream, portName) +
-      rep(2, (i) => at(169 + i * 103, 15, path('M-6 0L-1 -4L5 0L-1 4Z', glow) + box(-2, -1, 2, 2, red))) +
-      rep(4, (i) =>
-        at(
-          [148, 169, 266, 287][i],
-          33,
-          box(0, 0, 16, 33, '#542b2b') +
-            box(1, 0, 14, 30, '#e6b36e') +
-            box(2, 1, 11, 28, '#ffe1a1') +
-            text(3, 13, 10, dark, ['热', '招', '现', '上'][i]) +
-            text(3, 24, 10, dark, ['汤', '牌', s.loc === 1 ? '煎' : '做', '桌'][i])
-        )
-      ) +
-      lantern(125, 23) +
-      lantern(317, 25) +
-      lantern(459, 19) +
-      lantern(14, 21)
-    )
+  function gull(p, x, y, w, stole) {
+    stamp(p, 'gull' + stole, x, y, w, 58, 44, (b) => {
+      const { ellipse, rect, shape, line } = b
+      for (const i of [27, 33]) {
+        rect(i, 32, 2, 9, '#ed8b2e')
+        rect(i, 40, 7, 2, rim)
+      }
+      shape([0, 17, 25, 22, 42, 13, 42, 30, 35, 36, 21, 35, 12, 29], ink)
+      shape([1, 18, 26, 23, 40, 16, 41, 29, 34, 34, 22, 34, 14, 29], milk)
+      ellipse(39, 16, 10, 10, ink)
+      ellipse(39, 16, 9, 9, milk)
+      shape([47, 15, 57, 20, 46, 21], '#fe9930')
+      rect(42, 14, 3, 3, black)
+      rect(41, 15, 1, 1, '#f97629')
+      shape([3, 18, 20, 19, 33, 23, 32, 28, 19, 29, 9, 24], '#788aa3')
+      line(13, 22, 27, 25, '#b9cee0')
+      line(4, 19, 14, 21, night, 2)
+      rect(31, 9, 17, 3, clay)
+      rect(35, 4, 10, 6, '#cc543b')
+      if (stole) {
+        line(51, 20, 54, 32, clay, 2)
+        rect(48, 25, 9, 8, rim)
+        rect(52, 27, 1, 5, umber)
+      }
+    })
   }
-  function supply(x, y, c) {
-    return at(
-      x,
-      y,
-      box(3, -21, 6, 9, dark) +
-        box(2, -23, 8, 3, red) +
-        box(0, -15, 12, 16, ink) +
-        box(1, -14, 10, 14, c) +
-        box(2, -11, 8, 8, cream) +
-        box(4, -10, 4, 5, red) +
-        box(1, -13, 2, 12, '#fff5bf6e')
-    )
+  function crockery(p, x, y, w, deep = false, style = 0) {
+    const { ellipse, rect, line } = p
+    const r = Math.round(w / 2),
+      h = Math.round(r * (deep ? 0.41 : 0.44)),
+      drop = Math.round(w * (deep ? 0.23 : 0.07))
+    const dark = style ? '#723023' : '#395170',
+      pale = style ? '#b95534' : '#e8d8b7'
+    ellipse(x + 3, y + drop, r + 2, h, '#2413249e')
+    ellipse(x, y + drop, Math.round(r * 0.69), h, ink)
+    for (let j = drop; j >= 0; j--) {
+      const a = r - Math.round(j * 0.72)
+      rect(x - a, y + j, a * 2 + 1, 1, ink)
+      ellipse(x, y + j, a, h, j > drop * 0.82 ? dark : j > drop * 0.64 ? pale : j > drop * 0.48 ? dark : pale)
+    }
+    ellipse(x, y, r + 1, h + 1, ink)
+    ellipse(x, y, r, h, style ? '#f8ae62' : milk)
+    ellipse(x, y, r - 2, h - 2, dark)
+    ellipse(x, y, r - 4, h - 3, style ? '#93462d' : '#f2d8b0')
+    if (deep) {
+      line(x - r * 0.78, y + h * 0.52, x - r * 0.57, y + h * 0.52 + drop * 0.58, '#fff1c1aa', 2)
+      line(x + r * 0.79, y + h * 0.5, x + r * 0.57, y + h * 0.5 + drop * 0.68, '#521e3268', 2)
+    }
   }
-  function counter(s, d, spice) {
-    const kitchen = Winter.kitchen(s)
-    const closed =
-      !s.galleyShift &&
-      (kitchen.locked ||
-        (kitchen.limited && (W.minute(s) < kitchen.start * 60 || W.minute(s) >= kitchen.finish * 60)))
-    const rest = at(
-      164,
-      96,
-      box(0, 0, 120, 25, ink) +
-        box(2, 2, 116, 21, '#96372a') +
-        box(4, 4, 112, 17, '#dfab63') +
-        text(
-          37,
-          18,
-          12,
-          dark,
-          kitchen.locked ? '今天停火' : W.minute(s) < kitchen.start * 60 ? '还没开火' : '已经收火'
-        )
-    )
-    const counter =
-      box(0, 110, 480, 36, 'url(#gy-pine)') +
-      box(0, 111, 480, 2, glow) +
-      rep(75, (i) =>
-        box((i * 151) % 468, 114 + ((i * 13) % 23), 6 + ((i * 11) % 33), 1, i % 2 ? '#6e2d236b' : '#facc7566')
-      ) +
-      box(0, 139, 480, 7, dark) +
-      box(0, 139, 480, 2, '#f3be69') +
-      rep(6, (i) => box(28 + i * 85, 142, 4, 3, '#975338'))
-    const stove = at(
-      169,
-      104,
-      box(-32, 0, 77, 21, ink) +
-        box(-30, 2, 73, 12, '#377577') +
-        box(-26, 4, 62, 8, ink) +
-        burner(false, 52) +
-        oval(0, -3, 33, 8, '#131c2e') +
-        oval(0, -6, 33, 6, '#513d40') +
-        oval(0, -6, 29, 4, '#da7a38') +
-        path('M-31 -7L-58 -15L-60 -11L-29 -4Z', ink) +
-        box(-59, -15, 19, 3, '#b96038') +
-        group(
-          'toss',
-          at(-19, -21, s.loc === 1 ? fillet('mackerel') : fillet(['tofu', 'potato', 'corn'][s.loc % 3]), 0.65)
-        ) +
-        steam(-7, -9)
-    )
-    const kettle = at(
-      273,
-      109,
-      box(-28, 1, 56, 10, ink) +
-        burner(false, 47) +
-        path('M-25 -26H25L21 0H-21Z', ink) +
-        box(-21, -25, 42, 22, '#8bb9bb') +
-        box(-20, -19, 8, 15, '#d8e3bc') +
-        box(-4, -25, 17, 22, '#4e7c84') +
-        box(-32, -23, 64, 4, ink) +
-        box(-21, -19, 42, 2, cream) +
-        steam(15, -26) +
-        group(
-          'lid',
-          path('M-28 -25L-24 -31L-7 -35V-38H6V-35L24 -31L28 -25Z', ink) +
-            path('M-25 -27L-21 -30L-6 -33H5L22 -29L25 -27Z', '#a8c3bb') +
-            box(-20, -29, 25, 2, cream)
-        )
-    )
-    const bin = at(
-      52,
-      118,
-      box(-22, -34, 54, 33, ink) +
-        box(-20, -32, 50, 31, '#ab6639') +
-        rep(3, (i) => box(-20, -30 + i * 10, 50, 2, '#703438')) +
-        box(-9, -26, 29, 19, cream) +
-        text(-6, -11, 12, dark, s.loc === 1 ? '生鲜' : '鲜菜') +
-        box(-39, -10, 50, 18, ink) +
-        box(-37, -9, 46, 13, blue) +
-        box(-36, -6, 44, 2, cream) +
-        (s.loc === 1
-          ? at(-41, -24, fillet('mackerel', 0), 0.7)
-          : rep(4, (i) => oval(-35 + i * 10, -11, 6, 6, i % 2 ? glow : red)))
-    )
-    const service = at(
-      222,
-      135,
-      group(
-        'service',
-        oval(0, -1, 35, 5, '#3e292d') +
-          (d && !d.plates
-            ? at(-29, -34, servedBowl(d, s.loc, spice), 0.85) + steam(0, -22)
-            : at(-11, -15, pickle('kelp')) + line('M-30 -10L13 1M-30 -8L14 3', cream))
-      )
-    )
-    const waiting = s.galleyShift?.steps
-    const slip = at(
-      350,
-      113,
-      path('M0 0H32L42 15H4Z', cream, dark) +
-        line('M5 5H29M6 9H19', '#bf7452') +
-        text(24, 12, 10, dark, String((s.galleyShift?.number ?? 0) + 1)) +
-        box(46, -11, 14, 20, '#21364c') +
-        oval(53, -11, 7, 4, cream) +
-        oval(53, -11, 6, 3, '#9d4b36')
-    )
-    const order = d?.plates
-      ? at(
-          333,
-          127,
-          group(
-            'delivered',
-            path('M0 -9H79L92 7H-5Z', ink) +
-              box(-5, 7, 97, 3, '#bf5535') +
-              rep(d.plates.length, (i) =>
-                at(
-                  32 - 15 * (d.plates.length - 1) + i * 30,
-                  -20 - (i % 2) * 7,
-                  oval(28, 29, 30, 9, cream) + fillet(d.plates[i]) + steam(22, 8),
-                  0.56
-                )
-              ) +
-              at(72, -6, pickle(d.side), 0.56)
+  function kitchen(p, x, y, w, tag, color = 0) {
+    stamp(p, 'tool' + tag + color, x, y, w, 64, 52, (b) => {
+      const { rect, shape, line, ellipse, path, patch } = b
+      const blade = '#92abb3'
+      if (tag === 'rice' || tag === 'tea' || tag === 'pot' || tag === 'boil') {
+        const tea = tag === 'tea'
+        ellipse(31, 45, 29, 5, '#190e2083')
+        rect(7, 15, 50, 24, black)
+        ellipse(32, 38, 24, 8, black)
+        ellipse(32, 37, 23, 8, '#617082')
+        const dark = tea ? '#923531' : '#526071'
+        rect(8, 16, 48, 20, dark)
+        ellipse(32, 34, 24, 8, dark)
+        rect(13, 18, 16, 20, tea ? '#d25335' : '#adb6ae')
+        rect(18, 17, 4, 23, milk)
+        rect(42, 18, 5, 20, '#2c2841')
+        rect(8, 30, 48, 2, '#ffe5a273')
+        rect(3, 18, 7, 4, black)
+        rect(54, 18, 7, 4, black)
+        ellipse(32, 15, 25, 10, black)
+        ellipse(32, 15, 24, 9, rim)
+        ellipse(32, 15, 22, 8, night)
+        if (tag === 'boil') {
+          ellipse(32, 15, 20, 7, '#ca752a')
+        } else if (tag === 'rice') {
+          ellipse(32, 13, 19, 8, '#f9d092')
+          patch(17, 9, 30, 10, ['#efc082', milk, '#fff9df'], 90)
+          ellipse(32, 13, 17, 5, '#ffedd1')
+          patch(17, 10, 29, 7, [milk, '#ebbf8e'], 42)
+          line(36, 14, 52, 2, ink, 5)
+          line(36, 14, 52, 2, '#efb657', 3)
+          ellipse(36, 14, 7, 3, umber)
+        } else {
+          ellipse(32, 13, 21, 8, blade)
+          ellipse(32, 11, 20, 7, '#d5d8c0')
+          rect(26, 2, 12, 5, black)
+          rect(27, 3, 8, 1, '#946451')
+          if (tea) {
+            shape([8, 26, 1, 14, 2, 10, 15, 21], '#ec964f')
+            path([56, 15, 62, 17, 62, 30, 54, 32], ink, 3)
+            rect(30, 22, 9, 14, '#f8d291')
+            rect(33, 25, 3, 8, clay)
+          }
+        }
+      } else if (tag === 'lid') {
+        ellipse(32, 39, 30, 8, ink)
+        ellipse(32, 37, 29, 8, blade)
+        ellipse(32, 32, 26, 11, night)
+        ellipse(32, 29, 25, 13, '#84979c')
+        ellipse(31, 24, 20, 10, '#bdc7b4')
+        ellipse(25, 23, 10, 5, '#ede7c7')
+        rect(25, 10, 13, 7, black)
+        rect(26, 10, 8, 2, '#ac5f36')
+      } else if (tag === 'cut') {
+        shape([4, 23, 27, 5, 50, 30, 23, 49, 17, 46], ink)
+        shape([6, 24, 27, 7, 48, 29, 23, 47, 18, 44], blade)
+        shape([6, 24, 27, 7, 31, 11, 10, 29], milk)
+        line(13, 23, 26, 13, '#d5dcbb', 2)
+        line(22, 45, 43, 28, night)
+        ellipse(28, 13, 2, 2, ink)
+        line(39, 25, 58, 8, ink, 8)
+        line(39, 25, 58, 8, '#9d4630', 6)
+        line(38, 24, 57, 7, '#df975f', 2)
+        for (const x of [43, 53]) rect(x, 61 - x + 3, 2, 2, rim)
+      } else if (tag === 'shell') {
+        for (const x of [19, 38]) {
+          ellipse(x, 36, 10, 10, ink)
+          ellipse(x, 36, 9, 9, clay)
+          ellipse(x, 36, 5, 6, black)
+        }
+        for (const d of [-1, 1]) {
+          line(29, 22, 29 + d * 15, 5, ink, 6)
+          line(29, 22, 29 + d * 15, 5, blade, 4)
+          line(29, 22, 29 + d * 15, 5, milk)
+          line(29, 22, 29 - d * 9, 31, blade, 4)
+        }
+        ellipse(29, 23, 3, 3, ink)
+        ellipse(29, 23, 2, 2, rim)
+      } else if (tag === 'thread' || tag === 'sticks') {
+        for (let i = 0; i < (tag === 'thread' ? 3 : 2); i++) {
+          const dx = 8 * i
+          line(6 + dx, 45, 41 + dx, 6, ink, 4)
+          line(6 + dx, 45, 41 + dx, 6, '#dd7a38', 2)
+          line(6 + dx, 44, 41 + dx, 5, rim)
+          line(32 + dx, 16, 41 + dx, 6, clay, 3)
+          line(33 + dx, 16, 41 + dx, 7, '#cd533a')
+        }
+      } else {
+        const pan = tag === 'spatula'
+        line(31, 27, 55, 5, ink, 8)
+        line(31, 27, 55, 5, pan ? '#c1482e' : '#c48d50', 5)
+        line(30, 26, 54, 4, rim)
+        shape([4, 33, 24, 14, 42, 29, 22, 49], ink)
+        shape([6, 33, 24, 16, 39, 29, 22, 47], pan ? blade : '#ce6b2e')
+        for (let i = 0; i < 5; i++) line(8 + 3 * i, 33 + 3 * i, 20 + 3 * i, 21 + 3 * i, pan ? night : clay, 2)
+        line(22, 18, 37, 31, milk, 2)
+      }
+    })
+  }
+  function food(p, x, y, w, key, stage = 'raw', cut = false) {
+    stamp(p, 'food' + key + stage + cut, x, y, w, 96, 56, (b) => {
+      const { ellipse, line, shape, rect, patch, path, rand } = b
+      const raw = stage === 'raw',
+        burned = stage === 'burn',
+        glaze = stage === 'glaze'
+      const meat = burned
+        ? '#452027'
+        : raw
+          ? key === 'salmon'
+            ? '#ff8a60'
+            : '#e99380'
+          : glaze
+            ? '#a3351d'
+            : '#d7772b'
+      const edge = burned ? '#211421' : raw ? '#934f55' : '#8f351e'
+      const bright = burned ? '#8c4733' : raw ? '#ffdbc2' : glaze ? '#ec853a' : '#ffd078'
+      const white = burned ? '#572e30' : raw ? '#fff5de' : '#fadd96'
+      const rind = burned ? '#292132' : raw ? '#677390' : '#b6581f'
+      if (['eel', 'salmon', 'mackerel'].includes(key)) {
+        const salmon = key === 'salmon',
+          eel = key === 'eel'
+        const outline = salmon
+          ? [9, 31, 16, 21, 45, 9, 64, 12, 87, 28, 85, 38, 57, 46, 24, 46, 9, 40]
+          : eel
+            ? [4, 34, 13, 25, 56, 10, 81, 10, 93, 20, 91, 30, 66, 37, 26, 47, 13, 44]
+            : [4, 34, 24, 21, 54, 10, 82, 11, 93, 18, 91, 29, 66, 39, 37, 43, 8, 42]
+        shape(outline, ink)
+        b.clip(outline, () => {
+          rect(0, 4, 96, 48, rind)
+          for (let i = 0; i < 40; i++) line(4 + i * 3, 47, 9 + i * 3, 32, '#23152556')
+          const top = outline.map((v, i) => (i % 2 ? v - 5 : v))
+          shape(top, edge)
+          shape(
+            top.map((v, i) => (i % 2 ? v - 2 : v)),
+            meat
           )
+          if (!raw && !burned) {
+            for (let i = 0; i < 29; i++) {
+              const xx = 13 + rand(70),
+                yy = 37 - 0.26 * xx + rand(10) - 6
+              ellipse(xx, yy, rand(5) + 2, 2, rand(2) ? '#fc9936' : '#ad411e')
+            }
+          }
+          if (salmon) {
+            for (let i = 0; i < 5; i++) {
+              const xx = i * 12 + 13
+              path([xx, 7, xx + 3, 20 - i, xx + 13, 28 - i, xx + 19, 42 - i], bright, 3)
+              path([xx, 7, xx + 3, 20 - i, xx + 13, 28 - i, xx + 19, 42 - i], white)
+            }
+          }
+          if (cut || !raw)
+            for (let i = 0; i < (eel ? 6 : 4); i++) {
+              const a = i * (eel ? 12 : 15) + 16,
+                yy = 31 - Math.floor(a * 0.25)
+              line(a - 5, yy - 6, a + 6, yy + 6, edge, eel ? 3 : 2)
+              line(a - 4, yy - 8, a + 7, yy + 4, bright, 2)
+            }
+          if (!eel && !salmon) {
+            shape([3, 32, 30, 15, 70, 5, 88, 14, 42, 25], rind)
+            line(6, 31, 82, 11, white)
+            patch(18, 13, 51, 9, ['#fff5cb7f', '#132544bc'], 46, 2)
+          }
+          patch(15, 11, 67, 28, [bright, edge, white, '#ffe37951'], 43, 2)
+          line(10, 32, 65, 10, bright, 2)
+          line(65, 10, 82, 12, white)
+        })
+        path(outline, ink)
+      } else if (key === 'prawns') {
+        for (const [xx, yy] of [
+          [31, 24],
+          [66, 31],
+        ]) {
+          for (let i = 0; i < 9; i++) {
+            const a = -0.2 + i * 0.55,
+              u = xx + Math.cos(a) * 13,
+              v = yy + Math.sin(a) * 11
+            const r = Math.round(10 - i * 0.6)
+            ellipse(u, v, r + 1, r, edge)
+            ellipse(u, v, r, r - 1, raw ? '#bb8b85' : meat)
+            ellipse(u - 2, v - 2, r - 3, r - 4, bright)
+            line(u - 2, v - r + 2, u + 2, v - r + 2, white)
+          }
+          shape([xx, yy - 12, xx + 6, yy - 21, xx + 10, yy - 14, xx + 20, yy - 16, xx + 13, yy - 5], edge)
+          line(xx, yy - 12, xx + 8, yy - 17, bright, 2)
+          if (!cut) {
+            ellipse(xx + 16, yy, 2, 2, ink)
+            line(xx + 22, yy - 2, xx + 30, yy - 11, edge)
+          }
+        }
+      } else if (key === 'squid') {
+        if (!raw || cut) line(5, 44, 93, 10, '#ffd577', 3)
+        for (let i = 0; i < 5; i++) {
+          const xx = i * 13 + 19,
+            yy = 35 - i * 4
+          ellipse(xx, yy, 11, 12, edge)
+          ellipse(xx, yy - 1, 10, 11, raw ? '#f2cdba' : meat)
+          ellipse(xx + 2, yy, 5, 7, edge)
+          ellipse(xx + 3, yy, 3, 6, ink)
+          line(xx - 8, yy - 5, xx - 3, yy - 10, white, 3)
+          line(xx - 7, yy + 3, xx - 3, yy + 7, bright, 2)
+        }
+        for (let i = 0; i < 5; i++) line(75, 13 + i * 3, 91, 18 + i * 4, meat, 2)
+      } else if (key === 'shells') {
+        for (const [xx, yy] of [
+          [27, 33],
+          [65, 23],
+        ]) {
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 7) * Math.PI
+            const u = xx + Math.cos(a) * 15,
+              v = yy - 10 * Math.sin(a)
+            line(u, v, xx, yy + 12, ink, 9)
+            line(u, v, xx, yy + 12, raw ? '#9099b0' : white, 7)
+            line(u, v, xx, yy + 12, '#50344984', 2)
+          }
+          rect(xx - 10, yy + 11, 21, 5, rind)
+          if (cut || !raw) {
+            ellipse(xx, yy, 12, 8, edge)
+            ellipse(xx - 1, yy - 1, 10, 7, bright)
+            ellipse(xx - 3, yy - 3, 6, 4, white)
+            rect(xx + 4, yy, 8, 3, meat)
+          }
+        }
+      } else if (key === 'corn') {
+        if (!raw || cut) line(4, 43, 92, 15, rim, 3)
+        for (let i = 0; i < 12; i++) {
+          for (let j = 0; j < 4; j++) {
+            const xx = i * 5 + 16 + j * 2,
+              yy = 27 + j * 6 - i * 1.5
+            ellipse(xx, yy, 4, 4, edge)
+            ellipse(xx, yy - 1, 3, 3, burned ? meat : raw ? '#e6b94a' : '#f9a932')
+            rect(xx - 1, yy - 2, 3, 1, bright)
+          }
+        }
+      } else {
+        const potato = key === 'potato'
+        for (let i = 0; i < 3; i++) {
+          const xx = i * 24 + 23,
+            yy = [33, 22, 29][i]
+          const pts = potato
+            ? [xx - 15, yy + 7, xx + 4, yy - 13, xx + 13, yy - 9, xx + 9, yy + 8, xx - 13, yy + 11]
+            : [
+                xx - 15,
+                yy - 3,
+                xx + 5,
+                yy - 12,
+                xx + 17,
+                yy - 4,
+                xx + 17,
+                yy + 6,
+                xx - 4,
+                yy + 15,
+                xx - 15,
+                yy + 8,
+              ]
+          shape(pts, edge)
+          shape(
+            pts.map((v, i) => (i % 2 ? v - 3 : v)),
+            raw ? '#e8ba74' : meat
+          )
+          shape([xx - 14, yy - 6, xx + 5, yy - 14, xx + 14, yy - 7, xx - 5, yy + 1], white)
+          patch(xx - 6, yy - 8, 13, 10, [bright, rind], 7)
+        }
+      }
+      if (!raw && !burned)
+        for (let i = 0; i < 16; i++) {
+          const xx = rand(56) + 20,
+            yy = 34 - xx * 0.23 + rand(12) - 7
+          line(xx, yy, xx + 2, yy - 1, i % 3 ? '#659444' : '#e0e964', 2)
+          rect(xx, yy - 1, 1, 1, '#fff9bd')
+        }
+    })
+  }
+  function side(p, x, y, w, key) {
+    const palette = {
+      kelp: ['#143c32', '#548441', '#95b944'],
+      radish: ['#b8772d', '#f1c14b', '#fff3a8'],
+      kimchi: ['#973320', '#e65827', '#fcaa52'],
+    }[key]
+    crockery(p, x, y, w, true)
+    const n = w / 2
+    for (let i = 0; i < w; i++) {
+      const dx = p.rand(Math.round(w * 0.7)) - n * 0.7
+      const l = key === 'kelp' ? 1 : Math.max(2, Math.round(w / 15))
+      const dy = (p.rand(Math.round(w * 0.24)) - n * 0.14) * Math.sqrt(1 - (dx / n) ** 2)
+      const xx = x + dx,
+        yy = y + dy - w * 0.07
+      p.line(xx - l, yy + l, xx + l, yy - l, palette[i % 2], l + 1)
+      p.rect(xx, yy - l, 2, 1, palette[2])
+    }
+  }
+  function specialty(b, zone) {
+    const { ellipse, line, path, shape, patch, rect, rand, pick } = b
+    const sauce = (dark, bright) => {
+      ellipse(75, 35, 41, 17, dark)
+      for (let i = 0; i < 38; i++) {
+        const x = rand(67) - 33
+        ellipse(75 + x, 33 + (rand(25) - 12) * Math.sqrt(1 - (x / 36) ** 2), 11, 7, bright)
+      }
+      patch(41, 24, 68, 16, ['#ffe79480', '#5e191b60'], 63, 3, 2)
+    }
+    const yolk = (x, y) => {
+      ellipse(x, y + 2, 14, 11, '#c95414')
+      ellipse(x, y, 14, 10, '#ff9315')
+      ellipse(x - 4, y - 4, 7, 3, '#ffbc27')
+      rect(x - 9, y - 5, 5, 2, milk)
+      rect(x - 3, y - 7, 3, 2, milk)
+    }
+    const stew = [0, 7, 12, 14, 18, 21].includes(zone)
+    if (stew) sauce('#a5471d', zone === 14 ? '#964321' : zone === 18 ? '#87512c' : '#dd872e')
+    const meat = (x, y, lean, edge, fat) => {
+      const slice = [x - 10, y - 3, x + 2, y - 10, x + 11, y - 6, x + 10, y + 4, x - 3, y + 10, x - 10, y + 6]
+      shape(slice, edge)
+      shape(
+        slice.map((v, i) => (i % 2 ? v - 3 : v)),
+        lean
+      )
+      shape([x - 9, y - 6, x + 2, y - 12, x + 10, y - 9, x - 2, y - 2], fat)
+      line(x - 8, y - 1, x - 4, y + 1, fat, 2)
+      line(x + 3, y - 1, x + 8, y - 4, edge)
+      rect(x - 1, y - 9, 4, 2, rim)
+    }
+    if ([0, 18, 21].includes(zone)) {
+      for (let i = 0; i < 33; i++) {
+        const xx = 44 + rand(57),
+          yy = 20 + rand(26)
+        const kelp = zone === 18
+        const leaf = kelp ? '#386040' : zone === 21 ? '#dbad31' : '#8f9b3a'
+        path([xx - 7, yy + 2, xx - 4, yy - 3, xx + 4, yy + 3, xx + 8, yy], kelp ? '#113937' : '#966727', 7)
+        path([xx - 7, yy, xx - 4, yy - 5, xx + 4, yy + 1, xx + 8, yy - 2], leaf, 5)
+        line(xx - 3, yy - 6, xx + 4, yy, kelp ? '#789840' : milk, 2)
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = 47 + 13 * i,
+          y = 26 + ((i + 1) % 2) * 13
+        if (zone === 21) {
+          path([x - 4, y + 8, x + 4, y, x, y - 7, x + 6, y - 10], '#b05538', 11)
+          path([x - 4, y + 6, x + 4, y - 2, x, y - 9, x + 6, y - 12], '#ffd8a4', 10)
+          line(x - 2, y + 5, x + 5, y - 1, '#d8885e', 3)
+          line(x - 2, y - 8, x + 6, y - 12, milk, 3)
+        } else meat(x, y, '#ae4928', '#6b271b', '#e98c44')
+      }
+    } else if ([1, 7, 12].includes(zone)) {
+      const pot = zone === 12,
+        fold = zone === 7
+      if (fold) patch(32, 21, 79, 22, ['#271e32', '#343d3b', '#563941'], 86, 6, 4)
+      if (pot) for (let i = 0; i < 6; i++) meat(53 + i * 8, 22 + rand(17), '#f4d597', '#cf8035', milk)
+      for (let i = 0; i < (pot ? 4 : 7); i++) {
+        const x = pot ? 40 + i * 20 : 72 + Math.cos(i * 0.91) * 31
+        const y = pot ? 42 + Math.sin(i) * 3 : 32 + Math.sin(i * 0.91) * 15
+        ellipse(x, y + 2, 15, 8, pot ? '#733021' : '#a76231')
+        ellipse(x, y, 14, 8, pot ? '#e58224' : '#fdb76e')
+        ellipse(x - 2, y - 3, 13, 7, pot ? '#ffcc6a' : milk)
+        if (fold) {
+          shape([x - 14, y, x - 12, y - 14, x + 1, y - 6, x + 14, y - 13, x + 12, y], rim)
+          ellipse(x, y - 2, 7, 6, '#ef8660')
+          ellipse(x - 1, y - 3, 5, 4, '#ffc47a')
+          line(x - 14, y - 13, x - 5, y - 2, milk, 2)
+        } else
+          for (let j = 0; j < 5; j++)
+            line(x - 7 + 4 * j, y - 4, x - 9 + 4 * j, y - 9, pot ? '#99431f' : '#c78a54')
+      }
+    } else if (zone === 14) {
+      for (let i = 0; i < 10; i++) {
+        const x = 40 + rand(69),
+          y = 20 + rand(25)
+        line(x, y, x + 5, y + 9, '#53201e', 8)
+        line(x - 1, y, x + 4, y + 9, '#efb657', 6)
+        ellipse(x, y, 12, 8, '#401a22')
+        ellipse(x, y - 3, 11, 7, '#824125')
+        ellipse(x - 2, y - 5, 8, 5, '#a55124')
+        line(x - 4, y - 8, x + 4, y - 2, rim, 2)
+        line(x + 1, y - 8, x - 4, y - 2, rim, 2)
+      }
+    } else if ([8, 20].includes(zone)) {
+      for (let i = 0; i < 9; i++) ellipse(72 + Math.cos(i) * 22, 32 + Math.sin(i) * 9, 19, 10, '#ffba28')
+      ellipse(69, 29, 30, 15, '#ffebbd')
+      if (zone === 20) food(b, 84, 32, 69, 'tofu', 'raw', true)
+      yolk(zone === 8 ? 63 : 53, 26)
+    } else if ([6, 9, 15].includes(zone)) {
+      const tomato = zone === 15
+      sauce('#8d361f', tomato ? '#ca3420' : '#ad5528')
+      for (let i = 0; i < 8; i++) {
+        const x = 42 + 18 * (i % 4) + 6 * Math.floor(i / 4),
+          y = 22 + Math.floor(i / 4) * 17 + rand(5)
+        if (tomato && i % 3 === 1) {
+          ellipse(x, y, 13, 9, '#8e2216')
+          ellipse(x, y - 2, 12, 8, '#f6571d')
+          line(x - 6, y - 3, x + 3, y - 5, '#ffb035', 4)
+          patch(x - 6, y - 6, 10, 5, [rim, milk], 5)
+        } else if (zone === 9 && i % 2 === 0) meat(x, y, '#e3a23a', '#a14926', '#ffe28a')
+        else {
+          meat(x, y, tomato ? '#973521' : '#9a4027', '#632320', '#c5743a')
+          if (zone === 9) {
+            ellipse(x - 5, y + 1, 5, 4, '#f6dfa4')
+            ellipse(x - 5, y + 1, 3, 2, '#c79459')
+          }
+        }
+      }
+    } else if ([10, 11].includes(zone)) {
+      if (zone === 10) sauce('#984620', '#d47b1c')
+      for (let i = 0; i < 6; i++) {
+        const xx = 28 + i * 13,
+          yy = 31 + rand(8)
+        const char = zone === 11 && i > 2
+        const cut = [xx, yy, xx + 13, yy - 15, xx + 22, yy - 11, xx + 12, yy + 10, xx + 2, yy + 9]
+        shape(cut, clay)
+        shape(
+          cut.map((v, j) => (j % 2 ? v - 3 : v)),
+          char ? '#8d281e' : '#dd7a22'
         )
-      : ''
-    const regular =
-      at(
-        354,
-        98,
-        s.loc === 1 ? rice('prawns', 'kelp') : servedBowl({ key: Galley.site(s) < 0 ? 'soup' : 'local' }, s.loc),
-        0.77
-      ) + steam(378, 111)
-    return (
-      counter +
-      bin +
-      gull() +
-      (closed ? rest : stove + kettle) +
-      supply(81, 126, '#b9492b') +
-      supply(96, 124, '#964232') +
-      at(95, 116, pickle('radish')) +
-      at(67, 119, pickle('kimchi')) +
-      at(
-        310,
-        132,
-        box(0, -27, 22, 26, ink) +
-          box(1, -26, 20, 24, '#b35533') +
-          rep(7, (i) => box(3 + i * 2, -42 + (i % 3) * 3, 1, 23, cream)) +
-          box(2, -17, 18, 11, cream) +
-          text(7, -8, 9, red, '筷')
-      ) +
-      (closed ? '' : waiting ? slip : order || regular) +
-      service +
-      at(423, 122, supply(2, 0, '#4d4144') + supply(16, 1, red)) +
-      at(435, 116, pickle('kimchi'))
+        line(xx + 3, yy - 3, xx + 13, yy - 14, char ? '#eb8556' : rim, 3)
+        patch(xx + 8, yy - 7, 7, 8, ['#f7c449', '#953925'], 11, 2, 2)
+      }
+    } else if (zone === 13) {
+      patch(39, 22, 68, 24, ['#87312d', '#6d353c', '#f2b352', '#b83c27'], 152, 3, 2)
+      line(80, 32, 109, 19, '#712f1d', 8)
+      line(80, 32, 109, 19, '#ffdc9d', 6)
+      for (const dy of [-3, 3]) ellipse(108, 19 + dy, 5, 4, milk)
+      ellipse(65, 33, 25, 16, '#6e271d')
+      ellipse(72, 30, 26, 13, '#80351c')
+      ellipse(66, 28, 24, 15, '#be4e16')
+      ellipse(62, 24, 19, 10, '#d66f24')
+      ellipse(56, 22, 7, 3, rim)
+      patch(46, 19, 37, 14, ['#af4219', '#f39d36', '#fece7f'], 59, 3, 2)
+    } else if (zone === 16) {
+      ellipse(74, 35, 49, 22, '#732427')
+      ellipse(74, 30, 49, 21, '#d45418')
+      ellipse(74, 28, 47, 20, '#ffac34')
+      patch(35, 19, 75, 19, ['#853922', '#e6510f', '#ea7924', '#a53319'], 97, 8, 4)
+      for (const [x, y] of [
+        [36, 16],
+        [102, 11],
+        [31, 40],
+        [105, 42],
+      ]) {
+        line(72, 27, x, y, '#87301b', 2)
+        line(72, 26, x, y - 1, '#ffe272')
+      }
+    } else if (zone === 17 || zone === 23) {
+      const strips = [
+        ['#1e4e29', '#5e9f2e', '#cee441'],
+        ['#b25624', '#f49d31', '#fee784'],
+        ['#87271c', '#d33920', '#ffa541'],
+      ]
+      for (let i = 0; i < 48; i++) {
+        const j = zone === 17 ? rand(2) : i % 3
+        const x = zone === 17 ? 43 + rand(59) : 42 + j * 23 + rand(13),
+          y = 22 + rand(24)
+        const [edge, skin, light] = strips[j]
+        path([x - 6, y + 4, x + 3, y - 1, x + 6, y - 7], edge, 6)
+        path([x - 6, y + 3, x + 3, y - 2, x + 6, y - 8], skin, 4)
+        line(x - 6, y + 2, x + 2, y - 3, light)
+      }
+    } else if (zone === 19) food(b, 76, 28, 99, 'mackerel', 'gold', true)
+    else if (zone === 22) {
+      sauce('#b45b21', '#fbb339')
+      for (let i = 0; i < 14; i++) {
+        const x = 42 + rand(62),
+          y = 19 + rand(25)
+        ellipse(x, y, 10, 6, pick(['#993220', '#d86a1f', '#f28c20']))
+        ellipse(x, y - 1, 8, 5, '#ffce67')
+      }
+      for (let i = 0; i < 23; i++) {
+        const x = 34 + rand(57),
+          y = 20 + rand(27)
+        line(x, y, x + rand(14) + 13, y - 3, pick(['#ffe683', '#fff2bd', '#ffbf46']), 2)
+      }
+    }
+  }
+  function bowl(p, x, y, w, key, veg, spice, zone = 1) {
+    const local = key === 'local',
+      soup = key === 'soup',
+      broth = soup || (local && [0, 7, 12, 14, 18, 21].includes(zone))
+    stamp(
+      p,
+      'bowl' + key + veg + spice + (local ? zone : soup && zone === 1 ? 'fish' : ''),
+      x,
+      y,
+      w,
+      146,
+      94,
+      (b) => {
+        const { ellipse, line, rand, patch } = b
+        crockery(b, 72, 39, 123, true, Number(!broth))
+        if (key === 'empty') {
+          patch(51, 34, 35, 7, ['#c25c34', '#fffede', '#709938'], 10, 3)
+          return
+        }
+        ellipse(72, 38, 55, 22, broth ? '#af5323' : '#dec07d')
+        ellipse(72, 35, 53, 22, broth ? '#dc802c' : milk)
+        if (soup) {
+          for (let j = 0; j < 12; j++) {
+            const xx = 34 + rand(44),
+              yy = 30 + rand(16)
+            b.path(
+              [
+                xx,
+                yy,
+                xx + 6,
+                yy - 3,
+                xx + 15,
+                yy + 1,
+                xx + 19,
+                yy + 1,
+                xx + 31,
+                yy - 4,
+                xx + 36,
+                yy + 2,
+                xx + 40,
+                yy + 1,
+              ],
+              '#f8d573',
+              2
+            )
+          }
+          for (let i = 0; i < 3; i++) {
+            const xx = [52, 79, 91][i],
+              yy = [37, 42, 26][i]
+            ellipse(xx, yy, 10, 8, clay)
+            ellipse(xx, yy - 3, 10, 9, '#ffc773')
+            ellipse(xx - 2, yy - 4, 8, 7, milk)
+            if (zone !== 1) ellipse(xx - 2, yy - 4, 5, 4, '#fc8f23')
+            else patch(xx - 6, yy - 7, 9, 6, ['#be9771', '#f9dab3'], 5)
+          }
+        } else {
+          patch(36, 22, 72, 28, ['#ffe8b5', '#eed4ac', '#ffffff'], 181, 3)
+          if (local) specialty(b, zone)
+          else if (key !== 'rice') food(b, 70, 29, 91, key, 'gold', true)
+        }
+        for (let i = 0; i < 18; i++) {
+          const xx = rand(27) + 30,
+            yy = rand(15) + 18
+          line(xx, yy, xx - 3, yy + 4, i % 2 ? '#256039' : '#74a436', 4)
+          line(xx, yy, xx - 3, yy + 4, '#cce651')
+        }
+        if (veg) side(b, 115, 51, 45, veg)
+        if (spice && spice !== 'plain')
+          patch(
+            46,
+            21,
+            49,
+            21,
+            [{ chili: '#ce2416', pepper: '#39242a', vinegar: '#81302b' }[spice]],
+            spice === 'vinegar' ? 14 : 38,
+            2,
+            2
+          )
+        patch(43, 19, 55, 24, ['#95aa35', '#338643', '#fbf1b0'], 33, 3, 2)
+      }
     )
   }
-  function room(s, d, who, spice) {
-    const coastal = [1, 6, 7, 13, 18, 19].includes(s.loc)
-    const color = [red, blue, '#d66536', '#937198'][(s.loc + 3) % 4]
-    const diner = Winter.kitchen(s).locked && !s.galleyShift ? '' : guest(who)
-    return svg(480, 146, port(s, coastal) + stall(s, color) + chef(color, s.loc) + diner + counter(s, d, spice))
+  function pan(p, x, y, w, pan, flame, slot, moving) {
+    const burnt = pan && Galley.burnt(pan)
+    const k = w / 192
+    const { ellipse, halo, line, path, rect, rand } = p
+    const disk = (dx, dy, a, b, c) => ellipse(x + dx * k, y + dy * k, Math.round(a * k), Math.round(b * k), c)
+    disk(0, 28, 89, 48, '#160e1fbf')
+    disk(0, 22, 82, 49, black)
+    disk(0, 19, 81, 48, '#474b54')
+    disk(0, 17, 78, 48, '#121322')
+    if (flame) {
+      halo(x, y + k * 42, 75 * k, flame === 2 ? '#ff64047d' : '#3589ea52')
+      for (let i = -71; i <= 71; i += 5) {
+        const dx = x + i * k,
+          dy = y + k * (64 - i * i * 0.006)
+        const h = flame === 2 ? 18 : 10
+        line(dx, dy, dx - 2 * k, dy - h * k, flame === 2 ? '#ff6416' : '#399ee6', 3)
+        line(dx, dy, dx + 1, dy - h * k * 0.6, flame === 2 ? '#ffdc55' : '#a2efff', 2)
+      }
+    }
+    for (const d of [-1, 1]) {
+      const handle = [
+        x + d * w * 0.37,
+        y - 13 * k,
+        x + d * w * 0.49,
+        y - 10 * k,
+        x + d * w * 0.49,
+        y + 5 * k,
+        x + d * w * 0.38,
+        y + 9 * k,
+      ]
+      path(handle, ink, 8)
+      path(handle, '#804a39', 5)
+      path(handle, '#ce9967')
+    }
+    disk(0, 8, 79, 47, ink)
+    disk(0, 6, 78, 47, '#735342')
+    disk(0, 2, 79, 47, '#312a34')
+    disk(0, 0, 79, 47, '#bb9375')
+    disk(0, -2, 77, 46, '#63585a')
+    disk(0, -2, 75, 45, ink)
+    disk(0, 0, 73, 42, '#2b2c37')
+    disk(0, 4, 69, 39, '#41363a')
+    disk(0, 5, 64, 35, pan ? '#675040' : '#393439')
+    for (let i = 0; i < 340; i++) {
+      const a = rand(628) / 100,
+        r = Math.sqrt(rand(100) / 100)
+      const xx = x + Math.cos(a) * k * r * 67,
+        yy = y + 4 * k + Math.sin(a) * k * r * 36
+      rect(
+        xx,
+        yy,
+        1 + rand(4),
+        1,
+        p.pick(pan ? ['#ffcd7640', '#26192b61', '#ffc95651'] : ['#f9ca8822', '#16192771', '#dec08017'])
+      )
+    }
+    for (const j of [-1, 1]) {
+      disk(68 * j, -7, 3, 2, '#888382')
+      disk(68 * j, -8, 2, 1, rim)
+    }
+    for (let a = 2.1; a < 3.07; a += 0.013)
+      rect(x + Math.cos(a) * 76 * k, y - Math.sin(a) * 45 * k - 1, 1, 1, rim)
+    if (!pan) return
+    const upside = 1 - pan.face
+    const stage = burnt
+      ? 'burn'
+      : pan.heat[upside] >= Galley.target(pan, upside)
+        ? 'gold'
+        : pan.heat[upside]
+          ? 'glaze'
+          : 'raw'
+    const hot = pan.heat[pan.face] >= Galley.target(pan, pan.face)
+    for (let i = 0; i < 80; i++) {
+      const a = rand(314) / 50
+      const dx = Math.cos(a) * (rand(6) + 53),
+        dy = Math.sin(a) * (rand(10) + 16) + 4
+      disk(dx, dy, rand(3) + 1, 1, burnt ? '#211625' : hot ? '#f7bd4c' : '#b57f43')
+      rect(x + dx * k, y + dy * k, 1, 1, hot ? milk : rim)
+    }
+    disk(0, 6, 52, 18, '#2a14249e')
+    if (!moving) food(p, x, y, w * 0.65, pan.key, stage, true)
+    if (burnt)
+      for (let i = 0; i < 31; i++)
+        rect(x + (rand(70) - 36) * k, y + (rand(24) - 12) * k, rand(3) + 1, rand(2) + 1, ink)
+    if (slot !== null && pan.face) line(x + 24 * k, y - 16 * k, x + 20 * k, y - 12 * k, rim)
   }
-  globalThis.GalleyArt = Object.freeze({ food, sideDish, hob, bowl, room, closeup })
+  function till(p, x, y, w) {
+    stamp(p, 'till', x, y, w, 116, 85, (b) => {
+      const { rect, shape, line, patch } = b
+      rect(4, 65, 108, 17, ink)
+      rect(5, 66, 106, 11, '#913c2c')
+      rect(9, 68, 95, 2, '#c77243')
+      rect(43, 69, 27, 4, black)
+      shape([6, 65, 13, 16, 26, 9, 87, 9, 102, 16, 110, 65], ink)
+      shape([8, 63, 15, 17, 27, 11, 86, 11, 101, 17, 108, 63], '#bb5534')
+      rect(19, 6, 78, 31, ink)
+      rect(21, 8, 73, 27, '#724235')
+      rect(23, 10, 69, 23, '#173439')
+      line(24, 11, 90, 11, '#5b7871')
+      rect(17, 39, 56, 23, '#451f27')
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 3; j++) {
+          const xx = 20 + i * 9,
+            yy = 41 + 7 * j
+          rect(xx, yy, 7, 5, i === 5 ? '#f6a53d' : '#d6b490')
+          rect(xx, yy, 7, 1, rim)
+          rect(xx + 2, yy + 2, 3, 1, umber)
+        }
+      rect(77, 39, 22, 23, '#4b2325')
+      rect(79, 43, 18, 16, '#ea932d')
+      rect(80, 43, 17, 2, rim)
+      patch(15, 24, 89, 50, ['#f7e98824', '#25102326'], 100, 2)
+    })
+  }
+  function apron(p, x, y, w) {
+    stamp(p, 'apron', x, y, w, 86, 119, (b) => {
+      const { rect, path, line, shape, patch, ellipse } = b
+      ellipse(46, 5, 4, 4, ink)
+      ellipse(45, 4, 2, 2, rim)
+      path([22, 41, 27, 18, 42, 7, 49, 7, 60, 21, 64, 48], ink, 7)
+      path([22, 41, 27, 18, 42, 7, 49, 7, 60, 21, 64, 48], '#e4a05e', 4)
+      path([5, 43, 16, 47, 20, 80, 8, 84], ink, 4)
+      path([79, 45, 72, 48, 68, 80, 78, 85], ink, 4)
+      const pts = [18, 31, 65, 31, 68, 59, 75, 66, 79, 110, 45, 115, 8, 111, 11, 68, 17, 60]
+      shape(pts, ink)
+      shape(
+        pts.map((v, i) => (i % 2 ? v - 3 : v)),
+        '#286777'
+      )
+      shape([18, 35, 22, 81, 14, 109, 31, 107, 25, 58], '#13394b')
+      shape([55, 40, 64, 61, 72, 110, 62, 109, 53, 84], '#1d4254')
+      line(19, 31, 65, 31, '#89bebe', 2)
+      line(18, 110, 68, 110, '#b9c5ad')
+      rect(24, 66, 37, 31, '#103244')
+      rect(26, 68, 33, 27, '#327784')
+      rect(26, 69, 33, 2, '#d8b181')
+      patch(21, 36, 43, 70, ['#81c2b63a', '#172a3b3b'], 92, 2, 7)
+      ellipse(40, 49, 13, 8, rim)
+      shape([50, 49, 61, 41, 61, 57], rim)
+      ellipse(33, 48, 2, 2, ink)
+      kitchen(b, 63, 75, 37, 'spatula')
+    })
+  }
+  function bite(p, x, y, k, n, phase) {
+    const { line, ellipse } = p
+    const lift = Math.max(0, Math.sin((phase - 6) * 0.13))
+    const a = x + (16 - 3 * lift) * k,
+      b = y + (21 - 15 * lift) * k
+    const elbow = x + 20 * k,
+      base = y + 22 * k
+    line(elbow, base, a, b, ink, Math.round(11 * k))
+    line(elbow, base, a, b, coats[n], Math.round(8 * k))
+    line(a, b, x - 3 * k, b - 4 * k, '#4b2824', 2)
+    line(a, b - 4 * k, x - 2 * k, b - 5 * k, '#e6ba75')
+    ellipse(a, b, Math.round(6 * k), Math.round(5 * k), ink)
+    ellipse(a, b, Math.round(5 * k), Math.round(4 * k), '#f2ae7e')
+    if (lift > 0.1) ellipse(x, b - 5 * k, Math.round(3 * k), Math.round(2 * k), '#ffecb6')
+  }
+  function simmer(p, pot, key, zone, t) {
+    const { x, y, w, sx, sy } = pot
+    const { ellipse, line, rect, path } = p
+    const k = w / 96
+    const soup = key === 'soup'
+    const local = key === 'local'
+    const height = Math.round((1 - Math.cos(t * 0.14)) * 12 * k)
+    const lift = Math.round(y - 2 * k - height)
+    const xx = Math.round(x + Math.cos(t * 0.21) * 8 * k)
+    const side = local && [1, 7, 12, 14].includes(zone)
+    ellipse(x, y, Math.round(w * 0.31), Math.round(w * 0.12), '#541e1f')
+    ellipse(x, y - 1, Math.round(w * 0.3), Math.round(w * 0.1), soup || side ? '#c47c2e' : '#cc501e')
+    for (let i = 0; i < 18; i++) {
+      const dx = ((i * 19) % 48) - 24
+      const dy = ((i * 13) % 11) - 5
+      rect(x + dx * k, y + dy * k, 3, 1, (t + i) % 5 === 0 ? '#ffe899' : '#ee9a41')
+      if (i % 4 === 0) rect(x + dx * k, y + dy * k - 2, 3, 2, '#659935')
+    }
+    if (soup) {
+      for (let i = 0; i < 6; i++) {
+        const xx1 = xx + (i - 2) * 3 * k,
+          r = Math.sin(t * 0.5 + i) * 2
+        path(
+          [xx1, lift - 4, xx1 + r, lift + height * 0.4, xx1 - r, y + 1, xx1 + 3, y + 3],
+          i % 2 ? '#ffc750' : '#ffeb91',
+          2
+        )
+      }
+      for (let i = 0; i < 2; i++) {
+        line(xx + 16 * k, lift - 3 - i * 5, x - 55 * k, lift - 10 - i * 6, ink, 4)
+        line(xx + 16 * k, lift - 4 - i * 5, x - 55 * k, lift - 11 - i * 6, '#e78743', 2)
+        line(xx + 16 * k, lift - 5 - i * 5, x - 55 * k, lift - 12 - i * 6, rim)
+      }
+      for (let j = 0; j < 3; j++) {
+        const u = x + (j - 1) * 17 * k,
+          v = y - 3 + Math.round(Math.sin(t * 0.28 + j))
+        ellipse(u, v, 5, 4, '#a35425')
+        ellipse(u, v - 1, 4, 4, '#ffcf72')
+        ellipse(u - 1, v - 2, 3, 2, milk)
+      }
+    } else {
+      line(xx, lift - 2, x - 42 * k, lift - 19 * k, black, 6)
+      line(xx, lift - 3, x - 42 * k, lift - 20 * k, '#b7c7be', 3)
+      line(x - 34 * k, lift - 17 * k, x - 55 * k, lift - 27 * k, clay, 6)
+      ellipse(xx, lift, Math.round(16 * k), Math.round(6 * k), ink)
+      ellipse(xx, lift - 1, Math.round(15 * k), Math.round(5 * k), '#8f9c9c')
+      ellipse(xx, lift - 2, Math.round(14 * k), Math.round(4 * k), '#50383c')
+      if (!local) food(p, xx, lift - 5, 41 * k, key, 'gold', true)
+      else if (side) {
+        for (let i = 0; i < 3; i++) {
+          const dx = xx + (i - 1) * 9 * k
+          ellipse(dx, lift - 6, Math.round(7 * k), Math.round(5 * k), zone === 14 ? '#913c24' : '#e6a651')
+          ellipse(dx - 2, lift - 8, Math.round(5 * k), Math.round(3 * k), zone === 14 ? '#db9148' : milk)
+        }
+      } else {
+        for (let i = 0; i < 6; i++) {
+          const dx = xx + (((i * 9) % 23) - 11) * k
+          ellipse(
+            dx,
+            lift - 6 - (i % 2) * 3,
+            Math.round(6 * k),
+            Math.round(4 * k),
+            zone === 8 ? '#ffb122' : i % 3 ? '#d8701f' : '#6c8b33'
+          )
+          rect(dx - 2, lift - 10, 3, 1, rim)
+        }
+      }
+      if (height > 6 && t % 7 < 5) rect(xx + 4, lift + 5 + (t % 7) * 2, 2, 3, '#ed8725')
+    }
+    const u = x - 39 * k,
+      v = lift - (soup ? 12 : 20) * k
+    const ex = sx + (u - sx) * 0.54 + (sy - v) * 0.18,
+      ey = sy + (u - sx) * 0.4 - (sy - v) * 0.49
+    const wristX = u + (ex - u) * 0.15,
+      wristY = v + (ey - v) * 0.15
+    const sleeve = [sx, sy, ex, ey, wristX, wristY]
+    path(sleeve, ink, Math.round(22 * k))
+    path(sleeve, '#ba967e', Math.round(18 * k))
+    path([sx - 3 * k, sy - 2 * k, ex - k, ey - 2 * k, wristX - k, wristY], '#f4e4c6', Math.round(14 * k))
+    line(sx - 3 * k, sy - 7 * k, ex - 3 * k, ey - 7 * k, milk, Math.round(4 * k))
+    line(ex - 4 * k, ey - 6 * k, wristX - 4 * k, wristY, milk, Math.round(5 * k))
+    line(ex - 6 * k, ey - 4 * k, ex - 7 * k, ey + 2 * k, '#c9aa93', Math.round(2 * k))
+    const cx = u + (ex - u) * 0.34,
+      cy = v + (ey - v) * 0.34
+    line(cx - 8 * k, cy - 3 * k, cx + 7 * k, cy + 2 * k, '#987163', Math.round(5 * k))
+    line(cx - 8 * k, cy - 4 * k, cx + 7 * k, cy + k, milk, Math.round(3 * k))
+    ellipse(u, v, Math.round(10 * k), Math.round(9 * k), ink)
+    ellipse(u, v - 1, Math.round(9 * k), Math.round(8 * k), '#eb996a')
+    rect(u - 7 * k, v - 5 * k, 10 * k, 3 * k, '#ffdc9f')
+    line(u + 1, v + 4, u + 3, v + 1, '#af5233', 2)
+    line(u - 3, v + 4, u - 2, v + 1, '#b96446')
+  }
+  function shaker(p, x, y, w, kind) {
+    stamp(p, 'shaker' + kind, x, y, w, 52, 68, (b) => {
+      const { rect, ellipse, patch, line, shape } = b
+      ellipse(26, 60, 23, 5, '#160e2096')
+      if (kind === 'plain') {
+        crockery(b, 26, 48, 38, true)
+        ellipse(26, 47, 13, 4, '#f7e2ba')
+        line(38, 41, 13, 18, ink, 6)
+        line(38, 40, 13, 17, '#fff4d1', 4)
+        ellipse(34, 42, 9, 5, '#435f7a')
+        ellipse(34, 40, 8, 4, milk)
+        ellipse(34, 40, 6, 2, '#caa06f')
+        line(11, 17, 25, 30, '#4798a1')
+      } else if (kind === 'vinegar') {
+        ellipse(26, 54, 16, 7, black)
+        rect(10, 28, 33, 27, black)
+        ellipse(26, 31, 16, 11, black)
+        rect(12, 29, 29, 24, '#733021')
+        ellipse(26, 52, 14, 6, '#542423')
+        ellipse(26, 30, 14, 9, '#ae5326')
+        rect(19, 9, 15, 17, ink)
+        rect(21, 12, 11, 15, '#844025')
+        rect(20, 22, 4, 12, '#ffaa43')
+        rect(18, 6, 16, 6, ink)
+        rect(18, 6, 16, 4, '#c2472c')
+        rect(20, 6, 8, 2, rim)
+        line(21, 8, 12, 3, ink, 4)
+        line(21, 8, 12, 3, '#f17a38', 2)
+        rect(12, 36, 29, 12, '#e8ba66')
+        shape([26, 34, 33, 42, 26, 50, 19, 42], clay)
+        rect(15, 29, 3, 23, '#ffe39a9e')
+        rect(29, 14, 2, 7, '#e2b661')
+        rect(34, 28, 4, 23, '#2710224a')
+      } else if (kind === 'chili') {
+        crockery(b, 26, 46, 42, true, 1)
+        ellipse(26, 45, 17, 7, '#b0130a')
+        patch(14, 41, 24, 8, ['#871414', '#ff790e', '#ffbe32'], 45, 3, 2)
+        line(30, 43, 43, 19, ink, 5)
+        line(30, 42, 43, 18, '#e99747', 3)
+        line(29, 41, 42, 17, rim)
+        ellipse(27, 41, 8, 4, clay)
+        ellipse(27, 40, 7, 4, '#e5360d')
+        patch(21, 38, 12, 4, ['#ff800c', rim], 11)
+      } else {
+        rect(9, 26, 34, 33, black)
+        ellipse(26, 26, 16, 8, ink)
+        rect(11, 28, 30, 29, '#afaba1')
+        rect(13, 32, 26, 22, '#87765d')
+        patch(14, 32, 24, 22, ['#ffe58783', '#231327bb'], 87, 2)
+        rect(13, 35, 27, 4, '#ecd099')
+        rect(13, 37, 27, 2, clay)
+        rect(14, 29, 3, 25, '#fff1c480')
+        rect(30, 31, 6, 23, '#27213938')
+        rect(14, 16, 24, 9, ink)
+        rect(16, 15, 20, 8, '#68808b')
+        rect(17, 15, 7, 6, '#efd193')
+        ellipse(26, 15, 11, 3, milk)
+        for (let j = 0; j < 4; j++) rect(19 + j * 4, 14, 2, 2, ink)
+      }
+    })
+  }
+  globalThis.GalleyArt = Object.freeze({
+    wood,
+    metal,
+    board,
+    shop,
+    person,
+    gull,
+    frozen,
+    crockery,
+    kitchen,
+    food,
+    pan,
+    bowl,
+    side,
+    till,
+    apron,
+    bite,
+    simmer,
+    shaker,
+    bottle,
+  })
 })()

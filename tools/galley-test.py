@@ -6,6 +6,21 @@ Game = web["Game"]
 check = web["check"]
 
 
+def spot(page, name):
+    return page.locator('[data-spot="'+name+'"]')
+
+
+def hit(page, *names):
+    for name in names:
+        spot(page, name).click(timeout=4600)
+
+
+def collect(page):
+    number = page.locator('.gy-ticket b').inner_text().split()[1]
+    page.get_by_role('button', name=number+' 号 · 取餐').click()
+    page.get_by_role('button', name='空位').first.click()
+
+
 def dining_and_work(browser, url, _work):
     game = Game(browser, url, 320, 568)
     page = game.page
@@ -14,29 +29,30 @@ def dining_and_work(browser, url, _work):
     go("nav:settings", "large", "close", "nav:area:1", "site:1", "nav:galley")
     game.layout()
     before = game.data()
-    assert page.locator(".gy-scene").evaluate("el=>!el.getAnimations({subtree:true}).length")
-    go("galleyview:bird", "galleyview:tips", "galleyview:log", "galleyview:menu", "galleyview:side:radish")
+    assert page.locator(".gy-view").evaluate("el=>!el.getAnimations({subtree:true}).length")
+    hit(page, "bird", "tips", "log", "menu", "jar.radish", "dish.eel")
     game.layout()
-    go("galley:order:eel.radish")
-    assert "脆萝卜" in page.locator(".confirm").inner_text()
-    go("no", "galley:take", "no")
-    assert before == game.data()
-    go("galley:take", "yes")
+    assert "脆萝卜" in game.button("galley:order:eel.radish").inner_text()
+    hit(page, "dish.eel", "shift", "shift")
+    assert not page.locator(".confirm").count() and before == game.data()
+    hit(page, "shift", "take")
     game.layout()
-    assert "赶船赏" in page.locator(".gy-strip").inner_text()
+    assert "赶船赏" in page.locator(".gy-watch").inner_text()
     page.wait_for_function("""() => parseFloat(document.querySelector('.gy-watch time').textContent) < 35""")
     assert not game.data()["galleyShift"]["steps"]
+    hit(page,"tool.cut","raw.eel","tool.glaze","raw.eel","rice","raw.eel")
     game.button("galley:lay:left.eel").focus()
     page.keyboard.press("Enter")
     recorded = game.data()["galleyShift"]
-    assert recorded["steps"][0][0] == "lay"
-    assert recorded["steps"][0][1].startswith("left.eel~")
-    assert int(recorded["steps"][0][1].split("~")[-1]) > 0
-    assert "差3格" in page.locator(".gy-left").inner_text()
+    assert [step[0] for step in recorded["steps"]] == ["cut","glaze","rice","lay"]
+    assert recorded["steps"][-1][1].startswith("left.eel~")
+    assert int(recorded["steps"][-1][1].split("~")[-1]) > 0
+    assert "欠3火" in page.locator(".gy-pan-title").first.inner_text()
     game.layout()
     pre = game.data()
     go("escape")
     assert page.locator(".sheet.deck-settings").count()
+    assert page.locator('#panels.resting').count() and not page.locator("#world").is_visible()
     paused = game.data()
     hold = paused["galleyShift"]["clock"]
     assert hold > 0
@@ -49,37 +65,41 @@ def dining_and_work(browser, url, _work):
     game.reload()
     resumed = game.data()["galleyShift"]
     assert resumed["steps"] == recorded["steps"] and resumed["clock"] > hold
-    left = 35000 - int(recorded["steps"][0][1].split("~")[-1]) - resumed["clock"]
+    left = 35000 - sum(int(step[1].split("~")[-1]) for step in recorded["steps"]) - resumed["clock"]
     assert int(page.locator(".gy-watch").get_attribute("data-left")) == left
-    go("galley:fire:left", "galley:fire:even", "galley:flip:left")
-    assert game.button("galley:lift:left").is_disabled()
-    go("galley:side:radish", "galley:lift:left")
-    assert game.button("galley:serve").is_disabled()
-    go("galley:side:kelp", "galley:serve")
+    hit(page,"fire.left","fire.even","pan.left")
+    assert not game.button("galley:lift:left").count()
+    hit(page,"side.radish","lift.left")
+    assert not game.button("galley:pass").count()
+    hit(page,"side.kelp","tray")
+    assert not game.button("galley:serve:1.right").count()
+    hit(page,"lane.right","guest.0")
     assert "galleyShift" not in game.data()
     assert game.data()["l"]["cash"] - before["l"]["cash"] in (700, 900)
-    go("galley:take", "yes", "galley:lay:left.mackerel", "galley:lay:right.tofu")
+    hit(page,"shift","take","tool.cut","raw.mackerel","tool.cut","raw.tofu",
+        "raw.mackerel","pan.left","raw.tofu","pan.right")
     assert "鲅鱼柳" in page.locator(".gy-left").inner_text()
     assert "老豆腐" in page.locator(".gy-right").inner_text()
     game.layout()
-    go("galley:fire:right", "galley:fire:right")
+    hit(page,"fire.right","fire.right")
     assert "焦黑" in page.locator(".gy-right").inner_text()
-    go("galley:clean:right", "galley:quit", "yes")
+    hit(page,"pan.right")
+    go("galleyview:off","galley:quit")
     cash = game.data()["l"]["cash"]
-    go("galley:order:soup", "yes")
+    hit(page,"dish.0","pay")
     assert game.data()["l"]["cash"] == cash - 1400
     game.reload()
     assert game.data()["galleyShift"]["phase"] == "cook"
-    go("galleyview:season:vinegar", "galley:cook:vinegar")
+    hit(page,"spice.vinegar","ticket")
     assert game.data()["galleyShift"]["phase"] == "collect"
     game.layout()
-    go("galley:collect")
+    collect(page)
     game.button("galley:eat").focus()
     page.keyboard.press("Space")
     assert game.data()["eaten"][-1]["label"] == "鱼丸汤面"
     assert "galleyShift" not in game.data()
     game.layout()
-    assert "醋香" in page.locator(".gy-finish").inner_text()
+    assert "醋香" in page.locator(".gy-speech").inner_text()
     paid = game.data()
     go("galleyview:return")
     assert game.data() == paid
@@ -92,30 +112,38 @@ def surroundings(browser, url, _work):
     go = game.go
     game.fixture(14, 1)
     go("nav:settings", "still", "close", "nav:area:1", "site:1", "nav:galley")
-    assert page.locator(".gy-view").evaluate("el=>el.classList.contains('gy-enter')")
-    assert page.locator(".gy-scene").evaluate("el=>el.getAnimations({subtree:true}).length>10")
-    go("galleyview:chat", "galley:take", "yes")
-    source = page.locator(".gy-tray [data-raw]")
-    source.drag_to(page.locator(".gy-valve"))
+    assert page.locator(".gy-enter").count()
+    before = page.locator(".gy-effects").evaluate("el=>el.toDataURL()")
+    page.wait_for_timeout(200)
+    assert page.locator(".gy-effects").evaluate("el=>el.toDataURL()") != before
+    hit(page,"chat","shift","take")
+    source = spot(page,"raw.eel")
+    source.drag_to(spot(page,"fire.even"))
     assert not game.data()["galleyShift"]["steps"]
-    source.drag_to(page.locator(".gy-left .gy-grip"))
-    assert game.data()["galleyShift"]["steps"][0][1].startswith("left.eel~")
-    pan = page.locator(".gy-left .gy-grip")
-    pan.drag_to(page.locator(".gy-left .gy-pan-title"))
-    assert [step[0] for step in game.data()["galleyShift"]["steps"]] == ["lay", "flip"]
+    for item in ['cut','glaze']:
+        spot(page,"tool."+item).drag_to(source)
+    source.drag_to(spot(page,"pan.left"))
+    assert game.data()["galleyShift"]["steps"][-1][1].startswith("left.eel~")
+    spot(page, "pan.left").hover()
+    page.mouse.down()
+    title = page.locator(".gy-pan-title").first.bounding_box()
+    page.mouse.move(title["x"] + title["width"] / 2, title["y"] + title["height"] / 2, steps=5)
+    page.mouse.up()
+    assert [step[0] for step in game.data()["galleyShift"]["steps"]] == ["cut","glaze","lay","flip"]
     assert page.locator(".gy-left").evaluate("el=>el.classList.contains('gy-touch')")
     game.layout()
-    go("galley:quit", "yes")
+    go("galleyview:off","galley:quit")
     game.fixture(12, 8)
     go("nav:area:8", "site:1", "nav:galley")
     assert not game.button("galley:take").count()
-    assert "鸡蛋盖饭" in game.button("galley:order:local").inner_text()
-    go("galley:order:local", "yes", "galleyview:season:chili")
-    assert page.locator(".gy-dining .gy-shaker").count()
-    go("galley:cook:chili")
+    assert "鸡蛋盖饭" in spot(page,"dish.1").inner_text()
+    hit(page,"dish.1","pay","spice.chili")
+    assert page.locator(".gy-dining .gy-shaker").count()==4
+    spot(page,"ticket").drag_to(spot(page,"chef"))
     assert page.locator(".gy-dining .gy-from-stove").evaluate(
-        "el => el.getAnimations().some(x => x.animationName === 'gy-pass-over')")
-    go("galley:collect", "galley:eat")
+        "el => el.getAnimations().some(x => x.animationName === 'gy-pass')")
+    collect(page)
+    go("galley:eat")
     assert game.data()["eaten"][-1]["label"] == "鸡蛋盖饭"
     game.layout()
     game.close()
@@ -127,13 +155,18 @@ def table_service(browser, url, _work):
     page = game.page
     game.go("nav:area:1", "site:1", "nav:galley")
     before = game.data()["l"]["cash"]
-    for table, keys in enumerate(["q12a7zf", "q9eadzcf", "8ead2zcf", "922eadzqca2zf"]):
-        game.go("galley:take", "yes")
-        if table >= 2:
-            page.keyboard.press("Tab")
-            page.keyboard.press("Enter")
+    for table, keys in enumerate(["v4n4sq12a7zf", "v4v5sq9eadzcf",
+                                  "v5n5v4b4s5q8ead2zcf", "v5n5m4b4v6s5q922eadzqca2zf"]):
+        game.button("galleyview:choose:work").focus()
+        page.keyboard.press("Enter")
+        game.button("galley:take").focus()
+        page.keyboard.press("Space")
         for key in keys:
             page.keyboard.press(key)
+        route=page.get_by_role("button", name="过道")
+        assert route.count(), (table,game.data()["galleyShift"])
+        page.keyboard.press(route.get_attribute("aria-keyshortcuts").lower())
+        page.keyboard.press(str(table+1))
         state = game.data()
         assert "galleyShift" not in state, (table, state.get("galleyShift"))
         assert len([r for r in state["l"]["entries"] if r["id"].startswith("galley/")]) == table + 1
@@ -158,24 +191,21 @@ def touch(browser, url, _work):
     game.fixture(12, 1)
     page = game.page
     game.go("nav:settings", "large", "still", "close", "nav:area:1", "site:1", "nav:galley")
-    assert page.locator(".gy-scene").evaluate("el=>!el.getAnimations({subtree:true}).length")
-    game.go("galley:take", "yes")
-    game.button("galley:lay:left.eel").tap()
-    game.button("galley:fire:left").tap()
-    game.button("galley:fire:even").tap()
-    page.locator(".gy-left .gy-grip").tap()
-    game.button("galley:side:kelp").tap()
-    page.locator(".gy-left .gy-grip").tap()
-    assert game.button("galley:serve").is_enabled()
+    assert page.locator(".gy-view").evaluate("el=>!el.getAnimations({subtree:true}).length")
+    for key in ("shift","take","tool.cut","raw.eel","tool.glaze","raw.eel","rice","raw.eel",
+                "pan.left","fire.left","fire.even","pan.left","side.kelp","lift.left"):
+        spot(page,key).tap()
+    assert game.button("galley:pass").is_enabled()
     game.layout()
-    game.button("galley:serve").tap()
+    for key in ("tray","lane.right","guest.0"):
+        spot(page,key).tap()
     assert "galleyShift" not in game.data()
-    game.button("galleyview:side:kimchi").tap()
-    game.button("galley:order:eel.kimchi").tap()
-    game.button("yes").tap()
-    for action in ["galleyview:season:pepper", "galley:cook:pepper", "galley:collect", "galley:eat"]:
-        game.button(action).tap()
+    for key in ("jar.kimchi","dish.eel","pay","spice.pepper","ticket"):
+        spot(page,key).tap()
         game.layout()
+    page.get_by_role("button",name="01 号 · 取餐").tap()
+    page.get_by_role("button",name="空位").first.tap()
+    spot(page,"eat").tap()
     assert game.data()["eaten"][-1]["label"] == "蒲烧鳗鱼饭配辣白菜"
     game.close()
 
@@ -185,7 +215,7 @@ def stopwatch(browser, url, _work):
     page = game.page
     game.fixture(12, 1)
     page.clock.install()
-    game.go("nav:area:1", "site:1", "nav:galley", "galley:take", "yes")
+    game.go("nav:area:1", "site:1", "nav:galley", "galleyview:choose:work","galley:take")
     page.clock.fast_forward(1600)
     page.evaluate("""() => {
         Object.defineProperty(document, 'hidden', {configurable:true, value:true})
@@ -213,28 +243,29 @@ def stopwatch(browser, url, _work):
         delete document.hasFocus
         window.dispatchEvent(new Event('focus'))
     }""")
-    game.go("galley:quit")
+    game.go("galleyview:off")
     frozen = game.data()
     page.clock.fast_forward(72000)
     assert game.data() == frozen
-    game.go("no", "escape")
+    game.go("galleyview:back", "escape")
     frozen = game.data()
     page.clock.fast_forward(72000)
     assert game.data() == frozen
     game.go("close")
     assert int(page.locator(".gy-watch").get_attribute("data-left")) == 35000 - frozen["galleyShift"]["clock"]
-    for key in "q12a7z":
+    for key in "v4n4sq12a7zfd":
         page.keyboard.press(key)
-    assert "¥9" in game.button("galley:serve").inner_text()
+    assert "¥9" in spot(page,"carry").inner_text()
     page.clock.fast_forward(60000)
     assert "已开船" in page.locator(".gy-watch").inner_text()
-    assert "¥7" in game.button("galley:serve").inner_text()
+    assert "¥7" in spot(page,"carry").inner_text()
     expired = game.data()
-    assert expired["t"] - hidden["t"] == 360
+    assert expired["t"] - hidden["t"] == 600
     game.reload()
     assert game.data() == expired
     assert int(page.locator(".gy-watch").get_attribute("data-left")) == 0
-    page.keyboard.press("f")
+    page.keyboard.press("d")
+    page.keyboard.press("1")
     assert game.data()["l"]["cash"] - hidden["l"]["cash"] == 700
     game.close()
 

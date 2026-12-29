@@ -33,7 +33,7 @@
 
 - 北岸车间、码头修造厂、四种工位、尾门和流动维修由项目内的[像素绘图](../game/workshop-art.js)和[工位场景](../game/workshop-bay.js)绘制。窗外使用原街景图集，柜台人物使用下文登记的[老板表情](../game/foreman.js)，操作声取自已有拟音。
 
-- 饭摊、双灶、鱼排受热过程、装盘和取餐小票由项目内的[绘图代码](../game/galley-art.js)和[样式](../game/galley.css)绘制，操作声取自已有拟音。
+- 渔港饭摊和街坊堂食的窗景沿用项目 24 区街景图。厨师、食客、白鸥、菜品、双灶、备料工具和堂面由项目内的[像素画](../game/galley-art.js)、[交互](../game/galley-room.js)和[样式](../game/galley.css)绘制，复用[像素画笔](../game/camp-pixel.js)。落刀、热油和盘碗的声音由[已有拟音](../game/foley.js)组合。
 
 - 洗衣机、衣物、洗护工具和南湾的袖口台由项目内的[绘图代码](../game/laundry-art.js)和[样式](../game/laundry.css)绘制，操作声取自已有拟音。
 
