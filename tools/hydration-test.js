@@ -7,10 +7,7 @@ const { W, Metabolism: M, Provisions: P } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const rest = { base: 95, cold: 0 }
 function step(s, ...args) {
-  const r =
-    args[0] === 'care' && args[1] === 'water' && water.gate(s, 330)
-      ? W.step(s, ...args)
-      : require('./waterpost-service.js').play(s, ...args)
+  const r = require('./waterpost-service.js').play(s, ...args)
   assert.equal(r.error, undefined, [W.when(s.t), ...args, r.error].join(' '))
   assert.equal(r.s.failure, '')
   assert.ok(W.validSave(clone(r.s)))
@@ -19,8 +16,12 @@ function step(s, ...args) {
 const city = () => step(step(W.create(2030), 'take', 'cup'), 'leave')
 function rejected(s, ...args) {
   if (args[0] === 'care' && args[1] === 'water' && !water.gate(s, 5)) {
-    const entry = step(s, ...args)
+    const r = W.step(s, ...args)
+    assert.ifError(r.error)
+    const entry = r.s
+    assert.ok(W.validSave(clone(entry)))
     assert.equal(entry.t, s.t)
+    assert.equal(entry.waterpostShift.stage, 'tap')
     const filled = step(step(entry, 'waterpost', 'place', 'warm'), 'waterpost', 'pour', '330')
     assert.deepEqual(filled.hydration, s.hydration)
     return rejected(filled, 'waterpost', 'serve')
@@ -111,6 +112,8 @@ function capacity() {
   P.receive(full, P.item('d41'), 1)
   const one = step(full, 'ration', 'v03', 'eat')
   const two = step(one, 'ration', 'v03', 'eat')
+  assert.equal(water.intake(one), 500)
+  assert.equal(water.intake(two), 1000)
   assert.equal(M.chart(two).at(-1).water, 1000)
   assert.equal(P.payload(full) - P.payload(two), 1000)
   for (const id of ['v03', 'd41']) rejected(two, 'ration', id, 'eat')
@@ -119,6 +122,7 @@ function capacity() {
   assert.equal(P.qty(done, 'v03'), 0)
   assert.equal(M.chart(done).at(-1).water, 1500)
   const shake = step(full, 'ration', 'd41', 'eat')
+  assert.equal(water.intake(shake), 240)
   assert.equal(M.chart(shake).at(-1).water, 240)
   assert.ok(shake.hydration.recent > 200 && shake.hydration.recent < 240)
 }
