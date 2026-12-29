@@ -249,7 +249,7 @@
 }
 @media (hover: hover) {
   .hud .money:hover,
-  .hud .calendar:hover,
+  .hud button.calendar:hover,
   .radiolink .radioBtn:hover,
   .bottom .activejob:hover {
     color: #ffda91;

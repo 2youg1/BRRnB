@@ -39,9 +39,7 @@
     const delay = [0, 6, 15, 30][power] + [0, 0, 3, 8][signal]
     const fee = [0, 0, 1, 2][power]
     const text = signal
-      ? '弱信号，亮码多用 ' +
-        extra +
-        ' mAh。' +
+      ? '弱信号，亮码比较费电。' +
         (Number.isFinite(limit) ? '线上单笔限 ¥' + limit / 100 + '，可换区或改用柜台。' : '')
       : ''
     const station = delay

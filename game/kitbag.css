@@ -497,32 +497,6 @@
   font: 500 clamp(32px, 13cqi, 62px)/1.12 var(--kb-title);
   text-shadow: 1px 2px #4c3025;
 }
-.kb-time .kb-board {
-  border: 2px solid #597079;
-  box-shadow:
-    0 4px #081520,
-    inset 0 2px #879ba0;
-}
-.kb-board .kb-bar {
-  background: #3e5862;
-  color: #c8dce0;
-}
-.kb-board .kb-depart {
-  background: #142433;
-  min-height: 54px;
-  margin: 0;
-  border-top: 1px solid #465057;
-  border-bottom: 2px solid #0c1c27;
-  padding: 10px 11px;
-}
-.kb-board .kb-depart span {
-  color: #f8c37a;
-  font-weight: 650;
-  background: #0c1d2b;
-  padding: 4px 8px;
-  letter-spacing: 0.03em;
-  border-bottom: 1px solid #536a76;
-}
 .kb-winter {
   --kb-ink: #e4eff3;
   --kb-sub: #c6d5de;

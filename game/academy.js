@@ -147,7 +147,7 @@
     if (cmd === 'academy') {
       const j = plan(s)
       assert(!j.reason, j.reason)
-      if (j.review.energy) api.energy(s, j.review.energy)
+      if (j.review.energy) api.energy(s, j.review.energy, 'work')
       s.inside = null
       s.shift = { academy: true, zone, day: j.day, pay: j.pay, weather: j.weather, episode: episode(s, j.done) }
       api.work(s, j.first)

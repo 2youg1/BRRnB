@@ -318,7 +318,7 @@ function approvals() {
   const booth = enter({ ...at(5, 10, 0, 4), workDays: [1, 2] }, 0)
   const scanned = act(booth, 'clockin', 5)
   assert.equal(scanned.p.charge, booth.p.charge - 65)
-  assert.match(refused({ ...booth, p: { ...booth.p, charge: 0 } }, 'clockin', 5), /65 mAh/)
+  assert.match(refused({ ...booth, p: { ...booth.p, charge: 0 } }, 'clockin', 5), /电量不足/)
   night.p.charge = night.p.capacity
   assert.ok(Academy.plan(night).review.open)
   assert.ok(Admission.card(Academy.plan(night).review).includes('手机照明'))

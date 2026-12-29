@@ -124,7 +124,7 @@
     const call = incident(s)
     api.assert(!call.reason, call.reason)
     const load = 8 + Ledger.network(s).extra
-    api.assert(Power.use(s.p, load, W.phoneTemp(s)), '电量不够拨号。')
+    api.assert(Power.spend(s, 'civic', load, W.phoneTemp(s)), '电量不够拨号。')
     let reply
     if (call.key) {
       s.cleared.push(call.key)
@@ -172,7 +172,7 @@
     if (k === 'auto' || k === 'manual') {
       api.assert(!!q.next && (!q.balance || k === 'manual'), '请先补齐到期账单。')
       api.assert(s.civic.auto !== (k === 'auto'), '代扣设置没有变化。')
-      api.assert(Power.use(s.p, 5 + Ledger.network(s).extra, W.phoneTemp(s)), '电量不够签约。')
+      api.assert(Power.spend(s, 'civic', 5 + Ledger.network(s).extra, W.phoneTemp(s)), '电量不够签约。')
       s.civic.auto = k === 'auto'
       api.note(
         s,

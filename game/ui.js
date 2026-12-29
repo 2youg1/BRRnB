@@ -151,6 +151,7 @@
     )
   }
   const battery = () => {
+    if (s.phoneOff) return '<span>关机</span>'
     const v = power(s).percent
     return '<span class="meter ' + (v < 20 ? 'low' : '') + '"><i style="--p:' + v + '%"></i>' + v + '%</span>'
   }
@@ -159,21 +160,19 @@
       w = W.weather(s)
     return (
       '<div class="hud"><div class="hudblock">' +
-      act(
-        s.mode === 'office' ? 'nav:history' : 'nav:time',
-        '<b class="watch">' +
-          clock(s.t) +
-          '</b><span class="date">' +
-          m.md +
-          ' ' +
-          m.week +
-          '<br>第 ' +
-          day(s) +
-          ' 天 ' +
-          (holidays[day(s)] || '') +
-          '</span>',
-        'calendar'
-      ) +
+      (s.mode === 'office' ? '<button class="calendar" data-go="nav:history">' : '<div class="calendar">') +
+      '<b class="watch">' +
+      clock(s.t) +
+      '</b><span class="date">' +
+      m.md +
+      ' ' +
+      m.week +
+      '<br>第 ' +
+      day(s) +
+      ' 天 ' +
+      (holidays[day(s)] || '') +
+      '</span>' +
+      (s.mode === 'office' ? '</button>' : '</div>') +
       act(
         'nav:weather',
         I(w.sky === '晴' ? 'sun' : w.sky === '多云' ? 'cloud' : 'snow') +
@@ -277,7 +276,15 @@
         : job
           ? act(
               'nav:job',
-              I('box') + job.name + '　' + (s.loaded ? '去交付' : hm(job.close * 60) + ' 前到场') + I('arrow'),
+              I('box') +
+                job.name +
+                '　' +
+                (s.loaded
+                  ? '去交付'
+                  : job.replyBy && s.t >= job.callAt && power(s).usable
+                    ? clock(job.replyBy) + ' 前回电'
+                    : hm(job.close * 60) + ' 前到场') +
+                I('arrow'),
               'activejob'
             )
           : s.parcel
@@ -303,7 +310,7 @@
       '</div>' +
       '<div class="cornerTools">' +
       Atlas.key() +
-      icon('nav:time', 'clock', '等候') +
+      icon('nav:time', 'street', '打发时间') +
       act(
         'nav:history',
         I('list') + (unread ? '<i class="journal-dot"></i>' : ''),
@@ -594,7 +601,17 @@
     const hours = start === 0 && finish === 24 ? '全天' : range(start, finish)
     if (v?.reason) return note(desc + '　' + v.reason) + (here ? '' : travel(n))
     if (!here) return line(desc, hours) + travel(n)
-    if (!service(s, n, start, finish) && key !== 'jobs') return note(desc + '　' + hours)
+    if (!service(s, n, start, finish) && key !== 'jobs') {
+      const openAt = s.t - (s.t % D) + start * H + (minute(s) >= finish * 60 ? D : 0)
+      return (
+        note(desc + '　' + hours) +
+        (openAt > s.t && openAt < W.end && !s.loaded
+          ? (level(s, 'fun') && power(s).usable
+              ? row('stream:at:' + openAt, '刷到开门', '林檎短剧 · 自动连播', when(openAt), 'phone')
+              : '') + row('nav:time', '街上晃悠', '走一圈再回来', '', 'street')
+          : '')
+      )
+    }
     if (v)
       return (
         line('营业时间', hours) +
@@ -841,7 +858,7 @@
           ? row(
               'app:' + k,
               level(s, k) ? '连接' + apps[k][0] : '查看' + apps[k][0] + '套餐',
-              level(s, k) ? '连接耗电 ' + apps[k][4] + ' mAh' : apps[k][5],
+              level(s, k) ? '已订阅' : apps[k][5],
               '',
               k
             )
@@ -1038,7 +1055,7 @@
           '地图与工具',
           Atlas.tools(s, ui) +
             row('nav:history', '日记', '', '', 'list') +
-            row('nav:time', '等候', '', '', 'clock') +
+            row('nav:time', '打发时间', '街上晃悠 · 林檎短剧', '', 'street') +
             row('nav:radio', '车载电台', Radio.status().playing ? Radio.status().title : '', '', 'sound'),
         ]
       case 'atlas':
@@ -1058,7 +1075,7 @@
       case 'app':
         return [apps[a][1], power(s).usable ? handset().appPage(a) : handset().phone()]
       case 'battery':
-        return ['电池与充电', handset().batteryPage()]
+        return ['电池与充电', handset().batteryPage(a, b)]
       case 'lottery':
         return ['旧市彩票站', Lottery.view(s, ui)]
       case 'wallet':
@@ -1259,6 +1276,7 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (get().startsWith('battery:') && k.startsWith('battery:')) path.pop()
     if (get().startsWith('quick:') && k.startsWith('quick:')) path.pop()
     if (get().startsWith('kitchen') && k.startsWith('kitchen:')) path.pop()
     if (/^rest(:|$)/.test(get()) && /^rest(:|$)/.test(k)) path.pop()
@@ -1332,6 +1350,9 @@
     )
       path = []
     else if (shift) path = [shift]
+    else if (['stream', 'openStream'].includes(args[0]) && !power(s).usable) path = ['phone']
+    else if (['stream', 'openStream'].includes(args[0]) && Frost.canShelter(s) && !Frost.canShelter(old))
+      path = ['care']
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
@@ -1388,6 +1409,9 @@
     const last = r.events.find((e) =>
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
+    const echo = r.events.find((e) => e.title === '走神')
+    const reel = r.events.find((e) => e.title === '林檎短剧')
+    const call = r.events.find((e) => e.title === '跑一趟 · 未接来电' || e.title === '已回电')
     const setback = r.events.find((e) => /· (退件记录|空班记录)/.test(e.title))
     const sensation = Kitbag.feedback(old, s, args)
     const blackout = r.events.find((e) => e.title === '回过神来')
@@ -1403,7 +1427,11 @@
     else if (s.mode === 'city' && !Hydration.parched(old) && Hydration.parched(s))
       show('喝得太少，舌头干得发涩，站起来有点晕。', true)
     else if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
+    else if (call && s.mode === 'city') show(call.text)
     else if (sensation) show(sensation)
+    else if (echo && s.mode === 'city') show(echo.text)
+    else if (reel && s.mode === 'city' && (args[1] !== 'next' || !power(s).usable || !level(s, 'fun')))
+      show(reel.text)
     else if (
       !quiet &&
       last &&
@@ -1426,7 +1454,7 @@
         cfg.still ? 100 : 820
       )
     }
-    if (old.job && !old.loaded && !s.job && args[0] !== 'cancel' && args[0] !== 'deliver')
+    if (old.job && !old.loaded && !s.job && !old.job.replyBy && args[0] !== 'cancel' && args[0] !== 'deliver')
       show('留单已过期 · ' + old.job.name, true)
   }
   function clicked(value) {
@@ -1481,6 +1509,14 @@
       if (repeat) Atlas.adjust('waypoint')
       return
     }
+    if (
+      s?.phoneOff &&
+      (k === 'app' ||
+        (k === 'nav' &&
+          (['plan', 'plans', 'assistant', 'app'].includes(a) ||
+            (a === 'aisle' && ['online', 'takeout', 'orders'].includes(b)))))
+    )
+      return nav('phone')
     if (k === 'nav') {
       if (b === undefined && value === 'nav:jobs' && path.includes('jobs')) {
         path = path.slice(0, path.indexOf('jobs') + 1)
@@ -1876,6 +1912,7 @@
         run([k, a, Aisle.basket()], a === 'online' ? 'aisle:orders' : 'pantry', true)
         break
       case 'platform':
+        if (a === 'wait') return nav('time')
         run(
           [k, a, a === 'takeout' ? Aisle.basket() : Number(b)],
           ['collect', 'eat', 'reheat'].includes(a) ? 'pantry' : 'aisle:orders',
@@ -1967,8 +2004,47 @@
       case 'walk':
         run([k, a], 'time:street')
         break
-      case 'wait':
-        run([k, a])
+      case 'stream': {
+        if (a === 'next') run([k, a], 'app:fun')
+        else {
+          let at
+          if (a === 'clock') {
+            const input = $('#lq-stop')
+            if (!input?.value || !input.reportValidity()) return
+            const [h, m] = input.value.split(':').map(Number)
+            at = s.t - (s.t % D) + (h * 60 + m) * 60
+            if (at <= s.t) at += D
+          } else
+            at = a === 'at' ? Number(b) : Linqin.targets(s).find((q) => q.key === a && q.id === Number(b))?.at
+          if (!at || at > W.end) {
+            show('请核对停播日期。', true)
+            return
+          }
+          const exact = a === 'clock' || a === 'at'
+          confirm(
+            '定时停播',
+            '林檎短剧连续播放至 ' + when(at) + '。低电量时可能提前黑屏。',
+            '开始连播',
+            [get() === 'app:fun' ? k : 'openStream', exact ? 'at' : a, exact ? at : b],
+            'app:fun'
+          )
+        }
+        break
+      }
+      case 'handset':
+        if (a === 'off')
+          confirm(
+            '关机',
+            '关机要 3 分钟，开机要 5 分钟。关机能省下待机的电，但接不到电话和消息。' +
+              (s.job?.replyBy ? '手上这单还需要回执。' : ''),
+            '关机',
+            [k, a],
+            'phone'
+          )
+        else run([k, a], 'phone')
+        break
+      case 'replyJob':
+        run([k], 'job')
         break
       case 'phoneHome':
         path = ['phone']
