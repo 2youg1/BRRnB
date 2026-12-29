@@ -1,4 +1,5 @@
 'use strict'
+const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
@@ -8,22 +9,22 @@ const { H, D } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const status = HousePower.status
 const offer = Retrofit.offer
-const view = (s) =>
-  Retrofit.view(
-    s,
-    Object.fromEntries(['label', 'line', 'note', 'row', 'travel'].map((k) => [k, (...v) => v.join('|')]))
-  )
+const view = (s) => {
+  require('../game/power-bay-room.js')
+  PowerBayRoom.select(s, 'bin', 'cells')
+  return [Retrofit.view(s), ...PowerBayRoom.menu(s, 'cells').map((item) => item.title)].join(' ')
+}
 const record = (s, type) => s.l.entries.findLast((r) => r.housePower?.action === type)
 function step(s, ...cmd) {
   const before = clone(s)
-  const r = W.step(s, ...cmd)
+  const r = bay.play(s, ...cmd)
   const msg = [...cmd, W.when(s.t), s.loc, r.error, r.s.failure].join(' ')
   assert.equal(r.error, undefined, msg)
   assert.equal(r.s.failure, '', msg)
   assert.deepEqual(before, clone(s), msg)
   assert.ok(W.validSave(clone(r.s)), msg)
   assert.deepEqual(W.restore(clone(r.s)), clone(r.s), msg)
-  assert.deepEqual(clone(W.step(W.restore(before), ...cmd).s), clone(r.s), msg)
+  assert.deepEqual(clone(bay.play(W.restore(before), ...cmd).s), clone(r.s), msg)
   return r.s
 }
 const fit = (s, a) => step(s, 'retrofit', a)
@@ -233,7 +234,7 @@ const missing = clone(stranded)
 missing.garage = transact(step(boot, 'garage', 'review', 'sell'), 'sell', undefined, step).garage
 delete missing.retrofit
 assert.equal(offer(missing, 'return').refund, 1110)
-const recovery = W.step(missing, 'retrofit', 'return')
+const recovery = bay.play(missing, 'retrofit', 'return')
 assert.equal(recovery.error, undefined)
 assert.equal(HousePower.exitIssue(recovery.s), '')
 assert.ok(HousePower.valid(recovery.s))

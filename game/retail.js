@@ -23,7 +23,7 @@
     if (!goods(s).includes(id)) return null
     const gear = pocket(id)
     const parcel = gear && Pantry.gear[gear]
-    const [name, , field, amount] = parcel ? [parcel.name, 0, gear, 1] : W.shop[id]
+    const [name, , field, units] = parcel ? [parcel.name, 0, gear, 1] : W.shop[id]
     const q = parcel ? { price: parcel.price, stock: 1 } : Supply.shop(s, id)
     const bed = field === 'bed'
     const vehicle = bed || ['liner', 'tool', 'curtain', 'drybox'].includes(id)
@@ -51,7 +51,7 @@
       price: q.price,
       stock: reason ? 0 : Math.min(q.stock, ['meals', 'heat'].includes(id) ? cart : 1),
       field,
-      amount,
+      units,
       detail,
       warning,
       gear,
@@ -159,8 +159,11 @@
     if (p.store !== 'depot') {
       return Grocer.basket(s, p.store, req.items, p.coupon, false, { marked: req.marked, spent: credit(p) })
     }
-    const lines = p.items.map((item) => ({ ...depot(s, item.id), qty: item.qty }))
-    const total = lines.reduce((sum, q) => sum + q.price * q.qty, 0)
+    const lines = p.items.map(({ id, qty }) => {
+      const item = depot(s, id)
+      return { ...item, qty, amount: item.price * qty }
+    })
+    const total = lines.reduce((sum, q) => sum + q.amount, 0)
     const min = 10 + 2 * Math.max(0, lines.length - 1) - credit(p)
     let reason = ''
     let beds = 0
@@ -184,12 +187,12 @@
       if (['heat', 'meals'].includes(row.id)) Supply.remove(s, row.id, s.loc, row.qty, 'sold')
     api.advance(s, q.min)
     if (s.failure) return
-    for (const { id, gear, field, qty, amount, name } of q.lines) {
+    for (const { id, gear, field, qty, units, name } of q.lines) {
       if (gear) Pantry.ensure(s)[gear] = true
       else if (Object.hasOwn(Fabrics.catalog, id)) Fabrics.buy(s, id)
       else if (id === 'liner') s.liner = true
-      else if (field === 'meals') Pantry.add(s, qty * amount, 'local')
-      else if (field === 'heat') s.heat += qty * amount
+      else if (field === 'meals') Pantry.add(s, qty * units, 'local')
+      else if (field === 'heat') s.heat += qty * units
       else s.items[field] = true
       if (id === 'tool') s.locker = 'rear'
       api.note(
@@ -335,7 +338,7 @@
           p.slip = {
             paid: q.total,
             discount: q.discount,
-            lines: q.lines.map((q) => [q.id, q.qty, q.amount ?? q.price * q.qty]),
+            lines: q.lines.map(({ id, qty, amount }) => [id, qty, amount]),
           }
         }
         return

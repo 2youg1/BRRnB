@@ -82,8 +82,12 @@ class Game:
                 raise AssertionError((action, self.errors, page.locator("body").inner_text()[-580:])) from exc
             if action == "atlas":
                 assert page.locator(".am-list-row").count() == 24
+            if action == "walk" or action.startswith("walk:"):
+                assert self.data()["transitShift"]["kind"] == "stroll"
+                self.drive()
             if action.startswith("travel:"):
-                assert self.data()["journey"]["to"] == int(action.split(":")[1])
+                state = self.data()
+                assert (state.get("journey") or state["transitShift"])["to"] == int(action.split(":")[1])
                 self.drive()
                 self.go("close")
             if action == "deliver":
@@ -321,7 +325,8 @@ def test_layover(browser, base, _work):
         button = game.button("travel:" + str(dest))
         assert "步行" in button.inner_text()
         button.click()
-        go("yes")
+        assert game.data()["transitShift"]["kind"] == "hold"
+        game.drive()
         assert game.data()["loc"] == dest and game.data()["parking"]["zone"] == 0
         game.layout()
     go("reclaim", "yes")

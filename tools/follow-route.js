@@ -1,6 +1,7 @@
 'use strict'
 
 function next(s, turn) {
+  if (s.transitShift) return require('./transit-service.js').command(s)
   if (s.journey?.bus) return ['drive', 'on']
   const q = Driving.observe(s)
   if (q.fog) return ['drive', 'cloth']
@@ -48,7 +49,7 @@ function through(step, s, back = false) {
   const check = guard()
   if (s.forecourtShift) s = require('./forecourt-service.js').finish(s, step)
   if (back) s = step(s, 'drive', 'back')
-  while (s.mode === 'city' && (s.journey || Driving.active(s))) {
+  while (s.mode === 'city' && (s.transitShift || s.journey || Driving.active(s))) {
     const args = next(s)
     check(args)
     s = step(s, ...args)
@@ -59,7 +60,7 @@ function through(step, s, back = false) {
 function finish(s, back = false) {
   const events = []
   const check = guard()
-  for (let i = 0; s.mode === 'city' && (s.journey || Driving.active(s)); i++) {
+  for (let i = 0; s.mode === 'city' && (s.transitShift || s.journey || Driving.active(s)); i++) {
     const args = back && i === 0 ? ['drive', 'back'] : next(s)
     check(args)
     const r = W.step(s, ...args)
@@ -71,13 +72,14 @@ function finish(s, back = false) {
 }
 
 function ride(s, ...args) {
+  if (args[0] === 'walk') return require('./transit-service.js').play(s, ...args)
   const retail = require('./retail-service.js')
   if (retail.handles(s, ...args)) return retail.play(s, ...args)
   const hotel = require('./hotel-service.js')
   if (hotel.handles(s, ...args)) return hotel.play(s, ...args)
   if (Camp.key(s, ...args)) return require('./camp-driver.js').play(s, ...args)
   const r = require('./forecourt-service.js').step(s, ...args)
-  if (r.error || !r.s.journey || r.s.mode !== 'city' || args[0] !== 'travel') return r
+  if (r.error || (!r.s.journey && !r.s.transitShift) || r.s.mode !== 'city' || args[0] !== 'travel') return r
   const done = finish(r.s)
   return { ...done, events: [...r.events, ...done.events] }
 }

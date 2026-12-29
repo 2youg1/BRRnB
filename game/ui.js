@@ -740,6 +740,7 @@
         ? row('nav:energy', '沿街补给站', '全天自助 · 92 号油与直流快充', '进站', 'truck')
         : '') +
       sites.map((_, i) => door(i)).join('') +
+      (HousePower.shops.includes(n) && !s.parking?.hold ? Retrofit.link(s, ui) : '') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
@@ -1009,8 +1010,6 @@
           }[a] || '货架',
           Aisle.view(s, ui, a),
         ]
-      case 'retrofit':
-        return ['驻车改造', Retrofit.view(s, ui)]
       case 'weather':
         return [
           a ? '沧讯 · ' + W.plans.info[level(s, 'info') - 1]?.name : '街区气象',
@@ -1122,7 +1121,8 @@
     if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
     if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
-    if (s?.journey && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get())) path = ['journey']
+    if (s?.journey && !s.transitShift && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get()))
+      path = ['journey']
     if (s?.mode === 'city' && Driving.active(s) && !['shift', 'settings', 'credits'].includes(get()))
       path = ['shift']
     const key = get(),
@@ -1378,6 +1378,7 @@
     const r = W.step(s, ...args)
     if (r.error) {
       if (cfg.sound) Foley.reject?.(args, s, cfg.still)
+      if (Venues.get(oldPanel)?.view().reject?.(r.error)) return
       drawPanel()
       show(r.error, true)
       $('.sheet:not(.stage)')?.animate(
@@ -1386,7 +1387,7 @@
       )
       return
     }
-    if (['drive', 'inn', 'retail'].includes(args[0]) && $('#notice').classList.contains('rejected'))
+    if (['drive', 'inn', 'transit', 'retail'].includes(args[0]) && $('#notice').classList.contains('rejected'))
       $('#notice').className = ''
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
@@ -1409,6 +1410,9 @@
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
+    else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
+    else if (old.transitShift?.kind === 'stroll') path = ['time:street']
+    else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
     else if (old.retailShift)
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
     else if (old.innShift) path = ['area:' + s.loc]
@@ -1442,7 +1446,7 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && args[0] !== 'scratch') Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && args[0] !== 'scratch' && !s.transitShift) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
       const item = $('.cargo-cutaway .' + moving)
@@ -1512,6 +1516,7 @@
       last &&
       s.mode !== 'end' &&
       !s.journey &&
+      !s.transitShift &&
       get() !== 'curb' &&
       !['wait', 'task', 'read', 'load', 'reserve', 'move', 'travel', 'take', 'open', 'drive'].includes(args[0])
     )
@@ -1872,16 +1877,7 @@
         confirm('补缴取车', '在出口办手续，约 5 分钟。', '支付 ' + cash(Parking.due(s)), [k], 'cargo')
         break
       case 'travel':
-        if (s.parking?.hold) {
-          const route = road(s, s.loc, +a)
-          confirm(
-            '步行去' + zones[a][0],
-            route.km + ' 公里 · ' + timeLeft(route.min) + '。' + route.notice,
-            '出发',
-            [k, a],
-            ''
-          )
-        } else if (Metabolism.intoxicated(s) && road(s, s.loc, +a).energy?.add === 0) {
+        if (Metabolism.intoxicated(s) && road(s, s.loc, +a).energy?.add === 0) {
           confirm(
             '酒后还要开车？',
             Habits.sensation(s) + '遮阳板上贴着一行字，喝酒不开车。',
@@ -2047,12 +2043,11 @@
         break
       case 'air':
       case 'heatkit': {
-        if ((k === 'air' && a === 'fit') || (k === 'heatkit' && a === 'buy')) {
-          const sheet = k === 'air' ? CabinAir.panel(s) : LocalHeat.options(s)
+        if (k === 'heatkit' && a === 'buy') {
+          const sheet = LocalHeat.options(s)
           const item = sheet?.actions.find((v) => v.go === value)
           if (!item || item.reason) show(item?.reason || '现在办不了。', true)
-          else
-            confirm(item.title, item.value + '　' + item.detail, k === 'air' ? '付款安装' : '确认购买', [k, a, b])
+          else confirm(item.title, item.value + '　' + item.detail, '确认购买', [k, a, b])
         } else run([k, a, b], 'same')
         break
       }

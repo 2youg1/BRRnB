@@ -404,6 +404,21 @@ function action(old, s, args, still = false) {
     if (!still) play('drop', 0.31, 0.13, 1.4)
   } else if (payment) {
     play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'transit') {
+    const cues = {
+      step: 'step',
+      light: 'pin',
+      tap: 'punch',
+      bell: 'dial',
+      roll: 'motor',
+      out: 'step',
+      cross: 'canvas',
+      drop: 'latch',
+      hail: 'latch',
+      line: 'page',
+    }
+    gesture(cues[key] || 'pocket')
+    if (key === 'bell' && !still) gesture('pin', 0.12, 1, 1.45)
   } else if (cmd === 'heatkit') {
     const sound = {
       patch: 'pocket',
@@ -417,6 +432,25 @@ function action(old, s, args, still = false) {
     gesture(sound[key] || 'pocket')
   } else if (cmd === 'air' && key) {
     gesture(key === 'fit' ? 'bench' : key === 'vent' ? 'latch' : key === 'away' ? 'motor' : 'pin')
+  } else if (cmd === 'retrofit') {
+    gesture(
+      {
+        pick: 'hand',
+        take: 'hand',
+        tape: 'pocket',
+        place: 'bench',
+        jack: 'motor',
+        check: 'pencil',
+        sign: 'punch',
+        ratchet: 'pin',
+        brush: 'canvas',
+        turn: 'dial',
+        clip: 'clasp',
+        test: 'motor',
+        feed: 'mist',
+        leave: 'fold',
+      }[key] || 'tap'
+    )
   } else if (cmd === 'retail') {
     const sound = {
       door: 'latch',
@@ -449,7 +483,7 @@ function action(old, s, args, still = false) {
       close: 'latch',
       hold: 'punch',
       sort: 'bench',
-      read: 'paper',
+      read: 'page',
       pick: 'pin',
       unplug: 'clasp',
       connect: 'clasp',

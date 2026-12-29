@@ -1,3 +1,4 @@
+from drive_play import finish_driving
 import json
 import runpy
 from pathlib import Path
@@ -20,6 +21,8 @@ def click(page, *actions):
         if action == "nav:time" and not page.locator('[data-go="nav:time"]:visible').count():
             click(page, "nav:maptools")
         page.locator(f'button[data-go="{action}"]:visible:not([inert] *)').first.click()
+        if action.startswith("walk:"):
+            finish_driving(page)
 
 
 def warning(page, text):

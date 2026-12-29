@@ -9,8 +9,15 @@
   if (!globalThis.Inn) require('./inn.js')
   if (!globalThis.Forecourt) require('./forecourt.js')
   if (!globalThis.Motors) require('./motors.js')
+  if (!globalThis.PowerBay) require('./power-bay.js')
+  if (!globalThis.Transit) require('./transit.js')
   if (!globalThis.Retail) require('./retail.js')
   const rooms = new Map([
+    [
+      'retrofit',
+      { rules: PowerBay, view: () => PowerBayRoom, skin: 'powerbay', stop: '电源工单还在台上，先收好线。' },
+    ],
+    ['transit', { rules: Transit, view: () => TransitRoom, skin: 'transit', stop: '还在路上，先回到街边。' }],
     ['retail', { rules: Retail, view: () => RetailRoom, skin: 'retail', stop: '还在店里，先送回购物篮。' }],
     ['inn', { rules: Inn, view: () => InnRoom, skin: 'inn', stop: '还在旅店。先从前台出去。' }],
     ['motors', { rules: Motors, view: () => MotorsRoom, skin: 'motors', stop: '先把车场钥匙放回去。' }],

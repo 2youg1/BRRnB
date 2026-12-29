@@ -27,7 +27,7 @@ function read(s) {
 }
 function next(s, ...args) {
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
   assert.ifError(r.error)
   assert.deepEqual(s, before)
   return read(r.s)
@@ -401,7 +401,8 @@ ForecourtRoom.select(socket, 'socket')
 assert.match(E.view(socket, panel), /nav:retrofit/)
 assert.match(E.view(socket, panel), /转出 0.5 kWh/)
 ForecourtRoom.enter()
-const sent = next(socket, 'energy', 'cabin')
+let sent = next(socket, 'energy', 'cabin')
+while (sent.retrofitShift) sent = next(sent, ...require('./power-bay-service.js').command(sent))
 assert.equal(sent.tank.raw, E.status(socket).raw - 500)
 assert.equal(sent.retrofit.power, 1800)
 assert.equal(sent.t - socket.t, 22 * 60)

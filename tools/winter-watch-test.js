@@ -1,4 +1,5 @@
 'use strict'
+const bay = require('./power-bay-service.js')
 
 const assert = require('node:assert/strict')
 for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
@@ -10,13 +11,13 @@ const ui = Object.fromEntries(
 )
 function act(s, ...args) {
   const before = copy(s)
-  const r = W.step(s, ...args)
+  const r = bay.play(s, ...args)
   const msg = [W.when(s.t), s.loc, ...args, r.error || r.s.failure].join(' ')
   assert.equal(r.error, undefined, msg)
   assert.equal(r.s.failure, '', msg)
   assert.deepEqual(copy(s), before)
   assert.ok(W.validSave(copy(r.s)), msg)
-  assert.deepEqual(copy(W.step(W.restore(before), ...args).s), copy(r.s), msg)
+  assert.deepEqual(copy(bay.play(W.restore(before), ...args).s), copy(r.s), msg)
   return r.s
 }
 function refuse(s, ...args) {
@@ -204,7 +205,9 @@ function rolling() {
   const restored = act(at(pack, task.until, task.zone), 'retrofit', 'charge')
   assert.equal(restored.retrofit.power, 1440)
   assert.equal(HousePower.openDocks(restored).length, 13)
-  assert.ok(HousePower.view(state, ui).includes(W.zones[task.alternate][0]))
+  require('../game/power-bay-room.js')
+  PowerBayRoom.select(state, 'bin', 'power')
+  assert.ok(Retrofit.view(state, ui).includes(W.zones[task.alternate][0]))
 }
 warning()
 pricing()

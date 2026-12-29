@@ -393,8 +393,15 @@
         ['开工时间', W.minute(s) < j.open * 60 && W.hm(j.open * 60) + ' 开工，现场还没到人。']
       )
       if (j.count && vehicle !== 'none') {
-        const full = !Cargo.plan(s.bed, s.locker, j.count, vehicle).fits
-        tests.push(['空位 ' + j.count + ' 笼', full && '最后一笼还在车外，收起铺盖或整理货厢。', 'nav:cargo'])
+        const full = !Cargo.plan(s.bed, s.locker, j.count, vehicle, s.retrofit?.rail).fits
+        tests.push([
+          '空位 ' + j.count + ' 笼',
+          full &&
+            (s.retrofit?.rail === 'tail'
+              ? '电源尾架挡住一侧，整理货厢或去工坊换位。'
+              : '最后一笼还在车外，收起铺盖或整理货厢。'),
+          'nav:cargo',
+        ])
       }
       if (j.type === 'clean')
         tests.push(['货厢无异味', s.odor >= 2 && '这批床单怕串味，到沿河洗车。', 'nav:area:2'])

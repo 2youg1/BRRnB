@@ -1248,6 +1248,7 @@
     }
     if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
     if (cmd === 'wallet' && ['boost', 'cell'].includes(a) && !s.journey) return Purse.act(s, a, b, api)
+    if (cmd === 'transit') return Transit.act(s, a, b, api)
     if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
     if (cmd === 'civic') return Benefits.act(s, a, api)
     if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
@@ -1280,7 +1281,7 @@
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
-      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
+      (['energy', 'air', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
@@ -1303,7 +1304,6 @@
     if (cmd === 'aiPlan') return AIAccount.subscribe(s, a, api)
     if (cmd === 'grocer' && Retail.local(a)) fail('请带着购物篮到收银台结账。')
     if (cmd === 'grocer') return Grocer.act(s, cmd, a, b, api)
-    if (cmd === 'retrofit') return Retrofit.act(s, a, api)
     if (cmd === 'winter') return Winter.act(s, a, api, b)
     if (cmd === 'stall') return Stalls.act(s, a, b, api)
     if (cmd === 'dispatch') return Dispatch.act(s, a, b, api)
@@ -2028,7 +2028,8 @@
       if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
         Hydration.relieve(s)
-      if (!s.forecourtShift && (!leaving || s.journey || s.loaded)) afterAction(s, minor)
+      if (!s.forecourtShift && (!leaving || s.journey || s.loaded) && !(args[0] === 'travel' && s.transitShift))
+        afterAction(s, minor)
       if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
       Linqin.echo(s, state.t, args[0], note)
       if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
@@ -2039,6 +2040,7 @@
       if (s.mode === 'end') {
         if (s.forecourtShift) Forecourt.interrupt(s, physical)
         Inn.settle(s, physical)
+        if (s.journey?.ticket) delete s.journey
         Venues.clear(s)
       }
       StreetCat.notice(s)
