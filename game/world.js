@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   if (!globalThis.Charging) require('./charging.js')
+  if (!globalThis.StreetCat) require('./street-cat.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
   if (!globalThis.Provisions) require('./provisions.js')
@@ -547,6 +548,7 @@
       )
       const boundary = Math.min(
         to,
+        StreetCat.deadline(s),
         moneyDue > s.t ? moneyDue : Infinity,
         s.inside && closing > s.t ? closing : Infinity,
         (Math.floor(s.t / H) + 1) * H,
@@ -555,6 +557,7 @@
       Power.advance(s, boundary - s.t, temperature, extra(s, 'screen') || 1)
       const elapsed = boundary - s.t
       s.t = boundary
+      StreetCat.check(s, physical)
       if (moneyDue <= s.t) settle(s)
       Metabolism.advance(s, elapsed, activity, physical)
       Physiology.integrate(s, elapsed, load)
@@ -573,6 +576,7 @@
         Physiology.tick(s, physical, load)
         Workload.tick(s, physical)
         Moisture.tick(s, physical)
+        StreetCat.tick(s, physical)
         Charging.check(s)
         Retrofit.tick(s, physical)
         Pantry.tick(s, physical)
@@ -1198,6 +1202,7 @@
     const venue = Venues.get(cmd)
     if (venue) return venue.rules.act(s, a, b, api)
     if (cmd === 'habit') return Habits.act(s, a, b, api)
+    if (cmd === 'cat') return StreetCat.act(s, a, api)
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
@@ -1804,6 +1809,7 @@
         !Pressures.valid(state) ||
         !Winter.valid(state) ||
         !Dispatch.valid(state) ||
+        !StreetCat.valid(state) ||
         !Purse.valid(state) ||
         !Power.valid(state) ||
         !Charging.valid(state) ||
@@ -1922,6 +1928,7 @@
         return { s, events: [] }
       }
       Frost.turn(s)
+      StreetCat.notice(s)
       const minor = delayFor(s, ...args)
       action(s, ...args)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
@@ -1929,6 +1936,7 @@
       afterAction(s, minor)
       Solvency.assess(s, physical, s.t >= end)
       if (s.mode === 'end') Venues.clear(s)
+      StreetCat.notice(s)
       if (s.garage?.review) Garage.restore(s)
       if (s.t > state.t) {
         const cmd = args[0]

@@ -442,6 +442,29 @@
       .map(([key, d]) => '<path fill="' + palette[key] + '" d="' + d + '"/>')
       .join('')
   }
+  const cat = pixels([
+    '.......kkkkkkk.......',
+    '.....kkfmsmsmfkk.....',
+    '....kfssmsmsmssmk....',
+    '...kmsssssssssssmk...',
+    '...kskkysssssykksk...',
+    '..kmsskkssssskkssmk..',
+    '..kmfffffmmmfffffmk..',
+    '...ksfffmfkfmfffsk...',
+    '...kmsfwwwwwwwfsmk...',
+    '....kmssffffffsmk....',
+    'kkkkkwffwkmmkkmmkkkkk',
+    'kffftkwwkffftkssktffk',
+    'kvtttvkktttttvkktttvk',
+    '.ktttttttttttttttttk.',
+    '.ktttttttffffftttttk.',
+    '.kvtttttttttttttttvk.',
+    '..kkkkkkkkkkkkkkkkk..',
+  ])
+  const catBox =
+    '<button type="button" class="av-cat" data-go="nav:cat" aria-label="看看纸箱里的橘猫"><svg viewBox="0 0 21 17" shape-rendering="crispEdges" aria-hidden="true">' +
+    cat +
+    '</svg></button>'
   const jacket = pixels([
     '.......k..kk.....',
     '.....kkakkrrkk...',
@@ -633,13 +656,14 @@
       atmosphere(index, s) +
       row +
       (!s || s.loc === index ? pawn(index, choice) : '') +
+      (s && choice < 0 && index === s.loc && globalThis.StreetCat?.street(s) === index ? catBox : '') +
       '</div>'
     )
   }
   function directions(e) {
     if (!['ArrowRight', 'ArrowLeft'].includes(e.key) || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented)
       return
-    const button = e.target.closest?.('.av-road button, .av-road + .site-grid button')
+    const button = e.target.closest?.('.av-road .ds-lot, .av-road + .site-grid button')
     if (!button || button.closest('[inert]')) return
     const index = Number(button.dataset.go.split(':')[1])
     const next = button.parentElement.querySelector(
@@ -669,5 +693,5 @@
       pct(cy - w / 2, 940 - w)
     )
   }
-  globalThis.Avenue = Object.freeze({ view, snapshot })
+  globalThis.Avenue = Object.freeze({ view, snapshot, cat })
 })()

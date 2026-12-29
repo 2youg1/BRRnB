@@ -1,0 +1,239 @@
+.av-road .av-cat {
+  position: absolute;
+  z-index: 4;
+  top: var(--av-base);
+  transform: translateY(-94%);
+  left: 63%;
+  width: clamp(44px, 8cqw, 56px);
+  min-height: 44px;
+  align-items: flex-end;
+  filter: drop-shadow(0 3px 2px #071125ad);
+}
+.av-cat svg {
+  width: 90%;
+}
+.av-cat:hover,
+.av-cat:focus-visible {
+  filter: drop-shadow(0 0 5px #ffd068);
+}
+.sheet:has(.cat-page) {
+  width: min(478px, calc(100vw - 22px));
+}
+.sheet:has(.cat-page) .scroll {
+  padding: 0;
+  background: #112237;
+}
+.cat-page {
+  padding: 0 16px 15px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  --cat-title: 'Fusion Pixel SC', 'Beicang Sans', sans-serif;
+}
+.cat-photo,
+.cat-thumb {
+  background-image: url('art/cat.png');
+  background-size: 203% auto;
+  background-position: 0.8% 3%;
+  background-repeat: no-repeat;
+  background-color: #152538;
+  flex: none;
+}
+:is(.cat-seat, .cat-paper, .cat-ball, .cat-vet) {
+  background-image: url('art/cat-days.png');
+}
+:is(.cat-hiss, .cat-paper) {
+  background-position: 99.2% 3%;
+}
+:is(.cat-meal, .cat-ball) {
+  background-position: 0.8% 87%;
+}
+:is(.cat-sleep, .cat-vet) {
+  background-position: 99.2% 87%;
+}
+.cat-photo {
+  position: relative;
+  aspect-ratio: 1.76;
+  margin: 0 -16px 12px;
+  border-bottom: 2px solid #ac8152;
+}
+.cat-photo span {
+  position: absolute;
+  bottom: 9px;
+  right: 12px;
+  padding: 2px 8px;
+  background: #101c2feb;
+  color: #ffe1aa;
+  font-size: 0.89em;
+  border-left: 3px solid var(--gold);
+}
+.cat-thumb {
+  display: block;
+  width: 64px;
+  aspect-ratio: 1.5;
+  border: 1px solid #b0906f;
+}
+.cat-thumb:is(.cat-meal, .cat-ball, .cat-sleep, .cat-vet) {
+  background-position-y: 99%;
+}
+.cat-photo.cat-seat {
+  background-position-y: 1%;
+}
+.cat-flag .cat-thumb {
+  width: 39px;
+}
+.row.cat-link {
+  padding: 8px;
+  gap: 12px;
+  color: #ffe8c5;
+  background: linear-gradient(100deg, #363141, #243749);
+  border-color: #896652;
+}
+.cat-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row.cat-link:hover {
+  background: #413842;
+  border-color: var(--gold);
+}
+.cat-prose {
+  line-height: 1.85;
+  color: #efe7d9;
+  padding: 3px 4px 6px;
+}
+.cat-prose h3 {
+  font: 1.25em/1.4 var(--cat-title);
+  margin: 0 0 0.5em;
+}
+.cat-prose p {
+  margin-top: 0.6em;
+}
+.cat-signs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px 0;
+  text-align: center;
+}
+.cat-signs > div + div {
+  border-left: 1px solid #4d6477;
+}
+.cat-signs dt {
+  font-size: 0.84em;
+  color: #a6bfd6;
+  letter-spacing: 0.12em;
+}
+.cat-signs dd {
+  color: #ffe2ab;
+  font-weight: 620;
+  margin: 1px 0 0;
+}
+.cat-note {
+  color: #3b312d;
+  padding: 10px 13px;
+  background: #f8e9c9;
+  border-block: 2px dashed #bb9a75;
+  margin: 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+}
+.cat-note b {
+  color: #813d25;
+  font-size: 0.96em;
+}
+.cat-note time {
+  margin-left: auto;
+  font-size: 0.84em;
+  color: #755535;
+  white-space: nowrap;
+}
+.cat-note p {
+  flex-basis: 100%;
+  line-height: 1.65;
+  margin: 0;
+}
+.cat-warn {
+  margin: 9px 0;
+  color: #ffbc91;
+}
+.cat-tools,
+.cat-lanes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.cat-lanes {
+  grid-template-columns: repeat(3, 1fr);
+}
+.cat-tools button,
+.cat-lanes button {
+  min-height: 46px;
+  background: #203854;
+  border: 1px solid #455e79;
+  box-shadow: 0 2px #061629;
+  padding: 9px;
+}
+.cat-tools button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+}
+.cat-tools button:hover,
+.cat-lanes button:hover {
+  border-color: #f3bf71;
+  background: #2e4867;
+}
+.cat-tools button .icon {
+  color: var(--gold);
+  width: 28px;
+  height: 28px;
+}
+.cat-tools .al-print {
+  width: 30px;
+  height: 27px;
+  flex: none;
+}
+.cat-tools small,
+.cat-off small,
+.cat-link small {
+  display: block;
+  color: #bcd3e3;
+  font-size: 0.86em;
+}
+.cat-off {
+  padding: 8px 12px;
+  color: #c0cdd7;
+  margin: 8px 0;
+  border: 1px dashed #405970;
+}
+.cat-shop .al-print {
+  flex: none;
+  width: 47px;
+  height: 42px;
+}
+.cat-shop:disabled {
+  opacity: 0.82;
+}
+.cat-story b {
+  color: #ffd181;
+}
+@container (max-width: 21em) {
+  .cat-tools button {
+    gap: 4px;
+    padding: 7px 6px;
+  }
+  .cat-tools button :is(.icon, .al-print) {
+    width: 20px;
+  }
+  .cat-tools small {
+    font-size: 0.8em;
+  }
+  .cat-signs dd {
+    font-size: 0.93em;
+  }
+  .cat-note {
+    padding: 8px;
+  }
+}
