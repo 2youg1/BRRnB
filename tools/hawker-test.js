@@ -57,6 +57,9 @@ for (const k of ['half', 'hot', 'cup', 'flask']) {
   const busted = clone(paid)
   busted.hawkerShift.price++
   assert(!W.validSave(busted))
+  const swapped = clone(paid)
+  swapped.hawkerShift[k === 'hot' ? 'hot' : 'ladle'] = k === 'hot' ? 10 : 'rim'
+  assert(!W.validSave(swapped))
   const gone = doAt(paid, 'leave', 'discard')
   assert.equal(gone.l.cash, paid.l.cash)
   assert(!gone.hawkerShift)
@@ -75,6 +78,7 @@ for (const type of ['cup', 'flask']) {
     let p = doIt(s, ...order(s, type))
     if (type === 'cup') p = doAt(p, 'seat')
     const n = type === 'flask' ? 2 : 1
+    bad(p, 'hawker', 'water', [2])
     p = doAt(p, 'water', 11 * n)
     bad(p, 'hawker', 'collect')
     bad(p, 'hawker', 'press', 1)
@@ -91,6 +95,16 @@ for (const type of ['cup', 'flask']) {
       assert.equal(Hydration.intake(p), 275)
       p = doIt(p, 'care', 'sip')
       assert.equal(p.flask.sips, 0)
+      for (const pulp of ['0.5', 2, 6, Infinity, null]) {
+        const altered = clone(p)
+        altered.flask.pulp = pulp
+        assert(!W.validSave(altered))
+      }
+      const plain = doIt(p, 'care', 'refill')
+      assert.deepEqual(plain.flask, { sips: 2, filled: plain.t })
+      const sip = doIt(plain, 'care', 'sip')
+      assert.equal(Hydration.intake(sip), 825)
+      assert(!sip.flask.apple && !sip.flask.pulp)
     }
     assert.equal(Hydration.intake(p), 275 * n)
     assert(p.hydration.filtering > 0)
@@ -155,3 +169,97 @@ assert.equal(clean.vendor.book.at(-1).amount, Vendor.receipt(q).gross)
 bad(clean, 'hawker', 'hand', '0')
 bad(clean, 'hawker', 'box')
 console.log('街角炒面 · 合锅、焦壳补救、交班回单、分量浓淡、原站限售、旧命令拒绝、逐步续档通过')
+for (const z of [0, 2, 12]) {
+  const start = doIt(doIt(fresh(z), 'vendor', 'card', 'noodles'), 'vendor', 'start', 'noodles')
+  const target = Hawker.rush(Hawker.replay(start))
+  bad(doAt(start, 'fire', '1'), 'hawker', 'cider')
+  bad(doAt(start, 'nest'), 'hawker', 'cider')
+  let s = doAt(start, 'cider')
+  bad(s, 'hawker', 'vessel', target.vessel === 'flask' ? 'cup' : 'flask')
+  bad(s, 'hawker', 'nest')
+  assert.deepEqual(doAt(s, 'release').flask, start.flask)
+  s = doAt(s, 'vessel', target.vessel)
+  const n = target.vessel === 'flask' ? 2 : 1
+  if (n === 1) s = doAt(s, 'seat')
+  s = doAt(doAt(s, 'press', n * 2), 'water', n * 9)
+  if (target.flavor !== '酸甜') bad(s, 'hawker', 'offer')
+  if (target.flavor === '清淡') s = doAt(s, 'thin')
+  if (target.flavor === '浓果香') s = doAt(doAt(s, 'drain', n), 'press', n)
+  s = doAt(s, 'offer')
+  assert.equal(s.t - start.t, Hawker.service(target.vessel) * 60)
+  assert.equal(Hydration.intake(s), Hydration.intake(start))
+  assert.deepEqual(s.flask, start.flask)
+  assert.equal(s.l.cash, start.l.cash)
+  bad(s, 'hawker', 'cider')
+  const end = complete(s)
+  const last = end.vendor.book.at(-1)
+  assert.equal(last.misses, 0)
+  assert.equal(last.refill, target.vessel)
+  assert.equal(last.amount, Vendor.receipt(last.q).gross)
+  const forged = clone(end)
+  forged.vendor.book.at(-1).refill = 'other'
+  assert(!W.validSave(forged))
+}
+console.log('赶车客的寄存果浆、错杯、浓淡与饮水归属通过')
+const long = clone(wok)
+long.hawkerShift.steps.push(...Array(513).fill('flap'))
+assert(!W.validSave(long))
+let steady = wok
+for (let i = 0; i < 202; i++) steady = doAt(steady, 'flap')
+assert.deepEqual(Hawker.replay(steady), Hawker.replay(wok))
+assert(steady.hawkerShift.steps.length < 96)
+let glass = doAt(raw, 'cider')
+for (let i = 0; i < 100; i++) glass = doAt(doAt(glass, 'release'), 'cider')
+assert.deepEqual(Hawker.replay(glass), Hawker.replay(doAt(raw, 'cider')))
+assert(glass.hawkerShift.steps.length < 96)
+const starving = clone(raw)
+starving.empty = 47.99
+starving.metabolism.bank = -1800
+starving.metabolism.kcalTrend = 590
+assert(W.validSave(starving))
+const fallen = complete(starving)
+assert.equal(fallen.mode, 'end')
+assert(!fallen.hawkerShift && !fallen.vendor.shift)
+assert.equal(fallen.vendor.book.at(-1).amount, 0)
+assert(fallen.vendor.book.at(-1).drop)
+for (const [picks, spent] of [
+  [[], 0],
+  [[0], 32],
+  [[0, 1], 104],
+]) {
+  const old = clone(raw)
+  delete old.hawkerShift
+  delete old.vendor.shift.q.wok
+  old.l.entries.at(-1).label = '街角炒面 · 灶租与领料 · 1sw1p6p'
+  old.vendor.shift.picks = picks
+  old.t += spent * 60
+  old.workMinutes += spent
+  const oldShift = Slot.read(JSON.stringify(old)).state
+  assert.deepEqual(oldShift.hawkerShift, { kind: 'wok', steps: [] })
+  bad(oldShift, 'vendor', 'choose', '0')
+  if (picks.length === 2) {
+    let again = doAt(doAt(oldShift, 'nest'), 'greens')
+    for (let i = 0; i < 2; i++) {
+      again = doAt(again, 'fire', '3')
+      while (Hawker.replay(again).pan.brown < 8) again = doAt(again, 'flip', 'high')
+      again = doAt(doAt(again, 'fire', '0'), 'scrape')
+      assert.equal(Hawker.replay(again).misses, 1)
+      assert.equal(again.workMinutes, oldShift.workMinutes + 12)
+    }
+    const restored = complete(again)
+    const b = restored.vendor.book.at(-1)
+    assert.equal(b.misses, 3)
+    assert.equal(b.amount, Vendor.receipt(b.q).gross - 6)
+    assert.equal(restored.workMinutes, clean.workMinutes + 36)
+    assert.equal(restored.t, clean.t + 36 * 60)
+    assert.equal(restored.l.cash, clean.l.cash - 600)
+    assert.deepEqual(Slot.read(JSON.stringify(restored)).state, restored)
+    console.log('旧档两次错单后两次烧焦，每笔、总时、实收、完工再读均封顶三次通过')
+  }
+  const end = complete(oldShift, true)
+  const bill = end.vendor.book.at(-1)
+  assert.equal(bill.misses, picks.length + 1)
+  assert.equal(end.workMinutes, clean.workMinutes + 12 * bill.misses)
+  assert.equal(end.l.cash, clean.l.cash - 200 * bill.misses)
+}
+console.log('热水续壶、旧版炒面中途复工、饥饿终局、长时操作压缩通过')

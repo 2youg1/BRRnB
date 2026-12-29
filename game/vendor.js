@@ -547,6 +547,7 @@
       amount,
       q,
       ...(shift.ready ? { ready: shift.ready } : {}),
+      ...(shift.refill ? { refill: shift.refill } : {}),
     })
     s.vendor.shift = null
     if (drop) {
@@ -585,8 +586,14 @@
     )
     api.advance(s, 0)
   }
-  function finishNoodles(s, api, drop, extra) {
+  function finishNoodles(s, api, drop, extra, refill) {
     api.assert(active(s)?.q.k === 'noodles', '没有要交的炒面。')
+    if (extra === undefined) {
+      const r = Hawker.replay(s)
+      extra = r.misses
+      refill = r.refill
+    }
+    if (refill) active(s).refill = refill
     delete s.hawkerShift
     finish(s, api, drop, extra)
   }
@@ -756,6 +763,8 @@
         if (
           !qOK(q, b.txn) ||
           !validStart(b) ||
+          (b.refill !== undefined &&
+            (!q.wok || q.k !== 'noodles' || b.refill !== Hawker.line(s, q).find((g) => g.urgent).vessel)) ||
           b.k !== q.k ||
           b.at !== q.at ||
           b.z !== q.z ||
@@ -776,7 +785,8 @@
             e.kind !== 'wage' ||
             b.amount !== result(q, b.misses) ||
             b.amount * 100 !== e.amount ||
-            b.end !== (b.ready ?? q.at) + 60 * (spent(q) + b.misses * wait)
+            b.end !==
+              (b.ready ?? q.at) + 60 * (spent(q) + b.misses * wait + (b.refill ? Hawker.service(b.refill) : 0))
           )
             return false
         }
@@ -802,6 +812,7 @@
         picks.length < 3 &&
         picks.every((i) => int(i, 0, 2)) &&
         validStart(shift) &&
+        shift.refill === undefined &&
         (q.k === 'noodles'
           ? Hawker.workValid(s, calls(s, shift).filter(Boolean).length)
           : s.t ===
