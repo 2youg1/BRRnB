@@ -522,6 +522,7 @@
     rush,
     due,
     canOffer,
+    strength,
     drink,
     styles,
     sauce,
