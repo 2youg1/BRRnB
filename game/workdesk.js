@@ -499,13 +499,7 @@
       if (!W.level(s, 'jobs')) return ui.row('app:jobs', '用跑一趟问工', '开通后可电话核实用工', '', 'phone')
       return ui.note(offer.reason)
     }
-    return ui.row(
-      'dispatch:call:' + z,
-      header,
-      '只问这班还收不收人 · 不占位',
-      offer.min + ' 分 · ' + offer.energy + ' mAh',
-      'phone'
-    )
+    return ui.row('dispatch:call:' + z, header, '只问这班还收不收人 · 不占位', offer.min + ' 分钟', 'phone')
   }
   const netLine = (q, loaded = false) =>
     '<div class="wd-net">' +
@@ -716,20 +710,30 @@
       ? ''
       : s.loc === j.from
         ? Admission.card(Admission.freight(s, j, reserved ? 'load' : 'reserve'))
-        : note('工票和车厢到场核。' + (reserved ? '留单只认登记截止时间。' : ''))
+        : note('工票和车厢到场核。')
+    const missed = j.replyBy && s.t >= j.callAt
+    const phone =
+      !reserved && remote === 'remote' && j.deadline - s.t > 17 * 60
+        ? note('留单后货主会来电确认。登记前请保持开机。')
+        : !j.replyBy
+          ? ''
+          : !missed || !W.power(s).usable
+            ? note('约 ' + W.clock(j.callAt) + ' 货主会来电确认，' + W.clock(j.replyBy) + ' 前联系不上就换人。') +
+              (!W.power(s).usable ? row('nav:phone', '查看手机', s.phoneOff ? '已关机' : '屏幕没亮') : '')
+            : note('未接来电 · ' + W.clock(j.callAt) + '　请在 ' + W.clock(j.replyBy) + ' 前联系货主。') +
+              primary('replyJob', '给货主回电 · 2 分钟')
     const options = !reserved
       ? s.job
         ? row('nav:job', '已有运单', s.job.name)
-        : primary(
-            'reserve:' + j.id.replaceAll(':', '-') + ':' + remote,
-            '留单' + (remote === 'remote' ? ' · 45 mAh' : '')
-          )
+        : primary('reserve:' + j.id.replaceAll(':', '-') + ':' + remote, '留单')
       : loaded
         ? primary('deliver', j.count ? '出发 · ' + haul : '开工 · ' + haul)
         : (s.loc === j.from
-            ? j.count
-              ? primary('nav:dock', '到装货台 · 看货验厢')
-              : primary('load', '到场登记')
+            ? missed
+              ? ''
+              : j.count
+                ? primary('nav:dock', '到装货台 · 看货验厢')
+                : primary('load', '到场登记')
             : row('nav:area:' + j.from, '前往' + street(j.from), stamp, '', 'pin')) +
           (j.count ? row('nav:cargo', '查看货厢', '', '', 'truck') : '') +
           row('cancel', '退单', '免费')
@@ -738,6 +742,7 @@
       (loaded ? note(Bench.notice(s)) : '') +
         stage +
         (advice ? row('nav:care', '补给与休息', advice, '', 'cup') : '') +
+        phone +
         ledger(ticket, 'wd-manifest') +
         checks +
         options

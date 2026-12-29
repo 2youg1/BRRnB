@@ -197,6 +197,9 @@
       spendReserve(s, p, 0.066 * demand, span)
       s.effort = (s.effort || 0) + demand * 60
     }
+    if (s.walking && s.walking !== 'porch')
+      p.reserve = relax(p.reserve, 0, 0.082 * span * Conditioning.exertion(s))
+    if (s.streaming) p.eyes = relax(p.eyes, 100, 0.25 * span)
     const quality = sleeping(s) ? qualityOf(s, p) : 0
     p.window = Math.min(1, (p.window || 0) + quality * span)
     if (!sleeping(s)) p.pressure = relax(p.pressure, 100, span / 18.2)
@@ -291,7 +294,7 @@
     p.grit = friction > 0.006 ? relax(p.grit, 100, friction) : relax(p.grit, 0, 0.018)
     if (!motion) {
       const drive = working && s.labor === 'drive'
-      const focus = s.reading || (working && s.labor !== 'outside')
+      const focus = s.reading || s.streaming || (working && s.labor !== 'outside')
       const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
       p.stiff = working
         ? relax(p.stiff, 100, drive ? 0.18 : 0.09)

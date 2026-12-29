@@ -350,7 +350,7 @@
     const id = ++p.serial
     const name = v.kind === 'meal' ? store(v.from) : '城南仓'
     const order = { id, placed: s.t, lines, ...v }
-    api.energy(s, 28)
+    api.energy(s, 28, 'shop')
     api.pay(s, '邻里购 #' + id + ' · ' + name, v.total, true)
     p.orders.push(order)
     api.advance(s, 2)
@@ -382,7 +382,7 @@
       const action = ready ? 'collect' : 'wait'
       const hot = meal && Math.max(s.t, v.due) + v.handling * 60 < v.hotUntil
       const heat = meal ? (v.express ? '单独保温袋' : '拼单配送') : ''
-      const label = ready ? (meal ? '取餐' : '搬回包裹') : '等到送达'
+      const label = ready ? (meal ? '取餐' : '搬回包裹') : '打发时间'
       const wait = Math.max(0, Math.ceil((v.due - s.t) / 60))
       const reason =
         s.loc !== v.zone
@@ -448,8 +448,9 @@
     const p = s.platform
     if (!p) return
     for (const order of p.orders) {
-      if (s.t >= order.expires) api.note(s, '取件逾时', '第 ' + order.id + ' 单已清退，小票过期，不退款。')
-      else if (s.t >= order.due && !order.arrived) {
+      if (s.t >= order.expires) {
+        if (!s.phoneOff) api.note(s, '取件逾时', '第 ' + order.id + ' 单已清退，小票过期，不退款。')
+      } else if (s.t >= order.due && !order.arrived && W.power(s).usable) {
         order.arrived = true
         api.note(s, '第 ' + order.id + ' 单到了', order.address + '，请在 ' + W.when(order.expires) + ' 前取走。')
       }

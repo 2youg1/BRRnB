@@ -20,9 +20,10 @@
       throw Error('本区信号弱，线上单笔限 ¥' + network.limit / 100 + '。换个街区再试。')
     if (online && mobile < amount) throw Error('电子余额不足。存入现钞后再试。')
     if (online && !repaying && s.l.bill?.arrears) throw Error('上期账单尚有欠付。钱包里可以补扣。')
-    if (online && !chargeable(s)) throw Error('付款码没有亮起来。充电后再试。')
+    if (online && !chargeable(s))
+      throw Error(s.phoneOff ? '手机已关机，先开机。' : '付款码没有亮起来。充电后再试。')
     const paper = paperPart(s, amount, online)
-    if (paper < amount && !Power.use(s.p, scan + network.extra, W.phoneTemp(s)))
+    if (paper < amount && !Power.spend(s, 'wallet', scan + network.extra, W.phoneTemp(s)))
       throw Error('付款码没亮，现金也不够。钱包里有插卡应急线。')
     return { paper, channel: method(paper, amount) }
   }
@@ -171,7 +172,7 @@
       '<span><small>电子余额</small><small>泽行　•• 0301</small></span><b>' +
       cash(digital(s)) +
       '</b><small>' +
-      (on ? '付款码可用' : '电量不足，先用现钞') +
+      (on ? '付款码可用' : s.phoneOff ? '手机关机，先用现钞' : '电量不足，先用现钞') +
       '</small></div>' +
       '<div class="purse-notes">' +
       seal +
@@ -194,18 +195,22 @@
     return (
       '<section class="purse-view">' +
       fold +
-      '<div class="purse-switch" role="group" aria-label="面交付款顺序">' +
-      segment('mobile', '扫码优先') +
-      segment('paper', '现金优先') +
-      '</div>' +
-      note(locked + '线上只收电子款，亮码用电 ' + (scan + network.extra) + ' mAh。' + network.text) +
+      (s.phoneOff
+        ? row('nav:phone', '手机已关机', '开机后可扫码付款')
+        : '<div class="purse-switch" role="group" aria-label="面交付款顺序">' +
+          segment('mobile', '扫码优先') +
+          segment('paper', '现金优先') +
+          '</div>') +
+      note(locked + '线上只收电子款。' + network.text) +
       (issue ? note(issue) : '') +
       boostLink(row, s) +
       (ui.links || '') +
       (bill
         ? label('手机账单 · 周转款') +
           line(W.when(bill.due), cash(bill.amount)) +
-          (bill.arrears ? row('wallet:bill', '补扣欠款', '欠付期间暂停线上购物和新订阅', cash(bill.arrears)) : '')
+          (!s.phoneOff && bill.arrears
+            ? row('wallet:bill', '补扣欠款', '欠付期间暂停线上购物和新订阅', cash(bill.arrears))
+            : '')
         : '') +
       cellLink(row, s) +
       atm +

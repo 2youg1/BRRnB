@@ -46,9 +46,11 @@
     const power = (label, message) => {
       const phone = W.power(s)
       const cold = phone.charge >= energy && phone.usable < energy
-      const remedy = cold
-        ? '电量受冷，先放内袋捂热 20 分钟，再查可用电量。'
-        : '可用电量补到 ' + energy + ' mAh 再报到。'
+      const remedy = s.phoneOff
+        ? '手机已关机，先开机再报到。'
+        : cold
+          ? '电量受冷，先放内袋捂热 20 分钟，再查可用电量。'
+          : '手机电量不足，先充电再报到。'
       add(label, phone.usable < energy, message + remedy, 'nav:battery')
     }
     if (checks.includes('heat') && job !== 9 && job !== 17) {

@@ -267,10 +267,7 @@
     const payIssue = (fee, energy) =>
       flag(W.digital(s) < fee * 100, '电子余额还差 ¥' + ((fee * 100 - W.digital(s)) / 100).toFixed(2) + '。') ||
       flag(fee * 100 > net.limit, '弱网单笔限 ¥' + net.limit / 100 + '，换个区再试。') ||
-      flag(
-        W.power(s).usable + 1e-6 < energy + 9 + net.extra,
-        '亮码和接单要 ' + (energy + 9 + net.extra) + ' mAh，先充电。'
-      )
+      flag(W.power(s).usable + 1e-6 < energy + 9 + net.extra, '电量不足以亮码接单，先充电。')
     const sign =
       flag(!first, '已经登记。') ||
       common ||
@@ -616,7 +613,7 @@
     if (a === 'card') {
       assert(!o.sign, o.sign)
       pay(s, cardName(k), o.price, true)
-      energy(s, 12 + o.extra)
+      energy(s, 12 + o.extra, o.app)
       s.vendor.cards[k] = s.l.entries.at(-1).id
       advance(s, o.min)
       note(s, o.name + ' · 已登记', o.card + '办妥，本季通用。')
@@ -627,7 +624,7 @@
     if (k === 'freight') Energy.burn(s, W.road(s, s.loc, q.to, true), api)
     pay(s, deposit(q), charge(q), true)
     const txn = s.l.entries.at(-1).id
-    energy(s, q.energy)
+    energy(s, q.energy, o.app)
     Parking.pass(s, paper(k), charge(q))
     if (q.bags) Supply.remove(s, 'meals', s.loc, q.bags, 'sold')
     if (k === 'noodles') {
@@ -1021,7 +1018,7 @@
             (order.reason
               ? note(bag && reason === order.reason ? '' : order.reason)
               : primary('vendor:' + (bag ? 'pantry' : 'start') + ':' + k, title + ' · 预付 ' + price(p.fee))) +
-            note(order.mins + ' 分　预扣 ' + order.energy + ' mAh，另计待机。'))
+            note('预计用时 ' + order.mins + ' 分钟。'))
       )
     }
     return panel(

@@ -101,6 +101,7 @@
   if (!globalThis.Pantry) require('./pantry.js')
   if (!globalThis.Supply) require('./supply.js')
   if (!globalThis.Journey) require('./journey.js')
+  if (!globalThis.Linqin) require('./linqin.js')
   if (!globalThis.Nightmail) require('./nightmail.js')
   if (!globalThis.Streetside) require('./streetside.js')
   const C = globalThis.Shangnanze
@@ -140,7 +141,7 @@
       16,
       25,
       '七项基础量表，记录三餐。',
-      '全身读数、五项周围环境、六小时趋势与腕带睡眠记录。',
+      '全身读数、环境与趋势、腕带睡眠记录和七日电池分析。',
       '对比接下来四小时工作和休息的变化，附照料建议与馆藏摘录。',
     ],
     info: [
@@ -159,7 +160,7 @@
       7,
       21,
       32,
-      '每天读一封港城来信。',
+      '连刷热门短剧，每天读一封港城来信。',
       '加开无声短片，配有文字剧照。',
       '往期来信和放映记录，随时重读。',
     ],
@@ -228,7 +229,11 @@
   const outlook = (s, tier) => Climate.outlook(s, station, tier)
   const temperature = (s) => weather(s).temp
   const phoneTemp = (s) => Power.temperature(s, temperature)
-  const power = (s) => Power.info(s.p, phoneTemp(s))
+  const cell = (s) => Power.info(s.p, phoneTemp(s))
+  const power = (s) => {
+    const p = cell(s)
+    return s.phoneOff ? { ...p, usable: 0, percent: 0 } : p
+  }
   const road = (s, i, j, loaded = false) => {
     if (i === j) return { min: 0, fee: 0, km: 0, bridge: false }
     const base = C.network(zones, forecast(s).storm)[i][j]
@@ -530,11 +535,27 @@
         })
     if (Garage.due(s) <= s.t) Garage.collect(s, physical)
   }
+  function confirmJob(j) {
+    delete j.callAt
+    delete j.replyBy
+  }
+  function contact(s) {
+    const j = s.job
+    if (!j?.replyBy || s.loaded) return
+    if (s.t === j.callAt && power(s).usable) {
+      confirmJob(j)
+      note(s, '货主来电', j.name + ' · 接了电话，说好按时到场。')
+    } else if (s.t >= j.replyBy) {
+      s.missedCall = j.callAt
+      s.missedJobs = [...(s.missedJobs || []).filter((id) => id.startsWith(day(s) + ':')), j.id]
+      s.job = null
+    }
+  }
   function advance(s, min, activity, load) {
     const begin = s.t
     const closing = Streetside.closing(s)
     Streetside.leave(s, closing, note)
-    const to = Math.min(end, s.t + min * 60)
+    const to = Math.min(end, s.t + Math.round(min * 60))
     const dawn = period(s) + (minute(s) < 360 ? 0 : D) + 6 * H
     if (Garage.due(s) <= s.t) settle(s)
     if (min > 0) Solvency.assess(s, physical)
@@ -551,13 +572,15 @@
         to,
         StreetCat.deadline(s),
         moneyDue > s.t ? moneyDue : Infinity,
+        s.job?.callAt > s.t ? s.job.callAt : Infinity,
+        s.job?.replyBy > s.t ? s.job.replyBy : Infinity,
         s.inside && closing > s.t ? closing : Infinity,
         (Math.floor(s.t / H) + 1) * H,
         s.warmUntil > s.t ? s.warmUntil : end
       )
-      Power.advance(s, boundary - s.t, temperature, extra(s, 'screen') || 1)
-      const elapsed = boundary - s.t
-      s.t = boundary
+      const elapsed = Power.advance(s, boundary - s.t, temperature, extra(s, 'screen') || 1)
+      s.t += elapsed
+      contact(s)
       StreetCat.check(s, physical)
       if (moneyDue <= s.t) settle(s)
       Metabolism.advance(s, elapsed, activity, physical)
@@ -608,6 +631,7 @@
         if (!s.failure) Complications.tick(s, physical)
       }
       Streetside.leave(s, closing, note)
+      if (s.streaming && !power(s).usable) break
       if (!s.failure && s.t < to) Solvency.assess(s, physical)
       if (s.failure) break
     }
@@ -798,7 +822,7 @@
     if (refill && s.t < refill.deadline) list.push(refill)
     const spent = workSinceRest(s)
     return list
-      .filter((j) => (car || !j.count) && Dispatch.freight(s, j).open)
+      .filter((j) => !s.missedJobs?.includes(j.id) && (car || !j.count) && Dispatch.freight(s, j).open)
       .map((j) => {
         if (j.count) {
           j.duration += 12 * j.count
@@ -856,8 +880,9 @@
       )
   const localPrice = (s, k) => Supply.shop(s, k).price
 
-  const energy = (s, cost) => {
-    if (!Power.use(s.p, cost, phoneTemp(s))) fail('电量不够，操作没有完成。')
+  const energy = (s, cost, key) => {
+    if (s.phoneOff) fail('手机已关机，先开机。')
+    if (!Power.spend(s, key, cost, phoneTemp(s))) fail('电量不够，操作没有完成。')
   }
   const need = (s, k, tier = 1) => {
     if (level(s, k) < tier) fail('当前套餐不含此服务。')
@@ -1159,6 +1184,12 @@
     const room = Venues.active(s)
     if (room && room !== cmd) fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
     assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
+    if (
+      s.phoneOff &&
+      cmd !== 'handset' &&
+      (Admission.remote(cmd, a) || cmd === 'record' || (cmd === 'reserve' && b === 'remote'))
+    )
+      fail('手机已关机，先开机。')
     Admission.prepare(s, cmd, a, b)
     const api = {
       ...physical,
@@ -1415,10 +1446,21 @@
       assert(!review.reason, review.reason)
       if (b === 'remote') {
         need(s, 'jobs', j.pro ? 2 : 1)
-        energy(s, 45)
+        energy(s, 45, 'jobs')
+        if (j.deadline - s.t > 17 * 60) {
+          j.callAt = s.t + 15 * 60
+          j.replyBy = Math.min(j.deadline - 2 * 60, j.callAt + 30 * 60)
+        }
       } else assert(!j.pro && j.from === s.loc)
       s.job = j
       note(s, '留单 · ' + j.name, zones[j.from][0] + '，' + hm(j.close * 60) + ' 前登记。')
+    } else if (cmd === 'replyJob') {
+      const j = s.job
+      assert(j?.replyBy && !s.loaded && j.callAt <= s.t && s.t < j.replyBy, '没有待回复的来电。')
+      energy(s, 5, 'call')
+      confirmJob(j)
+      advance(s, 2)
+      note(s, '已回电', j.name + ' · 货主还给你留着这单。')
     } else if (cmd === 'cancel') {
       assert(s.job && !s.loaded)
       note(s, '退单', s.job.name + '，未装货，不扣款。')
@@ -1428,6 +1470,8 @@
       assert(j && !s.loaded)
       const reason = jobIssue(s, j)
       if (reason) fail(reason)
+      assert(!j.callAt || s.t < j.callAt, '先给货主回电确认。')
+      confirmJob(j)
       Supply.dispatch(s, j)
       s.loaded = true
       Bench.open(s)
@@ -1461,10 +1505,34 @@
       if (!s.failure) note(s, '车窗内', Frost.summary(s))
     } else if (cmd === 'sleep') {
       return Repose.act(s, a, b, api)
+    } else if (cmd === 'handset') {
+      const start = a === 'on'
+      assert(start ? s.phoneOff : a === 'off' && !s.phoneOff, '请检查手机开关。')
+      assert(cell(s).usable, '屏幕没亮。先捂热手机或充电。')
+      s.phoneOff = true
+      advance(s, start ? 5 : 3)
+      if (s.mode !== 'city') return
+      if (!start) note(s, '已关机', '屏幕熄了。收不到来电和消息了。')
+      else if (!cell(s).usable) note(s, '开机失败', '屏幕闪了一下，又暗了下去。')
+      else {
+        delete s.phoneOff
+        note(s, '已开机', '等了好一会儿，信号才一格格亮起来。')
+        Platform.tick(s, api)
+        if (s.job?.replyBy && s.t >= s.job.callAt)
+          note(s, '未接来电', s.job.name + ' · ' + clock(s.job.replyBy) + ' 前给货主回电。')
+      }
     } else if (cmd === 'warm') {
       advance(s, 20)
       s.warmUntil = s.t + H
-      note(s, '内袋', s.p.charge ? '手机捂热了，屏幕重新亮起来。' : '手机捂热了，电池依旧是空的。')
+      note(
+        s,
+        '内袋',
+        s.phoneOff
+          ? '手机捂热了，还关着机。'
+          : s.p.charge
+            ? '手机捂热了，屏幕重新亮起来。'
+            : '手机捂热了，电池依旧是空的。'
+      )
     } else if (cmd === 'charge') {
       Charging.act(s, a, api)
     } else if (cmd === 'fastCharge') {
@@ -1486,7 +1554,7 @@
       assert(Object.hasOwn(plans, a) && ['1', '2', '3', 1, 2, 3].includes(tier), '请核对服务档位。')
       const q = subscription(s, a, +tier, days)
       assert(q && q.amount > 0, '请核对订阅档位和期限。')
-      energy(s, 10)
+      energy(s, 10, a)
       const detail =
         apps[a][0] + ' · ' + plans[a][q.tier - 1].name + ' · ' + (q.upgrading ? '升级' : q.days + ' 天')
       pay(s, detail, q.amount / 100, true)
@@ -1494,12 +1562,16 @@
       note(s, '订阅成功', detail + ' · 有效至 ' + when(q.until) + '，到期停用。')
     } else if (cmd === 'open') {
       need(s, a)
-      energy(s, apps[a][4])
+      energy(s, apps[a][4], a)
+    } else if (cmd === 'stream' || cmd === 'openStream') {
+      need(s, 'fun')
+      if (cmd === 'openStream') energy(s, apps.fun[4], 'fun')
+      Linqin.play(s, a, b, api)
     } else if (cmd === 'record') {
       need(s, 'body')
       const e = s.eaten.at(-1)
       assert(e && e.at + H * 3 > s.t && !s.readings.some((r) => r.at === e.at), '没有可录入的新餐食。')
-      energy(s, 12)
+      energy(s, 12, 'body')
       s.readings.push(e)
       note(s, '知身', e.label + '已记入。')
     } else if (cmd === 'listen') {
@@ -1507,7 +1579,7 @@
       need(s, 'fun', film ? 2 : 1)
       assert(s.played !== day(s), '今天的节目已结束。')
       const clip = Nightmail.play(s, film)
-      energy(s, film ? 195 : 95)
+      energy(s, film ? 195 : 95, 'fun')
       s.played = day(s)
       advance(s, film ? 60 : 30)
       pleasant(s)
@@ -1516,7 +1588,7 @@
     } else if (cmd === 'borrow' || cmd === 'repay') {
       if (a === 'app') {
         need(s, 'bank', 2)
-        energy(s, 25)
+        energy(s, 25, 'bank')
       } else assert(service(s, 3, 9, 17))
       if (cmd === 'borrow') {
         assert(!Garage.arrears(s), '到期车款未缴清，周转额度暂停。')
@@ -1730,6 +1802,23 @@
         !Array.isArray(state.l.pending) ||
         !Object.keys(state.items).every((k) => Object.hasOwn(offices, k) || k === 'curtain') ||
         !Number.isFinite(power(state).usable) ||
+        (state.missedJobs !== undefined &&
+          (!Array.isArray(state.missedJobs) ||
+            state.missedJobs.length > 64 ||
+            !state.missedJobs.every(
+              (id) => typeof id === 'string' && /^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/.test(id)
+            ))) ||
+        (state.missedCall !== undefined &&
+          (!Number.isSafeInteger(state.missedCall) || state.missedCall < 0 || state.missedCall > state.t)) ||
+        ((state.job?.callAt !== undefined || state.job?.replyBy !== undefined) &&
+          (state.loaded ||
+            !Number.isSafeInteger(state.job.callAt) ||
+            !Number.isSafeInteger(state.job.replyBy) ||
+            state.job.callAt < 0 ||
+            state.job.callAt >= state.job.replyBy ||
+            state.job.replyBy > state.job.deadline ||
+            state.job.replyBy <= state.t ||
+            state.job.replyBy - state.job.callAt > 1800)) ||
         (state.job &&
           (!zones[state.job.from] ||
             !zones[state.job.to] ||
@@ -1804,6 +1893,7 @@
         !StreetCat.valid(state) ||
         !Purse.valid(state) ||
         !Power.valid(state) ||
+        !Linqin.valid(state) ||
         !Charging.valid(state) ||
         !Frost.valid(state) ||
         !Garage.valid(state) ||
@@ -1926,6 +2016,11 @@
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
         Hydration.relieve(s)
       afterAction(s, minor)
+      Linqin.echo(s, state.t, args[0], note)
+      if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
+        note(s, '跑一趟 · 未接来电', when(s.missedCall) + ' 货主没等到回电，已另找司机。')
+        delete s.missedCall
+      }
       Solvency.assess(s, physical, s.t >= end)
       if (s.mode === 'end') Venues.clear(s)
       StreetCat.notice(s)

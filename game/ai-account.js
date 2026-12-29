@@ -41,7 +41,7 @@
           : Ledger.mobile(s.l) < price * 100
             ? '电子余额不足，先存现或等一笔到账。'
             : W.power(s).usable < purchaseEnergy
-              ? '开通和付款共需 ' + purchaseEnergy + ' mAh。'
+              ? '电量不足，暂时不能开通。'
               : '')
     const used = current(s, k)?.uses || 0
     return {
@@ -63,7 +63,7 @@
     api.assert(member(k) && s.mode === 'city', '这里不能开通。')
     api.assert(!q.active, '本期仍在使用，不能重复开通。')
     api.assert(!q.reason, q.reason)
-    api.energy(s, 10)
+    api.energy(s, 10, 'ask')
     api.pay(s, label(k), q.price, true)
     const old = current(s, k)
     const a = (s.aiAccount ??= {})
@@ -96,14 +96,14 @@
       ? q.banned
         ? '账号被封，重新付费后才能使用。'
         : '还没有可用的订阅。'
-      : due(s) || (W.power(s).usable < energy ? '电量不足，本次要 ' + energy + ' mAh。' : '')
+      : due(s) || (W.power(s).usable < energy ? '电量不足，无法发送。' : '')
     return { serial, kin, minutes, energy, chat: !!chat, benefit, eyes, reason }
   }
   function use(s, k, chat, api) {
     const q = quote(s, k, chat)
     api.assert(s.mode === 'city' && typeof chat === 'boolean', '当前不能开始对话。')
     api.assert(!q.reason, q.reason)
-    api.energy(s, q.energy)
+    api.energy(s, q.energy, 'ask')
     const account = record(s, k)
     account.chats = (current(s, k)?.chats || 0) + Number(chat)
     account.last = s.t
@@ -150,7 +150,8 @@
     if (api.seedAt(s.seed, 89107 + index, 'assistant.review') / 4294967296 >= 0.05 || r.until <= s.t) return false
     r.banned = true
     r.until = s.t
-    api.note(s, providers.m[0] + ' · 账号已封', '昨晚用过的账号已停用，剩余天数作废。若要继续，需重新开通。')
+    if (!s.phoneOff)
+      api.note(s, providers.m[0] + ' · 账号已封', '昨晚用过的账号已停用，剩余天数作废。若要继续，需重新开通。')
     return true
   }
   function valid(s) {
