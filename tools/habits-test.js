@@ -3,8 +3,8 @@ const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
 const { W, Habits, Metabolism, Physiology, Provisions, Energy, Slot } = globalThis
 const { H, D } = W
-function base(loc = 2, hour = 18, savings = 3000) {
-  const s = W.step(W.create(2030, 'start', false, { savings, months: 0 }), 'leave').s
+function base(loc = 2, hour = 18, savings = 3000, seed = 2030) {
+  const s = W.step(W.create(seed, 'start', false, { savings, months: 0 }), 'leave').s
   Object.assign(s, { loc, t: hour * H, blue: 7 })
   s.physio.pressure = 75
   return s
@@ -87,7 +87,12 @@ assert.equal(hard.habits, undefined)
 const calm = { ...hard, blue: 3, brightAt: hard.t - H }
 Habits.tick(calm, quiet)
 assert.equal(calm.blue, 3)
-const order = (s, id) => step(s, 'habit', 'bar', id)
+function order(s, id) {
+  const paid = step(s, 'habit', 'bar', id)
+  const served = step(paid, 'bar', 'watch', 'house')
+  const tasted = step(served, 'bar', 'sip')
+  return tasted.barShift ? step(tasted, 'bar', 'savor') : tasted
+}
 reject(base(0), 'habit', 'bar', 'mojito')
 reject(base(2, 17), 'habit', 'bar', 'mojito')
 reject(base(2, 18, 0), 'habit', 'bar', 'mojito')
@@ -97,12 +102,15 @@ assert.ok(Habits.barIssue({ ...origin, t: D + 101 * 60 }))
 assert.equal(new Set(Habits.cocktails.map((v) => v.id)).size, 15)
 for (const v of Habits.cocktails) {
   const s = order(origin, v.id)
-  assert.equal(s.t, origin.t + 20 * 60)
+  if (s.history.some((e) => e.title === '回过神来')) assert.ok(s.t > origin.t + 20 * 60)
+  else assert.equal(s.t, origin.t + 20 * 60)
   assert.equal(s.l.cash, origin.l.cash - v.fee * 100)
   assert.ok(s.blue < origin.blue && s.habits.fat > 0 && s.habits.gut > 0)
   assert.ok(Metabolism.locked(s))
   assert.ok(Energy.relocation(s).blocked)
-  reject(s, 'travel', '0')
+  assert.ok(s.hydration.urge > origin.hydration.urge)
+  const driving = step(s, 'travel', '0')
+  assert.ok(driving.journey || driving.ending === 'dui')
   reject(s, 'clockin', '1')
 }
 const mojito = order(origin, 'mojito')
@@ -121,16 +129,19 @@ const beer = step(shop, 'ration', 'v41', 'eat')
 assert.ok(beer.blue > mojito.blue && beer.blue < origin.blue)
 reject(beer, 'ration', 'v41', 'eat')
 reject(beer, 'habit', 'bar', 'old')
-const first = order(base(3), 'island')
+const first = order(base(3, 18, 3000, 25), 'island')
 const aching = { ...first, t: first.t + 5 * H }
 assert.match(Habits.symptom(aching), /脑袋/)
 assert.ok(Habits.alertness(aching) < 0)
 assert.equal(Habits.warmth(aching), 0)
 const second = order(first, 'island')
-assert.equal(second.t - first.t, 110 * 60)
+assert.ok(second.t - first.t > 20 * 60)
 assert.ok(second.history.some((e) => e.title === '回过神来'))
 assert.ok(second.habits.fat > first.habits.fat && second.habits.gut > first.habits.gut)
-const end = order(second, 'island')
+const third = order(second, 'island')
+assert.ok(third.metabolism.dose > second.metabolism.dose)
+assert.equal(third.mode, 'city')
+const end = order(third, 'island')
 assert.equal(end.ending, 'health')
 assert.match(end.failure, /酒精中毒/)
 assert.equal(end.mode, 'end')

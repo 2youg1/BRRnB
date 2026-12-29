@@ -701,7 +701,7 @@
       for (const id of ids) {
         if (typeof id !== 'string' || !Object.hasOwn(servings, id)) continue
         for (const [family, weight] of Object.entries(servings[id]))
-          sums.set(family, (sums.get(family) || 0) + weight)
+          sums.set(family, (sums.get(family) || 0) + weight * (entry.portionRatio ?? 1))
       }
       return Object.fromEntries([...sums.keys()].sort().map((key) => [key, sums.get(key)]))
     }

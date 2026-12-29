@@ -643,9 +643,17 @@
         ? StreetCat.clinics[n].hours
         : place.kind === 'bar'
           ? '18:00–02:00'
-          : Grocer.channels({ ...s, loc: n }).find((c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id)
-              ?.hours
-    const link = n === s.loc ? row(place.go, address, hours, '前往', 'pin') : line(address, hours) + travel(n)
+          : place.kind === 'toilet'
+            ? '全天开放 · ' + fee(Hydration.toilet.fee)
+            : Grocer.channels({ ...s, loc: n }).find(
+                (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+              )?.hours
+    const link =
+      n !== s.loc
+        ? line(address, hours) + travel(n)
+        : place.kind === 'toilet'
+          ? Exposure.toiletLink(s, ui) || line(address, hours)
+          : row(place.go, address, hours, '前往', 'pin')
     return '<div class="am-address">' + link + act('unmark', '移除标记') + '</div>'
   }
   function area(n, selected = -1) {
@@ -693,8 +701,9 @@
       CatView.vetLink(s, ui, n) +
       Parking.claim(s, ui) +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
-        ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒', '酒单', 'cup')
+        ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
+      (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
       (!s.parking?.hold && Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
@@ -910,6 +919,8 @@
         heroPhoto,
       })
     switch (type) {
+      case 'bar':
+        return BarRoom.view(s, ui)
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
       case 'assistant':
@@ -1071,6 +1082,7 @@
   let beforePanel = null
   function drawPanel() {
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
+    if (s?.barShift && s.mode === 'city' && !['bar', 'settings', 'credits'].includes(get())) path = ['bar']
     if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
     if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
@@ -1113,6 +1125,7 @@
       (/^rest(:|$)/.test(key) && /^rest(:|$)/.test(priorPane))
     if (!priorPane && key) beforePanel = document.activeElement?.dataset?.go
     const prevFocus = document.activeElement?.dataset?.go
+    if (key === 'bar' && !same) BarRoom.enter()
     const [title, content] = key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
     const tools = sheetType === 'handset' ? handset().status(key) : ''
@@ -1124,7 +1137,8 @@
       '<h2>' +
       title +
       '</h2>' +
-      ((key === 'kitchen' && s.cooking) ||
+      ((key === 'bar' && s.barShift) ||
+      (key === 'kitchen' && s.cooking) ||
       key === 'ticket' ||
       key === 'journey' ||
       (key === 'vendor' && s.vendor?.shift)
@@ -1150,6 +1164,7 @@
       (key === 'weather:info' && W.instrument(s, 'info') === 3)
     const type =
       sheetType +
+      (key === 'bar' ? ' tavern' : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (key === 'phone' ? ' homephone' : '') +
@@ -1178,6 +1193,7 @@
     })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
+    if (key === 'bar') BarRoom.mount(same, cfg.still)
     if (key.startsWith('building:') && !same && !cfg.still)
       $('.site-grid + *')?.animate(
         [
@@ -1274,7 +1290,14 @@
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
     s = r.s
     Journey.prepare?.(old, s, args)
-    if (s.mode === 'end' || args[0] === 'mark') path = []
+    if (oldPanel === 'bar' && s.mode === 'city') BarRoom.after(old, s, args, r.events)
+    if (
+      s.mode === 'end' ||
+      args[0] === 'mark' ||
+      (old.barShift?.customer && r.events.some((e) => e.title === '回过神来'))
+    )
+      path = []
+    else if (s.barShift) path = ['bar']
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
@@ -1336,8 +1359,14 @@
     if (blackout && s.mode === 'city') show(blackout.text, true)
     else if (s.mode === 'city' && StreetCat.home(old) && StreetCat.parted(s))
       show(s.cat.phase === 'dead' ? '小黄毛没能熬过严寒。' : '小黄毛饿得跑出去找吃的了。', true)
+    else if (args[0] === 'sleep' && s.mode === 'city' && s.dream?.reason === 'urge')
+      show('被尿憋醒了。小腹胀得难受。', true)
     else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
       show(Habits.sensation(s))
+    else if (s.mode === 'city' && Hydration.urge(old) < 75 && Hydration.urge(s) >= 75)
+      show('小腹发胀，想找间公厕。', true)
+    else if (s.mode === 'city' && !Hydration.parched(old) && Hydration.parched(s))
+      show('喝得太少，舌头干得发涩，站起来有点晕。', true)
     else if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
     else if (sensation) show(sensation)
     else if (
@@ -1391,6 +1420,7 @@
     }
     if (k === 'back' || k === 'close') {
       if (
+        (get() === 'bar' && s?.barShift) ||
         (get() === 'kitchen' && s?.cooking) ||
         get() === 'ticket' ||
         get() === 'journey' ||
@@ -1684,6 +1714,14 @@
             [k, a],
             ''
           )
+        } else if (Metabolism.intoxicated(s) && road(s, s.loc, +a).energy) {
+          confirm(
+            '酒后还要开车？',
+            Habits.sensation(s) + '遮阳板上贴着一行字，喝酒不开车。',
+            '仍然开往' + zones[a][0],
+            [k, a],
+            ''
+          )
         } else run([k, a], '', true)
         break
       case 'drive':
@@ -1804,20 +1842,33 @@
           true
         )
         break
+      case 'barview':
+        BarRoom.select(s, a, b)
+        drawPanel()
+        break
+      case 'bar': {
+        if (['soft', 'return', 'sip', 'savor'].includes(a)) BarRoom.request(s, [k, a], { fee, confirm, show })
+        else if (a === 'take') {
+          const q = Mixology.ticket(s)
+          const issue = Mixology.issue(s)
+          if (issue) show(issue, true)
+          else
+            confirm(
+              q.number ? '接下一杯？' : '接一杯' + q.drink.name + '？',
+              q.guest[0] + '递来单子。备料 4 分钟，出杯结 ¥' + q.wage + '，小费另算。两点打烊，没出杯不结钱。',
+              '系上围裙',
+              [k, a]
+            )
+        } else if (a === 'quit') confirm('交还围裙？', '交接 1 分钟。这杯不结工钱。', '收工', [k, a])
+        else if (a === 'wash') confirm('倒掉这杯？', '洗杯 3 分钟，客人的单子还留着。', '重新调', [k, a])
+        else run([k, a, b], 'same', true)
+        break
+      }
       case 'habit':
         if (a === 'buy')
           confirm('买一盒烟？', Habits.pack + ' 支装，花 5 分钟。', '支付 ' + fee(Habits.price), [k, a])
-        else if (a === 'bar') {
-          const v = Habits.cocktails.find((item) => item.id === b)
-          const reason = Habits.barIssue(s) || Metabolism.gate(s, v)
-          if (reason) show(reason, true)
-          else if (v)
-            confirm(v.name + ' · ' + v.proof + '°', v.flavor + '。一杯 20 分钟。', '支付 ' + fee(v.fee), [
-              k,
-              a,
-              b,
-            ])
-        } else run([k, a], 'same')
+        else if (a === 'bar') BarRoom.request(s, [k, a, b], { fee, confirm, show })
+        else run([k, a], 'same')
         break
       case 'ration':
         run([k, a, b], 'same', true)
@@ -2116,6 +2167,7 @@
     const now = performance.now()
     if (
       !value.startsWith('task:') &&
+      !value.startsWith('bar:pour:') &&
       now - lastPick < 280 &&
       recent === value &&
       value !== 'back' &&

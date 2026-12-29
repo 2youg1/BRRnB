@@ -160,7 +160,7 @@
     if (!v || !int(count, 1, 4)) throw Error('请核对车辆和挪车次数。')
     const km = count / 2
     const used = count * (v.start + Math.ceil(v.rate / 2))
-    const unfit = CabinAir.driveIssue(s) || globalThis.Metabolism?.stop(s)
+    const unfit = CabinAir.driveIssue(s) || globalThis.Metabolism?.moveIssue(s)
     const blocked = !!unfit || !!s.job?.route || used > v.usable
     const reason =
       unfit || (s.job?.route ? '运单已锁定行车用量。' : v.ev ? '可用电量不够挪车。' : '余油不够挪车。')

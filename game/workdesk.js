@@ -447,6 +447,19 @@
         '</strong>',
       'wd-night'
     )
+    const bar = Object.entries(Habits.bars)
+      .map(([zone, name]) =>
+        ui.act(
+          +zone === s.loc ? 'nav:bar' : 'nav:area:' + zone,
+          '<b>短工</b><span>' +
+            name.split(' · ')[1] +
+            '调酒<small>' +
+            street(+zone) +
+            ' · 18:00 起</small></span><strong>按杯结</strong>',
+          'wd-night'
+        )
+      )
+      .join('')
     const board =
       '<div class="wd-census">' +
       filters() +
@@ -457,7 +470,7 @@
       '</div>'
     return wrap(
       'jobs',
-      (globalThis.Commute?.view(s, ui) || '') + ledger(mast + shortcuts + night + board, 'wd-news')
+      (globalThis.Commute?.view(s, ui) || '') + ledger(mast + shortcuts + night + bar + board, 'wd-news')
     )
   }
   function receive(s, ui, z, q) {

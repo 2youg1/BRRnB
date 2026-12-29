@@ -8,7 +8,6 @@
     care: '补给与休息',
     quick: '随身',
     habits: '散心与烟酒',
-    bar: '酒吧 · 今晚的酒单',
     time: '等候',
     items: '随身物品',
     winter: '集体宿舍与急转床',
@@ -693,6 +692,7 @@
       winter: '冬天尽头',
       cold: '被冷醒',
       air: '值守员或设备示警',
+      urge: '被尿憋醒',
     }
     const dream = s.dream
     const last =
@@ -703,13 +703,17 @@
           wake[dream.reason] +
           '</b></div>'
         : ''
+    const beforeBed =
+      (Metabolism.intoxicated(s) ? row('nav:quick:water', '找水喝', Habits.sensation(s), '', 'cup') : '') +
+      (Hydration.sensation(s) ? Exposure.toiletLink(s, ui) : '')
     const beginning =
       header +
       (s.cat?.phase === 'home' ? CatView.link(s, ui) : '') +
       controls(s, ui) +
       warmers(s, ui, 'rest') +
       alarm +
-      last
+      last +
+      beforeBed
     const rooms = dept(bar('本区住处', here ? '已入住' : '含停车'), lodging, 'kb-night')
     if (!car(s)) {
       const nearby = Object.keys(C().rooms)
@@ -774,7 +778,7 @@
     const bars = Object.entries(Habits.bars)
       .map(([z, name]) =>
         +z === s.loc
-          ? row('nav:bar', name, '鸡尾酒 · 现场点单', '酒单', 'cup')
+          ? row('nav:bar', name, '鸡尾酒 · 吧台招工', '进店', 'cup')
           : row('nav:area:' + z, name, '查看去处和路费', '', 'pin')
       )
       .join('')
@@ -784,33 +788,9 @@
       dept(bar('酒吧', '18:00–02:00'), bars + row('nav:pantry', '翻翻食袋', '商超买的酒也放在这里。', '', 'cup'))
     )
   }
-  function drinks(s, { row, note, fee }) {
-    const place = Habits.bars[s.loc]
-    const reason = Habits.barIssue(s)
-    const drinks = Habits.cocktails
-      .map((v, i) => {
-        const liquid = ['#94ddbd', '#f3ce85', '#f59071', '#f6dfbe', '#dc6a61'][i % 5]
-        const glass = art(
-          22,
-          25,
-          block(1, 2, 20, 2, frost) +
-            block(10, 13, 2, 9, frost) +
-            block(5, 22, 12, 2, frost) +
-            repeat(5, (j) => block(2 + j * 2, 4 + j * 2, 18 - j * 4, 2, j === 0 ? frost : liquid)) +
-            block(15, 0, 4, 5, tan)
-        )
-        return row('habit:bar:' + v.id, glass + v.name, v.flavor, v.proof + '° · ' + fee(v.fee))
-      })
-      .join('')
-    return dept(
-      bar(place || '酒吧', '每杯 20 分钟'),
-      note(reason || '18:00–02:00 营业，01:40 停单。') +
-        (!place ? row('nav:habits', '查看酒吧位置') : reason ? '' : drinks)
-    )
-  }
   const senses = {
     food: ['饥饿', 'food', '吃点东西'],
-    water: ['口渴', 'cup', '喝水'],
+    water: ['口渴', 'cup', '喝水与如厕'],
     sleep: ['困意', 'night', '找地方睡'],
     fatigue: ['疲劳', 'body', '歇一会儿'],
   }
@@ -823,8 +803,23 @@
   }
   function feelings(s, { act, I }, active) {
     const readings = W.condition(s)
+    const urgent = Hydration.urge(s) >= 75 && ready(s) && !s.loaded
     const buttons = Object.entries(senses).map(([id, [name, icon, action]]) => {
       const { level, reading, detail } = readings.find((r) => r.name === name)
+      if (urgent && id === 'water' && level < 3)
+        return act(
+          'nav:quick:water',
+          I('cup') + '<span>尿急</span>',
+          'urgent',
+          (active ? 'aria-pressed="' + (active === id) + '" ' : '') +
+            'aria-label="尿急，' +
+            reading +
+            '，喝水与如厕" title="' +
+            detail +
+            ' ' +
+            Hydration.sensation(s) +
+            '"'
+        )
       return act(
         'nav:quick:' + id,
         I(icon) + '<span>' + (brief[reading] || reading) + '</span>',
@@ -846,6 +841,16 @@
     const group = '<nav class="feelings" aria-label="身体感受">' + buttons.join('') + '</nav>'
     if (active) return group
     const top = readings.find((r) => Object.values(senses).some(([name]) => name === r.name))
+    if (urgent && top.level < 3)
+      return (
+        group +
+        act(
+          'nav:quick:water',
+          I('cup') + '尿急' + I('arrow'),
+          'feel-summary urgent',
+          'aria-label="尿急，喝水与如厕"'
+        )
+      )
     const [key, [, icon]] = Object.entries(senses).find(([, [name]]) => top.name === name)
     const text = top.level ? brief[top.reading] || top.reading : '身体感受'
     return (
@@ -860,6 +865,7 @@
   }
   function feedback(old, s, [cmd, id, action]) {
     if (s.mode !== 'city' || s.failure) return ''
+    if ((cmd === 'care' && id === 'toilet') || (cmd === 'ration' && id === 'd21')) return '小腹轻松了。'
     const item = cmd === 'ration' && action === 'eat' ? Provisions.item(id) : null
     if (item && (item.alcohol || Provisions.powderWater(item))) return ''
     const cup = cmd === 'care' && (id === 'water' || id === 'sip')
@@ -943,8 +949,20 @@
         sides +
         groups[1].join('') +
         (water ? '' : pick('meal'))
-      const nearby = water ? pick('water', 'refill') : pick('snack', 'aid')
+      const nearby = water ? pick('water', 'refill', 'toilet') : pick('snack', 'aid')
+      const record = water
+        ? ui.note(
+            [
+              '今天喝了约 ' + Math.round(Hydration.intake(s)) + ' mL',
+              Hydration.parched(s) ? '嘴里干得发苦' : '',
+              Hydration.sensation(s),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          )
+        : ''
       body =
+        record +
         (held || ui.note(water ? '手边没带水。' : '手边没带吃的。')) +
         dept(bar('附近', ''), nearby) +
         ui.foodBag()
@@ -969,7 +987,7 @@
       const kind = id.split(':')[1]
       const group = ['clinic', 'shelter', 'boost', 'cell', 'benefits'].includes(kind)
         ? urgent
-        : ['sip', 'refill', 'water'].includes(kind)
+        : ['sip', 'refill', 'water', 'toilet'].includes(kind)
           ? water
           : ['snack', 'aid', 'meal', 'bread'].includes(kind)
             ? food
@@ -1016,7 +1034,7 @@
         Rhinitis.link(s, ui),
       'kb-attend'
     )
-    const waterbody = tray('饮水', s.flask?.sips ? '壶里还剩 ' + s.flask.sips + ' 杯' : '', water)
+    const waterbody = tray('饮水与如厕', s.flask?.sips ? '壶里还剩 ' + s.flask.sips + ' 杯' : '', water)
     const warmth = tray('暖身与洗漱', '', clothes)
     const snacks = dept(bar('吃点东西', ''), food.join('') + ui.foodBag(), 'kb-food')
     const recovery = globalThis.Complications?.panel(s, ui) || ''
@@ -1287,14 +1305,9 @@
   }
   function view(s, type, a, b, ui) {
     if (type === 'quick') return quick(s, a, ui)
-    if (type === 'habits' || type === 'bar') {
-      const busy = !ready(s) || s.job || s.loaded
-      const panel = busy
-        ? ui.note('先交班，把手上的单子处理完。')
-        : type === 'bar'
-          ? drinks(s, ui)
-          : habits(s, ui)
-      return [titles[type], surface(type === 'bar' ? 'drinks' : type, panel)]
+    if (type === 'habits') {
+      const panel = !ready(s) || s.job || s.loaded ? ui.note('先交班，把手上的单子处理完。') : habits(s, ui)
+      return [titles[type], surface(type, panel)]
     }
     const title = type === 'items' && s.mode === 'office' ? '离职箱' : titles[type]
     const body =

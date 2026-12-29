@@ -161,6 +161,7 @@ function season(role, threshold = 40, food = 650, fixed = 0) {
   const days = []
   for (let day = 1; day <= 100; day++) {
     for (let t = 0; t < 24; t++) {
+      s.t = ((day - 1) * 24 + t) * W.H
       s.labor = t >= 2 && t < 10 ? role : null
       s.asleep = t >= 16
       if ([0, 6, 12].includes(t)) water.take(s, food / 3, false, 0)
@@ -235,3 +236,87 @@ capacity()
 absorption()
 seasons()
 console.log('Hydration, meal water, repeated cups, work, recovery, rollover and save validation passed.')
+
+function drinkingDay(cups) {
+  const s = { t: 0, thirst: 0 }
+  let visits = 0
+  for (let tick = 0; tick < 96; tick++) {
+    s.t = tick * 900
+    if (tick % 4 === 0) water.tick(s)
+    const due = (n) => Math.floor(((n - 20) * cups) / 64)
+    if (tick >= 20 && tick < 84 && due(tick) !== due(tick - 1)) {
+      assert.equal(water.gate(s, 330), '')
+      water.take(s, 330)
+    }
+    water.advance(s, 0.25, rest)
+    if (water.urge(s) >= 75) {
+      water.relieve(s)
+      visits++
+    }
+  }
+  assert.equal(water.intake(s), cups * 330)
+  const carry = water.urge(s)
+  s.t = W.D
+  assert.equal(water.intake(s), 0)
+  assert.equal(water.urge(s), carry)
+  assert.ok(water.valid(s))
+  return { visits, parched: water.parched(s) }
+}
+for (const n of [5, 6]) assert.deepEqual(drinkingDay(n), { visits: 2, parched: false })
+for (const n of [10, 12, 14, 16]) assert.deepEqual(drinkingDay(n), { visits: 4, parched: false })
+for (const n of [0, 2]) assert.deepEqual(drinkingDay(n), { visits: 0, parched: true })
+const onShift = city()
+onShift.hydration.urge = 99
+const started = step(onShift, 'clockin', '0')
+assert.equal(water.urge(started), 99)
+const worked = step(started, 'task', started.bench.task.answer)
+assert.equal(water.urge(worked), 0)
+assert.equal(worked.l.cash, started.l.cash)
+const pub = { ...onShift, loc: 2, t: 18 * W.H, lastMeal: 18 * W.H }
+const ready = step(pub, 'bar', 'take')
+assert.ok(ready.parking.employer.endsWith('/bar'))
+assert.ok(ready.history.some((e) => e.title === '当班临时车位'))
+assert.ok(water.urge(step(ready, 'bar', 'quit')) >= 99)
+assert.equal(water.urge(step(ready, 'bar', 'pour', 'gin.5')), 0)
+for (const [loc] of W.zones.entries()) {
+  const s = { ...onShift, loc, t: 11 * W.H - 120 + loc }
+  const next = step(s, 'care', 'toilet')
+  assert.equal(next.t - s.t, 300)
+  assert.equal(next.l.cash, s.l.cash - 200)
+  assert.equal(water.urge(next), 0)
+  assert.equal(Places.get('toilet-' + loc).zone, loc)
+  assert.deepEqual(Places.directions(s, '本区公厕在哪？').places, ['toilet-' + loc])
+}
+const paper = clone(onShift)
+P.receive(paper, P.item('d21'), 1)
+const done = step(paper, 'ration', 'd21', 'care')
+assert.equal(water.urge(done), 0)
+assert.equal(done.l.cash, paper.l.cash - 200)
+const broke = step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave')
+broke.hydration.urge = 100
+for (const s of [broke, started, { ...onShift, loaded: true }]) {
+  const old = structuredClone(s)
+  const r = W.step(s, 'care', 'toilet')
+  assert.ok(r.error)
+  assert.equal(r.s, s)
+  assert.deepEqual(s, old)
+}
+const legacy = city()
+delete legacy.hydration.urge
+assert.ok(W.validSave(legacy))
+assert.equal(water.urge(legacy), 0)
+const thirsty = step(legacy, 'wait', 60)
+assert.ok(thirsty.thirst > legacy.thirst && water.urge(thirsty) > 0)
+for (const fields of [
+  { urge: 101 },
+  { urge: -1 },
+  { urge: null },
+  { filtering: '8' },
+  { filtering: -1 },
+  { drinks: false },
+  { drinks: { day: 1, ml: 1 } },
+  { drinks: { day: 0, ml: -1 } },
+  { drinks: { day: 0, ml: '400' } },
+])
+  assert.ok(!W.validSave({ ...onShift, hydration: { ...onShift.hydration, ...fields } }))
+console.log('全天饮水量、尿意跨日、工间免费如厕、24 区自费清零、秒级时刻与旧档通过')

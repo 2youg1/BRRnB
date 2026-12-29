@@ -8,6 +8,8 @@
     fatigue: ['换班', '汽笛响过了。椅背上搭着一副手套。', 75],
     air: ['空班', '那顶帽子还在座位上。货棚又叫了一遍车号。', 67],
     health: ['候诊', '叫号器又往前跳了一位。', 72],
+    dui: ['靠边停车', '红蓝灯熄了。末班车从岗亭旁边开过去。', 70, 'lost'],
+    crash: ['刹车灯', '路口恢复了通行。急诊室的灯还亮着。', 72, 'health'],
     spring: ['雨水', '河面开始走冰。杯子还烫。', 75],
   }
   const known = (name) => Object.hasOwn(plates, name)
@@ -111,7 +113,7 @@
     const k = key(s)
     const art = document.getElementById('art')
     if (active?.key === k) return
-    const src = 'art/last-' + k + '.png'
+    const src = 'art/last-' + (plates[k][3] || k) + '.png'
     const token = { key: k, focus: plates[k][2] }
     active = token
     art.dataset.last = k

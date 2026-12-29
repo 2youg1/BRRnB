@@ -4,7 +4,8 @@
   if (!globalThis.Hydration) require('./hydration.js')
   if (!globalThis.Palate) require('./palate.js')
   const H = 3600,
-    flaskWater = 275
+    flaskWater = 275,
+    maxDose = 120
   const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
   const pack = (
     groups,
@@ -241,8 +242,11 @@
     return { thin, fuel, protein, fat, rough, trace, pressure, load, sweet, rich, depletion, proteinDebt }
   }
   const active = (p, t) => t >= p.crampAt && t < p.crampEnd
-  const locked = (s) => s.metabolism?.ban > s.t || !!(s.metabolism?.drinkAt && s.lastRest <= s.metabolism.drinkAt)
-  const stop = (s) => (locked(s) ? '喝过酒，车钥匙收起来了。今天不接班。' : '')
+  const intoxicated = (s) => s.metabolism?.dose > 0
+  const locked = (s) =>
+    intoxicated(s) || s.metabolism?.ban > s.t || !!(s.metabolism?.drinkAt && s.lastRest <= s.metabolism.drinkAt)
+  const stop = (s) => (locked(s) ? '喝过酒，暂时不接班。' : '')
+  const moveIssue = (s) => (intoxicated(s) ? '身上还有酒气，不能自行挪车。' : '')
   const sugar = (p) => p.wave - 0.42 * p.tail
   const swing = (p) => Math.max(excess(sugar(p), 25, 45), deficit(sugar(p), -5, -14))
   const gut = (p, t) => Math.max(active(p, t) ? 0.83 : 0, p.stool * 0.86, burden(p) * 0.75, p.gas * 0.65)
@@ -339,6 +343,7 @@
     if (stop) throw Error(stop)
     ledger(ensure(s), s.t).water += ml
     Hydration.take(s, ml)
+    if (intoxicated(s)) s.metabolism.waterAt = s.t
   }
   const liquid = (entry) => entry.kind === 'drink' || entry.group === '饮料' || entry.group === '冲泡'
   const dairy = (entry) =>
@@ -380,7 +385,10 @@
     if (entry.alcohol) {
       if (s.loaded || s.job || s.bench || s.shift || s.journey || s.vendor?.shift || s.cooking)
         return '还要上工或出车。'
-      if (p?.ban && s.t - p.drinkAt < 15 * 60) return '上一杯还没放下，等一会儿再喝。'
+      const cup = s.barShift
+      const sameCup =
+        entry.cocktail && entry.remainder && cup?.customer && cup.phase === 'tasted' && cup.id === entry.id
+      if (!sameCup && p?.ban && s.t - p.drinkAt < 15 * 60) return '刚喝过酒，先歇会儿。'
     }
     if (!p) return ''
     const size = p.stomach + Hydration.fullness(s)
@@ -445,11 +453,15 @@
     p.spice *= Math.exp(-h / 0.65)
     p.spiceHeat *= Math.exp(-h / 0.72)
     p.mild *= Math.exp(-h / 0.26)
-    p.dose *= Math.exp(-h / 3.75)
+    if (p.dose > 0) {
+      const rate = s.asleep && p.waterAt !== undefined ? 15 : 1
+      p.dose = Math.max(0, Math.round(p.dose * H) - (next - start) * rate) / H
+      if (!p.dose) delete p.waterAt
+    }
     p.coffee *= Math.exp(-h / 6.2)
     for (const key of track) p[key] *= Math.exp(-h / 60)
     const dry = h * (r.pressure * 2.15 + r.sweet * 0.46 + p.spice * 1.47 + clamp(p.dose / 13) * 1.3)
-    if (dry > 0.0001) s.thirst = clamp((s.thirst || 0) + dry, 0, 100)
+    if (dry > 0.0001) Hydration.addThirst(s, dry)
     const dizzy = swing(p) * (0.5 + 0.5 * harsh)
     if (s.physio && !s.asleep) {
       const exertion =
@@ -522,7 +534,7 @@
         const pain = p.queued
         p.queued = 0
         Hydration.loss(s, 130 + pain * 5)
-        s.thirst = clamp((s.thirst || 0) + pain, 0, 100)
+        Hydration.addThirst(s, pain)
         if (s.physio) s.physio.reserve = clamp(s.physio.reserve - pain * 0.38, 0, 100)
         s.blue = Math.min(8, (s.blue || 0) + 1)
         api?.note?.(s, '找厕所', '刚才那阵辣劲过去了，肚子却又拧了一下。')
@@ -603,10 +615,12 @@
     for (const key of track) p[key] += ((n[key] || 0) * 24) / 60
     p.coffee += extra
     if (alcohol) {
-      p.dose += alcohol
+      p.dose = Math.min(maxDose, p.dose + alcohol)
       p.drinkAt = s.t
       p.ban = s.t + 24 * H
-    }
+      delete p.waterAt
+      Hydration.fill(s, alcohol * 0.8)
+    } else if (p.dose && entry && water && Provisions.plainWater(entry)) p.waterAt = s.t
     if (dairy(entry || {})) {
       p.mild = 1
       p.spice *= 0.16
@@ -858,7 +872,7 @@
     spice: 1.5,
     spiceHeat: 1,
     mild: 1,
-    dose: 120,
+    dose: maxDose,
     coffee: 1000,
     portion: 1000,
     carbs: 800,
@@ -885,6 +899,7 @@
     }
     if (
       !['since', 'pleasantAt', 'drinkAt'].every((k) => integer(p[k], 0, s.t)) ||
+      (p.waterAt !== undefined && (!p.dose || !integer(p.waterAt, p.drinkAt, s.t))) ||
       !integer(p.ban, 0, s.t + D) ||
       !integer(p.crampAt, 0, s.t + 2 * H) ||
       !integer(p.crampEnd, p.crampAt, s.t + 6 * H)
@@ -914,6 +929,7 @@
   }
   globalThis.Metabolism = Object.freeze({
     flaskWater,
+    maxDose,
     menu: Object.freeze(Object.keys(profiles)),
     guidance: Palate.suggestion,
     hunger,
@@ -933,6 +949,8 @@
     gate,
     stop,
     locked,
+    intoxicated,
+    moveIssue,
     relieve,
     strain,
     thermal,

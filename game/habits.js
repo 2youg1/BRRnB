@@ -79,10 +79,11 @@
   }
   function alertness(s) {
     const h = s.habits
-    if (!h) return 0
+    const fog = 28 * clamp((s.metabolism?.dose || 0) / 80)
+    if (!h) return -fog
     const boost = h.lastSmoke < 0 ? 0 : clamp(1 - (s.t - h.lastSmoke) / (3 * H))
     const tolerance = (maturity(s, h.firstSmoke) * h.nicotine) / 100
-    return boost * (26 - 13 * tolerance) - 23 * craving(s) - (hangover(s) ? 19 : 0)
+    return boost * (26 - 13 * tolerance) - 23 * craving(s) - (hangover(s) ? 19 : 0) - fog
   }
   function warmth(s) {
     const p = s.metabolism
@@ -93,9 +94,13 @@
     s.blue = clamp((s.blue || 0) - relief, 8)
   }
   function sensation(s) {
+    const dose = s.metabolism?.dose || 0
+    if (dose >= 65) return '扶着墙也站不稳，刚才走过哪条街都记不清了。'
+    if (dose >= 40) return '脚底下像踩着棉花，手里的东西拿不稳。'
     if (hangover(s)) return '脑袋一跳一跳地疼。'
-    if (s.metabolism?.dose >= 26) return '眼前开始重影，胃里翻腾。'
-    return s.habits?.warmth && warmth(s) ? '脸上发热，手指还是凉的。' : ''
+    if (dose >= 26) return '眼前开始重影，胃里翻腾。'
+    if (s.habits?.warmth && warmth(s)) return '脸上发热，手指还是凉的。'
+    return dose ? '呼气时还有一股酒味。' : ''
   }
   function symptom(s) {
     const h = s.habits
@@ -149,8 +154,9 @@
     h.drinking = clamp(h.drinking + v.alcohol / 7, 100)
     const chronic = (maturity(s, h.firstDrink) * h.drinking) / 100
     const relief = (taste >= 85 ? 3 : taste >= 78 ? 2 : 1) + (v.cocktail ? 2 : 0)
-    mood(s, Math.max(0, relief - Math.round(chronic * 2) - Math.floor((p.dose - v.alcohol) / 20)))
-    h.warmth = Math.min(10, 2 + degree(v) / 4)
+    if (!v.cocktail || (!v.remainder && p.dose === v.alcohol))
+      mood(s, Math.max(0, relief - Math.round(chronic * 2) - Math.floor((p.dose - v.alcohol) / 20)))
+    h.warmth = Math.min(10, 2 + degree(v) / 4, p.dose)
     h.gut = clamp(h.gut + (v.alcohol / 720) * (1 + 4 * chronic))
     h.fat = clamp(h.fat + v.nutrients.kcal / 7700, 12)
     p.gas = clamp(p.gas + v.alcohol / 90)
@@ -158,23 +164,44 @@
     if (p.dose >= 26) h.hangover = s.t + Math.min(24, 10 + Math.floor(p.dose / 5)) * H
   }
   function aftermath(s, api) {
-    const dose = s.metabolism.dose
-    if (dose >= 65) {
-      s.failure = '酒精中毒。再睁眼时，急诊室的灯还亮着。这个冬天的行程到此为止。'
-      s.ending = 'health'
+    const { dose, drinkAt } = s.metabolism
+    const draw = WorldSeed.stream(s.seed, 'habits.drink', drinkAt, s.loc)
+    const excess = clamp((dose - 55) / (Metabolism.maxDose - 55))
+    const unsteady = clamp((dose - 20) / 75)
+    if (draw(10000) < 8500 * excess) {
+      const cold = clamp(-api.weather(s).feel / 25)
+      const roadside = cold > 0 && draw(100) < 40 + 50 * cold
+      if (roadside) {
+        s.inside = null
+        api.advance(s, 90 + draw(7) * 15)
+        if (s.mode !== 'city') return
+      }
+      s.failure = roadside
+        ? '喝得太多，享平倒在了路边。被路人发现时，他已经失温，没能救回来。'
+        : '酒精中毒。再睁眼时，急诊室的灯还亮着。这个冬天的行程到此为止。'
+      s.ending = roadside ? 'frost' : 'health'
       s.mode = 'end'
-      api.note(s, '急诊', s.failure)
-    } else if (dose >= 40) {
-      api.note(s, '回过神来', '手表上的分针已经走了一圈半。刚才的事一点也想不起来。')
-      mood(s, -2)
-      api.advance(s, 90)
+      api.note(s, roadside ? '路边' : '急诊', s.failure)
+    } else if (draw(10000) < 9000 * unsteady) {
+      const blackout = draw(100) < 25 + 70 * unsteady
+      s.inside = null
+      mood(s, blackout ? -2 : -1)
+      api.advance(s, blackout ? 60 + draw(9) * 15 : 10 + draw(5) * 5)
+      if (s.mode === 'city')
+        api.note(
+          s,
+          '回过神来',
+          blackout
+            ? '已经是 ' + W.clock(s.t) + '。靠在路边的护栏上，刚才的事一点也想不起来。'
+            : '走了好一阵，才发现又绕回了原来的街口。'
+        )
     }
   }
   function barIssue(s) {
     if (!bars[s.loc]) return '酒吧在沿河老城和新湾中心。'
     const t = s.t % D
     if (t > 100 * 60 && t < 18 * H) return '营业 18:00–02:00，01:40 停单。'
-    if (s.t + 1200 > W.end) return '来不及喝完这一杯。'
+    if (s.t + 1200 > W.end) return '今晚已经停单了。'
     return ''
   }
   function smokeIssue(s) {
@@ -184,6 +211,12 @@
   }
   function act(s, action, id, api) {
     api.assert(!s.loaded && !s.job && !s.shift && !s.bench && !s.journey, '先交班，把手上的单子处理完。')
+    if (action === 'bar')
+      return Mixology.order(
+        s,
+        cocktails.find((v) => v.id === id),
+        api
+      )
     const h = ensure(s)
     if (action === 'buy') {
       api.assert(!h.stock, '口袋里还有烟。')
@@ -202,18 +235,6 @@
       h.stock--
       api.advance(s, 5)
       api.note(s, '街边点烟', '风把烟吹回脸上。还剩 ' + h.stock + ' 支。')
-    } else if (action === 'bar') {
-      const v = cocktails.find((item) => item.id === id)
-      const issue = barIssue(s)
-      api.assert(v && !issue, issue || '酒单上没有这杯。')
-      api.counter(s, '酒吧 · ' + v.name, v.fee)
-      api.eat(s, v.name, { entry: v })
-      s.warming = true
-      api.advance(s, 20)
-      delete s.warming
-      if (s.mode !== 'city') return
-      api.note(s, v.name, v.flavor + '。')
-      aftermath(s, api)
     } else api.assert(false, '没有这个选项。')
   }
   function valid(s) {

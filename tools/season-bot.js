@@ -18,6 +18,7 @@ const {
   Workload,
   Parking,
   Metabolism,
+  Hydration,
   Pantry,
   Cargo,
   Charging,
@@ -842,6 +843,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (!night && W.temperature(s) < -24 && minute() < 660 && Parking.canBuy(s)) act('permit')
   }
   function getRest(bed, minutes) {
+    if (Hydration.sensation(s) && cash() >= Hydration.toilet.fee) act('care', 'toilet')
+    if (!city()) return false
     const plan = W.sleepPlan(s, bed, 0, minutes)
     if (plan.issue || plan.parkingIssue || (plan.stay && !plan.stay.open) || plan.fee > cash()) return false
     if (minutes) return act('sleep', bed, minutes)
@@ -855,7 +858,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       const dream = s.dream
       const short =
         dream &&
-        ['noise', 'relocate', 'insomnia', 'checkout', 'cold'].includes(dream.reason) &&
+        ['noise', 'relocate', 'insomnia', 'checkout', 'cold', 'urge'].includes(dream.reason) &&
         dream.minutes < 345
       if (short && retry < 2 && remaining >= 75) {
         const place = Winter.current(s)

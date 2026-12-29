@@ -33,6 +33,12 @@ function refuse(s, ...args) {
 }
 const adopt = (s = at()) => go(s, 'cat', 'adopt')
 function sighting() {
+  const tending = go(at(2 * D - 120, 2), 'bar', 'take')
+  assert.equal(Cat.street(tending), -1)
+  assert.equal(tending.cat, undefined)
+  const off = go(saved(tending), 'bar', 'quit')
+  assert.equal(off.cat.at, off.t)
+  assert.equal(Cat.street(off), 2)
   const before = at(2 * D - 60)
   assert.equal(Cat.street(before), -1)
   refuse(before, 'cat', 'adopt')

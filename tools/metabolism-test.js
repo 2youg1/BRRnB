@@ -85,6 +85,26 @@ function activity() {
   assert.ok(a.metabolism.slow < b.metabolism.slow)
 }
 function drinks() {
+  const cup = Habits.cocktails.find((v) => v.id === 'colada')
+  const origin = { ...base(), loc: 2, t: 18 * H }
+  const whole = clone(origin)
+  M.ingest(whole, cup.name, { entry: cup })
+  const paid = W.step(origin, 'habit', 'bar', cup.id).s
+  const full = W.step(paid, 'bar', 'watch', 'house').s
+  assert.equal(full.metabolism.dose, 0)
+  assert.deepEqual(full.palate, origin.palate)
+  const sip = W.step(full, 'bar', 'sip').s
+  assert.ok(M.gate(sip, cup) && M.gate(sip, P.item('v41')))
+  const empty = W.step(sip, 'bar', 'savor').s
+  assert.equal(empty.metabolism.dose, cup.alcohol - 16 / 60)
+  for (const key of ['kcal', 'water', 'carbs', 'fat', 'freeSugar', 'saturatedFat']) {
+    const amount = whole.metabolism.days.at(-1)[key]
+    assert.equal(sip.metabolism.days.at(-1)[key], amount / 4)
+    assert.equal(empty.metabolism.days.at(-1)[key], amount)
+  }
+  assert.deepEqual(empty.palate.at(-1).parts, whole.palate.at(-1).parts)
+  assert.equal(empty.palate.at(-1).kcal, whole.palate.at(-1).kcal)
+  assert.equal(empty.habits.fat, whole.habits.fat)
   for (const e of P.all.filter((x) => x.alcohol)) {
     const s = base()
     assert.equal(ingest(s, e.id), false)
@@ -93,15 +113,16 @@ function drinks() {
     assert.equal(M.chart(s).at(-1).water, e.nutrients.water)
     assert.ok(M.warm(s) > 0 && M.sleep(s) < 1)
     assert.ok(M.gate(s, e))
+    assert.equal(W.step(s, 'travel', '1').error, undefined)
     for (const [cmd, a] of [
-      ['travel', '1'],
+      ['reserve', '1'],
       ['clockin', '0'],
     ])
       assert.match(W.step(s, cmd, a).error, /喝过酒/)
     s.lastRest = s.t + H
-    s.t += D - 1
+    advance(s, D - 1)
     assert.ok(M.locked(s))
-    s.t++
+    advance(s, 1)
     assert.ok(!M.locked(s))
     s.lastRest = s.t - D
     assert.ok(M.locked(s))

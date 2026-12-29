@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Hydration) require('./hydration.js')
 
   const H = 3600
   const bound = (x) => Math.max(0, Math.min(100, x))
@@ -167,7 +168,7 @@
       (globalThis.Conditioning?.exertion(s) ?? 1)
     p.reserve = relax(p.reserve, 0, demand)
     p.stiff = relax(p.stiff, 100, 0.6 * demand)
-    s.thirst = bound((s.thirst || 0) + 2 * count)
+    Hydration.addThirst(s, 2 * count)
   }
   const sleeping = (s) => !!s.asleep
   function qualityOf(s, p) {
@@ -178,7 +179,7 @@
       (1 - 0.15 * Number(s.rest < 0) - 0.0008 * p.drift - 0.0007 * p.wet)
     )
   }
-  function integrate(s, seconds) {
+  function integrate(s, seconds, motion) {
     if (!(seconds > 0)) return
     const p = (s.physio ??= initial(s, seconds / H))
     if (p.clock === s.t) return
@@ -187,6 +188,15 @@
     p.clock = s.t
     p.breaks ??= []
     const span = seconds / H
+    if (motion) {
+      const [back, hand, focus] = motion
+      const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
+      const demand = (0.4 * back + 0.4 * hand + 0.2 * focus) * span
+      p.stiff = relax(p.stiff, 100, 0.09 * back * span)
+      p.eyes = relax(p.eyes, 100, (dark ? 0.165 : 0.105) * focus * span)
+      spendReserve(s, p, 0.066 * demand, span)
+      s.effort = (s.effort || 0) + demand * 60
+    }
     const quality = sleeping(s) ? qualityOf(s, p) : 0
     p.window = Math.min(1, (p.window || 0) + quality * span)
     if (!sleeping(s)) p.pressure = relax(p.pressure, 100, span / 18.2)
@@ -255,7 +265,16 @@
     p.drift = offCycle ? relax(p.drift, 100, 0.055) : relax(p.drift, 0, 0.013)
   }
 
-  function exertion(s, p, w) {
+  function spendReserve(s, p, work, span) {
+    const need = Math.max(s.chill || 0, s.thirst || 0, 2 * (s.empty || 0), p.wet * 0.8) / 100
+    const load = work + 0.025 * need ** 2 * span
+    const burden =
+      (1 + 0.6 * need ** 2 + (p.debt / 100) ** 2 + 0.35 * (p.pressure / 100) ** 3) *
+      (globalThis.Conditioning?.exertion(s) ?? 1)
+    p.reserve = relax(p.reserve, 0, load * burden)
+  }
+
+  function exertion(s, p, w, motion) {
     const working = !sleeping(s) && !!s.labor
     const outside = !shelter(s)
     const open = outside ? (s.labor === 'outside' ? 1 : 0.18) : 0
@@ -270,22 +289,21 @@
     p.wet = damp ? relax(p.wet, 100, damp * cloth.uptake) : relax(p.wet, 0, drying * cloth.drying)
     const friction = p.wet * 0.00045 + open * (0.012 + Math.max(0, 45 - w.rh) * 0.001)
     p.grit = friction > 0.006 ? relax(p.grit, 100, friction) : relax(p.grit, 0, 0.018)
-    const drive = working && s.labor === 'drive'
-    const focus = s.reading || (working && s.labor !== 'outside')
-    const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
-    p.stiff = working ? relax(p.stiff, 100, drive ? 0.18 : 0.09) : relax(p.stiff, 0, sleeping(s) ? 0.075 : 0.045)
-    p.eyes = focus
-      ? relax(p.eyes, 100, 0.105 + (dark ? 0.06 : 0) + (drive && w.visibility < 3 ? 0.05 : 0))
-      : relax(p.eyes, 0, sleeping(s) ? 0.2 : 0.095)
-    const need = Math.max(s.chill || 0, s.thirst || 0, 2 * (s.empty || 0), p.wet * 0.8) / 100
-    const load = (working ? (outside ? 0.085 : drive ? 0.053 : 0.066) : 0) + 0.025 * need ** 2
-    const burden =
-      (1 + 0.6 * need ** 2 + (p.debt / 100) ** 2 + 0.35 * (p.pressure / 100) ** 3) *
-      (globalThis.Conditioning?.exertion(s) ?? 1)
-    const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
-    if (!sleeping(s)) {
-      p.reserve = relax(p.reserve, 0, load * burden)
-      if (!working) p.reserve = relax(p.reserve, ceiling, 0.02 * (1 - 0.008 * p.debt))
+    if (!motion) {
+      const drive = working && s.labor === 'drive'
+      const focus = s.reading || (working && s.labor !== 'outside')
+      const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
+      p.stiff = working
+        ? relax(p.stiff, 100, drive ? 0.18 : 0.09)
+        : relax(p.stiff, 0, sleeping(s) ? 0.075 : 0.045)
+      p.eyes = focus
+        ? relax(p.eyes, 100, 0.105 + (dark ? 0.06 : 0) + (drive && w.visibility < 3 ? 0.05 : 0))
+        : relax(p.eyes, 0, sleeping(s) ? 0.2 : 0.095)
+      if (!sleeping(s)) {
+        const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
+        spendReserve(s, p, working ? (outside ? 0.085 : drive ? 0.053 : 0.066) : 0, 1)
+        if (!working) p.reserve = relax(p.reserve, ceiling, 0.02 * (1 - 0.008 * p.debt))
+      }
     }
     p.boost = relax(p.boost, 0, sleeping(s) ? 1.6 : 0.58)
     if (working) p.boost = Math.max(p.boost, 0.45 * p.reserve)
@@ -305,12 +323,12 @@
     }
   }
 
-  function tick(s, api = {}) {
+  function tick(s, api = {}, motion) {
     if (s.t % H || s.physio?.at === s.t) return
     const p = (s.physio ||= initial(s, 1))
     const previous = p.frames.at(-1)
     sleepCycle(s, p)
-    exertion(s, p, weather(s, api))
+    exertion(s, p, weather(s, api), motion)
     connection(s, p)
     p.at = s.t
     const next = levels(s, api).join('')

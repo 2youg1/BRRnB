@@ -8,6 +8,12 @@
   const box = (x) => Math.max(0, Math.min(1, x || 0))
   const create = () => ({ back: 0, hand: 0, focus: 0, bout: 0, last: 0, used: 0, at: -1, warn: 0 })
   const state = (s) => s.workload || create()
+  function injure(s) {
+    const p = (s.workload ??= create())
+    p.hand = clamp(p.hand + 58)
+    p.back = clamp(p.back + 36)
+    s.strain = Math.min(360, (s.strain || 0) + 150)
+  }
   const roles = [
     [0.48, 0.96, 0.94],
     [0.95, 1.13, 0.73],
@@ -43,6 +49,7 @@
     return [1.1 + 0.18 * n, 0.94 + 0.12 * n, 0.62]
   }
   function target(job) {
+    if (job === 'bar') return [0.82, 1.24, 1.08]
     if (job === 'academy' || job?.academy || job?.kind === 'academy') return night
     if (job === 'local' || job?.type === 'local' || job?.kind === 'local') return local
     if (job === 'drive' || job?.kind === 'drive' || job?.count) {
@@ -71,10 +78,10 @@
   function dominant(p) {
     return p.back >= p.hand && p.back >= p.focus ? 0 : p.hand >= p.focus ? 1 : 2
   }
-  function log(s, minutes, key = 'workMinutes') {
+  function log(s, minutes, key = 'workMinutes', load) {
     if (!(minutes > 0 && Number.isFinite(minutes))) return
     const p = (s.workload ??= create())
-    const task = motion(s, key)
+    const task = load || motion(s, key)
     const worked = key === 'workMinutes'
     const rush = s.bench?.command === 'clockout' && Number(s.bench.a) === 1
     const chill = cold(s),
@@ -199,5 +206,15 @@
       finite(p.warn, 4)
     )
   }
-  globalThis.Workload = Object.freeze({ create, valid, log, tick, permitted, penalty, sensation, observe })
+  globalThis.Workload = Object.freeze({
+    create,
+    valid,
+    log,
+    tick,
+    injure,
+    permitted,
+    penalty,
+    sensation,
+    observe,
+  })
 })()

@@ -312,6 +312,15 @@ const browse = {
 const surfaces = new Map(
   Object.entries(browse).flatMap(([tone, names]) => names.split(' ').map((n) => [n, tone]))
 )
+function shakeTin(still, preview) {
+  if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    gesture('pin')
+    return
+  }
+  const beats = [0.25, 0.36, 0.47, 0.59, 0.78, 0.9, 1.04, 1.2, 1.35, 1.46]
+  beats.forEach((t, i) => play('rattle', t, i % 3 === 1 ? 0.09 : 0.135, 1.3 + (i % 3) * 0.28, 0, 0.17, preview))
+  play('drop', 1.53, 0.16, 0.83, 0, 0.23, preview)
+}
 function touch(value, s, still = false) {
   if (!volumePref || paused || typeof value !== 'string') return
   const [k, a] = value.split(':')
@@ -320,7 +329,9 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
-  else if (k === 'nav') tone = surfaces.get(a)
+  else if (k === 'barview')
+    tone = a === 'bell' ? 'pin' : a === 'demo' ? 'bench' : a === 'measure' ? 'tap' : 'page'
+  else if (k === 'nav') tone = a === 'bar' ? 'latch' : surfaces.get(a)
   else if (['site', 'local', 'visit', 'atlas', 'chooseFloor', 'ribbon'].includes(k)) tone = 'pencil'
   else if (k === 'filter') tone = a === 'scrape' ? 'pencil' : a === 'reveal' ? 'punch' : 'tap'
   else if (['still', 'neutral', 'large', 'full', 'export', 'import'].includes(k)) tone = 'tap'
@@ -346,6 +357,7 @@ function touch(value, s, still = false) {
   const pitch = [1, 1.046, 0.971, 1.03, 0.988][uiSerial++ % 5]
   gesture(tone, 0, (form ? 1 : 0.69) * (still ? 0.83 : 1), pitch)
   if (k === 'begin' && !still) gesture('pin', 0.13, 0.63, 0.83)
+  if (k === 'barview' && a === 'demo') shakeTin(still, true)
 }
 function reject(args, s, still = false) {
   if (!enabled || !context || paused || volumePref <= 0 || s?.prologue || args?.[0] === 'take') return
@@ -402,6 +414,15 @@ function action(old, s, args, still = false) {
     gesture('bench', 0.03, 0.91, 0.78)
   } else if (cmd === 'energy' && key === 'prime') {
     gesture('tap', 0, 0.87, 0.81)
+  } else if (cmd === 'bar' || (cmd === 'habit' && key === 'bar')) {
+    const mix =
+      key === 'watch' ? Mixology.cupRecipe(Mixology.beverage(old.barShift.id)).mix : key === 'mix' ? args[2] : ''
+    if (mix === 'shake') {
+      shakeTin(still, false)
+    } else if (key === 'pour' || mix === 'build') play('drop', 0, 0.12, 1.32)
+    else if (key === 'sip' || key === 'savor') gesture('pin', 0, 0.62, 0.83)
+    else if (key === 'return') gesture('clasp')
+    else gesture(mix ? 'pin' : key === 'finish' ? 'clasp' : 'hand')
   } else if (cmd === 'kitchen' && key === 'start' && s.cooking) {
     play('drop', 0, 0.19, 1.18)
   } else if (cmd === 'travel' && s.journey && !s.journey.bus) {

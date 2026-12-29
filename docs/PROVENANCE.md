@@ -19,6 +19,8 @@
 ## 游戏素材
 
 - 游戏逻辑、SVG 地标、街景组件、车厢、界面与调频噪声在本项目中编写。游戏离线运行，地图、音乐与字体均随游戏提供。
+- 两间酒吧、酒保阿沫、杯具、递单与举杯动作、杯垫上的末班车均用[原创 SVG 绘制代码](../game/bar-art.js)和[动画样式](../game/bar.css)实现。摇壶的分镜、拖影与收势参考本次提供的《The Making of the Perfect Martini》和猫咪版连拍。阿沫的分层动作、酒壶与虚构酒标「绝对精神」均由项目内的 SVG 代码绘制，瓶身配有原创黑格尔肖像。[姿势与拖影](../tools/bar-poses.js)通过 [Playwright 渲染脚本](../tools/bar-atlas.py)预制为两间酒吧各自使用的透明帧图，在仓库运行 `python -B tools/bar-atlas.py` 可重新生成。门响、冰块与器皿使用项目已有[拟音](../game/foley.js)，未加入外部图像或录音。无酒精特饮「零点班车」是本作的虚构菜单项。
+- [吧台配方](../game/mixology.js)参考 [IBA 鸡尾酒的 2023 年配方整理](https://github.com/rasmusab/iba-cocktails/blob/main/iba-web/iba-cocktails-web.json)中十四款的用量与手法。金汤力采用店内 1 比 3 配比。莫吉托的苏打水、长岛冰茶的可乐等补足量，少量清水、苦精及装饰按门店做法固定，威士忌酸省去可选蛋白。饮品沿用原酒单标示的度数和营养估算。饮用时按实际份量入账，工时、容差、代谢、驾驶后果与工价均属游戏设定。
 - [主画面](../game/art/title.png)、[货棚结局](../game/art/last-air.png)等场景与人物由 OpenAI 图像生成工具为本项目绘制。[三号公寓](../game/art/home.png)借用下北泽建筑意象，门牌、地理与环境均为虚构。其他人物见[人物图集](../game/art/neighbors.png)。
 - [小黄毛](../game/art/cat.png)和[同行日常](../game/art/cat-days.png)由 OpenAI 图像生成工具于 2026 年 12 月 29 日为本项目绘制，参考委托方提供的两张猫照和游戏主画面。昵称、耳朵和博古架的细节参照[圆头猫爹](https://zh.wikipedia.org/zh-cn/圆头猫爹)，相遇、养护与故事均为虚构。原照片、动图和百科原文未打包。两幅静态图集各四格，可按[样式表](../game/cat.css)中的位置替换。街边和车厢的像素猫、爪印、口粮图标由项目代码绘制。生成图沿用下述素材分发说明。
 - [中心](../game/art/city.png)、[近郊](../game/art/outer.png)、[北线](../game/art/north.png)与[海湾](../game/art/coast.png)构成分区图。[街景组件](../game/avenue.js)从六幅街景图集选取画面，叠加行人、灯光、天气与点击位置。更换图片时同步热点和车流坐标。

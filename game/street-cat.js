@@ -19,6 +19,7 @@
     !s.journey &&
     !s.bench &&
     !s.shift &&
+    !s.barShift &&
     !s.vendor?.shift &&
     !s.cooking
   const street = (s) => {

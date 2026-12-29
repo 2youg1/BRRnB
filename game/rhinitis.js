@@ -30,6 +30,7 @@
     !s.vendor?.shift &&
     !s.journey &&
     !s.cooking &&
+    !s.barShift &&
     !s.bench &&
     !s.shift &&
     !s.loaded &&
@@ -109,7 +110,7 @@
     p.since = s.t
     p.record.push(p.burden)
     if (p.record.length > 12) p.record.shift()
-    if (p.burden > 50 && s.asleep) s.thirst = Math.min(100, (s.thirst || 0) + 0.86 * strain(s))
+    if (p.burden > 50 && s.asleep) Hydration.addThirst(s, 0.86 * strain(s))
     if (p.burden >= 56 && !s.asleep && !p.scene && s.t - p.notice >= 48 * H) {
       p.notice = s.t
       api.note(s, '又抽了一张纸', '鼻子堵得慌，嘴里也发干。上一次检查是哪天来着。')
