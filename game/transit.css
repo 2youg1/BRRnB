@@ -952,7 +952,10 @@ button.ts-bell > span {
   }
   .ts-track .ts-first small,
   .ts-track .ts-last small {
-    padding: 0 1em;
+    font-size: 0.94em;
+  }
+  .ts-track .ts-middle {
+    line-height: 1.1;
   }
   .ts-scene .ts-legend {
     display: none;

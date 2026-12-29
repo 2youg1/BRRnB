@@ -872,7 +872,7 @@
       r(0, y - 2, w, 2, '#bd8744')
       for (let j = 2; j < w; j += 9) r(j, y + 12, 5, 2, '#2a3749')
     }
-    sprite(p, 'driver', x, h * 0.57, Math.min(h / 310, w / 420), 211, 154, 109, 102, (p) => {
+    sprite(p, 'driver' + t.thin, x, h * 0.57, Math.min(h / 310, w / 420), 211, 154, 109, 102, (p) => {
       const r = p.rect
       rim(p, -73, -15, 154, 48, '#364756', '#5c6a77', night)
       r(-58, -9, 98, 10, '#0f1b2d')
@@ -882,9 +882,11 @@
       r(-16, -6, 17, 18, ink)
       for (let i = 0; i < 5; i++) r(32 + i * 7, -8, 4, 4, i === 3 ? '#efa851' : '#85debe')
       r(56, 8, 9, 13, '#223549')
-      rim(p, 5, -61, 49, 36, night, '#65707b', '#101523')
-      p.label(30, -45, '票', 17, gold)
-      r(29, -25, 4, 16, '#112033')
+      if (!t.thin) {
+        rim(p, 5, -61, 49, 36, night, '#65707b', '#101523')
+        p.label(30, -45, '票', 17, gold)
+        r(29, -25, 4, 16, '#112033')
+      }
       p.shape([-95, 32, -92, -37, -69, -53, -47, -51, -37, -22, -31, 36], '#112331')
       p.shape([-86, -35, -64, -49, -47, -44, -24, 30, -87, 30], '#344e64')
       r(-71, -52, 15, 10, '#b9754b')
@@ -924,13 +926,23 @@
     rim(p, m.x - 4, m.y - 5, m.w + 8, m.h + 10, '#0e1f29', '#5e462f', '#fff0bb', 3)
     for (let i = 0; i < 14; i++) r(m.c - 45 + i * 7, top + 10, 4, 5, i < 3 ? '#7df7c7' : '#543b32')
     rim(p, d.x - 4, d.y - 4, d.w + 8, d.h + 8, '#223945', '#9f572b', '#f1ba6e', 3)
-    r(d.x, d.y, d.w, 2, '#91f6d6')
+    r(d.x, d.y, d.w, 2, t.issue ? '#fa7552' : '#91f6d6')
     const k = Math.min(d.h * 0.45, d.w * 0.32)
-    for (let i = 1; i <= 3; i++) {
-      const u = (k * i) / 4
-      p.path([d.c - u, d.cy - u * 0.7, d.c - u * 1.2, d.cy, d.c - u, d.cy + u * 0.7], pale, 2)
-      p.path([d.c + u, d.cy - u * 0.7, d.c + u * 1.2, d.cy, d.c + u, d.cy + u * 0.7], pale, 2)
-    }
+    if (t.token === '现钞') {
+      rim(p, d.x + 5, d.cy - 10, d.w - 10, 21, '#55625f', '#b6c2b7', '#121e2c', 2)
+      rim(p, d.x + 8, d.cy - 5, d.w - 16, 9, ink, '#263038', '#9fa793')
+      for (const side of [-1, 1]) {
+        const x = d.c + side * d.w * 0.29
+        p.path([x - 6, d.cy - 22, x, d.cy - 16, x + 6, d.cy - 22], gold, 2)
+      }
+      for (let i = 0; i < 8; i++) r(d.x + 8 + i * 6, d.cy + 8, 3, 2, '#1c2c3b')
+      p.label(d.c, d.cy + 21, '现钞', 13, pale)
+    } else
+      for (let i = 1; i <= 3; i++) {
+        const u = (k * i) / 4
+        p.path([d.c - u, d.cy - u * 0.7, d.c - u * 1.2, d.cy, d.c - u, d.cy + u * 0.7], pale, 2)
+        p.path([d.c + u, d.cy - u * 0.7, d.c + u * 1.2, d.cy, d.c + u, d.cy + u * 0.7], pale, 2)
+      }
     for (const dir of [-1, 1]) {
       const side = dir < 0 ? a + 6 : end - 8
       r(side, top + 6, 2, base - top - 9, dir < 0 ? '#ffffae57' : '#6c392953')
@@ -1003,7 +1015,7 @@
       p.line(dx, dy, dx - 4 * k, dy + 6 * k, '#22384b', Math.max(1, round(2 * k)))
     }
     p.line(X - 26 * k, Y + 20 * k, X - 12 * k, Y + 27 * k, '#566e90', round(3 * k))
-    sprite(p, t.token === '现钞' ? 'note' + t.notes : t.token, x, y, k, 130, 134, 65, 65, (p) => {
+    sprite(p, t.token === '现钞' ? 'note' + t.notes : t.token + t.dark, x, y, k, 130, 134, 65, 65, (p) => {
       const r = p.rect
       p.shape([-47, -15, -25, -32, 27, -14, 33, 18, 9, 49, -19, 59, -53, 45, -53, 8], '#663a32')
       p.shape([-45, -13, -23, -29, 24, -11, 31, 17, 7, 47, -17, 56, -49, 43, -49, 9], '#c37e50')
@@ -1025,6 +1037,11 @@
             if ((i * i + j * 7 + i * j + 5) % 11 < 5) r(-24 + i * 3, -29 + j * 3, 3, 3, '#153342')
           }
         p.label(0, 29, t.notes ? '混合付' : '乘车码', 10, '#245354')
+        if (t.dark) {
+          r(-27, -46, 54, 84, '#101828')
+          p.shape([-12, -46, 8, -46, -16, 37, -27, 37], '#203248')
+          p.shape([23, -46, 27, -46, 27, -28, 9, 37, 1, 37], '#17263a')
+        }
         if (t.notes) rim(p, -44, -21, 13, 44, '#82977c')
       }
       for (let i = 0; i < 3; i++) {
@@ -1584,9 +1601,9 @@
         }
       }
       if (t.mode === 'reader') {
-        if (drag?.ready) p.halo(b.pad.c, b.pad.cy, b.pad.h, '#90ffb3b0')
+        if (drag?.ready) p.halo(b.pad.c, b.pad.cy, b.pad.h, t.issue ? '#ff704ba8' : '#90ffb3b0')
         hand(p, t, drag)
-        if (t.card || drag?.ready) {
+        if (!t.issue && t.token !== '现钞' && (t.card || drag?.ready)) {
           const y = b.pad.y + 8 + wrap(time * 0.053, b.pad.h - 16)
           r(b.pad.x + 8, y, b.pad.w - 16, 1, '#83f7ca')
           r(b.pad.x + 8, y + 1, b.pad.w - 16, 4, '#60dfc233')

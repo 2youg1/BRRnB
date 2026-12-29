@@ -325,6 +325,43 @@ def touch(browser, base, work):
     print("窄屏大字触屏过站，步行补救后原票换乘通过。", flush=True)
 
 
+def payment(browser, base, work):
+    g = web["Game"](browser, base, 1024, 640)
+    start(g, 0, 2)
+    g.go("transit:hail")
+    p = g.page
+    p.evaluate("""key=>{
+      const s=JSON.parse(localStorage.getItem(key))
+      s.p.charge=0
+      Ledger.post(s.l,'notes-in','存入现钞',0,s.t,-s.l.notes)
+      if(!W.validSave(s))throw Error('黑屏测试存档异常')
+      localStorage.setItem(key,JSON.stringify(s))
+    }""", web["save_key"])
+    g.reload()
+    assert "没亮" in read(g, "pad")
+    blocked = g.data()
+    g.go("transitview:card", "transit:tap")
+    assert blocked == g.data()
+    screenshot(g, work, "dark")
+    p.evaluate("""key=>{
+      const s=JSON.parse(localStorage.getItem(key))
+      Ledger.post(s.l,'notes-out','取出纸币',0,s.t,300)
+      if(!W.validSave(s))throw Error('现钞测试存档异常')
+      localStorage.setItem(key,JSON.stringify(s))
+    }""", web["save_key"])
+    g.reload()
+    assert "投钞" in read(g, "pad")
+    screenshot(g, work, "notes")
+    hold(g, "card", aim(g, "pad"))
+    p.mouse.up()
+    assert g.data()["l"]["notes"] == 0
+    assert g.data()["l"]["entries"][-1]["channel"] == "paper"
+    g.drive()
+    assert g.data()["loc"] == 2
+    g.close()
+    print("付款码熄灭时拒付，现钞投入并入账通过。", flush=True)
+
+
 def wide(browser, base, work):
     g = web["Game"](browser, base, 812, 390, touch=True)
     start(g)
@@ -347,4 +384,4 @@ def wide(browser, base, work):
 
 
 if __name__ == "__main__":
-    web["check"](desktop, alternate, touch, wide, history=True)
+    web["check"](desktop, alternate, touch, wide, payment, history=True)

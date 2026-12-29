@@ -102,6 +102,7 @@
       closed,
       transfer,
       here,
+      platformZone: u.run === 'return' ? u.lostZone : u.run === 'home' ? u.homeZone : from,
       stop,
       destination,
     }
@@ -221,7 +222,7 @@
     const f = u.foot
     if (f.key === 'stroll') return { z: u.from, name: Streetside.plan(s, u.which).label }
     if (f.key === 'recover' || f.key === 'return') return { z: u.lostZone, name: u.station }
-    if (f.key === 'home') return { z: service(s, u).from, name: zone(u.from) }
+    if (f.key === 'home') return { z: u.homeZone, name: zone(u.from) }
     if (f.key === 'cross')
       return { z: service(s, u).from, name: service(s, { ...u, side: 1 - u.side }).dir + '站台' }
     const list = u.kind === 'bus' ? options(s, u)[u.plan].list : path(s, u)
@@ -383,8 +384,9 @@
     if (u.kind === 'stroll' && u.started === s.t) Streetside.begin(s, u)
     const cover = u.which === 'porch'
     const walk = (min, rush = false) => {
-      const warm = cover && u.hall >= s.t + min * 60
-      return elapse(s, u, min, warm ? 'warm' : cover ? 'porch' : 'walk', api, c.z, rush)
+      const warm = cover && u.hall > s.t ? Math.min((u.hall - s.t) / 60, min) : 0
+      if (warm && !elapse(s, u, warm, 'warm', api, c.z, rush)) return false
+      return elapse(s, u, min - warm, cover ? 'porch' : 'walk', api, c.z, rush)
     }
     const retreat = progress && !signal && (back || f.side !== Number(n))
     if (retreat) {
@@ -476,9 +478,11 @@
         s.journey.stopped = true
         s.transit = true
         s.warming = true
+        s.workZone = q.platformZone
         api.advance(s, 30)
         delete s.transit
         delete s.warming
+        delete s.workZone
         if (s.mode === 'end') return
         if (!Hydration.gate(s, 250)) Metabolism.sip(s, 250)
         u.hint = '暖房歇了半小时。'
@@ -486,19 +490,19 @@
         return
       case 'wait': {
         api.assert(q.idle, '站台前还有车。')
-        if (!elapse(s, u, q.walk, 'walk', api, q.from)) return
+        if (!elapse(s, u, q.walk, 'walk', api, q.platformZone)) return
         u.reached = true
         const min = Math.min(30, q.wait)
-        if (!elapse(s, u, min, 'porch', api, q.from)) return
+        if (!elapse(s, u, min, 'porch', api, q.platformZone)) return
         u.hint = q.wait === min ? '首班车到了。' : '长凳冰凉。' + Frost.summary(s)
         return
       }
       case 'hail': {
         api.assert(!q.idle && !q.closed, q.special ? '早班车开走了，换普通线。' : '今天已经收班了。')
-        if (!elapse(s, u, q.walk, 'walk', api, q.from)) return
+        if (!elapse(s, u, q.walk, 'walk', api, q.platformZone)) return
         u.reached = true
         const wait = Math.max(0, (q.depart - s.t) / 60)
-        if (!elapse(s, u, wait, 'porch', api, q.from)) return
+        if (!elapse(s, u, wait, 'porch', api, q.platformZone)) return
         u.phase = 'reader'
         u.hint = ''
         return
@@ -510,7 +514,7 @@
   function reader(s, u, a, api) {
     const q = service(s, u)
     if (a === 'drop') {
-      if (!elapse(s, u, 1, 'porch', api, q.from)) return
+      if (!elapse(s, u, 1, 'porch', api, q.platformZone)) return
       u.phase = 'stop'
       u.hint = '车关门开走了。'
       return
@@ -528,7 +532,10 @@
       u.paid = u.main
     }
     u.phase = 'ride'
-    u.hint = q.fare ? '刷卡成功 · ¥' + q.fare : '换乘票 · 不再扣款'
+    const channel = s.l.entries.at(-1).channel
+    u.hint = q.fare
+      ? (channel === 'paper' ? '已投钞' : channel === 'mix' ? '已合付' : '刷卡成功') + ' · ¥' + q.fare
+      : '换乘票 · 不再扣款'
     if (q.special) api.note(s, q.stop, W.clock(s.t) + ' · ' + q.dir + '早班线发车。')
   }
   function ride(s, u, a, b, api) {
@@ -760,11 +767,16 @@
     if (
       u.lost !== undefined &&
       (!['miss', 'wrong'].includes(u.lost) ||
-        !int(u.lostZone, 0, W.zones.length - 1) ||
+        u.lostZone !== (u.lost === 'wrong' ? q.from : q.to) ||
+        (u.run !== 'return' && u.phase !== 'lost' && !['return', 'recover'].includes(f?.key)) ||
         u.station !== zone(u.lostZone))
     )
       return false
     if ((u.phase === 'lost' || u.run === 'return') && !u.lost) return false
+    if (u.reached ? s.t < u.started + 180 : !['stop', 'street'].includes(u.phase)) return false
+    if (u.phase === 'reader' && (q.depart !== s.t || q.closed)) return false
+    if (u.run !== 'main' && f && f.key !== 'recover') return false
+    if (f?.key === 'home' && u.homeZone === undefined) return false
     const bus = u.phase === 'ride' || u.phase === 'doors'
     if (
       bus &&
@@ -787,14 +799,13 @@
       return false
     if (u.at && !u.main && f?.key !== 'road') return false
     if (u.phase === 'lost' && !u.receipts.length) return false
-    if (
-      u.homeZone !== undefined &&
-      (!int(u.homeZone, 0, W.zones.length - 1) ||
-        (f?.key !== 'home' && u.run !== 'home') ||
-        u.returnMin !== u.ridden ||
-        !u.main)
-    )
-      return false
+    if (u.homeZone !== undefined) {
+      if ((f?.key !== 'home' && u.run !== 'home') || u.returnMin !== u.ridden || !u.main) return false
+      const outbound = { ...u, run: 'main' }
+      outbound.side = service(s, outbound).side
+      const early = stops(s, outbound).slice(0, -1)
+      if (!early.some((r) => r.z === u.homeZone && r.name === u.station)) return false
+    }
     if (
       u.over !== undefined &&
       (!u.over ||
