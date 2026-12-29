@@ -329,6 +329,7 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
+  else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'barview')
     tone = a === 'bell' ? 'pin' : a === 'demo' ? 'bench' : a === 'measure' ? 'tap' : 'page'
   else if (k === 'nav') tone = a === 'bar' ? 'latch' : surfaces.get(a)
@@ -405,6 +406,26 @@ function action(old, s, args, still = false) {
     gesture(sound[key] || 'pocket')
   } else if (cmd === 'air' && key) {
     gesture(key === 'fit' ? 'bench' : key === 'vent' ? 'latch' : key === 'away' ? 'motor' : 'pin')
+  } else if (cmd === 'forecourt') {
+    const sound = {
+      bay: 'motor',
+      back: 'step',
+      open: 'latch',
+      close: 'latch',
+      hold: 'punch',
+      sort: 'bench',
+      read: 'paper',
+      pick: 'pin',
+      unplug: 'clasp',
+      connect: 'clasp',
+      insert: 'clasp',
+      leave: 'motor',
+      hang: 'latch',
+      flow: 'mist',
+      reset: 'dial',
+    }
+    gesture(sound[key] || 'tap')
+    if (key === 'flow' && !still) gesture('clasp', 0.17, 0.83, 1.2)
   } else if (cmd === 'energy' && key === 'fill') {
     play('lock', 0, 0.17, 1.3, 0, 0.46)
     if (!still) play('click', 0.48, 0.12, 0.92)

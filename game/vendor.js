@@ -535,7 +535,18 @@
       { k, at, z } = q
     const misses = calls(s, shift).filter(Boolean).length
     const amount = drop ? 0 : result(q, misses)
-    s.vendor.book.push({ k, at, z, end: s.t, txn, drop, misses, amount, q })
+    s.vendor.book.push({
+      k,
+      at,
+      z,
+      end: s.t,
+      txn,
+      drop,
+      misses,
+      amount,
+      q,
+      ...(shift.ready ? { ready: shift.ready } : {}),
+    })
     s.vendor.shift = null
     if (drop) {
       if (s.mode !== 'end')
@@ -572,6 +583,27 @@
         '。'
     )
     api.advance(s, 0)
+  }
+  function bookTruck(s, route, api) {
+    const o = offer(s, 'freight')
+    api.assert(!o.reason, o.reason)
+    const q = o.q
+    api.assert(q.to === s.forecourtShift.to && route.fee === q.fuel, '平台已换单。')
+    q.stages[2] -= route.energy.delay
+    api.pay(s, deposit(q), charge(q), true)
+    api.energy(s, q.energy)
+    return { q, txn: s.l.entries.at(-1).id }
+  }
+  function collectTruck(s, api) {
+    const { route, booking } = s.forecourtShift
+    Energy.burn(s, route, api)
+    Parking.pass(s, paper('freight'), charge(booking.q))
+    s.vendor.shift = { ...booking, ready: s.t, picks: [] }
+    api.note(
+      s,
+      '小货快运 · 已领单',
+      '绑带锁紧，开往' + zone(booking.q.to) + '。先期已付 ¥' + booking.q.fee + '。'
+    )
   }
   function act(s, a, k, api) {
     const { assert, energy, note, pay, advance } = api
@@ -624,7 +656,11 @@
     }
     assert(!o.reason, o.reason)
     const { q } = o
-    if (k === 'freight') Energy.burn(s, W.road(s, s.loc, q.to, true), api)
+    if (k === 'freight') {
+      const route = W.road(s, s.loc, q.to, true)
+      if (route.energy?.add) return Forecourt.trip(s, k, q.to, route, api)
+      Energy.burn(s, route, api)
+    }
     pay(s, deposit(q), charge(q), true)
     const txn = s.l.entries.at(-1).id
     energy(s, q.energy)
@@ -700,12 +736,18 @@
           (q.k === 'freight' ? q.to !== q.z && q.n === 1 && q.cages > 0 : q.to === q.z)
         )
       }
+      const booking = s.forecourtShift?.booking
+      if (booking && (!qOK(booking.q, booking.txn) || booking.q.k !== 'freight')) return false
+      const validStart = (r) =>
+        r.ready === undefined ||
+        (r.q.k === 'freight' && int(r.ready, r.at ?? r.q.at, s.t) && r.ready <= r.q.at + W.D)
       let before = -1,
         end = -1200
       for (const b of book) {
         const q = b.q
         if (
           !qOK(q, b.txn) ||
+          !validStart(b) ||
           b.k !== q.k ||
           b.at !== q.at ||
           b.z !== q.z ||
@@ -726,7 +768,7 @@
             e.kind !== 'wage' ||
             b.amount !== result(q, b.misses) ||
             b.amount * 100 !== e.amount ||
-            b.end !== q.at + 60 * (spent(q) + b.misses * wait)
+            b.end !== (b.ready ?? q.at) + 60 * (spent(q) + b.misses * wait)
           )
             return false
         }
@@ -751,7 +793,9 @@
         Array.isArray(picks) &&
         picks.length < 3 &&
         picks.every((i) => int(i, 0, 2)) &&
-        s.t === q.at + 60 * (spent(q, picks.length) + calls(s, shift).filter(Boolean).length * wait)
+        validStart(shift) &&
+        s.t ===
+          (shift.ready ?? q.at) + 60 * (spent(q, picks.length) + calls(s, shift).filter(Boolean).length * wait)
       )
     } catch {
       return false
@@ -1047,5 +1091,15 @@
       shift ? '当班' : '接活台'
     )
   }
-  globalThis.Vendor = Object.freeze({ offer, challenge, receipt, valid, act, view, link })
+  globalThis.Vendor = Object.freeze({
+    bookTruck,
+    collectTruck,
+    offer,
+    challenge,
+    receipt,
+    valid,
+    act,
+    view,
+    link,
+  })
 })()

@@ -6,8 +6,13 @@
   if (!globalThis.Laundry) require('./laundry.js')
   if (!globalThis.Dock) require('./dock.js')
   if (!globalThis.Camp) require('./camp.js')
+  if (!globalThis.Forecourt) require('./forecourt.js')
   const rooms = new Map([
     ['camp', { rules: Camp, view: () => CampRoom, skin: 'camp', stop: '先把车停稳。' }],
+    [
+      'forecourt',
+      { rules: Forecourt, view: () => ForecourtRoom, skin: 'forecourt', stop: '还在补给站，把枪挂回去再走。' },
+    ],
     ['bar', { rules: Mixology, view: () => BarRoom, skin: 'tavern', stop: '先把围裙交回去。' }],
     ['workshop', { rules: Workshop, view: () => WorkshopRoom, skin: 'workshop', stop: '手里的工具还没收。' }],
     ['galley', { rules: Galley, view: () => GalleyRoom, skin: 'galley', stop: '先把灶上的活交了。' }],

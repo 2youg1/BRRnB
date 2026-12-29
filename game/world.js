@@ -643,7 +643,7 @@
       s.odor = 2
       note(s, '货厢', '垫布闷了一夜，尾门一开，鱼腥味就冒了出来。')
     }
-    if (s.job && !s.loaded && s.job.deadline <= s.t) {
+    if (s.job && !s.loaded && s.job.deadline <= s.t && s.forecourtShift?.service !== 'load') {
       note(s, '留单到期', s.job.name + ' · 货主已另找司机。')
       s.job = null
     }
@@ -711,7 +711,8 @@
     Physiology.workDelay(s) +
     (j.count ? extra(s, 'detour') + extra(s, 'road') : 0) +
     extra(s, 'spill') +
-    (j.route || road(s, j.from, j.to, true)).min +
+    (j.route || road(s, j.from, j.to, true)).min -
+    (j.pumpTicket ? j.route.energy.delay : 0) +
     (tired(s) ? 30 : 0) +
     (j.count ? 15 : 10) * extraBreaks(s)
   const workSinceRest = (s) => {
@@ -1125,6 +1126,26 @@
     if (s.items.curtain) s.curtain = { hung: false, damp: 0 }
     if (s.items.flask) s.flask = { sips: 1, filled: s.t }
   }
+  function loadTruck(s, route, api) {
+    const j = s.job
+    if (s.forecourtShift) j.pumpTicket = s.forecourtShift.txn
+    else {
+      Supply.dispatch(s, j)
+      if (j.cost) pay(s, '垫付 · ' + j.name, j.cost)
+    }
+    s.loaded = true
+    Bench.open(s)
+    if (route) {
+      j.route = route
+      Energy.burn(s, route, api)
+    }
+    j.loadSpent = loadMin(s, j)
+    s.labor = 'outside'
+    timed(s, 'workMinutes', j.loadSpent - (j.count ? Dock.handling(j.count) : 0))
+    delete s.labor
+    if (j.count && s.mode === 'city') Dock.start(s)
+    note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼已点清，车尾对上装货台。' : '领了工牌和手推车。')
+  }
   function action(s, cmd, a, b) {
     assert(s.mode !== 'end')
     if (s.mode === 'office') {
@@ -1180,6 +1201,7 @@
       Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name })
     api.arriveTrip = arriveTrip
     api.sign = settleTrip
+    api.loadTruck = loadTruck
     api.finish = (part) => {
       if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, api)
       else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, api)
@@ -1431,20 +1453,9 @@
       assert(j && !s.loaded)
       const reason = jobIssue(s, j)
       if (reason) fail(reason)
-      Supply.dispatch(s, j)
-      s.loaded = true
-      Bench.open(s)
-      if (j.cost) pay(s, '垫付 · ' + j.name, j.cost)
-      if (j.count && j.from !== j.to) {
-        j.route = road(s, j.from, j.to, true)
-        Energy.burn(s, j.route, api)
-      }
-      j.loadSpent = loadMin(s, j)
-      s.labor = 'outside'
-      timed(s, 'workMinutes', j.loadSpent - (j.count ? Dock.handling(j.count) : 0))
-      delete s.labor
-      if (j.count && s.mode === 'city') Dock.start(s)
-      note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼已点清，车尾对上装货台。' : '领了工牌和手推车。')
+      const route = j.count && j.from !== j.to ? road(s, j.from, j.to, true) : null
+      if (route?.energy?.add) return Forecourt.trip(s, 'load', j.to, route, api)
+      loadTruck(s, route, api)
     } else if (cmd === 'deliver') {
       assert(s.loaded && s.job)
       const j = s.job
@@ -1924,14 +1935,21 @@
       }
       Frost.turn(s)
       StreetCat.notice(s)
-      const minor = delayFor(s, ...args)
+      const leaving = args[0] === 'forecourt' && args[1] === 'leave' && s.forecourtShift?.route
+      const minor = leaving
+        ? delayFor({ ...s, t: s.forecourtShift.at }, s.forecourtShift.service)
+        : delayFor(s, ...args)
       action(s, ...args)
       if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
         Hydration.relieve(s)
-      afterAction(s, minor)
+      if (!s.forecourtShift && (!leaving || s.journey || s.loaded)) afterAction(s, minor)
+      if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
       Solvency.assess(s, physical, s.t >= end)
-      if (s.mode === 'end') Venues.clear(s)
+      if (s.mode === 'end') {
+        if (s.forecourtShift) Forecourt.interrupt(s, physical)
+        Venues.clear(s)
+      }
       StreetCat.notice(s)
       if (s.garage?.review) Garage.restore(s)
       if (s.t > state.t) {

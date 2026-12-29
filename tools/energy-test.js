@@ -11,7 +11,7 @@ const start = (seed = 2030, savings = 3000) =>
 const dummy = (...xs) => xs.join(' ')
 const ui = { note: dummy, row: dummy, label: dummy, fee: dummy, line: dummy, primary: dummy }
 function next(s, ...args) {
-  const r = W.step(s, ...args)
+  const r = require('./forecourt-service.js').step(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
   assert(W.validSave(clone(r.s)), args.join('/'))
   return r.s

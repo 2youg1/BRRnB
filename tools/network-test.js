@@ -6,7 +6,7 @@ const { W, Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = g
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const start = () => W.step(W.create(2030), 'leave').s
 function step(s, ...cmd) {
-  const next = W.step(s, ...cmd)
+  const next = require('./forecourt-service.js').step(s, ...cmd)
   assert.equal(next.error, undefined, [...cmd, next.error].join(' '))
   assert.ok(W.validSave(copy(next.s)))
   return next.s

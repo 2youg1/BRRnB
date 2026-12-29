@@ -141,7 +141,7 @@
       to: v.raw + add - used,
     }
     const extra = add
-      ? '补' +
+      ? '到站自助补' +
         (v.ev ? '电 ' : '油 ') +
         units(add, v) +
         ' ¥' +
@@ -186,23 +186,14 @@
       v &&
         e &&
         e.drive === v.drive &&
-        v.raw === e.from &&
+        (e.add ? Forecourt.cleared(s, q) : v.raw === e.from) &&
         e.to === e.from + e.add - e.used &&
         int(e.to, 0, v.full) &&
         q.fee === e.purchase + e.toll,
       '车况有变，请重新核单。'
     )
-    if (q.fee)
-      api.pay(
-        s,
-        [
-          e.purchase ? (v.ev ? '临时补电' : '临时加油') + ' ' + units(e.add, v) : '',
-          e.toll ? '路桥 ¥' + e.toll : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        q.fee
-      )
+    if (e.add) delete s.forecourtShift
+    else if (e.toll) api.pay(s, '路桥 ¥' + e.toll, e.toll)
     const t = write(s)
     t.raw = e.to
     t.prime = 0
@@ -266,6 +257,8 @@
       )
         return false
     }
+    if (s.job?.pumpTicket !== undefined && (!p?.energy?.add || !Forecourt.paidTrip(s, s.job.pumpTicket, p)))
+      return false
     const t = s.tank
     if (t === undefined) return true
     const car = Motorpool.profile(s)
@@ -284,8 +277,8 @@
     const v = status(s)
     if (!v) return null
     const busy = s.mode !== 'city' || s.loaded || s.journey || s.bench || s.shift || s.vendor?.shift || s.cooking
-    const blocked = busy ? '先把手上的事办完。' : ''
-    if (key === 'fill' && (mode === 'small' || mode === 'full')) {
+    const blocked = busy ? '先把手上的事办完。' : s.parking?.hold ? '车还在停车场，补缴取车再来。' : ''
+    if (key === 'fill' && ['small', 'full', 'meter'].includes(mode)) {
       const due = v.full - v.raw
       const n = Math.min(due, mode === 'small' ? (v.ev ? 6000 : 4000) : due, v.limit)
       const fee = priceOf(v, n)
@@ -294,11 +287,13 @@
           ? v.ev
             ? '快充一段'
             : '少加一点'
-          : n < due
-            ? '按站限补给'
-            : v.ev
-              ? '充至满电'
-              : '加满油箱'
+          : mode === 'meter'
+            ? '按预算加注'
+            : n < due
+              ? '按站限补给'
+              : v.ev
+                ? '充至满电'
+                : '加满油箱'
       const min = fillTime(v, n)
       return {
         name,
@@ -307,7 +302,11 @@
         min,
         reason:
           blocked ||
-          (!n ? '已经满了。' : s.l.cash < fee * 100 ? '还差 ' + amount(fee - s.l.cash / 100) + '。' : ''),
+          (!n
+            ? '已经满了。'
+            : s.l.cash < (mode === 'meter' ? 1 : fee) * 100
+              ? '还差 ' + amount((mode === 'meter' ? 1 : fee) - s.l.cash / 100) + '。'
+              : ''),
         detail: units(n, v) + ' · ' + min + ' 分钟',
       }
     }
@@ -360,6 +359,17 @@
           '%',
       }
     }
+    if (key === 'shift' && Forecourt.coupon(s, v)) {
+      const n = Math.min(v.full - v.raw, v.ev ? 4400 : 1600)
+      return {
+        name: '凭抵工券接枪',
+        min: 0,
+        n,
+        fee: 0,
+        reason: blocked || (!n ? '已经满了。' : ''),
+        detail: units(n, v) + ' · ' + W.when(s.pumpShift + 7 * D) + ' 前兑换。',
+      }
+    }
     if (key === 'shift' && poor(s, v)) {
       const min = 80
       const n = Math.min(v.full - v.raw, v.ev ? 4400 : 1600)
@@ -394,42 +404,21 @@
   function act(s, key, mode, api) {
     const q = offer(s, key, mode)
     api.assert(q && !q.reason, q?.reason || '没有这个补给项目。')
+    if (key !== 'cabin') return Forecourt.begin(s, key, mode, api)
     const t = write(s)
     s.inside = null
-    if (q.fee) {
-      api.pay(s, q.name + ' · ' + units(q.n, status(s)), q.fee)
-      Parking.pass(s, '补给站', q.fee)
-    }
-    s.refueling = true
-    if (key === 'shift') {
-      s.labor = 'outside'
-      Physiology.lift(s, 1)
-      api.timed(s, 'workMinutes', q.min)
-      delete s.labor
+    s.refueling = s.airCharging = true
+    try {
+      api.advance(s, q.min)
+    } finally {
       delete s.refueling
-      if (s.mode === 'end') return
-      s.effort = (s.effort || 0) + q.min
-      s.pumpShift = s.t
-      t.raw += q.n
-      if (status(s).ev) t.prime = s.t + 90 * 60
-    } else {
-      if (key === 'cabin') s.airCharging = true
-      try {
-        api.advance(s, q.min)
-      } finally {
-        delete s.refueling
-        delete s.airCharging
-      }
-      if (s.mode === 'end') return
-      if (key === 'fill') t.raw += q.n
-      if (key === 'prime') t.prime = s.t + 90 * 60
-      if (key === 'cabin') {
-        t.raw -= q.n * 5
-        s.retrofit.power += q.n
-        if (s.cabinAir && s.retrofit.power === HousePower.capacity(s)) s.cabinAir.credit = 0
-      }
+      delete s.airCharging
     }
-    api.note(s, q.name, q.detail + (q.fee ? ' 实付 ¥' + q.fee + '。' : ''))
+    if (s.mode === 'end') return
+    t.raw -= q.n * 5
+    s.retrofit.power += q.n
+    if (s.cabinAir && s.retrofit.power === HousePower.capacity(s)) s.cabinAir.credit = 0
+    api.note(s, q.name, q.detail)
   }
   function link(s, ui) {
     const v = status(s)
@@ -583,10 +572,22 @@
   function ticket(s, k, m) {
     const q = offer(s, k, m)
     if (!q) return ''
-    const mark = k === 'fill' ? (m === 'small' ? '01' : '02') : k === 'cabin' ? '↗' : k === 'prime' ? '温' : '班'
+    const mark =
+      k === 'fill'
+        ? m === 'small'
+          ? '01'
+          : m === 'meter'
+            ? '03'
+            : '02'
+        : k === 'cabin'
+          ? '↗'
+          : k === 'prime'
+            ? '温'
+            : '班'
     const name = q.name
-    const price = q.fee ? '¥' + q.fee : k === 'cabin' ? '转电' : k === 'shift' ? '抵工' : ''
-    const detail = q.reason && q.n === 0 ? q.reason : q.detail
+    const price =
+      m === 'meter' ? '¥1 起' : q.fee ? '¥' + q.fee : k === 'cabin' ? '转电' : k === 'shift' ? '抵工' : ''
+    const detail = q.reason && q.n === 0 ? q.reason : m === 'meter' ? '自定预授权 · 按表实收' : q.detail
     const unavailable = q.reason ? ' disabled' : ''
     return (
       '<button class="en-pick" data-go="energy:' +
@@ -678,6 +679,7 @@
       ticket(s, 'shift') +
       (one.n === full.n ? '' : ticket(s, 'fill', 'small')) +
       ticket(s, 'fill', 'full') +
+      (full.n && full.fee > 1 ? ticket(s, 'fill', 'meter') : '') +
       (v.ev && v.temp <= 4 ? ticket(s, 'prime') : '') +
       (transfer ? ticket(s, 'cabin') : '') +
       '</div>' +
@@ -685,14 +687,17 @@
       reserve +
       '</b>' +
       load +
-      '沿途缺' +
+      '出车缺' +
       (v.ev ? '电' : '油') +
-      '按需补给，费用列在行程单上。' +
+      '先到站接枪。按表计量，不足一元收一元。' +
       '</div></section>'
     )
   }
   globalThis.Energy = Object.freeze({
     status,
+    fillTime,
+    priceOf,
+    write,
     quote,
     relocation,
     reposition,
