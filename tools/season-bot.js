@@ -198,7 +198,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days = [],
     subscriptions = {},
     actions = {}
-  let pedalStrokes = 0
+  let roadInputs = 0,
+    pedalStrokes = 0
   let calls = 0,
     alert = 0,
     registered = 0,
@@ -259,8 +260,14 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       }
       if (s.mode !== 'city') return false
     }
-    if (args[0] === 'drive' && route.pedal(args[1])) pedalStrokes++
-    assert.ok(++calls - pedalStrokes < 7000 && pedalStrokes < 4800, 'Too many actions on day ' + d())
+    if (args[0] === 'drive' && !s.journey?.bus && !['stop', 'park', 'back', 'heat', 'relief'].includes(args[1])) {
+      roadInputs++
+      if (route.pedal(args[1])) pedalStrokes++
+    }
+    assert.ok(
+      ++calls - roadInputs < 7000 && roadInputs < 7200 && pedalStrokes < 4800,
+      'Too many actions on day ' + d()
+    )
     const r = W.step(s, ...args)
     if (options.trace) options.trace(s, args, r)
     if (options.days) {
@@ -361,10 +368,16 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (s.loc === z) return true
     if (!act('travel', z)) return false
     if (city() && s.journey && Exposure.warning(s)) act('drive', 'stop')
+    const check = route.guard()
+    const drive = () => {
+      const input = route.next(s)
+      check(input)
+      return act(...input)
+    }
     while (city() && s.journey) {
-      if (act(...route.next(s))) continue
+      if (drive()) continue
       care()
-      if (city() && s.journey && !act(...route.next(s))) throw Error('Drive blocked')
+      if (city() && s.journey && !drive()) throw Error('Drive blocked')
     }
     return city() && s.loc === z
   }

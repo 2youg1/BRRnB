@@ -12,6 +12,7 @@ function next(s, turn) {
     if (a.angle) return ['drive', 'center']
     return ['drive', a.z < 2210 || !a.v ? 'coast' : 'brake']
   }
+  if (a.z && !a.v && ['fence', 'kerb', 'bend', 'skid'].includes(q.c.report)) return ['drive', 'reverse']
   const dir =
     q.kind === 'sign'
       ? (turn ?? q.signs.indexOf(q.goal) - 1)
@@ -24,12 +25,15 @@ function next(s, turn) {
   if (dir && q.c.mirror !== side) return ['drive', side === 'left' ? 'lmirror' : 'rmirror']
   if (q.red && a.z < 1540) return ['drive', 'coast']
   if (q.red || q.passing || (dir && q.joining)) return ['drive', 'brake']
-  const target = dir * (q.heavy ? 310 : 292)
+  const target = dir * (q.heavy ? 310 : 292) - (dir ? q.wind * (q.ice ? 58 : 36) : 0)
   const dx = target - a.x - a.drift * (q.ice ? 0.43 : 0.18)
   const angle = Math.abs(dx) > 116 ? 2 * Math.sign(dx) : 0
   if (a.angle !== angle) return ['drive', angle > 0 ? 'right' : angle < 0 ? 'left' : 'center']
   const slow = q.ice || q.gust || (dir && q.kind === 'sign')
-  return ['drive', slow && a.v >= 18 ? 'coast' : 'gas']
+  const faster = Math.min(48, a.v + (q.heavy ? 14 : 16))
+  const close = a.z + 16 * (a.v + faster) >= q.gate
+  const corner = dir && q.kind === 'sign' && close && faster > q.bend
+  return ['drive', corner || (slow && a.v >= 18) ? 'coast' : 'gas']
 }
 
 const pedal = (key) => ['gas', 'coast', 'center'].includes(key)
@@ -75,4 +79,4 @@ function ride(s, ...args) {
   const done = finish(r.s)
   return { ...done, events: [...r.events, ...done.events] }
 }
-module.exports = Object.assign(ride, { next, finish, through, pedal })
+module.exports = Object.assign(ride, { next, finish, through, pedal, guard })
