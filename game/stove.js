@@ -93,6 +93,7 @@
     return l.egg ? '蛋清' : l.dense ? '还硬' : l.raw ? '还生' : '刚下'
   }
   function create(q) {
+    if (q.kind === 'cell') return { cell: true, plugged: false, fed: false, used: 0, singe: 0, extra: 0 }
     const tap = q.mode === 'tap',
       pan = q.mode === 'pan',
       steam = q.kind === 'steam',
@@ -134,15 +135,13 @@
       stuck: 0,
       stirred: 0,
       spill: 0,
-      steps: 0,
+      overlap: 0,
       extra: 0,
       slots: Array(q.count || 0).fill(0),
       turned: false,
       hot: 0,
       wet: false,
-      scale: 0,
       brushed: 0,
-      vented: false,
     }
     if (q.stage) {
       p.water = p.drawn = mark
@@ -230,13 +229,38 @@
       return '盛最后一勺前，先关火。'
     return ''
   }
+  const simmering = (p) =>
+    p.fire &&
+    !p.tap &&
+    !p.pan &&
+    !p.steam &&
+    p.covered &&
+    p.heat >= 62 &&
+    p.heat < 99 &&
+    p.water >= p.retain &&
+    at(p, 'pot').length > 0
   function apply(p, q, a, b) {
     assert(typeof a === 'string' && typeof b === 'string' && b.length <= 12, '手里没拿稳。')
+    if (p.cell) {
+      if (a === 'plug' && !b) {
+        assert(!p.plugged, '插头已经插好了。')
+        p.plugged = true
+      } else if (a === 'feed') {
+        assert(p.plugged && !p.fed && b === String(q.id), '先插好电源线。')
+        p.fed = true
+        p.used = q.min
+      } else assert(false, '充电座只接独立储能箱。')
+      return
+    }
     const index = /^[0-7]$/.test(b) ? Number(b) : -1
     const l = p.food[index]
     const board = block(p)
     const work = (minutes = 1) => {
-      if (p.fire) spend(p, q, minutes)
+      if (!p.fire) return
+      const parallel = simmering(p)
+      const before = p.used
+      spend(p, q, minutes)
+      if (parallel && p.heat < 99) p.overlap += p.used - before
     }
     if (p.wash) {
       if (a === 'wet' && !b) {
@@ -381,6 +405,7 @@
       Number(p.stuck > 3)
     )
   }
+  const saved = (p) => (p.extra || !p.overlap ? 0 : Math.min(4, p.left, p.overlap))
   function cooling(p) {
     return Math.max(0, ...p.food.map((l) => (l.packed < 0 ? 0 : p.used - l.packed)))
   }
@@ -406,6 +431,21 @@
       const [mode, ...ids] = b.split('-')
       Kitchen.start(s, mode, ids.map(Number), api)
       if (s.cooking) interrupted(s, s.cooking, api)
+    } else if (a === 'dock') {
+      const q = Kitchen.charge(s)
+      assert(!q.reason, q.reason)
+      assert(String(q.fee) === b, '先看充电座上标的价钱。')
+      s.cooking = {
+        kind: 'cell',
+        mode: 'bench',
+        zone: s.loc,
+        start: s.t,
+        id: ++Kitchen.ensure(s).serial,
+        min: q.min,
+        base: s.provisions.cells,
+        turns: [],
+        clock: 0,
+      }
     } else if (a === 'steam' || a === 'soak') {
       const wash = a === 'soak'
       const row = wash ? null : lunches(s).find((x) => x.key === b)
@@ -439,7 +479,9 @@
     let why = ''
     if (q.kind === 'wash') {
       if (grid.water < 0.45) why = '水管只剩一线水。锅没洗完。'
-    } else if (outside(q) && Kitchen.closure(s)) why = '风雪扑进灶位，炉子熄了。'
+    } else if (q.kind === 'steam' && (!source(s, q.key) || source(s, q.key).expires <= deadline(q)))
+      why = '这盒饭的标期撑不到铃响了。'
+    else if (outside(q) && Kitchen.closure(s)) why = '风雪扑进灶位，炉子熄了。'
     else if (
       q.mode === 'bench' &&
       (grid.power < 0.42 ||
@@ -483,6 +525,12 @@
     return { reason, cost }
   }
   function close(s, q, p, api) {
+    if (p.cell) {
+      assert(p.fed, '按下开关，等表针走完再拔。')
+      delete s.cooking
+      api.note(s, '储能箱', '补了 ' + (s.provisions.cells - q.base) + ' 格。与手机分开计电。')
+      return
+    }
     if (p.wash) assert(p.brushed === 15, '锅底还有油印。')
     else if (p.steam) assert(p.turned && !p.left && !p.covered && loaded(p), '等整笼热透，揭盖再取。')
     else {
@@ -497,7 +545,7 @@
       if (!q.stage && p.used < Math.ceil((q.min - q.prep) / 2)) mist(s, p, api)
       if (p.left && !p.extra) mist(s, p, api)
     }
-    advance(s, q, (deadline(q) - s.t) / 60, api)
+    advance(s, q, (deadline(q) - s.t) / 60 - saved(p), api)
     if (q.mode === 'van' && s.cooking) s.kitchen.warm = s.t + 45 * 60
     if (!s.cooking) return
     if (p.wash) {
@@ -517,6 +565,12 @@
     const q = s.cooking
     if (a === 'stop') {
       assert(b === String(q.id), '这次已经停下。')
+      if (q.kind === 'cell') {
+        const p = replay(q)
+        if (p.fed) close(s, q, p, api)
+        else delete s.cooking
+        return true
+      }
       delete s.cooking
       api.advance(s, 2)
       api.note(s, '中途收锅', q.kind ? '已经付过的费用不退。' : '食材和已用的耗材都没有退回。')
@@ -553,6 +607,16 @@
       q.extra = 6
     }
     q.turns.push([a, b])
+    if (p.cell) {
+      if (a === 'feed') {
+        const quote = Kitchen.charge(s)
+        assert(!quote.reason, quote.reason)
+        api.counter(s, '独立储能箱 · 充电', quote.fee)
+        api.advance(s, q.min)
+        if (s.cooking) s.provisions.cells += quote.qty
+      }
+      return true
+    }
     const half = Math.ceil((q.min - q.prep) / 2)
     if (q.mode === 'van' && !q.stage && before < half && p.used >= half) mist(s, p, api)
     advance(s, q, p.used - before, api)
@@ -616,6 +680,16 @@
           return false
         if (row.sku ? Number(row.sku.slice(-1)) >= 2 : Kitchen.blend(row.ids, row.mode).kind === 'drink')
           return false
+      } else if (q.kind === 'cell') {
+        if (
+          !int(q.base, 0, 359) ||
+          !Provisions.has(s, 'd17') ||
+          q.key !== undefined ||
+          q.count !== undefined ||
+          ![35, 38, 41, 43, 44, 49, 50, 53, 58, 65, 68, 73].includes(q.min) ||
+          q.clock
+        )
+          return false
       } else if (
         q.kind !== 'wash' ||
         ![10, 13, 16, 19].includes(q.min) ||
@@ -647,6 +721,12 @@
     }
     try {
       const p = replay(q)
+      if (
+        p.cell &&
+        (s.provisions.cells !== (p.fed ? Math.min(360, q.base + 180) : q.base) ||
+          (!p.fed && q.min !== Kitchen.charge(s).min))
+      )
+        return false
       return p.singe < 6 && (q.extra ?? 0) === p.extra && s.t === q.start + (offset(q) + p.used) * 60
     } catch {
       return false
@@ -674,6 +754,8 @@
     loaded,
     errors,
     cooling,
+    saved,
+    simmering,
     taste,
     packIssue,
     open,
