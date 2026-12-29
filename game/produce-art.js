@@ -75,8 +75,8 @@
       for (let i = 0; i < n; i++)
         R(x + rand(a), y + rand(b), 1 + rand(len), 1, rand(3) ? '#170e2f33' : '#fff9c247')
     }
-    function lamp(x, y, d = 1) {
-      L(x, 0, x, y - 7 * d, ink, 2)
+    function lamp(x, y, d = 1, from = 0) {
+      L(x, from, x, y - 7 * d, ink, 1)
       R(x - 2 * d, y - 9 * d, 5 * d, 5 * d, coal)
       T(x, y - 6 * d, 8 * d, 21 * d, 7 * d, '#472433')
       T(x, y - 5 * d, 6 * d, 18 * d, 5 * d, '#bd5736')
@@ -195,6 +195,10 @@
       grit(x + 2, y + b * 0.67, a - 6, b * 0.26, Math.floor((a * b) / 127))
     }
     function vendor(x, y, d, v) {
+      g.save()
+      g.beginPath()
+      g.rect(0, 0, w, y + 74 * d)
+      g.clip()
       const [edge, base, jacket, trim] = colors[v]
       const face = v === 1 ? '#d38b64' : v === 3 ? '#e79a65' : '#ffbb83'
       const cheek = v === 1 ? '#a75e45' : '#d97b56'
@@ -279,10 +283,15 @@
         r(-1, 35, 3, 1, cream)
       }
       if (knit) {
+        g.save()
+        g.beginPath()
+        g.rect(0, 0, w, Y(17))
+        g.clip()
         e(0, 13, 19, 13, ink)
         e(0, 13, 17.8, 11.5, hat[1])
         e(-1, 13, 16.5, 10, hat[2])
         for (let j = -14; j < 15; j += 4) l(j, 15, j * 0.75, 5, hat[1], 1.4)
+        g.restore()
         r(-20, 13, 40, 6, ink)
         r(-19, 14, 38, 4, hat[2])
         r(-18, 14, 30, 1, hat[3])
@@ -318,6 +327,7 @@
         e(j * 19 - 1, 67, 5, 3, v === 1 ? '#e58b44' : face)
         for (let t = -2; t <= 2; t += 2) r(j * 19 + t, 68, 1, 2, v === 1 ? '#884134' : cheek)
       }
+      g.restore()
     }
     function stand(x, y, a, b, v, closed) {
       const [low, base, mid, hi] = colors[v]
@@ -377,7 +387,7 @@
         R(xx + rand(seg), y, 1, 4 + rand(5), steel)
       }
       grit(x, y, a, b * 0.14, a * 0.55)
-      for (const k of [0.145, 0.855]) lamp(x + a * k, y + b * 0.29, Math.min(1.3, a / 146))
+      for (const k of [0.145, 0.855]) lamp(x + a * k, y + b * 0.29, Math.min(1.3, a / 146), y + b * 0.2)
       if (!closed) {
         for (let j = 0; j < 3; j++) {
           const xx = x + 4 + (j * (a - 8)) / 3
@@ -427,9 +437,29 @@
         )
         L(m + j * a * 0.139, y + b * 0.77, m + j * a * 0.11, y + b * 0.89, c[0])
       }
-      grit(m - a * 0.33, y + b * 0.36, a * 0.65, b * 0.47, a * 0.35)
+      grit(m - a * 0.33, y + b * 0.36, a * 0.65, b * 0.47, a * 0.65)
+      for (let j = 0; j < 13; j++) {
+        const l = m - a * 0.39 + j * a * 0.064
+        R(l, y + b * 0.81, Math.max(1, a * 0.03), 1, '#e8daba')
+        if (j % 2) R(l, y + b * 0.83, Math.max(1, a * 0.03), 1, c[0])
+      }
+      for (let j = 0; j < 7; j++) {
+        const xx = m + (a * (rand(66) - 33)) / 100,
+          yy = y + b * 0.43 + rand(0.29 * b)
+        L(xx, yy, xx + rand(a * 0.038), yy + rand(b * 0.1), c[1])
+      }
+      E(m, y + b * 0.57, a * 0.16, b * 0.127, c[0] + '66')
+      E(m, y + b * 0.565, a * 0.143, b * 0.11, c[2])
+      if (i) fish(m - a * 0.014, y + b * 0.57, 0.011 * a)
+      else leaf(m, y + b * 0.57, Math.max(0.45, 0.013 * a))
+
       if (tied) {
+        T(m, y + b * 0.015, a * 0.5, a * 0.23, b * 0.2, ink)
         T(m, y + b * 0.02, a * 0.46, a * 0.2, b * 0.2, c[1])
+        for (let j = -2; j <= 2; j++) {
+          L(m + j * a * 0.084, y + b * 0.03, m + j * a * 0.035, y + b * 0.18, c[2], 2)
+          L(m + j * a * 0.084 - 1, y + b * 0.03, m + j * a * 0.035 - 1, y + b * 0.18, c[3])
+        }
         T(m, y + b * 0.19, a * 0.2, a * 0.7, b * 0.19, c[2])
         R(m - a * 0.16, y + b * 0.18, a * 0.32, 5, ink)
         R(m - a * 0.16, y + b * 0.18 + 1, a * 0.32, 2, cream)
@@ -443,10 +473,7 @@
         E(m, y + b * 0.28, a * 0.42, b * 0.15, ink)
         E(m, y + b * 0.28, a * 0.4, b * 0.13, lined ? '#f8eac4' : c[3])
         E(m, y + b * 0.28, a * 0.36, b * 0.108, c[0])
-        if (filled) {
-          if (i) fish(m, y + b * 0.24, a / 33)
-          else leaf(m, y + b * 0.22, Math.min(a, b) / 43)
-        }
+        if (filled) E(m, y + b * 0.31, a * 0.32, b * 0.083, c[1])
         R(m - a * 0.35, y + b * 0.37, a * 0.7, 2, c[3])
       }
     }
@@ -553,10 +580,7 @@
       vendor,
       tote,
       sack,
-      pan,
-      loom,
       purse,
-      fish,
       fruit,
       leaf,
     } = brush(canvas, w, h, 4702 + s.loc * 358)
@@ -684,6 +708,19 @@
         R(0, h * 0.361, w, h * 0.354, '#112235')
         fade(0, h * 0.367, w, h * 0.342, '#547e83', '#224049')
         R(0, h * 0.7, w, 1, '#f9cb7e')
+        for (let j = 0; j < 18; j++) {
+          const x = (w * (j + 0.5)) / 18
+          const y = h * (j % 2 ? 0.381 : 0.683)
+          E(x, y, 2.3, 2.3, ink)
+          E(x, y - 1, 1.9, 1.9, '#789597')
+          R(x - 1, y - 1, 3, 1, '#314052')
+        }
+        for (const k of [0.04, 0.962]) {
+          const x = w * k
+          for (let j = 0; j < 6; j++) R(x - 3, h * (0.456 + 0.019 * j), 6, 2, '#20333db5')
+        }
+        R(0, h * 0.376, w, 1, '#aec6ab66')
+        R(0, h * 0.686, w, 1, '#15273999')
         grit(0, h * 0.37, w, h * 0.33, (w * h) / 90)
       }
     }
@@ -697,11 +734,17 @@
       const k = el.dataset.ink
       const i = +el.dataset.i || 0
       if (k === 'stand') stand(x, y, a, z, i, closed)
-      if (k === 'vendor') vendor(x + a * 0.5, y, Math.min(a / 68, z / 75), v)
+      if (k === 'vendor') {
+        const d = Math.min(a / 68, z / 75)
+        const top = horizon - 7
+        vendor(x + a * 0.5, top - 72 * d, d, v)
+      }
       if (k === 'basket') tote(x, y, a, z, p.lines.length)
       if (k === 'crate') crate(x + 2, y + 1, a - 5, z - 3, v, false)
-      if (k === 'pan') pan(x, y, a, z)
-      if (k === 'dial') loom(x, y, a, z, Produce.beam(s).balance / Produce.beam(s).tick)
+      if (k === 'pan') {
+        const c = el.querySelector('canvas')
+        brush(c, a, z, 93).pan(0, 0, a, z)
+      }
       if (k === 'sack') sack(x, y, a, z, i, p.bags[i]?.length, p.tied[i], p.lined[i])
       if (k === 'purse') purse(x, y, a, z)
       if (k === 'tray') {
@@ -763,14 +806,25 @@
         E(m, y + z * 0.26, a * 0.126, z * 0.18, '#df6742')
         R(m - a * 0.075, y + z * 0.19, 2, 3, cream)
       }
-      if (k === 'handle') {
-        const m = x + a * 0.5
-        box(x + 3, y + z * 0.56, a - 6, z * 0.36, '#475460')
-        R(x + 5, y + z * 0.6, a - 10, 2, '#dbb756')
-        R(x + 5, y + z * 0.72, a - 10, 2, '#ccaf76')
-        box(m - a * 0.12, y + z * 0.14, a * 0.24, z * 0.48, '#494555', coal, gold)
-        E(m, y + z * 0.14, a * 0.15, z * 0.11, '#9c693a')
-        E(m, y + z * 0.12, a * 0.13, z * 0.075, '#ffca67')
+      if (k === 'chute') {
+        const add = i === 1
+        E(x + a / 2, y + 0.82 * z, 0.42 * a, 0.1 * z, shadow)
+        E(x + a / 2, y + 0.66 * z, 0.44 * a, 0.22 * z, ink)
+        E(x + a / 2, y + 0.64 * z, 0.43 * a, 0.2 * z, steel)
+        E(x + a / 2, y + 0.62 * z, 0.39 * a, 0.155 * z, '#39536a')
+        L(x + a * 0.53, y + 0.53 * z, x + a * 0.73, y + 0.21 * z, ink, 5)
+        L(x + a * 0.53, y + 0.53 * z, x + a * 0.73, y + 0.21 * z, add ? '#5ba980' : '#c86038', 4)
+        L(x + a * 0.56, y + 0.52 * z, x + a * 0.74, y + 0.23 * z, cream)
+        const count = add ? 4 - p.beam.trim : 4 + p.beam.trim
+        for (let j = 0; j < count; j++) {
+          const xx = x + a * (0.28 + 0.13 * (j % 4)),
+            yy = y + z * (0.49 + 0.11 * Math.floor(j / 4))
+          const v = Produce.goods(s, p.beam.id)
+          const col = Produce.wet(v) ? '#fd9475' : /胡萝卜|南瓜|橘|甜椒/.test(v.name) ? '#ff933c' : '#a5cd5c'
+          E(xx, yy, a * 0.088, a * 0.07, '#453239')
+          E(xx - 1, yy - 1, a * 0.07, a * 0.057, col)
+          R(xx - a * 0.036, yy - 2, 2, 1, cream)
+        }
       }
       if (k === 'rack') {
         box(x, y + 0.43 * z, a, 0.19 * z, '#a96037', ink, '#f8c088')
@@ -781,14 +835,13 @@
           R(xx, y + z * 0.47, 1, z * 0.1, ink)
         }
       }
-      if (k === 'catch') fish(x + a * 0.5, y + z * 0.5, Math.min(a / 25, z / 11), i % 2)
     }
     for (const el of root.querySelectorAll('[data-ink]')) draw(el)
     if (!lane && w > 480) {
       leaf(4, h - 9, 2)
       fruit(w - 2, h - 9, 2, 0)
     }
-    if (closed) R(0, 0, w, h, '#10173151')
+    if (closed && p.stage === 'lane') R(0, 0, w, h, '#10173151')
     return { step, storm: sky.storm || /雪|雨/.test(sky.sky) }
   }
   function weather(root, frame, env) {
@@ -815,5 +868,11 @@
       }
     }
   }
-  globalThis.ProduceArt = Object.freeze({ paint, weather })
+  function dial(root, env, diff) {
+    const canvas = root.querySelector('.pm-dial canvas')
+    const a = canvas.offsetWidth / env.step,
+      b = canvas.offsetHeight / env.step
+    brush(canvas, a, b, 11).loom(0, 0, a, b, diff)
+  }
+  globalThis.ProduceArt = Object.freeze({ paint, weather, dial })
 })()

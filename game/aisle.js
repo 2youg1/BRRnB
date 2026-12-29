@@ -4105,5 +4105,6 @@
   }
   const view = (s, ui, channel = 'shop') => (channel === 'orders' ? deliveries(s) : render(market(s, channel)))
   const bag = (s) => boxes(s) + render(market(s, 'bag'))
-  globalThis.Aisle = Object.freeze({ art, view, bag, basket, clear, dish: mealIcon, links })
+  const facts = (s, item) => calories({ s, tier: W.instrument(s, 'body') }, item)
+  globalThis.Aisle = Object.freeze({ art, view, bag, basket, clear, dish: mealIcon, links, facts })
 })()
