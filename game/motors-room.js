@@ -2,7 +2,7 @@
   'use strict'
   const M = Motors,
     A = MotorsYard
-  let objection, page, notice, gossip, bid, hot, motion, world, control, stroke, frame, viewing
+  let objection, page, notice, gossip, bid, hot, motion, world, control, stroke, frame, viewing, cancelGesture
   const clips = [
     ['老师傅', '“别问我这车一手几手。方向盘是两只手握的。”'],
     ['小卖部', '玻璃柜里摆着一排旧钥匙。每一把上都套了同样的兔子，只有耳朵的缺口不同。'],
@@ -714,10 +714,13 @@
         return paint(x, y, ev, ev.clientX - e.clientX, ev.clientY - e.clientY)
       }
       const end = (ev) => {
-        if (ev.pointerId !== e.pointerId) return
+        if (ev && ev.pointerId !== e.pointerId) return
         el.onpointermove = el.onpointerup = el.onpointercancel = el.onlostpointercapture = null
-        finish(ev.type === 'pointerup' ? trace(ev) : null)
+        cancelGesture = null
+        if (!ev && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
+        finish(ev?.type === 'pointerup' ? trace(ev) : null)
       }
+      cancelGesture = () => end(null)
       el.onpointermove = trace
       el.onpointerup = el.onpointercancel = el.onlostpointercapture = end
       trace(e)
@@ -935,10 +938,37 @@
   }
   function pause() {
     control?.abort()
-    control = null
+    control = cancelGesture = null
   }
   function touchRelease(root, signal) {
-    let tap
+    let tap,
+      disarmed = false
+    const interrupt = () => {
+      tap = null
+      disarmed = true
+      cancelGesture?.()
+    }
+    const capture = { signal, capture: true }
+    window.addEventListener('blur', interrupt, { signal })
+    window.addEventListener('pagehide', interrupt, { signal })
+    document.addEventListener('visibilitychange', interrupt, { signal })
+    document.addEventListener('freeze', interrupt, { signal })
+    root.addEventListener(
+      'pointerdown',
+      () => {
+        disarmed = false
+      },
+      capture
+    )
+    root.addEventListener(
+      'click',
+      (e) => {
+        if (!disarmed || !e.detail) return
+        e.stopPropagation()
+        e.preventDefault()
+      },
+      capture
+    )
     root.addEventListener(
       'touchstart',
       (e) => {

@@ -73,6 +73,10 @@
       r(x + 3, top + 10, 1, 209 - top, '#111f3133')
       for (let y = top + 10; y < 222; y += 13) r(x, y, 2, 2, '#374f66ad')
     }
+    if (v.style % 4 === 0) r(226, 182, 304, 5, stripe)
+    if (v.style % 4 === 1) r(226, top + 6, 304, 7, stripe)
+    if (v.style % 4 === 2) for (let j = 0; j < 4; j++) r(290 + j * 60, 186 - j * 5, 60, 6 + j * 5, stripe)
+    if (v.style % 4 === 3) for (const x of [230, 506]) r(x, top + 7, 14, 186 - top, stripe)
     r(226, 191, 304, 27, stripe)
     r(226, 195, 304, 2, '#daf5ffc4')
     r(226, 202, 304, 2, '#f6deb4a0')
@@ -102,6 +106,7 @@
       for (let j = 0; j < 7; j++) r(234, top + 12 + j * 5, 28, 3, '#455672')
       r(241, top + 51, 8, 13, steel)
     }
+    Motorpool.paintEmblem(g.c, v, 342, 118, 4)
     const name = v.style % 3
     r(401, 94, 69, 36, '#3b485569')
     r(401, 94, 67, 33, '#ead3a4')
@@ -893,9 +898,7 @@
       ? M.detail(s, id)
       : {
           ad: !u && s.garage?.ad,
-          p:
-            Motorpool.card(s, Motorpool.current(s)) ||
-            Motorpool.batch(Garage.model(s) === 'none' ? 'thin' : Garage.model(s)),
+          p: Motorpool.paintwork(s) || Motorpool.batch('thin'),
         }
     const lobby = page === 'lobby',
       scan = page === 'scan' || page === 'photo'

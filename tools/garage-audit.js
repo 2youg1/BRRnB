@@ -14,7 +14,15 @@ function start(seed) {
   return s
 }
 const clock = (s, t) => ({ ...clone(s), t, lastRest: t - 2400, lastMeal: t - 1800, p: Power.create() })
-const snapshot = (s) => [G.position(s), G.odometer(s), G.due(s), G.schedule(s), E.status(s), Solvency.position(s)]
+const snapshot = (s) => [
+  G.position(s),
+  G.odometer(s),
+  G.due(s),
+  G.schedule(s),
+  E.status(s),
+  Solvency.position(s),
+  M.paintwork(s),
+]
 let reads = 0,
   steps = 0
 function loaded(s) {
@@ -110,6 +118,12 @@ function trade(s, id, method, act = visit, inspect = true) {
   }
   if (id) {
     assert(q.price >= 500000 && after.net < before.net)
+    const { type, style, cab, box, stripe, drive } = M.card(s, id) || M.batch(id)
+    const paint = M.paintwork(s)
+    assert.deepEqual(paint, { type, style, cab, box, stripe, drive })
+    assert.match(M.emblem(style), /^M/)
+    const image = M.art(paint)
+    for (const color of [cab, box, stripe]) assert(image.includes('#' + color))
     const v = E.status(fresh)
     assert(Math.abs(v.raw / v.full - 0.325) <= 0.075001)
     assert.equal(v.raw, v.usable + Math.round(1000 * v.locked))
@@ -117,6 +131,7 @@ function trade(s, id, method, act = visit, inspect = true) {
   } else {
     assert.equal(q.commission, method === 'offer' ? Resale.settlement(q.gross).fee : 0)
     assert.equal(E.status(s), null)
+    assert.equal(M.paintwork(s), null)
     assert.equal(s.l.vehiclePrincipal, undefined)
     assert.equal(after.net, after.cash)
   }

@@ -36,7 +36,7 @@ def snap(g, name):
     g.page.screenshot(path=output / (name + '.png'))
 
 
-def aim(g, selector, start, end):
+def aim(g, selector, start, end, interrupt=None):
     target = g.page.locator(selector)
     target.scroll_into_view_if_needed()
     box = target.bounding_box()
@@ -46,7 +46,15 @@ def aim(g, selector, start, end):
     move(start)
     mouse.down()
     move(end)
+    if interrupt:
+        saved=g.data()
+        if interrupt=='history':
+            suite['freeze_and_return'](g.page)
+        else:
+            g.page.evaluate("window.dispatchEvent(new Event('blur'))")
     mouse.up()
+    if interrupt:
+        assert g.data()==saved, (selector,interrupt)
 
 
 def key(g, cmd):
@@ -228,6 +236,7 @@ def desktop(browser, url, _):
     snap(g,'02-scan')
     aim(g,'[data-mx-scan]',(20,40),(33,48))
     assert g.data()['motorsShift']['spot']=='plate'
+    aim(g,'.mx-probe',*probes['plate'],'history')
     complete(g,'plate')
     snap(g,'02-plate')
     g.go('motors:match:'+str((d['key']+1)%3))
@@ -251,12 +260,14 @@ def desktop(browser, url, _):
     g.go('motors:borrow')
     assert g.data()['l']['cash']==money-10800
     g.go('motors:brake')
+    aim(g,'.mx-key',(28,42),(50,15),'blur')
     aim(g,'.mx-key',(28,42),(50,15))
     aim(g,'.mx-key',(50,15),(81,31))
     assert g.data()['motorsShift']['trial']['notch']==2
     snap(g,'04-key')
     movement(g)
     g.go('motors:listen:1')
+    aim(g,'.mx-gear',(29,14),(34,87),'history')
     aim(g,'.mx-gear',(29,14),(34,87))
     assert g.data()['motorsShift']['trial']['car']['gear']=='D'
     wheel(g,d['side'])
@@ -440,6 +451,7 @@ def street(browser,url,_):
     for item,target in [('钥匙和油电','交车'),('随身包','带走')]:
         shows('.mx-item',item)
         p.locator('.mx-item').drag_to(p.locator('.mx-bin').filter(has_text=target))
+    aim(g,'.mx-line',(10,44),(78,51),'history')
     aim(g,'.mx-line',(10,44),(78,51))
     press('盖章过户')
     shows('.mx-binder','交割完毕')
@@ -450,5 +462,5 @@ def street(browser,url,_):
 
 
 if __name__=='__main__':
-    suite['check'](desktop,mobile,street)
+    suite['check'](desktop,mobile,street,history=True)
     print('寄售场 · 拖灯、冷启动、短道和议价过户通过')

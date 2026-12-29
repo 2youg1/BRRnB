@@ -54,6 +54,8 @@
     item.dataset.go = old
   }
   function draw(root, p) {
+    const { type, style, cab, box, stripe } = p.paint
+    const finish = [type, style, cab, box, stripe].join('.')
     for (const c of root.querySelectorAll('canvas[data-paper]')) {
       const part = c.dataset.paper
       if (['landscape', 'rig', 'weather'].includes(part)) continue
@@ -61,7 +63,7 @@
         const key =
           part === 'cabinet'
             ? [part, p.v.ev, p.serial, p.held, ['hang', 'aim'].includes(p.phase), ...p.guns]
-            : [part, p.v.ev, ['frozen', 'flap', 'exit'].includes(p.phase)]
+            : [part, finish, p.v.ev, ['frozen', 'flap', 'exit'].includes(p.phase)]
         c.getContext('2d').drawImage(
           cached(key.join(':'), c.width, c.height, (img) => A[part](img, p)),
           0,
@@ -89,6 +91,7 @@
           p.picked,
           p.v.ev,
           c.dataset.lane,
+          part === 'van' || part === 'rear' ? finish : '',
           part === 'bay' ? arg.side + arg.ev : part === 'clerk' ? arg : '',
         ].join(':')
         const img = cached(id, c.width, c.height, (s) => A[part](s, arg))

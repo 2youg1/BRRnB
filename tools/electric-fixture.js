@@ -1,17 +1,11 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { through } = require('./follow-route.js')
-const { transact } = require('./motors-service.js')
+const exchange = require('./fleet-service.js')
 
 function electric(s, next) {
-  const { Ledger, Garage } = globalThis
+  const { Ledger } = globalThis
   assert(Ledger.post(s.l, 'audit', '验车备用金', 1000000, s.t))
-  const signed = next(s, 'garage', 'contact', 'm02')
-  const z = Garage.appointment(signed).where
-  const there = z === signed.loc ? signed : through(next, next(signed, 'travel', z))
-  const checked = transact(there, 'check', 'm02', next)
-  const quoted = next(checked, 'garage', 'review', 'buy-m02')
-  return transact(quoted, 'buy', 'm02', next)
+  return exchange(s, 'm02', next)
 }
 
 if (require.main === module) {

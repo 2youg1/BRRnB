@@ -158,7 +158,10 @@ def freeze_and_return(page):
     page.goto("about:blank")
     page.wait_for_timeout(400)
     page.go_back(wait_until="commit")
-    page.wait_for_function("window.lifeLog?.length === 4", timeout=5000)
+    for _ in range(100):
+        if page.evaluate("window.lifeLog?.length === 4"):
+            break
+        page.wait_for_timeout(50)
     assert page.evaluate("window.lifeLog") == [
         ["pagehide", True], ["freeze", None], ["resume", None], ["pageshow", True]
     ]
@@ -525,8 +528,13 @@ def test_city(browser, base, work):
     assert data()['eaten'][-1]['label']=='鸡蛋盖饭'
     go('nav:area:8','site:0','visit:8:0','yes')
     assert data()['breakDay']==1
-    go('nav:area:8','site:5','nav:rest')
+    go('nav:area:8','site:5')
     assert '¥112' in pg.locator('.scroll').inner_text()
+    cash = data()['l']['cash']
+    go('nav:inn','inn:bell','inn:look:2','inn:flip')
+    assert '支付 ¥112' in pg.locator('.inn .scroll').inner_text()
+    go('inn:flip','inn:leave')
+    assert data()['l']['cash'] == cash and 'innRoom' not in data()
     go('close','atlas','nav:area:10','travel:10','nav:area:10')
     snap('airport')
     go('close')
