@@ -44,17 +44,15 @@
     const heat = info.heat.level ? (info.heat.level > 1 ? '热站抢修' : '热站降温') : info.lobby || '供暖正常'
     const tomorrow = lead ? Winter.utility(s, z, day - 1).heat.lead : ''
     const note = lead ? tomorrow || (info.cold ? '供暖或减量' : '热站未报修') : heat
-    const east = z === 4 && W.forecast(s, day).washClosed
+    const detail = read && !lead
+    const east = detail && z === 4 && W.forecast(s, day).washClosed
     const alert = !read
       ? '外区水热，需到站核实。'
-      : [
-          east ? '东站洗衣房停水' : '',
-          off ? '热水袋暂停灌装' : '',
-          info.tap,
-          info.heat.reason && !lead ? info.heat.reason : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
+      : lead
+        ? ''
+        : [east ? '东站洗衣房停水' : '', off ? '热水袋暂停灌装' : '', info.tap, info.heat.reason]
+            .filter(Boolean)
+            .join(' · ')
     const room = Winter.status(s, z)
     const road = W.road(s, s.loc, z)
     const f = Winter.emergency(s)
@@ -62,14 +60,14 @@
     return {
       day,
       read,
-      water: read ? (lead && (off || info.water) ? '水压或降低' : water) : '水压待核',
+      water: !read ? '水压待核' : lead ? (off || info.water ? '水压或降低' : '水站未报修') : water,
       heat: read ? note : '供热待核',
       alert,
-      delay: read && !lead ? info.delay : 0,
-      cold: read && !lead ? info.cold : null,
-      dry: read && !lead ? info.water : null,
-      east: read && east,
-      off: read && !lead && off,
+      delay: detail ? info.delay : 0,
+      cold: detail ? info.cold : null,
+      dry: detail ? info.water : null,
+      east,
+      off: detail && off,
       room,
       name: W.zones[z][0],
       refuge,

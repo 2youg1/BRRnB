@@ -24,6 +24,27 @@ function refuse(s, ...args) {
   assert.doesNotMatch(r.error, /undefined|not a function|cannot read/i)
 }
 const start = input(W.create(2030, 'easy'), 'leave')
+for (const [day, loc, flag, warning] of [
+  [28, 4, 'east', '东站洗衣房停水'],
+  [66, 9, 'off', '热水袋暂停灌装'],
+]) {
+  const t = (day - 1) * W.D + 12 * W.H
+  const s = { ...copy(start), loc, t }
+  s.subs.info = { tier: 1, until: t }
+  const free = Haven.report(s, loc, 1)
+  assert.equal(free.alert, '')
+  assert.equal(free.east, false)
+  assert.equal(free.off, false)
+  assert.equal(free.delay, 0)
+  assert.equal(free.dry, null)
+  assert.doesNotMatch(free.water, /停水|停供|排队|失压/)
+  s.subs.info.until = t + W.D
+  const subscriber = Haven.report(s, loc, 1)
+  assert.ok(subscriber[flag] && subscriber.alert.includes(warning))
+  s.t += W.D
+  const today = Haven.report(s, loc, 0)
+  assert.ok(today[flag] && today.alert.includes(warning))
+}
 const desk = (s, kind) => {
   s = play(s, 'queue', kind)
   const v = Haven.ticket(s)
