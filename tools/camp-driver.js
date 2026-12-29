@@ -21,6 +21,8 @@ function gesture(s, kind, minutes) {
   return null
 }
 function play(s, ...args) {
+  const bay = require('./power-bay-service.js')
+  if (bay.handles(s, ...args)) return bay.play(s, ...args)
   const kind = Camp.key(s, ...args)
   if (!kind || s.campShift || s.mode !== 'city') return W.step(s, ...args)
   const events = []

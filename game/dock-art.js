@@ -464,6 +464,13 @@
       for (const i of [x + w * 0.26, x + w * 0.75]) p.rect(i, y, 3, h, navy)
       if (w > 50) stencil(p, x + w / 2, y + h / 2, '寝具', paper, '#24324dea', 10)
     }
+    if (q.rack) {
+      const { x, y, w, h } = m.area(q.rack)
+      bevel(p, x, y, w, h - 1, '#25616a', 1)
+      p.rect(x + 3, y + 3, w - 6, h - 7, '#182c43')
+      for (const dx of [4, w - 8]) bevel(p, x + dx, y + 4, 4, 4, tin, 1)
+      stencil(p, x + w / 2, y + h / 2, '电源', paper, '#154851', 10)
+    }
     if (q.locker) {
       const { x, y, w, h } = m.area(q.locker)
       bevel(p, x, y, w, h - 1, '#b85033', 1)

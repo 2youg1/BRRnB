@@ -21,8 +21,8 @@
     return rect ? rect.w * rect.h : 0
   }
 
-  function arrange(length, width, bed, locker) {
-    const obstacles = [bed, locker].filter(Boolean)
+  function arrange(length, width, bed, locker, rack) {
+    const obstacles = [bed, locker, rack].filter(Boolean)
     const candidates = []
     for (let x = 0; x < length; x++) {
       for (let y = 0; y < width; y++) {
@@ -49,7 +49,7 @@
     return best
   }
 
-  function plan(mode, position, count = 0, vehicle = 'thin') {
+  function plan(mode, position, count = 0, vehicle = 'thin', rail) {
     if (
       !Object.hasOwn(vehicles, vehicle) ||
       !Object.hasOwn(beds, mode) ||
@@ -65,13 +65,25 @@
     const bed = w ? { x: 0, y: 0, w, h } : null
     const locker =
       position === 'none' ? null : { x: position === 'front' ? 0 : length - 2, y: width - 2, w: 2, h: 2 }
-    const key = [vehicle, mode, position].join('/')
-    if (!layouts.has(key)) layouts.set(key, arrange(length, width, bed, locker))
+    const rack = rail === 'tail' ? { x: length - 2, y: 0, w: 2, h: 2 } : null
+    const key = [vehicle, mode, position, !!rack].join('/')
+    if (!layouts.has(key)) layouts.set(key, arrange(length, width, bed, locker, rack))
     const layout = layouts.get(key)
     const capacity = layout.length
     const cages = layout.slice(0, count).map((cage) => ({ ...cage }))
-    const free = length * width - area(bed) - area(locker) - cages.reduce((sum, cage) => sum + area(cage), 0)
-    return { length, width, bed, locker, cages, free, capacity, fits: count <= capacity }
+    const free =
+      length * width - area(bed) - area(locker) - area(rack) - cages.reduce((sum, cage) => sum + area(cage), 0)
+    return {
+      length,
+      width,
+      bed,
+      locker,
+      ...(rack ? { rack } : {}),
+      cages,
+      free,
+      capacity,
+      fits: count <= capacity,
+    }
   }
 
   const tile = 12
@@ -300,8 +312,8 @@
     return box
   }
 
-  function view(mode, position, count = 0, vehicle = 'thin', placed, paint) {
-    const layout = plan(mode, position, count, vehicle)
+  function view(mode, position, count = 0, vehicle = 'thin', placed, paint, rail) {
+    const layout = plan(mode, position, count, vehicle, rail)
     if (vehicle === 'none') return '<p class="note">车已交割。寄存物品随下次提车取回。</p>'
     const { bed, locker, length, width } = layout
     const cages = placed || layout.cages
@@ -331,6 +343,21 @@
       place(locker, '工具箱', toolbox())
       labels.push(position === 'rear' ? '工具箱靠尾门，斜线处无法直推' : '工具箱靠车头')
     }
+    if (layout.rack) {
+      const { x } = layout.rack
+      deck += rect(0, 0, x * tile, 24, '#efaa4833')
+      for (let i = 0; i < x * tile - 7; i += 8) deck += path('M' + i + ' 24l6 -24h2l-6 24Z', '#e8bd6470')
+      deck += at(
+        x * tile,
+        0,
+        '<title>电源尾架 · 40 × 40 厘米</title>' +
+          panel(0, 0, 24, 24, [edge, '#36586c', ink]) +
+          rect(3, 4, 18, 16, ink) +
+          rect(5, 6, 14, 12, '#438f84') +
+          path('M12 6h4l-4 5h4l-5 7 1-5H8Z', amber)
+      )
+      labels.push('驻车电源尾架挡住斜线处')
+    }
     for (const cage of cages) place(cage, '货笼', crate(cage.w * tile, cage.h * tile))
     labels.push('已装' + cages.length + '笼')
     return `<div class="cargo-cutaway">
@@ -343,7 +370,7 @@
 
   function own(s, count) {
     const boxes = s.job?.stow ? Dock.manifest(s).boxes : null
-    return view(s.bed, s.locker, count, Garage.model(s), boxes, Motorpool.paintwork(s))
+    return view(s.bed, s.locker, count, Garage.model(s), boxes, Motorpool.paintwork(s), s.retrofit?.rail)
   }
 
   globalThis.Cargo = { plan, view, own, floorGrid, bedding, toolbox }

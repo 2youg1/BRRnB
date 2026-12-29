@@ -334,15 +334,20 @@
     }
     if (key === 'cabin' && v.ev && s.retrofit?.installed?.cell) {
       const r = s.retrofit
-      const reserve = 10 * v.rate + v.start
+      const km = [20, 30].includes(mode) ? mode : 10
       const cap = HousePower.capacity(s)
-      const n = Math.max(0, Math.min(cap - r.power, Math.floor((v.usable - reserve) / 5)))
+      const max = (p) => Math.floor((p.usable - km * p.rate - p.start) / 5)
+      let n = Math.max(0, Math.min(cap - r.power, max(v)))
+      if (n > 0) {
+        const finish = status({ ...s, t: s.t + (5 + Math.ceil(n / 6)) * 60 })
+        n = Math.max(0, Math.min(n, max(finish)))
+      }
       const min = n ? 5 + Math.ceil(n / 6) : 0
       const reason =
         blocked ||
         HousePower.issue(s, min, true) ||
         (n && CabinAir.coldTransfer(s, min) ? '外放温度保护，驻车电源座拒接。' : '') ||
-        (r.power === cap ? '驻车电已满。' : !n ? '给返程留十公里，暂不能外放。' : '')
+        (r.power === cap ? '驻车电已满。' : !n ? '给返程留' + km + ' 公里，暂不能外放。' : '')
       return {
         name: '接驻车电源座',
         min,
@@ -411,20 +416,7 @@
     const q = offer(s, key, mode)
     api.assert(q && !q.reason, q?.reason || '没有这个补给项目。')
     if (key !== 'cabin') return Forecourt.begin(s, key, mode, api)
-    const t = write(s)
-    s.inside = null
-    s.refueling = s.airCharging = true
-    try {
-      api.advance(s, q.min)
-    } finally {
-      delete s.refueling
-      delete s.airCharging
-    }
-    if (s.mode === 'end') return
-    t.raw -= q.n * 5
-    s.retrofit.power += q.n
-    if (s.cabinAir && s.retrofit.power === HousePower.capacity(s)) s.cabinAir.credit = 0
-    api.note(s, q.name, q.detail)
+    return PowerBay.start(s, 'cabin', api, 'energy')
   }
   function link(s, ui) {
     const v = status(s)

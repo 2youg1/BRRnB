@@ -222,7 +222,10 @@
           flag(van === 'none', '要用自己的厢车。') ||
           flag(s.door >= 4, '尾门卡不住，修好锁扣再验车。') ||
           flag(s.odor >= 2, '车厢有味，先清洗。') ||
-          flag(!Cargo.plan(s.bed, s.locker, q.cages, van).fits, '要空出 ' + q.cages + ' 个货笼。') ||
+          flag(
+            !Cargo.plan(s.bed, s.locker, q.cages, van, s.retrofit?.rail).fits,
+            '要空出 ' + q.cages + ' 个货笼。'
+          ) ||
           access ||
           flag(Disruption.grid(s, q.to).road < 0.36, '对面路口拦着，收货点暂停卸货。')
         details =

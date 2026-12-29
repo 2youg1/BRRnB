@@ -947,7 +947,7 @@
       '</div><div class="gr-units"><span>' +
       stats(p) +
       '</span><b>当前 ' +
-      Cargo.plan(s.bed, s.locker, 0, p.type).capacity +
+      Cargo.plan(s.bed, s.locker, 0, p.type, s.retrofit?.rail).capacity +
       ' 笼</b></div></div>'
     )
   }
@@ -969,8 +969,9 @@
     const spread = { roll: 'bag', upright: 'mat', folded: 'flat' }
     const ready = fold[s.bed] || s.bed
     const bed = spread[s.bed] || s.bed
-    const parked = Cargo.plan(bed, s.locker, 0, p.type),
-      driving = Cargo.plan(ready, s.locker, 0, p.type)
+    const rail = p.id === 'mine' ? s.retrofit?.rail : undefined
+    const parked = Cargo.plan(bed, s.locker, 0, p.type, rail),
+      driving = Cargo.plan(ready, s.locker, 0, p.type, rail)
     const room = {
       bed,
       parked: parked.capacity,

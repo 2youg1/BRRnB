@@ -728,6 +728,7 @@
         ? row('nav:energy', '沿街补给站', '全天自助 · 92 号油与直流快充', '进站', 'truck')
         : '') +
       sites.map((_, i) => door(i)).join('') +
+      (HousePower.shops.includes(n) && !s.parking?.hold ? Retrofit.link(s, ui) : '') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
@@ -997,8 +998,6 @@
           }[a] || '货架',
           Aisle.view(s, ui, a),
         ]
-      case 'retrofit':
-        return ['驻车改造', Retrofit.view(s, ui)]
       case 'weather':
         return [
           a ? '沧讯 · ' + W.plans.info[level(s, 'info') - 1]?.name : '街区气象',
@@ -1364,6 +1363,7 @@
     const r = W.step(s, ...args)
     if (r.error) {
       if (cfg.sound) Foley.reject?.(args, s, cfg.still)
+      if (Venues.get(oldPanel)?.view().reject?.(r.error)) return
       drawPanel()
       show(r.error, true)
       $('.sheet:not(.stage)')?.animate(
@@ -1395,6 +1395,7 @@
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
+    else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
     else if (old.innShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
@@ -2036,12 +2037,11 @@
         break
       case 'air':
       case 'heatkit': {
-        if ((k === 'air' && a === 'fit') || (k === 'heatkit' && a === 'buy')) {
-          const sheet = k === 'air' ? CabinAir.panel(s) : LocalHeat.options(s)
+        if (k === 'heatkit' && a === 'buy') {
+          const sheet = LocalHeat.options(s)
           const item = sheet?.actions.find((v) => v.go === value)
           if (!item || item.reason) show(item?.reason || '现在办不了。', true)
-          else
-            confirm(item.title, item.value + '　' + item.detail, k === 'air' ? '付款安装' : '确认购买', [k, a, b])
+          else confirm(item.title, item.value + '　' + item.detail, '确认购买', [k, a, b])
         } else run([k, a, b], 'same')
         break
       }
