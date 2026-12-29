@@ -366,12 +366,12 @@
     const { m, w, hit, rect, label, line, shape, ellipse, small, ledge } = p
     const { q, u } = m
     const x = w * 0.46,
-      y = ledge - 44 - u.height * 17
+      y = ledge - 35 - u.height * 11
     const rig = A.freight(q.skin)
     const k = Math.min((w - 48) / 340, 1.61, (y - 42) / (rig ? A.dims(rig).height + 15 : 125))
     const left = x - 167 * k
     lamp(p, x - 50, 52)
-    for (const i of [-1, 1]) hoist(p, x + i * 154 * k, ledge - 9, 21 + u.height * 17)
+    for (const i of [-1, 1]) hoist(p, x + i * 154 * k, ledge - 9, 12 + u.height * 11)
     ellipse(x, ledge - 6, k * 173, 11, '#13162996')
     car(p, left, y, k, q.skin, true)
     const ty = y + 8,
@@ -453,29 +453,60 @@
     ellipse(x, y, 3, 3, ink)
     label(x, y + r * 0.45, name, Math.max(9, r * 0.38), '#392c2c')
   }
-  function inspect(p) {
-    const { w, m, ledge, small, rect, patch, line, halo, ellipse } = p
+  function vehicle(p, testing = false) {
+    const { w, m, ledge, ellipse } = p
     const { q, u } = m
     const side = ['wheel', 'panel'].includes(q.id)
-    const x = w * 0.5,
-      y = ledge - 26
+    const zoom = testing && side && p.small
+    const y = ledge - 40 - u.height * 11 - (zoom ? 10 : 0)
     const r = A.freight(q.skin),
       dim = A.dims(r)
+    const front = r ? dim.right / 2 - 55 : 106,
+      rearAxle = r ? dim.right / 2 - (dim.tall ? 51 : 44) : 103
     const k = side
-      ? Math.min((w - 15) / 340, (y - 48) / (r ? dim.height + 17 : 116), 1.87)
+      ? Math.min((w - 15) / (zoom ? 163 : 340), (y - 48) / (r ? dim.height + 17 : 116), 1.87)
       : Math.min((w - 38) / (r ? 258 : 223), (y - 48) / (r ? dim.rear : 183), 1.36)
+    const x = zoom ? (q.fault ? w * 0.67 - rearAxle * k : w * 0.33 + front * k) : w * 0.5
     lamp(p, w * 0.25, 51, 18)
     lamp(p, w * 0.75, 51, 18)
-    hoist(p, x - 142 * k, ledge - 5, 25)
-    hoist(p, x + 142 * k, ledge - 5, 25)
-    ellipse(x, y + 18, 158 * k, 7, '#0d1b3280')
-    sheet(p, x - 125 * k, y + 5, 250 * k, 9, '#ab693a')
+    const reach = side ? 146 : 116
+    const base = ledge - 5
+    const span = (reach + 10) * k
+    const jack = zoom ? w * 0.5 : x
+    ellipse(x, base, span + 13, 7, '#0d1b3280')
+    for (const j of [-1, 1]) {
+      const post = x + j * span
+      hoist(p, post, base, base - y - 23)
+      const foot = jack + j * k * 42,
+        head = jack - j * k * 42
+      p.line(foot, base - 2, head, y + 11, ink, 10)
+      p.line(foot, base - 3, head, y + 10, j === 1 ? '#814535' : '#c48039', 7)
+      p.line(foot, base - 6, head, y + 7, j === 1 ? '#b77053' : '#efc574', 2)
+      sheet(p, foot - 14, base - 7, 28, 7, '#5a6374')
+      bolt(p, foot, base - 5, 3)
+    }
+    bolt(p, jack, (base + y + 7) * 0.5, 6)
+    sheet(p, x - span, y + 3, span * 2, 10, '#95522d')
+    p.rect(x - span + 1, y + 4, span * 2 - 2, 2, '#ebb656')
+    for (let j = 9; j < span * 2 - 7; j += 19) {
+      p.line(x - span + j, y + 12, x - span + j + 5, y + 5, '#352e35', 5)
+      p.rect(x - span + j + 8, y + 7, 2, 2, '#ffdfa5')
+    }
     if (side) car(p, x - k * 167, y, k, q.skin)
-    else rear(p, x, y, k, q.skin)
+    else
+      rear(
+        p,
+        x,
+        y,
+        k,
+        q.skin,
+        testing && !u.passed && q.id === 'latch' ? 14 : 0,
+        testing && u.passed && q.id === 'lamp'
+      )
     const spots = side
       ? [
-          [x - k * (r ? dim.right / 2 - 55 : 106), y - k * (q.id === 'panel' ? 47 : 21)],
-          [x + k * (r ? dim.right / 2 - (dim.tall ? 51 : 44) : 103), y - k * (q.id === 'panel' ? 63 : 21)],
+          [x - k * front, y - k * (q.id === 'panel' ? 47 : 21)],
+          [x + k * rearAxle, y - k * (q.id === 'panel' ? 63 : 21)],
         ]
       : q.id === 'lamp'
         ? [
@@ -486,6 +517,147 @@
             [x, y - k * 129],
             [x, y - k * 56],
           ]
+    return { x, y, k, spots }
+  }
+  function recheck(p) {
+    const { w, m, small, ledge, edge, line, ellipse, label, rect, halo, shape, hit } = p
+    const { q, u } = m
+    const pass = u.passed
+    const { x, y, k, spots } = vehicle(p, true)
+    const [a, b] = spots[q.fault]
+    const test = (cx, cy, key, reach = 23) => {
+      if (pass) return
+      focus(p, cx, cy, reach)
+      hit('test', q.test + ' · ' + q.spots[q.fault], cx, cy, reach * 2 + 8, reach * 2 + 8, { source: key })
+    }
+    const shelf = (ledge + edge) / 2
+    worktop(p, ledge, pass)
+    if (q.id === 'wheel') {
+      const radius = 22 * k
+      for (const dx of [-1, 1]) {
+        const rx = a + dx * radius * 0.61
+        ellipse(rx, y + 5, 9, 8, ink)
+        ellipse(rx, y + 4, 8, 7, '#868e90')
+        ellipse(rx, y + 4, 6, 5, '#353e53')
+        ellipse(rx, y + 4, 3, 3, '#acb8af')
+      }
+      const ox = a + (q.fault ? -1 : 1) * (radius + 9)
+      const top = b - radius - (pass ? 7 : 38)
+      wire(p, [ox, y + 10, ox, top + 11, a, top + 2], 5, '#68717b')
+      bolt(p, ox, y + 9, 6)
+      const cover = radius + 9
+      const arc = [
+        a - cover,
+        top + 18,
+        a - cover + 7,
+        top + 3,
+        a - 8,
+        top - 2,
+        a + 8,
+        top - 2,
+        a + cover - 9,
+        top + 2,
+        a + cover,
+        top + 15,
+      ]
+      p.path(arc, ink, 8)
+      p.path(arc, '#b8743d', 5)
+      p.path(arc, '#f7ce88', 2)
+      shape([...arc, a + cover, top + 24, a - cover, top + 24], '#81afb965')
+      rect(a - cover, top + 23, cover * 2, 2, steel)
+      sheet(p, a - 13, top - 9, 27, 9, '#aa482b')
+      rect(a - 10, top - 5, 20, 3, ink)
+      const mx = a + (q.fault ? -1 : 1) * (radius + 52)
+      wire(p, [ox, y + 10, mx - 4, y + 10, mx, b - 5], 3, '#293544')
+      meter(p, mx, b - 17, false, pass ? '稳' : '待转', 23)
+      if (pass) p.spin = { x: a, y: b, r: radius }
+      else {
+        for (let j = 0; j < 3; j++)
+          shape([a - 6, top + 13 + j * 7, a + 6, top + 13 + j * 7, a, top + 17 + j * 7], sun)
+        test(a, top, 'hood', 24)
+      }
+    } else if (q.id === 'lamp') {
+      const cx = x,
+        cy = y - 39 * k
+      wire(p, [a, b, a + (q.fault ? -15 : 15), y - 32, cx, cy + 18, cx, cy], 3, '#922e25')
+      sheet(p, cx - 21, cy - 18, 42, 35, '#435364')
+      sheet(p, cx - 14, cy - 15, 28, 27, ink)
+      rect(cx - 12, cy - 12, 24, 20, '#8f4127')
+      sheet(p, cx - 12, cy + (pass ? 4 : -11), 24, 10, pass ? '#eea842' : '#c2532c', 1)
+      line(cx - 10, cy + (pass ? 7 : -8), cx + 9, cy + (pass ? 7 : -8), white)
+      for (const [sx, sy] of spots) {
+        if (pass) {
+          halo(sx, sy - 5, 39, '#ff6344bf')
+          rect(sx - 4, sy - 11, 8, 6, '#fff5b5')
+          halo(sx, y + 9, 30, '#ff3b194f')
+        }
+      }
+      test(cx, cy, 'switch')
+      tag(p, cx, cy - 33, pass ? '12 V' : '合闸', ink, pass ? mint : sun)
+    } else if (q.id === 'latch') {
+      const cx = x + (pass ? 21 : 31) * k,
+        cy = y - 86 * k
+      for (const [sx, sy] of spots) {
+        rect(sx - 19, sy - 6, 35, 12, white)
+        rect(sx - 6, sy - 6, 6, 12, pass ? '#2d477f' : '#9dabb4')
+        line(sx - 15, sy - 2, sx - 10, sy - 2, ink)
+        if (pass) tag(p, sx - 44, sy, '夹紧', ink, mint)
+      }
+      if (!pass) {
+        line(cx - 40, cy, cx - 15, cy, sun, 3)
+        shape([cx - 41, cy - 6, cx - 50, cy, cx - 41, cy + 6], sun)
+        test(cx, cy, 'push')
+      }
+    } else {
+      const cx = Math.max(29, Math.min(w - 29, a + (pass ? 26 : -27))),
+        cy = b - 15
+      sheet(p, cx - 8, cy - 42, 16, 85, steel)
+      rect(cx - 6, cy - 37, 10, 64, pass ? white : '#a8b8ba')
+      rect(cx - 6, cy + 27, 11, 17, '#77372d')
+      rect(cx - 4, cy + 30, 7, 2, sun)
+      wire(p, [cx + 2, cy + 40, cx + 13, cy + 51, cx + 11, ledge], 3)
+      if (pass) {
+        halo(cx, cy, 55, '#fffcc685')
+        for (let j = -2; j <= 2; j++) line(a + j * 8, b - 17, a + j * 8, b + 15, white, 3)
+      } else {
+        line(cx + 12, cy, cx + 34, cy, sun, 3)
+        shape([cx + 32, cy + 6, cx + 32, cy - 6, cx + 40, cy], sun)
+        test(cx, cy, 'scan')
+      }
+    }
+    if (pass) {
+      const slipX = w * (small ? 0.31 : 0.43)
+      slip(p, slipX - 68, shelf - 30, 137, 59)
+      label(slipX, shelf - 12, q.car, 14, shadow)
+      label(slipX, shelf + 10, '复检通过 · ' + q.title, 12, fire)
+      const kx = w * (small ? 0.76 : 0.63)
+      keys(p, kx, shelf - 9, 1.35)
+      tag(p, kx, shelf + 18, '交还钥匙', ink, white, 14)
+      hit('deliver', '交还钥匙给' + q.guest + ' · 领工钱', kx, shelf, 105, 71)
+    } else {
+      const side = w * (small ? 0.19 : 0.31)
+      rackItem(p, '拆回台上', 'unfit', 'bin').paint(side, shelf - 8, 1.37)
+      tag(p, side, shelf + 18, '拆回台上', ink, white)
+      hit('unfit', '拆回台上', side, shelf, 77, 61)
+      const cx = w * (small ? 0.67 : 0.61),
+        width = small ? 160 : 199
+      slip(p, cx - width / 2, shelf - 27, width, 58)
+      label(cx, shelf - 9, q.spots[q.fault] + ' · ' + q.test, 14, '#482d2b')
+      label(
+        cx,
+        shelf + 11,
+        { wheel: '压下护罩把手', lamp: '拨动尾灯试验开关', latch: '把右门往左推合', panel: '向右拖过检修灯' }[
+          q.id
+        ],
+        13,
+        '#922f28'
+      )
+    }
+  }
+  function inspect(p) {
+    const { w, m, ledge, small, rect, patch, line, halo } = p
+    const { q, u } = m
+    const { x, y, k, spots } = vehicle(p)
     if (!u.light) {
       rect(0, 44, w, ledge - 44, '#0613278a')
       wire(p, [x, 0, x, 64, x - 12, 80, x - 12, 95], 3)
@@ -573,7 +745,10 @@
     rect(0, 0, w, ledge, '#0b192d81')
     lamp(p, w * 0.19, 61)
     lamp(p, w * 0.79, 61)
-    const c = A.color(m.q.skin)
+    const rig = A.freight(m.q.skin)
+    const c = rig
+      ? [shadow, steel, '#' + (m.q.id === 'wheel' && !m.q.fault ? rig.cab : rig.box), '#' + rig.stripe, ice]
+      : A.color(m.q.skin)
     const left = x - size / 2 - 10
     if (m.u.removed.length < m.q.strip.length || m.u.seated) {
       const width = Math.min(w + 22, 655)
@@ -660,7 +835,6 @@
     const strip = u.removed.length < q.strip.length
     const choose = !strip && u.part !== q.match
     const build = u.seated
-    const fitted = u.fitted.length === q.parts.length
     const { x, y, size, k, side, sy, wide } = fixture(p)
     const pt = (a, b) => [x + a * k, y + b * k]
     const act = (a, i, name, dx, dy, r = 44) =>
@@ -987,19 +1161,6 @@
           },
         }))
       )
-    } else if (fitted) {
-      const test = {
-        name: q.test,
-        go: 'test',
-        paint: (v, t) => {
-          sheet(p, v - 28, t - 19, 56, 36, '#b37639')
-          ellipse(v, t + 2, 16, 15, ink)
-          ellipse(v, t - 1, 14, 14, '#247263')
-          ellipse(v, t - 4, 12, 11, '#48b495')
-          label(v, t - 4, '试', 14, white)
-        },
-      }
-      tray(p, [rackItem(p, '拆回台上', 'unfit', 'bin'), test])
     } else if (build) {
       const { gauge: g } = q
       const spec = g.ticks[g.set] + ' ' + g.unit
@@ -1190,6 +1351,22 @@
         mint,
         small ? 12 : 13
       )
+    if (owner && !['sight', 'review', 'quote'].includes(phase)) {
+      const [u, v] = points[o.slot]
+      if (phase === 'opened') {
+        ellipse(u, v, 8, 8, '#121a25')
+        rect(u - 5, v - 3, 8, 5, '#393e45')
+        patch(u - 11, v - 9, 21, 17, ['#875437ad', '#7f5241cd', '#e9daac69'], 20, 3)
+      } else {
+        sheet(p, u - 11, v - 5, 22, 10, '#a9b8af', 1)
+        if (phase !== 'installed') {
+          bolt(p, u, v, 7, true)
+          const rod = xx + (21 + door * 0.79) * k
+          rect(rod + 6, y - 84 * k, 6, 2, '#f8e8c5')
+          patch(rod + 5, y - 84 * k, 6, 4, ['#fff5bd94', '#bd895684'], 5, 3)
+        }
+      }
+    }
     if (phase === 'sight' || phase === 'snag') {
       const op = phase === 'sight' ? 'trace' : 'correct'
       const i0 = phase === 'sight' ? o.slot : 1 - o.slot
@@ -1228,7 +1405,7 @@
         )
       }
     } else if (phase === 'repaired' || phase === 'pushed' || phase === 'arrived') {
-      const a = owner ? xx + (21 + door) * k : xx + k * [52, -74, 0][o.kind],
+      const a = owner ? xx + (21 + door * 0.79) * k : xx + k * [52, -74, 0][o.kind],
         b = owner ? y - 86 * k : y - k * [43, 75, phase === 'arrived' ? 83 : 29][o.kind]
       const operation = phase === 'arrived' ? 'inspect' : phase === 'pushed' || !owner ? 'verify' : 'push'
       const name =
@@ -1246,8 +1423,8 @@
     if (['opened', 'installed', 'repaired'].includes(phase) || m.topic === 'watch') {
       const [x, t] = points[o.slot]
       p.arm = {
-        x: x + (o.slot ? 27 : -27),
-        y: t + 17,
+        x,
+        y: t,
         side: o.slot ? 1 : -1,
         k: small ? 0.84 : 1.24,
         kind: phase === 'opened' ? 'driver' : phase === 'installed' ? 'socket' : 'spanner',
@@ -1396,25 +1573,16 @@
     p.top = Math.ceil((width <= 560 ? 70 : 57) / scale) + 16
     p.edge = h - Math.max(42, Math.ceil((sub.offsetHeight + 18) / scale))
     p.ledge = p.edge - (p.small ? 78 : 83)
-    if (!m.p || m.u?.passed) p.ledge = p.edge - (p.small ? 135 : 96)
+    if (!m.p) p.ledge = p.edge - (p.small ? 135 : 96)
     if (m.p?.phase === 'review') p.ledge -= 51
     if (m.p?.phase === 'quote') p.ledge -= 6
     p.floor = Math.round(p.ledge - (p.small ? 67 : 66))
     p.hits = []
     p.hit = (go, label, x, y, b, d, opt = {}) => p.hits.push({ go, label, x, y, w: b, h: d, ...opt })
     A.workshop(p, m)
-    if (!m.p || m.u?.passed) {
-      lobby(p)
-      if (m.u?.passed) {
-        const x = w * 0.5,
-          y = (p.ledge + p.edge) * 0.5
-        worktop(p, p.ledge, true)
-        keys(p, x, y - 8, 1.4)
-        tag(p, x, y + 19, '交还钥匙', ink, white, 14)
-        p.hits = []
-        p.hit('deliver', '交还钥匙 · 领工钱', x, y, 113, 73)
-      }
-    } else if (m.order) service(p)
+    if (!m.p) lobby(p)
+    else if (m.order) service(p)
+    else if (m.u.fitted.length === m.q.parts.length) recheck(p)
     else if (!m.u.diagnosed) {
       if (m.u.height !== m.q.height) lift(p)
       else inspect(p)

@@ -110,6 +110,19 @@ def setup(g,name,touch=False):
     if name=='wheel':
         picture(g,'lift')
         before=g.data()
+        x,y=center(g.button('workshopview:handle'))
+        a,b=center(g.button('workshop:pad:'+str(q['slot'])))
+        for event in ['blur','visibilitychange','pointercancel','out']:
+            p.mouse.move(x,y)
+            p.mouse.down()
+            p.mouse.move(a,b,steps=4)
+            if event=='out':p.mouse.move(-15,-10)
+            else:p.evaluate("""type=>{
+                const target=type==='blur'?window:type==='visibilitychange'?document:document.querySelector('.wk-things')
+                target.dispatchEvent(new Event(type))
+            }""",event)
+            p.mouse.up()
+            assert before==g.data()
         g.go('workshop:pad:'+str((q['slot']+1)%3))
         assert '薄板' in p.locator('.wk-speech').inner_text()
         picture(g,'bad-lift')
@@ -133,6 +146,7 @@ def setup(g,name,touch=False):
         prior=g.data()
         g.go('escape')
         assert not p.locator('#world').is_visible() and p.locator('#panels.resting').count()
+        picture(g,'pause')
         g.go('close')
         full(g)
         assert g.data()==prior
@@ -190,7 +204,31 @@ def fit(g,q,wrong=False):
     if name=='wheel':g.go('workshop:fit:2')
     g.go('workshop:fit:1')
     if name=='wheel':g.go('workshop:fit:3')
-    g.go('workshop:test')
+    picture(g,name+'-recheck')
+    trigger=g.button('workshop:test')
+    if name=='wheel':
+        x,y=center(trigger)
+        before=g.data()
+        p.mouse.move(x,y)
+        p.mouse.down()
+        p.mouse.move(x,y-35,steps=4)
+        p.mouse.up()
+        assert before==g.data()
+        p.mouse.move(x,y)
+        p.mouse.down()
+        p.mouse.move(x,y+48,steps=4)
+        p.mouse.up()
+    elif name=='lamp':
+        trigger.focus()
+        p.keyboard.press('Enter')
+    elif name=='latch':trigger.tap()
+    else:
+        x,y=center(trigger)
+        p.mouse.move(x,y)
+        p.mouse.down()
+        p.mouse.move(x+49,y,steps=5)
+        p.mouse.up()
+    picture(g,name+'-tested')
 
 
 def desktop(browser,url,_):
@@ -357,4 +395,4 @@ def roadside(browser,url,_):
 
 if __name__=='__main__':
     suite['check'](ownership,desktop,small,customer,roadside)
-    print('汽修实物拖放、键盘、试车返工，两店和三种流动检修，触屏大字、静音、减动和读档通过')
+    print('初始与三辆换购车配色、汽修拖放和失焦、键盘与试车返工、两店和三种流动检修、触屏大字、静音、减动和读档通过')

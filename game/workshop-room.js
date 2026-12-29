@@ -145,6 +145,13 @@
       const q = M.current(s)
       if (!q) return
       const u = M.replay(p, q)
+      if (
+        (a === 'fit' && u.fitted.length === q.parts.length) ||
+        (a === 'remove' && u.removed.length === q.strip.length) ||
+        (a === 'diagnose' && u.diagnosed)
+      )
+        swing = null
+      if (a === 'fit' && u.fitted.length === q.parts.length) focus = 'test'
       if (a === 'chalk' && u.mark) {
         const [op, i] = u.mark
         tool = M.toolFor(q, op, i)
@@ -404,30 +411,43 @@
     }
     if (p.arm) {
       const { x, y, side, k, kind } = p.arm
-      const swing = still ? 0 : age < 1.85 ? Math.round(Math.sin(frame * 1.5) * 5) : 0
+      const tug = !still && age < 1.5 ? Math.sin(frame * 1.3) * 0.22 : 0
       ctx.save()
       ctx.beginPath()
       ctx.rect(0, 0, w, p.ledge)
       ctx.clip()
       const sleeve = (u, v) => {
         ctx.save()
+        const scale = Math.max(k, (p.ledge - v) / 115)
+        const reach = 1.4 * { driver: 21, socket: 14, spanner: 19 }[kind]
         ctx.translate(u, v)
-        ctx.rotate(side === -1 ? -0.64 : 0.64)
-        A.arm(fx, 0, 0, side, kind, Math.max(k, (p.ledge - v) / 101))
+        ctx.rotate(side * (0.57 + tug))
+        ctx.scale(scale, scale)
+        ctx.translate(side * (2 + reach * Math.cos(0.53)), 4 + reach * Math.sin(0.53))
+        A.arm(fx, 0, 0, side, kind)
         ctx.restore()
       }
-      const work = m.p.phase === 'opened' || m.p.phase === 'installed'
-      if (work) {
-        const pulling = m.p.phase === 'opened' ? 1 : -1
-        const a = still ? 0.72 : Math.min(0.85, age / 1.42)
-        const offset = pulling === 1 ? a : 1 - a
-        const dx = x + side * offset * 47,
-          dy = y + offset * 26
-        A.sheet(fx, dx - 13, dy - 9, 25, 14, pulling === 1 ? '#83624d' : '#b5bab6')
+      const opened = m.p.phase === 'opened'
+      const mounted = m.p.phase === 'installed'
+      const amount = still ? 1 : Math.min(1, age / 1.35)
+      const t = amount * amount * (3 - 2 * amount)
+      const offset = opened ? t : mounted ? 1 - t : 0
+      const dx = x - side * offset * 42,
+        dy = y + offset * 33
+      if (opened || (mounted && t < 1)) {
+        A.sheet(fx, dx - 13, dy - 9, 25, 14, opened ? '#83624d' : '#b5bab6')
         A.bolt(fx, dx, dy - 1, 5)
-        sleeve(dx + swing, dy - swing)
-      } else sleeve(x + swing, y - swing)
+      }
+      const retreat = opened ? 0 : still ? 1 : Math.max(0, Math.min(1, (age - 1.3) / 0.58))
+      sleeve(dx + side * retreat * 17, dy + retreat * 44)
       ctx.restore()
+    }
+    if (p.spin) {
+      const { x, y, r } = p.spin
+      const t = still ? 1 : Math.min(age / 2.5, 1)
+      A.tread(fx, x, y, r, Math.PI * 6 * t * t * (3 - 2 * t))
+      ellipse(x, y, 3, 3, '#ec5536')
+      ellipse(x - 1, y - 1, 1, 1, '#ffa570')
     }
     if (p.steam) {
       const { x, y } = p.steam
@@ -473,6 +493,30 @@
       if (start.pick) {
         if (start.pick === 'torch') halo(x, y, 66, '#ffd67570')
         A.tool(fx, x, y, start.pick, 1.2, -0.53)
+      } else if (start.source === 'pad') {
+        A.sheet(fx, x - 18, y - 6, 36, 12, '#303543')
+        rect(x - 16, y - 4, 32, 3, A.gold)
+        for (let i = -2; i <= 2; i++) rect(x + i * 6, y - 6, 2, 4, A.steel)
+      } else if (start.source === 'lift') {
+        const cy = Math.max(start.y - 103, Math.min(start.y, y))
+        line(start.x, start.y, start.x, cy, '#c8c9ac', 6)
+        ellipse(start.x, cy, 9, 9, A.fire)
+        ellipse(start.x - 2, cy - 3, 4, 3, '#fcaa70')
+      } else if (start.source === 'secure') {
+        halo(x, y, 50, '#ffec91af')
+        A.tool(fx, x - 28, y + 16, 'torch', 1.3, -0.51)
+      } else if (start.source === 'scan') {
+        const cx = Math.max(start.x - 16, Math.min(start.x + 76, x))
+        halo(cx, start.y, 51, '#fff9b18c')
+        for (let j = -2; j <= 2; j++) line(cx + j * 8, start.y - 10, cx + j * 8, start.y + 28, A.white, 2)
+        A.sheet(fx, cx - 7, start.y - 40, 15, 84, A.steel)
+        rect(cx - 4, start.y - 34, 9, 60, A.white)
+      } else if (start.source === 'switch' || start.source === 'hood') {
+        A.sheet(fx, start.x - 13, Math.max(start.y - 10, Math.min(y, start.y + 19)), 26, 10, A.fire)
+      } else if (start.source === 'part' && m.order?.owner) {
+        const thickness = Number(start.part) + 1
+        for (let j = 0; j < thickness; j++) A.sheet(fx, x - 19, y - j * 4, 38, 8, '#939792', 1)
+        ellipse(x, y + 2 - (thickness - 1) * 4, 6, 3, A.ink)
       } else if (start.source === 'rail') {
         ellipse(x, y, 10, 10, A.steel)
         ellipse(x, y, 6, 6, A.ice)
@@ -657,7 +701,9 @@
       frame = requestAnimationFrame(loop)
       if (
         !same ||
-        ['take', 'diagnose', 'part', 'seat', 'unfit', 'inspect', 'ticket', 'deliver', 'lift'].includes(motion)
+        ['take', 'diagnose', 'part', 'seat', 'unfit', 'inspect', 'ticket', 'deliver', 'lift', 'test'].includes(
+          motion
+        )
       ) {
         const anim = [
           { scale: '1.028', filter: 'brightness(.73)' },
@@ -696,14 +742,15 @@
     }
     window.addEventListener('blur', stop, opts)
     document.addEventListener('visibilitychange', stop, opts)
-    area.addEventListener('focusin', (e) => {
+    const listen = (type, handler) => area.addEventListener(type, handler, opts)
+    listen('focusin', (e) => {
       if (e.target.matches(':focus-visible')) hoverOn(at(e))
     })
-    area.addEventListener('focusout', () => hoverOn(null))
-    area.addEventListener('pointerleave', () => {
+    listen('focusout', () => hoverOn(null))
+    listen('pointerleave', () => {
       if (!drag) hoverOn(null)
     })
-    area.addEventListener('pointerdown', (e) => {
+    listen('pointerdown', (e) => {
       if (e.button !== 0 || drag || !e.isPrimary) return
       blocked = false
       const start = at(e)
@@ -713,7 +760,7 @@
       start.button.setPointerCapture(e.pointerId)
       hoverOn(start)
     })
-    area.addEventListener('pointermove', (e) => {
+    listen('pointermove', (e) => {
       if (!drag) {
         const v = at(e)
         if (v !== hover) hoverOn(v)
@@ -726,11 +773,11 @@
       drag.y = y
       hoverOn(over(x, y))
     })
-    area.addEventListener('pointercancel', () => {
+    listen('pointercancel', () => {
       blocked = true
       stop()
     })
-    area.addEventListener('pointerup', (e) => {
+    listen('pointerup', (e) => {
       if (!drag || e.pointerId !== drag.id) return
       const { x, y } = position(e)
       const { start, pos, moved } = drag
@@ -761,6 +808,9 @@
         v = to
       } else if (start.source === 'rail' && distance > 12)
         v = find('rail:' + ((dx * dy < 0 ? 2 : 0) + Number(dy > 0)))
+      else if ((start.source === 'hood' || start.source === 'switch') && dy > 10 && Math.abs(dx) < dy * 1.3)
+        v = start
+      else if (start.source === 'scan' && dx > 15 && Math.abs(dy) < dx) v = start
       else if (start.source === 'push' && dx < -13 && Math.abs(dx) > Math.abs(dy)) v = start
       else if (start.source === 'verify' && (m.road ? distance > 12 : dx > 13 && Math.abs(dx) > Math.abs(dy)))
         v = start
@@ -776,14 +826,14 @@
         v.button.click()
       }
     })
-    area.addEventListener('click', (e) => {
+    listen('click', (e) => {
       if ((blocked && e.detail) || !accept(at(e))) {
         e.preventDefault()
         e.stopPropagation()
       }
       blocked = false
     })
-    area.addEventListener('keydown', (e) => {
+    listen('keydown', (e) => {
       const a = at(e)
       if (!a || e.ctrlKey || e.altKey || e.metaKey) return
       if (e.repeat && [' ', 'Enter'].includes(e.key)) e.preventDefault()
