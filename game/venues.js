@@ -19,7 +19,18 @@
   if (!globalThis.Bath) require('./bath.js')
   if (!globalThis.Waterpost) require('./waterpost.js')
   if (!globalThis.Teller) require('./teller.js')
+  if (!globalThis.Outpatient) require('./outpatient.js')
   const rooms = new Map([
+    [
+      'outpatient',
+      {
+        rules: Outpatient,
+        ownReceipt: true,
+        view: () => OutpatientRoom,
+        skin: 'outpatient',
+        stop: '还在门诊。先收好病历再走。',
+      },
+    ],
     [
       'teller',
       {
