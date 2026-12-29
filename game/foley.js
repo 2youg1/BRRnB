@@ -443,7 +443,13 @@ function action(old, s, args, still = false) {
       key === 'watch' ? Mixology.cupRecipe(Mixology.beverage(old.barShift.id)).mix : key === 'mix' ? args[2] : ''
     if (mix === 'shake') {
       shakeTin(still, false)
-    } else if (key === 'pour' || mix === 'build') play('drop', 0, 0.12, 1.32)
+    } else if (key === 'ice' || key === 'turn') {
+      const strong = key === 'ice' || args[2].endsWith('.2')
+      play('rattle', 0, strong ? 0.115 : 0.07, key === 'ice' ? 1.6 : 1.25, 0, strong ? 0.23 : 0.13)
+      if (strong && !still) play('rattle', 0.14, 0.07, 1.65, 0, 0.17)
+    } else if (key === 'spill') play('drop', 0, 0.18, 0.8)
+    else if (key === 'wipe' || key === 'prepare') gesture(args[2] === 'screen' ? 'latch' : 'canvas')
+    else if (['gauge', 'adjust', 'pour'].includes(key) || mix === 'build') play('drop', 0, 0.12, 1.32)
     else if (key === 'sip' || key === 'savor') gesture('pin', 0, 0.62, 0.83)
     else if (key === 'return') gesture('clasp')
     else gesture(mix ? 'pin' : key === 'finish' ? 'clasp' : 'hand')
