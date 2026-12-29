@@ -66,6 +66,10 @@
       ['lid', '锅盖'],
       ['cord', '电源线'],
     ],
+    d14: [
+      ['d14', '锅身'],
+      ['lid', '锅盖'],
+    ],
     d17: [
       ['d17', '储能箱'],
       ['cord', '充电线'],
@@ -75,59 +79,13 @@
       ['lid', '盒盖'],
     ],
     d33: [
-      ['stick', '竹筷'],
-      ['stick', '竹筷'],
+      ['stick', '第一双'],
+      ['stick', '第二双'],
     ],
     d87: [
       ['d33', '筷子'],
       ['spoon', '勺子'],
     ],
-  }
-  const grams = {
-    tool: 1500,
-    d08: 440,
-    d13: 960,
-    d15: 720,
-    d17: 4100,
-    d80: 260,
-    d83: 240,
-    d11: 280,
-    d14: 640,
-    d18: 390,
-    d19: 450,
-    d20: 180,
-    d32: 170,
-    d87: 90,
-    d88: 110,
-    d45: 150,
-    d46: 80,
-    d47: 180,
-    d48: 170,
-    d49: 260,
-    d50: 360,
-    d51: 140,
-    d52: 110,
-    d53: 130,
-    d54: 160,
-    d55: 500,
-    d56: 250,
-    d07: 120,
-    d12: 60,
-    d24: 260,
-    d27: 120,
-    d39: 150,
-    d40: 70,
-    d68: 70,
-    d69: 160,
-    d70: 90,
-    d73: 60,
-    d74: 70,
-    d75: 310,
-    d78: 440,
-    d79: 890,
-    d86: 400,
-    d33: 30,
-    d34: 20,
   }
   function marks(s, q) {
     const id = q.id
@@ -140,21 +98,9 @@
           ]
         : [[id, q.name]])
     const serial = W.seedAt(s.seed, id === 'tool' ? 702 : 800 + Number(id.slice(1)), 'salvage.die')
-    const unit =
-      grams[id] >= 3000
-        ? 200
-        : grams[id] >= 1200
-          ? 100
-          : grams[id] >= 460
-            ? 50
-            : grams[id] >= 220
-              ? 20
-              : grams[id] >= 110
-                ? 10
-                : grams[id] >= 50
-                  ? 5
-                  : 2
-    const total = Math.round(grams[id] / unit) + (serial % 5) - 2
+    const grams = id === 'tool' ? 1300 + (serial % 5) * 100 : Provisions.item(id).grams
+    const unit = [2, 5, 10, 20, 50, 100, 200].find((u) => grams <= 22 * u)
+    const total = Math.round(grams / unit)
     const weights =
       parts.length === 1
         ? [total]
@@ -171,6 +117,7 @@
     return {
       parts,
       weights,
+      grams,
       total,
       unit,
       all: (1 << parts.length) - 1,
@@ -228,6 +175,14 @@
     const money = v.slip === 'sell' ? net : gross
     const paper = receive ? money : Purse.paperPart(s, money)
     return { gross, fee: v.slip === 'sell' ? fee : 0, net: money, receive, paper, scan: money - paper }
+  }
+  function shortage(s, due) {
+    if (due.receive) return ''
+    return due.net > s.l.cash
+      ? '钱不够。钱和单子都可以拿回去。'
+      : due.scan && !Purse.chargeable(s)
+        ? '手机亮不了码，现钞也不够。'
+        : ''
   }
   const coupling = (marks, i) => (i + marks.shift) % 3
   function act(s, a, b, api) {
@@ -359,10 +314,8 @@
     }
     if (!v.money) {
       assert(a === 'money' && amount(b) === due.net, '钱放在两人中间再交货。')
-      if (!due.receive) {
-        assert(due.net <= s.l.cash, '钱不够。钱和单子都可以拿回去。')
-        assert(!due.scan || Purse.chargeable(s), '手机亮不了码，现钞也不够。')
-      }
+      const unavailable = shortage(s, due)
+      assert(!unavailable, unavailable)
       v.money = true
       return
     }
@@ -438,6 +391,7 @@
       )
     }
     if (
+      Object.keys(v).length !== 17 ||
       typeof v.ref !== 'string' ||
       typeof v.slip !== 'string' ||
       !int(v.pan, 0, 7) ||
@@ -475,7 +429,7 @@
       return false
     if (v.bargain && (v.slip || plan(s, v, q, trade(q), v.bargain) !== counter)) return false
     if (!v.slip) return !v.fix && !v.price && !v.money && !v.seal
-    if (plan(s, v, q, v.slip, v.price) || (v.money && !v.seal)) return false
+    if (plan(s, v, q, v.slip, v.price) || (v.money && (!v.seal || shortage(s, bill(s))))) return false
     return v.slip === 'repair' ? !v.seal || v.fix === 7 : !v.fix
   }
   globalThis.Salvage = Object.freeze({

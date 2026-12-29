@@ -34,6 +34,7 @@ def load(browser, url, width, height, scene, touch=False, still=False):
 def snap(game, name):
     page = game.page
     page.mouse.move(1, 1)
+    page.wait_for_function('key=>CampPixel.image(JSON.parse(localStorage[key]).loc).complete',arg=key)
     page.wait_for_timeout(220)
     game.layout()
     assert page.locator('#panels > .sheet.stage.salvage .scroll').bounding_box() == dict(x=0,y=0,**page.viewport_size)
@@ -70,6 +71,7 @@ def night(browser, url, _):
     assert changing(p)
     before = data()
     use('duck')
+    snap(game,'duck')
     use('clerk')
     assert data() == before
     drag(p,'own','weigh')
@@ -156,9 +158,9 @@ def market(browser,url,_):
     keypress('call')
     keypress('unpack')
     keypress('part0')
+    keypress('part1')
     for _ in range(3):
         p.keyboard.press('Shift+ArrowRight')
-    p.keyboard.press('ArrowLeft')
     keypress('pin')
     keypress('reverse')
     keypress('grit1')
@@ -207,7 +209,7 @@ def brick(browser,url,_):
     snap(game,'narrow-scale')
     use('part1')
     use('part0')
-    p.touchscreen.tap(*center(object_at(p,'rail'),15/25))
+    p.touchscreen.tap(*center(object_at(p,'rail'),20/25))
     use('pin')
     snap(game,'narrow-rust')
     for i in range(3):

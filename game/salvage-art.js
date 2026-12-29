@@ -192,7 +192,10 @@
       const cols = g.narrow ? 1 : 2
       const per = cols * 2
       if (!j && g.prev && w > 88) {
-        product(p, g.prev, start + 23, sy - 20, 50)
+        const y = sy - min(20, row * 0.42)
+        const size = min(50, row * 1.08)
+        product(p, g.prev.id, start + 23, y, size, 0, g.prev.condition < 60 ? 2 : 0)
+        if (!g.v) g.hit('previous', '@previous', '上回留下的旧物', [start, y - size * 0.36, 46, size * 0.72])
         start += 51
       }
       if (j && racks.length) {
@@ -206,7 +209,11 @@
           const width = min(b * 0.89, row * 1.11)
           shadow(p, a, sy - 5, width * 0.4, 3)
           if (g.offer === idx) p.halo(a, sy - row * 0.38, width * 0.74, '#fbb14b6d')
-          product(p, q.id, a, sy - row * 0.45, width, 0, 0)
+          if (!q.gone) product(p, q.id, a, sy - row * 0.45, width, 0, q.checked && q.condition < 61 ? 2 : 0)
+          else {
+            line(a, sy - row * 0.7, a, sy - 7, hair, 2)
+            p.path([a, sy - 10, a + 4, sy - 8, a + 6, sy - 14], steel, 2)
+          }
           const cardW = min(b * 0.62, 38)
           const flip = i === 0 ? -1 : 1
           const tagX = a + flip * (b - cardW) * 0.335
@@ -232,7 +239,8 @@
         start = x + w
       } else if (j === 1) {
         const k = min(1.25, (row - 4) / 36, w / 59)
-        if (g.prev && w <= 88) product(p, g.prev, start + 24 * k, sy - 3 - 17 * k, 48 * k)
+        if (g.prev && w <= 88)
+          product(p, g.prev.id, start + 24 * k, sy - 3 - 17 * k, 48 * k, 0, g.prev.condition < 60 ? 2 : 0)
         else kettle(p, start + 29 * k, sy - 3, k)
         start += 49 * k
       }
@@ -312,7 +320,24 @@
     const snow = W.weather(s).precip > 0
     rect(0, 0, w, y + 4, lightOn ? '#7d98b0' : '#233353')
     const width = max(y * 2.15, w * 0.8)
-    CampPixel.district(p, s, (w - width) * 0.5, 0, width, y * 0.92, lightOn)
+    if (CampPixel.image(s.loc).naturalWidth)
+      CampPixel.district(p, s, (w - width) * 0.5, 0, width, y * 0.92, lightOn)
+    else
+      for (let i = 0; i < 12; i++) {
+        const x = w * (0.15 + i * 0.06),
+          h = y * (0.52 + sin(i * 11) * 0.15)
+        rect(x, y - h, w * 0.06, h, '#324765')
+        rect(x, y - h, w * 0.06, 3, ice)
+        for (let l = 0; l < 3; l++)
+          for (let j = 0; j < 4; j++)
+            rect(
+              x + l * w * 0.018 + 3,
+              y - h + 8 + j * h * 0.17,
+              w * 0.01,
+              h * 0.09,
+              (i + l * j) % 7 ? '#48607e' : '#f8c686'
+            )
+      }
     fade(0, 0, w, y * 0.95, lightOn ? '#c4d3df4c' : '#0918333a', snow ? '#dfe9ff99' : '#95bae844')
     fade(0, y * 0.875, w, y * 0.14, '#afc5d9', '#4f688d')
     patch(0, y * 0.88, w, y * 0.11, ['#eff4fb9a', '#83a5d477', '#cadcf6b5'], w, 9)
@@ -795,7 +820,7 @@
       ellipse(21, 15, 8, 8, ink)
       ellipse(21, 15, 6, 6, fire)
     } else if (id === 'd33' || id === 'stick' || id === 'd87' || id === 'spoon') {
-      for (const y of id === 'stick' || id === 'spoon' ? [0] : [-6, 6]) {
+      for (const y of id === 'd33' ? [-15, -5, 5, 15] : id === 'spoon' ? [0] : [-6, 6]) {
         rod(p, -47, y - 3, 94, 7, false, true)
         rect(-45, y - 3, 21, 6, red)
         rect(-29, y - 2, 3, 4, gold)
@@ -1023,6 +1048,14 @@
       p.ellipse(a + w * 0.65, b + w * 0.23, w * 0.12, w * 0.12, green)
       p.ellipse(a + w * 0.65, b + w * 0.23, w * 0.095, w * 0.095, mint)
       for (let j = 0; j < 3; j++) p.rect(a + 7, b + 6 + j * 3, w * 0.25, 1, teal)
+      if (num === 9 && i === num - 1) {
+        p.placed(a + w * 0.655, b + w * 0.226, w / 87, () => {
+          p.line(-7, -2, -4, -5, ink, 2)
+          p.rect(-5, -5, 2, 11, ink)
+          p.rect(-7, 5, 6, 2, ink)
+          p.path([2, -5, 6, -5, 7, -3, 7, 3, 5, 5, 2, 5, 1, 3, 1, -3, 2, -5], ink, 2)
+        })
+      }
       for (const dx of [5, w - 9]) p.rect(a + dx, b + w * 0.46 - 8, 5, 3, green)
     }
   }
