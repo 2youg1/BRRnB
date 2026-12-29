@@ -27,7 +27,7 @@ function setup() {
 }
 
 function step(s, ...args) {
-  const r = W.step(s, ...args)
+  const r = require('./retail-service.js').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' · ' + r.error)
   assert.ok(P.valid(r.s))
   return r.s

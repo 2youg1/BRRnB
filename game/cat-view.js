@@ -225,7 +225,7 @@
     return ui.row('cat:' + key, q.title, [detail, price && minutes].filter(Boolean).join(' · '), price || minutes)
   }
   function offer(s, id) {
-    const stores = Grocer.channels(s).filter((v) => v.id !== 'online' && Grocer.quote(s, v.id, id))
+    const stores = Grocer.channels(s).filter((v) => ['shop', 'mart'].includes(v.id) && Grocer.quote(s, v.id, id))
     const offers = stores.map((v) => ({ store: v, ...Grocer.basket(s, v.id, { [id]: 1 }) }))
     return offers.find((v) => !v.reason) || offers.find((v) => v.store.open) || offers[0]
   }
@@ -251,7 +251,7 @@
       ui.note(meal(s)) +
       action(s, ui, 'feed', '拆一袋') +
       action(s, ui, 'can', '开一罐') +
-      ui.label('附近柜台 · 买一份') +
+      ui.label('附近柜台 · 去宠物用品架') +
       buy('d89') +
       buy('d90') +
       ui.row('nav:aisle:shop', '进便利店选购', Grocer.stores(s.loc).shop + ' · 宠物用品', '', 'pack')

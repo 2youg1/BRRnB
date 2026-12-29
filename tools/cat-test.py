@@ -1,4 +1,5 @@
 import runpy
+from retail_play import shop_one
 from pathlib import Path
 
 web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
@@ -26,7 +27,9 @@ def encounter(browser, url, _work):
     page.locator(".cat-signs").wait_for()
     adopted = data()
     assert adopted["cat"]["phase"] == "home"
-    go("nav:cat:food", "catBuy:d89", "yes", "cat:feed", "nav:cat:play", "cat:chin")
+    go("nav:cat:food", "catBuy:d89")
+    shop_one(page, "d89", ":cat")
+    go("cat:feed", "nav:cat:play", "cat:chin")
     assert data()["cat"]["fed"] > adopted["t"]
     assert data()["cat"]["hissed"] == data()["t"]
     assert "挠了挠自己的下巴" in page.locator(".cat-note").inner_text()
@@ -63,13 +66,16 @@ def narrow(browser, url, _work):
         ("cat:adopt",),
         ("yes",),
         ("nav:cat:food",),
-        ("catBuy:d90", "yes", "cat:can"),
+        ("catBuy:d90",),
+        ("cat:can",),
         ("nav:cat:nest", "cat:nest"),
         ("close", "nav:rest"),
         ("nav:cat", "nav:cat:story"),
         ("cat:reply1", "nav:cat:clinic", "nav:vet:2"),
     ]:
         go(*actions)
+        if actions == ("catBuy:d90",):
+            shop_one(page, "d90", ":cat")
         game.layout()
     assert data()["cat"]["nested"] > data()["cat"]["fed"] > 0
     game.close()

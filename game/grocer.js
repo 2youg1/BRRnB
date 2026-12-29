@@ -479,7 +479,7 @@
   const list = (s, id) => shopfront(s, id)?.lines || []
   const quote = (s, id, key) => shopfront(s, id, new Set([key]))?.lines[0] || null
 
-  function basket(s, id, items = {}, useCoupon = false, express = false) {
+  function basket(s, id, items = {}, useCoupon = false, express = false, retail) {
     const cart = {
       lines: [],
       subtotal: 0,
@@ -502,7 +502,10 @@
     for (const [key, qty] of Object.entries(items)) {
       const q = lines.find((item) => item.id === key)
       if (!q || !natural(qty) || !qty || qty > 24) return fail('请核对品名与数量。')
-      const amount = q.price * qty
+      const red = retail?.marked[key]
+      const special = red ? Retail.markdown(s, q) : 0
+      if (red && !special) cart.reason ||= q.name + '的红签已过，请放回原架。'
+      const amount = q.price * qty - (special ? q.price - special : 0)
       cart.count += qty
       cart.subtotal += amount
       cart.lines.push({ ...q, qty, amount })
@@ -515,6 +518,7 @@
     if (!cart.count) return fail(row.reason || '购物篮还是空的。')
     if (cart.count > 24) return fail('一篮最多 24 件。')
     if (!online) cart.min += Math.max(0, cart.lines.length - 1) * 2
+    if (retail) cart.min -= retail.spent
     if (useCoupon) {
       if (!cart.coupon) cart.reason ||= '没有可用的购物券。'
       else if (cart.subtotal < cart.coupon.threshold)
@@ -538,12 +542,12 @@
     return cart
   }
 
-  function act(s, cmd, id, request, api) {
+  function act(s, cmd, id, request, api, retail) {
     if (cmd !== 'grocer') return false
     const { assert, note, advance } = api
     assert(plain(request) && plain(request.items), '请重新核对购物篮。')
     Supply.tick(s)
-    const q = basket(s, id, request.items, request.coupon, request.express)
+    const q = basket(s, id, request.items, request.coupon, request.express, retail)
     assert(!q.reason, q.reason)
     const p = (s.grocer = today(s))
     const online = id === 'online'
@@ -553,6 +557,7 @@
     for (const line of q.lines) {
       const { key, category: k, qty } = line
       p.sold[key] = (p.sold[key] || 0) + qty
+      if (retail?.marked[line.id]) (p.marked ??= {})[key] = true
       if (Supply.keys.includes(k)) totals[k] = (totals[k] || 0) + qty
     }
     for (const [k, qty] of Object.entries(totals)) {
@@ -580,7 +585,13 @@
       )
       if (warm === undefined) delete s.warming
       else s.warming = warm
-      if (!s.failure) for (const line of q.lines) api.receive(s, Provisions.item(line.id), line.qty, id)
+      if (!s.failure)
+        for (const line of q.lines) {
+          const marked = retail?.marked[line.id]
+          if (marked) Pantry.receive(Pantry.ensure(s), s.t, line.id, 1, 1).red = true
+          const fresh = line.qty - Number(!!marked)
+          if (fresh) api.receive(s, Provisions.item(line.id), fresh, id)
+        }
     }
     if (s.failure) return true
     const tap = id === 'shop' || id === 'mart'
@@ -662,6 +673,11 @@
       )
         return false
     }
+    if (
+      p.marked !== undefined &&
+      (!plain(p.marked) || !Object.entries(p.marked).every(([k, v]) => v === true && p.sold[k] > 0))
+    )
+      return false
     for (const [k, n] of Object.entries(p.sold)) {
       const [z, id, ...rest] = k.split('/')
       if (

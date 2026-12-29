@@ -546,7 +546,10 @@
         return false
       if (lot.left !== undefined && (lot.key !== 'v03' || ![500, 1000].includes(lot.left))) return false
       const days = (lot.printed - lot.born) / D
-      if (days !== type(lot.key).days && !(lot.key === 'meal' && [1, 2, 3].includes(days))) return false
+      if (lot.red !== undefined) {
+        const q = globalThis.Provisions?.item(lot.key)
+        if (lot.red !== true || days !== 1 || !q || q.days < 2 || q.days > 7 || lot.qty !== 1) return false
+      } else if (days !== type(lot.key).days && !(lot.key === 'meal' && [1, 2, 3].includes(days))) return false
       ids.add(lot.id)
       last = lot
     }
@@ -571,6 +574,7 @@
   }
 
   globalThis.Pantry = {
+    gear,
     pick,
     openBottle,
     trace,

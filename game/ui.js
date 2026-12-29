@@ -22,7 +22,6 @@
     shop,
     owned,
     shopKeys,
-    localPrice,
     service,
     holidays,
     hm,
@@ -533,7 +532,20 @@
       '',
       'food'
     ) + Stalls.link(s, ui)
-  const markets = () => Workdesk.markets(s, ui)
+  const markets = () =>
+    Workdesk.markets(s, ui) +
+    row(
+      'nav:aisle:depot',
+      Retail.store(s, 'depot').name + ' · 门市提货',
+      '全天 · ' +
+        shopKeys(s)
+          .slice(0, 3)
+          .map((k) => shop[k][0])
+          .join('、') +
+        '等',
+      '进店',
+      'shop'
+    )
   const supplyLink = () => row('nav:supply', '进货簿', zones[s.loc][0], '', 'list')
   const provisions = () =>
     foodBag() +
@@ -1313,6 +1325,8 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (k === 'aisle:shop' || k === 'aisle:mart' || k === 'aisle:depot')
+      return run(['retail', 'door', k.slice(6)], '', true)
     if (get().startsWith('battery:') && k.startsWith('battery:')) path.pop()
     if (get().startsWith('quick:') && k.startsWith('quick:')) path.pop()
     if (get().startsWith('kitchen') && k.startsWith('kitchen:')) path.pop()
@@ -1373,7 +1387,7 @@
       )
       return
     }
-    if (['drive', 'inn', 'transit'].includes(args[0]) && $('#notice').classList.contains('rejected'))
+    if (['drive', 'inn', 'transit', 'retail'].includes(args[0]) && $('#notice').classList.contains('rejected'))
       $('#notice').className = ''
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
@@ -1399,6 +1413,8 @@
     else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
     else if (old.transitShift?.kind === 'stroll') path = ['time:street']
     else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
+    else if (old.retailShift)
+      path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
     else if (old.innShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
@@ -1660,6 +1676,7 @@
       return
     }
     if (!s) return
+    if (k === 'pantry' && Object.hasOwn(Pantry.gear, a)) return nav('aisle:depot')
     if (k === 'sleep' && a === 'hotel' && !s.innShift) return run(['inn', 'bell', b ?? ''])
     const bay = Camp.key(s, k, a)
     if (bay && !s.campShift) {
@@ -1688,13 +1705,7 @@
       case 'catBuy': {
         const q = CatView.offer(s, a)
         if (q.reason) show(q.reason, true)
-        else
-          confirm(
-            Provisions.item(a).name + ' · 一份',
-            q.store.name + '，取货 ' + timeLeft(q.min) + '。',
-            '支付 ' + fee(q.total),
-            ['grocer', q.store.id, { items: { [a]: 1 } }]
-          )
+        else nav('aisle:' + q.store.id)
         break
       }
       case 'cat': {
@@ -2275,22 +2286,9 @@
       case 'repay':
         confirm('结清周转合同', '本次还款 ' + cash(s.l.debt) + '，固定利息不退。', '确认还款', ['repay', a])
         break
-      case 'buy': {
-        confirm(
-          shop[a][0],
-          (Fabrics.tag(a) ? Fabrics.tag(a) + '。' : '') +
-            (shop[a][2] === 'coat' ? '当场换上，旧衣挂回车内。' : '') +
-            '到店取货 · ' +
-            zones[s.loc][0] +
-            '，合计 ¥' +
-            localPrice(s, a) +
-            '。' +
-            (shop[a][2] === 'bed' && s.bed !== 'removed' ? '会回收现有的' + W.bedName(s) + '。' : ''),
-          '确认购买',
-          ['buy', a, b]
-        )
+      case 'buy':
+        nav('aisle:depot')
         break
-      }
       case 'eat':
         run(['eat', a], 'same')
         break

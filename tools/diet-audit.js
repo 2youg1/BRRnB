@@ -261,7 +261,7 @@ function registered(menu) {
   if (!Object.keys(items).length) return null
   const cart = G.basket(s, store(menu), items)
   if (cart.reason) return cart.reason
-  const real = W.step(s, 'grocer', store(menu), { items, coupon: false })
+  const real = require('./retail-service.js').play(s, 'grocer', store(menu), { items, coupon: false })
   assert.ok(!real.error, real.error)
   assert.equal(s.l.cash - real.s.l.cash, cart.total * 100)
   for (const [k, n] of Object.entries(items)) assert.equal(P.qty(real.s, k), n)
@@ -547,7 +547,7 @@ function cooking() {
   s.lastRest = s.lastMeal = s.t
   const q = { outlays: 0, minutes: 0, plates: [], reason: '' }
   const commit = (...args) => {
-    const result = W.step(s, ...args)
+    const result = require('./retail-service.js').play(s, ...args)
     if (result.error || result.s.failure) {
       q.reason = result.error || result.s.failure
       return false
