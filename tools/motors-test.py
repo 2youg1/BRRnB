@@ -61,8 +61,12 @@ def image(g):
 
 def movement(g, expected=True):
     before=image(g)
-    g.page.wait_for_timeout(560)
-    assert (before!=image(g))==expected
+    if expected:
+        g.page.wait_for_function("value => document.querySelector('.mx-room canvas').toDataURL() !== value",arg=before,polling=127,timeout=6000)
+    else:
+        for delay in (180,240,280):
+            g.page.wait_for_timeout(delay)
+            assert before==image(g)
 
 
 def meet(g, number):
@@ -285,6 +289,9 @@ def desktop(browser, url, _):
     g.page.wait_for_timeout(480)
     snap(g,'09-receipt')
     g.go('close')
+    frozen=g.data()
+    g.page.wait_for_timeout(420)
+    assert g.data()==frozen
     g.close()
 
 
