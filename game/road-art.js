@@ -564,7 +564,7 @@
         r(93, -44, 1, 29, '#fff9df57') +
         path('#14243b', 'M95 -27V-45H116L128 -27Z') +
         path('#3c566e', 'M97 -29V-43H115L125 -29Z') +
-        (parked ? '' : at(103, -41, driver)) +
+        (parked ? '' : cls('seated', at(103, -41, driver))) +
         path('#b9e6f643', 'M103 -43H109L100 -29H97V-36ZM113 -42H115L123 -30H107Z') +
         r(96, -27, 28, 1, ice) +
         r(92, -25, 39, 2, tone) +
@@ -872,6 +872,29 @@
       '，' +
       (bus ? '公交车' : Garage.name(s) + '，' + tag) +
       (rest ? '' : '，' + W.zones[actual][0])
+    const road =
+      r(0, 0, 400, 174, day ? '#98b5df' : '#142349') +
+      backdrop +
+      r(0, 0, 400, 115, day ? '#34447830' : '#121f497d') +
+      ground +
+      r(0, 168, 400, 6, ink) +
+      r(0, 165, 400, 3, ice) +
+      r(0, 165, 400, 1, snow)
+    const span = !depart && (stage === 'arrive' || unload)
+    const tile = id + '-street'
+    const repeat = span
+      ? '<svg id="' +
+        tile +
+        '" width="400" height="174" overflow="hidden">' +
+        road +
+        '</svg>' +
+        '<use href="#' +
+        tile +
+        '" transform="scale(-1 1)"/>' +
+        '<use href="#' +
+        tile +
+        '" transform="translate(800 0) scale(-1 1)"/>'
+      : road
     return (
       '<div class="ra-scene ra-side ra-' +
       (depart ? 'depart' : stage) +
@@ -888,19 +911,13 @@
         true
       ) +
       '</defs>' +
-      r(0, 0, 400, 174, day ? '#98b5df' : '#142349') +
-      backdrop +
-      r(0, 0, 400, 115, day ? '#34447830' : '#121f497d') +
-      ground +
+      repeat +
       cls('pass', at(-62, 128, taxi, 0.83)) +
       lamp +
       (rest ? resthouse() : dock ? bay(unload) : '') +
       vehicle +
       patrol +
       weather(rand, local.sky, local.precip) +
-      r(0, 168, 400, 6, ink) +
-      r(0, 165, 400, 3, ice) +
-      r(0, 165, 400, 1, snow) +
       '</svg></div>'
     )
   }
@@ -918,24 +935,52 @@
       [cy, h] = bounds(1)
     const k = Math.min(1.25, 302 / w, 112 / h)
     const xy = ([x, y]) => [Math.round(200 + (x - cx) * k), Math.round(87 + (y - cy) * k)]
-    const d = 'M' + points.map(xy).join('L')
+    const route = points.map(xy)
+    const d = 'M' + route.join('L')
     const current = back ? from : to
+    const signs = [[373, 66, 397, 103]]
+    function label(x, y, half) {
+      const positions = []
+      for (const dy of y < 87 ? [-27, 12] : [12, -27]) {
+        for (const dx of [0, 10, -10, half - 5, 5 - half]) positions.push([dx, dy])
+      }
+      positions.push([half + 12, -8], [-half - 12, -8])
+      for (const [dx, dy] of positions) {
+        const left = x + dx - half - 1,
+          right = x + dx + half + 1
+        const top = y + dy - 1,
+          bottom = top + 17
+        if (left < 2 || right > 398 || top < 2 || bottom > 172) continue
+        if (signs.some(([l, t, r, b]) => left <= r + 2 && right >= l - 2 && top <= b + 2 && bottom >= t - 2))
+          continue
+        if (
+          route.some(([px, py], i) => {
+            const pad = i === 0 || i === route.length - 1 ? 10 : 5
+            return px >= left - pad && px <= right + pad && py >= top - pad && py <= bottom + pad
+          })
+        )
+          continue
+        signs.push([left, top, right, bottom])
+        return [dx, dy]
+      }
+      return positions[0]
+    }
     const nodes = stops
       .map((z) => {
         const [x, y] = xy(AtlasArt.places[z])
         if (z !== from && z !== to) return at(x, y, circle(0, 0, 4, ink) + circle(0, 0, 2, snow))
         const color = z === current ? amber : '#63e6d5'
-        const dy = y < 87 ? -23 : 7
         const tag = name(z)
         const half = tag.length * 6 + 6
+        const [dx, dy] = label(x, y, half)
         return at(
           x,
           y,
           circle(0, 0, 7, ink) +
             circle(0, 0, 5, color) +
-            r(-half - 1, dy - 1, 2 * half + 2, 17, ink) +
-            r(-half, dy, half * 2, 15, color) +
-            text(0, dy + 12, ink, 11, tag)
+            r(dx - half - 1, dy - 1, 2 * half + 2, 17, ink) +
+            r(dx - half, dy, half * 2, 15, color) +
+            text(dx, dy + 12, ink, 11, tag)
         )
       })
       .join('')
@@ -1123,9 +1168,13 @@
       for (const animation of shot.getAnimations({ subtree: true })) animation.currentTime = 0
       return
     }
+    select(film, btn)
+  })
+  function select(film, btn) {
+    const mode = btn.dataset.raMode
     for (const b of film.querySelectorAll('.ra-modes [aria-pressed]'))
       b.setAttribute('aria-pressed', String(b === btn))
     for (const el of film.querySelectorAll('[data-ra-shot]')) el.hidden = el.dataset.raShot !== mode
-  })
-  globalThis.RoadArt = Object.freeze({ view, film })
+  }
+  globalThis.RoadArt = Object.freeze({ view, film, select })
 })()

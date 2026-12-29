@@ -2,6 +2,7 @@
   'use strict'
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.Driving) require('./driving.js')
+  if (!globalThis.Curb) require('./curb.js')
   if (!globalThis.Cockpit) require('./cockpit.js')
   function leg(s, min, api, km) {
     s.transit = true
@@ -458,37 +459,18 @@
       ' ›</b></button>'
     )
   }
-  function curb(s, { line, row, fee, note }) {
-    const z = s.loc,
-      bus = Garage.model(s) === 'none'
-    const scout = Parking.scout(s, z)
-    const current = Parking.summary(s)
+  function curb(s, ui) {
+    const z = s.loc
     const cut = cuts.get(s)
-    return (
-      line(place(z), W.clock(s.t) + '　' + W.temperature(s) + '°C') +
-      scene(
-        s,
-        cut?.road || { from: z, to: z, started: s.t },
-        cut?.back ? 0 : 1,
-        cut?.unload ? 'unload' : 'arrive',
-        scout.high
-      ).film +
-      enRoute(s, cut) +
-      Frost.banner(s, { note, row }) +
-      (!bus
-        ? note(current) +
-          (Winter.kitchen(s).open
-            ? row('nav:galley', Galley.shop(s), '汤面 ' + fee(W.bowlPrice(s)), '进店', 'food')
-            : note(Winter.kitchen(s).reason)) +
-          (Parking.canStealth(s) ? row('stealth', '找个空当停下', scout.text, '¥0') : '') +
-          (Parking.canBuy(s)
-            ? row('permit', '登记日票', Parking.hours(s) + ' 小时', fee(Parking.dayRate(s)), 'truck')
-            : '')
-        : '') +
-      (Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, { row, line, note, fee }) : '') +
-      row('nav:area:' + z, '沿街看看', Shangnanze.neighborhood[z], '', 'pin') +
-      (s.job?.from === z ? row('nav:job', '去报到', s.job.name, '', 'box') : '')
+    const parking = Parking.scout(s, z)
+    const art = scene(
+      s,
+      cut?.road || { from: z, to: z, started: s.t },
+      cut?.back ? 0 : 1,
+      cut?.unload ? 'unload' : 'arrive',
+      parking.high
     )
+    return Curb.view(s, ui, art, enRoute(s, cut), parking)
   }
   function freight(s) {
     const b = s.bench

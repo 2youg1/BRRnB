@@ -21,6 +21,7 @@
   font-family: 'Fusion Pixel SC', 'Beicang Sans', sans-serif;
   font-variant-numeric: tabular-nums;
   text-rendering: geometricPrecision;
+  text-shadow: none;
 }
 .ra-scene .ra-flow,
 .ra-scene .ra-lamp,
