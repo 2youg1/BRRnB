@@ -1,4 +1,5 @@
 'use strict'
+const { repair } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + part + '.js')
@@ -418,7 +419,7 @@ function coldAndPhone() {
   s = act(s, 'reserve', order(s, 'lock').id)
   s = act(s, 'wait', 60)
   refused(s, 'load')
-  s = act(s, 'fix', 'self')
+  s = repair(s)
   assert.equal(act(s, 'load').loaded, true)
 
   s = start

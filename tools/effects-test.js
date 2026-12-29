@@ -1,4 +1,5 @@
 'use strict'
+const { repair } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
@@ -79,9 +80,16 @@ reject(poor, 'resolve', 'van')
 reject(poor, 'resolve', 'tire')
 reject(poor, 'resolve', 'tire', 'self')
 poor.items.tool = true
-const fixed = act(poor, 'resolve', 'tire', 'self')
-assert.equal(fixed.l.cash, poor.l.cash)
-assert.equal(fixed.t - poor.t, 155 * 60)
+reject(poor, 'resolve', 'tire', 'self')
+const quote = act(act(poor, 'workshop', 'call', 'tire'), 'workshop', 'inspect')
+reject(quote, 'workshop', 'authorize')
+const left = act(quote, 'workshop', 'quit')
+assert.equal(left.l.cash, poor.l.cash)
+assert.equal(W.extra(left, 'tire'), 75)
+const funded = city('tire', 'van')
+const fixed = repair(funded, 'tire')
+assert.equal(fixed.l.cash, funded.l.cash - 9800)
+assert.equal(fixed.t - funded.t, 50 * 60)
 assert.deepEqual(
   W.issues(fixed).map((e) => e.type),
   ['van']

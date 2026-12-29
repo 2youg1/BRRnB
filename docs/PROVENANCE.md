@@ -27,6 +27,8 @@
 - [字体来源与声明](FONTS.md)列出缝合像素、八丁饰尾体、站酷庆科黄油体、Noto Sans SC、Noto Serif SC 和 IBM Plex Mono。缝合像素沿用原包字形，其余五款为改名子集。`game/fonts/` 保留六个 WOFF2 和九份上游声明。
 - 代码许可与素材许可分别适用。生成的场景、肖像与音乐未附加 MPL 或公共领域声明。发行前仍需核实肖像授权、生成素材的使用条件、分发范围、音频内容及署名。
 
+- 汽修车间、四种工位的车辆和仪表、流动维修车以及尾门试锁由项目内的[绘图代码](../game/workshop-art.js)和[样式](../game/workshop.css)绘制，操作声取自已有拟音。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

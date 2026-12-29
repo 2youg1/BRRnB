@@ -403,7 +403,11 @@ def run(browser, base, work):
     go('nav:history','nav:issues')
     assert_page()
     snap('incidents')
-    go('resolve:'+event['key']+':cash','yes')
+    if event['type']=='tire':
+        go('workshop:call:'+event['key'],'yes','workshop:inspect','workshop:authorize','yes')
+        go('workshop:verify','workshop:collect','close')
+    else:
+        go('resolve:'+event['key']+':cash','yes')
     assert event['key'] in data()['cleared']
     go('nav:settings','still','close')
     pg.evaluate("document.fonts.ready")

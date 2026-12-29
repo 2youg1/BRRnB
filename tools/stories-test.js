@@ -1,4 +1,5 @@
 'use strict'
+const { repair } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
@@ -119,13 +120,20 @@ for (const [type, rows] of Object.entries(Stories)) {
       assert.equal(delayed.t - normal.t, effect * 60 * (type === 'ramp' ? job.count : 1), e.title)
     }
     assert.deepEqual(delayed.cleared, major ? [] : [type])
-    const solved = act(restore(s), 'resolve', type, 'cash')
+    const solved = type === 'tire' ? repair(restore(s), e.key) : act(restore(s), 'resolve', type, 'cash')
     assert.equal(solved.l.cash, s.l.cash - e.price * 100)
     assert.equal(solved.t - s.t, e.min * 60)
     assert.equal(W.extra(solved, type), 0)
     assert.ok(require('./play-work.js')(solved, 'resolve', type, 'cash').error)
     if (major && row[7]) {
       assert.ok(require('./play-work.js')(s, 'resolve', type, 'self').error)
+      if (type === 'tire') {
+        const tools = { ...s, items: { tool: true } }
+        assert.ok(W.step(tools, 'resolve', type, 'self').error)
+        assert.ok(W.step(tools, 'resolve', type, 'cash').error)
+        assert.equal(repair(tools, type).l.cash, solved.l.cash)
+        continue
+      }
       const fixed = act({ ...s, items: { tool: true } }, 'resolve', type, 'self')
       assert.equal(fixed.l.cash, s.l.cash)
       assert.equal(fixed.t - s.t, 155 * 60)

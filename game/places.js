@@ -38,7 +38,8 @@
             : role === 'shop'
               ? 'site'
               : role
-        add('site' + i, name, kind, 'nav:building:' + zone + ':' + i)
+        const room = Venues.site(zone, i)
+        add('site' + i, name, kind, room ? 'nav:' + room.id : 'nav:building:' + zone + ':' + i)
       })
     })
     return index
