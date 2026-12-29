@@ -1091,6 +1091,8 @@
     if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get())) path = ['journey']
+    if (s?.mode === 'city' && Driving.active(s) && !['shift', 'settings', 'credits'].includes(get()))
+      path = ['shift']
     const key = get(),
       oldEl = $('.scroll')
     if (priorPane !== key || pending) Venues.get(priorPane)?.view().pause?.()
