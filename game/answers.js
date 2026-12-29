@@ -1826,7 +1826,8 @@
       const details =
         v && v.unit && Number.isFinite(v.available) ? '现有 ' + v.available + ' ' + v.unit + '。' : ''
       return reply([
-        details + '补能前先核对动力类型、单价和下一段路程。',
+        details +
+          '补能前核对动力类型、单价和下一段路程。看小三角选车位，按盖背的字选枪。核对机号取票，挂枪离站退差额。',
         [],
         [link('看补能', 'energy'), link('二手车市', 'motorpool')],
       ])

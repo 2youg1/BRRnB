@@ -141,7 +141,7 @@
       to: v.raw + add - used,
     }
     const extra = add
-      ? '补' +
+      ? '到站自助补' +
         (v.ev ? '电 ' : '油 ') +
         units(add, v) +
         ' ¥' +
@@ -186,23 +186,14 @@
       v &&
         e &&
         e.drive === v.drive &&
-        v.raw === e.from &&
+        (e.add ? Forecourt.cleared(s, q) : v.raw === e.from) &&
         e.to === e.from + e.add - e.used &&
         int(e.to, 0, v.full) &&
         q.fee === e.purchase + e.toll,
       '车况有变，请重新核单。'
     )
-    if (q.fee)
-      api.pay(
-        s,
-        [
-          e.purchase ? (v.ev ? '临时补电' : '临时加油') + ' ' + units(e.add, v) : '',
-          e.toll ? '路桥 ¥' + e.toll : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        q.fee
-      )
+    if (e.add) delete s.forecourtShift
+    else if (e.toll) api.pay(s, '路桥 ¥' + e.toll, e.toll)
     const t = write(s)
     t.raw = e.to
     t.prime = 0
@@ -266,6 +257,8 @@
       )
         return false
     }
+    if (s.job?.pumpTicket !== undefined && (!p?.energy?.add || !Forecourt.paidTrip(s, s.job.pumpTicket, p)))
+      return false
     const t = s.tank
     if (t === undefined) return true
     const car = Motorpool.profile(s)
@@ -284,8 +277,8 @@
     const v = status(s)
     if (!v) return null
     const busy = s.mode !== 'city' || s.loaded || s.journey || s.bench || s.shift || s.vendor?.shift || s.cooking
-    const blocked = busy ? '先把手上的事办完。' : ''
-    if (key === 'fill' && (mode === 'small' || mode === 'full')) {
+    const blocked = busy ? '先把手上的事办完。' : s.parking?.hold ? '车还在停车场，补缴取车再来。' : ''
+    if (key === 'fill' && ['small', 'full', 'meter'].includes(mode)) {
       const due = v.full - v.raw
       const n = Math.min(due, mode === 'small' ? (v.ev ? 6000 : 4000) : due, v.limit)
       const fee = priceOf(v, n)
@@ -294,11 +287,13 @@
           ? v.ev
             ? '快充一段'
             : '少加一点'
-          : n < due
-            ? '按站限补给'
-            : v.ev
-              ? '充至满电'
-              : '加满油箱'
+          : mode === 'meter'
+            ? '按预算加注'
+            : n < due
+              ? '按站限补给'
+              : v.ev
+                ? '充至满电'
+                : '加满油箱'
       const min = fillTime(v, n)
       return {
         name,
@@ -307,7 +302,11 @@
         min,
         reason:
           blocked ||
-          (!n ? '已经满了。' : s.l.cash < fee * 100 ? '还差 ' + amount(fee - s.l.cash / 100) + '。' : ''),
+          (!n
+            ? '已经满了。'
+            : s.l.cash < (mode === 'meter' ? 1 : fee) * 100
+              ? '还差 ' + amount((mode === 'meter' ? 1 : fee) - s.l.cash / 100) + '。'
+              : ''),
         detail: units(n, v) + ' · ' + min + ' 分钟',
       }
     }
@@ -360,6 +359,17 @@
           '%',
       }
     }
+    if (key === 'shift' && Forecourt.coupon(s, v)) {
+      const n = Math.min(v.full - v.raw, v.ev ? 4400 : 1600)
+      return {
+        name: '凭抵工券接枪',
+        min: 0,
+        n,
+        fee: 0,
+        reason: blocked || (!n ? '已经满了。' : ''),
+        detail: units(n, v) + ' · ' + W.when(s.pumpShift + 7 * D) + ' 前兑换。',
+      }
+    }
     if (key === 'shift' && poor(s, v)) {
       const min = 80
       const n = Math.min(v.full - v.raw, v.ev ? 4400 : 1600)
@@ -392,44 +402,29 @@
     return null
   }
   function act(s, key, mode, api) {
+    if (key === 'bay') {
+      const q = offer(s, 'fill', 'meter')
+      api.assert(q && !q.reason, q?.reason || '要先把车开到站里。')
+      Forecourt.begin(s, 'fill', 'meter', api)
+      return Forecourt.act(s, 'bay', mode, api)
+    }
     const q = offer(s, key, mode)
     api.assert(q && !q.reason, q?.reason || '没有这个补给项目。')
+    if (key !== 'cabin') return Forecourt.begin(s, key, mode, api)
     const t = write(s)
     s.inside = null
-    if (q.fee) {
-      api.pay(s, q.name + ' · ' + units(q.n, status(s)), q.fee)
-      Parking.pass(s, '补给站', q.fee)
-    }
-    s.refueling = true
-    if (key === 'shift') {
-      s.labor = 'outside'
-      Physiology.lift(s, 1)
-      api.timed(s, 'workMinutes', q.min)
-      delete s.labor
+    s.refueling = s.airCharging = true
+    try {
+      api.advance(s, q.min)
+    } finally {
       delete s.refueling
-      if (s.mode === 'end') return
-      s.effort = (s.effort || 0) + q.min
-      s.pumpShift = s.t
-      t.raw += q.n
-      if (status(s).ev) t.prime = s.t + 90 * 60
-    } else {
-      if (key === 'cabin') s.airCharging = true
-      try {
-        api.advance(s, q.min)
-      } finally {
-        delete s.refueling
-        delete s.airCharging
-      }
-      if (s.mode === 'end') return
-      if (key === 'fill') t.raw += q.n
-      if (key === 'prime') t.prime = s.t + 90 * 60
-      if (key === 'cabin') {
-        t.raw -= q.n * 5
-        s.retrofit.power += q.n
-        if (s.cabinAir && s.retrofit.power === HousePower.capacity(s)) s.cabinAir.credit = 0
-      }
+      delete s.airCharging
     }
-    api.note(s, q.name, q.detail + (q.fee ? ' 实付 ¥' + q.fee + '。' : ''))
+    if (s.mode === 'end') return
+    t.raw -= q.n * 5
+    s.retrofit.power += q.n
+    if (s.cabinAir && s.retrofit.power === HousePower.capacity(s)) s.cabinAir.credit = 0
+    api.note(s, q.name, q.detail)
   }
   function link(s, ui) {
     const v = status(s)
@@ -443,256 +438,15 @@
         )
       : ''
   }
-  const text = (n, d = 2) => String(Number(n.toFixed(d)))
-  const rect = (x, y, w, h, c) =>
-    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>'
-  function canopy(s, v) {
-    const car = Motorpool.card(s, Motorpool.current(s))
-    const van = car ? Motorpool.art(car) : Motorpool.legacy(s)
-    const night = W.minute(s) < 410 || W.minute(s) > 1010
-    const horizon = night ? '#293650' : '#425773'
-    const accent = 'var(--en-light)',
-      edge = 'var(--en-side)'
-    const steel = '#597588',
-      metal = '#9ab3bc',
-      ink = '#0a172b',
-      light = '#fcecc0'
-    const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-    const yard = repeat(18, (i) => {
-      const x = i * 12,
-        h = (W.seedAt(s.seed, 87000 + s.loc * 19 + i, 'energy.skyline') % 20) + 6
-      const c = [horizon, '#283958', '#203657'][i % 3]
-      return (
-        rect(x, 57 - h, 12, h, c) +
-        rect(x + 1, 56 - h, 11, 1, metal) +
-        repeat(6, (k) =>
-          (k + i) % 4 && h > 5 + 4 * (k % 3)
-            ? rect(
-                x + 3 + 5 * Math.floor(k / 3),
-                60 - h + 4 * (k % 3),
-                2,
-                1,
-                (i + k) % 4 === 1 ? '#dbae75' : '#40617a'
-              )
-            : ''
-        )
-      )
-    })
-    const tower = (x) => rect(x, 29, 2, 31, ink) + rect(x - 2, 32, 6, 1, steel) + rect(x - 1, 30, 4, 1, metal)
-    const ice = repeat(8, (i) => rect(7 + i * 27, 21, 1, ((i * s.loc + 1) % 4) + 1, metal))
-    const columns = repeat(2, (i) => {
-      const x = 39 + i * 111
-      return (
-        rect(x, 17, 7, 47, ink) +
-        rect(x, 20, 4, 41, steel) +
-        rect(x, 19, 2, 43, metal) +
-        rect(x - 2, 53, 11, 10, ink) +
-        rect(x - 1, 54, 9, 8, edge) +
-        rect(x - 1, 55, 3, 6, accent)
-      )
-    })
-    const glints = repeat(19, (i) =>
-      rect(
-        W.seedAt(s.seed, 71108 + i, 'energy.docks') % 199,
-        65 + (i % 9),
-        3 + (i % 10),
-        1,
-        i % 3 ? '#52657a' : '#708598'
-      )
-    )
-    const snow = repeat(26, (i) => rect((i * 39 + 7) % 216, 2 + ((i * 19) % 71), 1 + (i % 2), 1, '#d5f2f4'))
-    const lamp = (x) =>
-      '<path d="M' +
-      x +
-      ' 22h18l19 42h-56z" fill="#fffcd3" opacity=".07"/>' +
-      rect(x - 1, 20, 20, 3, steel) +
-      rect(x, 21, 18, 2, light)
-    const lampSign = v.ev ? 'M54 29h6l-3 5h4l-9 10 2-7h-4z' : 'M53 29h3v3h2v3h2v6h-2v2h-7v-2h-2v-6h2v-3h2z'
-    const pump =
-      rect(159, 30, 28, 39, ink) +
-      rect(160, 31, 25, 36, steel) +
-      rect(161, 31, 21, 36, metal) +
-      rect(161, 32, 20, 29, edge) +
-      rect(162, 34, 18, 9, ink) +
-      rect(163, 35, 6, 1, steel) +
-      repeat(6, (i) => rect(164 + i * 2.5, 39 - (i % 2), 1.5, 2 + (i % 2), accent)) +
-      rect(163, 47, 16, 1, light) +
-      rect(163, 51, 12, 3, accent) +
-      rect(163, 55, 8, 4, accent) +
-      rect(177, 55, 2, 4, ink) +
-      rect(158, 66, 32, 3, ink) +
-      rect(160, 65, 28, 1, light) +
-      '<path d="M184 41H190V59H193V62H197V59H199V39H196V36H191" fill="none" stroke="' +
-      ink +
-      '" stroke-width="2"/>' +
-      rect(189, 35, 4, 9, ink) +
-      rect(190, 35, 2, 5, accent) +
-      rect(159, 29, 26, 2, '#bde0e9') +
-      '<path d="' +
-      lampSign +
-      '" transform="translate(45 -4) scale(1.22)" fill="' +
-      accent +
-      '"/>'
-    const shop =
-      rect(10, 35, 70, 28, '#203149') +
-      rect(12, 37, 65, 17, '#a97353') +
-      rect(12, 37, 65, 9, '#e3b472') +
-      rect(10, 33, 70, 3, light) +
-      repeat(6, (i) => rect(16 + i * 12, 36, 2, 19, ink)) +
-      rect(11, 48, 68, 1, ink) +
-      rect(10, 55, 70, 2, accent)
-    const back =
-      yard +
-      rect(0, 57, 216, 21, '#192d43') +
-      tower(3) +
-      tower(204) +
-      '<path d="M0 30L20 36H65L115 30L173 38L202 30H216" fill="none" stroke="' +
-      ink +
-      '"/>' +
-      shop +
-      columns +
-      rect(0, 61, 216, 3, metal) +
-      glints +
-      rect(6, 8, 204, 13, ink) +
-      rect(7, 9, 201, 9, edge) +
-      rect(7, 9, 201, 3, accent) +
-      rect(9, 14, 197, 1, accent) +
-      rect(5, 7, 205, 2, '#a1c2d3') +
-      rect(9, 6, 87, 1, '#bed8e0') +
-      rect(153, 6, 48, 1, '#bed8e0') +
-      ice +
-      lamp(19) +
-      lamp(87) +
-      lamp(163) +
-      pump +
-      rect(40, 66, 101, 3, '#0e192b')
-    const stop = rect(145, 55, 4, 15, ink) + rect(146, 55, 2, 13, accent) + rect(146, 61, 2, 3, ink)
-    const svg = (art) => '<svg viewBox="0 0 216 78" shape-rendering="crispEdges">' + art + '</svg>'
-    return (
-      '<div class="en-yard' +
-      (night ? ' en-night' : '') +
-      '" aria-hidden="true">' +
-      svg(back) +
-      '<div class="en-van">' +
-      van +
-      '</div>' +
-      svg(stop + '<g class="en-flakes">' + snow + '</g>') +
-      '</div>'
-    )
-  }
-  function ticket(s, k, m) {
-    const q = offer(s, k, m)
-    if (!q) return ''
-    const mark = k === 'fill' ? (m === 'small' ? '01' : '02') : k === 'cabin' ? '↗' : k === 'prime' ? '温' : '班'
-    const name = q.name
-    const price = q.fee ? '¥' + q.fee : k === 'cabin' ? '转电' : k === 'shift' ? '抵工' : ''
-    const detail = q.reason && q.n === 0 ? q.reason : q.detail
-    const unavailable = q.reason ? ' disabled' : ''
-    return (
-      '<button class="en-pick" data-go="energy:' +
-      k +
-      (m ? ':' + m : '') +
-      '"' +
-      unavailable +
-      '>' +
-      '<span class="en-num">' +
-      mark +
-      '</span><span class="en-name">' +
-      name +
-      '</span><strong>' +
-      price +
-      '</strong><small>' +
-      detail +
-      (q.reason && q.reason !== detail ? '<em>' + q.reason + '</em>' : '') +
-      '</small></button>'
-    )
-  }
   function view(s, ui) {
-    const v = status(s)
-    if (!v) return ui.note('没有随车的补给卡。') + ui.row('nav:motorpool', '去寄售场看看')
-    const volume = (n) => text(n, 3) + ' ' + v.unit
-    const light = clamp((100 * v.usable) / v.full, 0, 100),
-      lock = clamp((100 * (v.raw - v.usable)) / v.full, 0, 100 - light)
-    const state = v.prime
-      ? '预热至 ' + W.clock(s.tank.prime)
-      : v.warm > 0.15
-        ? '短停余温'
-        : v.temp < 5
-          ? '冷车'
-          : '停车'
-    const side = v.ev ? '直流桩' : '加油机'
-    const title = W.zones[s.loc][0] + ' · ' + side
-    const queue = v.queue ? '排队 ' + v.queue + ' 分钟' : '即到即用'
-    const limit = Number.isFinite(v.limit) ? ' · 每次限 ' + units(v.limit, v) : ''
-    const read = (key, value) => '<div><small>' + key + '</small><b>' + value + '</b></div>'
-    const reserve = v.ev
-      ? '电池 ' + volume(v.capacity) + ' / 标称 ' + volume(v.nominal)
-      : '油箱 ' + volume(v.capacity)
-    const reason = v.ev && v.locked ? '电池限用 ' + volume(v.locked) + '。' : ''
-    const transfer = v.ev && s.retrofit?.installed?.cell
-    const one = offer(s, 'fill', 'small'),
-      full = offer(s, 'fill', 'full')
-    const chip = v.ev ? (v.heatpump ? '纯电 · 热泵' : '纯电') : '汽油'
-    const load = '空车 ' + text(v.rate / 10) + ' ' + v.unit + '/百公里，起步另耗 ' + units(v.start, v) + '。'
-    return (
-      '<section class="en-deck' +
-      (v.ev ? ' en-blue' : '') +
-      '"><header><b>' +
-      title +
-      '</b><time>' +
-      W.clock(s.t) +
-      '</time></header>' +
-      canopy(s, v) +
-      '<div class="en-dash"><div class="en-plate"><b>' +
-      Garage.name(s) +
-      '</b><span>' +
-      chip +
-      '　' +
-      v.temp +
-      '°C</span></div>' +
-      '<div class="en-face"><span>约 <b>' +
-      v.range +
-      '</b> km</span><span>' +
-      state +
-      '<strong>' +
-      Math.floor((100 * v.raw) / v.full) +
-      '%</strong></span></div>' +
-      '<div class="en-meter"><i style="width:' +
-      light.toFixed(3) +
-      '%"></i><em style="width:' +
-      lock.toFixed(3) +
-      '%"></em></div>' +
-      '<div class="en-split"><span>可用 ' +
-      volume(v.available) +
-      '</span><span>' +
-      '存量 ' +
-      volume(v.stored) +
-      '</span></div></div>' +
-      (reason ? '<div class="en-warn">' + reason + '</div>' : '') +
-      '<div class="en-pay">' +
-      read(v.tariff + ' · 元 / ' + v.unit, amount(v.price)) +
-      read('本站 · ' + ['正常', '减供', '限供', '轮供'][v.grade], queue) +
-      '</div>' +
-      (limit ? '<div class="en-limit">每车限补 ' + units(v.limit, v) + '，下一次重新排队。</div>' : '') +
-      '<div class="en-buttons">' +
-      ticket(s, 'shift') +
-      (one.n === full.n ? '' : ticket(s, 'fill', 'small')) +
-      ticket(s, 'fill', 'full') +
-      (v.ev && v.temp <= 4 ? ticket(s, 'prime') : '') +
-      (transfer ? ticket(s, 'cabin') : '') +
-      '</div>' +
-      '<div class="en-note"><b>' +
-      reserve +
-      '</b>' +
-      load +
-      '沿途缺' +
-      (v.ev ? '电' : '油') +
-      '按需补给，费用列在行程单上。' +
-      '</div></section>'
-    )
+    if (!globalThis.ForecourtRoom) require('./forecourt-room.js')
+    return ForecourtRoom.entrance(s, ui)
   }
   globalThis.Energy = Object.freeze({
     status,
+    fillTime,
+    priceOf,
+    write,
     quote,
     relocation,
     reposition,

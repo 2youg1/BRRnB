@@ -20,6 +20,7 @@ function next(s) {
 }
 
 function through(step, s, back = false) {
+  if (s.forecourtShift) s = require('./forecourt-service.js').finish(s, step)
   if (back) s = step(s, 'drive', 'back')
   for (let i = 0; s.mode === 'city' && (s.journey || Driving.active(s)); i++) {
     if (i > 45) throw Error('行程未结束')
@@ -43,7 +44,7 @@ function finish(s, back = false) {
 
 function ride(s, ...args) {
   if (Camp.key(s, ...args)) return require('./camp-driver.js').play(s, ...args)
-  const r = W.step(s, ...args)
+  const r = require('./forecourt-service.js').step(s, ...args)
   if (r.error || !r.s.journey || r.s.mode !== 'city' || args[0] !== 'travel') return r
   const done = finish(r.s)
   return { ...done, events: [...r.events, ...done.events] }

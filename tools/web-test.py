@@ -33,7 +33,7 @@ class Game:
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda e: self.errors.append(e.text) if e.type == "error" else None)
         page.set_default_timeout(45000)
-        page.add_init_script("""{
+        page.add_init_script("""if (location.protocol !== 'about:') {
             localStorage.setItem('shangnanze.2030.pref.1', localStorage.getItem('shangnanze.2030.pref.1') ||
                 JSON.stringify({still:true, sound:SOUND}))
         }""".replace("SOUND", str(sound).lower()))
@@ -147,7 +147,23 @@ def park(game, action):
     game.go(action)
 
 
-def check(*suites):
+def freeze_and_return(page):
+    page.evaluate("""() => {
+        window.lifeLog = []
+        for (const kind of ['pagehide', 'freeze', 'resume', 'pageshow']) {
+            window.addEventListener(kind, e => window.lifeLog.push([kind, e.persisted]), {capture: true, once: true})
+        }
+    }""")
+    page.goto("about:blank")
+    page.wait_for_timeout(400)
+    page.go_back(wait_until="commit")
+    page.wait_for_function("window.lifeLog?.length === 4", timeout=5000)
+    assert page.evaluate("window.lifeLog") == [
+        ["pagehide", True], ["freeze", None], ["resume", None], ["pageshow", True]
+    ]
+
+
+def check(*suites, history=False):
     web = Path(os.getenv("GAME_WEB", root / "dist" / "web")).resolve()
     assert (web / "index.html").is_file(), f"Build first or point GAME_WEB to a web build: {web}"
     handler = functools.partial(Handler, directory=str(web))
@@ -156,7 +172,8 @@ def check(*suites):
         try:
             with tempfile.TemporaryDirectory() as path, sync_playwright() as p:
                 chrome = os.environ.get("CHROMIUM") or shutil.which("chromium")
-                browser = p.chromium.launch(executable_path=chrome)
+                options = {"ignore_default_args": ["--disable-back-forward-cache"]} if history else {}
+                browser = p.chromium.launch(executable_path=chrome, **options)
                 try:
                     for suite in suites:
                         suite(browser, f"http://127.0.0.1:{server.server_port}/", Path(path))
