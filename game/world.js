@@ -572,6 +572,7 @@
       const boundary = Math.min(
         to,
         StreetCat.deadline(s),
+        s.innRoom?.until ?? Infinity,
         moneyDue > s.t ? moneyDue : Infinity,
         s.job?.callAt > s.t ? s.job.callAt : Infinity,
         s.job?.replyBy > s.t ? s.job.replyBy : Infinity,
@@ -583,6 +584,10 @@
       s.t += elapsed
       contact(s)
       StreetCat.check(s, physical)
+      if (s.innRoom) {
+        Inn.charge(s, elapsed, physical)
+        Inn.settle(s, physical)
+      }
       if (moneyDue <= s.t) settle(s)
       Metabolism.advance(s, elapsed, activity, physical)
       Physiology.integrate(s, elapsed, load)
@@ -1344,6 +1349,7 @@
     } else if (cmd === 'room') {
       const room = Winter.current(s)
       assert(room && !s.loaded, '没有本区的有效房卡。')
+      assert(room.kind !== 'hotel', '先回旅店，刷卡进房。')
       assert([30, 60, 180, 360].includes(+a), '请核对退房时间。')
       const minutes = Math.min(+a, (room.until - s.t) / 60, (end - s.t) / 60)
       assert(minutes > 0)
@@ -1519,6 +1525,7 @@
       if (q.ticket) Parking.wake(s, 'park', api)
       if (!s.failure) note(s, '车窗内', Frost.summary(s))
     } else if (cmd === 'sleep') {
+      assert(a !== 'hotel', '到旅店安顿好，再关灯。')
       return Repose.act(s, a, b, api)
     } else if (cmd === 'handset') {
       const start = a === 'on'
@@ -2044,6 +2051,7 @@
       Solvency.assess(s, physical, s.t >= end)
       if (s.mode === 'end') {
         if (s.forecourtShift) Forecourt.interrupt(s, physical)
+        Inn.settle(s, physical)
         Venues.clear(s)
       }
       StreetCat.notice(s)
@@ -2056,7 +2064,8 @@
             ? 'work'
             : s.travelMinutes > state.travelMinutes && !state.parking?.hold
               ? 'drive'
-              : ['rest', 'sleep', 'nap', 'walk', 'sit', 'read'].includes(cmd)
+              : ['rest', 'sleep', 'nap', 'walk', 'sit', 'read'].includes(cmd) ||
+                  (cmd === 'inn' && ['lights', 'sit'].includes(args[1]))
                 ? 'rest'
                 : 'life'
         const label =

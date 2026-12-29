@@ -486,7 +486,7 @@
     if (!C.rooms[n]) return ''
     const quote = W.lodging(s, n)
     return row(
-      'nav:rest',
+      'nav:inn',
       C.lodging(n),
       quote.reason,
       quote.covered ? '已入住' : quote.open ? fee(quote.fee) : '',
@@ -947,7 +947,7 @@
         heroPhoto,
       })
     const venue = Venues.get(type)
-    if (venue) return venue.view().view(s, { ...ui, I })
+    if (venue) return venue.view().view(s, { ...ui, I, cash })
     switch (type) {
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
@@ -1354,7 +1354,8 @@
       )
       return
     }
-    if (args[0] === 'drive' && $('#notice').classList.contains('rejected')) $('#notice').className = ''
+    if (['drive', 'inn'].includes(args[0]) && $('#notice').classList.contains('rejected'))
+      $('#notice').className = ''
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
@@ -1376,6 +1377,7 @@
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
+    else if (old.innShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
         args[0] === 'camp' || Camp.ticket(old.campShift.kind)
@@ -1634,6 +1636,7 @@
       return
     }
     if (!s) return
+    if (k === 'sleep' && a === 'hotel' && !s.innShift) return run(['inn', 'bell', b ?? ''])
     const bay = Camp.key(s, k, a)
     if (bay && !s.campShift) {
       run(['camp', bay, b ?? ''])

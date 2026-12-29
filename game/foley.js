@@ -302,7 +302,7 @@ const browse = {
     'atlas ribbon contacts people weather map building jobsheet area task recruitment floor hub library catalog all duties floorplan stalls meals',
   canvas:
     'retrofit wear fabrics bedding cabin closet pantry goods equipment care tools laundry cart bag stocked supply sleep',
-  latch: 'curb energy shelter parking motel station hotel journey',
+  latch: 'curb energy shelter parking motel station hotel inn journey',
   mist: 'rest',
   pocket: 'items',
   dial: 'time',
@@ -469,6 +469,25 @@ function action(old, s, args, still = false) {
     else if (key === 'water') gesture('sip')
     else if (key === 'stack') gesture('bench')
     else gesture('hand')
+  } else if (cmd === 'inn') {
+    if (key === 'listen') {
+      if (!s.innShift.side) play('commute', 0, 0.06, 0.89, 0, 0.85)
+      else {
+        gesture('mist', 0, 1.3, 0.72)
+        gesture('pin', 0.27, 0.5, 0.66)
+      }
+    } else if (['bell', 'call', 'return'].includes(key)) gesture('pin', 0, 1.55, 1.31)
+    else if (['alarm', 'valve', 'tap'].includes(key)) gesture('dial')
+    else if (['seal', 'plug', 'probe'].includes(key)) gesture('clasp')
+    else if (['door', 'hall', 'leave'].includes(key)) gesture('latch')
+    else if (['tuck', 'linen', 'wool', 'curtain', 'pillow', 'inspect'].includes(key)) gesture('canvas')
+    else if (['pour', 'wash', 'toilet'].includes(key)) play('drop', 0, 0.13, 1.2)
+    else if (key === 'drink') gesture('hand')
+    else if (key === 'sign' || key === 'renew') gesture('pencil')
+    else if (key === 'lights' && s.dream?.reason === 'alarm') {
+      gesture('pin')
+      gesture('pin', 0.19)
+    } else gesture('page')
   } else if (cmd === 'camp') {
     if (key === 'roll') {
       const bump = s.campShift && Camp.track(s).bump
