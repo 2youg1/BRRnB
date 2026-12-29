@@ -1425,7 +1425,7 @@
     else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
     else if (old.retailShift)
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
-    else if (old.innShift) path = ['area:' + s.loc]
+    else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
         args[0] === 'camp' || Camp.ticket(old.campShift.kind)

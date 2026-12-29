@@ -1,0 +1,260 @@
+#panels > .stage.bath .scroll {
+  overflow: hidden;
+  background: #1b253c;
+}
+.bt-room,
+.bt-room canvas,
+.bt-hits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bt-room {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  font:
+    var(--bt-font, 16px)/1.2 'Fusion Pixel SC',
+    monospace;
+  color: #ffedca;
+  text-shadow: 1px 1px #182134;
+}
+.large .bt-room {
+  font-size: calc(var(--bt-font, 16px) * 1.14);
+}
+.bt-room canvas {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.bt-head,
+.bt-text,
+.bt-name,
+.bt-exit,
+.bt-code {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bt-head {
+  top: 12px;
+  left: 12px;
+  right: 66px;
+  height: 44px;
+  pointer-events: none;
+}
+.bt-name,
+.bt-code,
+.bt-exit button,
+.bt-text,
+.bt-voice span,
+.bt-mute span,
+.bt-knob span,
+.bt-alert span,
+.bt-spot span {
+  background: #0d1629dc;
+  box-shadow: 0 2px #17121d88;
+  padding: 0.24em 0.56em;
+}
+.bt-name {
+  left: 0;
+  border-left: 3px solid #efa95a;
+  gap: 0.78em;
+}
+.bt-name b {
+  font-weight: 400;
+  color: #ffd686;
+}
+.bt-name time {
+  color: #b2eee2;
+}
+.bt-exit {
+  right: 0;
+  gap: 0.3em;
+  pointer-events: auto;
+}
+.bt-exit button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #f6c48488;
+}
+.bt-code {
+  right: 6.3em;
+}
+.bt-text {
+  left: 50%;
+  bottom: max(1.85%, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  border-left: 3px solid #ffcf72;
+  line-height: 1.32;
+  padding: 0.3em 0.7em;
+  text-align: center;
+  pointer-events: none;
+}
+.bt-bad,
+.bt-alert span {
+  background: #571d26f0;
+  color: #ffdfb1;
+}
+.bt-label,
+.bt-spot {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+.bt-label {
+  pointer-events: none;
+}
+.bt-label span,
+.bt-spot span {
+  white-space: nowrap;
+}
+.bt-board {
+  justify-content: space-evenly;
+  color: #f9e5b8;
+  font-size: 1.15em;
+  line-height: 1;
+}
+.bt-board span:first-child {
+  color: #ffda8b;
+  font-size: 1.3em;
+}
+.bt-board span:nth-child(3) {
+  color: #ffca72;
+}
+.bt-board span:last-child {
+  color: #8de2db;
+}
+.bt-stamp {
+  color: #391b1b;
+  text-shadow: none;
+  font-size: 1.18em;
+}
+.bt-active span,
+.bt-spot.bt-held span,
+.bt-spot:focus-visible span,
+.bt-target span {
+  background: #ffcf79;
+  color: #2a1923;
+  text-shadow: none;
+  padding: 0.19em 0.46em;
+}
+.bt-spot {
+  justify-content: flex-end;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  transition: none;
+  border: 0;
+  border-radius: 0;
+}
+.bt-spot[data-item]:not([data-item='']) {
+  cursor: grab;
+}
+.bt-spot[data-item='dial'] {
+  cursor: ew-resize;
+}
+.bt-spot:is([data-go='bathview:blue'], [data-go='bathview:red'], [data-item='roll']) {
+  cursor: ns-resize;
+}
+.bt-room button:active {
+  translate: none;
+  background: #f9c99426;
+}
+.bt-spot.bt-target,
+.bt-spot:focus-visible {
+  outline: 2px solid #ffdb88;
+  outline-offset: -2px;
+  background: #faf4a518;
+}
+@media (hover: hover) {
+  .bt-spot:hover span,
+  .bt-exit button:hover {
+    color: #ffe285;
+    background: #193146f2;
+  }
+  .bt-spot:hover {
+    background: #f8a9670e;
+  }
+}
+.bt-small .bt-name {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  line-height: 1.24;
+}
+.bt-small .bt-board,
+.bt-small .bt-stamp {
+  font-size: 1em;
+}
+.bt-small .bt-board span:first-child {
+  font-size: 1.13em;
+}
+@media (max-width: 720px), (max-height: 490px) {
+  .bt-head {
+    top: 8px;
+    left: 6px;
+    right: 62px;
+  }
+  .bt-code {
+    display: none;
+  }
+  .bt-room .bt-text {
+    bottom: 5px;
+  }
+  .bt-spot span,
+  .bt-label span,
+  .bt-name,
+  .bt-exit button {
+    padding: 0.15em 0.28em;
+  }
+  .bt-room .bt-board {
+    font-size: 0.98em;
+  }
+  .bt-name {
+    gap: 0.46em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bt-enter {
+    animation: bt-walk 0.28s steps(6, end) both;
+  }
+}
+@keyframes bt-walk {
+  from {
+    opacity: 0.64;
+    transform: translateY(4px);
+  }
+}
+.bt-room .bt-lock {
+  z-index: 2;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub {
+  border-radius: 0;
+  box-shadow: 0 2px #211c2b;
+  padding: 5px 9px;
+  font-family: 'Fusion Pixel SC', monospace;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub svg {
+  width: 21px;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub span {
+  display: flex;
+  align-items: center;
+  gap: 0.44em;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub b {
+  font-size: 16px;
+  font-weight: 400;
+}
+@media (max-width: 1020px) {
+  #panels:has(> .stage.bath) ~ #payment {
+    top: 56px;
+  }
+}

@@ -398,7 +398,8 @@ function action(old, s, args, still = false) {
   const pocket = cmd === 'rhinitis' && key === 'pocket'
   const now = context.currentTime
   const payment = cmd === 'aiPlan' || cmd === 'subscribe'
-  if (!pocket && !payment && now - lastTouch < (cmd === 'task' ? 0.135 : 0.115)) return
+  const knock = cmd === 'bath' && key === 'wet' && Bath.profile(old).repair
+  if (!pocket && !payment && !knock && now - lastTouch < (cmd === 'task' ? 0.135 : 0.115)) return
   if (pocket) {
     play('paper', 0.02, 0.29, 1.32, 0, 0.76)
     if (!still) play('drop', 0.31, 0.13, 1.4)
@@ -582,6 +583,28 @@ function action(old, s, args, still = false) {
     else if (key === 'water') gesture('sip')
     else if (key === 'stack') gesture('bench')
     else gesture('hand')
+  } else if (cmd === 'bath') {
+    const cues = {
+      tag: 'pin',
+      punch: 'punch',
+      boots: 'latch',
+      borrow: 'pin',
+      float: 'mist',
+      return: 'clasp',
+      fan: 'motor',
+      hang: 'canvas',
+      dress: 'canvas',
+      red: 'bench',
+      blue: 'bench',
+      left: 'fold',
+      right: 'fold',
+    }
+    if (['wet', 'sweep', 'scoop', 'dump', 'dip'].includes(key)) play('drop', 0, 0.19, 1.2)
+    else gesture(cues[key] || 'dial')
+    if (knock) {
+      gesture('latch', 0.08, 1.5, 0.67)
+      gesture('latch', 0.31, 1.4, 0.62)
+    }
   } else if (cmd === 'inn') {
     if (key === 'listen') {
       if (!s.innShift.side) play('commute', 0, 0.06, 0.89, 0, 0.85)
