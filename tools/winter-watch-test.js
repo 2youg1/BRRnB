@@ -1,5 +1,6 @@
 'use strict'
-const bay = require('./power-bay-service.js')
+const power = require('./power-bay-service.js')
+const teller = require('./teller-service.js')
 
 const assert = require('node:assert/strict')
 for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
@@ -11,13 +12,14 @@ const ui = Object.fromEntries(
 )
 function act(s, ...args) {
   const before = copy(s)
-  const r = bay.play(s, ...args)
+  const { play } = teller.handles(s, ...args) ? teller : power
+  const r = play(s, ...args)
   const msg = [W.when(s.t), s.loc, ...args, r.error || r.s.failure].join(' ')
   assert.equal(r.error, undefined, msg)
   assert.equal(r.s.failure, '', msg)
   assert.deepEqual(copy(s), before)
   assert.ok(W.validSave(copy(r.s)), msg)
-  assert.deepEqual(copy(bay.play(W.restore(before), ...args).s), copy(r.s), msg)
+  assert.deepEqual(copy(play(W.restore(before), ...args).s), copy(r.s), msg)
   return r.s
 }
 function refuse(s, ...args) {

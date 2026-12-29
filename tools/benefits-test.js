@@ -6,15 +6,16 @@ const { H, D } = W
 const dates = [28, 59, 90].map((n) => n * D)
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const bills = (s) => s.l.entries.filter((r) => r.id.startsWith('city/'))
+const play = require('./teller-service.js').play
 function step(s, ...cmd) {
   const old = clone(s),
-    result = W.step(s, ...cmd)
+    result = play(s, ...cmd)
   const msg = [s.loc, W.when(s.t), ...cmd, result.error || result.s.failure].join(' ')
   assert.equal(result.error, undefined, msg)
   assert.equal(result.s.failure, '', msg)
   assert.ok(B.valid(result.s) && W.validSave(clone(result.s)), msg)
   assert.deepEqual(clone(s), old)
-  assert.deepEqual(clone(W.step(W.restore(old), ...cmd).s), clone(result.s), msg)
+  assert.deepEqual(clone(play(W.restore(old), ...cmd).s), clone(result.s), msg)
   return result.s
 }
 function refuse(s, cmd, key, arg, pattern) {
@@ -111,6 +112,7 @@ function opening() {
 function midnight() {
   const initial = at(dates[0] - 32 * 60)
   refuse(initial, 'civic', 'desk')
+  refuse(initial, 'teller', 'number', 'civic', /都齐了/)
   refuse(initial, 'civic', 'online')
   const auto = civic(initial, 'auto')
   refuse(auto, 'civic', 'auto')
@@ -163,6 +165,7 @@ function midnight() {
     if (i < 2) blocked(restored, 'civic', 'call')
   }
   refuse(restored, 'civic', 'desk')
+  refuse(restored, 'teller', 'number', 'civic', /都齐了/)
   refuse(restored, 'civic', 'auto')
   assert.equal(restored.l.cash, late.l.cash - 300000)
   assert.ok(B.status(restored).rows.every((e) => e.paid && e.open))

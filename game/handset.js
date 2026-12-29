@@ -1584,7 +1584,7 @@
         (Garage.debt(s) ? line('车款余欠', cash(Garage.debt(s))) : '') +
         insight('bank') +
         walletLinks() +
-        ui.bank('app') +
+        ui.bank() +
         (dues ? title('待入账') + dues : '') +
         title('收支流水') +
         row('nav:ribbon', '行车纸带', '逐日查看时间与收支') +

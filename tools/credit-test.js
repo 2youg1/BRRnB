@@ -2,6 +2,7 @@
 const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
+const { play } = require('./teller-service.js')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'garage', 'world'])
   require('../game/' + name + '.js')
 const { Ledger: L, Garage: G, W } = globalThis
@@ -10,7 +11,7 @@ const clone = (s) => JSON.parse(JSON.stringify(s))
 const initial = (seed) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s
 function act(s, ...args) {
   const before = clone(s)
-  const r = W.step(s, ...args)
+  const r = play(s, ...args)
   assert.equal(r.error, undefined, [args.join('/'), r.error].join(' '))
   assert.deepEqual(clone(s), before)
   assert.ok(W.validSave(clone(r.s)), args.join('/'))
@@ -60,6 +61,13 @@ function cashAndCard() {
   assert.equal(L.withdrawable(p.l), L.mobile(s.l))
   const a = act(p, 'wallet', 'draw', '300')
   deny(a, 'wallet', 'draw', '300')
+  const before = clone(a)
+  const failed = play(a, 'wallet', 'draw', '300')
+  assert.match(failed.error, /可取余额不足/)
+  assert.deepEqual(clone(a), before)
+  assert.deepEqual(failed.s.l, a.l)
+  assert.equal(failed.s.t, a.t)
+  deny(failed.s, 'teller', 'enter')
   const b = act(a, 'wallet', 'deposit', '300')
   assert.equal(b.l.cash, p.l.cash)
   assert.equal(b.l.notes, p.l.notes)

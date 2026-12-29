@@ -18,12 +18,32 @@
   if (!globalThis.Mobile) require('./mobile.js')
   if (!globalThis.Bath) require('./bath.js')
   if (!globalThis.Waterpost) require('./waterpost.js')
+  if (!globalThis.Teller) require('./teller.js')
   const rooms = new Map([
-    ['mobile', { rules: Mobile, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' }],
+    [
+      'teller',
+      {
+        rules: Teller,
+        ownReceipt: true,
+        view: () => TellerRoom,
+        skin: 'teller',
+        stop: '还有东西在柜台上。请先带好卡和单据。',
+      },
+    ],
+    [
+      'mobile',
+      { rules: Mobile, ownReceipt: true, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' },
+    ],
     ['bath', { rules: Bath, view: () => BathRoom, skin: 'bath', stop: '腕上还挂着柜牌，先穿鞋交牌。' }],
     [
       'waterpost',
-      { rules: Waterpost, view: () => WaterpostRoom, skin: 'waterpost', stop: '先带好东西，从亭子出去。' },
+      {
+        rules: Waterpost,
+        ownReceipt: true,
+        view: () => WaterpostRoom,
+        skin: 'waterpost',
+        stop: '先带好东西，从亭子出去。',
+      },
     ],
     [
       'hawker',
@@ -35,7 +55,16 @@
       'retrofit',
       { rules: PowerBay, view: () => PowerBayRoom, skin: 'powerbay', stop: '电源工单还在台上，先收好线。' },
     ],
-    ['transit', { rules: Transit, view: () => TransitRoom, skin: 'transit', stop: '还在路上，先回到街边。' }],
+    [
+      'transit',
+      {
+        rules: Transit,
+        ownReceipt: true,
+        view: () => TransitRoom,
+        skin: 'transit',
+        stop: '还在路上，先回到街边。',
+      },
+    ],
     ['retail', { rules: Retail, view: () => RetailRoom, skin: 'retail', stop: '还在店里，先送回购物篮。' }],
     ['inn', { rules: Inn, view: () => InnRoom, skin: 'inn', stop: '还在旅店。先从前台出去。' }],
     ['motors', { rules: Motors, view: () => MotorsRoom, skin: 'motors', stop: '先把车场钥匙放回去。' }],
@@ -66,6 +95,7 @@
     for (const key of keys) delete s[key + 'Shift']
   }
   const locations = [
+    { id: 'teller', zone: 3, site: 1, icon: 'wallet', desc: '周转柜 · 代收 · 全天自助', start: 9, finish: 17 },
     {
       id: 'workshop',
       zone: 0,

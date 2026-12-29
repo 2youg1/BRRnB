@@ -1,0 +1,137 @@
+.sheet.teller {
+  background: #0b2032;
+}
+.ze-room {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  font:
+    var(--ze-text, 17px)/1.2 'Fusion Pixel SC',
+    'Beicang Sans',
+    sans-serif;
+  touch-action: none;
+  user-select: none;
+  color: #fff1ce;
+  -webkit-tap-highlight-color: transparent;
+}
+.ze-room canvas,
+.ze-room .ze-hot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ze-room .ze-fx {
+  pointer-events: none;
+  z-index: 3;
+}
+.ze-room .ze-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  text-align: center;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: none;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.ze-room button.ze-object {
+  position: absolute;
+  min-height: 0;
+  min-width: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  border-radius: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+.ze-room button.ze-object[data-to] {
+  cursor: grab;
+}
+.ze-room button.ze-object:is(:hover, :focus-visible, .ze-hover) {
+  outline: 2px dashed #ffcf80;
+  outline-offset: 1px;
+  background: #f7cb5b0f;
+  box-shadow: inset 0 0 8px #ffc65a4d;
+}
+.ze-room button.ze-object:is(:active, .ze-held) {
+  cursor: grabbing;
+  box-shadow: inset 0 0 13px #05153291;
+  background: #11152e4f;
+}
+.ze-room button.ze-object.ze-hover {
+  outline: 2px solid #abffec;
+  background: #35fce429;
+}
+.ze-room .ze-hud,
+.ze-room .ze-say,
+.ze-room button.ze-away {
+  position: absolute;
+  margin: 0;
+  border: 0;
+  border-left: 3px solid #f7bd65;
+  padding: 6px 10px;
+  box-shadow: 0 2px #09132383;
+  z-index: 4;
+  color: #fff2d2;
+  background: #0a1324ec;
+  line-height: 1.2;
+}
+.ze-hud {
+  top: var(--stage-top);
+  left: 12px;
+  max-width: calc(100% - 172px);
+  pointer-events: none;
+  font-size: 0.95em;
+}
+.ze-hud b {
+  color: #ffd486;
+  font-weight: normal;
+}
+.ze-room button.ze-away {
+  top: var(--stage-top);
+  right: calc(var(--stage-right) + 52px);
+  font: inherit;
+  min-height: 44px;
+  border: 1px solid #fbe3b890;
+  border-radius: 0;
+}
+.ze-room button.ze-away:is(:hover, :focus-visible) {
+  outline: 2px solid #ffcf80;
+}
+.ze-say {
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 18px);
+  text-align: center;
+  pointer-events: none;
+  text-wrap: balance;
+}
+.ze-room .ze-warn {
+  border-color: #fe7253;
+  color: #ffcf99;
+  background: #421d28f5;
+}
+@media (max-width: 535px) {
+  .ze-room .ze-hud {
+    max-width: calc(100% - 141px);
+    padding: 4px 6px;
+  }
+  .ze-room button.ze-away {
+    padding: 3px 6px;
+  }
+  .ze-room .ze-say {
+    padding: 4px 5px;
+  }
+}

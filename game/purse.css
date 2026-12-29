@@ -96,13 +96,10 @@
 .purse-chip {
   filter: drop-shadow(0 1px 2px #1c183847);
 }
-.purse-switch,
-.purse-choice {
+.purse-switch {
   display: grid;
   align-items: center;
   gap: 5px;
-}
-.purse-switch {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 13px 0 2px;
   padding: 4px;
@@ -119,32 +116,15 @@
 .purse-atm small {
   color: var(--hs-sub);
 }
-.purse-choice {
-  grid-template-columns: auto repeat(4, minmax(0, 1fr));
-  margin: 6px 0;
-}
-.purse-choice b {
-  font-size: 0.91em;
-  font-weight: 540;
-  padding-right: 4px;
-}
-.purse-switch button,
-.purse-choice button {
-  background: #cce4ff14;
-  border: 1px solid var(--hs-edge);
+.purse-switch button {
   min-height: 44px;
   border-radius: 12px;
   font-size: 0.925em;
   white-space: nowrap;
   letter-spacing: 0;
-}
-.purse-switch button {
   background: none;
   border: 0;
   font-weight: 580;
-}
-.purse-choice button:disabled {
-  opacity: 0.44;
 }
 .purse-switch button.picked {
   color: #102735;
@@ -166,7 +146,6 @@
   margin: 14px 3px 0;
 }
 @media (hover: hover) {
-  .purse-choice button:not(:disabled):hover,
   .purse-switch button:not(.picked):hover {
     background: #3c536b;
   }
@@ -186,15 +165,6 @@
   .purse-fold small,
   .purse-atm small {
     font-size: 0.81em;
-  }
-  .purse-choice {
-    column-gap: 4px;
-  }
-  .purse-choice button {
-    font-size: 0.84em;
-  }
-  .purse-choice b {
-    font-size: 0.83em;
   }
   .purse-electronic b {
     font-size: 1.51em;

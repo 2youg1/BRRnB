@@ -1275,6 +1275,7 @@
       return Mobile.act(s, a, b, api)
     if (cmd === 'transit') return Transit.act(s, a, b, api)
     if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
+    if (cmd === 'civic' && a === 'desk') fail('先到泽行代收窗取号。')
     if (cmd === 'civic') return Benefits.act(s, a, api)
     if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
     if (cmd === 'care') {
@@ -1609,23 +1610,10 @@
       s.relax = Math.max(s.relax, film ? 90 : 45)
       note(s, film ? '深夜短片' : '林檎来信', clip)
     } else if (cmd === 'borrow' || cmd === 'repay') {
-      if (a === 'app') {
-        need(s, 'bank', 2)
-        energy(s, 25, 'bank')
-      } else assert(service(s, 3, 9, 17))
-      if (cmd === 'borrow') {
-        assert(!Garage.arrears(s), '到期车款未缴清，周转额度暂停。')
-        assert(!Solvency.freeze(s), Solvency.freeze(s))
-        const q = L.quote(s.l, s.t)
-        const principal = b == null ? q.available : api.index(b) * 100
-        assert(!q.reason, q.reason)
-        assert(L.amounts(s.l, s.t).includes(principal), '本期没有这个档位。')
-        assert(L.borrow(s.l, 'loan' + ++s.seq, principal, s.t), '本次未能放款。')
-      } else {
-        const { paper, channel } = Purse.tender(s, s.l.debt, a === 'app', true)
-        assert(L.repay(s.l, 'paid' + ++s.seq, s.t, paper, channel), '余额不足，未能结清。')
-      }
-      note(s, '泽行回单', cmd === 'borrow' ? '周转款已入账。' : '本笔借款已结清。')
+      assert(a === 'app', (cmd === 'borrow' && Solvency.freeze(s)) || '先到泽行总行取号。')
+      need(s, 'bank', 2)
+      energy(s, 25, 'bank')
+      Teller.contract(s, cmd, true, b, api)
     } else fail('没有这个动作。')
   }
   const washTime = (s) =>

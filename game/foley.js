@@ -329,6 +329,7 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
+  else if (k === 'tellerview') tone = a === 'bird' ? 'punch' : 'page'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'laundryview') {
     tone = ['brush', 'spray', 'wring'].includes(a)
@@ -624,6 +625,29 @@ function action(old, s, args, still = false) {
       gesture('latch', 0.08, 1.5, 0.67)
       gesture('latch', 0.31, 1.4, 0.62)
     }
+  } else if (cmd === 'teller') {
+    const cues = {
+      number: 'pin',
+      window: 'page',
+      sign: 'pencil',
+      amount: 'pencil',
+      stamp: 'punch',
+      match: 'clasp',
+      cancel: 'page',
+      take: 'pocket',
+      insert: 'clasp',
+      feed: 'motor',
+      cash: 'pocket',
+      tear: 'page',
+      book: 'latch',
+      lodge: 'latch',
+      digit: 'dial',
+      mode: 'dial',
+      scan: 'pin',
+      leave: 'step',
+      release: 'motor',
+    }
+    gesture(cues[key] || 'fold')
   } else if (cmd === 'waterpost') {
     if (key === 'hands' || key === 'pour') play('drop', 0, 0.19, key === 'pour' ? 1.2 : 1.5)
     else if (key === 'push') {
