@@ -276,10 +276,14 @@
       check(!why, why)
       const minutes = v === '' ? 0 : api.index(v)
       check(minutes === 0 || (nights.includes(action) && Repose.presets.includes(minutes)), '闹钟没调好。')
-      if (action === 'stranded' || action === 'lot') {
-        const q = W.sleepPlan(s, action, 0, minutes || undefined)
-        check(!q.parkingIssue, q.parkingIssue)
-      }
+      const q = nights.includes(action)
+        ? W.sleepPlan(s, action, 0, minutes || undefined)
+        : ticket(action)
+          ? { fee: action === 'permit' ? Parking.dayRate(s) : 0 }
+          : Repose.shelter(s, action === 'warm')
+      check(!q.issue, q.issue)
+      check(!q.parkingIssue, q.parkingIssue)
+      if (q.fee) Purse.tender({ ...s, p: { ...s.p } }, q.fee * 100)
       const order = {
         kind: action,
         minutes,

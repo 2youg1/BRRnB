@@ -105,6 +105,18 @@ for (const cmd of [
   ['camp', 'lot'],
 ])
   deny(base, ...cmd)
+const poor = { ...base, l: { ...base.l, cash: 0, notes: 0 } }
+deny(poor, 'camp', 'park', 480)
+deny(poor, 'camp', 'plain')
+deny(poor, 'camp', 'permit')
+deny({ ...base, heat: 0 }, 'camp', 'heat', 480)
+deny({ ...base, heat: 0 }, 'camp', 'warm')
+const exact = W.sleepPlan(base, 'park', 0, 480).fee * 100
+const coins = { ...base, l: { ...base.l, cash: exact, notes: exact }, p: { ...base.p, charge: 0 } }
+deny({ ...coins, l: { ...coins.l, notes: exact - 1 } }, 'camp', 'park', 480)
+const allowed = step(coins, 'camp', 'park', 480)
+assert.deepEqual(allowed.l, coins.l)
+assert.deepEqual(allowed.p, coins.p)
 const gate = step(base, 'camp', 'park', 480)
 for (const cmd of [
   ['camp', 'choose', choice(gate, 'lock')],
