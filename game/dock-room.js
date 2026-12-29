@@ -42,7 +42,6 @@
     entered = performance.now()
   }
   const face = (s, p, what) => {
-    if (speech) return speech
     if (what === 'gate') return p.drop ? '收货人亮了第一张号签。' : '车轮抵住木楔了。门把往上提。'
     if (what === 'jam')
       return (
@@ -57,7 +56,19 @@
       return p.plan.kit[2] === 'fish' && !s.liner
         ? '冰水渗进了垫布，布角比刚才沉。'
         : '地板空了，把垫布卷到门边。'
-    if (what === 'close') return p.drop ? '查过车底了。门扣好，收货人就签回单。' : '装齐了。关好尾门，带上运单。'
+    if (what === 'close') {
+      if (!p.drop) return '装齐了。关好尾门，带上运单。'
+      const j = s.job
+      const amount = Bench.pay(s, j.gross, j.cost).gross
+      return (
+        '已点清 ' +
+        j.count +
+        ' 笼。扣好尾门，签收 ¥' +
+        amount +
+        '，' +
+        (j.delay ? j.delay + ' 天后到账。' : '现结。')
+      )
+    }
     return p.reply
   }
   function yard(s, p, what, act) {
@@ -72,7 +83,7 @@
     const attr = 'data-dk-swipe="' + (jam ? 'left' : gate ? 'up' : 'down') + '"'
     return box(
       'yard',
-      A.yard(s, drop, close, jam) +
+      A.yard(s, drop, close, jam, p) +
         spot('cat', '摸摸猫') +
         spot('clerk', '问师傅') +
         (jam || gate || close ? act('dock:' + key, title, 'dk-handle' + (jam ? ' dk-jam' : ''), attr) : '')
@@ -183,7 +194,8 @@
   }
   function bed(s, p, what, act) {
     const q = p.plan
-    const deck = A.deck(s, p)
+    const deck =
+      A.deck(s, p) + (['mat', 'roll'].includes(what) ? box('cloth', A.deck(s, { ...p, mat: !p.mat })) : '')
     const stack = group(p.boxes, (r, i) => {
       if (!r) return ''
       const b = q.load[i]
@@ -255,7 +267,7 @@
         ? ''
         : act(
             'dockview:select:' + i,
-            A.cargo(q.kit[2], i, false, b.number) + '<b>' + desc(b) + '</b>',
+            A.cargo(q.kit[2], i, false, b.number) + '<b>' + b.number + ' ' + b.tag + '</b>',
             'dk-fork',
             pick(i === chosen) + ' data-dk-fork="' + i + '"'
           )
@@ -370,10 +382,8 @@
       const gap = !p.drop && what === 'close'
       const slip = gap ? Dock.snag(p) : -1
       const text = slip < 0 ? face(s, p, what) : load[slip].number + ' 号的织带还有余量。要再看一眼吗？'
-      const check = gap
-        ? box('actions', act('dockview:adjust', '回去查织带') + act('dock:close', '扣上尾门', 'dk-main'))
-        : ''
-      return yard(s, p, what, act) + box('talk', speech || text, 'aria-live="polite"') + check
+      const check = gap ? box('actions', act('dockview:adjust', '回去查织带')) : ''
+      return yard(s, p, what, act) + box('talk', text, 'aria-live="polite"') + check
     }
     if (what === 'stack') return assemble(p, act)
     const floor = bed(s, p, what, act)
@@ -566,6 +576,9 @@
       if (!drag) return
       hover(null)
       drag.clone?.remove()
+      drag.strap?.remove()
+      find('.dk-cloth')?.style.removeProperty('clip-path')
+      find('.dk-jammed')?.style.removeProperty('transform')
       if (drag.kind === 'fork' && ghost) {
         ghost.classList.remove('dk-preview')
         ghost.querySelector('svg').outerHTML = A.crate(chosen, cursor, null)
@@ -586,7 +599,15 @@
       const { item, dir, kind, match } = drag
       if (dir) {
         const value = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy
-        const d = Math.max(0, Math.min(value, 60))
+        const cloth = find('.dk-cloth')
+        const range = cloth ? deck.clientWidth - item.clientWidth : 60
+        const d = Math.max(0, Math.min(value, range))
+        if (cloth) {
+          const cut = 100 - (100 * d) / range
+          cloth.style.clipPath = dir === 'left' ? 'inset(0 0 0 ' + cut + '%)' : 'inset(0 ' + cut + '% 0 0)'
+        }
+        if (item.matches('.dk-jam') && find('.dk-jammed'))
+          find('.dk-jammed').style.transform = 'translateX(' + -d / 3 + 'px)'
         item.style.transform =
           (item.matches('.dk-handle') ? 'translateX(-50%) ' : '') +
           (dir === 'up' || dir === 'down'
@@ -598,6 +619,25 @@
       } else if (kind === 'position') {
         drag.onDeck = place(e)
       } else {
+        if (kind === 'hook') {
+          const frame = find('.dk-pulley')
+          const r = frame.getBoundingClientRect()
+          if (!drag.strap) {
+            drag.strap = document.createElement('i')
+            drag.strap.className = 'dk-webbing'
+            frame.append(drag.strap)
+          }
+          const x = e.clientX - r.x - r.width / 2,
+            y = e.clientY - r.bottom + item.clientHeight
+          drag.strap.style.cssText =
+            'left:50%;top:' +
+            (r.height - item.clientHeight - 4) +
+            'px;width:' +
+            Math.hypot(x, y) +
+            'px;transform:rotate(' +
+            Math.atan2(y, x) +
+            'rad)'
+        }
         if (kind === 'fork' && ghost) {
           const id = +item.dataset.dkFork
           if (!drag.clone) {

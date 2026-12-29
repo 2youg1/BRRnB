@@ -124,6 +124,8 @@ def morning(browser, url, _work):
     go("nav:settings", "large", "still", "close", "nav:area:11", "nav:dispatch")
     assert "袖口快洗" in game.button("nav:laundry").inner_text()
     go("nav:laundry")
+    assert page.locator(".sheet.laundry header h2").evaluate(
+        "e=>e.offsetHeight < 1.8 * parseFloat(getComputedStyle(e).fontSize)")
     assert not page.locator(".lw-room").evaluate("e=>e.getAnimations({subtree:true}).length")
     start = game.data()
     go("laundry:use:cuff")

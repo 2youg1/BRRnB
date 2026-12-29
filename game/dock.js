@@ -75,7 +75,7 @@
       const k = draw(i + 1)
       ;[rank[k], rank[i]] = [rank[i], rank[k]]
     }
-    const offset = draw(j.count - 1) + 1
+    const offset = (draw(j.count) + 1) % j.count
     const load = rank.map((n, i) => ({
       rank: n,
       tag: tags[n],
@@ -274,10 +274,17 @@
     if (s.mode !== 'end' && s.job?.bay !== q?.trip) return false
     if (q === undefined && s.job?.stow === undefined) return true
     try {
-      guard(s.loaded && s.job && s.job.from === s.loc && !s.journey && !s.shift && !s.vendor?.shift && !s.cooking)
+      guard(s.loaded && s.job && s.job.from === s.loc && !s.journey && !s.shift && !s.vendor?.shift)
       if (q === undefined) return !!manifest(s)
       guard(
-        q && s.mode === 'city' && !s.bench && !s.inside && q.id === s.job.id && nat(q.trip) && q.trip < 1440 * 100
+        q &&
+          s.mode === 'city' &&
+          !s.bench &&
+          !s.cooking &&
+          !s.inside &&
+          q.id === s.job.id &&
+          nat(q.trip) &&
+          q.trip < 1440 * 100
       )
       guard(q.trip >= 12 * s.job.count || (!q.trip && s.job.stow === undefined))
       const p = board(s)

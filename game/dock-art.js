@@ -52,6 +52,96 @@
         return rect(13 * i, 50 - h, 11 + (i % 4), 12 + h, far) + rect(i * 13 + 1, 51 - h, 4, 2, glow)
       })
     sky += rect(0, 58, 308, 16, bg) + many(36, (i) => rect(i * 9 + (zone % 4), 61, 5, 3, i % 3 ? far : glow))
+    if ([4, 12, 16, 17].includes(zone)) {
+      return (
+        sky +
+        rect(0, 54, 102, 8, navy) +
+        rect(0, 53, 102, 2, ice) +
+        many(
+          3,
+          (i) =>
+            rect(i * 41, 55, 5, 21, navy) + rect(20 + i * 41, 17, 2, 35, bg) + rect(6 + i * 41, 18, 27, 1, bg)
+        ) +
+        rect(0, 21, 100, 1, bg) +
+        anim(
+          'train',
+          rect(3, 35, 87, 17, '#bbcec7') +
+            rect(3, 46, 87, 3, rust) +
+            rect(3, 34, 85, 3, navy) +
+            many(8, (i) => rect(6 + 10 * i, 38, 8, 7, navy) + rect(7 + 10 * i, 39, 5, 4, glow)) +
+            rect(88, 40, 6, 12, ice) +
+            rect(90, 43, 3, 4, navy) +
+            rect(90, 48, 4, 2, sun)
+        ) +
+        at(
+          37,
+          9,
+          panel(0, 0, 20, 17, bg) + rect(2, 2, 16, 13, ice) + rect(9, 4, 2, 6, ink) + rect(11, 8, 4, 2, rust)
+        )
+      )
+    }
+    if ([10, 22].includes(zone)) {
+      return (
+        sky +
+        at(
+          15,
+          19,
+          rect(9, 16, 11, 36, bg) +
+            path('M0 4H29L23 18H6Z', navy) +
+            rect(3, 5, 23, 5, glow) +
+            rect(9, 2, 10, 2, ice) +
+            rect(14, -7, 1, 10, bg) +
+            anim('beacon', rect(13, -8, 3, 3, red))
+        ) +
+        anim(
+          'flight',
+          at(
+            44,
+            15,
+            path('M0 4H4L9 8H22L14 0H18L32 8H42L48 11L45 13H29L21 19H17L21 13H7Z', navy) +
+              rect(4, 7, 5, 3, rust) +
+              rect(36, 9, 5, 2, snow)
+          )
+        )
+      )
+    }
+    if ([8, 9, 19, 21].includes(zone)) {
+      return (
+        sky +
+        path('M0 30L24 13L64 46L80 32L96 49V66H0Z', bg) +
+        path('M10 23L24 13L42 28L27 21L20 25L17 22Z', ice) +
+        many(7, (i) =>
+          at(
+            i * 15,
+            37 - ((i * 19) % 13),
+            path('M9 0L1 17H5L0 26H19L14 17H17Z', navy) + path('M9 0L4 10H7L9 8L13 10Z', ice)
+          )
+        )
+      )
+    }
+    if (![0, 1, 5, 6, 7, 13, 18].includes(zone)) {
+      return (
+        sky +
+        many(3, (i) =>
+          at(
+            3 + i * 30,
+            10 + ((i * 17) % 22),
+            rect(0, 0, 22, 50, bg) +
+              rect(2, -3, 7, 3, bg) +
+              many(9, (j) =>
+                rect(3 + (j % 3) * 6, 5 + Math.floor(j / 3) * 9, 4, 5, (j + zone + i) % 3 ? far : glow)
+              )
+          )
+        ) +
+        rect(0, 54, 104, 6, navy) +
+        rect(0, 54, 104, 2, ice) +
+        rect(51, 60, 5, 14, navy) +
+        rect(86, 60, 4, 14, navy) +
+        panel(53, 47, 24, 7, rust) +
+        rect(68, 44, 7, 4, navy) +
+        rect(75, 50, 3, 2, sun)
+      )
+    }
     sky += at(
       20,
       10,
@@ -151,7 +241,33 @@
       rect(13, 17, 5, 2, snow)
     )
   }
-  function truck(show, jam, loose, worn) {
+  function cargoDoors(p) {
+    if (!p || p.drop) return ''
+    return p.boxes
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => a.r.x - b.r.x)
+      .map(({ r, i }) => {
+        const x = 15 + Math.round((r.y * 82) / p.plan.width)
+        const offset = Math.floor(((r.x + r.w) * 12) / p.plan.length)
+        const w = Math.floor((r.h * 82) / p.plan.width)
+        const [color, dark, light] = colors[i]
+        return at(
+          x,
+          31 + offset,
+          panel(0, 0, w, 34, dark, light) +
+            rect(2, 2, w - 4, 25, color) +
+            many(4, (k) => rect(2, 4 + 6 * k, w - 4, 3, dark)) +
+            rect(4, 0, 4, 34, navy) +
+            rect(w - 8, 0, 4, 34, navy) +
+            rect(3, 16, 6, 6, ice) +
+            rect(w - 9, 16, 6, 6, ice) +
+            rect(Math.floor(w / 2) - 7, 10, 14, 13, snow) +
+            label(Math.floor(w / 2), 20, 10, ink, p.plan.load[i].number)
+        )
+      })
+      .join('')
+  }
+  function truck(show, jam, loose, worn, p) {
     const outline =
       path('M0 10H4V5H10V1H102V5H108V10H112V88H0Z', ink) +
       rect(4, 10, 104, 72, steel) +
@@ -212,7 +328,7 @@
       rect(36, 13, 40, 2, sun)
     const gate = !show
       ? anim('door', doors + handle)
-      : interior + rect(7, 3, 98, 8, steel) + rect(7, 4, 98, 3, ice)
+      : interior + cargoDoors(p) + rect(7, 3, 98, 8, steel) + rect(7, 4, 98, 3, ice)
     const wedge = jam
       ? anim(
           'jammed',
@@ -224,7 +340,7 @@
       : ''
     return outline + gate + frame + wedge
   }
-  function yard(s, drop, raised = false, jam = 0) {
+  function yard(s, drop, raised = false, jam = 0, p) {
     const z = drop ? s.job.to : s.loc
     const day = W.daylight(s)
     const weather = W.weather(s, s.t, z)
@@ -256,7 +372,7 @@
       at(18, 66, cat()) +
       rect(69, 108, 164, 5, navy) +
       rect(85, 105, 130, 7, ink) +
-      at(98, 12, truck(raised, !!jam, jam, s.door >= 4)) +
+      at(98, 12, truck(raised, !!jam, jam, s.door >= 4, p)) +
       rect(233, 109, 41, 4, ink) +
       at(237, 61, clerk(drop))
     body += at(

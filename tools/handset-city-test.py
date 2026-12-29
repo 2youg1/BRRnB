@@ -23,7 +23,7 @@ def check(browser, base):
     page.wait_for_function('window.Gridline && window.Aisle && window.W')
     assert page.evaluate("""()=>{
       const drawings=Provisions.all.map(Aisle.art)
-      return drawings.length===664&&new Set(drawings).size===drawings.length&&drawings.every(x=>x.startsWith('<svg')&&!/undefined|NaN/.test(x))&&
+      return drawings.length===666&&new Set(drawings).size===drawings.length&&drawings.every(x=>x.startsWith('<svg')&&!/undefined|NaN/.test(x))&&
         Provisions.all.every(it=>Provisions.section(it).department&&Provisions.section(it).aisle)
     }""")
 
