@@ -271,7 +271,7 @@
         Metabolism.flaskWater +
           ' mL · ' +
           (hot ? '温的' : '凉了') +
-          (s.flask.apple ? ' · 苹果水' : '') +
+          (s.flask.apple ? ' · ' + (s.flask.pulp ? (s.flask.pulp < 2 ? '淡' : '浓') : '') + '苹果水' : '') +
           ' · 剩 ' +
           s.flask.sips +
           ' 杯'
@@ -401,7 +401,7 @@
       s.flask.sips--
       if (s.t - s.flask.filled < 6 * hour) s.chill = clamp((s.chill || 0) - 9)
       if (s.flask.apple) {
-        globalThis.Metabolism?.ingest(s, '热苹果水', { side: true })
+        globalThis.Metabolism?.ingest(s, '热苹果水', { side: true, pulp: s.flask.pulp })
         api.pleasant(s)
       } else Metabolism.sip(s, Metabolism.flaskWater)
     }

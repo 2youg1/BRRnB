@@ -582,7 +582,18 @@
   }
   function ingest(s, label, opts = {}) {
     const { entry = null, side = false } = opts
-    const n = entry?.nutrients || profile(label)
+    const base = entry?.nutrients || profile(label)
+    const pulp = label === '热苹果水' && opts.pulp ? opts.pulp / 2 : 1
+    const n =
+      pulp === 1
+        ? base
+        : {
+            ...base,
+            carbs: base.carbs * pulp,
+            kcal: base.kcal * pulp,
+            vitamin: base.vitamin * pulp,
+            freeSugar: base.freeSugar * pulp,
+          }
     if (!n) throw Error('餐牌对不上，请再确认一遍。')
     const p = ensure(s)
     const reason = gate(s, entry || { kind: 'meal', nutrients: n })

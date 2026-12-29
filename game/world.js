@@ -1207,7 +1207,10 @@
       note(s, '十点整', '门禁卡交了。桌上还贴着我的名字。')
       return
     }
-    assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
+    assert(
+      !s.vendor?.shift || cmd === 'vendor' || (cmd === 'hawker' && s.hawkerShift?.kind === 'wok'),
+      '还在跑平台单。'
+    )
     const room = Venues.active(s)
     if (room && room !== cmd && room !== 'camp')
       fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
@@ -1306,7 +1309,7 @@
     if (cmd === 'grocer' && Retail.local(a)) fail('请带着购物篮到收银台结账。')
     if (cmd === 'grocer') return Grocer.act(s, cmd, a, b, api)
     if (cmd === 'winter') return Winter.act(s, a, api, b)
-    if (cmd === 'stall') return Stalls.act(s, a, b, api)
+    if (cmd === 'stall') fail('到摊车前接餐。')
     if (cmd === 'dispatch') return Dispatch.act(s, a, b, api)
     if (cmd === 'wallet') return Purse.act(s, a, b, api)
     if (cmd === 'permit') return Parking.buy(s, api)
@@ -1708,6 +1711,7 @@
     Benefits.restore(s)
     Garage.restore(s)
     Bench.restore(s)
+    Hawker.restore(s)
     if (
       s.mode === 'office' &&
       s.started === 9.5 * H &&
@@ -2043,6 +2047,7 @@
         if (s.forecourtShift) Forecourt.interrupt(s, physical)
         Inn.settle(s, physical)
         if (s.journey?.ticket) delete s.journey
+        if (s.hawkerShift?.kind === 'wok') Vendor.finishNoodles(s, physical, true)
         Venues.clear(s)
       }
       StreetCat.notice(s)

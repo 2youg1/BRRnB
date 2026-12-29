@@ -13,7 +13,12 @@
   if (!globalThis.Transit) require('./transit.js')
   if (!globalThis.Retail) require('./retail.js')
   if (!globalThis.Produce) require('./produce.js')
+  if (!globalThis.Hawker) require('./hawker.js')
   const rooms = new Map([
+    [
+      'hawker',
+      { rules: Hawker, view: () => HawkerRoom, skin: 'hawker', stop: '摊上还有热食，先把手上的活交了。' },
+    ],
     ['produce', { rules: Produce, view: () => ProduceRoom, skin: 'produce', stop: '手里有菜，先回到市场口。' }],
     [
       'retrofit',
