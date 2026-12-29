@@ -1416,12 +1416,40 @@ body.still :is(.wd *, .resale *, .wd-secondhand) {
   .wd-haul .jobsim.jt-mobile .jt-pick svg {
     max-height: 45px;
   }
-  .wd-haul .jt-control {
+  .wd-haul .jobsim .jt-control {
     padding-block: 4px;
     margin-block: 3px;
   }
   .wd-haul .wd-next {
     padding-block: 3px;
+  }
+}
+@media (max-height: 430px) {
+  .wd-haul {
+    display: flex;
+    flex-direction: column;
+  }
+  .wd-haul .wd-trip {
+    order: -1;
+    margin-block: 0;
+    width: 100%;
+    padding-top: var(--stage-top);
+  }
+  .wd-haul .wd-next {
+    min-height: 44px;
+    padding-right: calc(48px + var(--stage-right));
+  }
+  .wd-haul .jobsim.jt-mobile .jt-cols-2 .jt-pick {
+    min-height: 50px;
+    padding-block: 2px;
+  }
+  .wd-haul .jobsim.jt-mobile .jt-cols-2 .jt-pick svg {
+    max-height: 38px;
+  }
+  .wd-haul .jt-switchyard .jt-track,
+  .wd-haul .jt-switchyard .jt-picks {
+    max-width: 115dvh;
+    margin-inline: auto;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

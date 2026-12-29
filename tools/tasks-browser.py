@@ -48,8 +48,14 @@ def test(browser, url):
     assert not departed['bench']['cab']['done'] and not pg.locator('.jobsim').count()
     finish_driving(pg)
     pg.locator('.jobsim').wait_for()
-    assert pg.locator('.stage.waybill .scroll').evaluate('e=>e.scrollTop===0')
-    assert pg.locator('.jt-handle,.jt-pick').evaluate_all('els=>els.every(el=>el.getBoundingClientRect().bottom<=innerHeight)')
+    for w, h in [(568, 320), (667, 375), (844, 390), (320, 568)]:
+        pg.set_viewport_size({'width': w, 'height': h})
+        assert pg.locator('.stage.waybill .scroll').evaluate('e=>e.scrollTop===0')
+        assert pg.locator('.jt-handle,.jt-pick').evaluate_all('''els=>els.length>1 && els.every(el=>{
+          const {top,bottom,left,right}=el.getBoundingClientRect()
+          return top>=0 && bottom<=innerHeight+1 && left>=0 && right<=innerWidth+1 &&
+            el.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2))
+        })'''), (w,h)
     assert pg.evaluate("document.querySelector('.jobsim').getAnimations({subtree:true}).length===0")
     before = data()
     task = before['bench']['task']
