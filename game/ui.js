@@ -1462,7 +1462,8 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && args[0] !== 'scratch' && !s.transitShift) Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && args[0] !== 'scratch' && !s.transitShift && !s.waterpostShift)
+      Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
       const item = $('.cargo-cutaway .' + moving)

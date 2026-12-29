@@ -15,7 +15,7 @@
     if (kind === 'paper' && !Provisions.has(s, 'd21')) return '没有带卷纸。'
     if (kind === 'paper' && paperPlan(s).reason) return paperPlan(s).reason
     const q = price(s, kind)
-    if (!q) return '先喝完壶里的水。'
+    if (!q) return s.flask ? '先喝完壶里的水。' : '还没有保温壶。'
     if (kind === 'water') {
       const reason = Hydration.gate(s, ml)
       if (reason) return reason
@@ -57,6 +57,7 @@
     return stalls.includes(id) && (id === stalls[mark % 2] || mark % 5 === 0)
   }
   function meter(s, p = s.waterpostShift) {
+    if (s.t !== p.at) s = { ...s, t: p.at }
     const utility = Winter.utility(s, p.zone)
     const tick = W.seedAt(
       s.seed,
@@ -65,14 +66,18 @@
       p.zone,
       Math.floor(p.at / 3600)
     )
-    const cold = Math.max(8, Math.round(W.temperature(s)) + 14)
+    const outside = Math.round(W.temperature(s))
+    const cold = Math.min(26, Math.max(8, outside + 14))
     const hot = p.kind === 'refill' ? 82 : 48
     const pressure = [255, 202, 175, 215][utility.water] + (tick % 41) - 20
-    return { cold, hot, pressure, delay: utility.delay, text: utility.tap }
+    const cosy = Math.round(cold + (48 - cold) * (outside < 0 ? 2 / 3 : 1 / 2)) + (tick % 3) - 1
+    return { cold, hot, cosy, pressure, delay: utility.delay, text: utility.tap }
   }
-  function temperature(s, p = s.waterpostShift) {
-    const { cold, hot } = meter(s, p)
+  function temperature(s, p = s.waterpostShift, { cold, hot } = meter(s, p)) {
     return p.ml ? Math.round(cold + ((hot - cold) * p.warm) / p.ml) : 0
+  }
+  function match(s, p = s.waterpostShift, dial = meter(s, p)) {
+    return p.kind === 'water' && p.ml >= 110 && !p.spill && Math.abs(temperature(s, p, dial) - dial.cosy) <= 2
   }
   function pour(p, n) {
     const ml = Math.min(n, capacity(p) - p.ml)
@@ -114,6 +119,7 @@
     const refill = p.kind === 'refill'
     assert(!refill || p.ml === capacity(p), '壶里还没到两杯，添到刻线再拧盖。')
     const temp = temperature(s, p)
+    const song = match(s, p)
     const { fee, minutes } = price(s, p.kind)
     if (fee) api.pay(s, '续满保温壶', fee)
     Complications.begin(s, p.kind)
@@ -127,7 +133,11 @@
         api.note(
           s,
           '接杯水',
-          '喝下 ' + p.ml + ' mL ' + (temp >= 36 ? '温水。' : temp >= 23 ? '常温水。' : '凉水。')
+          '喝下 ' +
+            p.ml +
+            ' mL ' +
+            (temp >= 36 ? '温水。' : temp >= 23 ? '常温水。' : '凉水。') +
+            (song ? '正合老冯的刻度。他敲敲铜管，麻雀也敲了两下。' : '')
         )
       }
     }
@@ -156,7 +166,14 @@
         assert(free(s, p, b), '门闩横着，还在用。看旁边的空位灯。')
         p.hook = p.hook === b ? '' : b
       } else if (a === 'fare') {
-        assert(payment(s, b), b === 'paper' ? '凑不够两元现钞。' : '付款码没亮，摸摸兜里的零钱。')
+        assert(
+          payment(s, b),
+          b === 'paper'
+            ? '凑不够两元现钞。试试扫码。'
+            : !Purse.chargeable(s)
+              ? '付款码没亮，摸摸兜里的零钱。'
+              : '电子账户空了，试试投币。'
+        )
         p.fare = p.fare === b ? '' : b
       } else {
         assert(a === 'push', '闸杆还没推开。')
@@ -165,6 +182,7 @@
     } else if (p.stage === 'wash') hands(p, a === 'hands' ? b : '', assert)
     else if (p.stage === 'tap') {
       if (a === 'place') {
+        assert(!p.spill, '先擦干水，再换另一只水嘴。')
         assert(['warm', 'cold'].includes(b), '放在出水口正下方。')
         assert(b === 'warm' || p.kind !== 'refill', '保温壶只接红嘴的开水。')
         p.tap = b
@@ -213,7 +231,14 @@
     )
       return false
     const entered = { ...s, t: p.at }
-    const pay = (label) => s.l.entries.some((e) => e.label === label && e.at === p.at && e.amount === -200)
+    const pay = (label) =>
+      s.l.entries.some(
+        (e) =>
+          e.label === label &&
+          e.at === p.at &&
+          e.amount === -200 &&
+          (!p.fare || (p.fare === 'paper' ? e.channel === 'paper' : ['mobile', 'mix'].includes(e.channel)))
+      )
     if (gate(p.kind)) {
       if (p.tap || p.ml || (p.hook && !free(s, p, p.hook))) return false
       if (p.stage === 'wash')
@@ -252,6 +277,7 @@
     valid,
     pressure: meter,
     temperature,
+    match,
     pour,
     free,
     price,
