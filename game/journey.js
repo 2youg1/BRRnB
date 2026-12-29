@@ -212,7 +212,7 @@
   const cuts = new WeakMap()
   const drive = (s) => s.bench?.job.kind === 'drive'
   const progress = (b) => Math.floor((b.duration * b.step) / b.segments) / b.duration
-  function prepare(old, s, [cmd]) {
+  function prepare(old, s, [cmd, a]) {
     if (s.mode !== 'city') return
     const prev = cuts.get(old)
     if (old.journey && !s.journey) {
@@ -222,7 +222,7 @@
         back: s.loc === j.from,
         was: (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)),
       })
-    } else if (old.dockShift?.trip && s.loc !== old.loc && !s.loaded) {
+    } else if (old.dockShift?.trip && a === 'close' && s.loc !== old.loc && !s.loaded) {
       cuts.set(s, {
         road: { ...old.job, started: old.dockShift.start },
         unload: old.job,

@@ -498,7 +498,13 @@
     const j = s.job
     return [
       '把货交给替班人？',
-      htmlText(j.name) + '不再结算。已垫货款 ¥' + j.cost + ' 和出车费 ¥' + (j.route?.fee || 0) + ' 不退。',
+      htmlText(j.name) +
+        '不再结算。已垫货款 ¥' +
+        j.cost +
+        ' 和出车费 ¥' +
+        (j.route?.fee || 0) +
+        ' 不退。' +
+        (s.dockShift?.trip ? '车停在' + htmlText(W.zones[j.to][0]) + '。' : ''),
       '交班离场',
     ]
   }

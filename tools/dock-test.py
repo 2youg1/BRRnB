@@ -183,6 +183,33 @@ def touch(browser, url, _work):
     game.close()
 
 
+
+def handover(browser, url, _work):
+    game = Game(browser, url, 320, 568)
+    game.fixture(10, 0)
+    game.go("nav:area:0", "nav:order:1-lock-0:local", "reserve:1-lock-0:local", "nav:dock", "load", "yes")
+    finish_dock(game.page)
+    game.button("deliver").click()
+    game.finish()
+    before = game.data()
+    assert before["dockShift"]["trip"] > 0
+    game.reload()
+    game.go("dock:quit")
+    assert "东站广场" in game.page.locator("body").inner_text()
+    game.go("no")
+    assert before == game.data()
+    game.go("dock:quit", "yes")
+    after = game.data()
+    assert after["loc"] == after["parking"]["zone"] == 4
+    assert not after["job"] and not after["loaded"]
+    assert after["l"] == before["l"]
+    assert after["garage"]["distance"] == before["job"]["route"]["km"]
+    game.reload()
+    assert after == game.data()
+    game.layout()
+    game.close()
+
+
 if __name__ == "__main__":
-    check(freight, touch)
+    check(handover, freight, touch)
     print("货场完成指针装卸、卡门与暂放恢复、键盘、触摸取消、大字与静音减动复核。")

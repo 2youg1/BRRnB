@@ -945,18 +945,30 @@
       open: !reason && minute(s) >= first * 60 && minute(s) < last * 60,
     }
   }
+  function arriveTrip(s) {
+    const j = s.job
+    s.loc = j.to
+    if (j.count) {
+      const r = j.route || road(s, j.from, j.to, true)
+      Garage.drive(s, r.min, r.km)
+      Parking.arrive(s, j.from, physical)
+      s.door++
+    }
+    let spill = ''
+    if (['fish', 'icebox'].includes(j.type) && !s.liner) {
+      s.odor = Math.min(2, s.odor + 1)
+      spill =
+        s.odor === 1 ? '筐底的冰水洇湿了垫布，掀起来还没什么味道。' : '冰水又滴在没干透的垫布上，车里一股鱼腥味。'
+    }
+    return spill
+  }
   function settleTrip(s, trip) {
     const j = s.job
     const adj = Bench.pay(s, j.gross, j.cost)
     j.gross = adj.gross
     if (adj.text) note(s, '交班回单', adj.text)
-    s.loc = j.to
+    const spill = arriveTrip(s)
     Supply.receive(s, j, note)
-    if (j.count) {
-      const r = j.route || road(s, j.from, j.to, true)
-      Garage.drive(s, r.min, r.km)
-      Parking.arrive(s, j.from, physical)
-    }
     if (j.count && Blocks.hubs[j.to]) {
       s.docks ??= {}
       s.docks[j.to] = s.t + 24 * H
@@ -973,13 +985,6 @@
     const minutes = (j.loadSpent || 0) + trip
     s.effort = (s.effort || 0) + (j.count ? minutes + 20 * j.count : Math.round((minutes * 2) / 3))
     const timeText = Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + (minutes % 60) + ' 分钟' : '')
-    if (j.count) s.door++
-    let spill = ''
-    if (['fish', 'icebox'].includes(j.type) && !s.liner) {
-      s.odor = Math.min(2, s.odor + 1)
-      spill =
-        s.odor === 1 ? '筐底的冰水洇湿了垫布，掀起来还没什么味道。' : '冰水又滴在没干透的垫布上，车里一股鱼腥味。'
-    }
     const due = j.delay ? period(s) + D * j.delay + 8 * H : s.t
     assert(L.earn(s.l, 'work' + j.id, j.name, j.gross * 100, due, Math.min(j.cost || 0, j.gross) * 100))
     note(
@@ -1169,6 +1174,7 @@
     }
     api.work = (state, duration) =>
       Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name })
+    api.arriveTrip = arriveTrip
     api.sign = settleTrip
     api.finish = (part) => {
       if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, api)
