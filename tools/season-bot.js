@@ -240,6 +240,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const mobile = require('./mobile-service.js')
+    if (mobile.handles(s, ...args)) {
+      do {
+        if (!act(...mobile.command(s, ...args))) {
+          if (s.mobileShift) assert.ok(act('mobile', 'leave'))
+          return false
+        }
+      } while (s.mode === 'city' && s.mobileShift)
+      if (s.mode !== 'city') return false
+      increment(commands, args[0])
+      return true
+    }
     const bay = require('./power-bay-service.js')
     if (bay.handles(s, ...args)) {
       if (!act(...bay.open(...args))) return false
@@ -314,7 +326,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       const row = (actions[d()] ??= { attempts: 0, rejected: 0, charges: 0, subscriptions: [] })
       row.attempts++
       if (r.error) row.rejected++
-      else if (args[0] === 'charge') row.charges++
+      else if (args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift.plan !== 'boost') row.charges++
       else if (args[0] === 'subscribe') row.subscriptions.push(args.slice(1).join(':'))
     }
     if (r.error) {
@@ -384,7 +396,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         }
       }
     }
-    if (args[0] !== 'rhinitis' && Rhinitis.pending(s)) {
+    if (args[0] !== 'rhinitis' && !s.mobileShift && Rhinitis.pending(s)) {
       if (s.rhinitis.scene === 1) assert.ok(act('rhinitis', 'unfold'))
       assert.ok(act('rhinitis', 'pocket'))
     }

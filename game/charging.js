@@ -179,21 +179,20 @@
       )
       return
     }
-    api.pay(s, '共享充电宝 · 原地租用', q.fee)
-    api.advance(s, q.delay + first)
+    api.assert(false, '在充电柜上挑好线和租时。')
+  }
+  function finish(s, minutes, to, fee, dry, api) {
+    api.advance(s, minutes + last)
     if (s.mode === 'end') return
-    const dry = !reason(s)
-    api.advance(s, q.minutes + last)
-    if (s.mode === 'end') return
-    if (dry && !reason(s)) Power.transfer(s.p, shared, q.minutes, capacity, q.to)
+    if (dry && !reason(s)) Power.transfer(s.p, shared, minutes, capacity, to)
     const reading = W.power(s)
     api.note(
       s,
       '已归还充电宝',
       '原地租用 ' +
-        q.minutes +
+        minutes +
         ' 分钟 · ¥' +
-        q.fee +
+        fee +
         '。' +
         (!dry || reason(s)
           ? '水滴灯亮了。'
@@ -301,6 +300,9 @@
   }
   globalThis.Charging = Object.freeze({
     shared,
+    first,
+    last,
+    finish,
     capacity,
     own,
     fast,

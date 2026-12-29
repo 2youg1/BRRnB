@@ -15,7 +15,9 @@
   if (!globalThis.Produce) require('./produce.js')
   if (!globalThis.Stove) require('./stove.js')
   if (!globalThis.Hawker) require('./hawker.js')
+  if (!globalThis.Mobile) require('./mobile.js')
   const rooms = new Map([
+    ['mobile', { rules: Mobile, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' }],
     [
       'hawker',
       { rules: Hawker, view: () => HawkerRoom, skin: 'hawker', stop: '摊上还有热食，先把手上的活交了。' },

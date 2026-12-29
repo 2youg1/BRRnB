@@ -9,7 +9,7 @@ const clone = (s) => JSON.parse(JSON.stringify(s))
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...args) {
   const before = clone(s)
-  const r = bay.play(s, ...args)
+  const r = args[0] === 'charge' ? require('./mobile-service.js').play(s, ...args) : bay.play(s, ...args)
   assert.equal(r.error, undefined, [...args, r.error].join(' '))
   assert.deepEqual(clone(s), before)
   const file = Slot.read(Slot.exportText(r.s))
