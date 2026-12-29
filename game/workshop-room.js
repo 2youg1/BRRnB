@@ -28,289 +28,6 @@
   }
   const nightChatter = '老周的字条夹在扳手架上。早班按工单接车，八点我来。'
   const brass = (s) => s.faces?.[Faces.all.find((p) => p.parcel === '黄铜刻的黑马')?.id]?.[0]?.status === 'done'
-  let page, chat, topic, count, speech, motion, slot, tool, opened, delta, pushed, kit
-  function enter(s) {
-    opened = performance.now()
-    page = s.door || s.loc === 6 ? 'owner' : 'queue'
-    chat = count = 0
-    topic = ''
-    tool = 'clip'
-    pushed = false
-    kit = false
-    slot = ''
-    speech = motion = delta = null
-  }
-  function talk(name, text, live = true) {
-    return (
-      '<div class="wk-talk"' +
-      (live ? ' aria-live="polite"' : '') +
-      '><b>' +
-      name +
-      '</b><span>' +
-      text +
-      '</span></div>'
-    )
-  }
-  function scene(s, k, act, active) {
-    const place = M.garage(s)
-    const closed = !M.open(s) && !s.workshopShift && !speech
-    const hot = (id, label) =>
-      act('workshopview:' + id, '<span>' + label + '</span>', 'wk-hot wk-hot-' + id, 'aria-label="' + label + '"')
-    const hand =
-      active && !closed
-        ? hot('pump', '碰气压表') +
-          hot('bucket', '踢一脚红桶') +
-          hot('lift', '看升降机') +
-          hot('chat', s.loc === 0 && W.minute(s) < 480 ? '看早班条' : '问问师傅') +
-          hot('chess', '看棋盘')
-        : ''
-    return (
-      '<div class="wk-stage' +
-      (closed ? ' wk-closed' : '') +
-      '">' +
-      A.room(s, k, brass(s)) +
-      hand +
-      '<div class="wk-shutter"><strong>' +
-      place.name +
-      '</strong><small>' +
-      (closed ? '已落闸 · ' + place.hours : '进厂慢行') +
-      '</small></div></div>'
-    )
-  }
-  const clock = (s, extra = '') =>
-    '<div class="wk-clock"><time>' +
-    W.clock(s.t) +
-    '</time><span>' +
-    extra +
-    '</span><span>' +
-    M.garage(s).hours +
-    '</span></div>'
-  const main = (act, key, text, off = false) => act('workshop:' + key, text, 'wk-main', off ? 'disabled' : '')
-  function queue(s, act, bills) {
-    return (
-      '<div class="wk-queue">' +
-      M.ids
-        .map((id, i) => {
-          const q = M.ticket(s, id)
-          const reason = M.issue(s, q)
-          const bill = bills.find((b) => b.id === q.stamp)
-          const bonus = M.again(s, q) ? ' · 返工单' : ' · 首验另 ¥3'
-          const order =
-            '<span class="wk-ticket-side">' +
-            A.car(q.skin) +
-            '<small>' +
-            (bill ? '✓ 已交车' : q.guest) +
-            '</small></span>' +
-            '<span class="wk-order"><b>' +
-            q.title +
-            '<small>　' +
-            q.car +
-            '</small></b><span>“' +
-            (bill ? q.reply : q.line) +
-            '”</span>' +
-            '<small>' +
-            (bill
-              ? '结算 ¥' + bill.amount / 100
-              : reason || '约 ' + q.estimate + ' 分 · 交车 ¥' + q.wage + bonus) +
-            '</small></span>'
-          return act(
-            'workshop:take:' + q.id,
-            order,
-            'wk-ticket' + (bill ? ' wk-billed' : ''),
-            'aria-label="工单 ' +
-              (i + 1) +
-              '，' +
-              q.car +
-              '，' +
-              q.title +
-              '，' +
-              (bill ? '已交车' : reason || '接单，工钱 ' + q.wage + ' 元' + bonus) +
-              '"' +
-              (reason ? ' disabled' : '')
-          )
-        })
-        .join('') +
-      '</div>'
-    )
-  }
-  function records(s) {
-    const bills = s.l.entries.filter((r) => r.kind === 'wage' && r.id.startsWith('workshop/'))
-    const made = new Map()
-    for (const b of bills) {
-      const [, day, id] = b.id.split('/')
-      const q = M.ticket({ ...s, t: (Number(day) - 1) * W.D }, id)
-      if (q && b.label === '老周汽修 · ' + q.car) made.set(q.skin, { q, b })
-    }
-    const history = Array.from(made.values())
-      .reverse()
-      .map(
-        ({ q, b }) =>
-          '<div class="wk-stub">' +
-          A.car(q.skin) +
-          '<div><b>' +
-          q.car +
-          ' · ' +
-          q.title +
-          '</b><small>' +
-          W.when(b.at) +
-          '　¥' +
-          b.amount / 100 +
-          '</small><span>“' +
-          q.reply +
-          '”</span></div></div>'
-      )
-      .join('')
-    return (
-      '<div class="wk-log"><strong>旧单夹　' +
-      made.size +
-      ' 款车 · 共 ' +
-      bills.length +
-      ' 张</strong>' +
-      (history ? '<div>' + history + '</div>' : '<p>夹子空着。老周拿一张过期的减价券试了试弹簧。</p>') +
-      '</div>'
-    )
-  }
-  function vehicle(s, act) {
-    const place = M.garage(s)
-    const reason = M.ownerIssue(s)
-    const arrival = reason || (s.door >= 4 ? '尾门一推，锁扣又弹开了。' : '门扣有一道新磨痕。')
-    return (
-      '<section class="wk-visit"><div class="wk-stub">' +
-      A.mine(s) +
-      '<div><b>' +
-      Garage.name(s) +
-      ' · 尾门检修</b><span>' +
-      arrival +
-      '</span>' +
-      '<small>验车免费 · 委托师傅整修 ¥' +
-      place.price +
-      ' · 全程 ' +
-      place.total +
-      ' 分钟</small></div></div>' +
-      main(act, 'inspect', '交钥匙验车 · 5 分', !!reason) +
-      '</section>'
-    )
-  }
-  function lobby(s, act) {
-    const place = M.garage(s)
-    const bills = M.receipts(s)
-    const active = M.open(s)
-    const waiting = M.ids.map((id) => M.ticket(s, id)).find((q) => !bills.some((r) => r.id === q.stamp))
-    const skin = speech?.skin ?? (page === 'owner' ? 16 : (waiting?.skin ?? 16))
-    const speaker =
-      speech?.name || (!active ? '门口告示' : s.loc === 0 && W.minute(s) < 480 ? '早班条' : place.shop)
-    const text =
-      speech?.text ||
-      (!active
-        ? '卷闸门上了锁，门边的接车牌写着 ' + place.hours + '。'
-        : s.loc === 6
-          ? harbor[chat % harbor.length]
-          : W.minute(s) < 480
-            ? nightChatter
-            : talks[chat % talks.length])
-    const tab = (key, title) => act('workshopview:' + key, title, '', 'aria-pressed="' + (page === key) + '"')
-    const navigation =
-      active && s.loc === 0
-        ? '<div class="wk-tabs">' +
-          tab('queue', '接单打工') +
-          tab('owner', '修我的车') +
-          tab('log', '旧单夹') +
-          '<small>今日交车 ' +
-          bills.length +
-          ' 辆 · ¥' +
-          bills.reduce((n, b) => n + b.amount, 0) / 100 +
-          '</small></div>'
-        : ''
-    const panel = page === 'owner' ? vehicle(s, act) : page === 'log' ? records(s) : queue(s, act, bills)
-    return (
-      scene(s, skin, act, true) +
-      clock(s, s.loc === 6 ? '港区维修' : '北岸工业园') +
-      '<div class="wk-voice">' +
-      talk(speaker, text) +
-      (active ? act('workshopview:chat', s.loc === 0 && W.minute(s) < 480 ? '看字条' : '聊两句') : '') +
-      '</div>' +
-      navigation +
-      (active ? panel : '')
-    )
-  }
-  function service(s, act, p) {
-    const place = M.garage(s)
-    const quote = p.phase === 'quote',
-      checked = p.phase === 'checked'
-    const phase = quote ? 0 : checked ? 2 : 1
-    const note = [
-      p.door >= 4
-        ? '锁舌蹭着下沿，推到底又弹回来了。合页得扶正，锁扣往里挪。'
-        : '门扣边上有一线亮痕。现在还能关，合页该调了。要我动手吗？',
-      pushed
-        ? '听见了吧，就一声。别扳开关，握住把手往外拉一把。'
-        : '合页扶正了，锁扣也上了白脂。门我留了条缝，你试试。',
-      '咬住了吧？钥匙搁在回单上了。' +
-        (s.loc === 6 ? '当心台阶，甲板有霜。' : '走的时候慢点，门口那桶我还没收。'),
-    ][phase]
-    const detail = [
-      p.door >= 4 ? '尾门下沉，锁舌撞在槽外。' : '锁扣偏了，边上磨出一道亮线。',
-      pushed
-        ? '锁舌入槽，门边齐平。'
-        : s.bed === 'removed'
-          ? '门缝里露着一道空地板。'
-          : '门缝里露着一角铺盖。师傅把沾油的手套摘了。',
-      '试锁通过 · 等取车',
-    ][phase]
-    const totals = '共 ¥' + place.price + ' · 含验车 ' + place.total + ' 分钟'
-    const progress =
-      '<div class="wk-progress">' +
-      ['扶正合页', '挪正锁扣', '补白脂']
-        .map((name) => '<span>' + (quote ? '' : '✓ ') + name + '</span>')
-        .join('') +
-      '</div>'
-    const art = A.tailgate(!quote && !checked && pushed ? 'pushed' : p.phase, {
-      dock: s.loc === 6,
-      owner: s,
-      wear: p.door,
-      bed: s.bed !== 'removed',
-    })
-    const gate =
-      quote || checked
-        ? '<div class="wk-tailgate">' + art + '</div>'
-        : act(
-            pushed ? 'workshop:verify' : 'workshopview:push',
-            art + '<span>' + (pushed ? '握住把手往外拉 · 试锁 5 分' : '← 扶住右门，往里推合') + '</span>',
-            'wk-tailgate ' + (pushed ? 'wk-pull' : 'wk-push')
-          )
-    const action = quote
-      ? act('workshop:quit', '拿回钥匙') + main(act, 'authorize', '委托' + place.shop + ' · ¥' + place.price)
-      : checked
-        ? main(act, 'collect', '签收取车 · 5 分')
-        : pushed
-          ? ''
-          : act('workshopview:watch', '回看整修')
-    return (
-      '<div class="wk-service">' +
-      scene(s, 16, act, false) +
-      clock(s, '已用 ' + (s.t - p.at) / 60 + ' 分钟') +
-      '<div class="wk-voice">' +
-      talk(place.shop, '“' + note + '”') +
-      '</div><div class="wk-counter">' +
-      gate +
-      '<section class="wk-paper"><div><b>' +
-      ['验车报价', '完工 · 待试锁', '验收回单'][phase] +
-      '</b><span>' +
-      (quote ? '未付款' : '✓ 已付款') +
-      '</span></div>' +
-      '<b>' +
-      Garage.name(s) +
-      ' · 尾门检修</b><p>' +
-      detail +
-      '</p>' +
-      progress +
-      '<small>' +
-      totals +
-      '</small><div class="wk-actions">' +
-      action +
-      '</div></section></div></div>'
-    )
-  }
   const calls = [
     {
       trade: '补胎师傅',
@@ -346,657 +63,792 @@
       checked: '抬起 10 公斤砝码，显示从 10 kg 回到 0 kg，警示灯熄了。',
     },
   ]
-  function roadside(s, act, p) {
-    const done = !p
-    const e = done ? speech.incident : M.roadside(s, p.key, p.at)
-    const phase = done ? speech.phase : p.phase
-    const item = calls[e.variant ?? 0]
-    const paid = ['repaired', 'checked', 'collect'].includes(phase)
-    const arrived = phase === 'arrived'
-    const quote = phase === 'quote'
-    const inspect = arrived || phase === 'repaired'
-    const artwork = A.field(e.variant ?? 0, phase, kit)
-    const note = done
-      ? speech.text
-      : arrived
-        ? kit
-          ? item.tool
-          : item.start
-        : quote
-          ? item.quote
-          : phase === 'checked'
-            ? item.checked
-            : item.fixed
-    const source = done ? speech.name : arrived ? '车旁' : item.trade
-    const button = inspect
-      ? act(
-          'workshop:' + (arrived ? 'inspect' : 'verify'),
-          artwork + '<span>' + (arrived ? item.inspect : item.verify) + ' · 5 分</span>',
-          'wk-tailgate wk-field'
-        )
-      : '<div class="wk-tailgate wk-field">' + artwork + '</div>'
-    const head = done
-      ? paid
-        ? '签收回单'
-        : '已撤单'
-      : { arrived: '师傅到场', quote: '验车报价', repaired: '完工 · 等复检', checked: '复检通过' }[phase]
-    const actions = done
-      ? act('close', '收起回单', 'wk-main')
-      : arrived
-        ? act('workshop:quit', '收回钥匙') +
-          (s.items.tool ? act('workshopview:kit', '用工具箱看看', '', 'aria-pressed="' + kit + '"') : '')
-        : quote
-          ? act('workshop:quit', '先不修') + main(act, 'authorize', '委托' + item.trade + ' · ¥' + e.price)
-          : phase === 'repaired'
-            ? act('workshopview:watch', '回看现场')
-            : main(act, 'collect', '签收取车 · 5 分')
-    const steps = item.work.map((part) => '<span>' + (paid ? '✓ ' : '') + part + '</span>').join('')
-    return (
-      '<div class="wk-service wk-road"><div class="wk-stage">' +
-      A.road(s) +
-      '</div>' +
-      '<div class="wk-clock"><time>' +
-      W.clock(s.t) +
-      '</time><span>' +
-      Garage.name(s) +
-      '</span><span>' +
-      W.zones[s.loc][0] +
-      '</span></div><div class="wk-voice">' +
-      talk(source, note) +
-      '</div><div class="wk-counter">' +
-      button +
-      '<section class="wk-paper"><div><b>' +
-      head +
-      '</b><span>' +
-      (paid ? '✓ 已付款' : '未付款') +
-      '</span></div>' +
-      '<b>' +
-      e.title +
-      '</b><p>' +
-      e.remedy +
-      '</p><div class="wk-progress">' +
-      steps +
-      '</div><small>工料共 ¥' +
-      e.price +
-      ' · 全程 ' +
-      e.min +
-      ' 分钟</small><div class="wk-actions">' +
-      actions +
-      '</div></section></div></div>'
-    )
+  let current, motion, picked, tool, topic, count, message, kit, final, last, release, focus, actionAt, swing
+  const command = (go) => (go.startsWith('@') ? 'workshopview:' + go.slice(1) : 'workshop:' + go)
+  function enter() {
+    Foreman.load()
+    final = last = focus = swing = null
+    motion = topic = picked = tool = message = ''
+    count = 0
+    kit = false
+    actionAt = performance.now()
   }
-  function choose(act, u, key, n, text, cls, off = false, label = '') {
-    const marked = u.mark && u.mark[0] === key && u.mark[1] === n
-    return act(
-      'workshop:' + key + ':' + n,
-      text,
-      cls + (marked ? ' wk-mark' : '') + (slot === key + n ? ' wk-hit' : ''),
-      (off ? 'disabled ' : '') + (label ? 'aria-label="' + label + '"' : '')
-    )
-  }
-  const dim = (u) => !!u.fitted.length
-  function grid(q, u, act) {
-    const lamp = q.id === 'lamp'
-    const parts = M.cells
-      .map((cell, i) => {
-        const wire = lamp && ['上', '右', '下', '左'].filter((_, bit) => u.tiles[i] & (1 << bit)).join('接')
-        const label =
-          cell +
-          (lamp
-            ? '瓷座，' + wire + (u.live[i] ? '，有电' : '，无电') + '，旋转'
-            : '，' + (u.dents[i] ? '凹' : '平') + '，按吸盘')
-        const source = lamp ? (u.input === i ? ' wk-input' : u.output === i ? ' wk-output' : '') : ''
-        const icon = lamp ? A.wire(u.tiles[i], u.live[i]) : A.metal(u.dents[i], slot === 'press' + i)
-        return choose(act, u, lamp ? 'turn' : 'press', i, icon, 'wk-cell' + source, dim(u), label)
-      })
-      .join('')
-    return (
-      '<div class="wk-grid ' +
-      (lamp ? 'wk-wire' + (u.lit ? ' wk-lit' : '') : 'wk-metal') +
-      '">' +
-      parts +
-      '</div>'
-    )
-  }
-  function wheel(u, act) {
-    const blocks = u.weights.reduce((n, b) => n + b, 0)
-    const chips = M.directions
-      .map((name, n) => {
-        const off = dim(u) || (tool === 'clip' ? blocks === 5 : !u.weights[n])
-        return choose(
-          act,
-          u,
-          tool,
-          n,
-          '<b>' + ['→', '↘', '↙', '←', '↖', '↗'][n] + '</b><small>' + u.weights[n] * 5 + 'g</small>',
-          'wk-weight wk-weight-' + n,
-          off,
-          name + '方，已夹 ' + u.weights[n] * 5 + ' 克，' + (tool === 'clip' ? '加一块' : '摘一块')
-        )
-      })
-      .join('')
-    const mode = (id, title) =>
-      act('workshopview:' + id, title, '', 'aria-pressed="' + (tool === id) + '"' + (dim(u) ? ' disabled' : ''))
-    return (
-      '<div class="wk-wheel">' +
-      A.balance(u) +
-      chips +
-      '</div><div class="wk-switch">' +
-      mode('clip', '夹一块') +
-      mode('pluck', '摘一块') +
-      (blocks < 5 ? '<span class="wk-grab" aria-hidden="true">5 g</span>' : '') +
-      '<small>盘中 ' +
-      (5 - blocks) +
-      ' 块</small></div>'
-    )
-  }
-  function latch(u, act) {
-    const nuts = u.loose
-      .map((v, i) => {
-        const name = i ? '右轨' : '左轨'
-        const nut = choose(
-          act,
-          u,
-          'nut',
-          i,
-          A.part('wheel', i, v) + (v ? '拧紧' : '松开') + name,
-          'wk-nut',
-          dim(u)
-        )
-        const slide = (j) =>
-          choose(
-            act,
-            u,
-            'rail',
-            j,
-            ['↖', '↘', '↗', '↙'][j],
-            'wk-slide',
-            dim(u) || !v || u.rails[i] === (j % 2 ? 3 : -3),
-            M.slides[j]
-          )
-        return '<div>' + nut + '<div>' + slide(i * 2) + slide(i * 2 + 1) + '</div></div>'
-      })
-      .join('')
-    return '<div class="wk-lock">' + A.latch(u) + '</div><div class="wk-nuts">' + nuts + '</div>'
-  }
-  function status(q, u) {
-    if (u.error) return u.error
-    if (u.mark) {
-      const [key, n] = u.mark
-      const what = {
-        turn: M.cells[n] + '瓷座拧一格',
-        press: '按' + M.cells[n],
-        clip: '往' + M.directions[n] + '夹一块',
-        pluck: '从' + M.directions[n] + '摘一块',
-        nut: (u.loose?.[n] ? '拧紧' : '松开') + (n ? '右轨' : '左轨'),
-        rail: M.slides[n],
-      }
-      return '粉笔圈 · ' + what[key]
+  function select(s, a, b) {
+    motion = a
+    swing = null
+    actionAt = performance.now()
+    message = ''
+    if (a === 'tool') tool = b
+    if (a === 'ticket' || a === 'back') {
+      picked = b ?? ''
+      if (a === 'back' || picked === undefined) picked = ''
+      final = null
+      focus = picked ? 'take:' + picked : '@ticket:wheel'
     }
-    if (u.fitted.length === q.parts.length) return '装复完毕，等试车。'
-    if (u.fitted.length) return q.guide
-    if (q.id === 'panel')
-      return u.dents.some(Boolean)
-        ? '灯纹断在' + M.cells.filter((_, i) => u.dents[i]).join('、') + '。'
-        : '灯纹笔直。'
-    if (q.id === 'lamp')
-      return u.lit
-        ? '试灯亮了。'
-        : u.live.some(Boolean)
-          ? M.check(q.id, u)
-          : '电源在' + M.cells[u.input] + '，铜片还没接上。'
-    if (q.id === 'wheel') {
-      const x = u.x * 2 + u.y
-      return x || u.y
-        ? '偏重 · ' +
-            (x < 0 ? '向左' : x > 0 ? '向右' : '') +
-            (u.y < 0 ? '上' : u.y > 0 ? '下' : '') +
-            '，离中心 ' +
-            M.radius(u.x, u.y) +
-            ' 格'
-        : '红珠稳在十字心。'
-    }
-    const [a, b] = u.rails
-    const find = (n, small, larger) => (n ? (n < 0 ? small : larger) + Math.abs(n) + ' 格 ' : '')
-    return (
-      (a || b ? '锁舌偏' + find(a - b, '左', '右') + find(a + b, '上', '下') + '。' : '锁舌已对中。') +
-      (u.loose.some(Boolean) ? '螺母松着。' : '两侧已拧紧。')
-    )
-  }
-  function tuning(q, u, act) {
-    const g = q.gauge
-    const options = g.ticks
-      .map((tick, i) =>
-        act(
-          'workshop:dial:' + i,
-          tick + '<small>' + g.unit + '</small>',
-          'wk-notch',
-          'aria-pressed="' + (u.dial === i) + '"' + (u.dial === i || dim(u) ? ' disabled' : '')
-        )
-      )
-      .join('')
-    return (
-      '<div class="wk-instrument"><b>' +
-      q.fastener +
-      '</b><small>调档 1 分 · 装一件 1 分</small></div>' +
-      '<div class="wk-tuning"><div class="wk-setting">' +
-      A.assembly(q, u) +
-      '</div><div><div class="wk-spec">铭牌 · ' +
-      g.label +
-      ' <b>' +
-      g.ticks[g.set] +
-      ' ' +
-      g.unit +
-      '</b></div><div class="wk-scale" role="group" aria-label="调' +
-      q.fastener +
-      '的档位">' +
-      options +
-      '</div></div></div>'
-    )
-  }
-  function bench(q, u, act, fitting) {
-    const apparatus = q.id === 'wheel' ? wheel(u, act) : q.id === 'latch' ? latch(u, act) : grid(q, u, act)
-    const done = u.fitted.length === q.parts.length
-    const on = !!u.fitted.length
-    const help = act(
-      'workshop:chalk',
-      '请师傅画一笔 · 3 分',
-      '',
-      on || u.mark || !M.check(q.id, u) ? 'disabled' : ''
-    )
-    const reset = on
-      ? act('workshop:unfit', '拆回台上 · 2 分')
-      : act('workshop:reset', '复原 · 3 分', '', !u.adjusted ? 'disabled' : '')
-    const parts = q.parts
-      .map((part, i) => {
-        const fitted = u.fitted.includes(i)
-        return choose(
-          act,
-          u,
-          'fit',
-          i,
-          A.part(q.id, i, fitted) + (fitted ? '✓ ' : '') + part,
-          'wk-part',
-          fitted || !u.adjusted || u.loose?.some(Boolean) || u.dial === null
-        )
-      })
-      .join('')
-    return (
-      '<div class="wk-bench"><div class="wk-instrument"><b>' +
-      q.kit +
-      '</b><small>每次 2 分</small></div>' +
-      apparatus +
-      '<p class="wk-reading' +
-      (u.error ? ' wk-error' : '') +
-      '" role="status">' +
-      status(q, u) +
-      '</p>' +
-      '<div class="wk-aux">' +
-      help +
-      reset +
-      '</div></div><div class="wk-fit">' +
-      tuning(q, u, act) +
-      '<span>' +
-      (u.dial === null ? '先照铭牌选档。' : '') +
-      q.guide +
-      '</span>' +
-      (u.error && fitting
-        ? '<p class="wk-fit-warning' + (u.dial !== q.gauge.set ? ' wk-bad-dial' : '') + '">' + u.error + '</p>'
-        : '') +
-      '<div class="wk-parts">' +
-      parts +
-      '</div>' +
-      main(act, 'test', q.test + ' · 5 分', !done) +
-      '</div>'
-    )
-  }
-  function work(s, act, p) {
-    const q = M.current(s),
-      u = M.replay(p, q)
-    const meter =
-      '<div class="wk-pay"><span>' +
-      q.car +
-      '</span><b>工钱 ¥' +
-      q.wage +
-      (u.clean && !M.again(s, q) ? ' · 首验另 ¥3' : ' · 返工中') +
-      '</b></div>'
-    const quit =
-      '<div class="wk-end"><span>' +
-      (Workload.sensation(s) || '已忙 ' + u.minutes + ' 分钟') +
-      '</span>' +
-      act('workshop:quit', '交还工具') +
-      '</div>'
-    const stage = scene(s, q.skin, act, false) + clock(s, '19:00 落闸') + meter
-    if (!u.diagnosed) {
-      const found = u.examined.length === q.spots.length
-      const read = q.spots
-        .map(
-          (name, i) =>
-            '<div>' +
-            A.sample(q, u, i) +
-            '<b>' +
-            name +
-            '</b><span>' +
-            (u.examined.includes(i) ? (i === q.fault ? q.faulty : q.normal) : '未测') +
-            '</span></div>'
-        )
-        .join('')
-      const spots = q.spots
-        .map((name, i) =>
-          choose(
-            act,
-            u,
-            'probe',
-            i,
-            '<span>' + (u.examined.includes(i) ? (i === q.fault ? '！' : '✓') : '＋') + '</span>',
-            'wk-point wk-point-' + i,
-            u.examined.includes(i),
-            q.instrument + '，' + name
-          )
-        )
-        .join('')
-      const art = A.inspect(q, u)
-      const probe = found ? '' : '<span class="wk-probe" aria-hidden="true">' + A.tester(q.id) + '</span>'
-      return (
-        stage +
-        '<div class="wk-voice">' +
-        talk(q.guest, '“' + q.line + '”') +
-        '</div><div class="wk-inspect">' +
-        '<div class="wk-detector wk-detector-' +
-        q.id +
-        '">' +
-        art +
-        spots +
-        '</div>' +
-        '<div><div class="wk-instrument"><b>' +
-        probe +
-        q.instrument +
-        '</b><small>每处 1 分</small></div><div class="wk-checks" role="status">' +
-        read +
-        '</div>' +
-        main(
-          act,
-          'diagnose',
-          found
-            ? q.spots[q.fault] + ' · ' + q.detach + ' · 3 分'
-            : u.examined.length
-              ? '再测另一处，作个对照'
-              : '先比对两处读数',
-          !found
-        ) +
-        '</div></div>' +
-        quit
-      )
-    }
-    return (
-      '<div class="wk-working"><div class="wk-jobhead">' +
-      stage +
-      '<div class="wk-manual"><b>' +
-      q.spots[q.fault] +
-      ' · ' +
-      q.tool +
-      '</b><p>' +
-      q.intro +
-      '</p><span>' +
-      q.tip +
-      '</span></div></div>' +
-      bench(q, u, act, p.steps.at(-1)[0] === 'fit') +
-      quit +
-      '</div>'
-    )
-  }
-  function view(s, { act }) {
-    const p = s.workshopShift
-    if (p?.id === 'roadside' || (!p && page === 'roadside'))
-      return ['流动检修', '<div class="wk-room">' + roadside(s, act, p) + '</div>']
-    const body = !p ? lobby(s, act) : p.id === 'owner' ? service(s, act, p) : work(s, act, p)
-    return [M.garage(s).name, '<div class="wk-room">' + body + '</div>']
-  }
-  function select(s, a) {
-    speech = null
-    slot = ''
-    if (a === 'clip' || a === 'pluck') tool = a
-    if (a === 'push') {
-      pushed = true
-      motion = a
-    }
-    if (a === 'watch') motion = 'authorize'
-    if (a === 'kit') {
-      kit = !kit
-      motion = 'kit'
-    }
-    if (['queue', 'owner', 'log'].includes(a)) {
-      page = a
-      motion = 'arrange'
-    }
-    if (a === 'chat') {
-      chat++
-      motion = 'wave'
-    }
+    if (a === 'kit') kit = !kit
     if (a === 'chess' && brass(s)) a = 'brass'
-    if (Object.hasOwn(chatter, a)) {
-      count = topic === a ? count + 1 : 0
-      topic = a
-      speech = {
-        name: { pump: '空压机', bucket: '红桶', lift: '升降机', chess: '棋盘', brass: '黑马' }[a],
-        text: chatter[a][count % chatter[a].length],
-      }
-      motion = a
+    count = topic === a ? count + 1 : 0
+    topic = a
+    if (Object.hasOwn(chatter, a)) message = chatter[a][count % chatter[a].length]
+    if (a === 'tea') message = '搪瓷杯下藏着一颗十号套筒。茶叶都泡出六个角了。'
+    if (a === 'chat') {
+      const lines = s.loc === 6 ? harbor : talks
+      message = lines[(count + 1) % lines.length]
     }
+    if (a === 'tray') message = '磁铁吸住了退下来的螺丝。攒齐了再挪件。'
+    if (a === 'log') {
+      const logs = s.l.entries.filter((e) => e.kind === 'wage' && e.id.startsWith('workshop/')).reverse()
+      const r = logs[count % logs.length]
+      message = r
+        ? '第 ' +
+          W.day({ t: r.at }) +
+          ' 天 ' +
+          W.clock(r.at) +
+          ' · ' +
+          r.label +
+          ' · 结清 ¥' +
+          r.amount / 100 +
+          '。'
+        : '回单夹是空的。车主签收后，工钱和回单一块儿来。'
+    }
+    if (a === 'scale') message = '游标已经卡在这一档。'
+    if (a === 'handle')
+      message = current?.order ? '漆线没对上的那端还松着。' : '对准双三角的托点。升到白色记号，再打灯。'
   }
   function after(old, s, args, events) {
     if (args[0] !== 'workshop') return
-    const [, a, b] = args,
-      p = s.workshopShift
+    const [, a, b] = args
+    actionAt = performance.now()
+    last = a + (b?.split('.')[0] ?? '')
     motion = a
-    pushed = false
-    speech = null
+    const p = s.workshopShift
+    picked = topic = message = ''
     kit = false
-    slot = a + (b ?? '')
-    if (a === 'call' || old.workshopShift?.id === 'roadside') {
-      if (!p && s.mode === 'city') {
-        const order = old.workshopShift
-        const last = events.find((e) => e.title.endsWith('流动检修单'))
-        const incident = a === 'call' ? M.roadside(old, b) : M.roadside(old, order.key, order.at)
-        page = 'roadside'
-        speech = { name: last.title, text: last.text, phase: a, incident }
-      }
-      return
-    }
-    if (a === 'take' || a === 'reset') tool = 'clip'
-    if (p) {
-      if (p.id !== 'owner') {
-        const u = M.replay(p, M.current(s))
-        if (a === 'chalk' && ['clip', 'pluck'].includes(u.mark?.[0])) tool = u.mark[0]
-        if (a === 'clip' || a === 'pluck' || a === 'rail') {
-          const prev = M.replay(old.workshopShift, M.current(old))
-          const point = (v) => {
-            if (v.rails) return [9 * (v.rails[0] - v.rails[1]), 9 * (v.rails[0] + v.rails[1])]
-            const scale = 57 / Math.max(5, M.radius(v.x, v.y))
-            return [(v.x + v.y / 2) * scale, v.y * scale * 0.866]
-          }
-          const now = point(u)
-          delta = point(prev).map((n, i) => n - now[i])
-        }
-        if (u.error && a !== 'chalk') motion = a === 'fit' ? 'slip' : 'fail'
-      }
-      return
-    }
-    const q = M.current(old)
-    page = q ? 'queue' : 'owner'
-    const last = events.find((e) => /^(交车 · |交还工位|撤下验车单|取回车钥匙)/.test(e.title))
-    if (last)
-      speech = {
-        name: last.title,
-        text: (q && a === 'test' && last.title.startsWith('交车') ? q.done : '') + last.text,
-        skin: q?.skin ?? 16,
-      }
-  }
-  function panelKeys(room) {
-    const grid = room.querySelector('.wk-grid')
-    if (!grid) return
-    const cells = [...grid.querySelectorAll('button')]
-    function shadow(index) {
-      if (!grid.classList.contains('wk-metal')) return
-      cells.forEach((el, i) =>
-        el.classList.toggle(
-          'wk-shadow',
-          index >= 0 && Math.abs((i % 3) - (index % 3)) + Math.abs(Math.floor(i / 3) - Math.floor(index / 3)) <= 1
-        )
+    if (!p) {
+      const log = events.find((e) =>
+        /^(交车 · |交还工位|撤下验车单|取回车钥匙|签收流动检修单|撤下流动检修单)/.test(e.title)
       )
-    }
-    cells.forEach((el, i) => {
-      el.onpointerenter = () => {
-        if (!el.disabled) shadow(i)
-      }
-      el.onpointerleave = () => shadow(-1)
-      el.onfocus = () => shadow(i)
-      el.onblur = () => shadow(-1)
-      el.onkeydown = (e) => {
-        const delta = { ArrowUp: -3, ArrowDown: 3, ArrowRight: 1, ArrowLeft: -1 }[e.key]
-        if (!delta || e.altKey || e.metaKey || e.ctrlKey) return
-        e.preventDefault()
-        const to = i + delta
-        if (cells[to] && Math.abs((to % 3) - (i % 3)) <= 1) cells[to].focus()
-      }
-    })
-  }
-  function manual(room) {
-    const hook = room.querySelector('.wk-hook')
-    const handle = hook || room.querySelector('.wk-grab, .wk-probe')
-    if (!handle) return
-    const probe = handle.matches('.wk-probe')
-    handle.onpointerdown = (e) => {
-      if (!e.isPrimary || e.button !== 0) return
-      const ghost = hook ? null : handle.cloneNode(true)
-      if (ghost) {
-        ghost.classList.add('wk-drag')
-        room.append(ghost)
-      } else hook.classList.add('wk-dragging')
-      let target
-      function drag(event) {
-        if (e.pointerId !== event.pointerId) return
-        const x = event.clientX,
-          y = event.clientY
-        target?.classList.remove('wk-shadow')
-        if (ghost) {
-          ghost.style.left = x + 'px'
-          ghost.style.top = y + 'px'
-          target = document
-            .elementFromPoint(x, y)
-            ?.closest(probe ? '.wk-point:not(:disabled)' : '.wk-weight:not(:disabled)')
-        } else {
-          const dx = x - e.clientX,
-            dy = y - e.clientY
-          const i = dx < 0 ? (dy < 0 ? 0 : 3) : dy < 0 ? 2 : 1
-          const next = room.querySelector('[data-go="workshop:rail:' + i + '"]:not(:disabled)')
-          target = Math.min(Math.abs(dx), Math.abs(dy)) > 6 ? next : null
-          hook.style.translate = target ? Math.sign(dx) * 8 + 'px ' + Math.sign(dy) * 8 + 'px' : ''
+      if (log)
+        final = {
+          title: log.title,
+          text: log.text,
+          skin: M.current(old)?.skin ?? 16,
+          road: old.workshopShift?.id === 'roadside',
         }
-        target?.classList.add('wk-shadow')
+      tool = ''
+      focus = null
+    } else {
+      if (
+        ['take', 'pad', 'lift', 'light', 'wipe', 'diagnose', 'part', 'seat', 'test', 'unfit', 'reset'].includes(a)
+      )
+        tool = ''
+      const q = M.current(s)
+      if (!q) return
+      const u = M.replay(p, q)
+      if (
+        (a === 'fit' && u.fitted.length === q.parts.length) ||
+        (a === 'remove' && u.removed.length === q.strip.length) ||
+        (a === 'diagnose' && u.diagnosed)
+      )
+        swing = null
+      if (a === 'fit' && u.fitted.length === q.parts.length) focus = 'test'
+      if (a === 'chalk' && u.mark) {
+        const [op, i] = u.mark
+        tool = M.toolFor(q, op, i)
+        focus = op + ':' + i
       }
-      handle.setPointerCapture(e.pointerId)
-      drag(e)
-      handle.onpointermove = drag
-      const end = (event) => {
-        if (e.pointerId !== event.pointerId) return
-        if (event.type === 'pointerup') drag(event)
-        if (hook) {
-          hook.style.translate = ''
-          hook.classList.remove('wk-dragging')
+      if (a === 'probe' && u.examined.length === 2) tool = ''
+      if (a === 'remove' && u.removed.length === q.strip.length) tool = ''
+      if (a === 'test' && u.passed) focus = 'deliver'
+      if (u.error) motion = 'slip'
+    }
+  }
+  function shiftLine(q, u) {
+    if (u.passed) return q.done + ' 钥匙交还给' + q.guest + '。'
+    if (u.error) return u.error
+    if (u.pad !== q.slot) return '车身下有两枚三角印，橡胶垫只托这块加强筋。'
+    if (u.height !== q.height) return '支臂托稳了。立柱上两道白粉笔印，是今天的锁止高度。'
+    if (!u.light) return '保险销入孔了。把检修灯挂在中间夹座。'
+    if (!u.dry) return '轮拱还在往下淌泥水。用除冰布把测点擦干。'
+    if (!u.diagnosed) {
+      const lines = u.examined.map((i) => q.spots[i] + ' · ' + (q.fault === i ? q.faulty : q.normal))
+      if (lines.length === 2) return lines.join('') + ' 用' + M.tools[q.opener] + '拆有毛病的那边。'
+      return (lines[0] ?? '') + '用' + M.tools[q.tester] + q.instrument + '，两处对照。'
+    }
+    if (u.removed.length < q.strip.length)
+      return {
+        wheel: '用套筒交叉松四颗螺母。先松一颗，再松它对面的。',
+        lamp: u.removed.length ? '起子先卸地线，再松压板。' : '保险还在，用绝缘钳拔下来再动地线。',
+        panel: '用塑料撬片松开两侧饰条。别把板漆撬花了。',
+        latch: '用套筒松开两侧压板，留着蓝油印找正。',
+      }[q.id]
+    if (u.part !== q.match) return '仓库送来三种' + q.spare + '，按旧件钢印挑一件。'
+    if (u.seated) {
+      if (u.fitted.length === q.parts.length) return q.parts.length + ' 处都复装了。' + q.test + '，听听动静。'
+      const speed = q.gauge.ticks[u.dial]
+      if (speed === undefined) return '看铭牌，调好' + q.fastener + '的刻度。'
+      const name = q.id === 'panel' && !u.fitted.length ? '手套' : M.tools[q.finisher]
+      return name + ' · ' + speed + ' ' + q.gauge.unit + '。' + q.guide
+    }
+    if (u.mark) return '白粉笔圈了个记号。' + (u.mark[0] === 'pluck' ? '用拔钳取下一块。' : q.tip)
+    if (u.adjusted && !M.check(q.id, u))
+      return q.id === 'panel' ? '灯纹接直了。拿起底板贴膜收尾。' : '看着顺了。把右手边那件装回去，再试车。'
+    return q.id === 'latch' ? '扳手松两边，戴手套沿斜轨挪蓝印。对准黄框后锁紧。' : q.tip
+  }
+  function serviceLine(m) {
+    const { p, shop, order: o, call } = m
+    const owner = o.owner
+    switch (p.phase) {
+      case 'sight':
+        return '门边夹了两张试纸。你指给我看，哪头蓝印浅？'
+      case 'arrived':
+        return kit ? call.tool : call.start + ' ' + call.inspect + '，我来测。'
+      case 'review':
+        return '尾门换垫、调合页和锁扣只收 ¥' + shop.price + '。哪行是复写纸蹭的？不放心我再核一遍。'
+      case 'quote':
+        if (o.extra >= 0) return '刚才串了行。这张核过了，尾门工料 ¥' + shop.price + '。你看清了再签。'
+        return owner ? '隔垫磨薄了。换垫、调合页、对锁扣，工料合计 ¥' + shop.price + '。' : call.quote
+      case 'opened':
+        return '我拆下来了。你对一下旧件钢印，指给我看用哪件。'
+      case 'installed':
+        return '新件装上了。帮我照照哪边漆线还断着，我把它紧到位。'
+      case 'repaired':
+        return owner ? '合页扶正，锁扣也上了白脂。推右门，试试贴不贴。' : call.fixed
+      case 'snag':
+        return '门弹回来了。指一下哪头门封卷了边，我再返一下。'
+      case 'pushed':
+        return o.snag ? '卷边翻好了。现在回拉把手，看咬得紧不紧。' : '锁舌进槽。回拉把手，看咬得紧不紧。'
+      case 'checked':
+        return owner ? '拉不动，门缝也齐了。拿好钥匙。' : call.checked
+    }
+  }
+  function model(s) {
+    const p = s.workshopShift,
+      q = M.current(s),
+      u = q && M.replay(p, q)
+    const order = p && !q ? M.order(s, p) : null
+    const road = p?.id === 'roadside' || !!final?.road
+    const incident = p && road ? M.roadside(s, p.key, p.at) : null
+    const call = incident && {
+      ...calls[incident.variant ?? 0],
+      reading: ['230 kPa', '0 mm', '0 kg'][incident.variant ?? 0],
+    }
+    const chosen = u?.passed ? q : M.ticket(s, picked)
+    const m = {
+      s,
+      own: A.fleet(s),
+      p,
+      q,
+      u,
+      road,
+      order,
+      incident,
+      call,
+      chosen,
+      active: M.open(s),
+      shop: M.garage(s),
+      harbor: s.loc === 6,
+      brass: brass(s),
+      bills: M.receipts(s),
+      weather: W.weather(s),
+      final,
+      kit,
+      tool,
+      topic,
+      last,
+    }
+    const { shop, active } = m
+    const name = q
+      ? u.passed
+        ? q.guest
+        : q.guest + ' · ' + q.car
+      : order
+        ? (call?.trade ?? shop.shop)
+        : chosen
+          ? chosen.guest
+          : (final?.title ?? (!active ? '落闸' : shop.shop))
+    const text =
+      message ||
+      (u
+        ? shiftLine(q, u)
+        : order
+          ? serviceLine(m)
+          : final
+            ? final.text
+            : chosen
+              ? M.issue(s, chosen) ||
+                '“' +
+                  chosen.line +
+                  '” 约 ' +
+                  chosen.estimate +
+                  ' 分钟，验收 ¥' +
+                  chosen.wage +
+                  (M.again(s, chosen) ? '。' : '，首验另拿 ¥3。')
+              : !active
+                ? '卷闸门上了锁，门边的接车牌写着 ' + shop.hours + '。'
+                : m.harbor
+                  ? harbor[0]
+                  : W.minute(s) < 480
+                    ? nightChatter
+                    : s.door
+                      ? '自家车就把钥匙搁台上。想挣工钱，夹子上还有活。'
+                      : '想挣工钱，翻翻夹子上的工单。接哪张，拿哪把钥匙。')
+    return { ...m, name, text }
+  }
+  function view(s, { act }) {
+    current = model(s)
+    const { road, shop, p, q, name, text, weather, order } = current
+    const title = road ? W.zones[s.loc][0] + ' · 流动检修' : shop.name
+    const time = W.clock(s.t)
+    const quit = q || ['quote', 'review', 'arrived', 'sight'].includes(p?.phase)
+    const sky = weather.sky + ' ' + Math.round(weather.temp) + '℃'
+    const ticker =
+      '<div class="wk-clock"><b>' +
+      title +
+      '</b><time>' +
+      time +
+      '</time><span>' +
+      sky +
+      '</span><em>¥' +
+      (s.l.cash / 100).toLocaleString('zh-CN') +
+      '</em></div>'
+    const end = quit ? act('workshop:quit', order ? '撤单' : '交工', 'wk-leave') : ''
+    const line =
+      '<div class="wk-speech" role="status"><b>' +
+      htmlText(name) +
+      '</b><span>' +
+      htmlText(text) +
+      '</span></div>'
+    return [
+      title,
+      '<div class="wk-room"><canvas class="wk-view"></canvas><canvas class="wk-fx"></canvas><div class="wk-things"></div>' +
+        ticker +
+        end +
+        line +
+        '<div class="wk-tooltip" hidden></div></div>',
+    ]
+  }
+  function value(s, a, b) {
+    const q = M.current(s)
+    return q && M.toolFor(q, a, Number(b)) ? b + '.' + tool : b
+  }
+  function paintFrame(p, fx, now, still, drag, hover) {
+    const { m, w, h } = p
+    const { ctx, rect, ellipse, halo, line } = fx
+    const age = still ? 0 : (now - actionAt) / 1000
+    const frame = Math.floor(age * 9)
+    ctx.clearRect(0, 0, w, h)
+    if (p.figure) {
+      const { x, y, size } = p.figure
+      const pose =
+        m.p?.phase === 'review'
+          ? 'sweat'
+          : motion === 'tea'
+            ? 'tea'
+            : motion === 'bucket'
+              ? 'shock'
+              : motion === 'chess'
+                ? 'wink'
+                : motion === 'chat'
+                  ? 'pitch'
+                  : m.final
+                    ? 'sold'
+                    : m.chosen
+                      ? 'bid'
+                      : m.p?.phase === 'quote'
+                        ? 'firm'
+                        : m.p?.phase === 'checked'
+                          ? 'calm'
+                          : m.p
+                            ? 'inspect'
+                            : 'welcome'
+      ctx.save()
+      ctx.beginPath()
+      const silhouette = [
+        [7, 350],
+        [8, 338],
+        [30, 298],
+        [49, 285],
+        [99, 261],
+        [131, 219],
+        [135, 219],
+        [128, 181],
+        [109, 181],
+        [98, 155],
+        [100, 126],
+        [108, 124],
+        [94, 80],
+        [96, 57],
+        [119, 27],
+        [140, 12],
+        [206, 6],
+        [237, 20],
+        [253, 39],
+        [258, 71],
+        [252, 110],
+        [264, 118],
+        [265, 157],
+        [250, 168],
+        [249, 196],
+        [271, 202],
+        [307, 253],
+        [332, 266],
+        [355, 284],
+        [355, 351],
+        [349, 354],
+        [8, 354],
+      ]
+      for (const [i, [u, v]] of silhouette.entries()) {
+        const a = x + (u * size) / 362,
+          b = y + (v * size) / 362
+        if (!i) ctx.moveTo(a, b)
+        else ctx.lineTo(a, b)
+      }
+      ctx.closePath()
+      ctx.clip()
+      Foreman.paint(ctx, x, y, size, Foreman.pose(pose, age))
+      ctx.restore()
+    }
+    if (p.arm) {
+      const { x, y, side, k, kind } = p.arm
+      const tug = !still && age < 1.5 ? Math.sin(frame * 1.3) * 0.22 : 0
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, w, p.ledge)
+      ctx.clip()
+      const sleeve = (u, v) => {
+        ctx.save()
+        const scale = Math.max(k, (p.ledge - v) / 115)
+        const reach = 1.4 * { driver: 21, socket: 14, spanner: 19 }[kind]
+        ctx.translate(u, v)
+        ctx.rotate(side * (0.57 + tug))
+        ctx.scale(scale, scale)
+        ctx.translate(side * (2 + reach * Math.cos(0.53)), 4 + reach * Math.sin(0.53))
+        A.arm(fx, 0, 0, side, kind)
+        ctx.restore()
+      }
+      const opened = m.p.phase === 'opened'
+      const mounted = m.p.phase === 'installed'
+      const amount = still ? 1 : Math.min(1, age / 1.35)
+      const t = amount * amount * (3 - 2 * amount)
+      const offset = opened ? t : mounted ? 1 - t : 0
+      const dx = x - side * offset * 42,
+        dy = y + offset * 33
+      if (opened || (mounted && t < 1)) {
+        A.sheet(fx, dx - 13, dy - 9, 25, 14, opened ? '#83624d' : '#b5bab6')
+        A.bolt(fx, dx, dy - 1, 5)
+      }
+      const retreat = opened ? 0 : still ? 1 : Math.max(0, Math.min(1, (age - 1.3) / 0.58))
+      sleeve(dx + side * retreat * 17, dy + retreat * 44)
+      ctx.restore()
+    }
+    if (p.spin) {
+      const { x, y, r } = p.spin
+      const t = still ? 1 : Math.min(age / 2.5, 1)
+      A.tread(fx, x, y, r, Math.PI * 6 * t * t * (3 - 2 * t))
+      ellipse(x, y, 3, 3, '#ec5536')
+      ellipse(x - 1, y - 1, 1, 1, '#ffa570')
+    }
+    if (p.steam) {
+      const { x, y } = p.steam
+      for (let i = 0; i < 3; i++) {
+        const j = (frame + i * 9) % 27
+        rect(x + Math.sin(j / 4) * 3, y - j, 2 + j / 6, 3, '#f7edd34e')
+      }
+    }
+    if (m.weather.precip && !m.u?.diagnosed) {
+      for (let i = 0; i < 37; i++) {
+        const y = ((i * 43 + frame * 3) % Math.max(1, p.floor - 62)) + 58
+        rect(w * 0.09 + ((i * 71 + frame) % Math.floor(0.47 * w)), y, 1, m.weather.temp > 1 ? 4 : 2, '#daf3ff8c')
+      }
+    }
+    if (!still && swing && last && age < 0.7 && p.m.q && m.p.steps.length === swing.step) {
+      const { x, y, op, hand } = swing
+      const amount = Math.sin(Math.min(1, age / 0.62) * Math.PI)
+      const flip = ['remove', 'pluck'].includes(op) ? -1 : 1
+      const turn = motion === 'slip' ? -0.15 + amount * 0.42 : Math.min(1, age / 0.51) * 1.21
+      const angle = flip * (-0.8 + turn)
+      const scale = 1.18 + amount * 0.3
+      ctx.save()
+      ctx.globalAlpha = Math.min(1, (0.7 - age) * 8)
+      const reach = ['socket', 'torque', 'driver'].includes(hand) ? 14 * scale : 6
+      A.tool(fx, x - reach * Math.cos(angle), y - reach * Math.sin(angle), hand, scale, angle)
+      if (motion === 'slip') {
+        for (let i = -2; i < 2; i++) line(x + 14, y + 5 * i, x + 21 + amount * 7, y + i * 9, A.sun, 2)
+      } else if (age > 0.33 && age < 0.49) halo(x, y, 29, '#ffdf8842')
+      ctx.restore()
+    }
+    if (hover) {
+      const { x, y, w: sw, h: sh } = hover
+      for (const a of [-1, 1])
+        for (const b of [-1, 1]) {
+          const xx = x + a * sw * 0.46,
+            yy = y + b * sh * 0.46
+          line(xx, yy, xx - 5 * a, yy, A.white, 2)
+          line(xx, yy, xx, yy - 5 * b, A.white, 2)
         }
-        ghost?.remove()
-        target?.classList.remove('wk-shadow')
-        handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = handle.onpointercancel = null
-        if (event.type === 'pointerup') target?.click()
+    }
+    if (drag?.moved) {
+      const { x, y, start } = drag
+      if (start.pick) {
+        if (start.pick === 'torch') halo(x, y, 66, '#ffd67570')
+        A.tool(fx, x, y, start.pick, 1.2, -0.53)
+      } else if (start.source === 'pad') {
+        A.sheet(fx, x - 18, y - 6, 36, 12, '#303543')
+        rect(x - 16, y - 4, 32, 3, A.gold)
+        for (let i = -2; i <= 2; i++) rect(x + i * 6, y - 6, 2, 4, A.steel)
+      } else if (start.source === 'lift') {
+        const cy = Math.max(start.y - 103, Math.min(start.y, y))
+        line(start.x, start.y, start.x, cy, '#c8c9ac', 6)
+        ellipse(start.x, cy, 9, 9, A.fire)
+        ellipse(start.x - 2, cy - 3, 4, 3, '#fcaa70')
+      } else if (start.source === 'secure') {
+        halo(x, y, 50, '#ffec91af')
+        A.tool(fx, x - 28, y + 16, 'torch', 1.3, -0.51)
+      } else if (start.source === 'scan') {
+        const cx = Math.max(start.x - 16, Math.min(start.x + 76, x))
+        halo(cx, start.y, 51, '#fff9b18c')
+        for (let j = -2; j <= 2; j++) line(cx + j * 8, start.y - 10, cx + j * 8, start.y + 28, A.white, 2)
+        A.sheet(fx, cx - 7, start.y - 40, 15, 84, A.steel)
+        rect(cx - 4, start.y - 34, 9, 60, A.white)
+      } else if (start.source === 'switch' || start.source === 'hood') {
+        A.sheet(fx, start.x - 13, Math.max(start.y - 10, Math.min(y, start.y + 19)), 26, 10, A.fire)
+      } else if (start.source === 'part' && m.order?.owner) {
+        const thickness = Number(start.part) + 1
+        for (let j = 0; j < thickness; j++) A.sheet(fx, x - 19, y - j * 4, 38, 8, '#939792', 1)
+        ellipse(x, y + 2 - (thickness - 1) * 4, 6, 3, A.ink)
+      } else if (start.source === 'rail') {
+        ellipse(x, y, 10, 10, A.steel)
+        ellipse(x, y, 6, 6, A.ice)
+      } else {
+        line(start.x, start.y, x, y, '#ffcd79b0', 2)
+        ellipse(x, y, 7, 7, A.sun)
       }
-      handle.onpointerup = handle.onlostpointercapture = handle.onpointercancel = end
     }
   }
-  function gateDrag(room) {
-    const gate = room.querySelector('.wk-push')
-    if (!gate) return
-    const door = gate.querySelector('.wk-right-door')
-    const lock = gate.querySelector('.wk-lock')
-    gate.onpointerdown = (e) => {
-      if (e.button !== 0 || !e.isPrimary) return
-      gate.setPointerCapture(e.pointerId)
-      let travel = 0
-      gate.onpointermove = (event) => {
-        if (event.pointerId !== e.pointerId) return
-        travel = e.clientX - event.clientX
-        const move = Math.min(12, Math.max(0, travel / 3))
-        door.style.scale = 0.83 + move / 71 + ' 1'
-        lock.style.translate = -move + 'px 0'
-      }
-      const reset = (event) => {
-        if (event.pointerId !== e.pointerId) return
-        gate.onpointermove = gate.onpointerup = gate.onpointercancel = gate.onlostpointercapture = null
-        door.style.scale = lock.style.translate = ''
-        if (event.type === 'pointerup' && (travel < -5 || (travel > 5 && travel < 18))) {
-          gate.onclick = (click) => {
-            gate.onclick = null
-            if (click.detail) click.stopPropagation()
-          }
-        }
-      }
-      gate.onpointerup = gate.onpointercancel = gate.onlostpointercapture = reset
-    }
+  function pause() {
+    release?.()
+    release = null
   }
-  function focusNext(room, action) {
-    const guide = {
-      take: '.wk-point',
-      probe: '.wk-inspect .wk-main:not(:disabled), .wk-point:not(:disabled)',
-      diagnose: '.wk-bench button:not(:disabled)',
-      chalk: '.wk-mark',
-      dial: '.wk-part:not(:disabled),.wk-fit .wk-main:not(:disabled)',
-      fit: '.wk-part:not(:disabled),.wk-fit .wk-main:not(:disabled)',
-      inspect: '.wk-paper .wk-main',
-      authorize: '.wk-push,button.wk-field',
-      push: '.wk-pull',
-      verify: '.wk-paper .wk-main',
-      fail: '.wk-bench button:not(:disabled)',
-      slip: room.querySelector('.wk-bad-dial') ? '.wk-notch:not(:disabled)' : '.wk-part:not(:disabled)',
-    }
-    const target = guide[action] && room.querySelector(guide[action])
-    if (!target) return
-    queueMicrotask(() => {
-      if (!target.isConnected || target.closest('[inert]')) return
-      target.focus({ preventScroll: true })
-      target.scrollIntoView({ block: action === 'chalk' ? 'center' : 'nearest' })
-      if (action === 'fail') room.querySelector('.wk-reading')?.scrollIntoView({ block: 'nearest' })
-    })
-  }
-  function animateDelta(room) {
-    if (!delta) return
-    const sprite = room.querySelector('.wk-orb,.wk-hook')
-    sprite?.animate([{ translate: delta[0] + 'px ' + delta[1] + 'px' }, { translate: '0 0' }], {
-      duration: 255,
-      easing: 'steps(7)',
-    })
-  }
-  function mount(same, still) {
+  function mount(same, quiet) {
+    pause()
     const room = document.querySelector('.wk-room')
     if (!room) return
-    panelKeys(room)
-    manual(room)
-    gateDrag(room)
-    if (!still && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      animateDelta(room)
-      if (!same && !room.querySelector('.wk-working')) room.classList.add('wk-arrive')
-      if (motion) room.classList.add('wk-do-' + motion)
-      if (same)
-        for (const a of room.getAnimations({ subtree: true })) {
-          if (a.effect.getTiming().iterations === Infinity) a.currentTime = performance.now() - opened
+    const m = current
+    const view = room.querySelector('.wk-view'),
+      fxCanvas = room.querySelector('.wk-fx'),
+      area = room.querySelector('.wk-things')
+    const sub = room.querySelector('.wk-speech'),
+      tip = room.querySelector('.wk-tooltip')
+    const locked = !!room.closest('[inert]')
+    const still = quiet || locked || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const abort = new AbortController(),
+      opts = { signal: abort.signal }
+    let p,
+      fx,
+      drag,
+      hover,
+      frame,
+      prior = 0,
+      blocked = false
+    const find = (go) => p.hits.find((v) => v.go === go)
+    const draw = () => paintFrame(p, fx, performance.now(), still, drag, hover)
+    const ready = () => room.isConnected && !abort.signal.aborted
+    const say = (text) => {
+      const note = sub.querySelector('span')
+      note.textContent = text
+      sub.classList.toggle('wk-warn', text !== m.text)
+    }
+    function hoverOn(v) {
+      hover = v
+      tip.hidden = !v
+      if (v) {
+        tip.textContent = v.label
+        const k = room.clientWidth / p.w
+        tip.style.left =
+          Math.max(5, Math.min(room.clientWidth - tip.offsetWidth - 5, v.x * k - tip.offsetWidth / 2)) + 'px'
+        tip.style.top = Math.max(4, (v.y - v.h / 2) * k - tip.offsetHeight - 5) + 'px'
+      }
+      draw()
+    }
+    function paint() {
+      if (!ready() || !view.clientWidth) return
+      const remembered = document.activeElement?.detailKey
+      drag = hover = null
+      tip.hidden = true
+      sub.querySelector('span').textContent = m.text
+      p = globalThis.WorkshopBay.paint(view, m, sub)
+      fx = CampPixel.create(fxCanvas, 142, p.w, p.h)
+      area.replaceChildren()
+      for (const v of p.hits) {
+        const b = document.createElement('button')
+        v.button = b
+        b.detailKey = v.go
+        b.type = 'button'
+        b.className = 'wk-hit'
+        b.setAttribute('aria-label', v.label)
+        if (v.selected !== undefined) b.setAttribute('aria-pressed', String(v.selected))
+        b.dataset.go = command(v.go)
+        if (v.pick) b.dataset.tool = v.pick
+        if (v.object) b.classList.add('wk-point')
+        if (v.source) b.dataset.drag = v.source
+        const left = Math.max(0, v.x - v.w / 2),
+          top = Math.max(0, v.y - v.h / 2)
+        Object.assign(b.style, {
+          left: (100 * left) / p.w + '%',
+          top: (100 * top) / p.h + '%',
+          width: (100 * (Math.min(p.w, v.x + v.w / 2) - left)) / p.w + '%',
+          height: (100 * (Math.min(p.h, v.y + v.h / 2) - top)) / p.h + '%',
+        })
+        area.append(b)
+      }
+      if (remembered) find(remembered)?.button.focus({ preventScroll: true })
+      draw()
+    }
+    function loop(t) {
+      if (!ready() || still) return
+      if (!document.hidden && t - prior > 89) {
+        prior = t
+        draw()
+      }
+      frame = requestAnimationFrame(loop)
+    }
+    function stop() {
+      if (drag) blocked = true
+      drag = null
+      hoverOn(null)
+    }
+    function at(e) {
+      return find(e.target.closest('button')?.detailKey)
+    }
+    function position(e) {
+      const r = area.getBoundingClientRect()
+      return { x: ((e.clientX - r.x) * p.w) / r.width, y: ((e.clientY - r.y) * p.h) / r.height }
+    }
+    function over(x, y) {
+      return p.hits
+        .filter((v) => Math.abs(v.x - x) < v.w / 2 + 3 && Math.abs(v.y - y) < v.h / 2 + 3)
+        .sort((a, b) => Math.hypot(x - a.x, y - a.y) - Math.hypot(x - b.x, y - b.y))[0]
+    }
+    function accept(v, chosen = tool) {
+      if (!v) return false
+      const [act, b] = v.go.split(':')
+      const req = m.q && v.object ? M.toolFor(m.q, act, Number(b)) : ''
+      if (m.order) {
+        const { slot, size, extra } = m.order
+        const checks = {
+          trace: [slot, '这头印得很实，看看另一头。'],
+          strike: [extra, '这项确实要用。对一对车型栏和复写印。'],
+          install: [size, '这件和旧件的尺寸不一样。比比钢印。'],
+          secure: [slot, '这边漆线已连上了，看看另一边。'],
+          correct: [1 - slot, '这边贴得紧，你再看看另一头。'],
         }
+        const check = checks[act]
+        if (check && b !== 'shop' && Number(b) !== check[0]) {
+          say(check[1])
+          return false
+        }
+      }
+      if (req && req !== chosen) {
+        say((chosen ? M.tools[chosen] + '不合用。' : '手里没工具。') + m.text)
+        if (!still)
+          v.button.animate([{ translate: '-3px 0' }, { translate: '4px 0' }, { translate: '0' }], {
+            duration: 195,
+          })
+        return false
+      }
+      if (req) {
+        tool = chosen
+        swing = { x: v.x, y: v.y, op: act, hand: chosen, step: m.p.steps.length + 1 }
+      }
+      if (act === 'chalk' && !M.hint(m.q.id, m.u)) {
+        say('师傅放下粉笔。“不用我画了，装回去试试。”')
+        return false
+      }
+      if (act === 'inspect' && !m.p && M.ownerIssue(m.s)) {
+        say(M.ownerIssue(m.s))
+        return false
+      }
+      if (act === 'take' && M.issue(m.s, m.chosen)) {
+        say(M.issue(m.s, m.chosen))
+        return false
+      }
+      if (act === 'reset' && !m.u.adjusted) {
+        say('还没动过，零件都在原来的位置。')
+        return false
+      }
+      if (act === 'seat' && (!m.u.adjusted || m.u.loose?.some(Boolean))) {
+        say(m.u.loose?.some(Boolean) ? '滑轨螺母还没锁紧。' : '还没调过，先看看测点。')
+        return false
+      }
+      if (act === 'fit' && m.u.dial === null) {
+        say('刻度还没有卡上。对照铭牌调好工具。')
+        return false
+      }
+      if (act === 'rail' && !m.u.loose[Number(b) >> 1]) {
+        say('螺母没松开。轨道卡着不动。')
+        return false
+      }
+      if (act === 'clip' && m.u.weights.reduce((t, n) => t + n, 0) === 5) {
+        say('钳子里没铅块了。用拔钳卸一块。')
+        return false
+      }
+      return true
     }
-    if (['take', 'diagnose', 'test', 'quit', 'authorize', 'inspect', 'verify', 'collect'].includes(motion)) {
-      const scroller = room.closest('.scroll')
-      if (scroller) scroller.scrollTop = 0
+    paint()
+    if (!p) return
+    if (!still) {
+      frame = requestAnimationFrame(loop)
+      if (
+        !same ||
+        ['take', 'diagnose', 'part', 'seat', 'unfit', 'inspect', 'ticket', 'deliver', 'lift', 'test'].includes(
+          motion
+        )
+      ) {
+        const anim = [
+          { scale: '1.028', filter: 'brightness(.73)' },
+          { scale: '1', filter: 'brightness(1)' },
+        ]
+        for (const canvas of [view, fxCanvas]) canvas.animate(anim, { duration: 234, easing: 'steps(7,end)' })
+      }
     }
-    focusNext(room, motion)
-    motion = delta = null
-    slot = ''
+    let width = room.clientWidth,
+      height = room.clientHeight
+    const observer = new ResizeObserver(() => {
+      if (width === room.clientWidth && height === room.clientHeight) return
+      width = room.clientWidth
+      height = room.clientHeight
+      paint()
+    })
+    observer.observe(room)
+    const district = CampPixel.image(m.s.loc)
+    if (!district.complete) district.addEventListener('load', paint, { ...opts, once: true })
+    Foreman.load().then(() => {
+      if (ready()) draw()
+    })
+    if (document.fonts.status === 'loading') document.fonts.ready.then(paint)
+    release = () => {
+      abort.abort()
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+    if (locked) return
+    if (focus) {
+      const target = focus
+      focus = null
+      queueMicrotask(() => {
+        if (ready()) find(target)?.button.focus({ preventScroll: true })
+      })
+    }
+    window.addEventListener('blur', stop, opts)
+    document.addEventListener('visibilitychange', stop, opts)
+    const listen = (type, handler) => area.addEventListener(type, handler, opts)
+    listen('focusin', (e) => {
+      if (e.target.matches(':focus-visible')) hoverOn(at(e))
+    })
+    listen('focusout', () => hoverOn(null))
+    listen('pointerleave', () => {
+      if (!drag) hoverOn(null)
+    })
+    listen('pointerdown', (e) => {
+      if (e.button !== 0 || drag || !e.isPrimary) return
+      blocked = false
+      const start = at(e)
+      if (!start) return
+      const pos = position(e)
+      drag = { start, id: e.pointerId, pos, ...pos }
+      start.button.setPointerCapture(e.pointerId)
+      hoverOn(start)
+    })
+    listen('pointermove', (e) => {
+      if (!drag) {
+        const v = at(e)
+        if (v !== hover) hoverOn(v)
+        return
+      }
+      if (e.pointerId !== drag.id) return
+      const { x, y } = position(e)
+      if (Math.hypot(x - drag.pos.x, y - drag.pos.y) > 6) drag.moved = true
+      drag.x = x
+      drag.y = y
+      hoverOn(over(x, y))
+    })
+    listen('pointercancel', () => {
+      blocked = true
+      stop()
+    })
+    listen('pointerup', (e) => {
+      if (!drag || e.pointerId !== drag.id) return
+      const { x, y } = position(e)
+      const { start, pos, moved } = drag
+      const dx = x - pos.x,
+        dy = y - pos.y
+      const distance = Math.hypot(dx, dy)
+      stop()
+      if (!moved && distance < 7) {
+        blocked = false
+        return
+      }
+      blocked = true
+      if (x < 0 || y < 0 || x >= p.w || y >= p.h) return
+      const to = over(x, y)
+      let v
+      if (start.pick && to?.object) {
+        if (
+          ['clip', 'pluck'].includes(start.pick) &&
+          /^(clip|pluck):/.test(to.go) &&
+          !to.go.startsWith(start.pick)
+        ) {
+          start.button.click()
+          document
+            .querySelector('.wk-things [data-go="workshop:' + start.pick + ':' + to.go.split(':')[1] + '"]')
+            ?.click()
+          return
+        }
+        v = to
+      } else if (start.source === 'rail' && distance > 12)
+        v = find('rail:' + ((dx * dy < 0 ? 2 : 0) + Number(dy > 0)))
+      else if ((start.source === 'hood' || start.source === 'switch') && dy > 10 && Math.abs(dx) < dy * 1.3)
+        v = start
+      else if (start.source === 'scan' && dx > 15 && Math.abs(dy) < dx) v = start
+      else if (start.source === 'push' && dx < -13 && Math.abs(dx) > Math.abs(dy)) v = start
+      else if (start.source === 'verify' && (m.road ? distance > 12 : dx > 13 && Math.abs(dx) > Math.abs(dy)))
+        v = start
+      else if (start.source === 'part' && y < p.ledge && Math.abs(x - p.w / 2) < p.w * 0.4) v = start
+      else if (start.source === 'seat' && y < p.ledge && Math.abs(x - p.w / 2) < p.w * 0.25) v = start
+      else if (start.source && to?.go.startsWith(start.source + ':')) v = to
+      else if (start.object && !start.source && to === start && distance > 6) v = start
+      else if (/^(remove|fit|turn|nut|press):/.test(start.go) && distance < 86 && y < p.ledge) {
+        if (start.go.startsWith('press:') ? dy < -8 : Math.abs(dx) > 10) v = start
+      } else if (start.notch !== undefined && to?.notch !== undefined) v = to
+      if (v && accept(v, start.pick || tool)) {
+        v.button.focus({ preventScroll: true })
+        v.button.click()
+      }
+    })
+    listen('click', (e) => {
+      if ((blocked && e.detail) || !accept(at(e))) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      blocked = false
+    })
+    listen('keydown', (e) => {
+      const a = at(e)
+      if (!a || e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.repeat && [' ', 'Enter'].includes(e.key)) e.preventDefault()
+      const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+      if (!Object.hasOwn(arrows, e.key)) return
+      e.preventDefault()
+      const [dx, dy] = arrows[e.key]
+      const score = (b) => {
+        const along = (b.x - a.x) * dx + (b.y - a.y) * dy,
+          cross = Math.abs((b.y - a.y) * dx - (b.x - a.x) * dy)
+        return along > 4 ? along + cross * 3 : Infinity
+      }
+      const next = p.hits.filter((v) => Number.isFinite(score(v))).sort((b, c) => score(b) - score(c))[0]
+      next?.button.focus({ preventScroll: true })
+    })
   }
   function confirm(s, a, b) {
     const p = s.workshopShift
@@ -1042,7 +894,7 @@
       return [
         '接手' + q.car + '？',
         q.guest +
-          '送来一辆车。上架 4 分钟，预计全程 ' +
+          '送来一辆车。接车 1 分钟，预计全程 ' +
           q.estimate +
           ' 分钟。验收后结 ¥' +
           q.wage +
@@ -1077,9 +929,15 @@
     if (p && p.id !== 'owner' && a === 'test' && s.t + 300 > s.t - (s.t % W.D) + 19 * W.H)
       return ['马上落闸', '五分钟试车还没结束就得收工，这单不结钱。', '仍要试车']
     if (a === 'reset') return ['复原零件？', '拆回上架时的样子，用时 3 分钟。已记下的返工记录保留。', '复原']
-    if (p && p.id !== 'owner' && s.t + M.duration(a) * 60 >= s.t - (s.t % W.D) + 19 * W.H && a !== 'test')
+    if (
+      p &&
+      p.id !== 'owner' &&
+      a !== 'deliver' &&
+      s.t + M.duration(a) * 60 >= s.t - (s.t % W.D) + 19 * W.H &&
+      a !== 'test'
+    )
       return ['快落闸了', '做到十九点就得交工。没通过验收，这单没有工钱。', '继续']
     return null
   }
-  globalThis.WorkshopRoom = Object.freeze({ enter, view, select, after, mount, confirm })
+  globalThis.WorkshopRoom = Object.freeze({ enter, view, select, after, mount, confirm, value, pause })
 })()

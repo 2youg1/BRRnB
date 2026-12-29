@@ -31,7 +31,7 @@
 - [字体来源与声明](FONTS.md)列出缝合像素、八丁饰尾体、站酷庆科黄油体、Noto Sans SC、Noto Serif SC 和 IBM Plex Mono。缝合像素沿用原包字形，其余五款为改名子集。`game/fonts/` 保留六个 WOFF2 和九份上游声明。
 - 代码许可与素材许可分别适用。生成的场景、肖像与音乐未附加 MPL 或公共领域声明。发行前仍需核实肖像授权、生成素材的使用条件、分发范围、音频内容及署名。
 
-- 汽修车间、四种工位的车辆和仪表、流动维修车以及尾门试锁由项目内的[绘图代码](../game/workshop-art.js)和[样式](../game/workshop.css)绘制，操作声取自已有拟音。
+- 北岸车间、码头修造厂、四种工位、尾门和流动维修由项目内的[像素绘图](../game/workshop-art.js)和[工位场景](../game/workshop-bay.js)绘制。窗外使用原街景图集，柜台人物使用下文登记的[老板表情](../game/foreman.js)，操作声取自已有拟音。
 
 - 饭摊、双灶、鱼排受热过程、装盘和取餐小票由项目内的[绘图代码](../game/galley-art.js)和[样式](../game/galley.css)绘制，操作声取自已有拟音。
 
@@ -44,6 +44,8 @@
 
 - [老板的表情图集](../game/art/foreman.png)由 OpenAI 图像生成工具于 2026 年 12 月 29 日依据项目方提供的参考图绘制。四列三行共十二格，原件未修改，供车行等场景按[人物动作](../game/foreman.js)取帧。可替换为同阵列图集，沿用上文的素材分发说明。
 - 北泽寄售棚、收车师傅、手电、铭牌、车体局部、驾驶仪表和路锥由项目内[绘图代码](../game/motors-art.js)、[车场与柜台](../game/motors-yard.js)、[试车道](../game/motors-road.js)与[样式](../game/motors.css)绘制。车身配色取自原有[车源目录](../game/motorpool.js)，冷启动等动作用已有[拟音](../game/foley.js)。
+
+- [补给站](../game/forecourt-art.js)和[泊车现场](../game/camp-steer.js)的车漆、车厢徽记和车型来自本项目的[车源目录](../game/motorpool.js)。按当下车辆在车身、盖板与镜中绘制。
 
 ## 运行依赖
 

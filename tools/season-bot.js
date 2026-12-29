@@ -752,11 +752,13 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   function repair() {
     if (s.door <= 0 || cash() < 95 || (!Workshop.open(s) && (minute() > 1080 || !commute(0)))) return false
     if (Workshop.ownerIssue(s) || !act('workshop', 'inspect')) return false
-    if (!act('workshop', 'authorize')) {
-      act('workshop', 'quit')
-      return false
+    while (s.workshopShift) {
+      if (!act('workshop', ...require('./workshop-service.js')(s))) {
+        act('workshop', 'quit')
+        return false
+      }
     }
-    return act('workshop', 'verify') && act('workshop', 'collect')
+    return s.door === 0
   }
   function launder(key) {
     const q = Laundry.services(s).find((item) => item.key === key)

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from workshop_play import service as workshop_service
 from drive_play import road_action, finish_driving
 
 root = Path(__file__).resolve().parents[1]
@@ -157,7 +158,10 @@ def freeze_and_return(page):
     page.goto("about:blank")
     page.wait_for_timeout(400)
     page.go_back(wait_until="commit")
-    page.wait_for_function("window.lifeLog?.length === 4", timeout=5000)
+    for _ in range(100):
+        if page.evaluate("window.lifeLog?.length === 4"):
+            break
+        page.wait_for_timeout(50)
     assert page.evaluate("window.lifeLog") == [
         ["pagehide", True], ["freeze", None], ["resume", None], ["pageshow", True]
     ]
@@ -478,8 +482,9 @@ def run(browser, base, work):
     assert_page()
     snap('incidents')
     if event['type']=='tire':
-        go('workshop:call:'+event['key'],'yes','workshop:inspect','workshop:authorize','yes')
-        go('workshop:verify','workshop:collect','close')
+        go('workshop:call:'+event['key'],'yes')
+        workshop_service(game)
+        go('close')
     else:
         go('resolve:'+event['key']+':cash','yes')
     assert event['key'] in data()['cleared']

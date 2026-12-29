@@ -41,12 +41,13 @@
     const g = pen(c, 4503),
       { box, line, ellipse, dot, shade, speck, rivet, bevel, cap, halo, pick, one, grain } = g
     const ev = p.v.ev,
-      stripe = ev ? '#227485' : '#a33432',
+      stripe = '#' + p.paint.stripe,
       mark = ev ? mint : amber
     ellipse(124, 269, 162, 18, '#0b1024b0')
     box(0, 14, 244, 228, black)
     box(0, 10, 239, 222, ink)
-    shade(0, 19, 237, 201, '#c3d1d7', '#73818d')
+    box(0, 19, 237, 201, '#' + p.paint.box)
+    shade(0, 19, 237, 201, '#ecf4ff4a', '#29345566')
     shade(0, 17, 235, 6, '#ffffe6', '#d2c9bb')
     shade(229, 21, 9, 208, '#816e58', '#3b4356', true)
     box(0, 25, 229, 2, gray)
@@ -66,7 +67,16 @@
       rivet(x, 150)
     }
     box(0, 157, 226, 18, stripe)
-    box(0, 157, 226, 2, ev ? '#53abb8' : '#d66549')
+    box(0, 157, 226, 2, '#ffffff63')
+    if (p.paint.type === 'insulated') {
+      for (let i = 0; i < 5; i++) box(18 + i * 3, 34, 1, 122, i % 2 ? lead : frost)
+      bevel(37, 65, 31, 12, frost, blue, ink)
+      for (let i = 0; i < 5; i++) box(44 + i * 4, 67, 1, 7, gray)
+    }
+    if (p.paint.type === 'long') {
+      box(0, 33, 226, 4, stripe)
+      for (let i = 0; i < 4; i++) box(27 + i * 48, 40, 3, 101, '#1420332c')
+    }
     box(0, 176, 226, 4, mark)
     box(0, 184, 226, 1, ink)
     box(0, 186, 226, 2, frost)
@@ -499,29 +509,45 @@
     const g = pen(c, 158)
     const { box, line, poly, shade, speck, bevel, rivet, cap, dot, ellipse, halo, grain } = g
     const ev = p.v.ev,
-      band = ev ? '#247b89' : '#af392b'
+      { type, style, cab, box: coat, stripe } = p.paint,
+      band = '#' + stripe,
+      left = type === 'long' ? 5 : type === 'thin' ? 29 : 15,
+      y = type === 'long' ? 3 : type === 'thin' ? 17 : 9,
+      width = 188 - left
     ellipse(155, 119, 148, 12, '#080d20ae')
-    box(10, 12, 178, 99, black)
-    shade(13, 14, 173, 95, '#c9d1d4', '#667994')
-    bevel(23, 22, 155, 58, lead, frost, '#a8b5be')
-    box(27, 25, 145, 2, '#d5e1eb')
-    for (let j = 0; j < 3; j++) {
-      bevel(33, 32 + j * 12, 133, 6, '#8f9fac', '#cbd4d2', '#b8c0bf')
+    box(left, y, width, 111 - y, black)
+    box(left + 3, y + 2, width - 5, 105 - y, '#' + coat)
+    shade(left + 3, y + 2, width - 5, 105 - y, '#fffbeb4a', '#13244672')
+    for (const x of [left + 6, 178]) {
+      box(x, y + 5, 5, 94 - y, lead)
+      box(x + 1, y + 5, 2, 94 - y, frost)
+      for (let j = 0; j < 5; j++) rivet(x + 2, y + 10 + j * 14)
     }
-    for (let i = 0; i < 7; i++) {
-      rivet(23 + i * 24, 18)
-      rivet(23 + i * 24, 84)
+    for (let j = 0; j < 5; j++) {
+      const x = left + 18 + (j * (width - 35)) / 5
+      box(x, y + 7, 3, 70 - y, '#1c30453e')
+      box(x + 3, y + 8, 1, 69 - y, '#fff8dcad')
     }
-    box(12, 80, 175, 12, band)
-    box(12, 90, 175, 3, ev ? mint : amber)
-    box(11, 99, 179, 7, ink)
-    box(10, 99, 182, 2, frost)
-    box(11, 109, 176, 5, ink)
-    box(13, 11, 171, 3, gray)
-    cap(11, 12, 176, 4, 4)
+    box(left + 10, 80, width - 20, 12, band)
+    box(left + 10, 80, width - 20, 1, '#f4f4eb62')
+    if (style % 4 === 0) box(left + 10, 75, width - 20, 3, band)
+    if (style % 4 === 1) box(left + 10, y + 6, width - 20, 5, band)
+    if (style % 4 === 2) for (let j = 0; j < 3; j++) box(left + 10 + j * 32, 72 + j * 3, 32, 9, band)
+    if (style % 4 === 3) for (const x of [left + 12, 167]) box(x, y + 6, 8, 74 - y, band)
+    Motorpool.paintEmblem(g.ctx, p.paint, Math.floor((left + 188) / 2) + 1, 47, 3)
+    if (type === 'insulated') {
+      bevel(146, y + 7, 26, 32, lead, frost, gray)
+      for (let j = 0; j < 6; j++) box(149, y + 10 + j * 4, 20, 2, blue)
+    }
+    box(left + 10, 90, width - 20, 3, ev ? mint : amber)
+    box(left, 99, width, 7, ink)
+    box(left, 99, width, 2, frost)
+    box(left, 109, width, 5, ink)
+    box(left + 3, y - 1, width - 6, 3, gray)
+    cap(left + 1, y, width - 2, 4, 4)
     poly([188, 18, 228, 18, 241, 24, 272, 65, 300, 73, 305, 96, 300, 107, 185, 107], black)
-    poly([190, 21, 228, 21, 238, 26, 270, 68, 296, 75, 301, 96, 297, 104, 190, 104], '#8597b1')
-    poly([191, 22, 226, 22, 234, 28, 258, 65, 264, 70, 193, 70], '#e3e6db')
+    poly([190, 21, 228, 21, 238, 26, 270, 68, 296, 75, 301, 96, 297, 104, 190, 104], '#' + cab)
+    poly([191, 22, 226, 22, 234, 28, 258, 65, 264, 70, 193, 70], '#fffce767')
     poly([195, 25, 225, 25, 234, 30, 256, 64, 195, 64], blue)
     poly([197, 27, 224, 27, 236, 36, 250, 57, 213, 46, 197, 46], '#536882')
     poly([202, 28, 218, 28, 231, 34, 203, 44], '#7a94ae')
@@ -541,17 +567,17 @@
     bevel(240, 49, 12, 16, lead, black, ink)
     box(243, 51, 6, 10, gray)
     cap(189, 21, 42, 3, 0)
-    box(10, 64, 8, 27, ink)
-    box(11, 66, 5, 18, '#ff4a2d')
-    halo(13, 71, 12, '#ff622c')
-    box(4, 102, 21, 7, black)
-    for (const x of [58, 249]) {
+    box(left, 64, 8, 27, ink)
+    box(left + 1, 66, 5, 18, '#ff4a2d')
+    halo(left + 3, 71, 12, '#ff622c')
+    box(left - 4, 102, 21, 7, black)
+    for (const x of [left + 41, 249]) {
       dot(x, 109, 26, '#45546f')
       dot(x, 110, 24, black)
       tire(g, x, 110, 21)
     }
-    for (let i = 0; i < 6; i++) line(18 + i * 25, 98, 19 + i * 25, 102, '#ae855e99')
-    speck(12, 20, 174, 82, 830, ['#1b31492d', '#78573e3a', '#e8e9ee6a'])
+    for (let i = 0; i < 6; i++) line(left + 6 + i * 25, 98, left + 7 + i * 25, 102, '#ae855e99')
+    speck(left + 2, y + 5, width - 5, 97 - y, 830, ['#1b31492d', '#78573e3a', '#e8e9ee6a'])
     speck(192, 72, 96, 32, 144, ['#211e3a33', '#ffead24a'])
     bevel(82, 63, 19, 18, lead, frost, '#c6cbca')
     box(84, 65, 15, 13, band)
@@ -562,7 +588,8 @@
     const g = pen(c, 82)
     const { box, line, poly, bevel, shade, speck, ellipse, halo, cap, rivet, grain } = g
     const ev = p.v.ev,
-      trim = ev ? teal : '#b64232'
+      trim = '#' + p.paint.stripe,
+      shell = '#' + p.paint.box
     ellipse(74, 118, 69, 9, '#080b1eae')
     box(23, 87, 21, 33, black)
     box(108, 87, 21, 33, black)
@@ -570,13 +597,29 @@
       for (let i = 0; i < 4; i++) box(x + i * 4 + 4, 103, 1, 17, '#28324c')
     }
     poly([16, 26, 27, 10, 121, 10, 135, 26, 140, 106, 11, 106], black)
-    shade(18, 25, 115, 70, '#a6b9c1', '#486181')
+    box(27, 12, 94, 13, '#' + p.paint.cab)
+    box(29, 13, 90, 2, '#ffe7c08d')
+    if (p.paint.type === 'long') bevel(19, 3, 112, 23, ink, frost, shell)
+    if (p.paint.type === 'insulated') {
+      bevel(47, 4, 58, 19, lead, frost, gray)
+      for (let i = 0; i < 4; i++) box(51, 7 + i * 3, 50, 2, blue)
+    }
+    shade(18, 25, 115, 70, shell, lead)
     for (const x of [20, 76]) {
-      bevel(x, 27, 54, 63, frost, blue, '#94a7b9')
-      bevel(x + 4, 32, 45, 24, ink, gray, blue)
-      box(x + 7, 34, 39, 13, '#425475')
-      line(x + 4, 49, x + 33, 35, gray, 2)
-      for (let i = 0; i < 3; i++) box(x + 4, 39 + i * 5, 44, 1, '#1a2e4a70')
+      bevel(x, 27, 54, 63, frost, blue, shell)
+      shade(x + 2, 29, 50, 52, '#fbf0d824', '#2331544e')
+      if (p.paint.type === 'thin') {
+        bevel(x + 4, 32, 45, 24, ink, gray, blue)
+        box(x + 7, 34, 39, 13, '#425475')
+        line(x + 4, 49, x + 33, 35, gray, 2)
+        for (let i = 0; i < 3; i++) box(x + 4, 39 + i * 5, 44, 1, '#1a2e4a70')
+      } else {
+        for (let i = 0; i < 3; i++) bevel(x + 5, 33 + i * 8, 43, 5, lead, frost, shell)
+        for (const j of [0, 1]) {
+          box(x + 10 + j * 29, 29, 4, 58, lead)
+          box(x + 11 + j * 29, 29, 1, 58, frost)
+        }
+      }
       for (let i = 0; i < 3; i++) box(x + 5, 65 + i * 5, 42, 1, lead)
       box(x + 2, 81, 51, 7, trim)
       box(x + 2, 88, 51, 2, ev ? mint : amber)

@@ -9,6 +9,7 @@
     const drive = c.stage === 'drive'
     const windowView = c.stage === 'cabin' && tab === 'glass'
     const q = drive ? Camp.track(s) : null
+    const paint = drive ? Motorpool.paintwork(s) : null
     const weather = W.weather(s)
     const surface = CampPixel.create(screen, s.loc + 3)
     const l = Camp.layout(s)
@@ -42,7 +43,7 @@
                 a: from.a + (q.car.a - from.a) * position,
               }
             : q.car
-        CampSteer.van(surface, q, c, at)
+        CampSteer.van(surface, q, c, at, paint)
         if (grip != null) CampSteer.rim(surface, grip)
       }
       if (exterior) {

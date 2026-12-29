@@ -147,7 +147,7 @@
       for (let i = 0; i < 6; i++) rect(x + w / 2 - 9, y + 56 + 4 * i, 18, 2, '#587795')
     }
   }
-  function van(p, q, c, pose) {
+  function van(p, q, c, pose, paint) {
     const { rect, ellipse, line, shape, halo, patch } = p
     const k = scale(q),
       x = xPos(pose.x, q),
@@ -175,26 +175,31 @@
     }
     rect(-w, -f + 2, w * 2, f + r - 6, ink)
     rect(-w + 3, -f, w * 2 - 6, f + r, ink)
-    rect(-w + 1, -f + 3, w * 2 - 2, f + r - 6, '#517b7c')
-    rect(-w + 3, -f + 1, w * 2 - 6, 13, '#9dc9ba')
+    rect(-w + 1, -f + 3, w * 2 - 2, f + r - 6, '#' + paint.stripe)
+    rect(-w + 3, -f + 1, w * 2 - 6, 13, '#' + paint.cab)
     rect(-w + 4, -f + 2, w * 2 - 8, 2, '#ddedd8')
     shape([-w + 6, -f + 13, w - 6, -f + 13, w - 2, -f + 32, -w + 2, -f + 32], ink)
     rect(-w + 6, -f + 15, w * 2 - 12, 14, '#1c3850')
     shape([-w + 5, -f + 20, -w + 12, -f + 14, -1, -f + 14, -14, -f + 29, -w + 5, -f + 29], '#3c5768')
     for (const d of [-1, 1]) {
       rect(d * w - 4, -f + 25, 8, 5, ink)
-      rect(d * w - 3, -f + 24, 6, 3, '#a7ccbf')
+      rect(d * w - 3, -f + 24, 6, 3, '#' + paint.cab)
       rect(d * (w - 4) - 1, -f + 31, 3, f + r - 38, shade)
       rect(d * (w - 7) - 4, -f + 1, 8, 3, warm)
       rect(d * (w - 7) - 4, r - 5, 8, 3, '#ff7751')
       rect(d * (w - 7) - 4, r - 3, 8, 1, '#ffedb3')
       halo(d * (w - 7), -f + 1, 13, '#ffec8273')
     }
-    rect(-w + 5, -f + 31, w * 2 - 10, f + r - 39, '#80afa5')
+    rect(-w + 5, -f + 31, w * 2 - 10, f + r - 39, '#' + paint.box)
     patch(-w + 6, -f + 32, w * 2 - 12, f + r - 41, ['#cae6d237', '#d4efe44a', '#46576d1c'], 80, 2)
     for (let z = -w + 8; z < w - 7; z += 6) {
-      line(z, -f + 35, z, r - 13, '#588e8b')
-      line(z + 1, -f + 36, z + 1, r - 14, '#b0c9b2')
+      line(z, -f + 35, z, r - 13, '#15203363')
+      line(z + 1, -f + 36, z + 1, r - 14, '#fffce074')
+    }
+    if (paint.type === 'insulated') {
+      rect(-13, -f + 40, 26, 18, ink)
+      rect(-12, -f + 41, 24, 15, '#c2cad5')
+      for (let j = 0; j < 4; j++) rect(-10, -f + 43 + j * 3, 20, 2, shade)
     }
     rect(-w + 5, r - 8, w * 2 - 10, 2, '#d2e6cf')
     rect(-6, r - 3, 12, 2, '#efa55f')
@@ -289,10 +294,11 @@
       const amt = Math.min(30, 5 + depth * 22)
       rect(post, curb - amt, 4, amt, ink)
       rect(post + 1, curb - amt, 2, amt * 0.75, amber)
-      shape([x + 104, y + 2, x + 147, y + 4, x + 143, y + 99, x + 116, y + 99, x + 109, y + 64], '#387078')
+      const coat = Motorpool.paintwork(s)
+      shape([x + 104, y + 2, x + 147, y + 4, x + 143, y + 99, x + 116, y + 99, x + 109, y + 64], '#' + coat.cab)
       line(x + 106, y + 6, x + 115, y + 93, '#b3e3e4', 3)
       rect(x + 119, y + 9, 18, 39, '#14273b')
-      rect(x + 119, y + 49, 18, 5, '#558f9c')
+      rect(x + 119, y + 49, 18, 5, '#' + coat.stripe)
       rect(x + 116, y + 60, 8, 11, ink)
       rect(x + 117, y + 61, 8, 4, soft)
       ellipse(x + 112, y + 70, 6, 2, '#ff835e42')
@@ -379,7 +385,7 @@
   function paint(p, s) {
     const q = Camp.track(s)
     base(p, s, q)
-    van(p, q, s.campShift, q.car)
+    van(p, q, s.campShift, q.car, Motorpool.paintwork(s))
   }
   globalThis.CampSteer = Object.freeze({ base, paint, van, rim })
 })()

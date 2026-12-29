@@ -698,6 +698,37 @@
       Object.entries(checked).every(([k, level]) => m.checked[k] === level)
     )
   }
+  const emblem = (style) =>
+    [
+      'M1 9V5h2V3h3V2h8v1h3v2h2v4H1m5-4h2v2H6zm6 0h2v2h-2z',
+      'M3 1h14v8h-4V6H7v3H3zm2 1v2h10V2z',
+      'M8 0h4v3h4v4h-4v3H8V7H4V3h4z',
+      'M9 0h2v6h5V4h3v4h-5v2H6V8H1V4h3v2h5z',
+      'M2 1h6v1h4V1h6v7h-6v2H8V8H2z',
+      'M7 2h3V0h3v3h4v5h-3v2H5V8H3V3h4z',
+      'M2 1h16v2h-5v2h4v4H3V5h4V3H2z',
+      'M2 1h7v8H2zM11 1h7v8h-7z',
+      'M1 2h18v2H1zm3 4h12v2H4z',
+      'M3 0h14v2h-2v8h-2V3H7v7H5V2H3z',
+      'M1 1h11v2h5v2H6v2h13v2H3V7H1z',
+      'M9 0h2v3h4v2h-4v5H9V5H5V3h4z',
+      'M2 7h3V4h4V2h3v3h4v2h2v2H2z',
+      'M9 0h2v2h2v2h2v2h2v2h-6v2H9V8H3V6h2V4h2V2h2z',
+      'M1 2h3v2h3V2h8v2h3v3h-3v2H7V7H4v2H1z',
+      'M4 0h4v2H7v2h2v6H3V4h2V2H4zm8 2h4v2h2v6h-7V4h1z',
+      'M2 4h7V0h2v4h7v2h-7v4H9V6H2z',
+      'M2 6h16v4H2zm3-4h10v3H5zm4-2h2v2H9z',
+      'M2 1h5v1h3v5h1V4h2V2h5v3h-3v2h-3v3H8V7H5V5H2z',
+      'M1 8h3V5h3V2h6v3h3v3h3v2H1z',
+    ][style]
+  function paintEmblem(ctx, p, centerX, centerY, scale) {
+    ctx.save()
+    ctx.translate(Math.round(centerX - 10 * scale), Math.round(centerY - 5 * scale))
+    ctx.scale(scale, scale)
+    ctx.fillStyle = '#' + p.stripe
+    ctx.fill(new Path2D(emblem(p.style)))
+    ctx.restore()
+  }
   function art(p) {
     const rect = (x, y, w, h, c) =>
       '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#' + c + '"/>'
@@ -727,28 +758,7 @@
           rect(-1, -1, 2, 2, night) +
           rect(4, -2, 1, 3, 'acbebb')
       )
-    const symbol = [
-      'M1 9V5h2V3h3V2h8v1h3v2h2v4H1m5-4h2v2H6zm6 0h2v2h-2z',
-      'M3 1h14v8h-4V6H7v3H3zm2 1v2h10V2z',
-      'M8 0h4v3h4v4h-4v3H8V7H4V3h4z',
-      'M9 0h2v6h5V4h3v4h-5v2H6V8H1V4h3v2h5z',
-      'M2 1h6v1h4V1h6v7h-6v2H8V8H2z',
-      'M7 2h3V0h3v3h4v5h-3v2H5V8H3V3h4z',
-      'M2 1h16v2h-5v2h4v4H3V5h4V3H2z',
-      'M2 1h7v8H2zM11 1h7v8h-7z',
-      'M1 2h18v2H1zm3 4h12v2H4z',
-      'M3 0h14v2h-2v8h-2V3H7v7H5V2H3z',
-      'M1 1h11v2h5v2H6v2h13v2H3V7H1z',
-      'M9 0h2v3h4v2h-4v5H9V5H5V3h4z',
-      'M2 7h3V4h4V2h3v3h4v2h2v2H2z',
-      'M9 0h2v2h2v2h2v2h2v2h-6v2H9V8H3V6h2V4h2V2h2z',
-      'M1 2h3v2h3V2h8v2h3v3h-3v2H7V7H4v2H1z',
-      'M4 0h4v2H7v2h2v6H3V4h2V2H4zm8 2h4v2h2v6h-7V4h1z',
-      'M2 4h7V0h2v4h7v2h-7v4H9V6H2z',
-      'M2 6h16v4H2zm3-4h10v3H5zm4-2h2v2H9z',
-      'M2 1h5v1h3v5h1V4h2V2h5v3h-3v2h-3v3H8V7H5V5H2z',
-      'M1 8h3V5h3V2h6v3h3v3h3v2H1z',
-    ][p.style]
+    const symbol = emblem(p.style)
     const paint = [
       rect(40, 33, right - 41, 5, f) + rect(40, 30, right - 41, 2, f),
       rect(40, top + 2, right - 42, 3, f) + rect(40, 34, 24, 3, f) + rect(69, 34, right - 71, 3, f),
@@ -863,6 +873,12 @@
       long: { type, style: 9, cab: 'aa6954', box: 'e1ce9f', stripe: '87605a', drive: 'petrol' },
       insulated: { type, style: 15, cab: '95c0ca', box: 'ccd6dd', stripe: '547a98', drive: 'petrol' },
     })[type]
+  function paintwork(s) {
+    const p = card(s, current(s)) || batch(Garage.model(s))
+    if (!p) return null
+    const { type, style, cab, box, stripe, drive } = p
+    return { type, style, cab, box, stripe, drive }
+  }
   const legacy = (s, type) => art(batch(type || Garage.model(s)))
   const show = (p) => p.checked === 2
   function listing(s, id) {
@@ -1361,6 +1377,9 @@
     identity,
     inspect,
     batch,
+    paintwork,
+    emblem,
+    paintEmblem,
     profile,
     banner,
     description,
