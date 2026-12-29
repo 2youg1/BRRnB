@@ -46,6 +46,9 @@ function done(s) {
   return act(pickup, ...next(pickup))
 }
 const original = base()
+deny({ ...original, garage: { type: 'none' } }, 'use', 'van')
+deny({ ...original, parking: { hold: true } }, 'use', 'van')
+reject(original, 'wash')
 const start = act(original, 'use', 'van')
 assert.ok(Hydration.urge(start) >= 99)
 reject(start, 'inn', 'bell')

@@ -836,7 +836,7 @@
     const count = c ? 2 : 3
     const x = c ? w * 0.838 : w * 0.736
     const y = c ? top * 0.484 : top * 0.598
-    const size = c ? 19 : 31
+    const size = c ? 19 : Math.min(31, Math.floor(w * 0.043))
     const length = count * size
     p.line(x - 5, y, x + length + 3, y, ink, 3)
     p.line(x - 5, y, x + length + 3, y, '#edc795')
@@ -929,7 +929,13 @@
         const signW = Math.min(186, wx - 13)
         board(p, 6, Math.floor(shelf - 31), signW, 27, shop ? (east ? '#522939' : '#13424a') : '#253e57', 2)
         const gl = east ? sun : mint
-        p.label(signW / 2 + 6, shelf - 17, v.site.name, signW < 112 ? 12 : 16, gl)
+        p.label(
+          signW / 2 + 6,
+          shelf - 17,
+          signW < 95 && !shop ? (s.loc === 11 ? '快洗' : '代收') : v.site.name,
+          signW < 112 ? 12 : 16,
+          gl
+        )
         rect(10, shelf - 30, signW - 8, 1, gl)
         for (const dx of [9, signW + 2]) rect(dx, shelf - 8, 2, 2, metal[2])
         halo(signW / 2, shelf - 21, signW * 0.7, east ? '#ff79303b' : '#54e6cf44')
@@ -1013,7 +1019,7 @@
     }
   }
   function fabric(p, x, y, w, h, n, pattern = true) {
-    const { rect, line, patch } = p
+    const { rect, line } = p
     const c = paints[n]
     rect(x - 1, y + 1, w + 2, h + 3, '#0c102677')
     rect(x, y, w, h, c[1])
@@ -1026,7 +1032,12 @@
       }
     for (let j = 3; j < h - 4; j += 10) rect(x + 1, y + j, w - 3, 2, '#fffbb322')
     for (const j of [y + 2, y + h - 4]) line(x + 1, j, x + w - 3, j, c[4], 1, 2)
-    patch(x + 1, y + 1, w - 3, h - 3, ['#fff4c52a', '#1c0f2d3d', '#d0ffda25'], (w * h) / 16, 3)
+    const colors = ['#fff4c52a', '#1c0f2d3d', '#d0ffda25']
+    for (let j = 2; j < h - 2; j += 2)
+      for (let i = ((137 * j) % 7) + 2; i < w - 3; i += 8) {
+        const n = (i * 941 + j * 17 + i * j * 263) % 53
+        rect(x + i + (n % 3), y + j + (n % 2), 1 + (n % 2), 1, colors[n % 3])
+      }
   }
   function linen(p, x, y, w, n = 1, num = 3) {
     for (let i = 0; i < num; i++) {
@@ -1322,6 +1333,45 @@
       }
     })
   }
+  function hand(p, x, y, k = 1) {
+    sprite(p, 'hand', x + 16 * k, y + 17 * k, 42 * k, 42 * k, 32, 32, (b) => {
+      const { rect, shape, line, path } = b
+      shape(
+        [
+          9, 16, 2, 11, 1, 6, 4, 2, 9, 2, 13, 0, 16, 1, 19, 1, 21, 3, 24, 3, 28, 8, 29, 14, 32, 18, 32, 32, 17,
+          32, 12, 27, 7, 26, 2, 20, 2, 16, 4, 14,
+        ],
+        ink
+      )
+      shape(
+        [
+          12, 19, 6, 13, 3, 9, 3, 6, 5, 4, 10, 4, 14, 2, 16, 4, 19, 3, 21, 6, 24, 5, 27, 9, 27, 15, 29, 19, 19,
+          29, 14, 25, 9, 24, 4, 20, 4, 17, 6, 16,
+        ],
+        '#c57052'
+      )
+      shape(
+        [
+          9, 14, 4, 9, 4, 5, 8, 4, 10, 5, 13, 3, 17, 5, 19, 4, 22, 7, 24, 6, 26, 10, 26, 15, 21, 18, 18, 22, 10,
+          22, 5, 20, 4, 17, 6, 17, 12, 19, 15, 17,
+        ],
+        '#f4ae75'
+      )
+      path([9, 4, 12, 7, 15, 10], '#b96954')
+      line(16, 4, 20, 8, '#a55d48')
+      line(6, 5, 11, 10, '#fed799', 2)
+      line(5, 17, 8, 19, '#ffe3b3', 2)
+      rect(13, 6, 2, 2, '#ffe5bb')
+      rect(20, 9, 2, 2, '#ffcf90')
+      path([9, 12, 14, 17, 11, 19, 7, 17], '#a45544')
+      shape([11, 27, 27, 12, 32, 17, 32, 32, 16, 32], ink)
+      shape([14, 27, 27, 14, 32, 19, 32, 32, 19, 32], '#354665')
+      line(16, 27, 27, 16, '#7bafaa', 3)
+      line(19, 28, 29, 18, navy, 2)
+      line(20, 27, 28, 19, '#daaa64', 1, 2)
+      line(22, 31, 31, 22, '#597f8d', 2)
+    })
+  }
   function parcel(p, x, y, w, n) {
     const { rect, shape, line } = p
     linen(p, x, y, w, n)
@@ -1371,5 +1421,6 @@
     sock,
     brush,
     parcel,
+    hand,
   })
 })()
