@@ -291,6 +291,7 @@ function freight() {
   assert.equal(migrated.l.cash, depart.l.cash)
   assert.equal(migrated.garage.distance, paid.km)
   delete erased.job.stow
+  delete erased.job.rig
   assert.ok(read(erased))
   const oldTruck = require('./play-work.js')(read(erased), 'task', erased.bench.task.answer).s
   assert.equal(oldTruck.loc, run.to)

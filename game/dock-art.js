@@ -1,620 +1,1065 @@
 ;(() => {
   'use strict'
-  const ink = '#111c30',
-    navy = '#23334b',
-    steel = '#6f8fa3',
-    ice = '#cedfdc',
-    snow = '#f6f2d8'
-  const gold = '#ffbf58',
-    sun = '#ffea98',
-    rust = '#ae453a',
-    red = '#ee603d',
-    teal = '#338a87'
-  const rect = (x, y, w, h, c) => `<path d="M${x} ${y}h${w}v${h}h-${w}Z" fill="${c}"/>`
-  const path = (d, c) => `<path d="${d}" fill="${c}"/>`
-  const at = (x, y, b, scale = 1) => `<g transform="translate(${x} ${y}) scale(${scale})">${b}</g>`
-  const anim = (name, body) => `<g class="dk-${name}">${body}</g>`
-  const many = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
-  const label = (x, y, size, c, t) =>
-    `<text x="${x}" y="${y}" fill="${c}" font-size="${size}" font-family="Fusion Pixel SC,sans-serif" text-anchor="middle">${t}</text>`
-  const svg = (w, h, body) =>
-    `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`
-  const colors = [
-    ['#eb7047', '#84362e', '#ffd39c'],
-    ['#39a498', '#165160', '#aff2d9'],
-    ['#d29c49', '#745036', '#ffe2a2'],
-  ]
-  const panel = (x, y, w, h, c, shine = ice) =>
-    rect(x, y, w, h, ink) + rect(x + 1, y + 1, w - 2, h - 2, c) + rect(x + 1, y + 1, w - 2, 1, shine)
-  const bolts = (x, y) => rect(x, y, 3, 3, ink) + rect(x + 1, y, 1, 2, ice)
-  const stripe = (x, y, n) =>
-    at(x, y, rect(0, 0, n * 7, 5, ink) + many(n, (i) => at(i * 7, 0, path('M0 0h4l3 5H3Z', gold))))
-  function skyline(day, zone) {
-    const far = day ? '#8098ac' : '#37456a'
-    const bg = day ? '#526f89' : '#233056'
-    const glow = day ? '#ffe7b3' : '#f3af62'
-    const clouds = many(6, (i) =>
-      rect((i * 57) % 299, ((i * 11) % 32) + 1, 19 + i * 2, 2, day ? '#e5e6df' : '#4a5076')
-    )
-    let sky =
-      '<defs><linearGradient id="dk-sky" x2="0" y2="1">' +
-      (day ? ['#6c95b0', '#ffc59a', '#9db6c0'] : ['#151e42', '#67547c', '#d28075'])
-        .map((c, i) => `<stop offset="${i / 2}" stop-color="${c}"/>`)
-        .join('') +
-      '</linearGradient></defs>' +
-      rect(0, 0, 308, 80, 'url(#dk-sky)') +
-      clouds +
-      '<circle cx="73" cy="31" r="11" fill="' +
-      (day ? sun : ice) +
-      '"/>' +
-      many(25, (i) => {
-        const h = (i * 19 + zone * 17) % 23
-        return rect(13 * i, 50 - h, 11 + (i % 4), 12 + h, far) + rect(i * 13 + 1, 51 - h, 4, 2, glow)
-      })
-    sky += rect(0, 58, 308, 16, bg) + many(36, (i) => rect(i * 9 + (zone % 4), 61, 5, 3, i % 3 ? far : glow))
-    if ([4, 12, 16, 17].includes(zone)) {
-      return (
-        sky +
-        rect(0, 54, 102, 8, navy) +
-        rect(0, 53, 102, 2, ice) +
-        many(
-          3,
-          (i) =>
-            rect(i * 41, 55, 5, 21, navy) + rect(20 + i * 41, 17, 2, 35, bg) + rect(6 + i * 41, 18, 27, 1, bg)
-        ) +
-        rect(0, 21, 100, 1, bg) +
-        anim(
-          'train',
-          rect(3, 35, 87, 17, '#bbcec7') +
-            rect(3, 46, 87, 3, rust) +
-            rect(3, 34, 85, 3, navy) +
-            many(8, (i) => rect(6 + 10 * i, 38, 8, 7, navy) + rect(7 + 10 * i, 39, 5, 4, glow)) +
-            rect(88, 40, 6, 12, ice) +
-            rect(90, 43, 3, 4, navy) +
-            rect(90, 48, 4, 2, sun)
-        ) +
-        at(
-          37,
-          9,
-          panel(0, 0, 20, 17, bg) + rect(2, 2, 16, 13, ice) + rect(9, 4, 2, 6, ink) + rect(11, 8, 4, 2, rust)
-        )
-      )
-    }
-    if ([10, 22].includes(zone)) {
-      return (
-        sky +
-        at(
-          15,
-          19,
-          rect(9, 16, 11, 36, bg) +
-            path('M0 4H29L23 18H6Z', navy) +
-            rect(3, 5, 23, 5, glow) +
-            rect(9, 2, 10, 2, ice) +
-            rect(14, -7, 1, 10, bg) +
-            anim('beacon', rect(13, -8, 3, 3, red))
-        ) +
-        anim(
-          'flight',
-          at(
-            44,
-            15,
-            path('M0 4H4L9 8H22L14 0H18L32 8H42L48 11L45 13H29L21 19H17L21 13H7Z', navy) +
-              rect(4, 7, 5, 3, rust) +
-              rect(36, 9, 5, 2, snow)
-          )
-        )
-      )
-    }
-    if ([8, 9, 19, 21].includes(zone)) {
-      return (
-        sky +
-        path('M0 30L24 13L64 46L80 32L96 49V66H0Z', bg) +
-        path('M10 23L24 13L42 28L27 21L20 25L17 22Z', ice) +
-        many(7, (i) =>
-          at(
-            i * 15,
-            37 - ((i * 19) % 13),
-            path('M9 0L1 17H5L0 26H19L14 17H17Z', navy) + path('M9 0L4 10H7L9 8L13 10Z', ice)
-          )
-        )
-      )
-    }
-    if (![0, 1, 5, 6, 7, 13, 18].includes(zone)) {
-      return (
-        sky +
-        many(3, (i) =>
-          at(
-            3 + i * 30,
-            10 + ((i * 17) % 22),
-            rect(0, 0, 22, 50, bg) +
-              rect(2, -3, 7, 3, bg) +
-              many(9, (j) =>
-                rect(3 + (j % 3) * 6, 5 + Math.floor(j / 3) * 9, 4, 5, (j + zone + i) % 3 ? far : glow)
-              )
-          )
-        ) +
-        rect(0, 54, 104, 6, navy) +
-        rect(0, 54, 104, 2, ice) +
-        rect(51, 60, 5, 14, navy) +
-        rect(86, 60, 4, 14, navy) +
-        panel(53, 47, 24, 7, rust) +
-        rect(68, 44, 7, 4, navy) +
-        rect(75, 50, 3, 2, sun)
-      )
-    }
-    sky += at(
-      20,
-      10,
-      path('M0 54L7 16H9L6 54ZM7 16H10L24 54H18ZM-21 11H53V15H-21ZM6 3H9V27H6Z', bg) +
-        path('M-13 11L7 0L43 11H40L7 2L-10 11ZM20 12L29 4H31L23 12Z', bg) +
-        rect(-16, 15, 11, 8, bg) +
-        rect(13, 16, 4, 3, bg) +
-        rect(48, 14, 1, 13, bg) +
-        rect(45, 27, 6, 3, bg) +
-        anim('beacon', rect(6, 0, 3, 2, red))
-    )
-    sky += at(52, 48, path('M0 9H37L29 15H5ZM9 8V3H18V8ZM15 2V-5H16V2Z', navy) + rect(10, 4, 5, 2, sun))
-    return sky
+  const {
+    ink,
+    navy,
+    steel,
+    tin,
+    chrome,
+    snow,
+    paper,
+    light,
+    gold,
+    amber,
+    red,
+    teal,
+    salt,
+    bevel,
+    bolt,
+    bench,
+    hazard,
+  } = DockYard
+  const { wood, crate, topper, drawBand, buckle, ring, gauge, hand } = DockCases
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+  const { round } = Math
+  const name = (b) => b.number + ' 号 · ' + b.tag
+  const rect = (x, y, w, h) => ({ x: round(x), y: round(y), w: round(w), h: round(h) })
+  const mid = (r) => ({ x: r.x + r.w * 0.5, y: r.y + r.h * 0.5 })
+  function stencil(p, x, y, text, fg = paper, bg = '#0a192ee0', size = 11) {
+    size = size < 12 ? 12 : size
+    const w = round([...text].reduce((a, b) => a + (b.charCodeAt(0) < 128 ? 0.55 : 1), 0) * size) + 8
+    p.rect(x - w * 0.5 - 1, y - size * 0.5 - 3, w + 2, size + 6, ink)
+    p.rect(x - w * 0.5, y - size * 0.5 - 2, w, size + 4, bg)
+    p.label(x, y + 0.5, text, size, fg)
   }
-  function shed(drop) {
-    let shop = rect(216, 10, 92, 89, '#723c40') + many(10, (i) => rect(218 + i * 10, 12, 2, 78, '#96514b'))
-    shop +=
-      rect(209, 6, 99, 8, ink) + rect(209, 5, 99, 3, ice) + rect(215, 4, 67, 1, snow) + rect(213, 13, 95, 4, rust)
-    shop += panel(227, 16, 72, 18, teal) + label(263, 29, 11, snow, drop ? '收 货 口' : '配 载 口')
-    shop += rect(224, 34, 78, 57, ink) + rect(228, 38, 70, 53, navy) + rect(232, 44, 27, 34, '#513c43')
-    shop += many(5, (i) => rect(229, 37 + i * 4, 68, 3, '#486078') + rect(229, 37 + i * 4, 68, 1, steel))
-    shop += rect(262, 59, 35, 30, '#895643') + many(3, (i) => panel(264 + i * 11, 60, 10, 10, '#cb8760', gold))
-    shop +=
-      rect(223, 41, 4, 50, gold) +
-      rect(299, 41, 4, 50, gold) +
-      rect(241, 35, 44, 2, sun) +
-      path('M241 37H285L310 95H213Z', '#ffd56828') +
-      rect(217, 90, 91, 5, ice) +
-      stripe(217, 95, 13)
-    return shop
+  function zone(m, go, title, x, y, w, h, cls = '', text = '') {
+    const r = rect(x - w / 2, y - h / 2, w, h)
+    const area = { go, title, r, cls, text }
+    m.hits.push(area)
+    return area
   }
-  function clerk(drop) {
-    const jacket = drop ? '#4f9e9a' : red
-    const boots =
-      rect(5, 32, 21, 15, ink) +
-      rect(14, 39, 4, 9, navy) +
-      rect(3, 44, 10, 4, ink) +
-      rect(18, 44, 11, 4, ink) +
-      rect(4, 43, 6, 2, steel) +
-      rect(20, 43, 6, 2, steel)
-    const vest =
-      panel(3, 15, 24, 22, jacket, gold) +
-      rect(6, 19, 3, 14, sun) +
-      rect(20, 19, 3, 14, sun) +
-      rect(3, 29, 24, 3, sun) +
-      rect(14, 18, 2, 18, navy) +
-      rect(4, 16, 20, 4, ink) +
-      rect(4, 18, 17, 2, teal)
-    const face =
-      rect(5, 5, 17, 12, ink) +
-      rect(6, 7, 13, 8, '#e09b6b') +
-      rect(5, 8, 10, 5, '#ffd294') +
-      rect(9, 9, 1, 3, ink) +
-      rect(14, 9, 1, 3, ink) +
-      rect(11, 14, 4, 1, '#873e39') +
-      rect(17, 11, 3, 2, '#ffb882') +
-      rect(3, 5, 20, 3, gold) +
-      rect(6, 1, 15, 4, '#ee963a') +
-      rect(8, 0, 11, 2, gold) +
-      rect(8, 3, 4, 1, sun)
-    const hand =
-      rect(-1, 21, 6, 13, ink) + rect(-1, 23, 4, 6, steel) + rect(22, 25, 8, 9, ink) + rect(22, 25, 7, 4, steel)
-    const pad = anim(
-      'check',
-      at(
-        -4,
-        19,
-        panel(0, 0, 15, 15, '#78463d') +
-          rect(2, 2, 11, 11, snow) +
-          rect(5, 0, 6, 3, steel) +
-          many(3, (i) => rect(3, 5 + i * 2, 7, 1, navy)) +
-          rect(10, 9, 3, 3, rust) +
-          rect(11, 8, 5, 4, ink)
+  function square(p, r, c, fill = false) {
+    const { x, y, w, h } = r
+    if (fill) p.rect(x, y, w, h, c + '22')
+    for (const a of [x, x + w])
+      for (const b of [y, y + h]) {
+        p.line(a, b, a + (a === x ? 7 : -7), b, c, 2)
+        p.line(a, b, a, b + (b === y ? 7 : -7), c, 2)
+      }
+  }
+  function operator(p, m) {
+    const { w, h } = p
+    const { portrait, front } = m
+    const deskY = front ? Math.floor(h * (portrait ? 0.535 : 0.632)) : m.floor - 1
+    const x = front ? w * 0.868 : w * 0.885
+    const k = front ? Math.min(1.58, (w * 0.228) / 48) : Math.min(1.03, (w * 0.16) / 48, (m.floor * 0.66) / 54)
+    const table = front ? round(w * 0.25) : round(w * 0.24)
+    const u = w - table
+    const waterX = u + (front ? table * 0.17 : table * 0.16)
+    const waterScale = Math.min(1.3, (table * 0.19) / 19)
+    const end = front ? Math.min(h * 0.79, deskY + 44) : deskY + 8
+    m.clerk = { x, y: deskY, k }
+    zone(m, 'dockview:clerk', '问师傅', x, deskY - 24 * k, 44 * k, 50 * k, 'dk-spot', '问师傅')
+    if (m.p)
+      zone(
+        m,
+        'dock:water',
+        '接水 · ' + m.water + ' 分钟',
+        waterX,
+        deskY - 12 * waterScale,
+        Math.max(31, 25 * waterScale),
+        Math.max(35, 31 * waterScale),
+        'dk-spot',
+        '接水'
       )
-    )
-    return (
-      boots +
-      vest +
-      hand +
-      anim('nod', face) +
-      pad +
-      anim('breath', path('M4 14H-1V16H-6V12H-10V9H-5V11H0V13H4Z', '#f8f7deaf'))
-    )
+    if (front) {
+      bevel(p, u, deskY, table, end - deskY, '#38656a')
+      for (let i = u + 4; i < w; i += 7) {
+        p.rect(i, deskY + 5, 2, end - deskY - 5, '#233847')
+        p.rect(i + 2, deskY + 5, 1, end - deskY - 5, '#6a9392')
+      }
+      p.rect(u, end - 3, table, 3, navy)
+      bevel(p, u - 4, deskY - 2, table + 6, 5, '#b57345')
+      if (end - deskY > 24) stencil(p, x, deskY + 16, m.p?.drop ? '收 货 处' : '发 货 处', light, '#913e32', 12)
+      const boxX = m.portrait ? w * 0.167 : w * 0.085,
+        boxY = round(h * (m.order ? (m.portrait ? 0.61 : 0.72) : 0.85))
+      const ratio = portrait ? 0.93 : 1.45
+      wood(p, boxX - 25 * ratio, boxY, 50 * ratio, 33 * ratio, true)
+      m.cat = { x: boxX, y: boxY, k: ratio }
+      zone(m, 'dockview:cat', '摸摸猫', boxX, boxY - 9 * ratio, 37 * ratio, 24 * ratio, 'dk-spot', '摸摸猫')
+    } else bevel(p, u, deskY, table, 5, '#a56843')
+    m.waterJug = { x: waterX, y: deskY, k: waterScale }
   }
-  function cat() {
-    return (
-      anim('tail', path('M15 15H22V11H25V5H22V3H27V13H25V18H15Z', '#f7be70')) +
-      rect(3, 7, 16, 12, ink) +
-      rect(4, 7, 14, 9, '#e99150') +
-      rect(4, 3, 10, 10, gold) +
-      path('M4 5V0L9 5H10L14 0V6Z', gold) +
-      rect(5, 7, 2, 2, ink) +
-      rect(11, 7, 2, 2, ink) +
-      rect(8, 10, 2, 1, rust) +
-      rect(8, 11, 3, 6, snow) +
-      rect(4, 17, 4, 2, snow) +
-      rect(13, 17, 5, 2, snow)
-    )
+  function miniature(p, m, van) {
+    const { paint: v } = m
+    const { x, y, w, h } = van
+    p.placed(x, y, w / 164, () => {
+      const r = round((h * 164) / w)
+      p.rect(5, 0, 52, r - 1, ink)
+      p.rect(7, 2, 47, r - 4, '#' + v.cab)
+      p.rect(9, 5, 43, r - 9, '#' + v.stripe)
+      p.rect(9, r * 0.2, 11, r * 0.61, navy)
+      p.rect(11, r * 0.23, 5, r * 0.54, steel)
+      p.rect(21, 4, 32, r - 8, '#' + v.cab)
+      for (let i = 29; i < 48; i += 5) p.rect(i, 7, 2, r - 14, '#f1e8cb4a')
+      p.shape(
+        [
+          8,
+          r * 0.23,
+          13,
+          r * 0.13,
+          25,
+          r * 0.09,
+          20,
+          r * 0.24,
+          20,
+          r * 0.73,
+          25,
+          r * 0.91,
+          13,
+          r * 0.87,
+          8,
+          r * 0.77,
+        ],
+        ink
+      )
+      p.shape(
+        [
+          10,
+          r * 0.24,
+          16,
+          r * 0.13,
+          22,
+          r * 0.12,
+          18,
+          r * 0.25,
+          18,
+          r * 0.74,
+          21,
+          r * 0.87,
+          16,
+          r * 0.86,
+          10,
+          r * 0.76,
+        ],
+        steel
+      )
+      p.shape([10, r * 0.32, 17, r * 0.25, 17, r * 0.7, 10, r * 0.74], navy)
+      p.line(11, r * 0.45, 17, r * 0.31, '#90c5ce', 2)
+      p.line(11, r * 0.72, 17, r * 0.58, '#76b2c353', 3)
+      for (const t of [r * 0.33, r * 0.63]) p.line(16, t, 11, t + r * 0.18, ink)
+      p.rect(23, r * 0.12, 2, r * 0.75, '#fff7c773')
+      p.rect(33, r * 0.42, 14, r * 0.18, '#' + v.stripe)
+      p.rect(35, r * 0.45, 10, r * 0.12, '#' + v.cab)
+
+      for (const b of [2, r - 3]) bevel(p, 12, b - 2, 7, 4, steel, 1)
+      for (const b of [8, r - 14]) bevel(p, 5, b, 4, 6, light, 1)
+      if (v.type === 'insulated') {
+        bevel(p, 39, 5, 12, r - 11, chrome)
+        for (let i = 7; i < r - 10; i += 4) p.rect(41, i, 7, 2, steel)
+      }
+    })
   }
-  function cargoDoors(p) {
-    if (!p || p.drop) return ''
-    return p.boxes
-      .map((r, i) => ({ r, i }))
-      .sort((a, b) => a.r.x - b.r.x)
-      .map(({ r, i }) => {
-        const x = 15 + Math.round((r.y * 82) / p.plan.width)
-        const offset = Math.floor(((r.x + r.w) * 12) / p.plan.length)
-        const w = Math.floor((r.h * 82) / p.plan.width)
-        const [color, dark, light] = colors[i]
-        return at(
-          x,
-          31 + offset,
-          panel(0, 0, w, 34, dark, light) +
-            rect(2, 2, w - 4, 25, color) +
-            many(4, (k) => rect(2, 4 + 6 * k, w - 4, 3, dark)) +
-            rect(4, 0, 4, 34, navy) +
-            rect(w - 8, 0, 4, 34, navy) +
-            rect(3, 16, 6, 6, ice) +
-            rect(w - 9, 16, 6, 6, ice) +
-            rect(Math.floor(w / 2) - 7, 10, 14, 13, snow) +
-            label(Math.floor(w / 2), 20, 10, ink, p.plan.load[i].number)
+  function truck(p, m) {
+    if (!m.paint) return
+    const { w, h } = p
+    const { portrait, front, paint: v } = m
+    const high = v.type === 'long',
+      cold = v.type === 'insulated'
+    const rx = high ? 218 : cold ? 202 : 188
+    const rw = cold ? 104 : high ? 113 : 109
+    m.door = rect(rx, 9, rw, high ? 135 : cold ? 131 : 114)
+    const width = rx + rw + 13,
+      height = m.door.h + 42
+    const base = front ? (m.order ? (portrait ? 0.562 : 0.674) : portrait ? 0.62 : 0.735) * h : m.floor + 4
+    const k = front
+      ? Math.min((w * 0.693) / width, (base - h * 0.146) / height)
+      : Math.min((w * 0.34) / width, (m.floor - 18) / height)
+    const x = round(front ? w * 0.391 - (width * k) / 2 : w * (portrait ? 0.529 : 0.405) - (width * k) / 2)
+    const y = round(base - height * k)
+    m.van = { x, y, k }
+    p.placed(x, y, k, () => {
+      DockYard.side(p, m)
+      const gate = m.door
+      const { x: g, y: b, w: u, h: d } = gate
+      p.rect(g + 1, b + 6, u - 2, d - 8, navy)
+      p.rect(g + 8, b + 18, u - 16, d - 36, ink)
+      p.shape([g, b + d, g + 18, b + d - 20, g + u - 18, b + d - 20, g + u, b + d], '#564c51')
+      for (let j = 0; j < 5; j++)
+        p.line(g + 5 + j * (u - 8) * 0.25, b + d, g + 19 + j * (u - 39) * 0.25, b + d - 20, steel)
+      for (const j of [g + 4, g + u - 10]) {
+        p.rect(j, b + 18, 5, d - 26, '#353f52')
+        for (let t = 25; t < d - 10; t += 5) p.rect(j + 1, b + t, 3, 2, ink)
+      }
+      p.rect(g + 21, b + 11, u - 42, 4, light)
+      p.halo(g + u / 2, b + 16, 54, '#f8b45d62')
+      if (m.p?.boxes.some(Boolean)) {
+        for (const [i, r] of [...m.p.boxes.entries()].filter((a) => a[1]).sort((a, b) => a[1].x - b[1].x)) {
+          const dx = g + 9 + (r.y / m.q.width) * (u - 18),
+            dy = b + 35 + (r.x / m.q.length) * (d - 80)
+          const span = (r.h / m.q.width) * (u - 18)
+          crate(p, m, dx, dy, span, d - 11 - (dy - b), i, true)
+          if (m.p.bands[i] !== -1) {
+            const loose = Dock.slack(m.p, i)
+            drawBand(p, dx + span * 0.63, dy + 3, dx + span * (loose ? 0.35 : 0.62), b + d - 12, 4)
+            buckle(p, dx + span * (loose ? 0.44 : 0.62), b + d - 24, 0.72)
+          }
+          stencil(p, dx + span * 0.32, b + d - 28, String(m.q.load[i].number), ink, paper, 11)
+        }
+      }
+      if (!front) DockYard.shutter(p, m, 1)
+    })
+    if (!front) return
+    if (m.order) {
+      const cy = y + (height - 41) * k
+      zone(m, 'nav:cargo', '整理货厢', x + 50 * k, cy, 78 * k, 58 * k, 'dk-cab', '整理货厢')
+      if (m.broken) {
+        const { x: u, y: v, h, w } = m.door
+        zone(
+          m,
+          'nav:workshop',
+          '带着车钥匙去修尾门',
+          x + (u + w / 2) * k,
+          y + (v + h - 35) * k,
+          Math.max(54, 72 * k),
+          Math.max(41, 42 * k),
+          'dk-repair',
+          '去修尾门'
         )
-      })
-      .join('')
-  }
-  function truck(show, jam, loose, worn, p) {
-    const outline =
-      path('M0 10H4V5H10V1H102V5H108V10H112V88H0Z', ink) +
-      rect(4, 10, 104, 72, steel) +
-      rect(7, 5, 98, 9, ice) +
-      rect(10, 4, 92, 3, snow) +
-      rect(11, 10, 90, 68, ink) +
-      rect(8, 85, 15, 12, ink) +
-      rect(89, 85, 15, 12, ink) +
-      rect(-4, 83, 120, 6, ink) +
-      panel(-2, 82, 116, 5, steel) +
-      stripe(4, 82, 5) +
-      stripe(73, 82, 5) +
-      panel(41, 81, 30, 8, gold) +
-      label(56, 87, 6, ink, '南·07')
-    const frame = many(2, (i) =>
-      at(
-        i * 99,
-        0,
-        panel(0, 12, 13, 69, '#93aab3') +
-          panel(-6 + i * 15, 63, 10, 18, rust) +
-          rect(-4 + i * 15, 65, 6, 5, '#ff8162') +
-          rect(-4 + i * 15, 73, 6, 4, sun) +
-          rect(2, 15, 8, 3, gold) +
-          rect(2, 57, 9, 2, navy) +
-          rect(3, 20, 4, 34, steel) +
-          panel(-6 + i * 20, 27, 4, 16, steel) +
-          rect(-3 + i * 14, 31, 6, 2, navy)
-      )
-    )
-    const doors = many(2, (i) =>
-      at(
-        13 + 43 * i,
-        12,
-        panel(0, 0, 43, 66, '#a4bcc0', snow) +
-          rect(2, 2, 38, 38, '#c8d7d3') +
-          many(5, (k) => rect(4, 5 + k * 7, 34, 1, '#e8ece0') + rect(4, 6 + k * 7, 34, 1, '#829da9')) +
-          rect(1, 40, 41, 7, rust) +
-          rect(1, 40, 41, 2, red) +
-          rect(1, 43, 41, 1, gold) +
-          panel(12 + i * 12, 1, 5, 64, steel) +
-          many(2, (k) => panel(i ? 35 : 0, 7 + k * 46, 8, 6, navy)) +
-          bolts(13 + i * 12, 11) +
-          bolts(13 + i * 12, 49)
-      )
-    )
-    const handle =
-      rect(33, 56, 46, 18, ink) +
-      rect(35, 57, 42, 4, steel) +
-      panel(38, 61, 36, 8, worn ? '#b96349' : gold, sun) +
-      many(5, (i) => rect(44 + 5 * i, 63, 2, 4, '#995438')) +
-      rect(45, 71, 22, 2, steel)
-    const interior =
-      rect(12, 12, 88, 67, navy) +
-      path('M13 12L26 25V66L13 79ZM99 12L86 25V66L99 79Z', steel) +
-      rect(26, 25, 60, 42, ink) +
-      path('M26 64H86L99 79H13Z', '#557387') +
-      many(5, (i) => rect(26 + 15 * i, 64, 1, 14, ice)) +
-      rect(36, 13, 40, 2, sun)
-    const gate = !show
-      ? anim('door', doors + handle)
-      : interior + cargoDoors(p) + rect(7, 3, 98, 8, steel) + rect(7, 4, 98, 3, ice)
-    const wedge = jam
-      ? anim(
-          'jammed',
-          panel(66, 59, 31, 20, rust, gold) +
-            panel(68, 61, 24, 16, gold, sun) +
-            rect(72, 63, 14, 11, snow) +
-            label(79, 72, 9, ink, loose)
-        )
-      : ''
-    return outline + gate + frame + wedge
-  }
-  function yard(s, drop, raised = false, jam = 0, p) {
-    const z = drop ? s.job.to : s.loc
-    const day = W.daylight(s)
-    const weather = W.weather(s, s.t, z)
-    let body =
-      skyline(day, z) +
-      rect(0, 73, 308, 53, '#3b5067') +
-      rect(0, 73, 308, 3, steel) +
-      many(29, (i) => rect((i * 59) % 304, 79 + ((i * 33) % 47), 4 + (i % 6), 1, i % 2 ? steel : navy)) +
-      path('M70 126L107 80H110L76 126ZM190 80H194L234 126H227Z', '#d49852') +
-      shed(drop)
-    body +=
-      rect(0, 48, 43, 47, navy) +
-      rect(1, 50, 40, 32, '#355375') +
-      many(6, (i) => rect(i * 7, 51, 3, 33, '#496987')) +
-      stripe(0, 83, 6) +
-      rect(0, 45, 44, 4, ice) +
-      panel(5, 54, 28, 20, teal) +
-      label(19, 69, 13, snow, String(z + 1).padStart(2, '0'))
-    body +=
-      rect(4, 102, 66, 4, ink) +
-      rect(20, 94, 42, 6, steel) +
-      many(2, (i) => panel(15 + i * 39, 99, 6, 6, steel)) +
-      panel(13, 84, 48, 14, '#b07045', sun) +
-      rect(18, 87, 8, 3, navy) +
-      rect(50, 87, 8, 3, navy) +
-      panel(42, 70, 24, 18, teal) +
-      rect(45, 76, 18, 4, navy) +
-      rect(50, 73, 8, 3, snow) +
-      at(18, 66, cat()) +
-      rect(69, 108, 164, 5, navy) +
-      rect(85, 105, 130, 7, ink) +
-      at(98, 12, truck(raised, !!jam, jam, s.door >= 4, p)) +
-      rect(233, 109, 41, 4, ink) +
-      at(237, 61, clerk(drop))
-    body += at(
-      273,
-      79,
-      rect(4, 23, 17, 7, ink) +
-        panel(0, 0, 24, 26, teal) +
-        rect(2, 3, 20, 6, navy) +
-        rect(6, 3, 10, 3, snow) +
-        stripe(1, 13, 3) +
-        rect(5, 21, 14, 2, navy)
-    )
-    body +=
-      path('M0 116H11V114H20V118H57V120H62V126H0ZM257 126V122H276V119H295V113H308V126Z', ice) +
-      rect(4, 113, 8, 2, snow) +
-      rect(279, 118, 16, 2, snow)
-    if (!day) body += rect(0, 0, 308, 126, '#08133433') + path('M240 36H285L308 112H214Z', '#ffe3a72e')
-    if (weather.storm || weather.sky === '小雪')
-      body += anim(
-        'flakes',
-        many(49, (i) => rect((i * 103) % 307, (i * 37) % 127, 1, weather.storm ? 4 : 1, snow))
-      )
-    return svg(308, 126, body)
-  }
-  function cargo(kind, which, top = false, number = '') {
-    const [color, dark, light] = colors[which]
-    const rim = panel(0, 8, 56, 27, steel) + rect(2, 10, 52, 21, dark)
-    let pieces
-    if (kind === 'fish') {
-      pieces =
-        rect(3, 8, 50, 20, '#91d6dd') +
-        many(3, (i) =>
-          at(
-            4,
-            8 + i * 6,
-            path('M0 0L8 2L15 0H34L43 3L34 6H15L8 4L0 6Z', '#346284') +
-              rect(13, 3, 22, 2, ice) +
-              rect(35, 1, 3, 2, ink)
-          )
-        ) +
-        many(11, (i) => rect(4 + ((13 * i) % 43), 9 + ((i * 8) % 16), 3, 2, snow))
-    } else if (kind === 'linen') {
-      pieces = many(4, (i) =>
-        at(
-          3 + 25 * (i % 2),
-          6 + 11 * Math.floor(i / 2),
-          panel(0, 0, 24, 11, snow) + rect(3, 3, 16, 2, ice) + rect(14, 1, 4, 9, '#7bb8b1')
-        )
-      )
-    } else if (kind === 'apple') {
-      pieces = many(12, (i) =>
-        at(
-          5 + (i % 6) * 8,
-          8 + 9 * Math.floor(i / 6),
-          rect(0, 2, 7, 6, i % 3 ? red : gold) + rect(2, 1, 4, 1, sun) + rect(4, 0, 2, 2, '#6daa62')
-        )
-      )
-    } else if (kind === 'case') {
-      pieces =
-        panel(4, 4, 48, 23, steel) +
-        panel(6, 6, 44, 19, navy) +
-        panel(20, 2, 16, 5, steel) +
-        many(2, (i) => panel(8 + 33 * i, 6, 6, 18, steel)) +
-        rect(20, 11, 16, 11, snow) +
-        label(28, 20, 10, ink, number)
-    } else if (kind === 'bag') {
-      pieces = many(3, (i) =>
-        at(
-          4 + i * 16,
-          4 + (i === 1 ? 0 : 4),
-          panel(4, 0, 8, 6, steel) +
-            panel(0, 3, 15, 18, i === 1 ? teal : color) +
-            rect(5, 5, 2, 14, light) +
-            rect(9, 5, 2, 14, light)
-        )
-      )
+      }
     } else {
-      pieces = many(3, (i) =>
-        at(
-          3 + 17 * i,
-          i === 1 ? 2 : 7,
-          panel(0, 0, 16, 22, i === 1 ? gold : '#cb7c4e') +
-            rect(6, 1, 4, 20, '#ffda98') +
-            rect(2, 6, 7, 5, snow) +
-            rect(2, 7, 4, 2, navy)
+      const jam = m.what === 'jam',
+        close = m.p.open
+      const go = jam ? 'nudge:' + m.p.jam : close ? m.what : m.p.shut ? 'close' : 'open'
+      const tag = jam ? '← 推箱角' : close ? '↓ 拉下尾门' : m.p.shut ? '锁门 →' : '↑ 掀开尾门'
+      const door = m.door
+      const dx = x + (door.x + door.w * 0.5) * k,
+        dy = y + (close ? door.y + 10 : door.y + door.h - (jam ? 6 : m.p.shut ? 30 : 14)) * k
+      zone(m, 'dock:' + go, tag, dx, dy, Math.max(62, door.w * 0.81 * k), Math.max(34, 39 * k), 'dk-handle', tag)
+      if (m.p.shut && !m.p.drop)
+        zone(
+          m,
+          'dock:reopen',
+          '再掀一次，检查织带',
+          dx,
+          y + (door.y + door.h * 0.29) * k,
+          Math.max(53, door.w * k * 0.68),
+          Math.max(30, door.h * k * 0.23),
+          'dk-check',
+          '再掀门'
         )
-      )
-    }
-    const edge =
-      panel(1, 26, 54, 8, color, light) +
-      rect(4, 28, 8, 3, dark) +
-      rect(44, 28, 8, 3, dark) +
-      many(2, (i) => rect(1 + 51 * i, 9, 3, 23, steel) + bolts(1 + 51 * i, 24))
-    if (!top) return svg(56, 36, rim + pieces + edge)
-    let lid =
-      panel(2, 9, 52, 19, color, light) +
-      many(6, (i) => rect(6 + i * 8, 12, 4, 12, dark)) +
-      rect(6, 16, 44, 4, light)
-    if (kind === 'case')
-      lid =
-        panel(6, 13, 44, 9, red, gold) +
-        rect(10, 9, 16, 17, snow) +
-        rect(11, 10, 14, 15, rust) +
-        label(18, 21, 11, snow, number) +
-        many(6, (i) => rect(28 + i * 3, 14, 1, 6, ink))
-    if (kind === 'linen')
-      lid =
-        panel(6, 7, 44, 22, snow) + many(3, (i) => rect(10, 10 + i * 5, 30, 2, ice)) + rect(31, 8, 6, 20, color)
-    if (kind === 'move')
-      lid = many(2, (i) =>
-        at(7 + i * 24, 8, path('M0 0H19V6H7V20H0Z', color) + rect(1, 1, 16, 2, light) + rect(1, 3, 2, 15, light))
-      )
-    return svg(56, 36, lid)
-  }
-  function surround(q) {
-    const w = q.length * 12,
-      h = q.width * 12
-    let shell =
-      panel(1, 5, w + 13, h + 14, steel) +
-      rect(4, 8, w + 7, h + 8, ink) +
-      many(2, (i) =>
-        at(
-          3,
-          i ? h + 11 : 2,
-          panel(w - 51, 0, 32, 11, navy) +
-            many(8, (k) => rect(w - 50 + k * 4, 1, 2, 10, ink)) +
-            panel(0, i ? 1 : 3, w + 9, 7, steel) +
-            rect(3, i ? 3 : 5, w, 2, navy) +
-            many(Math.floor(q.length / 2), (k) =>
-              at(
-                8 + 24 * k,
-                i ? 1 : 3,
-                panel(0, 0, 11, 7, ice) + rect(2, 2, 7, 3, navy) + rect(3, 3, 5, 1, gold) + bolts(0, 2)
-              )
-            ) +
-            rect(w, i ? 3 : 5, 6, 2, red)
+      if (close && !m.p.drop) {
+        zone(
+          m,
+          'dockview:adjust',
+          '回去查织带',
+          dx,
+          y + (door.y + door.h * 0.69) * k,
+          Math.max(51, door.w * k * 0.62),
+          Math.max(29, door.h * k * 0.38),
+          'dk-check',
+          '查织带'
         )
-      ) +
-      many(3, (i) => panel(1, 17 + i * (h / 2 - 10), 7, 9, steel) + bolts(3, 20 + i * (h / 2 - 10)))
-    shell += at(
-      w + 9,
-      11,
-      rect(0, 0, 6, h + 2, ink) +
-        rect(1, 1, 2, h, steel) +
-        many(2, (i) =>
-          at(
-            4,
-            i ? h / 2 + 2 : 0,
-            panel(0, 0, 15, h / 2 - 1, steel) +
-              panel(3, 2, 11, h / 2 - 6, navy) +
-              many(3, (k) => rect(5 + k * 3, 5, 1, h / 2 - 12, steel)) +
-              rect(6, i ? 5 : h / 2 - 9, 7, 2, gold) +
-              panel(6, Math.floor(h / 4) - 5, 7, 9, steel) +
-              rect(8, Math.floor(h / 4) - 3, 3, 5, ink) +
-              many(2, (j) => panel(-3, 2 + j * (h / 2 - 11), 6, 7, steel) + bolts(-2, 4 + j * (h / 2 - 11)))
-          )
-        ) +
-        panel(-1, h / 2 - 5, 6, 12, steel) +
-        rect(0, h / 2 - 2, 3, 6, ink)
-    )
-    return svg(w + 30, h + 24, shell)
-  }
-  function deck(s, p) {
-    const { bed, locker, length, width } = p.plan
-    const w = length * 12,
-      h = width * 12
-    let art = Cargo.floorGrid(p.plan)
-    if (p.mat) {
-      art +=
-        '<defs><pattern id="dk-weave" width="6" height="6" patternUnits="userSpaceOnUse">' +
-        rect(0, 0, 6, 6, '#2b6575') +
-        rect(0, 0, 2, 2, '#397985') +
-        rect(3, 3, 2, 2, '#397985') +
-        rect(2, 1, 1, 3, '#25536a') +
-        rect(5, 4, 1, 2, '#25536a') +
-        '</pattern></defs>' +
-        rect(0, 0, w, h, 'url(#dk-weave)') +
-        many(3, (i) => at(11 + i * 34, 0, path('M0 0H3L2 42L7 55L6 67L12 98H9L4 65L5 56L0 43Z', '#1229424a'))) +
-        many(2, (i) => rect(0, i === 0 ? 1 : h - 3, w, 2, '#3c8081')) +
-        many(2, (i) => rect(i === 0 ? 1 : w - 3, 3, 2, h - 6, '#4d8988')) +
-        (s.odor || (p.drop && p.plan.kit[2] === 'fish' && !s.liner)
-          ? at(
-              w - 56,
-              h - 41,
-              path(
-                'M0 8H7V4H13V0H18V6H29V10H37V21H31V25H33V34H27V32H21V24H7V19H1Z M44 12H46V16H44Z M4 28H10V33H4Z',
-                '#0e344ccf'
-              ) +
-                rect(6, 10, 4, 1, ice) +
-                rect(30, 19, 4, 1, steel) +
-                rect(21, 8, 3, 1, ice)
-            )
-          : '') +
-        many(width, (i) => rect(0, i * 12, w, 1, '#87c6c795')) +
-        many(length, (i) => rect(i * 12, 0, 1, h, '#87c6c795')) +
-        many(length, (i) => rect(i * 12 + 3, 3, 6, 1, ice) + rect(i * 12 + 3, h - 4, 6, 1, ice))
+      }
     }
-    if (bed) art += at(bed.x * 12, bed.y * 12, Cargo.bedding(s.bed, bed.w * 12, bed.h * 12))
-    if (locker) art += at(locker.x * 12, locker.y * 12, Cargo.toolbox())
-    return svg(w, h, art)
   }
-  function crate(i, r, band) {
-    const [c, d, l] = colors[i]
-    const w = r.w * 12,
-      h = r.h * 12
-    let art =
-      panel(1, 1, w - 2, h - 2, d) +
-      panel(3, 3, w - 6, h - 6, c, l) +
-      many(w / 6 - 2, (j) => rect(6 * j + 7, 7, 2, h - 14, d) + rect(6 * j + 9, 7, 1, h - 14, l)) +
-      many(
-        2,
-        (j) =>
-          rect(4, 6 + (h - 16) * j, w - 8, 4, steel) +
-          rect(4, 6 + (h - 16) * j, w - 8, 1, ice) +
-          bolts(5, 6 + (h - 16) * j) +
-          bolts(w - 8, 6 + (h - 16) * j)
+  function yard(p, m) {
+    const { w, h, rect: fill } = p
+    if (!m.paint) {
+      hazard(p, round(w * 0.14), round(h * 0.47), round(w * 0.44), 7)
+      stencil(p, w * 0.34, h * 0.42, '等车靠台', paper, navy, 14)
+    }
+    const y = round(h * (m.order ? (m.portrait ? 0.623 : 0.714) : 0.848))
+    bench(p, 0, y, w, h - y)
+    bevel(p, 0, y - 2, w, 3, '#b48060', 1)
+    p.patch(0, y, w, 9, salt, w * 0.2, 4)
+    if (m.order) {
+      const pw = Math.min(m.portrait ? w * 0.681 : w * 0.47, 302)
+      const ph = round(h * (m.portrait ? 0.251 : 0.195))
+      const px = round(m.portrait ? w * 0.024 : w * 0.249),
+        py = round(y + 6)
+      m.paper = rect(px, py, pw, ph)
+      fill(px + 3, py + 5, pw, ph, '#161429ac')
+      fill(px - 3, py - 2, pw + 6, ph + 6, '#6a3633')
+      fill(px, py, pw, ph, paper)
+      for (let j = 0; j < pw; j += 4) fill(px + j, py + ph - 2, 1, 2, '#8b5c4b')
+      p.patch(px, py, pw, ph, ['#fffcdb6e', '#cd965e33'], pw * 0.67, 3)
+      for (const j of [px + 6, px + pw - 12]) bevel(p, j, py - 5, 8, 9, steel, 1)
+      const x = px + pw + (m.portrait ? (w - pw - px) * 0.53 : w * 0.087),
+        z = py + ph * 0.54
+      p.ellipse(x + 3, z + 8, 20, 7, '#20162892')
+      bevel(p, x - 17, z - 2, 34, 11, '#962e2d')
+      fill(x - 15, z + 5, 30, 2, paper)
+      bevel(p, x - 11, z - 6, 22, 4, '#6c2c2e', 1)
+      p.ellipse(x, z - 7, 7, 5, ink)
+      fill(x - 6, z - 18, 12, 12, '#a3362c')
+      p.ellipse(x, z - 18, 11, 8, ink)
+      p.ellipse(x, z - 18, 10, 7, red)
+      p.ellipse(x - 2, z - 20, 6, 3, '#eb7853')
+      fill(x - 6, z - 21, 6, 1, light)
+      if (!m.review.open) stencil(p, x, z - 9, '暂缓', paper, '#682f32', 12)
+      zone(
+        m,
+        'load',
+        '验厢领货',
+        x,
+        z - 2,
+        Math.min(w - px - pw - 6, 68),
+        Math.max(49, ph * 0.82),
+        'dk-stamp',
+        m.review.open ? '验厢领货' : '暂停领货'
       )
-    if (band !== null) {
-      const end = band ? w - 9 : w - 17
-      for (const x of [10, end])
-        art +=
-          panel(x - 2, 2, 5, h - 4, band ? navy : gold) +
-          panel(x - 4, h / 2 - 5, 9, 10, steel) +
-          rect(x - 2, h / 2 - 2, 5, 4, ink)
+    } else if (m.what === 'close' && m.p.drop) {
+      m.paper = rect(w * 0.12, y + 4, w * 0.76, round((h - y) * 0.43))
+      fill(m.paper.x + 3, y + 6, m.paper.w, m.paper.h, ink)
+      fill(m.paper.x, y + 4, m.paper.w, m.paper.h, paper)
+    } else {
+      for (let i = 0; i < m.q.load.length; i++) {
+        const x = round(w * 0.49 + (i - (m.q.load.length - 1) / 2) * Math.min(70, w * 0.235))
+        bevel(p, x - 27, y + 3, 54, 17, paper, 1)
+        p.label(x, y + 12, m.q.load[i].number + ' ' + m.q.load[i].tag, 11, '#773929')
+        if (m.p.drop && m.q.load[i].rank < m.p.landed) p.line(x - 22, y + 12, x + 22, y + 12, red, 2)
+      }
     }
-    return svg(w, h, art)
+    const coilX = w * (m.portrait ? 0.92 : 0.89),
+      coilY = y + 16
+    if (!m.order && !m.p.drop) {
+      for (let j = 0; j < 3; j++) {
+        p.ellipse(coilX, coilY - j * 3, 15, 7, '#452435')
+        p.ellipse(coilX, coilY - j * 3 - 1, 14, 6, '#e9a748')
+        p.ellipse(coilX, coilY - j * 3 - 2, 11, 4, '#a96030')
+        p.ellipse(coilX, coilY - j * 3 - 2, 9, 3, '#312337')
+      }
+    }
   }
-  function ratchet(ring) {
-    const x = ring * 38 + 19
-    return svg(
-      114,
-      33,
-      panel(1, 0, 112, 33, '#9f613b', gold) +
-        many(8, (i) => rect(6 + 14 * i, 3, 5, 27, '#754334')) +
-        rect(5, 13, 104, 5, steel) +
-        rect(5, 13, 104, 2, ice) +
-        rect(x - 5, 0, 10, 33, snow) +
-        rect(x - 2, 0, 4, 33, red) +
-        panel(43, 15, 28, 16, steel) +
-        panel(46, 18, 22, 11, navy) +
-        rect(49, 22, 16, 4, gold)
+  function shelf(p, m) {
+    const { w, h, rect: fill } = p
+    const n = m.q.load.length
+    const span = Math.min((w * 0.956) / n, m.portrait ? 129 : 178)
+    const x0 = (w - n * span) / 2
+    const top = round(m.floor + (h - m.floor) * (m.portrait ? 0.284 : 0.25))
+    const base = round(h * (m.portrait ? 0.786 : 0.812))
+    const size = Math.min(span * (m.portrait ? 0.866 : 0.801), (base - top) * 0.989)
+    const th = Math.min(size * 0.37, (top - m.floor) * 0.69)
+    const bh = Math.min(size * (m.portrait ? 1.072 : 0.75), (base - top) * 0.68)
+    const bw = Math.min(size, bh * 1.85)
+    const tw = Math.min(size * 0.84, th * 3.4)
+    bench(p, 0, top - th - 9, w, th + 19)
+    fill(0, top + 10, w, 4, ink)
+    bevel(p, 0, top + 11, w, 9, '#43505f')
+    for (let x = 4; x < w; x += 17) bolt(p, x, top + 15)
+    for (let k = 0; k < 2; k++) hazard(p, k ? w - 35 : 0, top + 11, 35, 7)
+    for (const [i, b] of m.q.load.entries()) {
+      const x = x0 + (i + 0.5) * span
+      fill(x - span * 0.48, base - bh * 0.74, span * 0.96, bh * 0.94, '#9eacbe15')
+      p.line(x - span * 0.48, base - bh * 0.74, x - span * 0.48, base + 14, '#f0ca87a8', 2)
+      p.line(x - span * 0.47, base + 14, x + span * 0.47, base + 14, '#f0ca87a8', 2)
+      const tag = m.q.load[b.lid].number + ' ' + m.q.kit[1]
+      const up = rect(x - tw / 2, top - th, tw, th)
+      const down = rect(x - bw / 2, base - bh, bw, bh)
+      m.pieces.push({ up, down })
+      if (!m.p.tops[b.lid])
+        zone(
+          m,
+          'dockview:lid:' + i,
+          tag,
+          x,
+          top - th * 0.5 + 1,
+          Math.max(tw + 8, 44),
+          Math.max(th + 20, 45),
+          'dk-lid',
+          tag
+        )
+      if (!m.p.tops[i]) zone(m, 'dock:stack:' + i, name(b), x, base - bh * 0.5 + 2, bw + 6, bh + 15, 'dk-crate')
+      if (m.p.tops[b.lid]) stencil(p, x, top - th * 0.5, '已取', tin, '#492836a8')
+    }
+  }
+  function shelfFrame(p, m, d, tween) {
+    const { q } = m
+    for (const [i, { up, down }] of m.pieces.entries()) {
+      const b = q.load[i],
+        hold = d?.kind === 'lid' && d.index === i,
+        done = m.p.tops[i]
+      if (!m.p.tops[b.lid] && !hold) topper(p, m, i, up.x, up.y, up.w, up.h)
+      if (m.lid === i && !hold) square(p, up, gold)
+      const over = d?.over === 'dock:stack:' + i
+      crate(p, m, down.x, down.y, down.w, down.h, i, done, true)
+      if (over) square(p, down, d.index >= 0 && q.load[d.index].lid === i ? teal : red, true)
+      const { x } = mid(down)
+      stencil(p, x, down.y + down.h * 0.69, b.number + ' ' + q.kit[0], ink, paper, 12)
+      stencil(p, x, down.y + down.h + 8, done ? '已配齐' : b.tag, done ? teal : gold)
+      if (m.motion === 'stack' && m.target === i && tween < 0.95)
+        topper(p, m, i, down.x, down.y - round((1 - tween) * 28), down.w, up.h)
+    }
+    if (d?.kind === 'lid') {
+      const i = d.index,
+        { up: r } = m.pieces[i]
+      topper(p, m, i, d.x - r.w * 0.5, d.y - r.h * 0.55, r.w, r.h)
+      stencil(p, d.x, d.y - r.h * 0.59, String(q.load[q.load[i].lid].number), ink, paper)
+      hand(p, d.x + 7, d.y + 5, 0.8, true)
+    }
+  }
+  function rails(p, m) {
+    const { q } = m
+    const d = m.deck
+    const { x, y, w, h } = d
+    const a = round(m.cell * 2.76)
+    p.ellipse(x + w * 0.38, y + h + 13, w * 0.65, 14, '#0a132773')
+    p.rect(x - a + 7, y + 5, w + a + 9, h + 12, ink)
+    miniature(p, m, rect(x - a, y + 4, a * 2.94, h - 6))
+    const frame = '#' + m.paint.box
+    const stripe = '#' + m.paint.stripe
+    bevel(p, x - 7, y - 12, w + 17, h + 24, frame, 3)
+    p.rect(x - 2, y - 3, w + 5, h + 6, ink)
+    for (const z of [y - 10, y + h + 5]) {
+      p.rect(x - 5, z, w + 13, 4, stripe)
+      p.rect(x - 5, z + 3, w + 13, 1, '#fff5e083')
+      for (let i = 0; i < q.length; i++) {
+        const at = x + i * m.cell
+        if (i % 3 === 0) bevel(p, at, z - 1, 9, 6, steel, 1)
+        bolt(p, at + 3, z + 1)
+      }
+      bevel(p, x + w - 5, z - 1, 12, 6, red, 1)
+      p.rect(x + w - 4, z, 8, 2, '#ff8660')
+    }
+    for (const j of [y + 4, y + h - 18]) {
+      bevel(p, x + w + 5, j, 5, 14, navy, 1)
+      p.rect(x + w + 6, j + 1, 3, 5, red)
+      p.rect(x + w + 6, j + 7, 3, 3, amber)
+      p.rect(x + w + 6, j + 11, 3, 2, light)
+    }
+    bevel(p, x + w + 9, y + h * 0.29, 9, h * 0.42, steel, 1)
+    hazard(p, x + w + 10, y + h * 0.29 + 2, 6, round(h * 0.42 - 5))
+    stencil(
+      p,
+      x + w * 0.5,
+      y - 21,
+      '车头 ← ' + q.length * 20 + ' × ' + q.width * 20 + ' cm → 尾门',
+      paper,
+      '#1b3049',
+      12
     )
+    p.rect(x, y, w, h, m.s.liner ? '#597e8a' : '#734d3d')
+    for (let j = 0; j < h; j += 9) {
+      p.rect(x, y + j, w, 1, '#050e2899')
+      p.rect(x, y + j + 1, w, 1, '#ffc68766')
+      p.patch(x, y + j, w, 7, salt, w * 0.19, 8)
+    }
+    p.patch(x, y, w, h, salt, (w * h) / 25, 3, 2)
   }
-  globalThis.DockArt = Object.freeze({ yard, cargo, deck, surround, crate, ratchet })
+  function bed(p, m) {
+    const { q, s } = m
+    if (q.bed) {
+      const { x, y, w, h } = m.area(q.bed)
+      const roll = s.bed === 'roll' || s.bed === 'bag'
+      bevel(p, x, y, w, h - 1, roll ? '#974638' : '#637687', 1)
+      p.rect(x + 2, y + 2, w - 3, h - 6, roll ? '#c16342' : '#a9b4b0')
+      for (let i = x + 6; i < x + w - 4; i += 8) {
+        p.rect(i, y + 1, 1, h - 3, '#03143148')
+        p.rect(i + 1, y + 1, 1, h - 3, '#ffe9b760')
+      }
+      if (w > h * 1.52) bevel(p, x + 3, y + 2, Math.min(24, w * 0.2), Math.max(h - 7, 3), paper, 1)
+      for (const i of [x + w * 0.26, x + w * 0.75]) p.rect(i, y, 3, h, navy)
+      if (w > 50) stencil(p, x + w / 2, y + h / 2, '寝具', paper, '#24324dea', 10)
+    }
+    if (q.locker) {
+      const { x, y, w, h } = m.area(q.locker)
+      bevel(p, x, y, w, h - 1, '#b85033', 1)
+      p.rect(x + 3, y + 2, w - 6, h - 4, '#db7143')
+      p.rect(x + 1, y + h * 0.5, w - 2, 2, '#562332')
+      for (const i of [x + 4, x + w - 8]) bevel(p, i, y + h * 0.5 - 2, 4, 6, tin, 1)
+      p.path(
+        [
+          x + w * 0.37,
+          y + h * 0.54,
+          x + w * 0.37,
+          y + h * 0.67,
+          x + w * 0.62,
+          y + h * 0.67,
+          x + w * 0.62,
+          y + h * 0.54,
+        ],
+        ink,
+        2
+      )
+    }
+  }
+  function cloth(p, m, portion) {
+    const { x, y, w, h } = m.deck
+    const edge = round((1 - portion) * w)
+    const active = ['mat', 'roll', 'scrape'].includes(m.what)
+    if (portion > 0) {
+      p.rect(x + edge, y, w - edge, h, '#275979')
+      for (let i = 0; i < h; i += 4) {
+        p.rect(x + edge, y + i, w - edge, 1, '#81b1c845')
+        p.rect(x + edge, y + i + 2, w - edge, 1, '#08132f33')
+      }
+      p.clip([x + edge, y, x + w, y, x + w, y + h, x + edge, y + h], () => {
+        for (let j = 0; j < m.q.length; j++) {
+          const a = x + j * m.cell
+          p.rect(a, y, 1, h, '#1127408a')
+          p.rect(a + 1, y, 1, h, '#b9e0dc47')
+          for (let i = 0; i < m.q.width; i++) {
+            const b = y + i * m.cell
+            if (!j) p.rect(x, b, w, 1, '#091a3866')
+            p.rect(a, b, 2, 2, '#d4e3bf92')
+          }
+        }
+        p.fade(x, y, w, h, '#000c285e', '#4890b019')
+        if (m.p.drop && m.q.kit[2] === 'fish' && !m.s.liner) {
+          for (let i = 0; i < 19; i++) {
+            const b = y + 7 + ((i * i * 53) % (h - 14))
+            p.ellipse(x + 10 + ((i * 31) % (w - 20)), b, 4 + (i % 16), 2 + (i % 7), '#101d366b')
+            p.rect(x + 7 + ((i * 31) % (w - 20)), b, 5, 1, '#74d7e24e')
+          }
+        }
+      })
+      p.rect(x + edge, y, w - edge, 2, '#478b99')
+      p.rect(x + edge, y + h - 2, w - edge, 2, '#102c43')
+    }
+    if (m.p.damp && active) {
+      const { x: a, y: b } = mid(m.stain)
+      for (let i = 0; i < 17; i++) {
+        const cx = a + Math.sin(i * 9) * 19,
+          cy = b + Math.cos(i * 3) * 8
+        p.ellipse(cx, cy, 4 + (i % 7), 2 + (i % 4), '#132c4b7d')
+        p.rect(cx - 1, cy, 5, 1, i % 3 ? tin : snow)
+      }
+      if (m.what === 'scrape') p.shape([a + 18, b - 7, a + 33, b + 9, a + 11, b + 7], teal)
+    }
+    bed(p, m)
+    if (active && m.what !== 'scrape') {
+      const a = x + clamp(edge, 5, w - 6)
+      bevel(p, a - 5, y - 2, 11, h + 4, '#398ab1')
+      p.rect(a - 3, y - 1, 2, h + 1, '#8acbd6')
+      p.rect(a + 2, y - 1, 1, h + 1, '#174263')
+      for (const b of [y + 3, y + h - 8]) bevel(p, a - 6, b, 13, 5, tin, 1)
+      const b = y + h * 0.5
+      bevel(p, a - 8, b - 13, 16, 26, navy, 1)
+      bevel(p, a - 3, b - 11, 7, 22, gold, 1)
+    }
+  }
+  function deck(p, m) {
+    const { w, h } = p
+    const { q, portrait, what } = m
+    const mat = ['mat', 'roll', 'scrape'].includes(what)
+    const cell = Math.min(
+      ((portrait ? 0.958 : mat ? 0.827 : 0.598) * w) / (q.length + 4.3),
+      (h * (portrait ? (mat ? 0.41 : 0.275) : 0.446)) / q.width
+    )
+    const left = portrait
+      ? round((w - (q.length + 4) * cell) / 2)
+      : mat
+        ? round((w - (q.length + 4) * cell) / 2)
+        : round((w * 0.619 - (q.length + 4) * cell) / 2)
+    const y = round((portrait ? (mat ? 0.51 : 0.438) : 0.573) * h - (cell * q.width) / 2)
+    const x = round(left + 3 * cell)
+    m.deck = rect(x, y, q.length * cell, q.width * cell)
+    m.cell = cell
+    m.area = (r) => rect(x + r.x * cell, y + r.y * cell, r.w * cell, r.h * cell)
+    const boundary = round(y + q.width * cell + 20)
+    const base = portrait ? boundary + 4 : round(h * 0.294)
+    m.apron = portrait
+      ? rect(w * 0.03, base, w * 0.94, h * 0.88 - base)
+      : rect(w * 0.642, base, w * 0.343, h * 0.599)
+    if (mat) {
+      const band = portrait ? round(h * 0.755) : round(h * 0.453)
+      const ax = portrait ? round(w * 0.11) : round(w * 0.09)
+      const az = portrait ? ax + 54 : ax
+      for (let i = 0; i < 2; i++) {
+        const a = i ? az : ax,
+          b = portrait ? band : band + i * 50
+        p.ellipse(a, b + 11, 24, 8, '#06112485')
+        for (let n = 0; n < 4; n++) {
+          p.ellipse(a, b + 7 - n * 3, 18, 9, '#692e29')
+          p.ellipse(a, b + 6 - n * 3, 18, 8, amber)
+          p.ellipse(a, b + 6 - n * 3, 13, 6, gold)
+          p.ellipse(a, b + 6 - n * 3, 10, 5, '#33263b')
+        }
+        drawBand(p, a + 13, b + 6, a + 16, b + 21, 5)
+        buckle(p, a + 16, b + 16, 0.81)
+      }
+    }
+    rails(p, m)
+    if (mat) {
+      const { w: dx, h: dy } = m.deck
+      const b = what === 'mat',
+        a = b ? x + dx - 6 : x + 6
+      if (what !== 'scrape')
+        zone(
+          m,
+          'dock:' + what,
+          b ? '往车头拉开防潮布' : '向尾门卷起防潮布',
+          a,
+          y + dy / 2,
+          Math.max(31, cell * 1.65),
+          dy,
+          'dk-spool',
+          b ? '← 铺开' : '卷起 →'
+        )
+      if (m.p.damp) {
+        m.stain = rect(x + dx * 0.65 - 23, y + dy * (q.stain ? 0.68 : 0.35) - 18, 46, 36)
+        const u = mid(m.stain)
+        const key = what === 'scrape' ? 'scrape' : 'wipe'
+        const v = boundary + (portrait ? 56 : 10)
+        m.squeegee = { x: x + dx * 0.64, y: v }
+        zone(m, 'dockview:blade', '拿起刮水板', x + dx * 0.64, v, 74, 41, 'dk-blade', '刮水板')
+        zone(
+          m,
+          'dock:' + key + ':' + q.stain,
+          key === 'scrape' ? '撬开湿布角' : '刮开积水',
+          u.x,
+          u.y,
+          54,
+          42,
+          'dk-wet',
+          key === 'scrape' ? '撬开' : '水印'
+        )
+      }
+      return
+    }
+    for (const [i, r] of m.p.boxes.entries()) {
+      if (!r) continue
+      const area = m.area(r)
+      const { x: a, y: b } = mid(area)
+      const held = m.p.bands[i] !== -1
+      const text = name(q.load[i]) + (held ? (Dock.slack(m.p, i) ? '，织带松' : '，已系紧') : '')
+      zone(m, 'dockview:select:' + i, text, a, b, area.w - 2, area.h - 2, 'dk-box')
+    }
+    if (what === 'push') loading(p, m)
+    else if (what === 'land') unloading(p, m)
+    else tying(p, m)
+  }
+  function loading(p, m) {
+    const { x, y, w, h } = m.apron
+    const { q, portrait } = m
+    const n = q.load.length
+    const span = w / n
+    const bw = Math.min(span * 0.81, portrait ? h * 1.1 : h * 0.74)
+    const bh = Math.min(h * 0.45, bw * 0.9)
+    const cy = y + h * 0.413
+    const bottom = y + h * 0.829
+    p.rect(x - 5, y + 9, w + 10, h - 14, '#1a27367a')
+    p.rect(x - 5, y + 9, w + 10, 1, tin)
+    hazard(p, x - 5, y + 10, w + 10, 4)
+    for (const [i, b] of q.load.entries()) {
+      const a = x + span * (i + 0.5)
+      p.line(a - span * 0.5, y + 13, a - span * 0.5, cy + bh * 0.5 + 12, '#fec3657a', 2, 6)
+      const r = rect(a - bw * 0.5, cy - bh * 0.5, bw, bh)
+      m.carts[i] = r
+      if (!m.p.boxes[i]) {
+        zone(m, 'dockview:select:' + i, name(b), a, cy, Math.max(bw + 6, 50), bh + 21, 'dk-fork')
+      } else {
+        stencil(p, a, cy - 8, String(b.number), tin, '#18263b90')
+        stencil(p, a, cy + 8, '空车', tin, '#18263b90', 10)
+      }
+    }
+    const a = x + w * 0.5
+    const r = round(Math.min(18, h * 0.12))
+    p.ellipse(a + 1, bottom + 3, r + 4, r * 0.7, ink)
+    p.ellipse(a, bottom, r + 3, r * 0.7, steel)
+    p.ellipse(a, bottom, r + 2, r * 0.65, navy)
+    if (m.p.boxes[m.chosen]) {
+      p.path([a - 9, bottom, a + 9, bottom, a + 3, bottom - 6, a + 9, bottom, a + 3, bottom + 6], gold, 2)
+      zone(m, 'dock:pull:' + m.chosen, '拉回推车', a, bottom, 66, 40, 'dk-turn', '拉回推车')
+    } else {
+      p.path(
+        [
+          a - 9,
+          bottom + 1,
+          a - 5,
+          bottom - 5,
+          a + 5,
+          bottom - 5,
+          a + 9,
+          bottom + 1,
+          a + 5,
+          bottom + 4,
+          a - 4,
+          bottom + 4,
+        ],
+        gold,
+        2
+      )
+      p.path([a, bottom, a - 5, bottom + 4, a, bottom + 8], gold, 2)
+      zone(m, 'dockview:rotate', '推车转向 · R', a, bottom, 62, 42, 'dk-turn', m.turn ? '转回纵向' : '转成横向')
+      if (m.chosen >= 0) {
+        const r = m.area(m.cursor)
+        const u = mid(r)
+        zone(m, 'dock:push', '推入 ' + m.q.load[m.chosen].number + ' 号', u.x, u.y, r.w, r.h, 'dk-ghost')
+      }
+    }
+  }
+  function tying(p, m) {
+    const { q, chosen: i } = m
+    const { x, y, w, h } = m.apron
+    const { rect: fill } = p
+    const b = q.load[i]
+    const placed = m.p.bands[i]
+    const angled = m.p.ratchet && placed >= 0
+    const cx = x + w * 0.5
+    const ringY = y + Math.min(h * 0.16, 25)
+    const panel = round(Math.min(h * 0.14, 25))
+    bevel(p, x, y - 2, w, h, '#384353')
+    fill(x + 3, y, w - 6, h - 5, ink)
+    bevel(p, x + 4, y + 3, w - 8, panel + 7, steel, 1)
+    p.patch(x + 4, y + 4, w - 8, panel, salt, 110, 3)
+    for (let i = 0; i < 3; i++) {
+      const val = x + w * (0.18 + i * 0.32)
+      ring(p, val, ringY, Math.min(11, round(h * 0.07)), b.ring === i)
+      zone(
+        m,
+        'dock:tie:' + m.chosen + '.' + i,
+        (b.ring === i ? '白线 · ' : '') + Dock.marks[i] + '环',
+        val,
+        ringY,
+        w * 0.279,
+        Math.max(30, h * 0.17),
+        'dk-ring'
+      )
+      m.eyes.push({ x: val, y: ringY + 8 })
+    }
+    const bodyY = y + panel + 18
+    crate(p, m, x + 10, bodyY, w - 20, h - panel - 29, i, true)
+    const mark = m.eyes[b.ring]
+    if (placed === -1) {
+      p.line(cx, y + h - 32, mark.x, mark.y, '#233453ae', 4, 5)
+      p.line(cx, y + h - 32, mark.x, mark.y, light, 2, 5)
+    }
+    const low = y + h * 0.78
+    m.hook = { x: cx, y: low }
+    if (!angled) {
+      zone(m, 'dockview:belt', '向白漆环拉带钩', cx, low, 62, 44, 'dk-hook', '拉带钩')
+    } else {
+      const r = round(Math.min(h * 0.215, w * 0.201))
+      const yy = round(y + h * 0.592)
+      const stops = [-0.94, 0, 0.94].map((v) => ({ x: cx + Math.sin(v) * r, y: yy - Math.cos(v) * r }))
+      m.gauge = { x: cx, y: yy, r, stops }
+      const pressure = m.p.teeth[i]
+      for (const [tooth, point] of stops.entries()) {
+        const side = tooth === Dock.tension(m.p, i) ? '白线 · ' : ''
+        zone(
+          m,
+          'dock:cinch:' + i + '.' + tooth,
+          side + '第 ' + (tooth + 1) + ' 齿',
+          point.x,
+          point.y,
+          r * 0.83,
+          r * 0.84,
+          'dk-tooth'
+        )
+      }
+      const handle = stops[pressure] || { x: cx - r * 0.79, y: yy + r * 0.24 }
+      if (pressure < 0)
+        zone(
+          m,
+          'dockview:handle',
+          '棘轮手柄',
+          handle.x,
+          handle.y,
+          Math.max(27, r * 0.81),
+          Math.max(27, r * 0.79),
+          'dk-lever'
+        )
+    }
+    const other = placed < 0 ? 'dock:pull:' + i : 'dock:free:' + i
+    const text = placed < 0 ? '拉回' : '拆带'
+    const end = round(y + h - 16)
+    zone(m, other, text, x + w * 0.157, end, w * 0.31, 31, 'dk-tab', text)
+    if (m.what === 'close' || m.what === 'shut')
+      zone(m, 'dockview:gate', '看尾门', x + w * 0.835, end, w * 0.315, 32, 'dk-tab', '尾门 →')
+    stencil(p, x + w * 0.164, bodyY + 10, String(b.number) + '号', ink, paper, 11)
+    if (placed >= 0) {
+      const value = m.p.ratchet && m.p.teeth[i] === -1 ? '待压紧' : Dock.slack(m.p, i) ? '有余量' : '已压紧'
+      stencil(p, cx, end + 2, value, value === '有余量' ? gold : teal)
+    }
+  }
+  function unloading(p, m) {
+    const { q } = m
+    const { x, y, w, h } = m.apron
+    const { rect: fill } = p
+    const cy = round(y + h * 0.34)
+    const bottom = round(y + h * 0.82)
+    const due = q.load.find((b) => b.rank === m.p.landed)
+    const pad = rect(x + 3, cy - h * 0.206, w - 6, h * 0.39)
+    p.rect(pad.x, pad.y, pad.w, pad.h, ink)
+    for (let j = pad.x + 3; j < pad.x + pad.w - 5; j += 9) {
+      bevel(p, j, pad.y + 2, 7, pad.h - 7, steel, 1)
+      fill(j + 2, pad.y + 2, 2, pad.h - 7, tin)
+      fill(j + 3, pad.y + 5, 1, pad.h - 13, chrome)
+    }
+    for (const d of [pad.y - 3, pad.y + pad.h - 2]) {
+      bevel(p, pad.x - 1, d, pad.w, 5, '#317168', 1)
+      fill(pad.x + 1, d + 2, pad.w - 4, 1, teal)
+    }
+    const id = m.chosen
+    const tied = m.p.bands[id] >= 0
+    const left = x + w * 0.154
+    zone(
+      m,
+      'dock:land',
+      '收 ' + due.number + ' 号 · ' + due.tag,
+      x + w * (tied ? 0.659 : 0.51),
+      cy,
+      w * (tied ? 0.64 : 0.92),
+      pad.h,
+      'dk-deliver',
+      '收 ' + due.number + ' 号'
+    )
+    if (tied) {
+      drawBand(p, left, pad.y, left, pad.y + pad.h, 10)
+      buckle(p, left, cy - 7, 1.56)
+      zone(
+        m,
+        'dock:free:' + id,
+        '向下扳开 ' + q.load[id].number + ' 号棘轮',
+        left,
+        cy,
+        w * 0.3,
+        pad.h + 16,
+        'dk-free',
+        '↓ 松带'
+      )
+    }
+    const park = rect(x + 2, bottom - h * 0.174, w - 4, h * 0.334)
+    fill(park.x, park.y, park.w, park.h, '#16243bc2')
+    for (const u of [park.y, park.y + park.h - 2]) fill(park.x, u, park.w, 2, '#edb450')
+    for (const u of [park.x, park.x + park.w - 3]) fill(u, park.y, 3, park.h, '#edb450')
+    for (let i = 0; i < Math.floor(w * 0.42); i++) {
+      fill(x + 6 + p.rand(w - 18), park.y + 4 + p.rand(park.h - 8), p.rand(6) + 1, 1, '#55708c66')
+    }
+    for (let j = 0; j < 3; j++) {
+      const a = x + w * (0.64 + j * 0.097)
+      p.path([a - 5, cy + 11, a, cy + 16, a + 5, cy + 11], teal, 2)
+    }
+    const parked = q.load.flatMap((a, i) => (!m.p.boxes[i] && a.rank >= m.p.landed ? [i] : []))
+    for (const [n, i] of parked.entries()) {
+      const size = Math.min(h * 0.29, w * 0.23)
+      const a = x + w * (0.135 + n * 0.24)
+      m.carts[i] = rect(a - size * 0.5, bottom - size * 0.5, size, size * 0.91)
+      zone(m, 'dockview:select:' + i, name(q.load[i]) + ' · 暂放', a, bottom, size, size + 4, 'dk-fork')
+    }
+    const enough = parked.length < q.load.length - 1
+    zone(
+      m,
+      'dock:park',
+      '黄线暂放',
+      x + w * 0.718,
+      bottom,
+      w * 0.47,
+      park.h,
+      'dk-park',
+      enough ? '黄线暂放' : '暂放'
+    )
+    m.park = park
+    m.land = pad
+  }
+  function belt(p, m, d) {
+    const { x, y } = m.hook
+    const band = m.p.bands[m.chosen]
+    const top = d?.kind === 'hook' ? d : m.eyes[band] || { x, y }
+    const a = top.x,
+      b = top.y
+    const aim = d?.kind === 'lever' ? d.aim : m.p.teeth[m.chosen]
+    const right = m.gauge && aim === Dock.tension(m.p, m.chosen) && band === m.q.load[m.chosen].ring
+    if (m.gauge && !right) {
+      const pivot = m.gauge
+      const dx = a > pivot.x ? 1 : -1
+      const u = pivot.x + dx * pivot.r * 1.28
+      const v = (a - pivot.x) * 0.55 + pivot.x
+      drawBand(p, x, y + 20, u, pivot.y + 10, 8)
+      drawBand(p, u, pivot.y + 10, v, pivot.y - pivot.r * 0.91, 8)
+      drawBand(p, v, pivot.y - pivot.r * 0.91, a, b + 6, 8)
+    } else drawBand(p, x, y + 20, a, b + 6, 8)
+    p.path([a, b + 9, a + 5, b + 5, a + 5, b - 4, a + 2, b - 8, a - 3, b - 8, a - 7, b - 3, a - 7, b + 2], ink, 6)
+    p.path(
+      [a, b + 9, a + 5, b + 5, a + 5, b - 4, a + 2, b - 8, a - 3, b - 8, a - 7, b - 3, a - 7, b + 2],
+      gold,
+      3
+    )
+    p.path([a - 5, b - 3, a - 3, b - 6, a + 2, b - 6], light)
+    if (m.gauge) {
+      gauge(p, m.gauge, Dock.tension(m.p, m.chosen), aim, d?.swing)
+    }
+    if (d?.kind === 'hook' || d?.kind === 'lever') hand(p, d.x + 9, d.y + 9, 0.93, true)
+  }
+  function squeegee(p, x, y) {
+    bevel(p, x - 18, y - 4, 36, 5, chrome, 1)
+    p.rect(x - 18, y - 5, 36, 2, teal)
+    p.line(x, y, x + 12, y + 10, ink, 6)
+    p.line(x, y, x + 12, y + 10, amber, 4)
+    p.line(x, y - 1, x + 11, y + 9, gold)
+  }
+  function freight(p, m, d, fraction) {
+    const { q, what, chosen, p: state } = m
+    const moving = d?.kind === 'fork' || d?.kind === 'box' || d?.kind === 'pull'
+    const id = moving ? d.index : chosen
+    const ghost = what === 'push' && id >= 0 && !state.boxes[id] && (!moving || d.onDeck)
+    if (ghost) {
+      const cursor = d?.cursor || m.cursor
+      const r = m.area(cursor)
+      const problem = Dock.fit(state, cursor)
+      const c = problem ? '#ff7350' : teal
+      const end = m.deck.x + m.deck.w
+      for (const j of [r.y, r.y + r.h]) p.line(r.x, j, end, j, c, 2, 4)
+      p.rect(r.x, r.y, end - r.x, r.h, c + '44')
+      p.ctx.globalAlpha = 0.72
+      crate(p, m, r.x + 1, r.y + 2, r.w - 2, r.h - 3, id, true)
+      p.ctx.globalAlpha = 1
+      square(p, r, c)
+      stencil(p, mid(r).x, mid(r).y, (problem ? '受阻' : '推入') + q.load[id].number, ink, c, 11)
+    }
+    for (const [i, b] of q.load.entries()) {
+      const slot = state.boxes[i]
+      const r = slot ? m.area(slot) : m.carts[i]
+      if (!r) continue
+      const movingHere = moving && id === i
+      if (movingHere && !slot) continue
+      if (movingHere) p.ctx.globalAlpha = 0.4
+      const arrival = m.motion === 'push' && m.target === i && slot
+      const x = arrival ? r.x + (m.deck.x + m.deck.w - r.x - r.w * 0.65) * (1 - fraction) : r.x
+      if (slot) {
+        crate(p, m, x + 1, r.y + 1, r.w - 2, r.h - 3, i, true)
+        const tied = state.bands[i] >= 0
+        const loose = tied && Dock.slack(state, i)
+        const center = x + r.w * 0.5
+        if (tied) {
+          const X = x + r.w * 0.67
+          drawBand(p, X, r.y, X + (loose ? 7 : 0), r.y + r.h - 2, 4)
+          buckle(p, X + (loose ? 4 : 0), r.y + r.h * 0.61, Math.min(1, m.cell * 0.09))
+        }
+        const n = state.ratchet && tied && state.teeth[i] < 0 ? '挂钩' : loose ? '带松' : tied ? '已系' : b.tag
+        stencil(p, center, r.y + r.h * 0.31, String(b.number), ink, paper, 13)
+        stencil(p, center, r.y + r.h * 0.68, n, loose ? gold : tied ? teal : light, '#131d34d9', 10)
+      } else {
+        crate(p, m, r.x, r.y, r.w, r.h, i, true, true)
+        stencil(
+          p,
+          mid(r).x,
+          r.y + r.h * 0.66,
+          what === 'land' ? String(b.number) : b.number + ' ' + b.tag,
+          ink,
+          paper,
+          11
+        )
+      }
+      p.ctx.globalAlpha = 1
+      if (i === id && !moving) square(p, r, gold)
+    }
+    if (m.hook) belt(p, m, d)
+    if (!d) return
+    if (moving && d.onDeck && ghost) hand(p, d.x + 9, d.y + 6, 0.83, true)
+    else if (moving) {
+      const size = round(Math.min(67, m.cell * 4.3))
+      crate(p, m, d.x - size * 0.5, d.y - size * 0.42, size, size * 0.84, id, true, true)
+      stencil(p, d.x, d.y - 6, String(q.load[id].number), ink, paper)
+      hand(p, d.x + size * 0.42, d.y + 2, 0.76, true)
+    }
+    if (d.kind === 'swipe' && d.key === 'free') {
+      buckle(p, d.x, d.y, 1.6)
+      hand(p, d.x + 5, d.y + 3, 0.87, true)
+    }
+  }
+  function ready(canvas, m, width, height) {
+    const portrait = width / height < 1.08
+    const unit = Math.max(1, portrait ? Math.min(width / 276, height / 418) : Math.min(width / 553, height / 340))
+    const w = round(width / unit),
+      h = round(height / unit)
+    const paint = Motorpool.paintwork(m.s),
+      plate = Motorpool.current(m.s)
+    const room = CampPixel.create(canvas, 593, w, h)
+    const bg = document.createElement('canvas')
+    const p = CampPixel.create(bg, m.zone * 701 + 113, w, h)
+    const front = ['order', 'gate', 'jam'].includes(m.what) || (['close', 'shut'].includes(m.what) && !m.adjust)
+    const order = m.what === 'order'
+    const floor = round(h * (front ? (portrait ? 0.46 : 0.533) : portrait ? 0.218 : 0.255))
+    const booth = round(w * (front ? 0.758 : 0.805))
+    const snowing = m.weather.sky.includes('雪')
+    Object.assign(m, {
+      w,
+      h,
+      paint,
+      plate: plate ? '北 ' + plate.slice(1) : '上南泽',
+      unit,
+      portrait,
+      floor,
+      booth,
+      front,
+      order,
+      broken: order && m.s.job.type === 'lock' && m.s.door >= 4 && [0, 6].includes(m.zone),
+      snowing,
+      wet: snowing || m.weather.storm || m.weather.precip > 0,
+      night: !W.daylight(m.s),
+      hits: [],
+      carts: [],
+      pieces: [],
+      eyes: [],
+      hook: null,
+      gauge: null,
+      deck: null,
+      stain: null,
+      squeegee: null,
+      van: null,
+      paper: null,
+      cat: null,
+    })
+    DockYard.shed(p, m)
+    operator(p, m)
+    truck(p, m)
+    if (front) yard(p, m)
+    else if (m.what === 'stack') shelf(p, m)
+    else deck(p, m)
+    function draw(t, d, f = 1) {
+      const { ctx } = room
+      ctx.drawImage(bg, 0, 0)
+      DockYard.air(room, m, t)
+      const c = m.clerk,
+        j = m.waterJug
+      DockYard.person(room, c.x, c.y, c.k, t, !!m.p?.drop, m.chat)
+      DockYard.thermos(room, j.x, j.y, j.k)
+      for (let i = 0; i < 3; i++) {
+        const tick = (i * 5 + t) % 19
+        room.rect(j.x - 10 + Math.sin(tick * 0.37) * 2, j.y - 11 * j.k - tick, 2, 2, '#fffce861')
+      }
+      if (front) {
+        const a = m.cat
+        DockYard.cat(room, a.x, a.y, a.k, t, m.pet)
+        if (m.van) {
+          const closed = !m.p?.open
+          const pull = d?.kind === 'swipe' ? d.amount : 0
+          const jam = m.what === 'jam'
+          room.placed(m.van.x, m.van.y, m.van.k, () => {
+            const lock = m.p?.shut && d?.key !== 'reopen'
+            DockYard.shutter(room, m, jam ? 0.23 : lock ? 0 : closed ? pull : 1 - pull)
+            if (lock || m.broken) DockYard.latch(room, m, pull)
+            if (jam) {
+              const r = m.door,
+                k = m.p.jam
+              const x = r.x + r.w * 0.29 - pull * 27,
+                y = r.y + r.h - 29
+              crate(room, m, x, y, 51, 30, k, true)
+              drawBand(room, x + 16, y + 2, x + 7, y + 28)
+              stencil(room, x + 31, y + 11, String(m.q.load[k].number), ink, paper, 11)
+            }
+          })
+          if (d?.kind === 'swipe') hand(room, d.x + 5, d.y + 6, 1.08, true)
+        }
+      } else if (m.what === 'stack') shelfFrame(room, m, d, f)
+      else {
+        const sliding = d?.kind === 'swipe' && ['mat', 'roll'].includes(d.key)
+        const amount = sliding ? d.amount : 0
+        const portion = m.p.mat ? 1 - amount : amount
+        cloth(room, m, portion)
+        if (m.squeegee) {
+          const a = d?.kind === 'blade' ? d : m.squeegee
+          squeegee(room, a.x, a.y)
+        }
+        if (sliding || d?.kind === 'blade') hand(room, d.x + 8, d.y + 3, 0.86, true)
+        freight(room, m, d, f)
+      }
+    }
+    draw(0)
+    return draw
+  }
+  globalThis.DockArt = Object.freeze({ ready })
 })()

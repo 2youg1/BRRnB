@@ -1,491 +1,200 @@
 ;(() => {
   'use strict'
-  const A = DockArt
-  const box = (name, html, attr = '') => '<div class="dk-' + name + '" ' + attr + '>' + html + '</div>'
-  const group = (items, f) => items.map(f).join('')
-  const pick = (selected) => 'aria-pressed="' + selected + '"'
-  const coords = (r, q) =>
-    'left:' +
-    (100 * r.x) / q.length +
-    '%;top:' +
-    (100 * r.y) / q.width +
-    '%;width:' +
-    (100 * r.w) / q.length +
-    '%;height:' +
-    (100 * r.h) / q.width +
-    '%'
-  const desc = (b) => b.number + ' 号 · ' + b.tag
   const talks = [
-    '前几天有个师傅把第一笼塞到最里面。交货多搬了两回，猫都替他叹气。',
-    '带子的白线得压进刻口。拐弯一响，我就知道有人还得跟锁舌较劲。',
-    '车头那边留个手掌宽，我的枕头就在那儿。你夜里找东西就懂了。',
-    '到点只停收新单。手里这趟，交接台等你。',
-    '我在这儿点了八年货。家里搬了三次，至今没找着第一把卷尺。',
+    '头一笼留在外头。上回有人把猫的晚饭也压在最里头了。',
+    '白漆是我拿修正液点的。钩子认环，棘爪认齿。',
+    '交清前我都在。登记一过点，可就不给后头那车放行了。',
+    '码头夜班有两个人。我点货，黄师傅数鱼。',
   ]
   const cats = [
-    '猫把尾巴从木箱边挪开了。',
-    '它在找鱼筐。连托运仪器的车也得查。',
-    '值班表上写着它的名字。黄师傅，常夜班。',
+    '尾巴轻轻扫过手背。木箱上留下四朵梅花。',
+    '送仪器也要闻一闻。黄师傅对自己的鼻子很有把握。',
+    '夜班点名时，它总睡在签到簿上。',
   ]
-  let turn, chosen, lid, cursor, speech, chat, cat, motion, target, scene, entered, released
+  let turn, chosen, lid, cursor, speech, chat, cat, adjust, motion, target, scene, stop
   function reset() {
     turn = 0
     chosen = lid = -1
     cursor = null
     speech = ''
-    released = null
+    adjust = false
+    motion = ''
+    target = -1
   }
   function enter() {
     reset()
     chat = cat = 0
-    motion = target = ''
-    entered = performance.now()
   }
-  const face = (s, p, what) => {
-    if (what === 'gate') return p.drop ? '收货人亮了第一张号签。' : '车轮抵住木楔了。门把往上提。'
+  function pause() {
+    stop?.()
+    stop = null
+  }
+  function wording(m) {
+    const { s, p, q, what } = m
+    const j = s.job
+    if (what === 'order') return m.review.reason || q.kit[3]
+    if (what === 'gate') return p.drop ? '收货人亮了第一张签。提起黄把手。' : '车轮抵住木楔了。提起黄把手。'
     if (what === 'jam')
       return (
-        (s.job.route?.bridge ? '一下桥' : '拐进货台') +
-        '，厢里咚了一声。' +
-        p.plan.load[p.jam].number +
-        ' 号箱角滑到锁边了。'
+        (j.route?.bridge ? '一下桥' : '转进货台') + '，厢里咚了一声。' + q.load[p.jam].number + ' 号抵着锁舌。'
       )
     if (what === 'mat')
-      return s.liner ? '防水内衬已经固定。上面再铺一层防滑垫布。' : '从门边往车头拉，铺平防潮布。'
+      return p.damp
+        ? '钢轨边有水。垫布压久了会粘在底下。'
+        : s.liner
+          ? '内衬上再铺一层。拉住黄把手，往车头走。'
+          : '防潮布从尾门拉到车头，别盖住钢轨。'
+    if (what === 'scrape') return '压在底下的水粘住了布角。拿刮板撬开。'
     if (what === 'roll')
-      return p.plan.kit[2] === 'fish' && !s.liner
-        ? '冰水渗进了垫布，布角比刚才沉。'
-        : '地板空了，把垫布卷到门边。'
-    if (what === 'close') {
-      if (!p.drop) return '装齐了。关好尾门，带上运单。'
-      const j = s.job
-      const amount = Bench.pay(s, j.gross, j.cost).gross
-      return (
-        '已点清 ' +
-        j.count +
-        ' 笼。扣好尾门，签收 ¥' +
-        amount +
-        '，' +
-        (j.delay ? j.delay + ' 天后到账。' : '现结。')
-      )
+      return q.kit[2] === 'fish' && !s.liner ? '垫布吸了冰水，有点沉。卷回门边。' : '地板空了，把垫布卷到门边。'
+    if (p.shut) return p.drop ? '把锁舌推到右边。收货人正等着交回单。' : '把红把手推到右边，咬住锁扣再走。'
+    if (['shut', 'close'].includes(what) && p.drop) return '货已点清。拉下门把，扣好尾门收回单。'
+    if (['shut', 'close'].includes(what) && !adjust) {
+      const i = Dock.snag(p)
+      return i < 0
+        ? '带子绷紧了。门把拉到底，带上运单。'
+        : q.load[i].number + ' 号的织带还有余量。拐弯时当心箱角。'
     }
-    return p.reply
-  }
-  function yard(s, p, what, act) {
-    const drop = !!p?.drop
-    const jam = what === 'jam' && p.plan.load[p.jam].number
-    const spot = (key, title) =>
-      act('dockview:' + key, '<span>' + title + '</span>', 'dk-spot dk-' + key, 'aria-label="' + title + '"')
-    const gate = what === 'gate'
-    const close = what === 'close'
-    const key = jam ? 'nudge:' + p.jam : gate ? 'open' : 'close'
-    const title = jam ? '← 推回箱角' : gate ? '↑ 掀开尾门' : '↓ 扣紧尾门'
-    const attr = 'data-dk-swipe="' + (jam ? 'left' : gate ? 'up' : 'down') + '"'
-    return box(
-      'yard',
-      A.yard(s, drop, close, jam, p) +
-        spot('cat', '摸摸猫') +
-        spot('clerk', '问师傅') +
-        (jam || gate || close ? act('dock:' + key, title, 'dk-handle' + (jam ? ' dk-jam' : ''), attr) : '')
-    )
-  }
-  function order(s, act) {
-    const q = Dock.plan(s)
-    const j = s.job
-    const review = Admission.freight(s, j)
-    const fare = W.road(s, j.from, j.to, true).fee
-    const status = review.open ? '到车登记' : W.minute(s) < j.open * 60 ? '尚未开工' : '暂停领货'
-    const cargo = group(q.load, (b) => '<span>' + desc(b) + '</span>')
-    const facts = box(
-      'bill',
-      '<b>' +
-        htmlText(j.name) +
-        ' · ' +
-        q.kit[0] +
-        ' × ' +
-        j.count +
-        '</b>' +
-        '<span>' +
-        W.hm(j.open * 60) +
-        ' – ' +
-        W.hm(j.close * 60) +
-        '　' +
-        status +
-        '</span>' +
-        box('tags', cargo) +
-        '<span>交到' +
-        W.zones[j.to][0] +
-        ' · 运费 ¥' +
-        j.gross +
-        ' · ' +
-        (j.delay ? j.delay + ' 天后到账' : '现结') +
-        '</span>' +
-        '<span>货款 ¥' +
-        j.cost +
-        ' · 出车 ¥' +
-        fare +
-        ' · 装货约 ' +
-        W.loadMin(s, j) +
-        ' 分钟</span>'
-    )
-    const stamp = review.open ? '' : box('stopped', Admission.card(review))
-    return (
-      yard(s, null, 'order', act) +
-      box('talk', speech || q.kit[3], 'aria-live="polite"') +
-      facts +
-      stamp +
-      box(
-        'actions',
-        act('nav:cargo', '整理货厢') + act('load', '验厢领货', 'dk-main', review.open ? '' : 'disabled')
-      )
-    )
-  }
-  function assemble(p, act) {
-    const { kit, load } = p.plan
-    const top = group(load, (b, i) => {
-      const j = b.lid
-      const used = p.tops[j]
-      return act(
-        'dockview:lid:' + i,
-        A.cargo(kit[2], j, true, load[j].number) + '<b>' + load[j].number + ' ' + kit[1] + '</b>',
-        'dk-piece',
-        (used ? 'disabled ' : '') + pick(lid === i) + ' data-dk-lid="' + i + '"'
-      )
-    })
-    const base = group(load, (b, i) => {
-      const complete = p.tops[i]
-      return act(
-        'dock:stack:' + i,
-        A.cargo(kit[2], i, false, b.number) +
-          '<b>' +
-          b.number +
-          ' ' +
-          kit[0] +
-          '</b><span>' +
-          (complete ? '已配齐' : b.tag) +
-          '</span>',
-        'dk-piece' + (complete ? ' dk-paired' : ''),
-        'data-dk-slot="' + i + '" ' + (complete ? 'disabled' : '')
-      )
-    })
-    return (
-      box('guide', '<b>对号配笼</b><span>' + kit[3] + '</span>') +
-      box('shelf', top) +
-      box('rail', '↓  把' + kit[1] + '放到同号的' + kit[0] + '上  ↓') +
-      box('shelf dk-tray', base)
-    )
-  }
-  function first(p) {
-    if (p.drop) {
-      const index = p.plan.load.findIndex((b) => b.rank === p.landed)
-      if (index < 0 || !p.boxes[index] || Dock.blocked(p, index) < 0) return index
-      return p.boxes.findIndex((b, i) => b && Dock.blocked(p, i) < 0)
+    if (what === 'stack') {
+      if (lid >= 0) return '手里是 ' + q.load[q.load[lid].lid].number + ' 号的' + q.kit[1] + '。'
+      return '把' + q.kit[1] + '放到同号的' + q.kit[0] + '上。'
     }
-    if (p.boxes.includes(null)) return p.boxes.indexOf(null)
-    return Math.max(0, p.bands.indexOf(-1))
-  }
-  function defaults(p, what) {
-    if (what === 'stack' && lid < 0) lid = p.plan.load.findIndex((b) => !p.tops[b.lid])
-    if (chosen < 0) chosen = first(p)
-    if (!cursor && what === 'push') {
-      const rear = p.plan.length - (turn ? 4 : 6)
-      cursor = Dock.shape(rear, 0, turn)
+    if (what === 'push') {
+      if (chosen < 0) return '先卸的靠门。整笼推进车厢，刻线间隔 20 厘米。'
+      if (p.boxes[chosen]) return '推不动就把外边这笼拉回空车。'
+      return Dock.fit(p, cursor) || '挪到空地，轻点笼子放稳。方向键微调，R 转向。'
     }
-  }
-  function bed(s, p, what, act) {
-    const q = p.plan
-    const deck =
-      A.deck(s, p) + (['mat', 'roll'].includes(what) ? box('cloth', A.deck(s, { ...p, mat: !p.mat })) : '')
-    const stack = group(p.boxes, (r, i) => {
-      if (!r) return ''
-      const b = q.load[i]
-      const held = p.bands[i] !== -1
-      const loose = held && p.bands[i] !== b.ring
-      const art = A.crate(i, r, held ? !loose : null)
-      const badge = '<span>' + b.number + '<small>' + (loose ? '带松' : held ? '已系' : b.tag) + '</small></span>'
-      return act(
-        'dockview:select:' + i,
-        art + badge,
-        'dk-box' + (loose ? ' dk-slack' : ''),
-        'style="' +
-          coords(r, q) +
-          '" data-dk-box="' +
-          i +
-          '" ' +
-          pick(chosen === i) +
-          ' aria-label="' +
-          desc(b) +
-          (loose ? '，带松' : held ? '，已系' : '') +
-          '"'
-      )
-    })
-    let extra = ''
-    if (what === 'push' && !p.boxes[chosen]) {
-      const b = q.load[chosen]
-      const fail = Dock.fit(p, cursor)
-      extra = act(
-        'dock:push',
-        A.crate(chosen, cursor, null) +
-          '<span><b>' +
-          b.number +
-          '</b><small>' +
-          (fail ? '受阻' : '推入') +
-          '</small></span>',
-        'dk-ghost' + (fail ? ' dk-bad' : ''),
-        'style="' + coords(cursor, q) + '" aria-label="推入 ' + b.number + ' 号"'
-      )
-    }
-    if (['mat', 'roll'].includes(what))
-      extra = act(
-        'dock:' + what,
-        '<span>' + (what === 'mat' ? '← 铺开' : '卷起 →') + '</span>',
-        'dk-spool',
-        'data-dk-swipe="' + (what === 'mat' ? 'left' : 'right') + '"'
-      )
-    const here = what === 'push' ? ' · 每格 20 cm' : ''
-    const w = q.length * 12,
-      h = q.width * 12
-    const deckSize = coords({ x: 9, y: 12, w, h }, { length: w + 30, width: h + 24 })
-    return box(
-      'van',
-      box(
-        'sides',
-        '<span>车头</span><span>' +
-          q.length * 20 +
-          ' × ' +
-          q.width * 20 +
-          ' cm' +
-          here +
-          '</span><span>尾门</span>'
-      ) + box('shell', A.surround(q) + box('deck', deck + stack + extra, 'style="' + deckSize + '"'))
-    )
-  }
-  function handcart(p, act) {
-    const q = p.plan
-    const cards = group(q.load, (b, i) =>
-      p.boxes[i]
-        ? ''
-        : act(
-            'dockview:select:' + i,
-            A.cargo(q.kit[2], i, false, b.number) + '<b>' + b.number + ' ' + b.tag + '</b>',
-            'dk-fork',
-            pick(i === chosen) + ' data-dk-fork="' + i + '"'
-          )
-    )
-    return box('shelf dk-carts', cards)
-  }
-  function loading(p, act) {
-    const q = p.plan
-    const b = q.load[chosen]
-    if (p.boxes[chosen])
-      return box(
-        'actions',
-        act('dockview:back', '看推车') + act('dock:pull:' + chosen, '把 ' + b.number + ' 号拉回 · 4 分')
-      )
-    const issue = Dock.fit(p, cursor)
-    return (
-      box('guide', '<b>先卸的靠尾门</b><span>推车拖进货厢，或点好位置再推。</span>') +
-      handcart(p, act) +
-      box(
-        'actions',
-        act('dockview:rotate', '转向 ↻') +
-          act('dockview:anchor', '换个落点') +
-          act('dock:push', '推入 ' + b.number + ' 号', 'dk-main dk-place')
-      ) +
-      box(
-        'measure',
-        issue || '距车头 ' + cursor.x * 20 + ' cm　距上沿 ' + cursor.y * 20 + ' cm',
-        'aria-live="polite"'
-      )
-    )
-  }
-  function tying(p, act) {
-    const b = p.plan.load[chosen]
+    const item = q.load[chosen]
     const band = p.bands[chosen]
-    const slack = band >= 0 && band !== b.ring
-    const anchors = group(Dock.marks, (v, i) =>
-      act(
-        'dock:tie:' + chosen + '.' + i,
-        '<i></i>' + v + '环',
-        'dk-ring',
-        'data-dk-ring="' + i + '" ' + (band === i ? 'disabled' : '') + pick(band === i)
-      )
-    )
-    const belt = act('dockview:belt', '<b>' + b.number + ' 号</b>　↑ 拉带钩', 'dk-hook', 'data-dk-hook="1"')
-    const other =
-      band >= 0 ? act('dock:free:' + chosen, '松开 ' + b.number + ' 号') : act('dock:pull:' + chosen, '拉回推车')
-    return box(
-      'rope',
-      box(
-        'guide',
-        '<b>' +
-          b.number +
-          ' 号 · ' +
-          (band === -1 ? '待系' : slack ? '带松' : '已拉紧') +
-          '</b><span>沿白线挂环，带钩压住刻口。</span>'
-      ) +
-        box(
-          'pulley',
-          box('eyes', anchors) + A.ratchet(b.ring) + belt,
-          'aria-label="白线通往' + Dock.marks[b.ring] + '环"'
-        ) +
-        box('actions', other + (Dock.stage(p) === 'close' ? act('dockview:gate', '看尾门', 'dk-main') : ''))
-    )
-  }
-  function unloading(p, act) {
-    const q = p.plan
-    const b = q.load[chosen]
-    const due = q.load.find((o) => o.rank === p.landed)
-    const blocked = p.boxes[chosen] ? Dock.blocked(p, chosen) : -1
-    const held = p.bands[chosen] !== -1
-    const now = desc(b)
-    const release = held
-      ? act('dock:free:' + chosen, '扳开 ' + b.number + ' 号棘轮', 'dk-main', 'data-dk-swipe="down"')
-      : ''
-    const parked = group(q.load, (o, i) =>
-      o.rank < p.landed || p.boxes[i]
-        ? ''
-        : act(
-            'dockview:select:' + i,
-            A.cargo(q.kit[2], i, false, o.number) + '<b>' + o.number + ' 号</b>',
-            'dk-fork',
-            pick(i === chosen) + ' data-dk-box="' + i + '"'
-          )
-    )
-    const pads = box(
-      'pads',
-      act('dock:park', '<b>黄线暂放</b><small>先挪挡路的</small>', 'dk-park', 'data-dk-pad="park"') +
-        act(
-          'dock:land',
-          '<b>收 ' + due.number + ' 号</b><small>交货台 · ' + due.tag + '</small>',
-          'dk-land',
-          'data-dk-pad="land"'
-        )
-    )
-    return (
-      box(
-        'guide',
-        '<b>' +
-          now +
-          '</b><span>' +
-          (blocked < 0 ? '松带后整笼拉到台上。' : q.load[blocked].number + ' 号挡着去路。') +
-          '</span>'
-      ) +
-      release +
-      pads +
-      (parked ? box('shelf dk-carts', parked) : '')
-    )
-  }
-  function station(s, p, what, act) {
-    const { load } = p.plan
-    if (['gate', 'jam'].includes(what) || (what === 'close' && (!released || p.drop))) {
-      const gap = !p.drop && what === 'close'
-      const slip = gap ? Dock.snag(p) : -1
-      const text = slip < 0 ? face(s, p, what) : load[slip].number + ' 号的织带还有余量。要再看一眼吗？'
-      const check = gap ? box('actions', act('dockview:adjust', '回去查织带')) : ''
-      return yard(s, p, what, act) + box('talk', text, 'aria-live="polite"') + check
+    if (what === 'land') {
+      const i = p.boxes[chosen] ? Dock.blocked(p, chosen) : -1
+      if (i >= 0) return q.load[i].number + ' 号挡在门口，能先挪到黄线里。'
+      if (band !== -1) return item.number + ' 号带子还在。拉下收货台前的棘轮。'
+      return '整笼拉上滚筒。还没叫到号，先搁黄线里。'
     }
-    if (what === 'stack') return assemble(p, act)
-    const floor = bed(s, p, what, act)
-    const rack =
-      what === 'push'
-        ? loading(p, act)
-        : what === 'land'
-          ? unloading(p, act)
-          : ['mat', 'roll'].includes(what)
-            ? box(
-                'guide',
-                '<b>' +
-                  (what === 'mat' ? '铺防潮垫布' : '收防潮垫布') +
-                  '</b><span>' +
-                  face(s, p, what) +
-                  '</span>'
-              )
-            : tying(p, act)
-    return box('station', floor + box('tools', rack))
+    if (band === -1) return item.number + ' 号带钩从下往上拉。找环上的白漆。'
+    if (band !== item.ring) return item.number + ' 号挂偏了。重新挂到白漆环。'
+    if (p.ratchet && p.teeth[chosen] === -1) return '扳动橙色手柄，压到白线那道齿。'
+    return Dock.slack(p, chosen) ? item.number + ' 号带子还有余量。手柄再压一齿。' : '织带贴住笼面，棘爪咬住了。'
+  }
+  function choose(p, what) {
+    if (chosen >= 0) return
+    if (what === 'land') chosen = p.plan.load.findIndex((b) => b.rank === p.landed)
+    if (what === 'tie') {
+      const pending = p.teeth.findIndex((t, i) => t < 0 && p.bands[i] !== -1)
+      chosen = p.ratchet && pending >= 0 ? pending : p.bands.indexOf(-1)
+    }
+    if (['shut', 'close'].includes(what) && adjust) chosen = Math.max(0, Dock.snag(p))
   }
   function view(s, ui) {
-    const { act } = ui
     const j = s.job
     if (!j?.count || s.loc !== j.from || (s.loaded && !s.dockShift))
       return ['交接台', ui.note('这里按运单进场。') + ui.row('nav:area:' + s.loc, '回到街上')]
     const p = s.dockShift ? Dock.board(s) : null
+    const q = p?.plan || Dock.plan(s)
     const what = p ? Dock.stage(p) : 'order'
-    scene = { p, what }
-    if (p) defaults(p, what)
     const zone = p?.drop ? j.to : j.from
     const weather = W.weather(s, s.t, zone)
-    const header = box(
-      'sign',
-      '<time>' +
-        W.clock(s.t) +
-        '</time><span>' +
-        W.zones[zone][0] +
-        '</span><span>' +
-        weather.sky +
-        '　' +
-        weather.temp +
-        '°C</span>'
-    )
-    const list = p
-      ? box(
-          'ticket',
-          '<b>' +
-            htmlText(j.name) +
-            '</b>' +
-            group(
-              [...p.plan.load].sort((a, b) => a.rank - b.rank),
-              (b) =>
-                '<span' + (b.rank < p.landed ? ' class="dk-over"' : '') + '>' + b.tag + ' ' + b.number + '</span>'
-            )
-        )
-      : ''
-    const body = p ? station(s, p, what, act) : order(s, act)
-    const water = Exposure.choices(s).find((v) => v[0] === 'water')
-    const status = p ? box('feedback', speech || p.reply || Bench.notice(s), 'role="status"') : ''
-    const footer = p
-      ? box(
-          'footer',
-          act('dock:water', '接水 · ' + water[2] + ' 分') +
-            act('dockview:chat', '问师傅') +
-            act('dock:quit', '提前交班')
-        )
-      : ''
-    return [p?.drop ? '卸货台' : '装货台', box('room dk-' + what, header + list + body + status + footer)]
+    if (p) choose(p, what)
+    if (what === 'push' && !cursor) cursor = Dock.shape(q.length - (turn ? 4 : 6), 0, turn)
+    const review = p ? null : Admission.freight(s, j)
+    const water = Exposure.choices(p?.drop ? { ...s, workZone: zone } : s).find((v) => v[0] === 'water')[2]
+    const m = (scene = {
+      s,
+      zone,
+      weather,
+      what,
+      p,
+      q,
+      review,
+      water,
+      act: ui.act,
+      chosen,
+      turn,
+      lid,
+      cursor,
+      adjust,
+      motion,
+      target,
+      chat: motion === 'clerk',
+      pet: motion === 'cat',
+    })
+    const name = p?.drop ? '卸货台' : '装货台'
+    const heading =
+      '<div class="dk-clock"><b>' +
+      W.zones[zone][0] +
+      '<i> · ' +
+      name +
+      '</i></b><time>' +
+      W.clock(s.t) +
+      '</time><span>' +
+      weather.sky +
+      ' ' +
+      weather.temp +
+      '°C</span></div>'
+    const slip = q.load
+      .slice()
+      .sort((a, b) => a.rank - b.rank)
+      .map(
+        (b) =>
+          '<span' + (b.rank < p?.landed ? ' class="dk-checked"' : '') + '>' + b.tag + ' ' + b.number + '</span>'
+      )
+      .join('')
+    const ticket = p ? '<div class="dk-ticket"><b>' + htmlText(j.name) + '</b>' + slip + '</div>' : ''
+    const quit = p ? ui.act('dock:quit', '交班', 'dk-quit', 'aria-label="提前交班"') : ''
+    m.hint = speech || wording(m)
+    return [
+      name,
+      '<div class="dk-room dk-' +
+        what +
+        '"><canvas aria-hidden="true"></canvas><div class="dk-field"></div>' +
+        heading +
+        ticket +
+        quit +
+        '<div class="dk-talk" role="status">' +
+        htmlText(m.hint) +
+        '</div><span class="dk-note" hidden></span></div>',
+    ]
   }
   function select(s, key, v) {
-    const p = scene.p
     speech = ''
     motion = key
-    if (key === 'lid') lid = +v
+    if (key === 'lid') lid = +v === lid ? -1 : +v
     if (key === 'select') {
       chosen = +v
       cursor = null
     }
-    if (key === 'back') chosen = -1
     if (key === 'rotate') {
       turn = 1 - turn
-      cursor = null
-    }
-    if (key === 'anchor') {
-      const spots = Dock.positions(p, turn)
-      if (!spots.length) speech = '这边转不开。试着转向，或把前面的笼子拉回来。'
-      else {
-        const n = spots.findIndex((r) => r.x === cursor.x && r.y === cursor.y)
-        cursor = spots[(n + 1) % spots.length]
+      if (cursor) {
+        const r = Dock.shape(cursor.x + cursor.w / 2, cursor.y + cursor.h / 2, turn)
+        cursor = bounded(scene.q, r.x - r.w / 2, r.y - r.h / 2)
       }
     }
-    if (key === 'belt') {
-      const b = p.plan.load[chosen]
-      speech = b.number + ' 号的白漆对着' + Dock.marks[b.ring] + '环，旁边两处磨黑了。'
+    if (key === 'clerk') {
+      const p = scene.p
+      const advice =
+        scene.what === 'push'
+          ? '宽边进不去，就转个向。工具箱后头那片推不到。'
+          : scene.what === 'mat' && p.damp
+            ? '刮板就在地上。趁没压住，用板子往外赶水。'
+            : talks[0]
+      speech = chat++ % 2 ? talks[chat % talks.length] : advice
     }
-    if (key === 'chat' || key === 'clerk') speech = talks[chat++ % talks.length]
-    if (key === 'cat') speech = cats[cat++ % cats.length]
+    if (key === 'cat')
+      speech =
+        scene.q.kit[2] === 'fish' && cat++ === 0
+          ? '黄师傅伸长脖子，朝封死的鱼筐打了个喷嚏。'
+          : cats[cat++ % cats.length]
+    if (key === 'blade') speech = scene.p.drop ? '刮板塞进鼓起来的布角下面。' : '刮板贴着水印走，别碰床脚。'
+    if (key === 'handle') speech = '压到白线为止。再往前一齿，箱沿就吃不住了。'
+    if (key === 'belt')
+      speech = scene.q.load[chosen].number + ' 号白漆在' + Dock.marks[scene.q.load[chosen].ring] + '环。'
     if (key === 'adjust') {
-      released = true
-      chosen = Dock.snag(p)
+      adjust = true
+      chosen = Math.max(0, Dock.snag(scene.p))
     }
-    if (key === 'gate') released = null
+    if (key === 'gate') adjust = false
   }
   function value(s, key, v) {
     if (key === 'push') return [chosen, cursor.x, cursor.y, turn].join('.')
@@ -496,6 +205,7 @@
   function confirm(s, key) {
     if (key !== 'quit') return null
     const j = s.job
+    const arrived = s.dockShift.trip
     return [
       '把货交给替班人？',
       htmlText(j.name) +
@@ -503,8 +213,9 @@
         j.cost +
         ' 和出车费 ¥' +
         (j.route?.fee || 0) +
-        ' 不退。' +
-        (s.dockShift?.trip ? '车停在' + htmlText(W.zones[j.to][0]) + '。' : ''),
+        ' 不退。车停在' +
+        htmlText(W.zones[arrived ? j.to : j.from][0]) +
+        (arrived ? '，里程和车损照计。' : '。'),
       '交班离场',
     ]
   }
@@ -513,263 +224,419 @@
     if (cmd !== 'dock' && cmd !== 'load') return
     reset()
     motion = cmd === 'load' ? 'load' : key
-    target = v?.split('.')[0]
+    target = Number(v?.split('.')[0])
     if (!s.dockShift) return
-    if (key === 'free' || (key === 'tie' && Dock.board(s).plan.load[+target].ring !== +v.split('.')[1])) {
-      chosen = +target
-      released = true
+    if (key === 'water') {
+      speech = events.at(-1)?.text || ''
+      return
     }
-    if (key === 'water') speech = events.at(-1)?.text || ''
+    if (['tie', 'cinch', 'free'].includes(key)) {
+      const p = Dock.board(s)
+      if (key === 'free' || Dock.slack(p, target)) chosen = target
+    }
   }
-  function gestures(room, p, what) {
-    const find = (selector) => room.querySelector(selector)
-    const deck = find('.dk-deck')
-    const ghost = find('.dk-ghost')
-    const clue = find('.dk-measure')
-    function aim(x, y) {
-      const q = p.plan
-      const r = Dock.shape(0, 0, turn)
-      cursor = Dock.shape(Math.max(0, Math.min(q.length - r.w, x)), Math.max(0, Math.min(q.width - r.h, y)), turn)
-      const issue = Dock.fit(p, cursor)
-      ghost.style.cssText = coords(cursor, q)
-      ghost.classList.toggle('dk-bad', !!issue)
-      ghost.querySelector('small').textContent = issue ? '受阻' : '推入'
-      clue.textContent = issue || '距车头 ' + cursor.x * 20 + ' cm　距上沿 ' + cursor.y * 20 + ' cm'
+  function bounded(q, x, y) {
+    const r = Dock.shape(0, 0, turn)
+    r.x = Math.max(0, Math.min(q.length - r.w, Math.round(x)))
+    r.y = Math.max(0, Math.min(q.width - r.h, Math.round(y)))
+    return r
+  }
+  const style = (m, r) =>
+    'left:' +
+    (r.x * 100) / m.w +
+    '%;top:' +
+    (r.y * 100) / m.h +
+    '%;width:' +
+    (r.w * 100) / m.w +
+    '%;height:' +
+    (r.h * 100) / m.h +
+    '%'
+  function controls(m) {
+    const j = m.s.job
+    let html = m.deck ? '<div class="dk-deck" style="' + style(m, m.deck) + '"></div>' : ''
+    if (m.paper) {
+      const cost = m.paint && m.order ? W.road(m.s, j.from, j.to, true).fee : 0
+      const title = htmlText(j.name)
+      const when = j.delay ? j.delay + ' 天后到账' : '现结'
+      const items = m.order
+        ? [
+            '<b>' + title + ' · ' + m.q.kit[0] + ' × ' + j.count + '</b>',
+            W.hm(j.open * 60) + '–' + W.hm(j.close * 60) + '　' + W.zones[j.to][0] + ' 收',
+            '运费 ¥' + j.gross + ' · ' + when,
+            '垫款 ¥' + j.cost + ' · 出车 ¥' + cost,
+          ]
+        : ['<b>签收 ' + j.count + ' 笼</b>', '¥' + Bench.pay(m.s, j.gross, j.cost).gross + ' · ' + when]
+      html +=
+        '<div class="dk-paper" style="' +
+        style(m, m.paper) +
+        '">' +
+        items.map((v) => '<span>' + v + '</span>').join('') +
+        '</div>'
     }
-    function place(e) {
-      const r = deck.getBoundingClientRect()
-      const x = (e.clientX - r.left) / r.width,
-        y = (e.clientY - r.top) / r.height
-      if (x < 0 || x > 1 || y < 0 || y > 1) return false
-      aim(Math.round(x * p.plan.length - cursor.w / 2), Math.round(y * p.plan.width - cursor.h / 2))
-      return true
+    for (const { go, title, r, cls, text } of m.hits) {
+      const disabled = go === 'load' && !m.review.open
+      const picked = go === 'dockview:select:' + chosen || go === 'dockview:lid:' + lid
+      const label = 'aria-label="' + htmlText(title) + '"'
+      const marker = picked ? ' aria-pressed="true"' : ''
+      html += m.act(
+        go,
+        text ? '<span>' + text + '</span>' : '',
+        'dk-item ' + cls,
+        'style="' + style(m, r) + '" ' + label + marker + (disabled ? ' disabled' : '')
+      )
     }
-    room.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
-      if (ghost && e.key === 'Home' && e.target === ghost) {
-        e.preventDefault()
-        aim(0, 0)
-        return
-      }
-      if (ghost && e.key.toLowerCase() === 'r') {
-        e.preventDefault()
-        find('[data-go="dockview:rotate"]').click()
-        return
-      }
-      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key]
-      if (!dir) return
-      if (ghost && e.target === ghost) {
-        aim(cursor.x + dir[0], cursor.y + dir[1])
-        e.preventDefault()
-        return
-      }
-      const group = e.target.closest('.dk-shelf, .dk-eyes,.dk-pads')
-      if (group) {
-        const options = [...group.querySelectorAll('button:enabled')]
-        options[options.indexOf(e.target) + dir[0] + dir[1]]?.focus()
-        e.preventDefault()
-      }
-    })
-    let drag,
-      suppress = false
-    const hover = (el) => {
-      if (el === drag.over) return
-      drag.over?.classList.remove('dk-hover')
-      drag.over = el
-      el?.classList.add('dk-hover')
+    return html
+  }
+  function kind(el, m) {
+    const code = el?.dataset.go
+    if (!code)
+      return el?.classList.contains('dk-deck') && m.what === 'push' && chosen >= 0 && !m.p.boxes[chosen]
+        ? 'position'
+        : ''
+    const [, key] = code.split(':')
+    if (['open', 'shut', 'close', 'reopen', 'mat', 'roll', 'nudge', 'free'].includes(key)) return 'swipe'
+    if (key === 'lid') return 'lid'
+    if (key === 'blade') return 'blade'
+    if (key === 'belt') return 'hook'
+    if (key === 'handle' || key === 'cinch') return 'lever'
+    if (key === 'push') return 'fork'
+    if (key === 'select' && m.what === 'land') return 'box'
+    if (key === 'select' && (m.what === 'push' || m.what === 'tie')) {
+      const i = Number(code.split(':')[2])
+      return m.p.boxes[i] ? 'pull' : 'fork'
     }
-    function clear() {
-      if (!drag) return
-      hover(null)
-      drag.clone?.remove()
-      drag.strap?.remove()
-      find('.dk-cloth')?.style.removeProperty('clip-path')
-      find('.dk-jammed')?.style.removeProperty('transform')
-      if (drag.kind === 'fork' && ghost) {
-        ghost.classList.remove('dk-preview')
-        ghost.querySelector('svg').outerHTML = A.crate(chosen, cursor, null)
-        ghost.querySelector('b').textContent = p.plan.load[chosen].number
-      }
-      drag.item.classList.remove('dk-held')
-      drag.item.style.removeProperty('transform')
-      const door = find('.dk-door')
-      if (door) door.style.removeProperty('transform')
-      drag = null
+    return ''
+  }
+  function mount(same, still, clock, play) {
+    pause()
+    const root = document.querySelector('.dk-room')
+    if (!root || !scene) return
+    const m = scene
+    const get = (q) => root.querySelector(q)
+    const field = get('.dk-field'),
+      canvas = get('canvas'),
+      talk = get('.dk-talk'),
+      note = get('.dk-note')
+    const controller = new AbortController()
+    const on = (obj, type, fn, capture = false) =>
+      obj.addEventListener(type, fn, { capture, signal: controller.signal })
+    const active = () => root.isConnected && !root.closest('[inert]') && !document.hidden
+    const animate = !still && !matchMedia('(prefers-reduced-motion: reduce)').matches && !root.closest('[inert]')
+    const started = performance.now()
+    let draw,
+      frame,
+      tick = 0,
+      drag,
+      blocked = false
+    const over = (e) => document.elementFromPoint(e.clientX, e.clientY)
+    const render = () => {
+      const progress = animate ? Math.min(1, (performance.now() - started) / 340) : 1
+      draw?.(tick, drag?.active ? drag : null, 1 - Math.pow(1 - progress, 3))
     }
+    const cancel = () => {
+      if (drag) {
+        blocked = true
+        const { el, id } = drag
+        drag = null
+        if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
+        root.classList.remove('dk-held')
+        root.querySelectorAll('.dk-hover').forEach((v) => v.classList.remove('dk-hover'))
+        talk.textContent = m.hint
+        render()
+      }
+      note.hidden = true
+    }
+    const resize = () => {
+      if (controller.signal.aborted || !root.isConnected) return
+      const { clientWidth: w, clientHeight: h } = root
+      if (!w || !h) return
+      cancel()
+      const focus = field.contains(document.activeElement) ? document.activeElement.dataset.go : null
+      draw = DockArt.ready(canvas, m, w, h)
+      field.innerHTML = controls(m)
+      root.classList.toggle('dk-front', m.front)
+      root.classList.toggle('dk-portrait', m.portrait)
+      if (focus) get('[data-go="' + focus + '"]')?.focus({ preventScroll: true })
+      render()
+    }
+    const report = (r) => {
+      const why = Dock.fit(m.p, r)
+      talk.textContent = why || '距车头 ' + r.x * 20 + ' 厘米，距上沿 ' + r.y * 20 + ' 厘米。'
+    }
+    const aim = (r) => {
+      cursor = m.cursor = r
+      const shadow = get('.dk-ghost')
+      if (shadow) shadow.style.cssText = style(m, m.area(r))
+      report(r)
+      render()
+    }
+    const point = (e) => {
+      const b = root.getBoundingClientRect()
+      return { x: ((e.clientX - b.left) * m.w) / b.width, y: ((e.clientY - b.top) * m.h) / b.height }
+    }
+    const location = (x, y) => {
+      const a = m.deck,
+        r = Dock.shape(0, 0, turn)
+      return bounded(m.q, (x - a.x) / m.cell - r.w / 2, (y - a.y) / m.cell - r.h / 2)
+    }
+    const inside = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
+    const held = (e) => drag && e.pointerId === drag.id
     function move(e) {
-      if (!drag || drag.id !== e.pointerId) return
-      const dx = e.clientX - drag.x
-      const dy = e.clientY - drag.y
-      if (!drag.active && Math.hypot(dx, dy) < 6) return
-      drag.active = true
-      const { item, dir, kind, match } = drag
-      if (dir) {
-        const value = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy
-        const cloth = find('.dk-cloth')
-        const range = cloth ? deck.clientWidth - item.clientWidth : 60
-        const d = Math.max(0, Math.min(value, range))
-        if (cloth) {
-          const cut = 100 - (100 * d) / range
-          cloth.style.clipPath = dir === 'left' ? 'inset(0 0 0 ' + cut + '%)' : 'inset(0 ' + cut + '% 0 0)'
+      if (!held(e) || !active()) return
+      const a = drag
+      const { x, y } = point(e)
+      const dx = x - a.from.x,
+        dy = y - a.from.y
+      if (!a.active && Math.hypot(dx, dy) * m.unit < 6) return
+      a.active = true
+      root.classList.add('dk-held')
+      note.hidden = true
+      const factor = ['box', 'fork', 'lid', 'blade'].includes(a.kind) && animate ? 0.81 : 1
+      a.x = x * factor + a.x * (1 - factor)
+      a.y = y * factor + a.y * (1 - factor)
+      const target = over(e)?.closest('.dk-item')
+      const dest = field.contains(target) ? target : null
+      if (a.drop !== dest) {
+        a.drop?.classList.remove('dk-hover')
+        a.drop = dest
+        a.over = dest?.dataset.go || ''
+        if (dest && dest !== a.el) dest.classList.add('dk-hover')
+      }
+      if (a.kind === 'swipe') {
+        const v = {
+          open: -dy,
+          reopen: -dy,
+          shut: dy,
+          close: m.p.shut ? dx : dy,
+          mat: -dx,
+          roll: dx,
+          nudge: -dx,
+          free: dy,
+        }[a.key]
+        const range =
+          m.deck && ['roll', 'mat'].includes(a.key)
+            ? m.deck.w - 12
+            : a.key === 'nudge' || a.key === 'free' || (a.key === 'close' && m.p.shut)
+              ? 40
+              : m.door.h * m.van.k * 0.85
+        a.amount = Math.min(1, Math.max(0, v / range))
+      }
+      if (a.kind === 'fork' || a.kind === 'position') {
+        a.onDeck = inside(m.deck, x, y)
+        a.cursor = location(x, y)
+        if (a.onDeck) report(a.cursor)
+        else talk.textContent = m.hint
+      }
+      if (a.kind === 'lever') {
+        a.swing = Math.max(-1.85, Math.min(1.09, Math.atan2(x - m.gauge.x, m.gauge.y - y)))
+        a.aim = m.gauge.stops.findIndex((t) => Math.hypot(t.x - x, t.y - y) < m.gauge.r * 0.56)
+      }
+      render()
+    }
+    function finish(e) {
+      if (!held(e)) return
+      if (!active()) return cancel()
+      move(e)
+      const a = drag
+      const { x, y } = point(e)
+      drag = null
+      a.drop?.classList.remove('dk-hover')
+      root.classList.remove('dk-held')
+      note.hidden = true
+      if (!a.active) {
+        if (a.kind === 'position') aim(location(x, y))
+        return
+      }
+      blocked = true
+      let command = ''
+      const step = a.over
+      const valid = inside({ x: 0, y: 0, w: m.w, h: m.h }, x, y)
+      if (valid) {
+        if (a.kind === 'swipe' && a.amount >= (['mat', 'roll'].includes(a.key) ? 0.47 : 0.38))
+          command = a.el.dataset.go
+        if (a.kind === 'position' && a.onDeck) aim(a.cursor)
+        if (a.kind === 'fork' && a.onDeck) {
+          chosen = m.chosen = a.index
+          cursor = m.cursor = a.cursor
+          command = 'dock:push'
         }
-        if (item.matches('.dk-jam') && find('.dk-jammed'))
-          find('.dk-jammed').style.transform = 'translateX(' + -d / 3 + 'px)'
-        item.style.transform =
-          (item.matches('.dk-handle') ? 'translateX(-50%) ' : '') +
-          (dir === 'up' || dir === 'down'
-            ? 'translateY(' + (dir === 'up' ? -d : d) + 'px)'
-            : 'translateX(' + (dir === 'left' ? -d : d) + 'px)')
-        if (dir === 'up' && find('.dk-door'))
-          find('.dk-door').style.transform = 'scaleY(' + Math.max(0.16, 1 - d / 72) + ')'
-        drag.pulled = value > 22
-      } else if (kind === 'position') {
-        drag.onDeck = place(e)
-      } else {
-        if (kind === 'hook') {
-          const frame = find('.dk-pulley')
-          const r = frame.getBoundingClientRect()
-          if (!drag.strap) {
-            drag.strap = document.createElement('i')
-            drag.strap.className = 'dk-webbing'
-            frame.append(drag.strap)
-          }
-          const x = e.clientX - r.x - r.width / 2,
-            y = e.clientY - r.bottom + item.clientHeight
-          drag.strap.style.cssText =
-            'left:50%;top:' +
-            (r.height - item.clientHeight - 4) +
-            'px;width:' +
-            Math.hypot(x, y) +
-            'px;transform:rotate(' +
-            Math.atan2(y, x) +
-            'rad)'
+        if (a.kind === 'lid' && step.startsWith('dock:stack:')) {
+          lid = m.lid = a.index
+          command = step
         }
-        if (kind === 'fork' && ghost) {
-          const id = +item.dataset.dkFork
-          if (!drag.clone) {
-            ghost.querySelector('svg').outerHTML = A.crate(id, cursor, null)
-            ghost.querySelector('b').textContent = p.plan.load[id].number
-          }
-          drag.onDeck = place(e)
-          ghost.classList.toggle('dk-preview', drag.onDeck)
+        if (a.kind === 'hook' && step.startsWith('dock:tie:')) command = step
+        if (a.kind === 'lever' && a.aim >= 0) command = 'dock:cinch:' + chosen + '.' + a.aim
+        if (a.kind === 'box' && (inside(m.land, x, y) || inside(m.park, x, y))) {
+          chosen = m.chosen = a.index
+          command = inside(m.land, x, y) ? 'dock:land' : 'dock:park'
         }
-        if (!drag.clone) {
-          const clone = item.cloneNode(true)
-          clone.removeAttribute('data-go')
-          clone.setAttribute('aria-hidden', 'true')
-          clone.tabIndex = -1
-          clone.classList.add('dk-drag')
-          const r = item.getBoundingClientRect()
-          clone.style.cssText = 'width:' + r.width + 'px;height:' + r.height + 'px'
-          item.classList.add('dk-held')
-          room.append(clone)
-          drag.clone = clone
-        }
-        drag.clone.style.left = e.clientX + 'px'
-        drag.clone.style.top = e.clientY + 'px'
-        const dest = document.elementFromPoint(e.clientX, e.clientY)?.closest(match)
-        hover(room.contains(dest) ? dest : null)
-        if (kind === 'fork') drag.clone.hidden = drag.onDeck
+        if (a.kind === 'pull' && inside(m.apron, x, y)) command = 'dock:pull:' + a.index
+        if (a.kind === 'blade' && (step.startsWith('dock:wipe:') || step.startsWith('dock:scrape:')))
+          command = step
+      }
+      if (command) play(command)
+      else {
+        if (a.kind !== 'position')
+          talk.textContent = a.kind === 'swipe' && a.amount > 0 ? '手松早了，还差一截。' : m.hint
+        render()
       }
     }
-    room.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary || e.button !== 0 || drag) return
-      suppress = false
-      let item = e.target.closest('button')
-      let kind, match
-      const dir = item?.dataset.dkSwipe
-      if (dir) kind = 'swipe'
-      else if (item?.hasAttribute('data-dk-lid')) {
-        kind = 'lid'
-        match = '[data-dk-slot]'
-      } else if (item?.hasAttribute('data-dk-hook')) {
-        kind = 'hook'
-        match = '[data-dk-ring]'
-      } else if (item?.hasAttribute('data-dk-box') && what === 'land') {
-        kind = 'box'
-        match = '[data-dk-pad]'
-      } else if (item?.hasAttribute('data-dk-fork') && ghost) {
-        kind = 'fork'
-        match = '.dk-deck'
-      } else if (ghost && deck.contains(e.target) && (!item || item === ghost)) {
-        kind = 'position'
-        if (!item) {
-          item = deck
-          place(e)
-        }
-      } else return
-      if (item.disabled) return
-      drag = { item, dir, kind, match, id: e.pointerId, x: e.clientX, y: e.clientY }
-      item.setPointerCapture(e.pointerId)
+    const keydown = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !active()) return
+      if (drag) {
+        cancel()
+        if (e.key !== 'Escape') e.preventDefault()
+        return
+      }
+      if (e.repeat && ['Enter', ' '].includes(e.key)) e.preventDefault()
+      const ghost = get('.dk-ghost')
+      const dir = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1] }[e.key]
+      if (e.key.toLowerCase() === 'r' && get('.dk-turn[data-go="dockview:rotate"]')) {
+        e.preventDefault()
+        if (!e.repeat) play('dockview:rotate')
+      } else if (ghost && e.target === ghost && (dir || e.key === 'Home' || e.key === 'End')) {
+        e.preventDefault()
+        aim(
+          dir
+            ? bounded(m.q, cursor.x + dir[0], cursor.y + dir[1])
+            : bounded(m.q, e.key === 'Home' ? 0 : m.q.length, 0)
+        )
+      } else if (dir) {
+        const names = ['dk-ring', 'dk-tooth', 'dk-box', 'dk-fork', 'dk-crate', 'dk-lid']
+        const group = names.find((n) => e.target.classList.contains(n))
+        if (!group) return
+        const choices = [...field.querySelectorAll('.' + group)]
+        e.preventDefault()
+        choices[(choices.indexOf(e.target) + dir[0] + dir[1] + choices.length) % choices.length]?.focus()
+      }
+    }
+    function down(e) {
+      if (e.button !== 0 || !e.isPrimary || !active() || drag) return
+      blocked = false
+      const el = e.target.closest('.dk-item,.dk-deck')
+      if (!el || el.disabled) return
+      const method = kind(el, m)
+      if (!method) return
+      const [, key, n] = el.dataset.go?.split(':') || []
+      const from = point(e)
+      drag = {
+        el,
+        key,
+        index: n === undefined ? chosen : +n,
+        kind: method,
+        id: e.pointerId,
+        from,
+        ...from,
+        active: false,
+        over: '',
+        amount: 0,
+      }
+      el.setPointerCapture(e.pointerId)
+    }
+    function hover(e) {
+      if (drag || !active()) return
+      const el = e.target.closest('.dk-item')
+      if (!el || el.disabled || el.firstElementChild) {
+        note.hidden = true
+        return
+      }
+      note.hidden = false
+      note.textContent = el.getAttribute('aria-label')
+      const b = el.getBoundingClientRect()
+      note.style.left =
+        Math.max(
+          4,
+          Math.min(root.clientWidth - note.offsetWidth - 4, b.left + (b.width - note.offsetWidth) / 2)
+        ) + 'px'
+      note.style.top = Math.max(52, b.top - note.offsetHeight - 4) + 'px'
+    }
+    on(root, 'pointerdown', down)
+    on(root, 'pointermove', move)
+    on(root, 'pointerup', finish)
+    on(root, 'pointercancel', cancel)
+    on(root, 'lostpointercapture', cancel)
+    on(root, 'pointerover', (e) => {
+      if (e.pointerType === 'mouse') hover(e)
     })
-    room.addEventListener('pointermove', move)
-    room.addEventListener(
+    on(root, 'pointerleave', () => {
+      note.hidden = true
+    })
+    on(root, 'keydown', keydown)
+    on(root, 'focusin', (e) => {
+      if (e.target.matches(':focus-visible')) hover(e)
+    })
+    on(root, 'focusout', () => {
+      note.hidden = true
+    })
+    on(
+      root,
       'click',
       (e) => {
-        if (!suppress || !e.isTrusted) return
-        e.stopImmediatePropagation()
-        e.preventDefault()
-        suppress = false
+        if (blocked && e.detail && e.isTrusted) {
+          blocked = false
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          return
+        }
+        if (e.target.closest('.dk-crate') && lid < 0) {
+          e.stopImmediatePropagation()
+          talk.textContent = '先从架上取一件' + m.q.kit[1] + '。'
+        }
       },
       true
     )
-    room.addEventListener('pointerup', (e) => {
-      if (!drag || drag.id !== e.pointerId) return
-      move(e)
-      const { item, kind, active, pulled, over, onDeck } = drag
-      clear()
-      if (!active) return
-      suppress = true
-      if (pulled) return item.click()
-      if (onDeck) {
-        if (kind === 'fork') chosen = +item.dataset.dkFork
-        ghost.click()
-      } else if (over && !over.disabled) {
-        if (kind === 'lid') lid = +item.dataset.dkLid
-        if (kind === 'box') chosen = +item.dataset.dkBox
-        over.click()
-      }
+    for (const name of ['blur', 'pagehide']) on(window, name, cancel)
+    for (const name of ['visibilitychange', 'freeze']) on(document, name, cancel)
+    const observer = new ResizeObserver(() => {
+      if (Math.abs(root.clientWidth - m.w * m.unit) > 1 || Math.abs(root.clientHeight - m.h * m.unit) > 1)
+        resize()
     })
-    room.addEventListener('pointercancel', clear)
-    room.addEventListener('lostpointercapture', clear)
-  }
-  function mount(same, still) {
-    const room = document.querySelector('.dk-room')
-    if (!room) return
-    const { p, what } = scene
-    const reduced = still || matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!reduced) {
-      room.classList.add('dk-live')
-      if (!same) room.classList.add('dk-enter')
-      if (motion) room.classList.add('dk-do-' + motion)
-      if (motion === 'push') room.querySelector('[data-dk-box="' + target + '"]')?.classList.add('dk-arrive')
-      for (const anim of room.getAnimations({ subtree: true })) {
-        if (anim.effect.getTiming().iterations === Infinity) anim.currentTime = performance.now() - entered
+    resize()
+    observer.observe(root)
+    const district = CampPixel.image(m.zone)
+    if (!district.complete) on(district, 'load', resize)
+    if (!document.fonts.check('12px "Fusion Pixel SC"'))
+      document.fonts.load('12px "Fusion Pixel SC"').then(resize)
+    if (animate) {
+      root.classList.add('dk-live')
+      if (!same || ['open', 'roll', 'mat', 'load'].includes(motion)) root.classList.add('dk-enter')
+      let last = 0
+      const update = (now) => {
+        if (!root.isConnected || controller.signal.aborted) return
+        if (active() && now - last > (now - started < 380 ? 39 : 92)) {
+          last = now
+          tick++
+          if (!drag?.active) render()
+        }
+        frame = requestAnimationFrame(update)
       }
+      frame = requestAnimationFrame(update)
     }
-    gestures(room, p, what)
-    if (['load', 'open', 'mat', 'nudge', 'roll', 'adjust', 'gate'].includes(motion))
-      room.closest('.scroll').scrollTop = 0
-    if (motion && p) {
-      const goal =
-        what === 'stack'
-          ? '.dk-piece[aria-pressed=true]'
-          : what === 'push'
-            ? '.dk-ghost'
-            : what === 'land'
-              ? '.dk-main, .dk-land'
-              : '.dk-ring:enabled, .dk-handle, .dk-spool'
+    stop = () => {
+      controller.abort()
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+    if (motion)
       queueMicrotask(() => {
-        if (
-          room.isConnected &&
-          !room.closest('[inert]') &&
-          document.activeElement?.matches(':focus-visible') &&
-          document.activeElement.closest('header')
-        )
-          room.querySelector(goal)?.focus({ preventScroll: true })
+        if (!active() || !document.activeElement?.matches(':focus-visible')) return
+        const selector =
+          m.what === 'push'
+            ? '.dk-ghost, .dk-fork'
+            : m.what === 'stack'
+              ? lid >= 0
+                ? '.dk-crate'
+                : '.dk-lid'
+              : m.what === 'land'
+                ? '.dk-free, .dk-deliver'
+                : m.gauge
+                  ? '.dk-tooth'
+                  : '.dk-handle, .dk-spool, .dk-ring'
+        const item = get(selector)
+        if (item && (document.activeElement.closest('header') || get('.dk-ghost') || m.motion === 'lid'))
+          (get('.dk-ghost') || item).focus({ preventScroll: true })
       })
-    }
     motion = ''
   }
-  globalThis.DockRoom = Object.freeze({ enter, view, select, value, confirm, after, mount })
+  globalThis.DockRoom = Object.freeze({ enter, view, select, value, confirm, after, mount, pause })
 })()

@@ -83,7 +83,9 @@
       ring: draw(3),
       lid: (i + offset) % j.count,
     }))
-    return { ...Cargo.plan(s.bed, s.locker, j.count, Garage.model(s)), load, kit: kit(j) }
+    const deck = Cargo.plan(s.bed, s.locker, j.count, Garage.model(s))
+    const wet = j.rig?.wet ?? false
+    return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
   }
   function blocked(p, i) {
     const r = p.boxes[i]
@@ -108,22 +110,30 @@
     }
     return spots
   }
+  function tension(p, i) {
+    const r = p.boxes[i]
+    const { number, ring } = p.plan.load[i]
+    return (number + r.x + r.y + r.w + ring) % 3
+  }
+  const slack = (p, i) => p.bands[i] !== p.plan.load[i].ring || (p.ratchet && p.teeth[i] !== tension(p, i))
   function snag(p) {
     let at = -1
     p.boxes.forEach((r, i) => {
-      if (p.bands[i] !== p.plan.load[i].ring && (at < 0 || r.x + r.w > p.boxes[at].x + p.boxes[at].w)) at = i
+      if (r && slack(p, i) && (at < 0 || r.x + r.w > p.boxes[at].x + p.boxes[at].w)) at = i
     })
     return at
   }
   function stage(p) {
     if (p.done) return 'done'
     if (p.jam >= 0) return 'jam'
+    if (p.shut) return 'close'
     if (!p.open) return 'gate'
-    if (p.drop) return p.landed < p.boxes.length ? 'land' : p.mat ? 'roll' : 'close'
+    const finish = p.ratchet ? 'shut' : 'close'
+    if (p.drop) return p.landed < p.boxes.length ? 'land' : p.damp ? 'scrape' : p.mat ? 'roll' : finish
     if (!p.mat) return 'mat'
     if (p.tops.includes(false)) return 'stack'
     if (p.boxes.includes(null)) return 'push'
-    return p.bands.includes(-1) ? 'tie' : 'close'
+    return p.bands.includes(-1) || (p.ratchet && p.teeth.includes(-1)) ? 'tie' : finish
   }
   function change(p, action, value) {
     const step = stage(p)
@@ -135,20 +145,45 @@
       p.open = true
       return [p.drop ? 4 * count - 6 : 2, '尾门撑住了。两根气撑里有一根慢半拍。']
     }
+    if (action === 'wipe' || action === 'scrape') {
+      const peel = action === 'scrape'
+      guard(p.damp && step === (peel ? 'scrape' : 'mat'), '垫布下面没有积水。')
+      guard(value === String(p.plan.stain), '这边是干的。看看哪道钢轨旁有水光。')
+      p.damp = false
+      return peel ? [4, '撬开贴住的布角，把底下的水刮出车厢。'] : [1, '刮水板推到车外，鞋跟踩上去不打滑了。']
+    }
     if (action === 'mat') {
       guard(!value && step === 'mat', '先腾出整块地板。')
       p.mat = true
-      return [3, '防潮垫布拉平了。两边的钢轨都露在外面。']
+      return [
+        p.plan.wet ? 2 : 3,
+        p.damp ? '垫布盖过了水印，鞋底下吱地响了一声。' : '防潮垫布拉平了。两边的钢轨都露在外面。',
+      ]
     }
     if (action === 'roll') {
       guard(!value && step === 'roll', '还有货压着垫布。')
       p.mat = false
       return [3, '把布角从锁眼旁抽了出来，卷回门边。']
     }
+    if (action === 'shut') {
+      guard(!value && step === 'shut', p.drop ? '货还没有交清。' : '还有货没固定好。')
+      p.open = false
+      p.shut = true
+      return [p.drop ? 2 : 1, '尾门抵住门框，锁舌还露着红漆。']
+    }
+    if (action === 'reopen') {
+      guard(!value && p.shut && !p.drop, '这趟货已经卸完。')
+      p.open = true
+      p.shut = false
+      return [2, '尾门重新架起来了，蹲下还能摸到织带。']
+    }
     if (action === 'close') {
       guard(!value && step === 'close', p.drop ? '货还没有交清。' : '还有货没固定好。')
       p.done = true
-      return [p.drop ? 3 : 2, p.drop ? '门落好了。收货人伸手递过回单。' : '门闩落下，运单夹进遮阳板。']
+      return [
+        p.ratchet ? 1 : p.drop ? 3 : 2,
+        p.drop ? '锁舌落好了。收货人伸手递过回单。' : '门闩落下，运单夹进遮阳板。',
+      ]
     }
     guard(/^[0-2](?:\.(?:0|[1-9]\d?)){0,3}$/.test(value))
     const [i, x, y, turn] = value.split('.').map(Number)
@@ -171,11 +206,36 @@
     }
     if (action === 'tie') {
       guard(
-        !p.drop && ['tie', 'close'].includes(step) && x <= 2 && y === undefined && p.bands[i] !== x,
+        p.open &&
+          !p.drop &&
+          ['tie', 'shut', 'close'].includes(step) &&
+          x <= 2 &&
+          y === undefined &&
+          p.bands[i] !== x,
         '这道带子现在挂不上。'
       )
       p.bands[i] = x
+      if (p.ratchet) {
+        p.teeth[i] = -1
+        return [1, name + (x === box.ring ? '的挂钩进了白漆环。压下棘轮。' : '的织带绕偏了，挂钩没对上白漆。')]
+      }
       return [2, name + (x === box.ring ? '的白线压住了刻口，带子绷紧了。' : '的织带还有余量，空出了一截白线。')]
+    }
+    if (action === 'cinch') {
+      guard(
+        p.ratchet &&
+          p.open &&
+          !p.drop &&
+          ['tie', 'shut', 'close'].includes(step) &&
+          p.bands[i] >= 0 &&
+          x <= 2 &&
+          y === undefined,
+        '先把挂钩拉到环上。'
+      )
+      guard(x !== p.teeth[i], '棘爪就在这道齿上。')
+      guard(x <= tension(p, i), '箱沿已经压弯。往回松一齿。')
+      p.teeth[i] = x
+      return [1, name + (slack(p, i) ? '的织带还有余量，手指能伸进去。' : '棘爪咬住，织带平平地贴在箱面上。')]
     }
     guard(x === undefined)
     if (action === 'nudge') {
@@ -188,7 +248,7 @@
       guard(p.bands[i] === -1, '先松开这道织带。')
     } else if (action === 'free') {
       guard(p.open && p.boxes[i] && p.bands[i] !== -1 && !p.done, '这道带子已经收了。')
-      p.bands[i] = -1
+      p.bands[i] = p.teeth[i] = -1
       return [2, name + '的棘轮松了。带头卷回车帮。']
     } else {
       guard(step === 'land' && ['park', 'land'].includes(action), '这会儿还不能交货。')
@@ -211,7 +271,7 @@
     return [4, name + (p.drop ? '拉到黄线内暂放。' : '拉回推车。')]
   }
   function play(p, steps) {
-    guard(Array.isArray(steps) && steps.length <= W.end / 120)
+    guard(Array.isArray(steps) && steps.length <= W.end / 60)
     for (const row of steps) {
       guard(Array.isArray(row) && row.length === 2 && !p.done)
       const [span, reply] = change(p, ...row)
@@ -228,9 +288,13 @@
       boxes: Array(n).fill(null),
       tops: Array(n).fill(false),
       bands: Array(n).fill(-1),
+      ratchet: !!s.job.rig,
+      teeth: Array(n).fill(-1),
+      damp: cfg.wet,
       landed: 0,
       jam: -1,
       open: false,
+      shut: false,
       mat: false,
       done: false,
       drop: false,
@@ -241,10 +305,12 @@
   function manifest(s) {
     const p = fresh(s)
     guard(p.plan.fits)
-    if (s.job.stow !== undefined) {
+    if (s.job.stow !== undefined && s.job.stow !== 'sealed') {
       play(p, s.job.stow)
       guard(p.done && nat(s.job.loadSpent) && p.spent <= s.job.loadSpent)
+      if (p.ratchet) guard(s.job.loadSpent === s.job.rig.budget + p.spent - handling(s.job.count))
     } else {
+      guard(!p.ratchet)
       p.plan.cages.forEach((r, i) => {
         const index = p.plan.load.findIndex((b) => b.rank === p.boxes.length - 1 - i)
         p.boxes[index] = r
@@ -262,18 +328,64 @@
     if (drop) {
       p.drop = true
       p.jam = snag(p)
-      p.open = p.done = false
+      p.open = p.done = p.shut = false
       p.mat = true
       p.spent = 0
       p.reply = ''
     }
     return play(p, q.steps)
   }
+  function dispatch(s) {
+    const j = s.job
+    if (!j.count || j.from === j.to) return
+    guard(s.loaded && !s.bench && !s.dockShift && s.loc === j.from && j.route, '运单上找不到出车联。')
+    if (j.stow === undefined) {
+      guard(j.rig === undefined)
+      j.stow = 'sealed'
+    }
+    manifest(s)
+  }
+  function stamp(s) {
+    const j = s.job
+    const w = W.weather(s, j.attendance.start, j.from)
+    return {
+      id: j.id,
+      count: j.count,
+      plate: Motorpool.current(s) || Garage.model(s),
+      bed: s.bed,
+      locker: s.locker,
+      wet: !s.liner && (w.storm || w.precip > 0 || w.sky === '小雪'),
+      to: j.to,
+      cost: j.cost,
+      gross: j.gross,
+      duration: j.duration,
+      liner: !!s.liner,
+      km: j.route?.km ?? 0,
+      min: j.route?.min ?? 0,
+      fee: j.route?.fee ?? 0,
+    }
+  }
   function valid(s) {
     const q = s.dockShift
     if (s.mode !== 'end' && s.job?.bay !== q?.trip) return false
-    if (q === undefined && s.job?.stow === undefined) return true
+    const j = s.job
+    if (s.loaded && j?.count && j.from !== j.to && !j.route) return false
+    if (q === undefined && j?.stow === undefined && j?.rig === undefined) return true
     try {
+      if (j?.rig !== undefined) {
+        const { rig, attendance } = j
+        guard(rig && nat(rig.budget) && rig.budget >= handling(j.count) && s.loaded && attendance)
+        guard((j.from === j.to || j.route) && Object.entries(stamp(s)).every(([k, v]) => v === rig[k]))
+        if (q?.trip === 0)
+          guard(q.work === attendance.work + rig.budget - handling(j.count) && j.loadSpent === rig.budget)
+        else if (s.mode !== 'end') {
+          guard(
+            j.stow !== undefined &&
+              (q?.work ?? s.workMinutes) >= attendance.work + j.loadSpent + (q ? q.trip - 12 * j.count : 0)
+          )
+          if (q) guard(q.trip >= j.duration + rig.min - (j.pumpTicket ? j.route.energy.delay : 0))
+        } else if (!q && j.stow === undefined) return true
+      }
       guard(s.loaded && s.job && s.job.from === s.loc && !s.journey && !s.shift && !s.vendor?.shift)
       if (q === undefined) return !!manifest(s)
       guard(
@@ -300,6 +412,7 @@
     }
   }
   function start(s, trip = 0) {
+    if (!trip) s.job.rig = { ...stamp(s), budget: s.job.loadSpent }
     s.job.bay = trip
     s.dockShift = { id: s.job.id, trip, start: s.t, work: s.workMinutes, steps: [] }
     guard(valid(s))
@@ -320,7 +433,12 @@
     const p = board(s)
     if (key === 'water') {
       guard(!value)
-      return Exposure.act(s, 'care', 'water', null, api)
+      if (p.drop) s.workZone = s.job.to
+      try {
+        return Exposure.act(s, 'care', 'water', null, api)
+      } finally {
+        delete s.workZone
+      }
     }
     const [span, reply] = change(p, key, value)
     q.steps.push([key, value])
@@ -348,6 +466,9 @@
   }
   globalThis.Dock = Object.freeze({
     start,
+    dispatch,
+    slack,
+    tension,
     handling,
     act,
     valid,
