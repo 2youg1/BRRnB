@@ -53,7 +53,7 @@ function visit(s, step, ...args) {
       !s ||
       s.mode !== 'city' ||
       !s.produceShift ||
-      (!s.produceShift.side && !Produce.shop(s).open && input[1] !== 'enter')
+      (!s.produceShift.side && s.produceShift.stage !== 'paid' && !Produce.shop(s).open && input[1] !== 'enter')
     )
       return s
   }
