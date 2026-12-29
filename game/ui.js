@@ -286,7 +286,7 @@
                 I('box') + Faces.all[s.parcel.id].parcel + ' · ' + when(s.parcel.until) + ' 前',
                 'activejob'
               )
-            : '') +
+            : CatView.map(s, ui)) +
       '<div class="dock">' +
       [
         ['area:' + s.loc, 'street', '街边'],
@@ -634,12 +634,15 @@
     if (place?.zone !== n) return ''
     const address = htmlText(place.name)
     const hours =
-      place.kind === 'bar'
-        ? '18:00–02:00'
-        : place.kind === 'toilet'
-          ? '全天开放 · ' + fee(Hydration.toilet.fee)
-          : Grocer.channels({ ...s, loc: n }).find((c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id)
-              ?.hours
+      place.kind === 'vet'
+        ? StreetCat.clinics[n].hours
+        : place.kind === 'bar'
+          ? '18:00–02:00'
+          : place.kind === 'toilet'
+            ? '全天开放 · ' + fee(Hydration.toilet.fee)
+            : Grocer.channels({ ...s, loc: n }).find(
+                (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+              )?.hours
     const link =
       n !== s.loc
         ? line(address, hours) + travel(n)
@@ -683,7 +686,10 @@
         row('site:all', '返回街区总览', name, '', 'back')
       )
     const marked = destination(n)
-    if (!here) return marked + street + note(desc) + (marked ? '' : travel(n)) + town.frontage(n)
+    if (!here)
+      return (
+        marked + street + note(desc) + CatView.vetLink(s, ui, n) + (marked ? '' : travel(n)) + town.frontage(n)
+      )
     const specific = C.roles[n]
       .map((key, i) =>
         ['fix', 'repair', 'battery', 'hotel', 'bank', 'sell'].includes(key) ? facility(n, i) : ''
@@ -692,6 +698,8 @@
     return (
       marked +
       street +
+      CatView.link(s, ui, true) +
+      CatView.vetLink(s, ui, n) +
       Parking.claim(s, ui) +
       sites.map((_, i) => door(i)).join('') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
@@ -926,7 +934,17 @@
       case 'journey':
         return ['途中', Journey.view(s, ui)]
       case 'curb':
-        return ['街口', destination(s.loc) + Journey.curb(s, ui)]
+        return [
+          '街口',
+          destination(s.loc) +
+            (StreetCat.street(s) === s.loc ? CatView.link(s, ui, true) : '') +
+            CatView.vetLink(s, ui, s.loc) +
+            Journey.curb(s, ui),
+        ]
+      case 'cat':
+        return CatView.view(s, ui, a)
+      case 'vet':
+        return CatView.hospital(s, ui, +a)
       case 'parking':
         return ['停车', Parking.view(s, ui)]
       case 'energy':
@@ -1029,7 +1047,7 @@
       case 'building':
         return [C.streets[a][b], area(+a, +b)]
       case 'cargo':
-        return ['我的货厢', cargo()]
+        return ['我的货厢', CatView.link(s, ui) + cargo()]
       case 'phone':
         return ['', handset().phone()]
       case 'plans':
@@ -1306,6 +1324,8 @@
     if (s.mode === 'office' && args[0] === 'take') path = oldPanel.startsWith('drawer:') ? [oldPanel] : []
     persist()
     render()
+    if ((args[0] === 'cat' || (args[0] === 'grocer' && oldPanel === 'cat:food')) && $('.scroll'))
+      $('.scroll').scrollTop = 0
     if (args[0] === 'subscribe') Handset.seal(args[1], cfg.still)
     if (args[0] === 'take') {
       Desk.taken(args[1], cfg.still)
@@ -1351,6 +1371,8 @@
     const sensation = Kitbag.feedback(old, s, args)
     const blackout = r.events.find((e) => e.title === '回过神来')
     if (blackout && s.mode === 'city') show(blackout.text, true)
+    else if (s.mode === 'city' && StreetCat.home(old) && StreetCat.parted(s))
+      show(s.cat.phase === 'dead' ? '小黄毛没能熬过严寒。' : '小黄毛饿得跑出去找吃的了。', true)
     else if (args[0] === 'sleep' && s.mode === 'city' && s.dream?.reason === 'urge')
       show('被尿憋醒了。小腹胀得难受。', true)
     else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
@@ -1529,6 +1551,48 @@
       return
     }
     switch (k) {
+      case 'catBuy': {
+        const q = CatView.offer(s, a)
+        if (q.reason) show(q.reason, true)
+        else
+          confirm(
+            Provisions.item(a).name + ' · 一份',
+            q.store.name + '，取货 ' + timeLeft(q.min) + '。',
+            '支付 ' + fee(q.total),
+            ['grocer', q.store.id, { items: { [a]: 1 } }]
+          )
+        break
+      }
+      case 'cat': {
+        const q = StreetCat.plan(s, a)
+        if (!q || q.reason) show(q?.reason || '这会儿办不了。', true)
+        else if (a === 'adopt')
+          confirm(
+            '领养小黄毛？',
+            '安顿它要 20 分钟。猫粮和看病的钱都得你出。沿河清创 ¥96，东站全天接诊。店主叮嘱你，别让它饿跑了，寒夜里猫也会冻死。',
+            '带它走',
+            [k, a],
+            'cat'
+          )
+        else if (a === 'decline')
+          confirm(
+            '交给救助站？',
+            '花 5 分钟留好地址。这只猫由救助站接走，这次就不跟你走了。',
+            '托店主联系',
+            [k, a],
+            'cat'
+          )
+        else if (a === 'vet')
+          confirm(
+            q.name,
+            '小黄毛 · ' + q.title + '，约 ' + timeLeft(q.min) + '。',
+            '支付 ' + fee(q.price),
+            [k, a],
+            'cat'
+          )
+        else run([k, a], 'cat')
+        break
+      }
       case 'ask': {
         const input = AskDesk.payload(a)
         if (input) run(['ask', a, input], 'same', true)
