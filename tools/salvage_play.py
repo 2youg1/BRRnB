@@ -22,11 +22,12 @@ def resale_pan(page, activate, thumb, snap):
     use('call')
     use('unpack')
     use('part0')
+    use('part1')
     if thumb:
-        page.touchscreen.tap(*center(object_at(page, 'rail'), 14 / 25))
+        page.touchscreen.tap(*center(object_at(page, 'rail'), 15 / 25))
     else:
         object_at(page, 'rail').focus()
-        for _ in range(14):
+        for _ in range(15):
             page.keyboard.press("ArrowRight")
     use('pin')
     use('reverse')

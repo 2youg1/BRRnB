@@ -90,7 +90,11 @@
     if (a === 'lot' || a === 'rack' || a === 'seller') {
       const rows = offers(s)
       const q = rows[bounds(offerIndex, rows.length)]
-      if (q) reply = q.vendor.name + '　' + q.story + '　' + (q.checked ? Resale.surface(q) : q.vendor.note)
+      if (q)
+        reply =
+          a === 'seller'
+            ? q.name + '　' + Provisions.item(q.id).detail
+            : q.vendor.name + '　' + q.story + '　' + (q.checked ? Resale.surface(q) : q.vendor.note)
     }
     if (a === 'pack') myIndex += Number(b)
     if (a === 'pocket') myIndex = Number(b)
@@ -101,22 +105,24 @@
           q.reason ||
           (q.id === 'tool'
             ? '扳手和钳子撞在一起，瓶底的油还剩半寸。'
-            : q.name + ' · ' + Resale.surface(q) + '。' + (q.service || '可以接修。'))
+            : q.name + ' · ' + Resale.surface(q) + '。' + Provisions.item(q.id).detail)
     }
     if (a === 'ask') ask = Number(b)
     if (a === 'thread') thread = Number(b)
     if (a === 'duck') reply = who(s) + '　' + speech[count++ % speech.length]
     if (a === 'weigh') reply = who(s) + '　这鸭子我称了八年，秤准不准看它就行。'
-    if (a === 'clerk') {
+    if (a === 'clerk' || a === 'previous') {
       const v = s.salvageShift
-      const history = s.l.entries.findLast((e) => e.label.startsWith('转卖 · ') || e.label === '旧工具箱转卖')
+      const previous = s.resale?.shelves?.[s.loc]
       reply =
         who(s) +
         '　' +
-        (v
+        (v && a !== 'previous'
           ? clue(s)
-          : history
-            ? '上次那件还在架上。有人来问能不能换把椅子。'
+          : previous
+            ? previous.id === 'tool'
+              ? '你那箱子刚摆上，鸭子就盯着那点机油了。'
+              : '你那件' + Provisions.item(previous.id).name + '还在。有人问能不能拿把椅子换。'
             : s.loc === 4
               ? '我弟跑夜车。为了接他那趟，工具箱几点来我都收。'
               : '墙上那口钟慢了五分钟。我给它拨快五分钟，它又慢五分钟。')
@@ -124,7 +130,12 @@
     if (a === 'empty') reply = '包里没有能卖的旧物。锅碗、手套和旧电器都收。'
     if (a === 'cloth') reply = '把布拖过脏污，也可以点着锈斑擦。印记有时藏在背面。'
     if (a === 'pencil') reply = '顺着边看。把红铅笔挪到断痕上，或点断掉的地方。'
-    if (a === 'paper') reply = '对好品名和钱数，印章在旁边。'
+    if (a === 'paper')
+      reply = s.salvageShift?.money
+        ? '接货的包已经打开了，把东西交过去才结账。'
+        : s.salvageShift?.seal
+          ? '对好品名和钱数，放到铜盘里。'
+          : '对好品名和钱数，印章在旁边。'
     if (a === 'stock') reply = '卷帘门上只挂了空钩。这批没人来这边摆。'
     if (a === 'stand') reply = '一杆秤，两头看。拨游砣，让表针回到中线。'
     if (a === 'anchor') reply = '先拿住左边的断头，再接到右侧同纹的孔眼。'
@@ -150,10 +161,7 @@
       return
     }
     if (a === 'fetch') ask = 0
-    if (a === 'pin')
-      reply =
-        who(s) +
-        (v.clean === 7 ? '　认得这件，验货条还在。' + clue(s) : '　压平了。翻过来看，旧印记最能说明来路。')
+    if (a === 'pin') reply = who(s) + (v.clean === 7 ? '　认得这件，验货条还在。' : '　压平了。') + clue(s)
     if (a === 'circle') reply = who(s) + '　这道磕得不浅。往下还吧，看看我敢不敢点头。'
     if (a === 'bid' && v.bargain) reply = counter(s, v)
     if (a === 'wipe' && v.clean === 7)
@@ -250,7 +258,7 @@
       return v.face === m.face
         ? '用红笔圈出磨断的边，才好还价。着急也能照原价拿。'
         : '翻回有印那面，看看有没有磨断的边。'
-    if (q.id === 'tool') return '这套齐了。卖出连箱带工具，以后修门要另找人。'
+    if (q.id === 'tool') return '这套齐了。工具连箱交出，手机排线坏了得请人修。'
     return q.key
       ? v.proof
         ? '拨动开价杆往下还，留意摊主的脸色。'
@@ -283,13 +291,7 @@
       k: min((desk - 25) / 105, w * (narrow ? 0.00296 : 0.00236)),
       east,
     }
-    const old = s.l.entries.findLast((e) => e.label.startsWith('转卖 · ') || e.label === '旧工具箱转卖')
-    const prev =
-      old?.label === '旧工具箱转卖'
-        ? 'tool'
-        : old
-          ? Provisions.all?.find?.((q) => q.name === old.label.split(' · ')[1])?.id
-          : ''
+    const prev = s.resale?.shelves?.[s.loc]
     const field = get('field'),
       hits = []
     let html = ''
@@ -561,7 +563,7 @@
     const offer = price ? R.prices(q, v) : null
     const low = price ? offer.low : 0,
       high = price ? offer.high : 25
-    const t = price ? ask || offer.tag : v.tick
+    const t = price ? ask || v.bargain || offer.tag : v.tick
     const x = w * (n ? 0.106 : 0.071),
       width = w * (n ? 0.79 : 0.627)
     const y = footer - (n ? 65 : 32)
@@ -644,8 +646,9 @@
           base - 141 * k - size * (['pliers', 'wrench', 'd33', 'stick', 'spoon'].includes(id) ? 0.134 : 0.232)
         if (inPan) {
           A.shadow(p, ax, base - k * 143, size * 0.44, 2)
-          if ((last === 'part' || last === 'scoop') && arrival & (1 << i)) g.arrivals.push({ id, ax, ay, size })
-          else A.product(p, id, ax, ay, size)
+          if ((last === 'part' || last === 'scoop') && arrival & (1 << i))
+            g.arrivals.push({ id, ax, ay, size, damage: wear(q) })
+          else A.product(p, id, ax, ay, size, 0, wear(q))
           hit('take' + i, 'take:' + i, '拿回' + name, box(ax, ay, size, max(31, size * 0.72)), 'bag')
         } else {
           A.product(p, id, px, oy + oh * 0.39, zoom, 0, wear(q))
@@ -716,7 +719,7 @@
       top + hh * 0.855,
       width * 0.72,
       hh * 0.208,
-      (v.face ? '背面' : '正面') + ' · ' + m.unit * m.total + ' g',
+      (v.face ? '背面' : '正面') + ' · ' + m.grams + ' g',
       cream
     )
     if (expose) {
@@ -1000,19 +1003,19 @@
     const size = min(bh * 0.6, bw * 0.416)
     const baseline = yy + bh * 0.379
     if (v.money) {
-      A.rucksack(p, dx - bw * 0.187, baseline - bh * 0.193, bw * 0.374, bh * 0.419, true, bill.receive)
-      text(dx, baseline, bw * 0.33, bh * 0.24, bill.receive ? '摊主' : v.slip === 'buy' ? '我的包' : '师傅', gold)
-      hit('handover', '@paper', '交货处', box(dx, baseline, bw * 0.38, bh * 0.52))
-      A.product(p, q.id, ax, baseline, size, 0, wear(q))
+      A.rucksack(p, ax - bw * 0.187, baseline - bh * 0.193, bw * 0.374, bh * 0.419, true, bill.receive)
+      text(ax, baseline, bw * 0.33, bh * 0.24, bill.receive ? '摊主' : v.slip === 'buy' ? '我的包' : '师傅', gold)
+      hit('handover', '@paper', '交货处', box(ax, baseline, bw * 0.38, bh * 0.52))
+      A.product(p, q.id, dx, baseline, size, 0, wear(q))
       hit(
         'give',
         'give:' + v.ref,
         '交件结清 ' + cash(bill.net),
-        box(ax, baseline, bw * 0.43, bh * 0.55),
+        box(dx, baseline, bw * 0.43, bh * 0.55),
         'handover'
       )
-      text(ax, yy + bh * 0.702, bw * 0.462, bh * 0.15, '交件结清 →', gold, 1.1)
-      A.notes(p, dx, yy + bh * 0.749, bw * 0.188, v.slip === 'tool' ? 9 : 2, !!bill.scan)
+      text(dx, yy + bh * 0.702, bw * 0.462, bh * 0.15, '← 交件结清', gold, 1.1)
+      A.notes(p, ax, yy + bh * 0.749, bw * 0.188, v.slip === 'tool' ? 9 : 2, !!bill.scan)
       text(mid, yy + bh * 0.886, bw * 0.91, bh * 0.177, '待交接 ' + cash(bill.net), cream)
     } else if (seal) {
       const sizeMoney = bill.scan ? min(bw * 0.212, bh * 0.4) : min(bw * 0.347, bh * 0.8)
@@ -1111,7 +1114,7 @@
         A.needle(fx, x, y, k, diff + wobble)
         if (g.arrivals?.length) {
           const lift = motion && t < 460 ? abs(Math.cos(t / 54)) * Math.exp(-t / 120) * 13 : 0
-          for (const { id, ax, ay, size } of g.arrivals) A.product(fx, id, ax, ay - lift, size)
+          for (const { id, ax, ay, size, damage } of g.arrivals) A.product(fx, id, ax, ay - lift, size, 0, damage)
           A.rod(fx, x - 91 * k, y - 143 * k, k * 182, 5)
         }
       }
@@ -1160,7 +1163,7 @@
         A.shadow(fx, x, y + 21, 29)
         A.product(fx, id, x, y - 4, 74)
       } else if (o.id === 'stamp') A.stamp(fx, x, y - 12, 1.24)
-      else if (o.id === 'money') A.notes(fx, x, y, 55, 3)
+      else if (o.id === 'money') A.notes(fx, x, y, 55, v.slip === 'tool' ? 9 : 3, !!R.bill(s).scan)
     }
     function idle() {
       if (!g) return

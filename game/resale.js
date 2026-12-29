@@ -387,8 +387,13 @@
     assert(s.salvageShift?.seal && s.salvageShift.money && Salvage.valid(s), '货和联单没对齐。')
     const { ref, slip, price } = s.salvageShift
     const p = ensure(s)
+    const display = (id, condition) => {
+      const shelves = (p.shelves ??= {})
+      shelves[s.loc] = { id, condition, receipt: s.l.entries.at(-1).id }
+    }
     if (slip === 'tool') {
       Teller.receive(s, '旧工具箱转卖', [0, 0, 0, 9])
+      display('tool', 58)
       delete s.items.tool
       s.locker = 'none'
       note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
@@ -433,14 +438,28 @@
         delete p.focus
         const account = settlement(price * 100)
         pay(s, '转卖 · ' + q.name + ' · 已扣 ' + money(account.fee), -account.net / 100)
+        display(ref, q.condition)
         note(s, '收货条', q.name + ' · ' + receipt(account))
       }
     }
+  }
+  function validDisplay(s, zone, d) {
+    if (!plain(d) || !['4', '14'].includes(zone) || !number(d.condition, 1, 100) || typeof d.receipt !== 'string')
+      return false
+    const e = s.l.entries.findLast((v) => v.id === d.receipt)
+    if (!e || e.amount <= 0) return false
+    if (d.id === 'tool') return zone === '4' && e.label === '旧工具箱转卖'
+    return stock.includes(d.id) && e.label.startsWith('转卖 · ' + Provisions.item(d.id).name + ' · ')
   }
   function valid(s) {
     const p = s.resale
     if (p === undefined) return true
     if (!plain(p) || !plain(p.goods) || !number(p.cycle, 0, period(s))) return false
+    if (
+      p.shelves !== undefined &&
+      (!plain(p.shelves) || Object.entries(p.shelves).some(([zone, d]) => !validDisplay(s, zone, d)))
+    )
+      return false
     if (p.focus !== undefined && typeof p.focus !== 'string') return false
     if (p.legacy !== undefined && p.legacy !== true) return false
     for (const list of [p.checked, p.bought, ...(p.contacts === undefined ? [] : [p.contacts])]) {

@@ -155,8 +155,23 @@ function kit() {
   corrupt(sold, [{ zone: 14 }, { id: 'd11' }, { receipt: 'carry' }, { price: 89 }, { slip: 'sell' }])
   refuse(sold, 'give', 'tool')
   const out = go(sold, 'leave')
+  assert.equal(out.resale.shelves[4].id, 'tool')
+  assert.ok(!out.resale.shelves[14])
+  const forged = clone(out)
+  forged.resale.shelves[4].receipt = 'nosale'
+  assert.ok(!W.validSave(forged))
   refuse(out, 'fetch', 'tool')
   denied(out, 'fix', 'self')
+  const event = (state) => ({
+    ...state,
+    schedule: [
+      { key: '65-screen', type: 'screen', variant: 0, major: true, at: s.t - 1200, until: s.t + W.D * 2 },
+    ],
+  })
+  assert.equal(W.issues(event(back))[0].tool, true)
+  assert.ok(run(event(back), 'resolve', '65-screen', 'self').cleared.includes('65-screen'))
+  assert.equal(W.issues(event(out))[0].tool, false)
+  denied(event(out), 'resolve', '65-screen', 'self')
   assert.ok(!S.mine(out).some((q) => q.id === 'tool'))
   const last = at(100, 4, 1425)
   last.items.tool = true
@@ -190,6 +205,11 @@ function appointment() {
   const measured = S.find(seen, key)
   assert.equal(measured.defect, '锅底不平')
   const mark = S.marks(seen, measured)
+  assert.deepEqual(
+    mark.parts.map(([id]) => id),
+    ['d14', 'lid']
+  )
+  assert.equal(mark.grams, I.item('d14').grams)
   refuse(seen, 'circle', (mark.spot + 1) % 3)
   const proven = go(seen, 'circle', mark.spot)
   refuse(proven, 'circle', mark.spot)
@@ -255,6 +275,7 @@ function barter() {
   const notes = Purse.notes(poor)
   assert.ok(Ledger.post(poor.l, 'spend', '生活费', target - 1 - poor.l.cash, poor.t, -notes))
   refuse(poor, 'money', target)
+  corrupt(poor, [{ money: true }])
   const exact = clone(poor)
   assert.ok(Ledger.post(exact.l, 'coin', '拾回一分', 1, exact.t))
   const dark = clone(exact)
@@ -291,12 +312,50 @@ function barter() {
   assert.equal(full.l.cash, stock.l.cash + assessment.settlement.net)
   assert.equal(full.provisions.cells, 0)
   assert.ok(!I.has(full, 'd17'))
+  assert.equal(full.resale.shelves[14].id, 'd17')
+  assert.ok(!full.resale.shelves[4])
   refusedOld(full, 'd17')
 }
 function refusedOld(s, id) {
   for (const a of ['buy', 'inspect', 'sell', 'repair']) denied(s, 'resale', a, id)
 }
+function pedestrian() {
+  const base = at(9, 0)
+  const a = run(base, 'garage', 'review', 'sell')
+  const sold = require('./motors-service.js').transact(a, 'sell', undefined, run)
+  let passenger = run(sold, 'travel', 14)
+  while (passenger.transitShift) passenger = run(passenger, ...require('./transit-service.js').command(passenger))
+  assert.equal(passenger.loc, 14)
+  const box = R.offers(passenger).find((v) => v.id === 'd17')
+  assert.match(box.reason, /车不在身边/)
+  denied(passenger, 'resale', 'contact', box.key)
+  refuse(passenger, 'fetch', box.key)
+  const socks = R.offers(passenger).find((v) => v.id === 'd12')
+  const called = run(passenger, 'resale', 'contact', socks.key)
+  const measured = visit(called, 'inspect', socks.key, run)
+  const bought = visit(measured, 'buy', socks.key, run)
+  assert.ok(I.has(bought, 'd12'))
+  assert.equal(Garage.model(bought), 'none')
+}
+function calibrate() {
+  const s = at()
+  const items = I.all.filter((q) => R.category(q.id) >= 0)
+  assert.equal(items.length, 43)
+  for (const item of items) {
+    const m = S.marks(s, item)
+    assert.equal(m.grams, item.grams)
+    assert.ok(m.weights.every((a) => Number.isSafeInteger(a) && a > 0))
+    assert.ok(m.total <= 25 && m.total > 0)
+    assert.ok(Math.abs(m.total * m.unit - item.grams) <= m.unit * 0.5)
+    assert.equal(
+      m.weights.reduce((a, b) => a + b, 0),
+      m.total
+    )
+  }
+}
 kit()
+calibrate()
+pedestrian()
 appointment()
 barter()
 console.log('Scale, stamped goods, haggling, exchange, repairs and deadline recovery passed.')
