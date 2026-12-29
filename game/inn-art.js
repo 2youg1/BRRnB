@@ -1706,8 +1706,12 @@
       ],
     }
     const lamps = ceiling[scene] || ceiling[scene === 'renew' || scene === 'album' ? 'ledger' : 'lobby']
-    const light = g.getImageData(0, 0, width, 360)
-    const pixels = light.data
+    const mask = document.createElement('canvas')
+    mask.width = width
+    mask.height = 360
+    const lighting = mask.getContext('2d')
+    const shadow = lighting.createImageData(width, 360)
+    const reflected = lighting.createImageData(width, 360)
     const dusk = day ? 0.27 : 0.46
     for (let j = 0; j < 360; j++) {
       for (let i = 0; i < width; i++) {
@@ -1721,13 +1725,22 @@
         }
         const v = Math.max(0, 1 - brightness)
         const shade = Math.max(0, dusk * v + ((i + j) % 2 ? 0.012 : -0.012))
-        const gain = 1 - shade
-        pixels[u] = Math.round(pixels[u] * gain + 5 * shade)
-        pixels[u + 1] = Math.round(pixels[u + 1] * gain + 13 * shade)
-        pixels[u + 2] = Math.round(pixels[u + 2] * (1 - shade * 0.7) + 38 * shade)
+        shadow.data[u] = shadow.data[u + 1] = 255 * (1 - shade)
+        shadow.data[u + 2] = 255 * (1 - shade * 0.7)
+        reflected.data[u] = 5 * shade
+        reflected.data[u + 1] = 13 * shade
+        reflected.data[u + 2] = 38 * shade
+        shadow.data[u + 3] = reflected.data[u + 3] = 255
       }
     }
-    g.putImageData(light, 0, 0)
+    g.save()
+    lighting.putImageData(shadow, 0, 0)
+    g.globalCompositeOperation = 'multiply'
+    g.drawImage(mask, -extra, 0)
+    lighting.putImageData(reflected, 0, 0)
+    g.globalCompositeOperation = 'lighter'
+    g.drawImage(mask, -extra, 0)
+    g.restore()
     function fingers(x, y) {
       const skin = '#f1b17d'
       polygon(
