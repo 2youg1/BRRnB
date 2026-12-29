@@ -87,6 +87,17 @@
     p.protect = 0
     p.serial = 100 + rand(890)
     p.shelf = rand(2)
+    p.offset = -250 - rand(62)
+    p.iced = v.temp <= -8 && v.warm < 0.25
+    p.turn = p.side === '左' ? 'right' : 'left'
+    p.misses = 0
+    p.swaps = 0
+  }
+  function entrance(s) {
+    const v = Energy.status(s)
+    const p = { v, at: s.t, visit: 0, amount: 0, goal: Math.min(v.limit, v.full - v.raw) }
+    station(s, p)
+    return p
   }
   function fresh(s) {
     const o = s.forecourtShift
@@ -115,7 +126,6 @@
       cap: 0,
       elapsed: 0,
       delay: 0,
-      pending: 0,
       slow: 0,
       amount: 0,
       auth: false,
@@ -175,17 +185,28 @@
     return Energy.fillTime(p.v, n, 0)
   }
   function change(s, p, key, value) {
-    guard(typeof key === 'string' && typeof value === 'string' && value.length < 12)
+    guard(typeof key === 'string' && typeof value === 'string' && value.length < 96)
+    if (key === 'flow' && value.includes(',')) {
+      const parts = value.split(',')
+      guard(!p.v.ev && parts.length <= 14 && parts.reduce((n, v) => n + Number(v.split('.')[1]), 0) <= 100)
+      return parts.reduce((min, v) => min + change(s, p, key, v), 0)
+    }
     const at = (phase) => p.phase === phase
     const { v } = p
     const bare = !value
     const i = /^[0-9]$/.test(value) ? +value : -1
     let span = 0
     p.reply = ''
-    if (key === 'cancel' && bare && !p.auth && !p.withdraw && ['rack', 'aim', 'terminal'].includes(p.phase)) {
+    if (
+      key === 'cancel' &&
+      bare &&
+      !p.auth &&
+      !p.withdraw &&
+      ['rack', 'aim', 'latch', 'terminal'].includes(p.phase)
+    ) {
       p.withdraw = true
       p.stopped = true
-      p.phase = at('terminal') ? 'unlock' : at('aim') ? 'hang' : 'close'
+      p.phase = at('terminal') || at('latch') ? 'unlock' : at('aim') ? 'hang' : 'close'
       p.reply = '联单已撤销。枪挂好，盖板扣上再走。'
     } else if (key === 'sort' && at('sort') && int(i, 0, 2)) {
       const box = p.sorted[p.picked]
@@ -197,17 +218,37 @@
     } else if (key === 'bay' && at('yard') && int(i, 0, 2)) {
       p.lane = i
       if (goodBay(p, i)) {
-        p.phase = 'flap'
-        p.reply = '白线在后视镜里对齐了。熄火，拉手刹。'
+        p.phase = 'align'
+        p.reply = '把车侧小方盖挪到黄线里，枪才够长。'
       } else {
         p.phase = 'wrong'
         p.reply =
           p.bays[i].ev !== v.ev ? '机身上的标志不对，得换一排。' : '软管横不过车顶，接口在车身' + p.side + '侧。'
       }
+    } else if (key === 'roll' && at('align') && /^-?[1-9]\d{0,2}$/.test(value)) {
+      const distance = +value
+      const before = p.offset
+      guard(int(distance, -640, 640))
+      p.offset = Math.max(-320, Math.min(280, before + distance))
+      guard(p.offset !== before, '车轮抵住地锁了，往另一边挪。')
+      if (Math.abs(p.offset) <= 31) {
+        p.offset = 0
+        p.phase = p.iced ? 'frozen' : 'flap'
+        p.reply = p.iced ? '雪水把盖板封住了。用手套沿边擦开。' : '盖板正对黄线。熄火，拉手刹。'
+      } else if (before * p.offset < 0) {
+        span = 1
+        p.misses++
+        p.reply = '过线了。值班员又去换了一次移车板，多用一分钟。'
+      } else p.reply = p.offset > 0 ? '向左退一小段。' : '还差一截，再向右靠。'
+    } else if (key === 'wipe' && at('frozen')) {
+      guard(value === p.turn, '顺着结霜的边沿往外擦，别往缝里塞雪。')
+      p.phase = 'flap'
+      p.iced = false
+      p.reply = '手套刮出一撮雪，盖边露出来了。'
     } else if (key === 'back' && at('wrong') && bare) {
       p.phase = 'yard'
       p.lane = -1
-      p.pending += 2
+      span = 2
       p.reply = '站员推着移车板，重新对线。多用两分钟。'
     } else if (key === 'open' && at('flap') && bare) {
       p.phase = 'rack'
@@ -219,16 +260,22 @@
     } else if (key === 'replace' && at('aim') && bare) {
       p.phase = 'rack'
       p.held = ''
+      p.swaps++
     } else if (key === 'insert' && at('aim') && bare) {
       guard(p.held === p.nozzle, '枪口抵住了卡槽。盖背写的是' + labels[p.nozzle] + '，先把这把挂回去。')
+      p.phase = v.ev ? 'latch' : 'terminal'
+      p.reply = v.ev ? '枪头入槽。对准青色记号转动锁环。' : '枪管插到底，机上的数字归零。'
+    } else if (key === 'latch' && at('latch')) {
+      guard(value === p.turn, '反了，锁环碰到止挡。对着发光一侧转。')
       p.phase = 'terminal'
-      p.reply = v.ev ? '锁舌合上了，桩屏亮起。' : '枪管插到底，机上的数字归零。'
+      p.reply = '锁舌咔嗒一响。可以刷卡了。'
     } else if (key === 'hold' && at('terminal') && !p.auth && /^(0|[1-9]\d{0,3})$/.test(value)) {
       const cap = +value
       if (p.swap || p.route || p.heat) guard(cap === p.fee, '联单金额不符。')
       else guard(int(cap, 1, Math.ceil(p.fee / 10) * 10), '请核对预授权金额。')
       p.cap = cap
       if (cap < p.fee) p.goal = p.end = Math.min(p.goal, Math.floor((cap * 100000) / Math.round(v.price * 100)))
+      p.authorizedAt = p.at + p.elapsed * 60
       p.auth = true
       p.phase = 'flow'
       span = p.swap ? 0 : 6 + v.queue
@@ -300,10 +347,6 @@
         p.reply = '盖板扣上了。站员把路锥往里挪了一点。'
       }
     } else guard(false, '先看一下手里的枪和机上的指示。')
-    if (p.auth && p.pending) {
-      span += p.pending
-      p.pending = 0
-    }
     p.elapsed += span
     return span
   }
@@ -322,6 +365,15 @@
       ? bill(p.v, p.need, p.toll)
       : (p.heat ? '接桩预热' : p.v.ev ? '快充' : '加油') + ' · 预授权 ' + money(p.cap)
   const loadCharge = (s) => '垫付 · ' + s.job.name
+  function issue(s, p) {
+    if (p.auth) return ''
+    if (p.service === 'load') return W.jobIssue(s, s.job)
+    if (p.service === 'freight') {
+      const { reason, q } = Vendor.offer(s, 'freight')
+      return reason || (q.to !== s.forecourtShift.to || p.route.fee !== q.fuel ? '平台已换单。' : '')
+    }
+    return ''
+  }
   function authorize(s, p, api) {
     const o = s.forecourtShift
     if (p.swap) return
@@ -433,7 +485,7 @@
   }
   function withdraw(s, p, api) {
     delete s.forecourtShift
-    tick(s, p, p.pending, api, false)
+    if (s.job && s.job.deadline <= s.t) api.advance(s, 0)
     api.note(
       s,
       '退出车道',
@@ -448,7 +500,13 @@
     const o = s.forecourtShift
     guard(o && typeof key === 'string' && typeof value === 'string', '补给站还没开单。')
     const p = board(s)
-    if (key === 'cancel' && !value && !p.auth && !p.withdraw && !['rack', 'aim', 'terminal'].includes(p.phase))
+    if (
+      key === 'cancel' &&
+      !value &&
+      !p.auth &&
+      !p.withdraw &&
+      !['rack', 'aim', 'latch', 'terminal'].includes(p.phase)
+    )
       return withdraw(s, p, api)
     if ((key === 'park' || key === 'leave') && !value && p.phase === 'exit')
       return exit(s, p, api, key === 'leave')
@@ -457,16 +515,20 @@
       guard(!Metabolism.locked(s) && !Frost.impaired(s), '先到值班室缓一缓。')
       guard(W.temperature(s) > -40, '外头降到零下四十度了，货台停工。')
     }
+    if (key === 'hold' && p.phase === 'terminal') {
+      const reason = issue(s, p)
+      guard(!reason, reason)
+    }
     const old = p.amount
     const min = change(s, p, key, value)
     if (p.withdraw && key === 'close') return withdraw(s, p, api)
-    if (o.steps.length >= 2500)
+    if (o.steps.length >= 3000)
       guard(
-        p.phase !== 'wrong' &&
-          p.phase !== 'trip' &&
-          !(p.phase === 'aim' && p.held !== p.nozzle) &&
-          !(key === 'replace' && o.steps.at(-1)[1] === p.nozzle),
-        '这一联快记满了。按盖背标号接枪，照机上限流慢慢收尾。'
+        !['wrong', 'trip'].includes(p.phase) &&
+          !(key === 'roll' && p.phase === 'align') &&
+          !(key === 'replace') &&
+          !(key === 'pick' && p.held !== p.nozzle),
+        '这一联快记满了。对好黄线，照盖背标号接枪，按机上限流慢慢收尾。'
       )
     if (key === 'hold') authorize(s, p, api)
     o.steps.push([key, value])
@@ -535,7 +597,13 @@
         )
         guard(JSON.stringify(base) === JSON.stringify(r))
         if (o.service === 'load')
-          guard(s.job?.count && s.job.from === o.z && s.job.to === o.to && !s.job.route && o.at < s.job.deadline)
+          guard(
+            s.job?.count &&
+              s.job.from === o.z &&
+              s.job.to === o.to &&
+              !s.job.route &&
+              (p.authorizedAt ?? o.at) < s.job.deadline
+          )
         if (o.service === 'freight') guard(!s.job && s.vendor?.cards?.freight)
       } else guard(['fill', 'shift', 'prime'].includes(o.service) && o.z === o.to)
       if (p.swap) {
@@ -546,15 +614,23 @@
       }
       if (p.auth && !p.swap) {
         const e = find(s, o.txn)
-        guard(e?.at === o.at && paid(e, name(p), p.cap + p.toll) && !find(s, 'release/' + o.txn))
+        guard(e?.at === p.authorizedAt && paid(e, name(p), p.cap + p.toll) && !find(s, 'release/' + o.txn))
       } else guard(o.txn === undefined)
       if (o.service === 'load' && p.auth && s.job.cost)
-        guard(paid(find(s, o.loadPay), loadCharge(s), s.job.cost) && !find(s, 'release/' + o.loadPay))
+        guard(
+          find(s, o.loadPay)?.at === p.authorizedAt &&
+            paid(find(s, o.loadPay), loadCharge(s), s.job.cost) &&
+            !find(s, 'release/' + o.loadPay)
+        )
       else guard(o.loadPay === undefined)
       if (o.service === 'freight' && p.auth) {
         const { q, txn } = o.booking
         guard(
-          q.fuel === o.route.fee && q.to === o.to && q.z === o.z && q.at === o.at && !find(s, 'release/' + txn)
+          q.fuel === o.route.fee &&
+            q.to === o.to &&
+            q.z === o.z &&
+            q.at === p.authorizedAt &&
+            !find(s, 'release/' + txn)
         )
       } else guard(o.booking === undefined)
       return true
@@ -564,9 +640,11 @@
   }
   globalThis.Forecourt = Object.freeze({
     begin,
+    entrance,
     coupon,
     trip,
     board,
+    issue,
     actual,
     volume,
     goodBay,

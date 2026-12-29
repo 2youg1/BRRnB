@@ -13,6 +13,12 @@ function command(s) {
       )
     case 'wrong':
       return go('back')
+    case 'align':
+      return go('roll', -p.offset)
+    case 'frozen':
+      return go('wipe', p.turn)
+    case 'latch':
+      return go('latch', p.turn)
     case 'flap':
       return go('open')
     case 'rack':
