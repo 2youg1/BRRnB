@@ -432,12 +432,12 @@ function action(old, s, args, still = false) {
       turn: 'fold',
       scan: 'pin',
       bag: 'canvas',
-      coupon: 'paper',
+      coupon: 'page',
       pay: 'punch',
       leave: 'latch',
     }
     gesture(sound[key] || 'pocket', 0, 0.92, key === 'scan' ? 1.6 : 1)
-    if (key === 'pay' && !still) gesture('paper', 0.21)
+    if (key === 'pay' && !still) gesture('page', 0.21)
   } else if (cmd === 'forecourt') {
     const sound = {
       bay: 'motor',
