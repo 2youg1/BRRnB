@@ -23,6 +23,7 @@
   if (!globalThis.Salvage) require('./salvage.js')
   if (!globalThis.Lottery) require('./lottery.js')
   if (!globalThis.Hike) require('./hike.js')
+  if (!globalThis.Study) require('./study.js')
   if (!globalThis.Post) require('./post.js')
   if (!globalThis.Haven) require('./haven.js')
   const rooms = new Map([
@@ -34,6 +35,16 @@
         view: () => HavenRoom,
         skin: 'haven',
         stop: '还在避寒站。请带好回执再走。',
+      },
+    ],
+    [
+      'study',
+      {
+        rules: Study,
+        ownReceipt: true,
+        view: () => StudyRoom,
+        skin: 'study',
+        stop: '先收好纸笔，把书放回架上。',
       },
     ],
     [
@@ -184,6 +195,8 @@
     { id: 'workshop', zone: 6, site: 1, icon: 'tool', desc: '验车报价 · 尾门检修', start: 6, finish: 16 },
   ]
   function site(zone, i) {
+    if (Shangnanze.roles[zone]?.[i] === 'read')
+      return { id: 'study', zone, site: i, icon: 'list', desc: Study.sign(zone) }
     if (Shangnanze.roles[zone]?.[i] === 'walk')
       return { id: 'hike', zone, site: i, icon: 'street', desc: '走步道 · 观景台拍照' }
     if (Shangnanze.roles[zone]?.[i] === 'bath')
@@ -195,6 +208,7 @@
     return locations.find((r) => r.zone === zone && r.site === i)
   }
   function hours(s, r) {
+    if (r.id === 'study') return Study.hours(W.visitPlan(s, r.zone, r.site))
     if (r.id === 'hike') return '全天免费'
     if (r.id === 'bath') {
       const p = W.visitPlan(s, r.zone, r.site)

@@ -545,7 +545,10 @@ def test_city(browser, base, work):
     pg.get_by_role("button", name="空位").first.click()
     go('galley:eat','close')
     assert data()['eaten'][-1]['label']=='鸡蛋盖饭'
-    go('nav:area:8','site:0','visit:8:0','yes')
+    go('nav:area:8','site:0','nav:study','study:index:j06','study:stack:1','study:pull:j06',
+       'study:turn','study:clip','study:reverse')
+    pg.get_by_role('button', name='最下层', exact=True).click()
+    go('study:write','study:leave','close')
     assert data()['breakDay']==1
     go('nav:area:8','site:5')
     assert '¥112' in pg.locator('.scroll').inner_text()

@@ -227,7 +227,7 @@ function service() {
   const seated = step(paid, 'floor', 4)
   const inquiry = civic(seated, 'call')
   assert.deepEqual(inquiry.inside, seated.inside)
-  const read = step(inquiry, 'read', 'n05')
+  const read = require('./study-service.js').visit(inquiry, step, 'n05')
   assert.ok(Library.has(read, 'n05'))
   const cold = at()
   cold.frost.load = 64

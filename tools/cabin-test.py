@@ -290,7 +290,10 @@ def test_notebook(browser, url, _work):
     go("travel:8", "nav:area:8", "nav:hub:8", "chooseFloor:8:4", "floor:4:lift", "nav:shelf")
     page.locator('[aria-label="搜馆藏"]').fill("K15")
     before = data()
-    go("read:k15")
+    go("study:index:k15", "study:stack:2", "study:pull:k15", "study:turn", "study:clip", "study:reverse")
+    assert not data().get("pages")
+    page.get_by_role("button", name="排风状况", exact=True).click()
+    go("study:write", "study:leave:leaf")
     assert data()["pages"]["k15"] == data()["t"] == before["t"] + 3600
     go("close")
     for offline in (False, True):

@@ -907,7 +907,11 @@
   }
   function instruments(key) {
     const [view, k] = key.split(':')
-    if (view === 'shelf' || view === 'pages') return { catalog: Library.model(s, view === 'pages') }
+    if (view === 'shelf' || view === 'pages') {
+      const catalog = Library.model(s, view === 'pages')
+      if (catalog.notes) catalog.clippings = Study.notes(s, ui)
+      return { catalog }
+    }
     if (view !== 'vitals' && view !== 'weather') return {}
     const tier = k ? W.instrument(s, k) : 0
     if (view === 'vitals') {
@@ -1463,6 +1467,7 @@
               : 'area:' + s.loc,
       ]
     else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
+    else if (old.studyShift) path = Study.exit(old, args[2])
     else if (old.postShift) path = [args[1] === 'leave' ? 'area:' + s.loc : 'post']
     else if (old.havenShift) {
       const dest = {
@@ -1849,8 +1854,8 @@
         globalThis.TowerArt?.depart(s, +a, b)
         run([k, a, b], 'hub:' + s.loc + ':' + a)
         break
-      case 'read':
-        run([k, a], 'leaf:' + a, true)
+      case 'study':
+        run([k, a, b], '', true)
         break
       case 'cabin':
       case 'wear':

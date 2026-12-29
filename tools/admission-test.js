@@ -35,7 +35,7 @@ function reload(s) {
   return state
 }
 const enter = (s, id) => act(s, 'floor', id)
-const read = (s, k) => act(s, 'read', Library.articles[k].id)
+const read = (s, k) => require('./study-service.js').visit(s, act, Library.articles[k].id)
 function reading() {
   const source = at(8, 10)
   const t = enter(source, 4)

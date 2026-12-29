@@ -171,7 +171,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     const book = Library.articles.find((a) => a.id === id)
     assert.match(book.text, pattern)
     assert.doesNotMatch(book.text, /d83|mAh|\d+ W|电池页/)
-    const read = step(seat, 'read', id)
+    const read = require('./study-service.js').visit(seat, step, id)
     assert.equal(read.t, seat.t + W.H)
     assert.equal(Library.reference(read, id).go, 'nav:leaf:' + id)
   }

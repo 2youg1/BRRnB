@@ -113,7 +113,10 @@ def test(browser, url, work):
     assert page.locator(".spine").count() == 1
     layout()
     before = data()
-    click("read:t01")
+    click("study:index:t01","study:stack:0","study:pull:t01","study:turn","study:clip","study:reverse")
+    assert not data().get("pages")
+    page.get_by_role("button", name="空气里的水分", exact=True).click()
+    click("study:write","study:leave:leaf")
     assert data()["t"]-before["t"] == 3600
     assert data()["blue"] < before["blue"]
     assert len(page.locator(".leaf").inner_text()) > 210
