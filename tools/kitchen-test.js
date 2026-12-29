@@ -1,4 +1,5 @@
 'use strict'
+const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
 for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world', 'aisle']) require('../game/' + p + '.js')
 const { Kitchen: K, Provisions: I, W } = globalThis
@@ -24,8 +25,10 @@ function action(s, ...args) {
   assert.deepEqual(clone(s), old)
   return r.s
 }
-const step = (s, a, b) => action(s, 'kitchen', a, b)
+const step = (s, a, b) =>
+  action(s, ...(stove.handles(s, 'kitchen', a) ? stove.first(s, 'kitchen', a, b) : ['kitchen', a, b]))
 const refuse = (s, ...args) => {
+  if (stove.handles(s, ...args)) refuse(s, ...stove.first(s, ...args))
   const old = clone(s)
   const r = W.step(s, ...args)
   assert.ok(r.error, args.join('/'))
@@ -33,17 +36,11 @@ const refuse = (s, ...args) => {
   assert.deepEqual(clone(r.s), old)
   assert.deepEqual(r.events, [])
 }
-const input = (s) => {
-  const v = K.stages(s.cooking)
-  return v.key + '-' + v.target
-}
-const heat = (s) => step(s, 'heat', input(s))
 function cook(s, mode, ids) {
   const q = K.plan(s, mode, ids)
   assert.equal(q.reason, '', mode + ' ' + q.reason)
   const started = step(s, 'start', [mode, ...ids].join('-'))
-  const next = heat(started)
-  const done = heat(next)
+  const done = stove.visit(started, action)
   assert.ok(!done.cooking)
   assert.equal(done.t, s.t + q.min * 60)
   assert.equal(s.l.cash - done.l.cash, q.fee * 100)
@@ -113,12 +110,12 @@ function van() {
   refuse(start, 'travel', '1')
   refuse(start, 'kitchen', 'start', 'tap-n01')
   for (const arg of ['0', '1-0-0', '1-1-4', '1-0-11', '1-0-2.5']) refuse(start, 'kitchen', 'heat', arg)
-  const partial = heat(start)
-  refuse(partial, 'kitchen', 'heat', input(start))
+  const partial = action(start, ...stove.command(start))
+  refuse(partial, ...stove.command(start))
   const stale = clone(partial)
-  stale.cooking.stage = 0
+  stale.cooking.stage = 1
   assert.ok(!W.validSave(stale))
-  const done = heat(partial)
+  const done = stove.visit(partial, action)
   assert.ok(done.cabin.water > s.cabin.water && done.cabin.trim > s.cabin.trim)
   const hot = K.plan(done, 'van', ['n01'])
   assert.ok(hot.residual && hot.min === K.plan(s, 'van', ['n01']).min - 4)
@@ -131,8 +128,8 @@ function van() {
   const stopped = step(start, 'stop', '1')
   assert.equal(K.boxes(stopped).length, 0)
   assert.equal(I.qty(stopped, ids[0]), 0)
-  const wrong = step(start, 'heat', '1-0-1')
-  const failed = step(wrong, 'heat', '1-1-10')
+  const wrong = step(step(step(start, 'drop', '0'), 'pour', '50'), 'flame', '3')
+  const failed = step(step(wrong, 'watch', '5'), 'watch', '5')
   assert.equal(K.boxes(failed).length, 0)
   assert.ok(!failed.cooking)
   const reuse = base(['d13', 'd17', 'f13', 'f40', 'n01', 'd11', 'f97'])
@@ -192,7 +189,7 @@ function fire() {
   const second = cook(first, 'pot', ids)
   const third = cook(second, 'pot', ids)
   assert.match(K.plan(third, 'pot', ids).reason, /洗锅/)
-  const clean = step(third, 'wash')
+  const clean = stove.visit(step(third, 'wash'), action)
   assert.equal(clean.kitchen.soil, 0)
   assert.equal(I.qty(clean, 'd35') + I.qty(clean, 'd36'), 0)
   assert.ok(Resale.assess(clean, 'd34').condition < 100)
@@ -248,11 +245,7 @@ function recipes() {
     for (const b of vegetables) {
       const q = K.plan(s, 'pan', [a, b])
       assert.ok(!q.reason, q.reason)
-      let r = W.step(s, 'kitchen', 'start', 'pan-' + a + '-' + b)
-      for (let i = 0; i < 2; i++) {
-        assert.equal(r.error, undefined)
-        r = W.step(r.s, 'kitchen', 'heat', input(r.s))
-      }
+      const r = stove.play(s, 'kitchen', 'start', 'pan-' + a + '-' + b)
       assert.equal(r.error, undefined)
       assert.ok(W.validSave(r.s))
       assert.equal(K.boxes(r.s)[0].name, q.entry.name)
@@ -294,24 +287,21 @@ function portions() {
 }
 portions()
 function interfaceTest() {
-  const view = {
-    row: (id, title) => id + ' ' + title,
-    line: String,
-    label: String,
-    note: String,
-    act: (id, title) => id + ' ' + title,
-  }
   const s = base(['d13', 'd17', 'n01', 'f37'])
-  const select = K.view(s, view, 'van-n01-f37')
-  assert.match(select, /kitchen:start:van-n01-f37/)
-  assert.doesNotMatch(select, /undefined|null/)
+  const select = Stove.lots(s)
+  assert.deepEqual(
+    select.map((l) => l.key),
+    ['f37', 'n01']
+  )
   const active = step(s, 'start', 'van-n01-f37')
-  const dial = K.view(active, view)
-  assert.match(dial, /input type="range"/)
-  assert.match(dial, /data-kt="1-0"/)
-  const ready = K.view(heat(heat(active)), view)
-  assert.match(ready, /kitchen:eat:1/)
-  assert.doesNotMatch(ready, /undefined|null/)
+  assert.equal(Stove.replay(active.cooking).mark, 300)
+  assert.deepEqual(
+    Stove.replay(active.cooking).food.map((l) => l.e.name),
+    ['本地火鸡面', '鲜鸡蛋']
+  )
+  const ready = Stove.lunches(stove.visit(active, action))
+  assert.equal(ready[0].key, 'k1')
+  assert.doesNotMatch(ready[0].name + ready[0].heat, /undefined|null/)
 }
 interfaceTest()
 shop()

@@ -2884,7 +2884,7 @@
         const heat = !v
           ? ''
           : nav(
-              'platform:reheat:' + q.id,
+              'nav:kitchen:p' + q.id,
               v.name + '<small>¥' + v.fee + ' · ' + v.min + ' 分钟</small>',
               'al-reheat',
               !!v.reason

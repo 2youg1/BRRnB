@@ -1,4 +1,5 @@
 'use strict'
+const stove = require('./stove-service.js')
 
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
@@ -547,7 +548,7 @@ function cooking() {
   s.lastRest = s.lastMeal = s.t
   const q = { outlays: 0, minutes: 0, plates: [], reason: '' }
   const commit = (...args) => {
-    const result = require('./retail-service.js').play(s, ...args)
+    const result = (stove.handles(s, ...args) ? stove : require('./retail-service.js')).play(s, ...args)
     if (result.error || result.s.failure) {
       q.reason = result.error || result.s.failure
       return false
@@ -568,14 +569,6 @@ function cooking() {
   ].entries()) {
     if (i > 0 && (!commit('wait', 180) || !commit('wait', 60))) return q
     if (!commit('kitchen', 'start', 'van-' + ids.join('-'))) return q
-    for (let j = 0; j < 2; j++) {
-      if (!s.cooking) {
-        q.reason = '灶台已停。'
-        return q
-      }
-      const h = Kitchen.stages(s.cooking)
-      if (!commit('kitchen', 'heat', h.key + '-' + h.target)) return q
-    }
     const box = Kitchen.boxes(s)[0]
     if (!box) {
       q.reason = '本次未能出锅。'

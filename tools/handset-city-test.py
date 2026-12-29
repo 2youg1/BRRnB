@@ -1,4 +1,5 @@
 from drive_play import finish_driving
+from stove_play import steam
 import functools
 from retail_play import pick_product, finish_retail, retail_go
 import http.server
@@ -255,6 +256,9 @@ def check(browser, base):
     fits()
     before=data()
     page.locator('.al-reheat').click()
+    assert before==data()
+    steam(page,2)
+    go('close','nav:area:0','nav:pantry')
     after=data()
     assert after['l']['cash'] == before['l']['cash'] - 400
     assert after['platform']['food'][0]['expires'] <= before['platform']['food'][0]['expires']

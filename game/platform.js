@@ -514,7 +514,7 @@
     } else if (a === 'reheat') {
       const row = stored(s).find((v) => String(v.id) === String(b))
       api.assert(row && variant(row.sku) < 2, '这里只能回热外卖主食。')
-      Kitchen.reheat(s, row, api)
+      api.assert(false, '把饭盒带到共享灶，打开蒸格。')
     } else if (a === 'eat') {
       const r = food(s).find((r) => r.id === +b)
       api.assert(r, '餐盒已经不在手上了。')
