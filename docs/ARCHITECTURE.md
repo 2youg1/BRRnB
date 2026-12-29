@@ -23,7 +23,7 @@
 
 | 要改什么 | 约束与主要代码 |
 | --- | --- |
-| 城区、门面、楼层 | [街区图](ATLAS.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) |
+| 城区、门面、楼层 | [街区图](ATLAS.md) · [步道留影](HIKE.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) |
 | 开车、驻车和换车 | [装卸货](DOCK.md) · [沿途](JOURNEY.md) · [驾驶室](DRIVING.md) · [路耗](ENERGY.md) · [补给](FORECOURT.md) · [停车](PARKING.md) · [车宿](CAMP.md) · [车行](GARAGE.md) |
 | 工作与突发状况 | [工种](SHIFTS.md) · [准入](../game/admission.js) · [工序](../game/bench.js) · [在场规则](../game/venues.js) · [汽修工位](WORKSHOP.md) · [交班小摊](HAWKER.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧短工](PIER.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) |
 | 温度与身体 | [门诊](CLINIC.md) · [气象](CLIMATE.md) · [受冻](FROST.md) · [旅店](HOTEL.md) · [公共浴场](BATH.md) · [睡眠保暖](THERMAL.md) · [凝露](MOISTURE.md) · [体力](PHYSIOLOGY.md) · [病伤](COMPLICATIONS.md) |

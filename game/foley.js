@@ -776,6 +776,9 @@ function action(old, s, args, still = false) {
     else if (['review', 'ticket', 'sort', 'peel', 'back'].includes(key)) gesture('page')
     else if (['mark', 'listen', 'point', 'bid'].includes(key)) gesture('pencil')
     else gesture('pin')
+  } else if (cmd === 'hike') {
+    if (key === 'snap') play('shutter', 0, 0.42)
+    else gesture(key === 'move' ? 'step' : key === 'glass' ? 'dial' : key === 'leave' ? 'canvas' : 'clasp')
   } else if (cmd === 'salvage') {
     if (key === 'wipe') gesture('canvas')
     else if (key === 'slide') gesture('dial')

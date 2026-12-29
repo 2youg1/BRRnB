@@ -344,6 +344,7 @@
     const q = plan(s, which)
     api.assert(q.loop || !which || q.porch, '沿街没有这条路。')
     api.assert(q.loop || s.walked !== W.day(s), '今天已经在附近走过一圈了。')
+    if (!which && Hike.local(s)) return Hike.begin(s, api, true)
     Transit.stroll(s, which || 'open', q.min)
   }
   function begin(s, u) {
