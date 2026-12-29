@@ -541,3 +541,46 @@ body.large .gy-view {
 .gy-view.gy-compact .gy-carry {
   font-size: 0.9em;
 }
+.gy-view .gy-match {
+  outline: 2px dashed #fff2a5;
+  outline-offset: -3px;
+  background: #ffc44121;
+}
+.gy-view .gy-tool.gy-match .gy-word {
+  color: #391929;
+  background: #ffcc6a;
+  text-shadow: none;
+}
+.gy-view.gy-compact .gy-sign {
+  font-size: 0.9em;
+  padding-inline: 0.25em;
+}
+.gy-view.gy-compact .gy-shift .gy-word {
+  padding-inline: 0.14em;
+  white-space: normal;
+}
+.gy-view.gy-compact .gy-ticket b {
+  white-space: nowrap;
+}
+.gy-view.gy-compact .gy-ticket span {
+  line-height: 1.13;
+}
+.gy-view.gy-compact .gy-pan-title {
+  white-space: nowrap;
+}
+.gy-view .gy-track {
+  z-index: 3;
+}
+.gy-view .gy-stop,
+.gy-view .gy-watch,
+.gy-view .gy-name {
+  pointer-events: none;
+}
+.gy-view.gy-compact .gy-history {
+  font-size: 0.84em;
+  line-height: 1.13;
+  gap: 0;
+}
+.gy-view .gy-platter[hidden] {
+  display: none;
+}

@@ -231,8 +231,8 @@ assert.deepEqual(keys, new Set(G.mains))
 const seeded = { ...first, seed: WorldSeed.parse('凌晨四点的鱼市') }
 assert.deepEqual(G.ticket(seeded), G.ticket(structuredClone(seeded)))
 assert.notEqual(G.ticket(seeded).code, G.ticket(first).code)
-function feasible(q, steps = [], seen = new Set()) {
-  const k = G.replay({ steps }, q)
+function feasible(q, steps = [], seen = new Set(), line) {
+  const k = G.replay({ steps, line }, q)
   if (!k || k.pans.some((p) => p && G.burnt(p)) || G.oldest(k) > q.warm || k.elapsed + 2 > q.limit) return false
   if (G.ready(k, q)) return true
   const state = JSON.stringify(k)
@@ -249,7 +249,7 @@ function feasible(q, steps = [], seen = new Set()) {
       moves.unshift(['flip', key])
   }
   if (k.pans.some(Boolean)) moves.push(['fire', 'even'], ['fire', 'left'], ['fire', 'right'])
-  return moves.some(([a, b]) => feasible(q, [...steps, [a, b + '~1000']], seen))
+  return moves.some(([a, b]) => feasible(q, [...steps, [a, b + '~1000']], seen, line))
 }
 const cases = new Map()
 for (let seed = 1; seed <= 400; seed++) {
@@ -262,7 +262,12 @@ for (let seed = 1; seed <= 400; seed++) {
   }
 }
 assert.equal(cases.size, 350)
-for (const [key, q] of cases) assert.ok(feasible(q), key)
+for (const [key, q] of cases) {
+  assert.ok(feasible(q), key)
+  const steps = q.items.flatMap((v) => G.prep[v].map((a) => [a, v + '~1000']))
+  steps.push(['rice', '~1000'])
+  assert.ok(feasible({ ...q, warm: q.warm - 1 }, steps, new Set(), 'n'), key)
+}
 const meals = new Set()
 for (let loc = 0; loc < W.zones.length; loc++) {
   const seed = base(12 * H, loc)
