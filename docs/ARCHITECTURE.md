@@ -28,6 +28,7 @@
 | 工作与突发状况 | [工种](SHIFTS.md) · [准入](../game/admission.js) · [工序](../game/bench.js) · [酒吧短工](../game/mixology.js) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) |
 | 温度与身体 | [门诊](CLINIC.md) · [气象](CLIMATE.md) · [受冻](FROST.md) · [睡眠保暖](THERMAL.md) · [凝露](MOISTURE.md) · [体力](PHYSIOLOGY.md) · [病伤](COMPLICATIONS.md) |
 | 市场与营养 | [供给](GRID.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) |
+| 街边的苹果箱 | [相遇、养护与离别](../game/street-cat.js) · [每日故事](../game/cat-stories.js) · [操作与日记](../game/cat-view.js) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
 | 信息和声音 | [手机与支付](HANDSET.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
 
 ## 改动怎么验证

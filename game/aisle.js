@@ -1106,6 +1106,15 @@
         b(10, 8, 16, 7, navy)
         stripes(12, 10, mint, 6)
         dab(blue, [17, 16, 3, 6], [15, 19, 7, 2], [16, 21, 3, 4])
+      } else if (nr === 89 || nr === 90) {
+        if (nr === 89) wrapped(ocean, navy, mint, 22)
+        else can(red, wine, rose)
+        const y = nr === 89 ? 16 : 18
+        dab(tan, [11, y - 6, 4, 5], [20, y - 6, 4, 5])
+        o(17, y, 7, 5, gold)
+        o(17, y + 2, 4, 2, cream)
+        dab(ink, [13, y - 1, 2, 2], [20, y - 1, 2, 2], [16, y + 1, 3])
+        dab(cream, [8, y + 1, 4], [23, y + 1, 4])
       } else if (nr === 88) {
         for (let i = 0; i < 13; i++)
           for (const x of [9 + Math.floor(i / 2), 24 - Math.floor(i / 2)]) r(x, 14 + i, 4, 3, red)
