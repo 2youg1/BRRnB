@@ -17,17 +17,22 @@ def fixture(game, kind="gas", big=False, motion=True):
             if(r.error)throw Error(r.error)
             s=r.s
         }
-        if(kind==='electric'){
+        if(kind==='electric'||kind==='outlet'){
             Ledger.post(s.l,'test','验车备用金',1000000,s.t)
             act('garage','contact','m02')
             s.loc=Garage.appointment(s).where
             act('garage','check','m02')
             act('garage','review','buy-m02')
             act('garage','buy','m02')
-            s.t=20*W.D+7*W.H
-            s.lastRest=s.lastMeal=s.t
-            s.p=Power.create()
             s.tender='paper'
+            if(kind==='outlet'){
+                s.retrofit={lot:s.garage.lot,installed:{cell:true},power:1700,mode:'off',ice:0,lint:0,at:-1}
+                Purse.pay(s,'车厢 · 驻车电源座',109)
+            }else{
+                s.t=20*W.D+7*W.H
+                s.lastRest=s.lastMeal=s.t
+                s.p=Power.create()
+            }
         }
         if(kind==='frost'){
             s.t=65*W.D+23*W.H
@@ -236,6 +241,7 @@ def desktop(browser,url,_work):
     game.go('forecourt:flow')
     assert board(game)['amount']==board(game)['need']//4
     game.reload()
+    page.wait_for_timeout(330)
     page.locator('.fc-trigger').hover()
     page.mouse.down()
     page.wait_for_timeout(440)
@@ -343,6 +349,33 @@ def mobile(browser,url,_work):
     print('触屏 320×740 · 大字、静音、减动、拖车、锁环、键盘、低温限流、高电量降流通过。',flush=True)
 
 
+def outlet(browser,url,_work):
+    game=Game(browser,url,320,568,touch=True)
+    page=game.page
+    page.set_default_timeout(10500)
+    enter(game,kind='outlet',big=True,motion=False)
+    before=game.data()
+    photo(game,'device')
+    assert not game.button('energy:cabin').count()
+    game.button('forecourtview:socket').tap()
+    assert '0.5 kWh' in page.locator('.fc-info').inner_text()
+    assert game.data()==before
+    photo(game,'source')
+    game.button('energy:cabin').tap()
+    after=game.data()
+    assert after['l']['cash']==before['l']['cash']
+    assert after['retrofit']['power']==1800
+    initial=page.evaluate('s=>Energy.status(s).raw',before)
+    assert initial-after['tank']['raw']==500
+    assert after['t']-before['t']==22*60
+    assert game.button('energy:cabin').is_disabled()
+    game.go('forecourtview:socket')
+    game.page.set_viewport_size({'width':844,'height':390})
+    photo(game,'wide')
+    game.close()
+    print('触屏 320×568 与横屏 844×390 · 驻车电源铭牌、动力电池外放与耗时通过。',flush=True)
+
+
 def dispatch(browser,url,_work):
     game=Game(browser,url,1360,920)
     page=game.page
@@ -431,4 +464,4 @@ def night(browser,url,_work):
 
 
 if __name__=='__main__':
-    suite["check"](desktop,only_signs,mobile,dispatch,night)
+    suite["check"](desktop,only_signs,mobile,outlet,dispatch,night)

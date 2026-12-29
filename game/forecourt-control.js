@@ -222,7 +222,7 @@
       if (collar) {
         collar.style.left = socket.x + 'px'
         collar.style.top = socket.y + 'px'
-        collar.style.width = Math.max(socket.w * 1.42, 106) + 'px'
+        collar.style.width = Math.max(socket.w * 1.42, Math.min(h * 0.16, 106)) + 'px'
       }
       rest = fixed
         ? { x: socket.x, y: socket.y, angle: 0 }
@@ -413,8 +413,14 @@
     let drag,
       press,
       frame,
-      hidden = false
+      hidden = false,
+      width,
+      height
     function size() {
+      if (width === root.clientWidth && height === root.clientHeight) return
+      if (press || drag) suspend()
+      width = root.clientWidth
+      height = root.clientHeight
       backdrop(root, p)
       rig?.size()
       air.start()
@@ -423,9 +429,8 @@
     const observer = new ResizeObserver(size)
     observer.observe(root)
     function display(n) {
-      if (p.phase === 'trip') return
       const count = get('.fc-count')
-      if (!count || !['flow', 'trip'].includes(p.phase)) return
+      if (!count || p.phase !== 'flow') return
       count.textContent = (n / 1000).toFixed(3) + ' ' + p.v.unit
       get('.fc-spent').textContent = '¥' + (p.swap ? 0 : Energy.priceOf(p.v, n))
       const percent = F.level({ ...p, amount: n }) / p.v.full

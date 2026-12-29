@@ -359,6 +359,33 @@ assert.equal(van.loc, q.to)
 assert.equal(van.tank.raw, pickedUp.tank.raw)
 assert.equal(van.t - licensed.t, 60 * q.stages.reduce((a, b) => a + b))
 const ev = electric()
+const outlet = clone(ev)
+outlet.tender = 'paper'
+outlet.retrofit = {
+  lot: outlet.garage.lot,
+  installed: { cell: true },
+  power: 1700,
+  mode: 'off',
+  ice: 0,
+  lint: 0,
+  at: -1,
+}
+Purse.pay(outlet, '车厢 · 驻车电源座', 109)
+const socket = read(outlet)
+const panel = { act: (...a) => a.join(' ') }
+assert.match(E.view(socket, panel), /forecourtview:socket/)
+assert.doesNotMatch(E.view(socket, panel), /energy:cabin/)
+ForecourtRoom.select(socket, 'socket')
+assert.match(E.view(socket, panel), /nav:retrofit/)
+assert.match(E.view(socket, panel), /转出 0.5 kWh/)
+ForecourtRoom.enter()
+const sent = next(socket, 'energy', 'cabin')
+assert.equal(sent.tank.raw, E.status(socket).raw - 500)
+assert.equal(sent.retrofit.power, 1800)
+assert.equal(sent.t - socket.t, 22 * 60)
+assert.equal(sent.l.cash, socket.l.cash)
+deny(sent, 'energy', 'cabin')
+deny(fill(socket), 'energy', 'cabin')
 const ice = clock(ev, 65 * W.D + 6 * W.H)
 ice.loc = 12
 ice.tender = 'paper'

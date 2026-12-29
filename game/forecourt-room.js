@@ -28,7 +28,7 @@
       : p.service === 'freight'
         ? (s.forecourtShift.booking?.q.base ?? Vendor.offer(s, 'freight').q.base)
         : 0
-  let scene, speech, gear, credit, stroke, action, inspect, abort
+  let scene, speech, gear, credit, stroke, action, inspect, abort, socket
   function pause() {
     abort?.()
     abort = null
@@ -41,6 +41,7 @@
     credit = null
     action = 'arrive'
     inspect = 0
+    socket = false
   }
   const staff = [
     '“每回说只加一点，拇指都压挺实。”',
@@ -75,6 +76,10 @@
     if (key === 'sign')
       speech = p.v.ev ? '小字写着“充电时可凭联单进值班室等候”。' : '一行手写字描过两遍。熄火，别打电话。'
     if (key === 'van') speech = '小三角朝' + p.side + '。盖板也在那边。'
+    if (key === 'socket') {
+      socket = !socket
+      if (socket) speech = '用自己的动力电池给驻车电池补电。给返程留十公里。'
+    }
     if (key === 'gear') gear = +v
     if (key === 'edit') credit = Math.min(cap(p), Math.max(1, credit + Number(v)))
     if (key === 'amount') credit = +v
@@ -184,9 +189,35 @@
         '%</b>'
     )
   }
+  function outlet(p, act, transfer) {
+    const ready = !transfer.reason
+    const run = act(
+      'energy:cabin',
+      '<b>接座外放</b><small>' + transfer.min + ' 分</small>',
+      'fc-preset',
+      named('接座外放', ready ? '' : 'disabled')
+    )
+    return el(
+      'dashboard',
+      cv('chute', 480, 66) +
+        gauge(p) +
+        el(
+          'info',
+          '<strong>车上外放座</strong><b>' +
+            (transfer.reason || transfer.detail) +
+            '</b><small>自有电量 · 留出十公里</small>'
+        ) +
+        el(
+          'radio',
+          look(act, 'socket', '返回仪表', 'preset') + act('nav:retrofit', '驻车设备', 'fc-preset') + run
+        )
+    )
+  }
   function dashboard(s, p, act) {
     const v = p.v,
       menu = p.phase === 'entrance'
+    const transfer = menu && Energy.offer(s, 'cabin')
+    if (socket && transfer) return outlet(p, act, transfer)
     const info = menu
       ? amount(p, v.usable) +
         ' 可用' +
@@ -219,14 +250,15 @@
         (a.n !== b.n ? choose('fill', 'small', amount(p, a.n)) : '') +
           choose('fill', 'full') +
           (b.fee > 1 ? choose('fill', 'meter', '按预算') : '') +
-          (v.ev && v.temp <= 4 ? choose('prime', null, '预热') : '') +
-          choose('cabin', null, '外放')
+          (v.ev && v.temp <= 4 ? choose('prime', null, '预热') : '')
       )
     }
     return el(
       'dashboard',
       cv('chute', 480, 66) +
-        gauge(p) +
+        (transfer
+          ? look(act, 'socket', gauge(p) + '<b>驻车电源</b>', 'socket', named('查看驻车电源'))
+          : gauge(p)) +
         el(
           'info',
           '<strong>' +
