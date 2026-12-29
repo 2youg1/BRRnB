@@ -923,7 +923,7 @@
   }
 
   const name = (n) => W.zones[n][0]
-  function navigator(p) {
+  function chart(p, portrait) {
     const { points, part, stops, was, from, to, back } = p
     const bounds = (i) => {
       const list = points.map((a) => a[i])
@@ -933,37 +933,59 @@
     }
     const [cx, w] = bounds(0),
       [cy, h] = bounds(1)
-    const k = Math.min(1.25, 302 / w, 112 / h)
-    const xy = ([x, y]) => [Math.round(200 + (x - cx) * k), Math.round(87 + (y - cy) * k)]
+    const width = portrait ? 216 : 400
+    const k = portrait ? Math.min(1.6, 136 / w, 166 / h) : Math.min(1.25, 302 / w, 112 / h)
+    const height = portrait ? Math.max(158, Math.round((h * k + 92) / 2) * 2) : 174
+    const origin = [width / 2 - cx * k, height / 2 - cy * k]
+    const xy = ([x, y]) => [Math.round(width / 2 + (x - cx) * k), Math.round(height / 2 + (y - cy) * k)]
     const route = points.map(xy)
     const d = 'M' + route.join('L')
     const current = back ? from : to
-    const signs = [[373, 66, 397, 103]]
-    function label(x, y, half) {
-      const positions = []
-      for (const dy of y < 87 ? [-27, 12] : [12, -27]) {
-        for (const dx of [0, 10, -10, half - 5, 5 - half]) positions.push([dx, dy])
+    const north = portrait ? [width - 17, 16] : [383, 80]
+    const signs = [[north[0] - 10, north[1] - 14, north[0] + 14, north[1] + 23]]
+    function crosses(l, t, r, b) {
+      return route.some(([x, y], i) => {
+        if (!i || i === route.length - 1) {
+          if (x >= l - 5 && x <= r + 5 && y >= t - 5 && y <= b + 5) return true
+        }
+        if (!i) return false
+        const [ox, oy] = route[i - 1]
+        if (Math.max(x, ox) < l || Math.max(y, oy) < t || Math.min(x, ox) > r || Math.min(y, oy) > b) return false
+        const dx = x - ox,
+          dy = y - oy
+        const distance = Math.abs(dx * ((t + b) / 2 - y) - dy * ((l + r) / 2 - x))
+        const radius = (Math.abs(dx) * (b - t) + Math.abs(dy) * (r - l)) / 2
+        return distance <= radius
+      })
+    }
+    function* offsets(y, half) {
+      for (const dy of y < height / 2 ? [-27, 12] : [12, -27]) {
+        for (const dx of [0, 10, -10, half - 5, 5 - half]) yield [dx, dy]
       }
-      positions.push([half + 12, -8], [-half - 12, -8])
-      for (const [dx, dy] of positions) {
+      for (let gap = 12; gap <= 57; gap += 3) {
+        for (const side of [1, -1]) {
+          for (const dy of [-8, 0, -16, 7, -23]) yield [side * (half + gap), dy]
+          for (const dx of [0, 14, 26, half, half + 5, half + 10, half + 15]) {
+            yield [side * dx, gap]
+            yield [side * dx, -gap - 15]
+          }
+        }
+      }
+    }
+    function label(x, y, half) {
+      for (const [dx, dy] of offsets(y, half)) {
         const left = x + dx - half - 1,
           right = x + dx + half + 1
         const top = y + dy - 1,
           bottom = top + 17
-        if (left < 2 || right > 398 || top < 2 || bottom > 172) continue
+        if (left < 2 || right > width - 2 || top < 2 || bottom > height - 2) continue
         if (signs.some(([l, t, r, b]) => left <= r + 2 && right >= l - 2 && top <= b + 2 && bottom >= t - 2))
           continue
-        if (
-          route.some(([px, py], i) => {
-            const pad = i === 0 || i === route.length - 1 ? 10 : 5
-            return px >= left - pad && px <= right + pad && py >= top - pad && py <= bottom + pad
-          })
-        )
-          continue
+        if (crosses(left - 5, top - 5, right + 5, bottom + 5)) continue
         signs.push([left, top, right, bottom])
         return [dx, dy]
       }
-      return positions[0]
+      return [0, y < height / 2 ? -27 : 12]
     }
     const nodes = stops
       .map((z) => {
@@ -973,10 +995,15 @@
         const tag = name(z)
         const half = tag.length * 6 + 6
         const [dx, dy] = label(x, y, half)
+        const link = Math.abs(dx) > half + 12 || dy > 15 || dy < -30
+        const stem = link
+          ? '<path d="M0 0L' + dx + ' ' + (dy + 7) + '" stroke="' + color + '" stroke-width="1.5"/>'
+          : ''
         return at(
           x,
           y,
-          circle(0, 0, 7, ink) +
+          stem +
+            circle(0, 0, 7, ink) +
             circle(0, 0, 5, color) +
             r(dx - half - 1, dy - 1, 2 * half + 2, 17, ink) +
             r(dx - half, dy, half * 2, 15, color) +
@@ -1000,25 +1027,29 @@
       '</g>'
     const map =
       '<image href="art/atlas.png" x="' +
-      (200 - cx * k) +
+      origin[0] +
       '" y="' +
-      (87 - cy * k) +
+      origin[1] +
       '" width="' +
       AtlasArt.width * k +
       '" height="' +
       AtlasArt.height * k +
       '"/>'
     return (
-      '<div class="ra-scene ra-chart"><svg viewBox="0 0 400 174" style="' +
+      '<svg viewBox="0 0 ' +
+      width +
+      ' ' +
+      height +
+      '" style="' +
       style +
       '" role="img" aria-label="' +
       htmlText(stops.map(name).join('到') + (back ? '，折返' : '')) +
       '">' +
-      r(0, 0, 400, 174, '#173752') +
+      r(0, 0, width, height, '#173752') +
       map +
-      r(0, 0, 400, 174, '#0819359c') +
-      many(12, (i) => r(i * 36, 0, 1, 174, '#aadfff12')) +
-      many(5, (i) => r(0, i * 36, 400, 1, '#aadfff12')) +
+      r(0, 0, width, height, '#0819359c') +
+      many(Math.ceil(width / 36), (i) => r(i * 36, 0, 1, height, '#aadfff12')) +
+      many(Math.ceil(height / 36), (i) => r(0, i * 36, width, 1, '#aadfff12')) +
       line +
       'stroke="#08182a" stroke-width="9"/>' +
       line +
@@ -1027,9 +1058,18 @@
       'stroke="#6beacc" stroke-width="4" pathLength="1" class="ra-trace"/>' +
       nodes +
       chip +
-      at(383, 80, path(snow, 'M-5 8L0 -7L5 8L0 5Z') + path(ice, 'M0 -7L5 8L0 5Z') + text(0, 19, snow, 10, '北')) +
-      '</svg></div>'
+      at(
+        north[0],
+        north[1],
+        path(snow, 'M-5 8L0 -7L5 8L0 5Z') + path(ice, 'M0 -7L5 8L0 5Z') + text(0, 19, snow, 10, '北')
+      ) +
+      '</svg>'
     )
+  }
+
+  function navigator(p) {
+    const extra = p.stage === 'arrive' ? '<template>' + chart(p, true) + '</template>' : ''
+    return '<div class="ra-scene ra-chart">' + chart(p, false) + extra + '</div>'
   }
 
   function buttons(views) {

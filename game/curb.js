@@ -388,6 +388,18 @@
       '</main>'
     )
   }
+  const narrow = globalThis.matchMedia?.('(max-width: 680px) and (max-aspect-ratio: 4/5)')
+  function fitMap(map) {
+    const pocket = map?.querySelector('template')?.content
+    if (!pocket || !narrow || map.classList.contains('cb-portrait') === narrow.matches) return
+    const current = map.querySelector('svg')
+    current.replaceWith(pocket.firstElementChild)
+    pocket.append(current)
+    map.classList.toggle('cb-portrait', narrow.matches)
+  }
+  narrow?.addEventListener('change', () => {
+    for (const map of document.querySelectorAll('.curbside .ra-chart')) fitMap(map)
+  })
   function mount() {
     const site = document.querySelector('.stage.curbside .cb-town')
     if (!site) return
@@ -449,6 +461,7 @@
       site.classList.add('cb-settled')
       const back = key === btn(0)
       if (!back) last = key
+      if (key === btn(1)) fitMap(site.querySelector('.ra-chart'))
       RoadArt.select(key.closest('.ra-film'), key)
       for (const layer of site.querySelectorAll('.cb-notices, .cb-sidewalk')) layer.inert = !back
       const target = back ? last : btn(0)

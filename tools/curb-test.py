@@ -52,9 +52,24 @@ def street(browser, url, _work):
             return van.bottom<box.top || van.top>box.bottom || van.left>box.right || van.right<box.left
         })
     }""")
-    for w, h in [(320, 568), (568, 320), (1920, 1080)]:
+    for w, h in [(320, 568), (568, 320), (390, 844), (1920, 1080)]:
         page.set_viewport_size({"width": w, "height": h})
         photo("route-" + str(w))
+        svg = page.locator(".ra-chart > svg")
+        assert svg.count() == 1
+        assert svg.locator("text").all_text_contents() == ["北岸工业园", "渔港市场", "北"]
+        assert svg.evaluate("""(el, upright) => {
+            const map = el.getBoundingClientRect()
+            const box = el.viewBox.baseVal
+            if ((box.width === 216) !== upright) return false
+            if (upright && (map.width / box.width * 11 < 13 || map.height < 250)) return false
+            return [...el.querySelectorAll("text")].every(t => {
+                const r = t.getBoundingClientRect()
+                return r.width && r.top >= map.top && r.bottom <= map.bottom &&
+                    r.left >= map.left && r.right <= map.right
+            })
+        }""", w < h)
+        assert game.data() == state
     page.set_viewport_size({"width": 1280, "height": 720})
     page.locator('[data-ra-mode="0"]').click()
     page.keyboard.press("ArrowLeft")
@@ -130,6 +145,15 @@ def crossings(browser, url, _work):
         page.screenshot(path=captures / ("notice-" + str(w) + ".png"))
         for key in ["nav:bar", "nav:cat", "nav:vet:2"]:
             game.button(key).tap(trial=True)
+    assert game.data() == third
+    page.locator('[data-ra-mode="1"]').tap()
+    portrait = page.locator(".ra-chart.cb-portrait > svg")
+    portrait.wait_for()
+    game.layout()
+    assert portrait.locator("text").all_text_contents() == ["北岸工业园", "沿河老城", "北"]
+    assert portrait.evaluate("""el => el.getBoundingClientRect().width / el.viewBox.baseVal.width * 11 >= 13""")
+    page.screenshot(path=captures / "route-big.png")
+    page.keyboard.press("Escape")
     assert game.data() == third
     game.button("nav:bar").tap()
     assert page.locator(".stage.tavern").count()
