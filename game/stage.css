@@ -1,0 +1,106 @@
+#panels:has(> .stage) {
+  padding: 0;
+  display: block;
+  background: #091523;
+}
+body:has(#panels > .stage) #world,
+body:has(#panels.resting) #world {
+  visibility: hidden;
+}
+#panels.resting {
+  background: #0b1727;
+}
+#panels > .sheet.stage {
+  --stage-top: max(12px, env(safe-area-inset-top));
+  --stage-right: max(12px, env(safe-area-inset-right));
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  isolation: isolate;
+  transform: none;
+  animation: none;
+}
+#panels > .sheet.stage > .scroll {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#panels > .sheet.stage > .fragment > header {
+  position: absolute;
+  z-index: 5;
+  top: var(--stage-top);
+  right: var(--stage-right);
+  inset-inline-start: auto;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+#panels > .sheet.stage > .fragment > header:after {
+  display: none;
+}
+#panels > .sheet.stage > .fragment > header h2 {
+  position: absolute;
+  padding: 0;
+  margin: -1px;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+#panels > .sheet.stage > .fragment > header .icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: #081626c7;
+  color: #fff1ce;
+  padding: 0;
+  border-radius: 0;
+  border: 1px solid #f5edc97a;
+  box-shadow: 0 2px #040e19;
+}
+#panels > .sheet.stage > .fragment > header .icon-btn:is(:focus-visible, :hover) {
+  background: #243f54;
+  outline: 2px solid #ffcf83;
+  outline-offset: 2px;
+}
+#panels:has(> .stage) > .fragment > .confirm {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) #panels > .stage:not(.mounted) {
+    animation: snow-arrival 0.26s steps(8, end) both;
+  }
+}
+@keyframes snow-arrival {
+  from {
+    opacity: 0.36;
+  }
+  to {
+    opacity: 1;
+  }
+}

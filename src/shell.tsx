@@ -28,7 +28,8 @@ type Dialog = {
   vitals?: VitalsModel
   catalog?: Catalog
 }
-type Layer = { dialog?: Dialog; prompt: string }
+type Stage = Pick<Dialog, 'header' | 'body' | 'title' | 'type' | 'locked'>
+type Layer = { dialog?: Dialog; stage?: Stage; prompt: string }
 function mount(id: string) {
   const element = document.getElementById(id)
   if (!element) throw new Error('Missing surface ' + id)
@@ -72,6 +73,17 @@ function Section(props: { model: Tower }) {
     </div>
   )
 }
+function Playfield(props: { item: Stage }) {
+  const item = props.item
+  return (
+    <section class={'sheet stage ' + item.type} aria-label={item.title} inert={item.locked}>
+      <div class="fragment" innerHTML={item.header} />
+      <div class="scroll">
+        <div class="fragment" innerHTML={item.body} />
+      </div>
+    </section>
+  )
+}
 function Panel(props: { item: Dialog }) {
   const item = props.item
   return (
@@ -98,7 +110,8 @@ render(
   () => (
     <>
       {() => {
-        const dialog = layer().dialog
+        const { stage, dialog } = layer()
+        if (stage) return <Playfield item={stage} />
         return dialog ? <Panel item={dialog} /> : null
       }}
       <div class="fragment" innerHTML={layer().prompt} />
