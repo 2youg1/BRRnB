@@ -32,7 +32,7 @@
     soda: ['苏打水', '#73c5fc'],
     tonic: ['汤力水', '#86f1ec'],
   }
-  const measures = [5, 10, 15, 20, 30, 45, 60]
+  const measures = Array.from({ length: 12 }, (_, i) => (i + 1) * 5)
   const methods = { build: '杯中直调', stir: '加冰搅拌', shake: '加冰摇和', blend: '碎冰搅打' }
   const garnish = {
     orange: '橙皮',
@@ -225,7 +225,40 @@
       mule: '那只铜杯还在吧？姜味冲一点，青柠少来点。',
     }[id]
     const request = drink.name + '，' + (change ? '这回换成' : '配') + garnish[rim] + '。'
-    return { id, guest, drink, recipe, number, rim, request, choices, clue, wage: 8 + number * 2 }
+    const start = s.barShift?.at ?? s.t
+    const weather = W.forecast({ ...s, t: start })
+    const roof = s.loc === 3
+    const shift = W.seedAt(s.seed, day * 11 + s.loc * 3 + number, 'bar.service')
+    const frosty = weather.low < -8
+    const drift = roof ? (weather.storm ? 20 : 10) * (shift % 2 ? -1 : 1) : /雨|雪/.test(weather.sky) ? 15 : 10
+    const goal = 35 + ((shift >> 4) & 7) * 5
+    const strokes = { crush: 2, stir: 3, blend: 4, shake: 4, build: 2 }
+    const beat = strokes[recipe.mix] + ((shift >> 2) & 1 && !frosty ? 1 : 0)
+    const face = guests.indexOf(guest)
+    const ice =
+      ['colada', 'mojito'].includes(id) || (recipe.mix === 'shake' && !frosty && shift % 3 === 2)
+        ? 'chips'
+        : 'block'
+    const chill = ice === 'chips' ? '碎冰吧，要快点凉。' : '冰大块点，别化得太快。'
+    return {
+      id,
+      guest,
+      face,
+      drink,
+      recipe,
+      number,
+      rim,
+      request,
+      ice,
+      chill,
+      choices,
+      clue,
+      wage: 8 + number * 2,
+      roof,
+      goal,
+      drift,
+      beat,
+    }
   }
   const busy = (s) => s.job || s.loaded || s.bench || s.shift || s.journey || s.cooking || s.vendor?.shift
   const soft = Object.freeze({
@@ -349,25 +382,65 @@
     )
   }
   const unit = (key) => bottles[key][2] || 'ml'
-  const fresh = (r) => ({ trim: false, phase: r.prep ? 'prep' : 'parts', poured: {}, error: '', exact: true })
+  const fresh = (r) => ({
+    trim: false,
+    phase: r.prep ? 'prep' : 'parts',
+    poured: {},
+    error: '',
+    exact: true,
+    gauge: '',
+    power: 0,
+    tool: '',
+    rim: '',
+    miss: null,
+    prepared: false,
+    dull: false,
+    ice: '',
+    stain: false,
+    strain: false,
+  })
+  const target = (q, cup) => (cup.phase === 'prep' ? 2 : q.beat)
+  const ready = (q, cup) => cup.power >= target(q, cup)
+  const landing = (q, cup, n) => n + (cup.prepared ? 0 : q.drift)
+  const options = (q, phase) => {
+    const target = Object.keys(q.recipe[phase])
+    const extras =
+      phase === 'top'
+        ? ['soda', 'tonic', 'cola']
+        : ['lime', 'lemon', 'red', 'dry', 'gin', 'vodka', 'rum', 'tequila', 'syrup']
+    const choices = [...new Set([...target, ...extras])].slice(0, target.length + 2)
+    return Object.keys(bottles).filter((k) => choices.includes(k))
+  }
   const quantity = (key, n) => n + ' ' + unit(key)
   function check(cup, target) {
     for (const key of Object.keys(cup.poured)) {
       if (!(key in target)) return '多放了' + bottles[key][0] + '，这杯得重调。'
     }
+    let exact = cup.exact
     for (const [key, amount] of Object.entries(target)) {
       const actual = cup.poured[key] || 0
       const off = Math.abs(amount - actual)
       if (!off) continue
       if (!bottles[key][2] && off <= 5 && off <= amount * 0.15) {
-        cup.exact = false
+        exact = false
         continue
       }
       return bottles[key][0] + '该放 ' + quantity(key, amount) + '，杯里是 ' + quantity(key, actual) + '。'
     }
+    cup.exact = exact
     return ''
   }
   const loads = {
+    ice: [0.58, 0.84, 1.06],
+    spill: [0.75, 1.2, 1.4],
+    wipe: [0.55, 0.89, 1.28],
+    gauge: [0.55, 0.92, 1.28],
+    adjust: [0.55, 1.07, 1.3],
+    lift: [0.62, 1.15, 1.05],
+    turn: [0.8, 1.4, 1.05],
+    dress: [0.5, 0.6, 0.9],
+    prepare: [0.73, 1.1, 0.9],
+    miss: [0.55, 0.75, 0.93],
     trim: [0.5, 0.6, 0.9],
     suggest: [0.45, 0.31, 0.93],
     take: [0.92, 0.56, 0.86],
@@ -382,6 +455,16 @@
     quit: [0.65, 0.42, 0.4],
   }
   const minutes = {
+    ice: 0.25,
+    spill: 0.75,
+    wipe: 0.5,
+    gauge: 0.25,
+    adjust: 0.25,
+    lift: 1,
+    turn: 0.25,
+    dress: 0.5,
+    prepare: 1,
+    miss: 0.5,
     trim: 1,
     suggest: 1,
     take: 4,
@@ -394,7 +477,19 @@
     finish: 3,
     quit: 1,
   }
-  function operation(cup, q, action, value) {
+  function dose(value, legacy = false) {
+    const [key, amount] = value.split('.')
+    if (!Object.hasOwn(bottles, key) || key + '.' + Number(amount) !== value) return null
+    const n = Number(amount)
+    if (
+      bottles[key][2]
+        ? !(Number.isSafeInteger(n) && n >= 1 && n <= (legacy ? 1 : 10))
+        : !(legacy ? [5, 10, 15, 20, 30, 45, 60] : measures).includes(n)
+    )
+      return null
+    return { key, n }
+  }
+  function operation(cup, q, action, value, legacy = false) {
     const r = q.recipe
     if (action === 'quit' && !value) return 'quit'
     if (cup.phase === 'ask') {
@@ -406,53 +501,154 @@
     if (
       action === 'wash' &&
       !value &&
-      (cup.error || Object.keys(cup.poured).length || cup.phase !== fresh(r).phase)
+      (cup.error || cup.gauge || Object.keys(cup.poured).length || cup.phase !== fresh(r).phase)
     ) {
-      Object.assign(cup, fresh(r))
+      Object.assign(cup, fresh(r), { stain: cup.stain })
       return 'wash'
     }
+    if (!legacy && action === 'lift' && !value && (cup.error ? cup.strain : cup.ice && cup.tool && !cup.power)) {
+      cup.strain = false
+      cup.error = ''
+      cup.tool = ''
+      cup.ice = ''
+      cup.power = 0
+      return 'lift'
+    }
+    if (!legacy && action === 'wipe' && !value && cup.stain) {
+      cup.stain = false
+      return 'wipe'
+    }
     if (cup.error) return ''
-    if (action === 'pour' && r[cup.phase]) {
-      const [key, amount] = value.split('.')
-      if (!Object.hasOwn(bottles, key) || key + '.' + Number(amount) !== value) return ''
-      if (bottles[key][2] ? amount !== '1' : !measures.includes(+amount)) return ''
-      const total = (cup.poured[key] || 0) + Number(amount)
+    if (!legacy && action === 'spill' && !cup.rim && !cup.tool && ['prep', 'parts', 'top'].includes(cup.phase)) {
+      const shot = dose(value)
+      if (!shot || shot.n !== 60 || (cup.gauge && dose(cup.gauge).key !== shot.key)) return ''
+      cup.gauge = value
+      cup.stain = true
+      return 'spill'
+    }
+    if (!legacy && cup.gauge) {
+      if (action === 'adjust') {
+        const was = dose(cup.gauge)
+        if (value && (value === cup.gauge || dose(value)?.key !== was.key)) return ''
+        cup.gauge = value
+        return 'adjust'
+      }
+      if (action !== 'pour' || value !== cup.gauge) return ''
+    }
+    if (
+      (action === 'pour' || (!legacy && action === 'gauge')) &&
+      ['parts', 'top', 'prep'].includes(cup.phase) &&
+      !cup.tool &&
+      !cup.rim
+    ) {
+      const shot = dose(value, legacy)
+      if (!shot) return ''
+      const { key, n } = shot
+      if (action === 'gauge') {
+        cup.gauge = value
+        return 'gauge'
+      }
+      if (!legacy && !cup.gauge) return ''
+      const total = (cup.poured[key] || 0) + n
       if (total > (bottles[key][2] ? 10 : 200)) return ''
       cup.poured[key] = total
+      cup.gauge = ''
       return 'pour'
+    }
+    if (action === 'ice' && !legacy && cup.phase === 'parts' && Object.keys(cup.poured).length && !cup.power) {
+      const [method, ice] = value.split('.')
+      if (
+        !Object.hasOwn(methods, method) ||
+        !['block', 'chips'].includes(ice) ||
+        value !== method + '.' + ice ||
+        (ice === cup.ice && method === cup.tool)
+      )
+        return ''
+      cup.tool = method
+      cup.ice = ice
+      return 'ice'
+    }
+    if (action === 'turn' && !legacy && Object.keys(cup.poured).length && ['prep', 'parts'].includes(cup.phase)) {
+      const [tool, energy] = value.split('.')
+      if (!['1', '2'].includes(energy) || value !== tool + '.' + energy || (cup.tool && tool !== cup.tool))
+        return ''
+      if (cup.phase === 'prep' ? tool !== 'crush' : !Object.hasOwn(methods, tool)) return ''
+      if ((cup.phase === 'parts' && !cup.ice) || cup.power >= target(q, cup)) return ''
+      cup.tool = tool
+      cup.power += Number(energy)
+      if ((tool === 'blend' && cup.power === 2 && energy === '2') || cup.power > target(q, cup)) cup.dull = true
+      return 'turn'
     }
     if (action === 'mix' && Object.keys(cup.poured).length && ['prep', 'parts'].includes(cup.phase)) {
       const prep = cup.phase === 'prep'
       if (prep ? value !== 'crush' : !Object.hasOwn(methods, value)) return ''
+      if (!legacy && (cup.tool !== value || !ready(q, cup))) return ''
       cup.error = check(cup, r[cup.phase])
       if (!cup.error && !prep && value !== r.mix)
         cup.error = '手法不对。' + r.hint + ' 用' + methods[r.mix] + '。'
       if (!cup.error) {
+        if (!prep && !legacy && cup.ice !== q.ice) cup.dull = true
         cup.phase = prep ? 'parts' : r.top ? 'top' : 'serve'
         cup.poured = {}
+        cup.power = 0
+        cup.tool = ''
+      } else {
+        cup.strain =
+          (prep || value === r.mix) && Object.entries(cup.poured).every(([k, n]) => n <= r[cup.phase][k])
       }
       return value
     }
-    if (action === 'finish' && ['serve', 'top'].includes(cup.phase) && Object.hasOwn(garnish, value)) {
+    if (
+      !legacy &&
+      action === 'prepare' &&
+      cup.rim === q.rim &&
+      !cup.prepared &&
+      value === (q.roof ? 'screen' : 'towel')
+    ) {
+      cup.prepared = true
+      if (!q.roof) cup.stain = false
+      cup.miss = null
+      return 'prepare'
+    }
+    if (
+      action === (legacy ? 'finish' : 'dress') &&
+      ['serve', 'top'].includes(cup.phase) &&
+      Object.hasOwn(garnish, value)
+    ) {
+      if (cup.rim === value) return ''
       if (r.top) cup.error = check(cup, r.top)
-      if (!cup.error && value !== q.rim) {
-        cup.trim = true
-        return 'trim'
+      if (cup.error) {
+        cup.strain = Object.entries(cup.poured).every(([k, n]) => n <= r.top[k])
+        return legacy ? 'finish' : 'dress'
+      }
+      if (!legacy) cup.rim = value
+      cup.trim = value !== q.rim
+      if (cup.trim) return 'trim'
+      return legacy ? 'finish' : 'dress'
+    }
+    if (!legacy && action === 'finish' && cup.rim === q.rim && /^(?:[1-9]?[05]|100)$/.test(value)) {
+      const pos = landing(q, cup, Number(value))
+      if (Math.abs(pos - q.goal) > 5) {
+        cup.miss = pos
+        return 'miss'
       }
       return 'finish'
     }
     return ''
   }
-  const duration = (task, value) => (task === 'pour' ? (Number(value.split('.')[1]) > 30 ? 2 : 1) : minutes[task])
+  const duration = (task, value, legacy = false) =>
+    task === 'pour' ? (Number(value.split('.')[1]) > 30 ? 2 : 1) - (legacy ? 0 : 0.25) : minutes[task]
   function replay(p, q) {
     const cup = fresh(q.recipe)
     if (q.number) cup.phase = 'ask'
     let elapsed = minutes.take
-    for (const step of p.steps) {
+    const old = p.rail === undefined ? p.steps.length : p.rail
+    if (!Number.isInteger(old) || old < 0 || old > p.steps.length || old > 480) return null
+    for (const [i, step] of p.steps.entries()) {
       if (!Array.isArray(step) || step.length !== 2 || !step.every((v) => typeof v === 'string')) return null
-      const task = operation(cup, q, ...step)
+      const task = operation(cup, q, ...step, i < old)
       if (!task || task === 'quit' || (task === 'finish' && !cup.error)) return null
-      elapsed += duration(task, step[1])
+      elapsed += duration(task, step[1], i < old)
     }
     return { cup, elapsed }
   }
@@ -472,7 +668,13 @@
     )
       return false
     if (p.customer !== undefined) return validOrder(s, p)
-    if (Metabolism.locked(s) || !Array.isArray(p.steps) || p.steps.length > 480) return false
+    if (
+      Metabolism.locked(s) ||
+      !Array.isArray(p.steps) ||
+      p.steps.length > 1920 ||
+      Object.keys(p).length !== (p.rail === undefined ? 5 : 6)
+    )
+      return false
     const q = ticket(s)
     if (!q || q.id !== p.id || q.number !== p.number) return false
     const result = replay(p, q)
@@ -488,13 +690,14 @@
     if (action === 'take') {
       const reason = issue(s)
       api.assert(!p && !reason && !value, reason || '还有一杯没交。')
-      p = s.barShift = { at: s.t, zone: s.loc, id: q.id, number: q.number, steps: [] }
+      p = s.barShift = { at: s.t, zone: s.loc, id: q.id, number: q.number, steps: [], rail: 0 }
       task = 'take'
     } else {
       api.assert(p && q, '还没有接单。')
       cup = replay(p, q).cup
       task = operation(cup, q, action, value)
       api.assert(task, '看一下量杯和配方，手上的工序不对。')
+      p.rail ??= p.steps.length
       p.steps.push([action, value])
     }
     const start = s.t
@@ -517,12 +720,18 @@
     if (!served) return
     delete s.barShift
     const label = Habits.bars[s.loc].split(' · ')[1] + ' · ' + q.drink.name
-    const tip = cup.exact ? 3 : 0
+    const tip = cup.exact && !cup.dull && !cup.stain ? 3 : 0
     const wage = q.wage + tip
     api.assert(api.L.earn(s.l, prefix(s) + q.number + '/' + q.id, label, wage * 100, s.t), '这杯已经结了。')
     if (!s.workDays.includes(W.day(s))) s.workDays.push(W.day(s))
     api.settle(s)
-    const reply = cup.exact ? q.guest[2] : '这杯比我上次喝的味道差了一点。'
+    const reply = cup.stain
+      ? '袖口上都是酒，我得去洗洗。'
+      : cup.dull
+        ? '这口冰水跟酒分家了。'
+        : cup.exact
+          ? q.guest[2]
+          : '这杯比我上次喝的味道差了一点。'
     api.note(
       s,
       '出杯 · ' + q.drink.name,
@@ -537,6 +746,11 @@
     garnish,
     soft,
     beverage,
+    dose,
+    options,
+    target,
+    ready,
+    landing,
     cupRecipe,
     rims,
     order,

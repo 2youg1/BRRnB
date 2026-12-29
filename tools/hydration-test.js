@@ -277,7 +277,9 @@ const ready = step(pub, 'bar', 'take')
 assert.ok(ready.parking.employer.endsWith('/bar'))
 assert.ok(ready.history.some((e) => e.title === '当班临时车位'))
 assert.ok(water.urge(step(ready, 'bar', 'quit')) >= 99)
-assert.equal(water.urge(step(ready, 'bar', 'pour', 'gin.5')), 0)
+const measured = step(ready, 'bar', 'gauge', 'gin.5')
+assert.equal(water.urge(measured), 0)
+assert.equal(water.urge(step(measured, 'bar', 'pour', 'gin.5')), 0)
 for (const [loc] of W.zones.entries()) {
   const s = { ...onShift, loc, t: 11 * W.H - 120 + loc }
   const next = step(s, 'care', 'toilet')

@@ -32,7 +32,7 @@ def enter_and_resume(browser, url, _):
     assert page.locator(".confirm").is_visible()
     go("no")
     assert not page.locator(".stage").evaluate("e => e.inert")
-    go("bar:take", "yes", "barview:measure:60", "bar:pour:gin.60")
+    go("bar:take", "yes", "barview:pick:gin", "bar:gauge:gin.60", "bar:pour:gin.60")
     progress = game.data()
     go("escape")
     assert not page.locator("#world").is_visible()

@@ -7,7 +7,7 @@ function base(t = 18 * H, loc = 2, seed = 2030) {
   const s = W.step(W.create(seed), 'leave').s
   return Object.assign(s, { loc, t, lastMeal: t, lastRest: t - 8 * H })
 }
-function step(s, ...args) {
+function work(s, ...args) {
   const before = JSON.stringify(s)
   const r = W.step(s, 'bar', ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
@@ -16,6 +16,21 @@ function step(s, ...args) {
   assert.ok(restored.state, args.join(' ') + ' ' + restored.reason)
   assert.equal(restored.state.labor, undefined)
   return restored.state
+}
+function step(s, action, value) {
+  if (action === 'pour') s = work(s, 'gauge', value)
+  if (action === 'mix') {
+    if (value !== 'crush') s = work(s, 'ice', value + '.' + Mixology.ticket(s).ice)
+    const count = Mixology.target(Mixology.ticket(s), cup(s))
+    for (let i = 0; i < count; i++) s = work(s, 'turn', value + '.1')
+  }
+  if (action === 'finish') {
+    const q = Mixology.ticket(s)
+    s = work(s, 'dress', value)
+    if (cup(s).trim || cup(s).error) return s
+    value = String(q.goal - q.drift)
+  }
+  return work(s, action, value)
 }
 function reject(s, ...args) {
   const before = JSON.stringify(s)
@@ -69,6 +84,9 @@ for (const cmd of [
   ['bar', 'return'],
   ['bar', 'watch', 'house'],
   ['bar', 'finish', 'olive'],
+  ['bar', 'pour', 'gin.5'],
+  ['bar', 'gauge', 'gin.27'],
+  ['bar', 'turn', 'shake.2'],
   ['bar', 'pour', 'gin.25'],
   ['bar', 'pour', 'cube.30'],
   ['bar', 'pour', '__proto__.1'],
@@ -140,7 +158,7 @@ for (const [action, minutes, boost] of [
 const midnight = step(base(D - 120), 'take')
 assert.equal(midnight.t, D + 120)
 assert.equal(Mixology.ticket(midnight).id, first.barShift.id)
-let last = step(base(D + 6000), 'take')
+let last = step(base(D + 6000 - (Mixology.ticket(origin).beat + 1) * 15), 'take')
 for (let i = 0; i < 7; i++) last = step(last, 'pour', 'lime.5')
 last = step(last, 'wash')
 last = fill(last, { gin: 60, dry: 10 })
@@ -149,7 +167,7 @@ assert.equal(last.t, D + 2 * H - 60)
 const closed = step(last, 'finish', 'olive')
 assert.equal(closed.barShift, undefined)
 assert.equal(closed.l.cash, last.l.cash)
-assert.equal(closed.workMinutes, 20)
+assert.equal(closed.workMinutes, 20 + (Mixology.ticket(origin).beat + 1) / 4)
 assert.equal(closed.t, D + 2 * H)
 reject(closed, 'bar', 'take')
 const made = new Set()

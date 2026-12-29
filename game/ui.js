@@ -1235,14 +1235,23 @@
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
     if (venue)
-      venue.view().mount(same, cfg.still, (ms) => {
-        if (Venues.active(s) !== key) return false
-        const result = W.step(s, key, 'clock', String(ms))
-        if (result.error) return false
-        s = result.s
-        persist()
-        return true
-      })
+      venue.view().mount(
+        same,
+        cfg.still,
+        (ms) => {
+          if (Venues.active(s) !== key) return false
+          const result = W.step(s, key, 'clock', String(ms))
+          if (result.error) return false
+          s = result.s
+          persist()
+          return true
+        },
+        (action) => {
+          if (pending || key !== get()) return
+          feedback(action)
+          clicked(action)
+        }
+      )
     if (key.startsWith('building:') && !same && !cfg.still)
       $('.site-grid + *')?.animate(
         [
@@ -1481,7 +1490,7 @@
     const confirm = (name, body, btn, args, next = 'same') => {
       const issue = s && W.delayFor(s, ...args)
       const wait = issue ? ' ' + issue.title + '，本次含 ' + issue.delay + ' 分钟等候。' : ''
-      ask(name, body + wait, btn, () => run(args, next))
+      ask(name, body + wait, btn, () => run(args, next), '', get() === 'bar' ? 'br-sign' : '')
     }
     if (k === 'backuphere' && pending?.style === 'save-ticket') return downloadSave(false)
     if (k === 'yes' && pending) {
@@ -2304,10 +2313,8 @@
     if (
       !value.startsWith('task:') &&
       !value.startsWith('drive:') &&
-      !value.startsWith('bar:pour:') &&
       !(
         Venues.get(get()) &&
-        get() !== 'bar' &&
         (value.startsWith(get() + 'view:') || (Venues.active(s) && value.startsWith(get() + ':')))
       ) &&
       now - lastPick < 280 &&
