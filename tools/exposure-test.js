@@ -210,7 +210,7 @@ console.log('Care, indoor recovery, labor, zero-cash fallback, sleep and split-t
 
 function integrated() {
   const step = (state, ...args) => {
-    const result = W.step(state, ...args)
+    const result = require('./waterpost-service.js').play(state, ...args)
     assert.equal(result.error, undefined, [W.when(state.t), ...args, result.error].join(' '))
     assert.equal(result.s.failure, '')
     return result.s

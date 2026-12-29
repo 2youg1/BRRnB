@@ -605,6 +605,17 @@ function action(old, s, args, still = false) {
       gesture('latch', 0.08, 1.5, 0.67)
       gesture('latch', 0.31, 1.4, 0.62)
     }
+  } else if (cmd === 'waterpost') {
+    if (key === 'hands' || key === 'pour') play('drop', 0, 0.19, key === 'pour' ? 1.2 : 1.5)
+    else if (key === 'push') {
+      gesture('latch')
+      if (!still) gesture('step', 0.12)
+    } else if (key === 'serve') gesture(s.waterpostShift?.kind === 'water' ? 'hand' : 'clasp')
+    else
+      gesture(
+        { hook: 'canvas', fare: 'pin', leave: 'step', walk: 'step', place: 'bench', wipe: 'canvas' }[key] ||
+          'pocket'
+      )
   } else if (cmd === 'inn') {
     if (key === 'listen') {
       if (!s.innShift.side) play('commute', 0, 0.06, 0.89, 0, 0.85)

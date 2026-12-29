@@ -224,7 +224,8 @@ def run(args):
                             for go in ["nav:items","nav:care","care:water"]:
                                 route(go)
                             save(page,key,"water",'touch' if thumb else 'keyboard')
-                            route("close")
+                            for go in ["waterpost:place:warm", *["waterpost:pour:110"]*3, "waterpost:serve", "waterpost:leave"]:
+                                route(go)
                             if not page.locator('[data-go="nav:time"]:visible').count():
                                 route("nav:maptools")
                             route("nav:time")

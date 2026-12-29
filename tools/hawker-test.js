@@ -100,7 +100,9 @@ for (const type of ['cup', 'flask']) {
         altered.flask.pulp = pulp
         assert(!W.validSave(altered))
       }
-      const plain = doIt(p, 'care', 'refill')
+      let plain = doIt(p, 'care', 'refill')
+      assert.equal(plain.waterpostShift.kind, 'refill')
+      while (plain.waterpostShift) plain = doIt(plain, ...require('./waterpost-service.js').command(plain))
       assert.deepEqual(plain.flask, { sips: 2, filled: plain.t })
       const sip = doIt(plain, 'care', 'sip')
       assert.equal(Hydration.intake(sip), 825)

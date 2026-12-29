@@ -346,6 +346,8 @@
     if (intoxicated(s)) s.metabolism.waterAt = s.t
   }
   const liquid = (entry) => entry.kind === 'drink' || entry.group === '饮料' || entry.group === '冲泡'
+  const milliliters = (entry) =>
+    entry.group === '冲泡' ? entry.water || 0 : (entry.grams ?? entry.nutrients?.water ?? 0)
   const dairy = (entry) =>
     [
       'v27',
@@ -376,7 +378,7 @@
     const p = s.metabolism
     if (!entry) return ''
     const volume = liquid(entry)
-      ? (entry.water || 0) + (entry.nutrients?.water || 0)
+      ? milliliters(entry)
       : supplement(entry)
         ? entry.water || globalThis.Provisions?.powderWater(entry) || 0
         : 0
@@ -668,7 +670,12 @@
       s.blue = Math.max(0, (s.blue || 0) - 1)
       p.pleasantAt = s.t
     }
-    Hydration.take(s, water, !!alcohol, beverage ? water : additive ? entry?.water || 0 : 0)
+    Hydration.take(
+      s,
+      water,
+      !!alcohol,
+      beverage ? (entry ? milliliters(entry) : water) : additive ? entry?.water || 0 : 0
+    )
     if (side) return false
     if (s.t - p.since > 2.5 * H || !p.portion) {
       p.since = s.t
@@ -947,6 +954,7 @@
     satiety,
     fullness,
     liquid,
+    milliliters,
     appetite,
     pack,
     filling,

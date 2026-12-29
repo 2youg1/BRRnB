@@ -7,7 +7,10 @@ const { W, Metabolism: M, Provisions: P } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const rest = { base: 95, cold: 0 }
 function step(s, ...args) {
-  const r = W.step(s, ...args)
+  const r =
+    args[0] === 'care' && args[1] === 'water' && water.gate(s, 330)
+      ? W.step(s, ...args)
+      : require('./waterpost-service.js').play(s, ...args)
   assert.equal(r.error, undefined, [W.when(s.t), ...args, r.error].join(' '))
   assert.equal(r.s.failure, '')
   assert.ok(W.validSave(clone(r.s)))
@@ -15,6 +18,13 @@ function step(s, ...args) {
 }
 const city = () => step(step(W.create(2030), 'take', 'cup'), 'leave')
 function rejected(s, ...args) {
+  if (args[0] === 'care' && args[1] === 'water' && !water.gate(s, 5)) {
+    const entry = step(s, ...args)
+    assert.equal(entry.t, s.t)
+    const filled = step(step(entry, 'waterpost', 'place', 'warm'), 'waterpost', 'pour', '330')
+    assert.deepEqual(filled.hydration, s.hydration)
+    return rejected(filled, 'waterpost', 'serve')
+  }
   const before = structuredClone(s)
   const r = W.step(s, ...args)
   assert.match(r.error, /缓一阵/)

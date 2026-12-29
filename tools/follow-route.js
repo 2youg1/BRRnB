@@ -72,6 +72,7 @@ function finish(s, back = false) {
 }
 
 function ride(s, ...args) {
+  if (args[0] === 'care') return require('./waterpost-service.js').play(s, ...args)
   if (args[0] === 'walk') return require('./transit-service.js').play(s, ...args)
   const retail = require('./retail-service.js')
   if (retail.handles(s, ...args)) return retail.play(s, ...args)
