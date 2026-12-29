@@ -103,6 +103,19 @@ def main(browser, url, _):
     g.reload()
     stage["full"](g, "lottery")
     assert g.data() == half
+    obj(g, "pocket").click()
+    tucked = g.data()
+    assert tucked["lottery"] == half["lottery"] and not tucked.get("lotteryShift")
+    go("site:3")
+    assert g.button("nav:salvage").count() and g.button("nav:lottery").count()
+    go("nav:salvage")
+    stage["full"](g, "salvage")
+    go("close", "nav:area:4", "site:3", "nav:lottery")
+    assert g.data() == tucked
+    obj(g, "unclip").click()
+    g.reload()
+    assert g.data()["lottery"] == tucked["lottery"]
+    assert g.data()["l"] == tucked["l"]
     scrape(g)
     snap(g, "open")
     answer = read(g)
