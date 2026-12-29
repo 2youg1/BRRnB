@@ -207,7 +207,7 @@ function restAndSupplies() {
   let rested = act(stocked, 'travel', 8)
   rested = act(rested, 'heatkit', 'liner', 'on')
   let chilly = 0
-  assert.ok(!W.step(rested, 'sleep', 'heat', 90).error)
+  assert.ok(!require('./camp-driver.js').play(rested, 'sleep', 'heat', 90).error)
   for (let i = 0; i < 7; i++) {
     rested = act(rested, 'eat', 'meals')
     if (Winter.current(rested)) refused(rested, 'permit')

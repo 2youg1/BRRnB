@@ -73,7 +73,8 @@
         (shift ? 0.66 : freight ? 0.055 : 0) +
         light) *
         (calm ? 0.42 : 1) *
-        cover
+        cover *
+        (Camp.effect(s, at)?.noise ?? 1)
     )
     return {
       level,
@@ -143,6 +144,7 @@
     const personal = Math.round(Conditioning.warmth(s) * 4 * clip((-w.temp - 7) / 20))
     const comfort =
       CabinAir.comfort(s, at) +
+      (Camp.effect(s, at)?.warmth || 0) +
       lining.bonus +
       shell +
       local -
@@ -357,7 +359,13 @@
     const gear =
       Outfit.effects(s).pad + Moisture.warmth(s) + Moisture.coat(s) + (Garage.model(s) === 'insulated' ? 5 : 0)
     const drafts = clip((-w.temp - 20) / 24) * 6
-    const comfort = CabinAir.comfort(s, at) + gear + Thermal.daytime(s) + LocalHeat.effect(s, at).bonus - drafts
+    const comfort =
+      CabinAir.comfort(s, at) +
+      (Camp.effect(s, at)?.warmth || 0) +
+      gear +
+      Thermal.daytime(s) +
+      LocalHeat.effect(s, at).bonus -
+      drafts
     s.bedComfort = comfort
     s.freezing = comfort < -6
     return !s.freezing
@@ -453,7 +461,8 @@
         break
       }
     }
-    return { elapsed, reason }
+    const bus = Camp.departure(s, begin, s.t + elapsed * 60)
+    return bus || { elapsed, reason }
   }
   function dampness(s) {
     if (!s.cabin || s.lodging === 'hotel') return 0
@@ -584,7 +593,7 @@
     }
     const by = {
       natural: '隔着袖子揉了揉眼睛。',
-      noise: inside(kind) ? '走廊尽头一扇门重重合上。' : '有辆车在旁边倒车，提示音响了很久。',
+      noise: stop.text || (inside(kind) ? '走廊尽头一扇门重重合上。' : '有辆车在旁边倒车，提示音响了很久。'),
       relocate: trip?.blocked
         ? '移车板在轮胎下面咔哒一声。车被拖去了保管点。'
         : '两下敲窗声。把车挪到了下一个路口。',

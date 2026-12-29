@@ -581,6 +581,7 @@
       s.cabinAir.ice = 0
     } else if (id === 'away') {
       const { q, trip, help, emergency, min } = move(s)
+      delete s.campBay
       if (help) {
         s.airTow = true
         if (emergency) s.warming = true

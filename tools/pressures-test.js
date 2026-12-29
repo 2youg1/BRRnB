@@ -83,7 +83,7 @@ delta('docks', (s) => W.labor(s, 1).remaining, -1)
 delta('tariff', (s) => W.planPrice(s, 'info', 2), 3)
 delta('lease', (s) => Dispatch.benefit(s, 'mail')[1], 22)
 delta('permits', (s) => Parking.hours(s), -4)
-delta('permits', (s) => W.step(s, 'permit').s.parking.local[0].permit, -4 * H)
+delta('permits', (s) => require('./camp-driver.js').play(s, 'permit').s.parking.local[0].permit, -4 * H)
 delta(
   'stubs',
   (s) => {

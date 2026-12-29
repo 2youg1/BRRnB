@@ -15,7 +15,7 @@ function car(hour, savings = 0, loc = 0) {
 }
 function step(s, ...cmd) {
   const before = JSON.stringify(s)
-  const r = W.step(s, ...cmd)
+  const r = require('./camp-driver.js').play(s, ...cmd)
   assert.ifError(r.error)
   assert.equal(JSON.stringify(s), before)
   const out = Slot.read(JSON.stringify(r.s))

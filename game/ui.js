@@ -1357,6 +1357,15 @@
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
+    else if (old.campShift)
+      path =
+        args[0] === 'camp' || Camp.ticket(old.campShift.kind)
+          ? [
+              Camp.ticket(old.campShift.kind)
+                ? 'parking'
+                : 'rest' + (old.campShift.minutes ? ':' + old.campShift.minutes : ''),
+            ]
+          : []
     else if (old.journey || old.loc !== s.loc) path = ['curb']
     else if (s.bench || s.shift) path = ['shift']
     else if (old.dockShift) path = s.job ? ['job'] : []
@@ -1420,6 +1429,16 @@
       show(s.cat.phase === 'dead' ? '小黄毛没能熬过严寒。' : '小黄毛饿得跑出去找吃的了。', true)
     else if (args[0] === 'sleep' && s.mode === 'city' && s.dream?.reason === 'urge')
       show('被尿憋醒了。小腹胀得难受。', true)
+    else if (old.campShift && s.mode === 'city' && args[0] === 'sleep') {
+      const wake = r.events.find((e) => e.title.includes('醒来') || e.title === '没睡着')
+      if (wake) show(wake.title + '　' + wake.text)
+    } else if (old.campShift && !s.campShift && args[0] === 'camp' && args[1] !== 'leave')
+      show(
+        r.events.find((e) => e.title === '货棚警报' || e.title === '车内警报')?.text ||
+          r.events.at(-1)?.text ||
+          '值守员来挪车了。',
+        true
+      )
     else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
       show(Habits.sensation(s))
     else if (s.mode === 'city' && Hydration.urge(old) < 75 && Hydration.urge(s) >= 75)
@@ -1595,6 +1614,11 @@
       return
     }
     if (!s) return
+    const bay = Camp.key(s, k, a)
+    if (bay && !s.campShift) {
+      run(['camp', bay, b ?? ''])
+      return
+    }
     const room = Venues.get(get())?.view()
     if (room && k === get() + 'view') {
       room.select(s, a, b)
@@ -1814,7 +1838,14 @@
         break
       case 'permit':
       case 'stealth':
-        run([k], get() === 'curb' ? 'area:' + s.loc : 'same')
+        if (k === 'permit')
+          confirm(
+            '登记本区日票',
+            W.zones[s.loc][0] + ' · 自付款起 ' + Parking.hours(s) + ' 小时可重返，办理 5 分钟。留宿另计。',
+            '支付 ¥' + Parking.dayRate(s),
+            [k]
+          )
+        else run([k], 'parking')
         break
       case 'winter': {
         const q = W.winter(s)
@@ -1976,9 +2007,12 @@
       case 'garage':
         run([k, a, b], 'same')
         break
-      case 'shelter':
-        run([k, a])
+      case 'shelter': {
+        const q = W.shelter(s, a === 'heat')
+        if (q.fee) confirm('休息泊位', q.ticket.text + ' ' + q.text, '支付 ¥' + q.fee, [k, a], '')
+        else run([k, a])
         break
+      }
       case 'workshop': {
         if (a === 'call') {
           const q = WorkshopRoom.confirm(s, a, b)

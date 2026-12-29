@@ -12,13 +12,13 @@ const markup = {
 }
 function run(s, ...args) {
   const old = structuredClone(s)
-  const r = W.step(s, ...args)
+  const r = require('./camp-driver.js').play(s, ...args)
   assert.equal(r.error, undefined, args.join('/') + ' · ' + r.error)
   assert.equal(r.s.failure, '')
   assert.deepEqual(s, old)
   const v = Slot.decode(JSON.stringify(r.s))
   assert.ok(v, args.join('/') + ' invalid save')
-  assert.deepEqual(json(W.step(W.restore(json(old)), ...args).s), json(r.s))
+  assert.deepEqual(json(require('./camp-driver.js').play(W.restore(json(old)), ...args).s), json(r.s))
   return v
 }
 function deny(s, ...args) {

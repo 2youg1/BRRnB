@@ -328,6 +328,7 @@
   function delayFor(s, cmd, a, b) {
     if (cmd === 'galley' && a === 'order' && b === 'soup') return delayFor(s, 'eat', 'hot')
     if (cmd === 'charge' && a === 'return') return null
+    if (cmd === 'camp' && a === 'bed' && b === 'lay') return delayFor(s, 'move', 'bed')
     if (cmd === 'clockin') return Incidents.paper(s)
     if (
       (cmd === 'eat' && a !== 'hot') ||
@@ -1182,7 +1183,9 @@
     }
     assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
     const room = Venues.active(s)
-    if (room && room !== cmd) fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
+    if (room && room !== cmd && room !== 'camp')
+      fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
+    if (cmd !== 'camp') Camp.guard(s, cmd, a, b, assert)
     assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
     if (
       s.phoneOff &&
@@ -2013,6 +2016,7 @@
       StreetCat.notice(s)
       const minor = delayFor(s, ...args)
       action(s, ...args)
+      if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
         Hydration.relieve(s)
       afterAction(s, minor)
