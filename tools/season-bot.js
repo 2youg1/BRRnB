@@ -198,7 +198,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days = [],
     subscriptions = {},
     actions = {}
-  let retailInputs = 0,
+  let waterpostInputs = 0,
+    retailInputs = 0,
     roadInputs = 0,
     pedalStrokes = 0
   let calls = 0,
@@ -300,9 +301,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       roadInputs++
       if (route.pedal(args[1])) pedalStrokes++
     }
+    if (args[0] === 'waterpost') waterpostInputs++
     if (args[0] === 'retail' && args[1] !== 'door') retailInputs++
     assert.ok(
-      ++calls - roadInputs - retailInputs < 7000 &&
+      ++calls - roadInputs - retailInputs - waterpostInputs < 7000 &&
+        waterpostInputs < 5400 &&
         retailInputs < 3600 &&
         roadInputs < 7200 &&
         pedalStrokes < 4800,
@@ -329,6 +332,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'retrofit',
           'curtain',
           'care',
+          'waterpost',
           'sleep',
           'inn',
           'winter',
@@ -374,6 +378,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (args[0] === 'floor' && s.loc === 8 && [2, 4].includes(args[1])) confined++
     if (args[0] === 'clockin' || args[0] === 'reserve') attempts++
     s = r.s
+    if (args[0] !== 'waterpost' && s.waterpostShift) {
+      while (s.waterpostShift && s.mode === 'city')
+        assert.ok(act(...require('./waterpost-service.js').command(s)))
+    }
     if (args[0] !== 'forecourt') {
       while (s.forecourtShift && s.mode === 'city') {
         if (!act(...require('./forecourt-service.js').command(s))) {

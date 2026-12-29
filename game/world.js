@@ -1256,6 +1256,7 @@
     if (cmd === 'civic') return Benefits.act(s, a, api)
     if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
     if (cmd === 'care') {
+      if (Waterpost.handles(s, a)) return Waterpost.start(s, a, api)
       if (a === 'shelter' || a === 'aid') assert(Benefits.eligible(s), Benefits.denied)
       const before = s.t
       Complications.begin(s, a)
@@ -1268,6 +1269,7 @@
     if (cmd === 'kitchen' && a === 'eat') return Kitchen.act(s, cmd, a, b, api)
     if (cmd === 'platform' && a === 'eat') return Platform.act(s, cmd, a, b, api)
     if (cmd === 'ration') {
+      if (a === 'd21' && b === 'care') return Waterpost.start(s, 'paper', api)
       Provisions.act(s, a, b, api)
       Resale.use(s, a, api, b)
       return

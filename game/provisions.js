@@ -2298,7 +2298,7 @@
             : id === 'v03'
               ? '喝 ' + portion(s, entry).grams + ' mL · 瓶里还有 ' + (bottle(s)?.left || entry.grams) + ' mL'
               : plainWater(entry)
-                ? '喝 ' + entry.nutrients.water + ' mL'
+                ? '喝 ' + Metabolism.milliliters(entry) + ' mL'
                 : sip
                   ? '喝掉'
                   : entry.kind === 'meal'
@@ -2416,6 +2416,7 @@
     return true
   }
   globalThis.Provisions = Object.freeze({
+    actions,
     packageFacts,
     portion,
     plainWater,

@@ -218,6 +218,11 @@
       'pin'
     )
   }
+  function waterLink(s, { row }) {
+    if (!canUseToilet(s)) return ''
+    const [, , minutes, , , detail] = choices(s).find((v) => v[0] === 'water')
+    return row('care:water', '公共饮水点', detail + ' · ' + minutes + ' 分钟', '免费', 'cup')
+  }
   function choices(s) {
     const q = utility(s)
     const water = (s.items?.cup ? 5 : 10) + q.delay
@@ -229,7 +234,7 @@
         water,
         0,
         'cup',
-        drinkGate(s, 'water') ||
+        (globalThis.Waterpost?.handles(s, 'water') ? Hydration.gate(s, 5) : drinkGate(s, 'water')) ||
           cup + ' mL · ' + (q.tap || (s.items?.cup ? '用自己的杯子' : '借只杯子，用完洗净')),
         '咕咚几口喝完，洗净杯子扣回架上。',
       ],
@@ -450,6 +455,7 @@
     cup,
     choices,
     toiletLink,
+    waterLink,
     act,
     view,
     valid,
