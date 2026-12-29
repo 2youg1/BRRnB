@@ -223,6 +223,75 @@
     return { variant, customer: jobs[id].customers[variant] }
   }
   const again = (s, q) => s.history.some((e) => e.workshopReturn === q.stamp)
+  const racks = {
+    wheel: {
+      tester: 'vibe',
+      opener: 'socket',
+      adjust: 'clip',
+      finisher: 'torque',
+      spare: '卡脚',
+      stock: ['J 口', 'K 口', 'H 口'],
+      strip: ['左上螺母', '右上螺母', '右下螺母', '左下螺母'],
+    },
+    lamp: {
+      tester: 'meter',
+      opener: 'driver',
+      adjust: 'pliers',
+      finisher: 'crimp',
+      spare: '瓷座',
+      stock: ['单耳', '双耳', '三耳'],
+      strip: ['拔保险', '松接地线', '松压线板'],
+    },
+    latch: {
+      tester: 'paper',
+      opener: 'socket',
+      adjust: 'spanner',
+      finisher: 'driver',
+      spare: '隔套',
+      stock: ['8 mm', '10 mm', '12 mm'],
+      strip: ['左压板', '右压板'],
+    },
+    panel: {
+      tester: 'stripe',
+      opener: 'blade',
+      adjust: 'sucker',
+      finisher: 'buff',
+      spare: '吸头',
+      stock: ['φ 20', 'φ 35', 'φ 50'],
+      strip: ['左饰条', '右饰条'],
+    },
+  }
+  const tools = {
+    torch: '检修灯',
+    rag: '除冰布',
+    vibe: '振动表',
+    meter: '万用表',
+    paper: '试纸',
+    stripe: '条纹灯',
+    socket: '套筒',
+    driver: '起子',
+    blade: '塑料撬片',
+    clip: '配重钳',
+    pluck: '拔钳',
+    pliers: '绝缘钳',
+    spanner: '开口扳手',
+    sucker: '十字吸盘',
+    torque: '扭矩扳手',
+    crimp: '压线钳',
+    buff: '抛光轮',
+    hand: '手套',
+  }
+  function toolFor(q, a, i) {
+    if (a === 'probe') return q.tester
+    if (a === 'diagnose' || a === 'remove') return a === 'remove' && q.id === 'lamp' && !i ? 'pliers' : q.opener
+    if (a === 'fit') return q.id === 'panel' && !i ? 'hand' : q.finisher
+    if (a === 'pluck') return 'pluck'
+    if (a === 'light') return 'torch'
+    if (a === 'wipe') return 'rag'
+    if (a === 'rail') return 'hand'
+    if (['turn', 'press', 'clip', 'nut'].includes(a)) return q.adjust
+    return ''
+  }
   function ticket(s, id) {
     if (typeof id !== 'string' || !Object.hasOwn(jobs, id)) return null
     const job = jobs[id]
@@ -233,11 +302,23 @@
     const skin = ids.indexOf(id) * 4 + variant
     const start = initial(id, draw)
     const [kit, fastener, guide, parts] = stations[id]
-    const estimate = 4 + 2 + 3 + 5 + duration('dial') + start.moves * 2 + parts.length
+    const rack = racks[id]
+    const dirty = !!W.weather({ ...s, t: s.workshopShift?.at ?? s.t }).precip
+    const estimate =
+      4 + 2 + 1 + rack.strip.length + 1 + 1 + 1 + start.moves * 2 + parts.length + 5 + Number(dirty)
+    const fault = draw(2),
+      slot = draw(3),
+      height = 1 + draw(3),
+      match = draw(3)
     const [spots, instrument, normal, faulty, detach] = checks[id]
     return {
       ...job,
-      fault: draw(2),
+      ...rack,
+      dirty,
+      fault,
+      slot,
+      height,
+      match,
       spots,
       instrument,
       normal,
@@ -399,6 +480,14 @@
     return ['clip', u.weights.findIndex((n, i) => n < u.target[i])]
   }
   const loads = {
+    pad: [0.82, 1.21, 0.98],
+    lift: [0.54, 0.89, 1.18],
+    light: [0.65, 0.93, 1.1],
+    wipe: [1.1, 1.35, 0.65],
+    remove: [1.21, 1.36, 0.99],
+    part: [0.63, 0.87, 1.1],
+    seat: [1.21, 1.46, 0.83],
+    deliver: [0.74, 0.62, 0.68],
     take: [0.96, 1.07, 0.8],
     probe: [0.7, 0.68, 1.34],
     diagnose: [0.79, 0.95, 1.33],
@@ -417,7 +506,25 @@
     quit: [0.74, 0.67, 0.49],
   }
   const duration = (act) =>
-    ({ take: 4, probe: 1, diagnose: 3, test: 5, fit: 1, dial: 1, quit: 1, reset: 3, chalk: 3 })[act] ?? 2
+    ({
+      take: 1,
+      pad: 1,
+      lift: 1,
+      light: 1,
+      wipe: 1,
+      remove: 1,
+      part: 1,
+      seat: 1,
+      deliver: 1,
+      probe: 1,
+      diagnose: 1,
+      test: 4,
+      fit: 1,
+      dial: 1,
+      quit: 1,
+      reset: 3,
+      chalk: 3,
+    })[act] ?? 2
   function fasten(q, u, i) {
     if (!q.parts[i] || u.fitted.includes(i) || !u.adjusted || u.loose?.some(Boolean) || u.dial === null)
       return false
@@ -508,10 +615,102 @@
     u.adjusted = true
     return true
   }
+  function work(q, u, a, b) {
+    if (a === 'quit' && !b) return true
+    if (u.passed) return a === 'deliver' && !b
+    const i = Number(b[0])
+    if (!u.diagnosed) {
+      if (a === 'pad' && /^[0-2]$/.test(b) && u.pad !== q.slot && u.pad !== i) {
+        u.pad = i
+        u.error = i === q.slot ? '' : '垫块压到了薄板，先找门槛上的两个三角印。'
+        return true
+      }
+      if (u.pad !== q.slot) return false
+      if (a === 'lift' && /^[1-3]$/.test(b) && u.height !== q.height && i !== u.height) {
+        u.height = i
+        u.error = i === q.height ? '' : '定位销没进孔。看立柱上的白色粉笔线。'
+        return true
+      }
+      if (u.height !== q.height) return false
+      if (a === 'light' && b === '0.torch' && !u.light) {
+        u.light = true
+        u.error = ''
+        return true
+      }
+      if (!u.light) return false
+      if (a === 'wipe' && b === '0.rag' && !u.dry) {
+        u.dry = true
+        return true
+      }
+      if (!u.dry || !['probe', 'diagnose'].includes(a) || !/[01]/.test(b[0]) || b !== i + '.' + toolFor(q, a, i))
+        return false
+      if (a === 'diagnose') {
+        if (u.examined.length !== 2) return false
+        if (i !== q.fault) {
+          u.error = q.spots[i] + '量着正常，旧件放回去了。再比比两边读数。'
+          return true
+        }
+      }
+      u.error = ''
+      return move(q, u, a, a === 'probe' ? String(i) : '')
+    }
+    if (u.removed.length < q.strip.length) {
+      if (a !== 'remove' || !q.strip[i] || b !== i + '.' + toolFor(q, a, i) || u.removed.includes(i)) return false
+      if (q.id === 'lamp' && i !== u.removed.length) {
+        u.error = u.removed.length ? '压线板下面还有接地线。' : '保险还在。用绝缘钳先断电。'
+        return true
+      }
+      if (q.id === 'wheel' && u.removed.length % 2 && Math.abs(i - u.removed.at(-1)) !== 2) {
+        u.error = '轮毂在别劲。先松对角，别硬拧。'
+        return true
+      }
+      u.error = ''
+      u.removed.push(i)
+      return true
+    }
+    if (u.part !== q.match) {
+      if (a !== 'part' || !/^[0-2]$/.test(b) || u.part === i) return false
+      u.part = i
+      u.error = i === q.match ? '' : '合不到底。比一比旧件背面的钢印。'
+      return true
+    }
+    if (a === 'seat' && !b && !u.seated && u.adjusted && !u.loose?.some(Boolean)) {
+      u.seated = true
+      u.mark = null
+      u.error = ''
+      return true
+    }
+    if (a === 'unfit' && !b && u.seated) {
+      u.seated = false
+      u.fitted = []
+      u.error = ''
+      return true
+    }
+    if (a === 'test' && !b && u.fitted.length === q.parts.length) {
+      move(q, u, a, b)
+      u.passed = !u.error
+      if (!u.passed) u.seated = false
+      return true
+    }
+    if (a === 'dial') return move(q, u, a, b)
+    if (!u.seated && ['reset', 'chalk'].includes(a)) return move(q, u, a, b)
+    if (u.seated ? a !== 'fit' : !['turn', 'press', 'nut', 'clip', 'pluck', 'rail'].includes(a)) return false
+    return b === i + '.' + toolFor(q, a, i) && move(q, u, a, String(i))
+  }
   function replay(p, q) {
     if (!q || !Array.isArray(p.steps) || p.steps.length > 720) return null
+    const prefix = p.prefix ?? p.steps.length
+    if (!Number.isInteger(prefix) || prefix < -1 || prefix > p.steps.length) return null
     const u = {
       ...structuredClone(q.start),
+      pad: null,
+      height: 0,
+      light: false,
+      dry: !q.dirty,
+      removed: [],
+      part: null,
+      seated: false,
+      passed: false,
       mark: null,
       error: '',
       dial: null,
@@ -522,16 +721,25 @@
       diagnosed: false,
       fitted: [],
     }
-    for (const step of p.steps) {
+    if (prefix >= 0) Object.assign(u, { minutes: 4, pad: q.slot, height: q.height, light: true, dry: true })
+    for (const [n, step] of p.steps.entries()) {
       if (
         !Array.isArray(step) ||
         step.length !== 2 ||
         !step.every((v) => typeof v === 'string') ||
-        step[1].length > 1
+        step[1].length > 16
       )
         return null
-      if (!move(q, u, ...step) || step[0] === 'quit' || (step[0] === 'test' && !u.error)) return null
-      u.minutes += duration(step[0])
+      if (step[0] === 'quit' || step[0] === 'deliver') return null
+      if (n < prefix) {
+        if (step[1].length > 1 || !move(q, u, ...step) || (step[0] === 'test' && !u.error)) return null
+        u.minutes += step[0] === 'test' ? 5 : step[0] === 'diagnose' ? 3 : duration(step[0])
+        if (u.diagnosed)
+          Object.assign(u, { removed: q.strip.map((_, i) => i), part: q.match, seated: !!u.fitted.length })
+      } else {
+        if (!work(q, u, ...step)) return null
+        u.minutes += duration(step[0])
+      }
     }
     return u
   }
@@ -551,6 +759,43 @@
       /^pay\d+$/.test(bill.id)
     )
   }
+  const signed = (p) => ['opened', 'installed', 'repaired', 'snag', 'pushed', 'checked'].includes(p.phase)
+  function order(s, p = s.workshopShift) {
+    const owner = p.id === 'owner'
+    const e = owner ? null : roadside(s, p.key, p.at)
+    const kind = owner ? 3 : (e.variant ?? 0)
+    const total = owner ? garage(s).total : e.min
+    const quoted = owner ? 5 : 10
+    const minutes = total - quoted - 10
+    const draw = WorldSeed.stream(s.seed, 'workshop.shop', p.at, p.zone, p.door ?? p.key)
+    const slot = draw(2),
+      size = draw(3)
+    const snag = owner && (p.door >= 4 || draw(3) === 0)
+    const kits = [
+      ['短嘴', '长嘴', '弯嘴'],
+      ['80 cm', '90 cm', '95 cm'],
+      ['两针', '三针', '四针'],
+      ['1 mm', '2 mm', '3 mm'],
+    ]
+    return {
+      owner,
+      kind,
+      total,
+      slot,
+      size,
+      snag,
+      parts: kits[kind],
+      marks: {
+        ...(owner ? { sight: 2 } : { arrived: 5 }),
+        quote: quoted,
+        opened: quoted + Math.floor(minutes / 3),
+        installed: quoted + Math.floor((2 * minutes) / 3),
+        repaired: total - 10,
+        ...(owner ? { ...(snag ? { snag: total - 9 } : {}), pushed: total - 8 } : {}),
+        checked: total - 5,
+      },
+    }
+  }
   function validOwner(s, p) {
     const place = garage(s)
     if (
@@ -565,14 +810,13 @@
       !open({ ...s, t: p.at })
     )
       return false
-    const minutes = { quote: 5, repaired: place.total - 10, checked: place.total - 5 }
+    const { marks: minutes } = order(s, p)
     if (typeof p.phase !== 'string' || !Object.hasOwn(minutes, p.phase) || s.t !== p.at + minutes[p.phase] * 60)
       return false
-    return paidOnce(s, p.at + 300, repairLabel(s), place.price, p.phase !== 'quote')
+    return paidOnce(s, p.at + 300, repairLabel(s), place.price, signed(p))
   }
   const roadside = (s, key, t = s.t) =>
     W.issues({ ...s, t }).find((e) => e.major && e.type === 'tire' && e.key === key)
-  const signed = (p) => p.phase === 'repaired' || p.phase === 'checked'
   function validRoad(s, p) {
     if (
       Object.keys(p).length !== 6 ||
@@ -585,7 +829,7 @@
       return false
     const e = roadside(s, p.key, p.at)
     if (!e || (signed(p) ? p.at + 600 : s.t) >= e.until) return false
-    const minutes = { arrived: 5, quote: 10, repaired: e.min - 10, checked: e.min - 5 }
+    const { marks: minutes } = order(s, p)
     if (typeof p.phase !== 'string' || !Object.hasOwn(minutes, p.phase) || s.t !== p.at + minutes[p.phase] * 60)
       return false
     return paidOnce(s, p.at + 600, e.remedy, e.price, signed(p), p.key)
@@ -605,17 +849,15 @@
         phase: 'arrived',
       }
     } else {
-      api.assert(!b && p && valid(s), '流动检修单不符。')
-      const next = { arrived: 'inspect', quote: 'authorize', repaired: 'verify', checked: 'collect' }
-      api.assert(a === next[p.phase] || (a === 'quit' && !signed(p)), '请核对检修单。')
+      api.assert(p && valid(s), '流动检修单不符。')
     }
     const e = roadside(s, p.key, p.at)
+    const elapsed = a === 'call' ? 5 : proceed(s, p, a, b, api)
     if (a === 'authorize') {
       api.pay(s, e.remedy, e.price)
       s.l.entries.at(-1).roadside = p.key
-      p.phase = 'repaired'
     }
-    api.advance(s, a === 'authorize' ? e.min - 20 : a === 'quit' ? 1 : 5)
+    api.advance(s, elapsed)
     if (s.mode !== 'city') {
       delete s.workshopShift
       return
@@ -634,7 +876,8 @@
       p.phase = 'quote'
       api.note(s, '流动检修报价', e.remedy + '，含工时和配件共 ¥' + e.price + '。')
     }
-    if (a === 'authorize') api.note(s, '现场完工', e.remedy + ' · 师傅把拆下来的旧件递给你，等你验收。')
+    if (a === 'authorize') api.note(s, '流动检修开工', e.remedy + '。已付款，师傅拆下旧件。')
+    if (a === 'secure') api.note(s, '现场完工', e.remedy + ' · 师傅把拆下来的旧件递给你，等你验收。')
     if (a === 'verify') {
       p.phase = 'checked'
       api.note(s, '现场复检', e.title + ' · 复检通过。')
@@ -704,52 +947,76 @@
     if (p.id === 'roadside') return validRoad(s, p)
     const q = current(s)
     if (
-      Object.keys(p).length !== 3 ||
+      ![3, 4].includes(Object.keys(p).length) ||
+      Object.keys(p).some((k) => !['prefix', 'at', 'id', 'steps'].includes(k)) ||
+      (Object.hasOwn(p, 'prefix') && !Number.isInteger(p.prefix)) ||
       s.job ||
       !q ||
       s.loc !== 0 ||
       Metabolism.locked(s) ||
       !W.service({ ...s, t: p.at }, 0, 7, 19) ||
       s.t >= closeAt(p.at) ||
-      p.at + q.estimate * 60 > closeAt(p.at) ||
+      p.at + (p.prefix === -1 ? q.estimate : 15 + q.start.moves * 2 + q.parts.length) * 60 > closeAt(p.at) ||
       receipts(s).some((r) => r.id === q.stamp)
     )
       return false
     const u = replay(p, q)
     return !!u && s.t === p.at + u.minutes * 60 && s.workMinutes >= u.minutes
   }
+  function proceed(s, p, a, b, api) {
+    if (a === 'quit' && !signed(p) && !b) return 1
+    const { owner, slot, size, snag, marks } = order(s, p)
+    const route = {
+      sight: ['trace', 'quote', String(slot), '这边纸条夹得紧。另一处的蓝印浅。'],
+      arrived: ['inspect', 'quote'],
+      quote: ['authorize', 'opened'],
+      opened: ['install', 'installed', String(size), '这件和旧件的尺寸不一样。比比钢印。'],
+      installed: ['secure', 'repaired', String(slot), '工灯照空了。看看师傅手里哪边还松着。'],
+      repaired: owner ? ['push', snag ? 'snag' : 'pushed'] : ['verify', 'checked'],
+      snag: ['correct', 'pushed', String(1 - slot), '这边已经贴紧了，纸条夹在另一头。'],
+      pushed: ['verify', 'checked'],
+      checked: ['collect'],
+    }
+    const [action, next, value = '', note] = route[p.phase]
+    api.assert(a === action, '请核对检修单。')
+    api.assert(b === value, note || '检修单上没有这个项目。')
+    if (a === 'collect') return 5
+    const elapsed = marks[next] - marks[p.phase]
+    p.phase = next
+    return elapsed
+  }
   function service(s, a, b, api) {
     const { price, total, shop } = garage(s)
     let p = s.workshopShift
-    api.assert(!b, '验车单上没有这个项目。')
+    let elapsed = 2
     if (a === 'inspect') {
       const reason = ownerIssue(s)
-      api.assert(!reason, reason)
-      p = s.workshopShift = { id: 'owner', zone: s.loc, door: s.door, at: s.t, phase: 'quote' }
+      api.assert(!reason && !b, reason || '验车单上没有这个项目。')
+      s.workshopShift = { id: 'owner', zone: s.loc, door: s.door, at: s.t, phase: 'sight' }
     } else {
       api.assert(p && valid(s) && p.id === 'owner', '还没开验车单。')
-      const next = { quote: 'authorize', repaired: 'verify', checked: 'collect' }
-      api.assert(a === next[p.phase] || (p.phase === 'quote' && a === 'quit'), '请核对验车单。')
+      elapsed = proceed(s, p, a, b, api)
       if (a === 'authorize') api.counter(s, repairLabel(s), price)
     }
-    api.advance(s, a === 'authorize' ? total - 15 : a === 'quit' ? 1 : 5)
+    api.advance(s, elapsed)
     if (s.mode !== 'city' || s.parking?.hold || Parking.impounded(s)) {
       delete s.workshopShift
       if (s.mode === 'city') api.note(s, '撤下验车单', '车场来收车了，工位空了下来。')
       return
     }
-    if (a === 'inspect')
+    if (a === 'inspect') api.note(s, '接车验门', shop + '塞了两张试纸，门边抹上蓝油。')
+    if (a === 'trace')
       api.note(
         s,
         '验车报价',
         shop + '查了门框、锁扣和合页。调门共 ¥' + price + '，含验车用时 ' + total + ' 分钟。'
       )
-    if (a === 'authorize') {
-      p.phase = 'repaired'
+    if (a === 'authorize') api.note(s, '尾门开工', shop + '拆下了旧隔垫，收讫 ¥' + price + '。')
+    if (a === 'secure') {
       api.note(s, '调门完工', shop + '调平了合页，挪正锁扣，补了点白脂。尾门留着等你试。')
     }
+    if (a === 'correct') api.note(s, '挑开门封', shop + '翻出卷边，试纸终于能夹紧了。')
     if (a === 'verify') {
-      p.phase = 'checked'
       api.note(s, '试锁', '轻推一声脆响。再往外拉，门纹丝不动。')
     }
     if (a === 'collect' || a === 'quit') {
@@ -779,12 +1046,13 @@
       q = ticket(s, b)
       const reason = issue(s, q)
       api.assert(!reason, reason)
-      p = s.workshopShift = { at: s.t, id: b, steps: [] }
+      p = s.workshopShift = { at: s.t, id: b, steps: [], prefix: -1 }
     } else {
       api.assert(p && valid(s), '工位上没有这张单。')
       q = current(s)
       u = replay(p, q)
-      api.assert(move(q, u, a, b), '工具没卡进槽里，看看台上的刻线。')
+      p.prefix ??= p.steps.length
+      api.assert(work(q, u, a, b), '工具没卡进槽里，看看台上的刻线。')
       p.steps.push([a, b])
     }
     const start = s.t
@@ -793,15 +1061,16 @@
     s.labor = 'inside'
     api.timed(s, 'workMinutes', span / 60, loads[a])
     delete s.labor
-    const completed = a === 'test' && !u.error && s.t === start + min * 60
+    const completed = a === 'deliver' && u.passed && s.t === start + min * 60
     if (s.mode !== 'city' || a === 'quit' || s.t >= closeAt(p.at) || completed) {
       delete s.workshopShift
       if (s.mode !== 'city') return
       if (completed) return finish(s, q, u, api)
       const reason = a === 'quit' ? '把手里的工具归了位。' : '十九点，气泵停了。'
       api.note(s, '交还工位', reason + '没交车，这单没结钱。')
-    } else if (a === 'take') api.note(s, '上架 · ' + q.car, q.guest + '说，“' + q.line + '”')
-    else if (a === 'diagnose') api.note(s, '查车 · ' + q.title, q.spots[q.fault] + '。' + q.intro)
+    } else if (a === 'take') api.note(s, '接单 · ' + q.car, q.guest + '说，“' + q.line + '”')
+    else if (a === 'diagnose' && u.diagnosed) api.note(s, '查车 · ' + q.title, q.spots[q.fault] + '。' + q.intro)
+    else if (a === 'test' && u.passed) api.note(s, '试车 · ' + q.title, q.done)
     else if (a === 'test') {
       api.note(s, '返工 · ' + q.title, u.error)
       s.history.at(-1).workshopReturn = q.stamp
@@ -827,6 +1096,9 @@
     hint,
     replay,
     duration,
+    tools,
+    toolFor,
+    order,
     valid,
     act,
   })
