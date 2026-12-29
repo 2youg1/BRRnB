@@ -288,18 +288,21 @@
     p.wet = damp ? relax(p.wet, 100, damp * cloth.uptake) : relax(p.wet, 0, drying * cloth.drying)
     const friction = p.wet * 0.00045 + open * (0.012 + Math.max(0, 45 - w.rh) * 0.001)
     p.grit = friction > 0.006 ? relax(p.grit, 100, friction) : relax(p.grit, 0, 0.018)
-    if (motion) return
-    const drive = working && s.labor === 'drive'
-    const focus = s.reading || (working && s.labor !== 'outside')
-    const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
-    p.stiff = working ? relax(p.stiff, 100, drive ? 0.18 : 0.09) : relax(p.stiff, 0, sleeping(s) ? 0.075 : 0.045)
-    p.eyes = focus
-      ? relax(p.eyes, 100, 0.105 + (dark ? 0.06 : 0) + (drive && w.visibility < 3 ? 0.05 : 0))
-      : relax(p.eyes, 0, sleeping(s) ? 0.2 : 0.095)
-    if (!sleeping(s)) {
-      const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
-      spendReserve(s, p, working ? (outside ? 0.085 : drive ? 0.053 : 0.066) : 0, 1)
-      if (!working) p.reserve = relax(p.reserve, ceiling, 0.02 * (1 - 0.008 * p.debt))
+    if (!motion) {
+      const drive = working && s.labor === 'drive'
+      const focus = s.reading || (working && s.labor !== 'outside')
+      const dark = (s.t / H) % 24 < 7 || (s.t / H) % 24 > 17
+      p.stiff = working
+        ? relax(p.stiff, 100, drive ? 0.18 : 0.09)
+        : relax(p.stiff, 0, sleeping(s) ? 0.075 : 0.045)
+      p.eyes = focus
+        ? relax(p.eyes, 100, 0.105 + (dark ? 0.06 : 0) + (drive && w.visibility < 3 ? 0.05 : 0))
+        : relax(p.eyes, 0, sleeping(s) ? 0.2 : 0.095)
+      if (!sleeping(s)) {
+        const ceiling = 100 - 30 * (s.conditioning?.difficulty || 0)
+        spendReserve(s, p, working ? (outside ? 0.085 : drive ? 0.053 : 0.066) : 0, 1)
+        if (!working) p.reserve = relax(p.reserve, ceiling, 0.02 * (1 - 0.008 * p.debt))
+      }
     }
     p.boost = relax(p.boost, 0, sleeping(s) ? 1.6 : 0.58)
     if (working) p.boost = Math.max(p.boost, 0.45 * p.reserve)

@@ -116,6 +116,17 @@ assert.equal(small.l.cash, origin.l.cash + 800)
 assert.deepEqual(step(step(short, 'mix', 'stir'), 'finish', 'olive'), small)
 const hourly = step(base(19 * H - 120), 'take')
 assert.ok(Math.abs(hourly.physio.reserve - first.physio.reserve) < 0.01)
+for (const [action, minutes, boost] of [
+  ['stretch', 15, 70],
+  ['look', 10, 55],
+]) {
+  const rested = W.step(base(19 * H - (minutes + 5) * 60), 'tend', action).s
+  const ready = step(rested, 'take')
+  assert.equal(ready.physio.boost, boost)
+  const poured = step(ready, 'pour', 'gin.5')
+  assert.equal(poured.t, 19 * H)
+  assert.equal(poured.physio.boost, Math.max(boost * Math.exp(-0.58), 0.45 * poured.physio.reserve))
+}
 const midnight = step(base(D - 120), 'take')
 assert.equal(midnight.t, D + 120)
 assert.equal(Mixology.ticket(midnight).id, first.barShift.id)
