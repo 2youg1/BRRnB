@@ -22,6 +22,7 @@ def finish_retail(page, leave=''):
     retail_go(page, ':queue')
     lane = min(page.locator('.rt-line').all(), key=lambda button: int(button.locator('small').inner_text().split()[1]))
     lane.click()
+    page.locator('.rt-belt').wait_for(timeout=5000)
     for _ in range(24):
         if not page.locator('.rt-load').count():
             break
