@@ -1117,7 +1117,7 @@
     const shift = Venues.active(s)
     if (shift && s.mode === 'city' && ![shift, 'settings', 'credits'].includes(get())) path = [shift]
     if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
-    if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
+    if (s?.vendor?.shift && !shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && !s.transitShift && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get()))
       path = ['journey']
@@ -1323,6 +1323,10 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (k === 'stalls' || k === 'vendor:noodles') {
+      HawkerRoom.door(k)
+      k = 'hawker'
+    }
     if (k === 'aisle:market') return run(['produce', 'enter', 'market'], '', true)
     if (k === 'aisle:shop' || k === 'aisle:mart' || k === 'aisle:depot')
       return run(['retail', 'door', k.slice(6)], '', true)
@@ -1390,7 +1394,7 @@
       return
     }
     if (
-      ['drive', 'inn', 'transit', 'retail', 'produce'].includes(args[0]) &&
+      ['drive', 'inn', 'transit', 'retail', 'produce', 'hawker'].includes(args[0]) &&
       $('#notice').classList.contains('rejected')
     )
       $('#notice').className = ''
@@ -2061,7 +2065,6 @@
       case 'vendor':
       case 'resale':
       case 'retrofit':
-      case 'stall':
       case 'pantry':
       case 'energy':
       case 'garage':

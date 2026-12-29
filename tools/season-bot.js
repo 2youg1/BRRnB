@@ -254,6 +254,15 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       increment(commands, args.join(' '))
       return true
     }
+    const hawker = require('./hawker-service.js')
+    if (hawker.handles(s, ...args)) {
+      do {
+        if (!act(...hawker.command(s, args[1], args[2]))) return false
+      } while (s.hawkerShift && s.mode === 'city')
+      if (s.mode !== 'city') return false
+      increment(commands, args[0] + ' ' + args[1])
+      return true
+    }
     const market = require('./produce-service.js')
     if (market.handles(s, ...args)) {
       const done = market.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)

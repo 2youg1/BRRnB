@@ -57,9 +57,12 @@
       : '封装应急饭 · 标期 9 天'
   }
 
-  function checkMass(s, key, n) {
+  function excess(s, key, n) {
     const p = globalThis.Provisions
-    if (p && p.payload(s) + p.mass(key) * n > p.capacity(s)) throw Error('食袋已经装不下了。')
+    return p ? Math.max(0, p.payload(s) + p.mass(key) * n - p.capacity(s)) : 0
+  }
+  function checkMass(s, key, n) {
+    if (excess(s, key, n)) throw Error('食袋已经装不下了。')
   }
   function add(s, count, channel = 'local') {
     if (!whole(count) || count < 1) throw Error('份数不对。')
@@ -591,6 +594,7 @@
     stock,
     receive,
     take,
+    excess,
     add,
     consume,
     countAt,
