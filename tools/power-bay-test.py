@@ -48,7 +48,13 @@ def loom(browser,url,_):
     assert '尾架占 40' in page.locator('.pb-form').inner_text()
     assert not page.locator('.confirm').count()
     photo(game,'order')
-    go('retrofit:sign')
+    x,y=center(hit('retrofit:sign'))
+    page.mouse.move(x-50,y)
+    page.mouse.down()
+    for j,k in [(-39,-8),(-21,9),(-2,-8),(9,4),(33,-5),(55,7)]:
+        page.mouse.move(x+j,y+k,steps=2)
+    page.screenshot(path=shots/'d07-ink.png')
+    page.mouse.up()
     paid=game.data()
     assert paid['l']['cash']==original['l']['cash']-10900
     go('escape')
@@ -148,6 +154,9 @@ def touch(browser,url,_):
     go('retrofitview:bin:trim','retrofit:pick:pane')
     finish(game,'seal',touch=True)
     photo(game,'frost')
+    patches=panel(game)['spots']
+    drag(game,[center(hit('retrofitview:ask'))]+[center(hit('retrofit:press:'+str(i))) for i in patches],True)
+    assert len(panel(game)['marks'])==2
     finish(game,touch=True)
     assert game.data()['retrofit']['installed']['pane']
     for w,h in [(390,844),(844,390),(568,320),(1024,768)]:

@@ -367,6 +367,7 @@
     const x = (w - wid) / 2,
       y = top + 14
     plate(p, x, y, wid, body)
+    B.surface(p, x, y, wid, body, r.a)
     const c = y + body * 0.5
     const step = (wid - 47) / 4
     const marks = P.marks(s, r)
@@ -395,9 +396,10 @@
           p.line(u + 33, c - 2, u + 39, c - 20, '#fff7b7')
         }
       }
+      p.rect(u + step * 0.5 - f - 3, c + 35, 2 * f + 6, f + 4, ink)
       label(
         u + step * 0.5,
-        c + 42,
+        c + 37 + f * 0.5,
         r.marks.includes(i) ? '已合' : String(i + 1),
         f,
         r.marks.includes(i) ? mint : light
@@ -413,9 +415,20 @@
       )
     }
     const cy = (edge + y + body) / 2
-    part(p, w * 0.23, cy, 1, filter ? 'service' : r.a)
+    if (filter) {
+      if (r.marks.length < 2) brush(p, w * 0.23, cy + 3, 0.95)
+      else part(p, w * 0.23, cy, 1, 'service')
+    } else B.roller(p, w * 0.23, cy + 6, 1.23)
     button(p, w * 0.66, cy, Math.min(160, w * 0.51), filter ? '推进新滤芯' : '闭合检漏', 'retrofit:roll', teal)
-    p.hit('retrofitview:ask', filter ? '取干滤芯' : '拿压辊', w * 0.23, cy, 78, 55, { stock: r.a, finish: true })
+    p.hit(
+      'retrofitview:ask',
+      filter ? (r.marks.length < 2 ? '扫滤槽' : '取干滤芯') : '拿压辊',
+      w * 0.23,
+      cy,
+      78,
+      55,
+      { finish: true }
+    )
   }
   function brush(p, x, y, k) {
     p.placed(x, y, k, () => {
@@ -754,7 +767,13 @@
     if (ev) B.drive(p, x + width * 0.26, cy + 82, true, 0.86)
     else part(p, x + width * 0.26, cy + 82, 0.89, 'charge')
     part(p, x + width * 0.74, cy + 82, 0.89, 'battery')
-    cable(p, x + width * 0.31, cy + 78, x + width * 0.65, cy + 78, 16, orange, 5)
+    const from = x + width * 0.26 + 23,
+      to = x + width * 0.74 - 25
+    cable(p, from, cy + 78, to, cy + 78, 16, orange, 5)
+    for (const u of [from, to]) {
+      metal(p, u - 3, cy + 73, 8, 10, iron, 1)
+      rect(u - 2, cy + 74, 3, 8, silver)
+    }
     metal(p, x + 30, cy - 54, width - 60, 106, '#636971')
     rect(x + 35, cy - 49, width - 70, 96, '#0b282f')
     const text = r.a === 'cabin' ? '动力电  →  驻车电' : '驻车桩  →  驻车电'
@@ -772,7 +791,7 @@
     cable(p, x + 11, cy + 44, xx - bw * 0.42, b, 19, orange, 7)
     button(p, xx, b, bw, narrow ? '按住送电' : '按住电闸送电', 'retrofitview:feed', teal, { feed: true })
     if (r.a === 'cabin') button(p, w * 0.825, b, Math.min(w * 0.27, 106), '停机', 'retrofit:stop', red)
-    p.g = { y: cy, w: width }
+    p.g = { y: cy, w: width, from, to }
   }
   function meter(p, n = 0) {
     const { y, w } = p.g
@@ -787,7 +806,7 @@
     const t = (p.tick % 22) / 22
     tag(p, p.w / 2, y + 69, n ? '合闸' : '断开', n ? mint : silver)
     if (n) {
-      const x = p.w / 2 + w * (0.31 + 0.34 * t - 0.5),
+      const x = p.g.from + (p.g.to - p.g.from) * t,
         b = y + 78 + 64 * t * (1 - t)
       p.rect(x - 4, b - 3, 8, 6, mint)
       p.halo(x, b, 17, '#9dffcd88')
@@ -861,6 +880,19 @@
     if (stage === 'dial') turn(p, drag?.value ?? r.dial)
     if (stage === 'flow') meter(p, drag?.minutes)
     if (drag?.moved) {
+      if (drag.item.finish) {
+        for (const h of p.hits)
+          if (h.dirty && drag.stroke.includes(h.press)) {
+            const width = h.w - 10
+            p.rect(h.x - width / 2, h.y - 13, width, 26, ink)
+            p.rect(h.x - width / 2, h.y - 6, width, 14, teal)
+            p.rect(h.x - width / 2, h.y - 5, width, 3, mint)
+            p.label(h.x, h.y + 9, '✓', p.f, white)
+          }
+        if (r.a !== 'service') B.roller(p, drag.x - 2, drag.y, 1.12)
+        else if (r.marks.length === 2) part(p, drag.x, drag.y, 1, 'service')
+        else brush(p, drag.x + 14, drag.y - 3, 1.09)
+      }
       if (drag.brush) brush(p, drag.x + 14, drag.y - 3, 1.09)
       if (drag.stock) part(p, drag.x, drag.y - 6, 1.01, drag.stock)
     }
