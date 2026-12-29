@@ -1480,6 +1480,10 @@
     inset: 18% 4% 24%;
     gap: 8%;
   }
+  .rt-customer {
+    height: min(24%, 15vw);
+    transform: translateY(12%);
+  }
   .rt-line .rt-tag {
     width: 105%;
     padding: 4px;
