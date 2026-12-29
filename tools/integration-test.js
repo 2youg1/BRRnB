@@ -47,6 +47,7 @@ let s = step(step(dock, 'reserve', issue.id), 'load')
 assert.equal(stock(s, issue.from).stock, stock(dock, issue.from).stock - issue.qty)
 assert.equal(total(s), original)
 assert.equal(s.l.cash, dock.l.cash - issue.cost * 100)
+s = require('./dock-service.js').finish(s, step)
 s = step(s, 'deliver')
 assert.ok(s.bench)
 while (s.bench) {
@@ -58,6 +59,7 @@ while (s.bench) {
   )
   assert.equal(total(s), original)
 }
+s = require('./dock-service.js').finish(s, step)
 assert.equal(s.loc, issue.to)
 assert.equal(s.supply.delivered, issue.qty)
 assert.equal(stock(s, issue.to).stock, stock(dock, issue.to).stock + issue.qty)

@@ -1165,10 +1165,13 @@
     }
     api.work = (state, duration) =>
       Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name })
+    api.sign = settleTrip
     api.finish = (part) => {
       if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, api)
       else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, api)
-      else settleTrip(s, part.duration)
+      else if (s.job?.count) {
+        if (s.mode === 'city') Dock.start(s, part.duration)
+      } else settleTrip(s, part.duration)
     }
     if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
     if (cmd === 'wallet' && ['boost', 'cell'].includes(a) && !s.journey) return Purse.act(s, a, b, api)
@@ -1423,10 +1426,10 @@
       }
       j.loadSpent = loadMin(s, j)
       s.labor = 'outside'
-      Physiology.lift(s, j.count)
-      timed(s, 'workMinutes', j.loadSpent)
+      timed(s, 'workMinutes', j.loadSpent - (j.count ? Dock.handling(j.count) : 0))
       delete s.labor
-      note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼装好。运单夹在遮阳板上。' : '领了工牌和手推车。')
+      if (j.count && s.mode === 'city') Dock.start(s)
+      note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼已点清，车尾对上装货台。' : '领了工牌和手推车。')
     } else if (cmd === 'deliver') {
       assert(s.loaded && s.job)
       const j = s.job

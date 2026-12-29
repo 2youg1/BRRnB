@@ -62,7 +62,10 @@
     )
     const wait = s.job && !s.loaded ? s.job.count : 0
     const missing = Math.max(0, wait - plan.capacity)
-    const layout = '<div class="lb-plan">' + Cargo.view(s.bed, s.locker, count, model) + '</div>'
+    const layout =
+      '<div class="lb-plan">' +
+      Cargo.view(s.bed, s.locker, count, model, s.job?.stow ? Dock.manifest(s).boxes : null) +
+      '</div>'
     const stage =
       '<div class="lb-space"><span>已装 / 可直推货笼</span><b>' +
       count +

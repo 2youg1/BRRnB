@@ -5,6 +5,7 @@ import sys
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from dock_play import finish_dock
 
 
 class Local(http.server.SimpleHTTPRequestHandler):
@@ -29,23 +30,19 @@ def test(browser, url):
         return pg.evaluate('key=>JSON.parse(localStorage[key])', key)
 
     pg.evaluate("""key=>{
-      for(let seed=1;seed<30;seed++){
-        const s=W.step(W.create(seed,'easy'),'leave').s
-        const j=W.orders(s).find(j=>j.from===s.loc&&j.count&&!j.pro)
-        if(!j)continue
-        const reserved=W.step(s,'reserve',j.id)
-        const loaded=W.step(reserved.s,'load')
-        const state=W.step(loaded.s,'deliver').s
-        if(!state.bench||!state.bench.task.station||state.bench.segments<3)continue
-        if(!W.validSave(state))throw Error('Invalid task')
-        localStorage[key]=JSON.stringify(state)
-        localStorage['shangnanze.2030.pref.1']=JSON.stringify({big:true,sound:false,still:true})
-        return
-      }
-      throw Error('No matching job')
+      const s=W.step(W.create(2030,'easy'),'leave').s
+      const j=W.orders(s).find(j=>j.from===s.loc&&j.count&&!j.pro)
+      const reserved=W.step(s,'reserve',j.id)
+      const loaded=W.step(reserved.s,'load')
+      if(!loaded.s.dockShift||!W.validSave(loaded.s))throw Error('Invalid task')
+      localStorage[key]=JSON.stringify(loaded.s)
+      localStorage['shangnanze.2030.pref.1']=JSON.stringify({big:true,sound:false,still:true})
     }""", key)
     pg.reload()
     pg.locator('[data-go=continue]').first.click()
+    finish_dock(pg, keyboard=True)
+    pg.locator('[data-go=deliver]').first.click()
+    assert data()['bench']['task']['station'] and data()['bench']['segments'] >= 3
     pg.locator('.jobsim').wait_for()
     pg.locator('.jobsim').evaluate("el=>el.scrollIntoView({block:'center'})")
     assert pg.evaluate("document.querySelector('.jobsim').getAnimations({subtree:true}).length===0")
@@ -86,6 +83,8 @@ def test(browser, url):
         updated = data()
         assert updated['t'] > state['t']
         state = updated
+    finish_dock(pg, keyboard=True)
+    state = data()
     assert not state['loaded'] and state['loc'] == before['job']['to']
     assert state['workMinutes'] - before['workMinutes'] == before['bench']['duration'] + 15
     pg.close()
