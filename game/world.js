@@ -1256,6 +1256,7 @@
       const before = s.t
       Complications.begin(s, a)
       const result = Exposure.act(s, cmd, a, b, api)
+      if (s.bench?.cab) Driving.parked(s)
       Complications.attended(s, a, api)
       if (a === 'shelter' || a === 'aid' || a === 'clinic') Bench.protect(s, (s.t - before) / 60)
       return result

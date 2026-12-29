@@ -6,7 +6,7 @@ web = run_path(str(Path(__file__).with_name("web-test.py")))
 Game, check, key, root = (web[name] for name in ("Game", "check", "save_key", "root"))
 capture = root / "local" / "driving"
 capture.mkdir(exist_ok=True, parents=True)
-keys = {"left": "ArrowLeft", "ahead": "ArrowUp", "right": "ArrowRight", "brake": "ArrowDown",
+keys = {"left": "ArrowLeft", "gas": "ArrowUp", "center":"x", "coast":"s", "reverse":"r", "right": "ArrowRight", "brake": "ArrowDown",
         "lmirror": "q", "rmirror": "e", "beam": "f", "blade": "w", "cloth": "c", "demist": "d", "warm": "h"}
 
 
@@ -73,17 +73,21 @@ def desktop(browser, url, _):
         document.addEventListener('animationstart',e=>window.seen.push(e.animationName))
     }""")
     eta = load(game, 21, 5, still=False)
-    page.wait_for_function("seen.includes('ra-cut-to-road')")
+    page.wait_for_function("seen.includes('dc-roll-out')")
     before = game.data()
     page.wait_for_timeout(1120)
     shot(game,"night")
     assert game.data() == before
-    game.go("drive:ahead")
-    assert game.data() == before
-    assert "并线" in page.locator("#notice").inner_text()
+    keyboard(game, "drive:left")
+    turned = game.data()
+    game.go("drive:gas")
+    assert game.data() == turned
+    assert "盲区" in page.locator("#notice").inner_text()
+    keyboard(game,"drive:center")
     assert game.road_action() == "drive:lmirror"
     game.go("drive:lmirror")
-    page.wait_for_function("seen.includes('dc-mirror')")
+    page.wait_for_timeout(550)
+    mirror = page.locator(".dc-port canvas").evaluate("el=>el.toDataURL()")
     assert "黄顶出租" in page.locator(".dc-look").inner_text()
     shot(game,"mirror")
     held = game.data()
@@ -96,11 +100,20 @@ def desktop(browser, url, _):
     assert game.data() == held
     assert "黄顶出租" in page.locator(".dc-look").inner_text()
     game.go("drive:brake")
-    page.wait_for_function("seen.includes('dc-overtake') && seen.includes('dc-exit')")
+    page.wait_for_timeout(650)
+    assert page.locator(".dc-port canvas").evaluate("el=>el.toDataURL()") != mirror
     assert "空了" in page.locator(".dc-look").inner_text()
     drag(game,".dc-wheel",-1)
+    assert game.data()["journey"]["cab"]["axle"]["angle"] == -2
+    view = page.locator(".dc-pane canvas").evaluate("el=>el.toDataURL()")
+    for action in ("gas","gas","center"):
+        keyboard(game,"drive:" + action)
+    page.wait_for_timeout(500)
+    assert page.locator(".dc-pane canvas").evaluate("el=>el.toDataURL()") != view
+    assert game.data()["journey"]["cab"]["axle"]["x"] < -120
+    keyboard(game,"drive:gas")
+    keyboard(game,"drive:gas")
     assert game.data()["journey"]["cab"]["step"] == 1
-    page.wait_for_function("seen.includes('dc-turn') && seen.includes('dc-roll') && seen.includes('dc-pass')")
     assert game.road_action() == "drive:beam"
     page.keyboard.press("f")
     assert "中间有坑" in page.locator(".dc-look").inner_text()
@@ -112,9 +125,9 @@ def desktop(browser, url, _):
     assert page.locator(".dc-signs span").count() == 3
     assert "城南货场" in page.locator(".dc-signs").inner_text()
     shot(game,"junction")
-    turn = game.road_action()
-    wrong = "drive:right" if turn == "drive:left" else "drive:left"
-    keyboard(game, wrong)
+    assert game.road_action() == "drive:lmirror"
+    for _ in range(3):
+        keyboard(game,"drive:gas")
     missed = game.data()
     assert missed["journey"]["cab"]["missed"]
     assert "回线" in page.locator(".dc-look").inner_text()
@@ -151,6 +164,11 @@ def touch(browser, url, _):
         game.button(game.road_action()).tap()
     shot(game,"ice")
     drag(game,".dc-wheel",1 if game.road_action()=="drive:right" else -1,True)
+    assert abs(game.data()["journey"]["cab"]["axle"]["angle"]) == 2
+    for _ in range(7):
+        if game.data()["journey"]["cab"]["step"]:
+            break
+        game.button(game.road_action()).tap()
     assert game.data()["journey"]["cab"]["step"] == 1
     state = game.data()
     page.locator("button[data-ra-mode='1']").tap()
@@ -176,6 +194,7 @@ def return_trip(browser,url,_):
     load(game,10,8)
     start = game.data()
     shot(game,"day")
+    game.page.locator(".dc-shoulder summary").click()
     game.go("drive:stop")
     assert game.data()["t"] == start["t"]+1800
     assert not game.button("drive:stop").count()
@@ -183,6 +202,7 @@ def return_trip(browser,url,_):
     page.locator(".ra-modes button").filter(has_text="暖房").click()
     assert page.locator(".ra-rest:visible").count()
     page.locator("button[data-ra-mode='0']").click()
+    page.locator(".dc-shoulder summary").click()
     game.go("drive:back")
     assert game.data()["journey"]["cab"]["back"]
     assert not game.button("drive:back").count()
