@@ -1027,6 +1027,8 @@
       if (!release) tip.hidden = true
     })
     on(window, 'blur', cancel)
+    on(window, 'pagehide', cancel)
+    on(document, 'freeze', cancel)
     on(document, 'visibilitychange', cancel)
     on(frame, 'scroll', observe)
     on(stage, 'focusin', (e) => {

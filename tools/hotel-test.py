@@ -82,16 +82,8 @@ def desktop(browser, url, _):
     page.mouse.move(pen["x"] + 40, pen["y"] + 92)
     page.mouse.down()
     page.mouse.move(pen["x"] + pen["width"] - 35, pen["y"] + 94, steps=5)
-    session = page.context.new_cdp_session(page)
-    other = browser.new_page()
-    other.bring_to_front()
-    session.send("Page.setWebLifecycleState", {"state": "frozen"})
-    other.wait_for_timeout(210)
-    session.send("Page.setWebLifecycleState", {"state": "active"})
-    session.detach()
-    page.bring_to_front()
+    web["freeze_and_return"](page)
     page.mouse.up()
-    other.close()
     assert data() == before
     drag(page, ".ih-sign", (420, 215))
     assert data() == before
@@ -263,4 +255,4 @@ def handheld(browser, url, _):
 
 
 if __name__ == "__main__":
-    web["check"](desktop, sheets, handheld)
+    web["check"](desktop, sheets, handheld, history=True)
