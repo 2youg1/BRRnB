@@ -281,7 +281,17 @@ function visits() {
         if (plan.start) denied({ ...open, t: t - 60 }, 'galley', 'order', 'local')
         if (plan.finish < 24) denied({ ...open, t: W.D + plan.finish * W.H }, 'galley', 'order', 'local')
       }
-      const next = role === 'meal' ? dine(open, 'local') : act(open, 'visit', String(n), String(i))
+      if (role === 'bath') {
+        denied(open, 'visit', n, i)
+        denied({ ...open, t: t - 60 }, 'bath', 'tag', 0)
+        denied({ ...open, t: W.D + plan.finish * W.H }, 'bath', 'tag', 0)
+      }
+      const next =
+        role === 'meal'
+          ? dine(open, 'local')
+          : role === 'bath'
+            ? require('./bath-service.js').visit(open, act)
+            : act(open, 'visit', String(n), String(i))
       assert.equal(next.l.cash, open.l.cash - plan.fee * 100)
       assert.equal(next.t, t + plan.min * 60)
       if (role === 'meal') {

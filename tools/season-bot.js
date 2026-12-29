@@ -275,6 +275,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       if (s.retailShift) assert.ok(act('retail', 'leave', 'return'))
       return !!done && !done.retailShift && done.mode === 'city'
     }
+    const bath = require('./bath-service.js')
+    if (bath.handles(s, ...args)) {
+      const done = bath.visit(s, (_, ...input) => (act(...input) ? s : null))
+      if (s.bathShift) assert.ok(act('bath', 'leave', 'forfeit'))
+      return !!done && !done.bathShift && done.mode === 'city'
+    }
     const hotel = require('./hotel-service.js')
     if (hotel.handles(s, ...args)) {
       const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
