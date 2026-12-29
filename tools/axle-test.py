@@ -306,8 +306,34 @@ def rigs(browser, url, _):
             assert page.locator('.dc-plate:visible').inner_text() == 'M02'
             page.set_viewport_size({'width': 1280, 'height': 720})
     assert len(front) == 4
+    eta = page.evaluate('''([key,s])=>{
+        const route = W.road(s,0,2)
+        s.tank.raw=route.energy.used+15
+        if(!W.validSave(s)) throw Error('长轴车存档异常')
+        localStorage.setItem(key,JSON.stringify(s))
+        return s.t+route.min*60
+    }''', [web['save_key'], pool['m13']])
+    game.reload()
+    game.go('atlas', 'nav:area:2')
+    game.button('travel:2').click()
+    press(game, 'e', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'x', 'ArrowUp')
+    press(game, 's', 's', 's', 's', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp')
+    assert axle(game)['v'] == 44 and axle(game)['z'] == 1920
+    press(game, 'ArrowDown')
+    assert '挡杆' in page.locator('.dc-look').inner_text()
+    assert axle(game)['z'] == 2899 and axle(game)['mark'] == 2
+    frame(game, '19-barrier')
+    saved = game.data()
+    game.reload()
+    assert game.data() == saved
+    press(game, 'r')
+    game.drive(lambda action: road['keyboard'](game, action))
+    arrived = game.data()
+    assert arrived['t'] == eta + 60 and arrived['loc'] == 2
+    assert arrived['tank']['raw'] == 15
+    assert arrived['garage']['distance'] == pool['m13']['garage']['distance'] + 8
     game.close()
-    print('现车、M02、M13、M17 换车编号、镜侧车身和仪表三色通过', flush=True)
+    print('现车、M02、M13、M17 换车编号、镜侧车身、仪表三色与余量不足时的挡杆刹停通过', flush=True)
 
 
 if __name__ == '__main__':
