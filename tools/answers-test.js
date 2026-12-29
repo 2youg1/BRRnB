@@ -475,7 +475,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     assert.doesNotMatch(r.text, /mmol|mmHg|\d+\.\d/)
   }
   const p = { ...s, loc: 3 }
-  const seen = W.step(p, 'checkup', 'take').s
+  const seen = require('./outpatient-service.js').play(p, 'checkup', 'take').s
   const r = seen.clinic.reports[0]
   for (const [name, field] of [
     ['血压', 'bp'],
@@ -497,13 +497,13 @@ function record(s, question, id = '', history = [], k = 'm') {
   const paid = ask(seen, '体检多少钱？')
   for (const q of Clinic.sites(s)) assert.ok(paid.text.includes('¥' + q.price))
   assert.match(ask(seen, '白塔医院几点开门？').text, /08:00–17:00/)
-  const current = W.step(seen, 'checkup', 'visit').s
+  const current = require('./outpatient-service.js').play(seen, 'checkup', 'visit').s
   const bill = Clinic.quote(current, 'lab')
   const invoice = ask(current, '我手上这张检查单能改吗？').text
   assert.ok(invoice.includes('¥' + bill.price) && invoice.includes(bill.min + ' 分钟'))
   let partial = current
   for (const k of ['glucose', 'a1c', 'ldl', 'tg']) partial = W.step(partial, 'checkup', 'drop', k).s
-  partial = W.step(partial, 'checkup', 'lab').s
+  partial = require('./outpatient-service.js').play(partial, 'checkup', 'lab').s
   assert.match(ask(partial, '这张单的血糖是多少？').text, /没记这一项/)
   assert.ok(ask(partial, '我血糖是多少？').text.includes(W.when(r.t)))
   const compare = ask(partial, '最近血压有什么变化？').text

@@ -1,3 +1,4 @@
+from outpatient_play import finish as finish_clinic
 from power_bay_play import finish as power_bay
 import runpy
 from pathlib import Path
@@ -224,6 +225,7 @@ def test_incidents(browser, url, _work):
     assert g.button("nav:area:3").count() and not g.button("checkup:burn").count()
     restore(g, "s.loc=3")
     go("nav:items", "nav:care", "nav:checkup", "checkup:burn")
+    finish_clinic(page, "burn")
     assert data()["localHeat"]["wound"]["seen"] is not None
     restore(g, """
         s=step(W.create(2030),'leave')

@@ -242,7 +242,8 @@ function service() {
     Rhinitis.tick(patient, { weather: W.weather, note() {} })
     blocked(patient, 'rhinitis', 'visit')
     const ok = civic(patient, 'online')
-    const seen = step(ok, 'rhinitis', 'visit')
+    let seen = step(ok, 'rhinitis', 'visit')
+    while (seen.outpatientShift) seen = step(seen, ...require('./outpatient-service.js').command(seen))
     assert.equal(ok.l.cash - seen.l.cash, (z === 9 ? 46 : 68) * 100)
   }
   const hungry = at(undefined, 0, 1000)

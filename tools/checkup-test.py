@@ -5,6 +5,7 @@ import sys
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from outpatient_play import finish
 
 folder = Path(sys.argv[1]) if sys.argv[1:] else Path(__file__).resolve().parents[1] / 'dist' / 'web'
 
@@ -64,16 +65,7 @@ def exercise(browser, base):
             if(!LocalHeat.wound(s)?.blister)throw Error('Missing burn')
           }
           s.loc=loc
-          if(mode==='history'){
-            s.loc=19
-            for(let i=0;i<2;i++){
-              const r=W.step(s,'checkup','take')
-              if(r.error)throw Error(r.error)
-              s=r.s
-            }
-            s.loc=loc
-            s.p.charge=0
-          }
+          if(mode==='history') s.loc=19
           if(mode==='paused'){
             s.t=Benefits.status(s).next+10*W.H
             s.lastMeal=s.lastRest=s.t
@@ -87,6 +79,17 @@ def exercise(browser, base):
           localStorage['shangnanze.2030.pref.1']=JSON.stringify({sound:false,still,big})
         }""", [key,loc,mode,big,still])
         enter()
+        if mode=='history':
+            for _ in range(2):
+                charge('take')
+            page.evaluate('''([key,loc])=>{
+              const s=JSON.parse(localStorage[key])
+              s.loc=loc
+              s.p.charge=0
+              if(!W.validSave(s))throw Error('Invalid history')
+              localStorage[key]=JSON.stringify(s)
+            }''',[key,loc])
+            enter()
 
     def charge(action):
         before = data()
@@ -95,6 +98,8 @@ def exercise(browser, base):
         assert button.is_enabled() and not quote['issue'], quote
         assert '¥'+str(quote['price']) in button.inner_text()
         button.click()
+        assert data()['l'] == before['l'] and data()['t'] == before['t']
+        finish(page,action)
         after = data()
         assert after['l']['cash'] == before['l']['cash'] - 100 * quote['price']
         assert after['t'] == before['t'] + 60 * quote['min']

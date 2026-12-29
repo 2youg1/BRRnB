@@ -243,19 +243,11 @@
   function act(s, a, b, api) {
     api.assert(s.mode === 'city' && !s.failure, '现在办不了门诊。')
     if (['drop', 'add', 'cancel'].includes(a)) return amend(s, a, b, api)
-    const q = quote(s, a)
-    api.assert(!q.issue, q.issue)
+    api.assert(a !== 'nose', '鼻科要带随诊卡。')
+    return Outpatient.open(s, a, api)
+  }
+  function finish(s, a, q, api) {
     const v = site(s)
-    const prev = s.warming
-    api.counter(s, v.name + ' · ' + q.name, q.price)
-    s.warming = true
-    try {
-      api.advance(s, q.min)
-    } finally {
-      if (prev === undefined) delete s.warming
-      else s.warming = prev
-    }
-    if (s.failure) return
     if (a === 'burn') {
       if (!LocalHeat.treat(s, api)) api.note(s, v.name, '医生查看了伤处，红印已退。')
       return
@@ -297,7 +289,7 @@
       }
       text = '收据夹回病历。' + items.map((l) => l.label + ' ¥' + l.price).join('，') + '。'
     }
-    api.note(s, v.name + ' · ' + q.name, text)
+    api.note(s, v.name + ' · ' + q.name, (q.focus ? '先聊了「' + q.focus + '」。' : '') + text)
   }
   const num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi
   const int = (n, lo, hi) => Number.isSafeInteger(n) && num(n, lo, hi)
@@ -370,6 +362,11 @@
     return !!q || !Object.keys(p.care).length
   }
   globalThis.Clinic = Object.freeze({
+    address: (loc) => (Number.isInteger(loc) && Object.hasOwn(places, loc) ? { name: places[loc].name } : null),
+    counterOpen(s) {
+      const v = site(s)
+      return !!v && !s.asleep && W.minute(s) < v.close && !blocked(s, v, 0, 0)
+    },
     site,
     sites,
     quote,
@@ -382,6 +379,7 @@
     expires,
     expired,
     act,
+    finish,
     valid,
   })
 })()

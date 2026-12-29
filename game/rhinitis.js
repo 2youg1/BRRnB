@@ -135,25 +135,7 @@
       return
     }
     assert(!s.job && !s.loaded && !s.bench && !s.shift && !s.vendor?.shift && !s.journey, '手上的工单还没交。')
-    if (k === 'visit') {
-      const c = clinic(s)
-      assert(c && !c.reason, c?.reason || '白塔、松岭和新湾的门诊都能复诊。')
-      api.counter(s, c.name, c.cost)
-      const prev = s.warming
-      s.warming = true
-      try {
-        advance(s, c.min)
-      } finally {
-        if (prev === undefined) delete s.warming
-        else s.warming = prev
-      }
-      if (s.failure) return
-      p.consult = Math.max(s.t, p.consult) + 30 * D
-      p.visits++
-      p.burden = Math.max(6, p.burden * 0.66)
-      note(s, '鼻科复诊 · ' + c.name, '收好新的复诊单。下回 ' + W.date(p.consult).md + '，这次把日期圈上了。')
-      return
-    }
+    if (k === 'visit') return Outpatient.open(s, 'nose', api)
     assert(k === 'plan' && known(s), '先查一查鼻炎和工作环境。')
     assert(p.plan <= s.t + H * 12 && p.consult <= s.t, '还在按上一次的安排过。')
     const minutes = 28
@@ -163,6 +145,56 @@
     p.plan = s.t + 7 * D
     p.learned = true
     note(s, '七天的避风路线', '把等工点换到背风一面，记下粉尘重的工位，给自己留出绕路时间。')
+  }
+  function memory(s, choice) {
+    return {
+      choice,
+      loc: s.loc,
+      at: s.t,
+      value:
+        choice === 'wind'
+          ? Math.round(W.weather(s).gust)
+          : choice === 'wake'
+            ? s.lastRest
+            : s.rhinitis.visits + 1,
+    }
+  }
+  function caption(m) {
+    return m.choice === 'wind'
+      ? '阵风 ' + m.value + ' m/s'
+      : m.choice === 'wake'
+        ? '醒来 ' + W.clock(m.value)
+        : '第 ' + m.value + ' 张票根'
+  }
+  function recorded(p, t) {
+    const m = p.memory
+    if (m === undefined) return true
+    return (
+      !!m &&
+      Object.keys(m).length === 4 &&
+      p.visits > 0 &&
+      [3, 9, 19].includes(m.loc) &&
+      Number.isSafeInteger(m.at) &&
+      m.at >= p.at &&
+      m.at <= t &&
+      Number.isSafeInteger(m.value) &&
+      m.value >= 0 &&
+      ((m.choice === 'wind' && m.value <= 120) ||
+        (m.choice === 'wake' && m.value <= m.at) ||
+        (m.choice === 'ticket' && m.value === p.visits))
+    )
+  }
+  function finish(s, api, memory) {
+    const p = s.rhinitis
+    p.consult = Math.max(s.t, p.consult) + 30 * D
+    p.visits++
+    p.memory = memory
+    p.burden = Math.max(6, p.burden * 0.66)
+    api.note(
+      s,
+      '鼻科复诊 · ' + clinic(s).name,
+      '收好新的复诊单。下回 ' + W.date(p.consult).md + '。随手记下了「' + caption(memory) + '」。'
+    )
   }
   function learn(s) {
     if (s.rhinitis) s.rhinitis.learned = true
@@ -190,6 +222,7 @@
       Number.isSafeInteger(p.visits) &&
       p.visits >= 0 &&
       p.visits < 6 &&
+      recorded(p, s.t) &&
       Array.isArray(p.record) &&
       p.record.length <= 12 &&
       p.record.every(range)
@@ -251,6 +284,7 @@
       symptom(p) +
       '</b></div></div></section>' +
       self +
+      (p.memory ? line('上回的字 · ' + W.date(p.memory.at).md, caption(p.memory)) : '') +
       app +
       label('耳鼻喉科') +
       Clinic.sites(s)
@@ -288,6 +322,9 @@
     tick,
     pending,
     act,
+    finish,
+    memory,
+    caption,
     link,
     view,
     learn,
