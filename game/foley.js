@@ -438,6 +438,13 @@ function action(old, s, args, still = false) {
     else if (key === 'serve' || key === 'collect') gesture('hand')
     else if (key === 'clean') gesture('canvas')
     else gesture(key === 'take' || key === 'order' ? 'pencil' : 'tap')
+  } else if (cmd === 'dock') {
+    if (key === 'open' || key === 'close') gesture('latch')
+    else if (key === 'mat' || key === 'roll') gesture('canvas')
+    else if (key === 'free' || key === 'tie') gesture('clasp')
+    else if (key === 'water') gesture('sip')
+    else if (key === 'stack') gesture('bench')
+    else gesture('hand')
   } else if (cmd === 'laundry') {
     if (key === 'load') gesture('latch')
     else if (key === 'coin') gesture('pin')

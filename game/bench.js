@@ -224,23 +224,25 @@
     if (b.job.kind === 'academy') return b.command === 'patrol' && b.step === 0 ? 'outside' : 'inside'
     return [1, 6, 9, 13, 17, 18, 21].includes(b.job.zone) ? 'outside' : 'inside'
   }
+  function retire(s, note) {
+    Dispatch.mark(s, note, true)
+    if (s.job) {
+      if (s.job.type === 'supply') s.supply.waste += s.job.qty
+      s.done.push(s.job.id)
+      s.loaded = false
+      s.job = null
+    }
+    s.bench = null
+    s.shift = null
+    s.inside = null
+    note(s, '提前收工', '把手里的活交给替班人。这班没有结算，已经垫的钱也拿不回来了。')
+  }
   function act(s, cmd, a, api) {
     const { assert, note, timed, finish } = api
     const b = s.bench
     if (cmd === 'retire') {
       assert(b || s.shift, '这会儿没有班。')
-      Dispatch.mark(s, note, true)
-      if (s.job) {
-        if (s.job.type === 'supply') s.supply.waste += s.job.qty
-        s.done.push(s.job.id)
-        s.loaded = false
-        s.job = null
-      }
-      s.bench = null
-      s.shift = null
-      s.inside = null
-      note(s, '提前收工', '把手里的活交给替班人。这班没有结算，已经垫的钱也拿不回来了。')
-      return
+      return retire(s, note)
     }
     assert(b && cmd === 'task', '请先做完这一段。')
     const warning = Exposure.warning(s)
@@ -255,18 +257,10 @@
       b.feedback += Dispatch.mark(s, note)
     }
     const min = chunk(b) + penalty
-    const within = s.t + min * 60 <= W.end
     s.labor = environment(b)
     const unload = b.job.kind === 'drive' && b.step + 1 === b.segments ? Math.min(min, 12 * s.job.count) : 0
+    const within = s.t + (min - unload) * 60 <= W.end
     timed(s, 'workMinutes', min - unload)
-    if (unload && !s.failure) {
-      s.labor = 'outside'
-      s.workZone = s.job.to
-      Physiology.lift(s, s.job.count)
-      timed(s, 'workMinutes', unload)
-      delete s.workZone
-      note(s, '卸车', s.job.count + ' 笼推过卸货台。在风里忙了 ' + unload + ' 分钟。')
-    }
     delete s.labor
     b.step++
     note(s, b.task.title, b.feedback)
@@ -315,6 +309,7 @@
   }
   globalThis.Bench = {
     hiring,
+    retire,
     start,
     act,
     view,

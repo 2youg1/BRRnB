@@ -1,0 +1,283 @@
+'use strict'
+const assert = require('node:assert/strict')
+for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + part + '.js')
+const { W, Dock, Cargo, Slot, Hydration, Tasks, Garage } = globalThis
+const { command, finish } = require('./dock-service.js')
+const clone = (s) => JSON.parse(JSON.stringify(s))
+const restore = (s) => {
+  const saved = Slot.read(JSON.stringify(s))
+  assert.ok(saved.state, saved.reason)
+  assert.deepEqual(saved.state, clone(s))
+  return saved.state
+}
+function step(s, ...args) {
+  const r = W.step(s, ...args)
+  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.ok(W.validSave(clone(r.s)), args.join(' '))
+  return r.s
+}
+function reject(s, ...args) {
+  const before = structuredClone(s)
+  const r = W.step(s, ...args)
+  assert.ok(r.error, args.join(' '))
+  assert.doesNotMatch(r.error, /Cannot read|undefined|not a function/)
+  assert.strictEqual(r.s, s)
+  assert.deepEqual(s, before)
+  assert.deepEqual(r.events, [])
+  return r.error
+}
+function job(z, type, bed = 'removed', locker = 'none', hour = 10) {
+  const start = step(W.create(2030, 'easy'), 'leave')
+  Object.assign(start, { loc: z, t: hour * W.H, lastMeal: hour * W.H, bed, locker })
+  const j = W.orders(start).find((item) => item.type === type && item.from === z)
+  return step(start, 'reserve', j.id)
+}
+const act = (s, key, v = '') => step(s, 'dock', key, v)
+function arrival(s) {
+  let r = step(s, 'deliver')
+  while (r.bench) {
+    const task = r.bench.task
+    r = step(
+      r,
+      'task',
+      task.items.findIndex((_, i) => Tasks.grade(task, i).ok)
+    )
+  }
+  assert.ok(r.dockShift?.trip)
+  return r
+}
+function replay(s) {
+  while (s.dockShift) {
+    const args = command(s)
+    const before = restore(s)
+    s = step(s, ...args)
+    assert.deepEqual(clone(step(before, ...args)), clone(s))
+  }
+  return s
+}
+const original = job(0, 'lock')
+reject(original, 'dock', 'open')
+reject(original, 'deliver')
+const start = step(original, 'load')
+assert.ok(start.dockShift)
+assert.equal(start.l.cash, original.l.cash - 100 * (original.job.cost + start.job.route.fee))
+for (const action of [
+  ['load'],
+  ['deliver'],
+  ['drive', 'on'],
+  ['cancel'],
+  ['task', 0],
+  ['retire'],
+  ['travel', 1],
+  ['move', 'bed'],
+  ['sleep', 'rough'],
+  ['mark', ''],
+  ['dock', 'nudge', '0'],
+  ['dock', 'close'],
+  ['dock', 'mat'],
+  ['dock', 'open', 0],
+  ['dock', 'open', '1'],
+])
+  reject(start, ...action)
+const door = act(start, 'open')
+const water = act(door, 'water')
+assert.equal(water.workMinutes, door.workMinutes)
+assert.ok(Hydration.intake(water) > Hydration.intake(door))
+assert.deepEqual(water.dockShift, door.dockShift)
+const mat = act(door, 'mat')
+assert.equal(Hydration.urge(mat), 0)
+reject(mat, 'dock', 'push', '0.0.0.0')
+reject(mat, 'dock', 'stack', '0.0')
+const paired = step(mat, ...command(mat))
+reject(paired, 'dock', ...command(mat).slice(1))
+for (const change of [
+  (s) => delete s.dockShift,
+  (s) => s.dockShift.steps.pop(),
+  (s) => s.dockShift.steps.push(['close', '']),
+  (s) => s.dockShift.steps.reverse(),
+  (s) => (s.dockShift.steps[2][1] = '0.0'),
+  (s) => s.dockShift.steps.push(1),
+  (s) => (s.dockShift.trip = 199),
+  (s) => (s.dockShift.start = s.t + 1),
+  (s) => s.dockShift.work++,
+  (s) => (s.dockShift.id += '9'),
+  (s) => (s.dockShift = null),
+  (s) => (s.barShift = {}),
+  (s) => s.job.bay++,
+  (s) => (s.job.count = 1),
+  (s) => (s.loaded = false),
+]) {
+  const bad = clone(paired)
+  change(bad)
+  assert.equal(W.validSave(bad), false, String(change))
+}
+const ready = step(paired, ...command(paired))
+for (const bad of ['0.0.0.2', '0.0.00.0', '0.9.0.0', '0.8.3.1', '2.0.0.0', '0.0', '0.0.0.-1', '__proto__'])
+  reject(ready, 'dock', 'push', bad)
+const cfg = Dock.plan(ready)
+const first = cfg.load.findIndex((b) => !b.rank)
+const second = 1 - first
+const norm = finish(ready, step)
+assert.equal(norm.job.loadSpent, W.loadMin(original, original.job))
+assert.equal(norm.t - original.t, norm.job.loadSpent * 60)
+assert.ok(norm.job.stow && !norm.dockShift)
+reject(norm, 'dock', 'close')
+assert.deepEqual(clone(replay(start)), clone(norm))
+const broken = clone(norm)
+broken.job.stow.pop()
+assert.equal(W.validSave(broken), false)
+const wrong = act(ready, 'push', first + '.0.0.0')
+reject(wrong, 'dock', 'push', second + '.2.1.0')
+const reversed = act(wrong, 'push', second + '.6.0.0')
+reject(reversed, 'dock', 'close')
+reject(reversed, 'dock', 'pull', String(first))
+const hauledBack = act(act(reversed, 'pull', String(second)), 'pull', String(first))
+assert.deepEqual(Dock.board(hauledBack).boxes, [null, null])
+assert.equal(finish(hauledBack, step).job.loadSpent, norm.job.loadSpent + 16)
+let strapped = act(reversed, 'tie', first + '.' + cfg.load[first].ring)
+const ring = cfg.load[second].ring
+strapped = act(strapped, 'tie', second + '.' + ((ring + 1) % 3))
+assert.equal(Dock.snag(Dock.board(strapped)), second)
+assert.equal(Dock.snag(Dock.board(act(strapped, 'tie', second + '.' + ring))), -1)
+reject(strapped, 'dock', 'pull', String(second))
+const sloppy = act(strapped, 'close')
+const badTrip = arrival(restore(sloppy))
+assert.ok(badTrip.loaded && !badTrip.bench && !badTrip.punches?.length)
+assert.equal(badTrip.l.cash, sloppy.l.cash)
+assert.equal(W.bills(badTrip), 0)
+assert.equal(Dock.board(badTrip).jam, second)
+for (const a of [
+  ['deliver'],
+  ['load'],
+  ['dock', 'close'],
+  ['dock', 'open'],
+  ['dock', 'nudge', String(first)],
+  ['dock', 'free', String(second)],
+])
+  reject(badTrip, ...a)
+let unload = act(act(restore(badTrip), 'nudge', String(second)), 'open')
+reject(unload, 'dock', 'roll')
+reject(unload, 'dock', 'land', String(first))
+unload = act(act(unload, 'free', String(first)), 'free', String(second))
+assert.match(reject(unload, 'dock', 'land', String(first)), /挡在外边/)
+assert.match(reject(unload, 'dock', 'land', String(second)), /正等/)
+unload = act(unload, 'park', String(second))
+reject(unload, 'dock', 'park', String(second))
+unload = act(restore(unload), 'land', String(first))
+reject(unload, 'dock', 'land', String(first))
+for (const handoff of [arrival(norm), badTrip, unload]) {
+  const before = restore(handoff)
+  const end = restore(act(before, 'quit'))
+  assert.equal(end.loc, before.job.to, '卸货台交班后人车应留在收货区')
+  assert.equal(end.parking.zone, end.loc)
+  assert.equal(end.parking.at, before.t)
+  assert.equal(end.tank.last, before.t)
+  assert.equal(end.tank.raw, before.tank.raw)
+  assert.equal(end.garage.driven, (before.garage?.driven ?? 0) + before.job.route.min)
+  assert.equal(end.garage.distance, (before.garage?.distance ?? 0) + before.job.route.km)
+  assert.equal(end.t, before.t)
+  assert.equal(end.workMinutes, before.workMinutes)
+  assert.equal(end.door, before.door + 1)
+  assert.deepEqual(end.l, before.l)
+  assert.deepEqual(end.docks, before.docks)
+  assert.deepEqual(end.punches, before.punches)
+  assert.equal(end.done.filter((id) => id === before.job.id).length, 1)
+  assert.ok(!end.job && !end.loaded && !end.dockShift)
+  assert.ok(end.reports[before.job.from])
+  reject(end, 'deliver')
+  reject(end, 'dock', 'quit')
+}
+const late = replay(unload)
+const accurate = replay(arrival(norm))
+assert.equal(accurate.t + 9 * 60, late.t)
+assert.equal(accurate.workMinutes + 9, late.workMinutes)
+assert.equal(accurate.workMinutes, norm.job.loadSpent + W.haulMinutes(norm, norm.job))
+for (const done of [accurate, late]) {
+  assert.ok(!done.loaded && !done.dockShift && !done.job)
+  assert.equal(done.loc, norm.job.to)
+  assert.equal(done.l.cash, norm.l.cash)
+  assert.equal(done.door, norm.door + 1)
+  assert.equal(W.bills(done), norm.job.gross * 100)
+  assert.equal(done.punches.length, 1)
+  reject(done, 'deliver')
+  reject(done, 'dock', 'close')
+}
+const old = clone(norm)
+delete old.job.stow
+const resumed = restore(step(old, 'deliver'))
+assert.ok(resumed.bench)
+const resumedDelivery = replay(arrival(restore(old)))
+assert.deepEqual(resumedDelivery.l, accurate.l)
+const resigned = act(water, 'quit')
+assert.equal(resigned.l.cash, start.l.cash)
+assert.equal(resigned.loc, start.loc)
+assert.deepEqual(resigned.garage, water.garage)
+assert.equal(resigned.door, start.door)
+assert.ok(!resigned.job && !resigned.loaded && !resigned.dockShift)
+assert.ok(resigned.done.includes(start.job.id))
+reject(resigned, 'dock', 'quit')
+const crowded = job(4, 'move', 'flat', 'none')
+reject(crowded, 'load')
+const folded = step(crowded, 'move', 'bed')
+const three = step(folded, 'load')
+const loaded = replay(three)
+const groceries = clone(loaded)
+Provisions.receive(groceries, Provisions.item('n01'), 1)
+let lunch = step(groceries, 'kitchen', 'start', 'bench-n01')
+reject(lunch, 'deliver')
+for (let i = 0; i < 2; i++) {
+  const plate = Kitchen.stages(lunch.cooking)
+  lunch = step(restore(lunch), 'kitchen', 'heat', plate.key + '-' + plate.target)
+}
+assert.ok(!lunch.cooking)
+assert.deepEqual(Dock.manifest(lunch), Dock.manifest(loaded))
+assert.ok(step(restore(lunch), 'deliver').loaded)
+assert.equal(Dock.manifest(loaded).boxes.filter((r) => r.w === 4).length, 3)
+const bare = Dock.board(three)
+assert.match(Dock.fit(bare, Dock.shape(0, 0, 0)), /寝具/)
+assert.match(Dock.fit(Dock.board(step(job(1, 'fish', 'roll', 'rear'), 'load')), Dock.shape(2, 4, 0)), /工具箱/)
+const paid = replay(arrival(loaded))
+assert.equal(paid.bed, 'folded')
+assert.ok(paid.l.cash > loaded.l.cash)
+for (const mode of ['thin', 'long', 'insulated']) {
+  for (const bed of ['flat', 'folded', 'mat', 'upright', 'bag', 'roll', 'removed']) {
+    for (const box of ['rear', 'front', 'none']) {
+      const plan = Cargo.plan(bed, box, 3, mode)
+      const p = { plan: { ...plan, load: plan.cages.map((_, k) => ({ number: k + 10 })) }, boxes: [] }
+      for (const r of plan.cages) {
+        assert.equal(Dock.fit(p, r), '')
+        assert.ok(Dock.positions(p, r.w === 4).some((a) => a.x === r.x && a.y === r.y))
+        p.boxes.push(r)
+      }
+      assert.equal(plan.fits, plan.cages.length >= 3)
+    }
+  }
+}
+assert.equal(Garage.model(start), 'thin')
+for (const liner of [false, true]) {
+  const fish = job(1, 'fish')
+  fish.liner = liner
+  const truck = finish(step(fish, 'load'), step)
+  const docked = arrival(truck)
+  const done = finish(docked, step)
+  assert.equal(act(docked, 'quit').odor, done.odor)
+  assert.equal(done.odor, liner ? 0 : 1)
+}
+const dusk = job(3, 'move', 'removed', 'none', 20)
+const night = replay(arrival(finish(step(dusk, 'load'), step)))
+assert.equal(W.day(night), 2)
+assert.equal(night.punches[0].day, 2)
+const near = clone(badTrip)
+near.t = W.end - 60
+near.lastMeal = near.lastRest = near.t
+const end = W.step(near, 'dock', 'nudge', String(second))
+assert.equal(end.error, undefined)
+assert.equal(end.s.mode, 'end')
+assert.equal(end.s.t, W.end)
+assert.ok(!end.s.dockShift && !end.s.done.includes(near.job.id))
+assert.equal(W.bills(end.s), 0)
+const local = step(job(0, 'local'), 'load')
+assert.ok(!local.dockShift)
+assert.equal(local.job.count, 0)
+assert.equal(step(local, 'deliver').bench.job.kind, 'local')
+console.log('货场通过。核过实物配笼、63 种厢体、顺序重排、带松卡门、垫付与回单、旧档、跨夜和季末。')

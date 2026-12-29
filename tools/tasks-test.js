@@ -316,7 +316,7 @@ const initial = run(W.create(2030, 'easy'), 'leave')
 for (const local of [true, false]) {
   const j = W.orders(initial).find((j) => j.from === initial.loc && !j.pro && (local ? !j.count : !!j.count))
   const staged = run(run(initial, 'reserve', j.id), 'load')
-  const start = run(staged, 'deliver')
+  const start = run(require('./dock-service.js').finish(staged, run), 'deliver')
   assert.equal(start.bench.job.edition, 2)
   const old = structuredClone(start)
   delete old.bench.job.edition
@@ -335,6 +335,7 @@ for (const local of [true, false]) {
     const paused = JSON.parse(JSON.stringify(first))
     let s = paused
     while (s.bench) s = run(s, 'task', solve(s.bench.task))
+    s = require('./dock-service.js').finish(s, run)
     assert.ok(!s.loaded && !s.job)
     assert.equal(s.loc, j.to)
     assert.deepEqual(require('./play-work.js')(first, 'task', solve(first.bench.task)).s, s)
