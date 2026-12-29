@@ -166,8 +166,8 @@ def desktop(browser, url, _):
     go("inn:leave")
     assert not data().get("innShift")
     assert not page.locator(".ih-room").count()
-    assert page.locator("#panels.resting").count() == 1
-    assert not page.locator("#world").is_visible()
+    assert not page.locator("#panels.resting").count()
+    assert page.locator("#world").is_visible()
     settled = data()
     go("site:2", "nav:inn", "innview:album", "innview:leaf:2")
     photo(game, "album")

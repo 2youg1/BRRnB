@@ -1409,6 +1409,9 @@
     bottom: 7%;
     padding: 0.25em 2em;
   }
+  .fc-bay .fc-lanetitle {
+    bottom: 3.6vh;
+  }
   .fc-room .fc-van {
     width: min(24vw, 16vh);
     bottom: 23%;

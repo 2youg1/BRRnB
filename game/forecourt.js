@@ -356,7 +356,11 @@
     guard(Array.isArray(steps) && steps.length <= 4096)
     for (const row of steps) {
       guard(Array.isArray(row) && row.length === 2)
-      change(s, p, ...row)
+      const old = p.amount
+      const begin = p.at + p.elapsed * 60
+      const seconds = change(s, p, ...row) * 60
+      if (s.refueling && p.amount > old && seconds && s.t < begin + seconds)
+        p.amount = old + Math.floor(((p.amount - old) * Math.max(0, s.t - begin)) / seconds)
     }
     return p
   }
@@ -402,12 +406,23 @@
       '原单尚未核清。'
     )
   }
-  function release(s, p, api, depart) {
-    const o = s.forecourtShift
-    if (!p.auth || p.swap) return
+  function receipt(p, depart) {
     const n = depart || !p.route ? p.amount : amountInCar(p)
     const charged = Energy.priceOf(p.v, n)
     const left = p.cap - charged + (depart ? 0 : p.toll)
+    return { n, charged, left }
+  }
+  function refundable(s) {
+    const o = s.forecourtShift
+    if (!o?.txn) return 0
+    const p = board(s)
+    if (o.interrupted !== undefined) p.amount = o.interrupted
+    return 100 * (receipt(p, false).left + (o.loadPay ? s.job.cost : 0) + (o.booking?.q.base || 0))
+  }
+  function release(s, p, api, depart) {
+    const o = s.forecourtShift
+    if (!p.auth || p.swap) return
+    const { n, charged, left } = receipt(p, depart)
     refund(s, o.txn, 100 * left, api)
     if (!depart && p.service === 'load') {
       Supply.putBack(s, s.job)
@@ -658,6 +673,7 @@
     valid,
     act,
     paidTrip,
+    refundable,
     cleared,
     interrupt,
   })
