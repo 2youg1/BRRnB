@@ -2052,7 +2052,7 @@
             ? 'work'
             : s.travelMinutes > state.travelMinutes && !state.parking?.hold
               ? 'drive'
-              : ['rest', 'sleep', 'nap', 'walk', 'sit', 'read'].includes(cmd) ||
+              : ['rest', 'sleep', 'nap', 'walk', 'hike', 'sit', 'read'].includes(cmd) ||
                   (cmd === 'inn' && ['lights', 'sit'].includes(args[1]))
                 ? 'rest'
                 : 'life'

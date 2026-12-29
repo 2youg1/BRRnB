@@ -1,6 +1,11 @@
 'use strict'
 
 function command(s) {
+  if (s.hikeShift) {
+    const { node, serial, far } = s.hikeShift
+    if (!node && far) return ['hike', 'leave', String(serial)]
+    return ['hike', 'move', [serial, node === 1 ? (far ? 0 : 3) : 1, 100].join('.')]
+  }
   const u = s.transitShift
   const T = globalThis.Transit
   switch (u.phase) {
@@ -36,7 +41,7 @@ function play(s, ...args) {
   for (let i = 0; i < 45; i++) {
     const r = W.step(s, ...args)
     events.push(...r.events)
-    if (r.error || !r.s.transitShift || r.s.mode !== 'city') return { ...r, events }
+    if (r.error || (!r.s.transitShift && !r.s.hikeShift) || r.s.mode !== 'city') return { ...r, events }
     s = r.s
     args = command(s)
   }

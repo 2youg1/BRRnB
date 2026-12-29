@@ -608,7 +608,6 @@
       hotel: ['住宿 · 24 小时 ¥' + W.lodging(s, n).price, 0, 24],
       sell: ['回收车用工具箱 · ¥90', 0, 24],
       battery: ['更换电池 · ¥499 · 90 分钟', 9, 20],
-      walk: ['在附近走走 · 45 分钟', 0, 24],
     }
     const [desc, start, finish] = v
       ? [v.title + ' · ' + fee(v.fee) + ' · ' + timeLeft(v.min), v.start, v.finish]
@@ -653,8 +652,6 @@
         return row('replace', '新湾数码 · 交机检测', '换电池 ¥499 · 接口检修 ¥28', '进店', 'battery')
       case 'charge':
         return powerBankLink()
-      case 'walk':
-        return Streetside.options(s, ui)
     }
   }
   function destination(n) {
@@ -693,7 +690,13 @@
     const door = (i) => {
       const room = here && Venues.site(n, i)
       if (!room || (selected === -1 && s.waypoint === 'site' + i + '-' + n)) return ''
-      return row('nav:' + room.id, sites[i], Venues.hours(s, room) + ' · ' + room.desc, '进店', room.icon)
+      return row(
+        'nav:' + room.id,
+        sites[i],
+        Venues.hours(s, room) + ' · ' + room.desc,
+        room.id === 'hike' ? '上步道' : '进店',
+        room.icon
+      )
     }
     const street =
       '<div class="street-meta"><span>' +
@@ -1429,6 +1432,8 @@
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
     else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
+    else if (old.hikeShift)
+      path = [Hike.urgent(s) ? 'care' : old.hikeShift.from ? 'time:street' : 'area:' + s.loc]
     else if (old.transitShift?.kind === 'stroll') path = ['time:street']
     else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
     else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]

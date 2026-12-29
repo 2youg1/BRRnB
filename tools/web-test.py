@@ -83,8 +83,16 @@ class Game:
             if action == "atlas":
                 assert page.locator(".am-list-row").count() == 24
             if action == "walk" or action.startswith("walk:"):
-                assert self.data()["transitShift"]["kind"] == "stroll"
-                self.drive()
+                if action == "walk" and self.data().get("hikeShift"):
+                    for n, station in enumerate([1, 3, 1, 0]):
+                        self.go(f"hike:move:{n}.{station}.100")
+                        if not self.data().get("hikeShift"):
+                            break
+                    if self.data().get("hikeShift"):
+                        self.go("hike:leave:4")
+                else:
+                    assert self.data()["transitShift"]["kind"] == "stroll"
+                    self.drive()
             if action.startswith("travel:"):
                 state = self.data()
                 assert (state.get("journey") or state["transitShift"])["to"] == int(action.split(":")[1])
