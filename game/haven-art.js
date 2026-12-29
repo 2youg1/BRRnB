@@ -196,13 +196,18 @@
         r(n * 19 - 4, -63, 9, 3, '#eb8261')
         r(n * 12 - 6, -78, 11, 2, oak)
         if (staff) {
-          r(n * 13 - 11, -75, 23, 13, ink)
-          r(n * 13 - 9, -73, 19, 9, '#ffdfa2')
-          r(n * 13 - 6, -73, 3, 4, white)
+          L([n * 6, -74, n * 15, -76, n * 20, -74], '#845447', 2)
+          L([n * 15, -69, n * 20, -68, n * 22, -70], shadow)
+          L([n * 18, -65, n * 23, -63], shadow)
+          L([n * 9, -69, n * 14, -70, n * 16, -68], ink, 2)
+          if (W.daylight(g.s)) r(n * 12 - 1, -69, 3, 4, ink)
+          E(n * 31, -58, 2, 3, brass)
+          r(n * 31 - 1, -61, 2, 2, cream)
+        } else {
+          r(n * 11 - 1, -71, 3, 6, ink)
+          if (tint === 1) r(n * 11 - 5, -77, 11, 3, ink)
         }
-        r(n * 11 - 1, -71, 3, 6, ink)
       }
-      if (staff) r(-4, -71, 8, 2, ink)
       L([-3, -66, -5, -62, 0, -61], shadow)
       L([-5, -57, -3, -56, 3, -56, 6, -58], dark, 2)
       if (staff) {
@@ -223,6 +228,14 @@
         L([-28, -88, -19, -98, -9, -102, 7, -102, 20, -97, 27, -90], '#cfb08e', 3)
         L([-26, -85, -18, -87, -9, -95], '#b09886', 2)
         L([-31, -94, -26, -106, -14, -111, -9, -110], '#e6d3ac', 2)
+        for (let j = 0; j < 4; j++) {
+          L([-23 + j * 5, -104, -30 + j * 5, -97, -31 + j * 5, -88 + j], j % 2 ? '#b8aaa2' : '#dcd2c1', 2)
+          L([2 + j * 4, -104, 13 + j * 4, -99, 23 + j * 3, -88], j % 2 ? '#c6b6a4' : '#e3d4b5', 2)
+        }
+        L([14, -101, 29, -105, 39, -112], ink, 4)
+        L([14, -101, 29, -105, 39, -112], brass, 2)
+        E(38, -111, 4, 4, red)
+        E(38, -111, 2, 2, gold)
         r(23, -98, 11, 4, red)
         r(27, -101, 4, 10, rust)
       } else {
@@ -231,7 +244,17 @@
         r(-32, -98, 63, 12, ink)
         r(-32, -95, 63, 8, light)
         for (let j = -30; j < 31; j += 5) r(j, -94, 2, 7, coat)
-        r(-12, -94, 19, 9, pale)
+        if (tint === 1) {
+          L([-27, -64, -19, -56, -8, -60, 6, -60, 19, -55, 28, -66, 23, -51, 11, -43, -8, -45, -24, -50], dark, 5)
+          L([-12, -58, -5, -60, 5, -60, 13, -58], ink, 3)
+          r(-20, -88, 40, 4, ice)
+        } else {
+          r(-12, -94, 19, 9, pale)
+          for (const n of [-1, 1]) {
+            E(n * 29, -75, 7, 15, ink)
+            E(n * 29, -75, 5, 12, '#995b45')
+          }
+        }
       }
       for (const n of [-1, 1]) {
         E(26 * n, -4, 17, 8, ink)
@@ -241,7 +264,7 @@
       }
       P(-46, -25, 14, 22, ['#fcffd045', '#030b3135'], 23)
     })
-    g.twitch.push({ x, y, k })
+    g.twitch.push({ x, y, k, staff })
   }
   function gauge(c, x, y, r, n, active = true) {
     const { ellipse: e, line: l, rect: b, halo } = c
@@ -498,13 +521,31 @@
     } else {
       paper(c, nx - nw * 0.4, shelf - 66, nw * 0.8, 51)
       const cap = s.berth ? (s.t < s.berth.ready ? '回执审核' : '回执已到') : '冬季收件'
-      write(nx, shelf - 40, nw * 0.82, 42, [cap, s.berth ? W.zones[s.berth.zone][0] : '06—18时'], 'red')
+      write(
+        nx,
+        shelf - 40,
+        nw * 0.82,
+        42,
+        [cap, s.berth ? W.zones[s.berth.zone][0].slice(0, small ? 4 : undefined) : '06—18时'],
+        'red'
+      )
       hit('paper', nx, shelf - 43, nw, 61, s.berth ? 'leave:news' : '@read', '看当日公告')
     }
     lamp(c, w * 0.323, safe - 2)
     lamp(c, w * 0.677, safe - 4)
     table(c, shelf)
     watcher(c, g, cx, shelf + 6, rank)
+    const night = !W.daylight(s)
+    c.placed(cx, shelf, rank, () => {
+      const wool = night ? '#b74a30' : '#d79134'
+      c.ellipse(-18, -6, 12, 9, dark)
+      c.ellipse(-18, -7, 11, 7, wool)
+      for (let j = 0; j < 4; j++) l(-25 + j * 3, -4, -21 + j * 3, -13, gold)
+      c.path([-18, -7, 1, -3, 7, -6, 12, -4, 21, -7], wool, 2)
+      r(10, -10, 15, 13, wool)
+      for (let j = 11; j < 25; j += 4) r(j, -10, 1, 11, cream)
+    })
+    g.knit = { x: cx, y: shelf, k: rank }
     hit('staff', cx, shelf - rank * 52, 90 * rank, 115 * rank, '@talk', '听秦姨说两句')
     cup(c, g, cx + rank * 65, shelf + 8, 0.84 * rank)
     r(cx - 19, shelf - 1, 38, 13, ink)
@@ -648,7 +689,7 @@
         yy,
         small ? 61 : 55,
         18,
-        (urgent ? '急·' : '') + name,
+        (urgent ? (small ? '急' : '急·') : '') + name,
         z === p.focus ? 'pick' : urgent ? 'danger' : 'tag'
       )
       hit(
@@ -664,7 +705,7 @@
     }
     const text = on !== undefined ? '已钉 · ' + W.zones[on][0] : '红钉 · 钉到住处'
     const px = x - b * 0.24,
-      py = y - d * 0.37
+      py = y + d * (small ? 0.39 : -0.37)
     pin(c, px - b * 0.13, py + 6, rust)
     write(px, py, b * 0.54, 22, text, 'tag')
     hit('route', px, py, b * 0.49, 32, '@hold:pin', text, { drag: 'pin' })
@@ -680,6 +721,8 @@
     gauge(c, mx, my, rad, 0.88 - 0.21 * q.dry, q.dry !== null)
     gauge(c, cx + bw * 0.322, my, rad, 0.86 - 0.21 * q.cold, q.cold !== null)
     write(cx, top + hh * 0.44, bw * 0.44, hh * 0.9, [W.date((q.day - 1) * W.D).md, q.path], 'yellow')
+    write(mx, top + hh * 0.88, bw * 0.28, 16, '水压', 'tag')
+    write(cx + bw * 0.322, top + hh * 0.88, bw * 0.28, 16, '暖管', 'tag')
     const off = Haven.horizon(s)
     if (off)
       wheel(
@@ -896,7 +939,7 @@
       col(3),
       row(3),
       s.heat ? '暖贴 ×' + s.heat : '补暖贴',
-      s.heat ? '@hold:patch' : 'leave:shop',
+      s.heat ? '@hold:patch' : 'leave:depot',
       { drag: s.heat ? 'patch' : '' }
     )
     const x = col(4),
@@ -941,6 +984,44 @@
       current.alert ||
       '拉动暖贴分给衣襟或床袋。水台接水，也能按物件再按去处。'
   }
+  function visitor(c, x, y, k, n) {
+    const { rect: r, ellipse: e, path: L, shape: S } = c
+    const a = ['#764445', '#324769', '#1c5153', '#bd6725', '#5d3653'][n],
+      b = ['#af6256', '#577798', '#368781', '#e8a64b', '#945378'][n]
+    c.placed(x, y, k, () => {
+      S([-38, 0, -36, -32, -26, -43, -17, -46, 17, -46, 32, -40, 37, -26, 39, 0], ink)
+      S([-35, 0, -32, -31, -23, -41, 14, -43, 30, -37, 34, -29, 36, 0], a)
+      for (let i = -35; i < 0; i += 9) L([-30, i, -16, i + 4, 11, i + 4, 32, i], b, 3)
+      e(0, -59, 27, 27, ink)
+      e(0, -59, 24, 25, n === 2 ? '#815849' : dark)
+      e(0, -73, 27, 20, ink)
+      e(0, -73, 24, 17, b)
+      if (n === 0 || n === 4) {
+        e(0, -91, 9, 9, ink)
+        e(0, -92, 7, 7, gold)
+        for (let j = -16; j < 22; j += 6) L([j, -83, j - 2, -72, j + 1, -67], a, 2)
+      }
+      r(-28, -73, 56, 12, ink)
+      r(-26, -71, 52, 8, a)
+      for (let i = -25; i < 25; i += 5) r(i, -71, 2, 7, b)
+      if (n === 3 || n === 1)
+        for (const i of [-1, 1]) {
+          e(i * 21, -60, 6, 15, dark)
+          e(i * 22, -60, 5, 13, n === 3 ? pale : '#b8855b')
+        }
+      L([-23, -48, -11, -40, 11, -40, 23, -48], ink, 12)
+      L([-23, -48, -11, -40, 11, -40, 23, -48], n % 2 ? rust : '#ca9c68', 8)
+      if (n === 4) L([8, -60, 16, -54, 23, -37, 19, -29, 26, -17], dusk, 10)
+      if (n === 3 || n === 0) {
+        L([-23, -39, -18, -15, 18, -15, 22, -38], ink, 6)
+        r(-20, -30, 40, 34, ink)
+        r(-17, -28, 34, 32, n ? deep : oak)
+        r(-17, -26, 34, 9, n ? teal : tan)
+        r(-9, -21, 18, 7, pale)
+        r(-15, -10, 30, 7, slate)
+      }
+    })
+  }
   function queue(c, g) {
     const { s, end, safe, w, hit, write, p } = g
     const q = Haven.ticket(s)
@@ -980,10 +1061,9 @@
     const k = Math.min((end - middle) / 118, w / 505)
     for (let id = 0; id < 2; id++) {
       const x = w * (id ? 0.795 : 0.205)
-      watcher(c, g, x + (id ? 17 : -17), y - 15, k * 0.73, false, id * 2)
-      watcher(c, g, x, y + 26, k * 0.84, false, 2 - id)
-      if (q.number - q.first === 2 && q.lane === id)
-        watcher(c, g, x + (id ? 39 : -39), y + 34, k * 0.89, false, 1)
+      visitor(c, x + (id ? -20 : 20), y - 15, k * 0.88, id + 1)
+      visitor(c, x + (id ? 17 : -17), y + 26, k * 1.08, id ? 3 : 0)
+      if (q.number - q.first === 2 && q.lane === id) visitor(c, x + (id ? -32 : 32), y + 33, k * 0.91, 4)
       c.rect(x - 38, y + 20, 77, 8, slate)
       c.rect(x - 38, y + 23, 77, 2, brass)
     }
@@ -1164,7 +1244,7 @@
         if (flap) g.flutter.push([x, top + 4])
       }
     }
-    const x = blind ? pos(blind) : corner + 5
+    const x = blind ? pos(blind) : corner - 3
     const blanketW = rail * 0.199
     r(x - blanketW / 2, top + 2, blanketW, loft - top + 4, ink)
     for (let j = -blanketW / 2 + 2; j < blanketW / 2 - 3; j += 6) {
@@ -1178,9 +1258,18 @@
     for (let i = 1; i <= 5; i++) {
       const cx = pos(i)
       if (i === blind) continue
-      hit('gap' + i, cx, top + 22, rail * 0.196, 56, 'blind:' + i, '第' + i + '道窗缝', {
-        accept: { blind: 'blind:' + i },
-      })
+      hit(
+        'gap' + i,
+        cx,
+        top + 22,
+        rail * 0.196,
+        56,
+        'blind:' + i,
+        '第' + i + '道窗缝' + (i === bed.gap && !bed.plugged ? '，纸条在飘' : '，纸条垂下'),
+        {
+          accept: { blind: 'blind:' + i },
+        }
+      )
     }
     hit('curtain', x, (top + loft) / 2, blanketW, loft - top, '@hold:blind', '挡风帘', { drag: 'blind' })
     write(x, loft - 17, blanketW + 29, 20, bed.plugged ? '帘子' : '挡风帘', 'tag')
@@ -1197,35 +1286,132 @@
     hit('pipes', mx, loft - 10, w * 0.22, 45, '@pipes', '摸窗下暖气')
     const foot = tableY - 7,
       bedH = foot - loft
-    r(0, loft + 3, w, bedH + 25, dark)
-    for (let i = 0; i < 2; i++) {
-      const ax = i ? w - 9 : 1
-      r(ax, loft - 39, 9, bedH + 52, ink)
-      r(ax + 1, loft - 37, 6, bedH + 47, '#947675')
-      r(ax + 2, loft - 37, 2, bedH + 48, pale)
+    r(0, loft, w, bedH + 23, dark)
+    r(0, loft, w, 8, oak)
+    r(0, loft, w, 2, tan)
+    const start = w * 0.254
+    const left = w * 0.087,
+      right = w * 0.91
+    const pole = (x, y, d) => {
+      r(x - 5, y, 10, d, ink)
+      r(x - 3, y + 2, 6, d - 3, '#546878')
+      r(x - 2, y + 1, 2, d - 2, ice)
+      e(x, y, 5, 4, ink)
+      e(x - 1, y - 1, 3, 2, brass)
+      for (const i of [y + 13, y + d - 8]) {
+        r(x - 6, i, 12, 6, ink)
+        r(x - 5, i + 1, 10, 3, '#88776b')
+        r(x - 2, i + 2, 3, 2, cream)
+      }
     }
-    r(10, loft + 4, w - 20, bedH + 4, slate)
-    r(13, loft + 7, w - 26, bedH - 9, '#788e9c')
-    patch(14, loft + 9, w - 28, bedH - 15, ['#1c275f42', '#eaffffc1'], 400)
-    const start = w * 0.215
-    S([18, foot - 8, 24, loft + 14, start - 7, loft + 10, start + 3, foot - 13], cream)
-    l(20, foot - 11, start - 2, foot - 16, '#547589', 2)
-    const d = bedH - 17
-    const ux = rolled ? start : w * 0.695,
+    for (const n of [-1, 1]) {
+      const x = n < 0 ? left : right
+      pole(x, loft - 40, bedH + 56)
+      l(x, loft - 35, x + n * w * 0.082, loft - 7, ink, 7)
+      l(x, loft - 35, x + n * w * 0.082, loft - 7, '#83959c', 3)
+    }
+    const bagX = w * 0.602
+    r(bagX - 23, loft - 22, 46, 24, ink)
+    r(bagX - 21, loft - 20, 42, 21, oak)
+    r(bagX - 21, loft - 20, 42, 7, tan)
+    for (const n of [-1, 1]) r(bagX + n * 13 - 2, loft - 21, 4, 22, pale)
+    c.path([bagX - 8, loft - 21, bagX - 8, loft - 27, bagX + 8, loft - 27, bagX + 8, loft - 21], ink, 3)
+    hit('luggage', bagX, loft - 16, 55, 37, '@gear', '摸行囊里的暖具')
+    const fx = w * 0.389
+    if (s.flask) flask(c, g, fx, loft, 0.73, s.flask.sips, s.t - s.flask.filled < 6 * W.H)
+    else cup(c, g, fx, loft, 0.93, false)
+    hit('kettle', fx, loft - 16, 49, 41, '@bottle', '查床头水量')
+    S([left, loft + 4, right, loft + 4, w - 12, foot + 6, 10, foot + 6], ink)
+    S([left + 3, loft + 7, right - 2, loft + 7, w - 21, foot - 11, 19, foot - 11], '#8293a5')
+    for (let j = loft + 9; j < foot - 10; j += 6) {
+      const a = left - (j - loft) * 0.45
+      l(Math.max(20, a), j, w - Math.max(20, a), j, '#adc8ce66')
+    }
+    patch(left + 4, loft + 12, w - 2 * left - 8, bedH - 25, ['#1c275f42', '#eaffffad'], 220)
+    r(15, foot - 12, w - 29, 14, slate)
+    r(15, foot - 12, w - 29, 3, '#abc8cd')
+    r(13, foot - 4, w - 24, 8, ink)
+    r(13, foot - 3, w - 24, 3, '#8a6b60')
+    const px = w * 0.159,
+      py = loft + bedH * 0.43,
+      pr = w * 0.097,
+      ph = Math.round(bedH * 0.31)
+    e(px, py + 6, pr + 4, ph, slate)
+    S(
+      [
+        px - pr,
+        py + ph,
+        px - pr + 5,
+        py - 5,
+        px - pr + 12,
+        py - ph - 5,
+        px + pr - 5,
+        py - ph,
+        px + pr + 3,
+        py + ph,
+      ],
+      oak
+    )
+    e(px, py, pr, ph, '#c3926e')
+    e(px - 1, py - 4, pr - 3, ph - 4, pale)
+    e(px, py - 8, pr - 7, ph - 6, cream)
+    for (const i of [-1, 1]) {
+      c.path([px + i * (pr - 8), py - 12, px + i * (pr - 18), py - 10, px + i * (pr - 25), py - 6], '#d8af77', 2)
+      c.path([px + i * (pr - 6), py + 10, px + i * (pr - 20), py + 4], '#eebc85', 2)
+    }
+    l(px - pr * 0.65, py + ph - 6, px + pr * 0.7, py + ph - 9, white, 2)
+    const ux = rolled ? start : w * 0.683,
       uw = w - ux - 18
-    r(ux, loft + 10, uw, d, jade)
-    for (let i = 0; i < uw; i += 14) {
-      r(ux + i, loft + 10, Math.min(11, uw - i), d, teal)
-      r(ux + i + 1, loft + 10, 2, d, '#99c9b9')
-    }
-    for (let j = 5; j < d; j += 13) r(ux, loft + 10 + j, uw, 3, '#fff8d046')
-    r(ux, loft + 10, 8, d, pale)
-    r(ux + 3, loft + 10, 3, d, tan)
+    const quilt = [
+      ux + 3,
+      loft + 2,
+      right - 7,
+      loft - 3,
+      w - 17,
+      foot - 10,
+      w - 19,
+      foot + 1,
+      ux - 10,
+      foot,
+      ux - 11,
+      foot - 19,
+    ]
+    S(quilt, ink)
+    c.clip(quilt, () => {
+      r(ux - 9, loft - 1, uw, bedH + 3, teal)
+      for (let i = 0; i < uw + 22; i += 16) {
+        const n = ux - 9 + i
+        const shift = (n / w - 0.5) * w * 0.172
+        l(n, loft, n + shift, foot, '#175665', 6)
+        l(n + 3, loft, n + 3 + shift, foot, '#7ec4b9', 2)
+      }
+      for (let j = 0; j < bedH; j += 15) {
+        r(ux - 11, loft + 3 + j, uw + 12, 4, '#ffefb942')
+        r(ux - 11, loft + 1 + j, uw + 12, 1, '#fbd58293')
+      }
+      for (let i = 0; i < uw; i += 33) {
+        const xx = ux + i
+        S([xx, loft + 4, xx + 7, loft + 1, xx + 16, foot - 8, xx + 12, foot + 1], '#00163845')
+        l(xx + 8, loft + 2, xx + 17, foot - 12, '#e7fcdc4e', 2)
+      }
+      c.fade(ux - 10, loft, uw + 10, bedH, '#f6d38656', '#031a3896')
+      r(ux - 6, foot - 14, uw + 9, 3, '#85bdac')
+      r(ux - 6, foot - 8, uw + 9, 3, deep)
+      l(ux + 8, loft + 1, ux - 6, foot - 7, cream, 10)
+      l(ux + 11, loft + 1, ux - 3, foot - 7, tan, 2)
+      patch(ux, loft + 7, uw - 8, bedH - 12, ['#10133a36', '#ffebbc41'], 150)
+    })
+    for (const n of [11, w - 12]) pole(n, loft - 7, bedH + 20)
     if (!rolled) {
-      r(ux - 6, loft + 13, 10, d - 5, deep)
-      e(ux - 1, foot - 10, 10, 6, ink)
-      e(ux - 1, foot - 10, 8, 4, aqua)
-      e(ux, foot - 9, 3, 2, deep)
+      for (let i = 0; i < 3; i++) {
+        const rx = ux + 7 + i * 5,
+          ry = foot - 10 - i * 10
+        e(rx, ry, 21, 9, ink)
+        e(rx, ry - 1, 19, 6, i % 2 ? teal : jade)
+        e(rx + 2, ry - 2, 13, 4, aqua)
+        e(rx + 3, ry - 2, 8, 3, deep)
+        l(rx + 5, ry - 6, w - 22 - i * 4, ry - 7, '#baf1d657')
+      }
       write(start * 0.56, foot - 17, start, 18, '枕头', 'tag')
       write(ux + uw * 0.5, foot - 17, uw, 23, '拉开被卷', 'pick')
       hit('roll', ux + uw * 0.5, loft + bedH * 0.5, uw + 9, bedH, '@hold:roll', '被卷，拉到枕头', {
@@ -1251,7 +1437,7 @@
     table(c, tableY)
     const by = tableY + (end - tableY) * 0.525
     const knob = small ? w * 0.19 : w * 0.135,
-      left = w * 0.31,
+      lampLeft = w * 0.31,
       mid = w * 0.625
     const face = (xx, ww, v, id, values, format) => {
       board(c, xx - ww * 0.46, by - 29, ww * 0.92, 55, deep)
@@ -1260,7 +1446,7 @@
     }
     const alarm = (n) => (n ? (n < 120 ? n + ' 分钟' : n / 60 + ' 小时') : '自然醒')
     face(knob, small ? w * 0.34 : w * 0.233, p.alarm, 'alarm', Haven.alarms(), alarm)
-    const lampX = small ? w * 0.465 : left
+    const lampX = small ? w * 0.465 : lampLeft
     l(lampX, by - 35, lampX, by - 13, ink, 3)
     e(lampX, by - 6, 13, 14, ink)
     e(lampX, by - 7, 11, 11, brass)
@@ -1339,11 +1525,21 @@
       }
     }
     if (t && t % 3900 > 3730)
-      for (const { x, y, k } of g.twitch)
-        for (const n of [-1, 1]) {
-          r(x + (n * 11 - 2) * k, y - 71 * k, 5 * k, 6 * k, '#ffdfa2')
-          r(x + (n * 11 - 2) * k, y - 68 * k, 5 * k, k, ink)
-        }
+      for (const { x, y, k, staff } of g.twitch)
+        if (!staff)
+          for (const n of [-1, 1]) {
+            r(x + (n * 11 - 2) * k, y - 71 * k, 5 * k, 6 * k, '#ffdfa2')
+            r(x + (n * 11 - 2) * k, y - 68 * k, 5 * k, k, ink)
+          }
+    if (g.knit) {
+      const { x, y, k } = g.knit
+      const lift = Math.round(Math.sin(t / 360) * 4)
+      for (const n of [-1, 1]) {
+        l(x + (17 + n * 8) * k, y - 6 * k, x + (17 - n * 10) * k, y - (22 + n * lift) * k, ink, 3)
+        l(x + (17 + n * 8) * k, y - 6 * k, x + (17 - n * 10) * k, y - (22 + n * lift) * k, pale)
+        e(x + (17 - n * 10) * k, y - (22 + n * lift) * k, 2, 2, rust)
+      }
+    }
     for (const [x, y] of g.flutter) {
       l(x + 14, y + 6, x + 29, y + Math.sin(t * 0.009) * 4 + 7, white, 3)
       l(x + 30, y + 6, x + 39, y + 2, '#fffde2af')

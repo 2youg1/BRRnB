@@ -26,7 +26,7 @@ def drag(g, start, target):
 
 def photo(g, name):
     stage["full"](g, "haven")
-    if root:
+    if root and name in {"entry","queue","bunk","roll","small","smallmap","smallpack","aided","wake","error","receipt","shelter"}:
         g.page.mouse.move(1, 1)
         g.page.wait_for_timeout(265)
         g.page.screenshot(path=Path(root)/(name+".png"))
@@ -87,15 +87,65 @@ def main(browser, url, _):
     obj(g,"queue").click()
     desk(g,"rent")
     photo(g,"bunk")
-    if "红帘" in page.locator(".hv-caption").inner_text() or page.evaluate("key=>!Haven.cot(JSON.parse(localStorage.getItem(key))).plugged",web["save_key"]):
-        gap=page.evaluate("key=>Haven.cot(JSON.parse(localStorage.getItem(key))).gap",web["save_key"])
-        drag(g,"curtain","gap"+str(gap))
+    for gap in page.locator('[data-obj^="gap"]').all():
+        if "在飘" in gap.get_attribute("aria-label"):
+            drag(g,"curtain",gap.get_attribute("data-obj"))
+            break
     drag(g,"roll","pillow")
     photo(g,"roll")
-    obj(g,"lights").click()
+    state = g.data()
+    go("escape")
+    assert page.locator("#panels.resting").count()
+    go("close")
+    g.reload()
+    assert g.data()==state
+    obj(g,"alarm").focus()
+    page.keyboard.press("ArrowRight")
+    assert g.data()["havenShift"]["alarm"]==90
+    obj(g,"lights").focus()
+    page.keyboard.press("Enter")
     photo(g,"wake")
     assert g.data()["dream"]["kind"]=="berth",g.data()["havenShift"]
     g.close()
 
+def mobile(browser,url,_):
+    g = Game(browser,url,320,568,touch=True)
+    page,go = g.page,g.go
+    page.set_default_timeout(8500)
+    page.evaluate("""key=>{
+      const s=W.create(2030,'ice')
+      localStorage.setItem(key, JSON.stringify(s))
+      localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({sound:false,still:true,big:true}))
+    }""",web["save_key"])
+    g.reload()
+    go("nav:area:4","nav:winter")
+    photo(g,"small")
+    obj(g,"map").tap()
+    photo(g,"smallmap")
+    obj(g,"pack").tap()
+    photo(g,"smallpack")
+    obj(g,"patch").tap()
+    obj(g,"bed").tap()
+    assert g.data()["bedPatch"]
+    g.reload()
+    assert g.data()["bedPatch"]
+    obj(g,"cloth").tap()
+    obj(g,"coat").tap()
+    assert g.data()["localHeat"]["liner"]
+    page.evaluate("""key=>{
+      const s=JSON.parse(localStorage.getItem(key))
+      s.frost={at:s.t,load:80,numb:80,bite:50,damp:2,pernio:0,flare:0,seen:false}
+      localStorage.setItem(key, JSON.stringify(s))
+    }""",web["save_key"])
+    g.reload()
+    go("haven:rescue:shelter")
+    assert g.data()["frost"]["seen"]
+    photo(g,"aided")
+    page.set_viewport_size({"width":1024,"height":768})
+    page.wait_for_timeout(100)
+    obj(g,"fold").click()
+    photo(g,"shelter")
+    g.close()
+
 if __name__ == "__main__":
-    web["check"](main)
+    web["check"](main,mobile)
