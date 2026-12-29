@@ -1204,10 +1204,21 @@
     if (venue)
       venue.view().mount(same, cfg.still, (ms) => {
         if (Venues.active(s) !== key) return false
+        const prior = s
         const result = W.step(s, key, 'clock', String(ms))
         if (result.error) return false
         s = result.s
         persist()
+        if (venue.view().continuous) {
+          if (Venues.active(s) !== key) {
+            venue.view().after(prior, s, [key, 'clock', String(ms)], result.events)
+            if (s.mode !== 'city') path = []
+            render()
+            return false
+          }
+          Foley.action(prior, s, [key, 'clock', String(ms)], cfg.still)
+          return s
+        }
         return true
       })
     if (key.startsWith('building:') && !same && !cfg.still)

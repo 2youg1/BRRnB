@@ -38,7 +38,8 @@
 - 货运交接台、装卸工、码头猫、车门、垫布、货笼与绑带由项目内的[绘图代码](../game/dock-art.js)和[动画样式](../game/dock.css)绘制。俯视图沿用[货厢](../game/cargo.js)的床铺、工具箱和地板，动作声使用已有[拟音](../game/foley.js)。
 - [停车场绘图](../game/camp-art.js)和[交互动画](../game/camp.css)由项目内代码绘制。街灯、厢车、值守员、风挡、班车和寝具均为原创 SVG。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
-- 北泽寄售棚、收车师傅、手电、铭牌、车体局部、驾驶仪表和路锥由项目内[绘图代码](../game/motors-art.js)与[样式](../game/motors.css)绘制。车身配色取自原有[车源目录](../game/motorpool.js)，冷启动等动作用已有[拟音](../game/foley.js)。
+- [老板的表情图集](../game/art/foreman.png)由 OpenAI 图像生成工具于 2026 年 12 月 29 日依据项目方提供的参考图绘制。四列三行共十二格，原件未修改，供车行等场景按[人物动作](../game/foreman.js)取帧。可替换为同阵列图集，沿用上文的素材分发说明。
+- 北泽寄售棚、收车师傅、手电、铭牌、车体局部、驾驶仪表和路锥由项目内[绘图代码](../game/motors-art.js)、[车场与柜台](../game/motors-yard.js)、[试车道](../game/motors-road.js)与[样式](../game/motors.css)绘制。车身配色取自原有[车源目录](../game/motorpool.js)，冷启动等动作用已有[拟音](../game/foley.js)。
 
 ## 运行依赖
 

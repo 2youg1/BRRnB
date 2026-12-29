@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.TestTrack) require('./test-track.js')
   const desk = (s) => s.loc === 0 || s.loc === 4
   const opens = (s) => s.t % 86400 >= 28800 && s.t % 86400 < 64800
   const stop = (s) =>
@@ -18,7 +19,7 @@
     return ui.row(
       'nav:motors',
       desk(s) ? location(s) + ' · 寄售场' : '北泽寄售 · 见卖家',
-      (meeting(s) ? '看车 · 试开 · 议价' : '挂牌 · 快收 · 换车') + '　08:00–18:00',
+      (meeting(s) ? '看车 · 试开 · 议价' : '挂牌 · 收购 · 换车') + '　08:00–18:00',
       opens(s) ? '进场' : '已收车',
       'truck'
     )
@@ -118,6 +119,63 @@
       )?.[0] || ''
     )
   }
+  const tools = {
+    plate: ['沿铆钉之间擦开污泥。', 23, 47, 31],
+    tyre: ['顺着轮胎边沿，用粉笔轻擦四位压印。', 22, 61, 15],
+    paint: ['从左边斜照胶条，灯管的倒影移到门中间时停下。', 16, 53, 2],
+    seam: ['从门把顶端往下压，听锁舌有没有回弹。', 68, 27, 2],
+    lining: ['从下沿向上掀开灰毡，看看夹板下面。', 49, 81, 2],
+  }
+  const cursor = (k) => ({ x: tools[k][1], y: tools[k][2], progress: 0 })
+  const reveal = (k, tool) => tool.progress === tools[k][3]
+  function stroke(k, tool, x, y) {
+    tool.x = x
+    tool.y = y
+    if (reveal(k, tool)) return
+    if (k === 'plate' || k === 'tyre') {
+      const stamp =
+        k === 'plate'
+          ? [
+              [28, 47],
+              [39, 47],
+              [50, 47],
+              [61, 47],
+              [72, 47],
+            ]
+          : [
+              [29, 57],
+              [42, 50],
+              [55, 45],
+              [68, 44],
+            ]
+      for (const [j, [a, b]] of stamp.entries())
+        if (Math.abs(x - a) <= 9 && Math.abs(y - b) <= 14) tool.progress |= 1 << j
+    }
+    if (k === 'paint' && y >= 25 && y <= 73) {
+      if (x < 35) tool.progress = 1
+      if (x >= 45 && x <= 62 && tool.progress === 1) tool.progress = 2
+    }
+    if (k === 'seam' && Math.abs(x - 68) <= 13) {
+      if (y < 42) tool.progress = 1
+      if (y > 60 && tool.progress === 1) tool.progress = 2
+    }
+    if (k === 'lining' && x >= 22 && x <= 76) {
+      if (y > 65) tool.progress = 1
+      if (y < 40 && tool.progress === 1) tool.progress = 2
+    }
+  }
+  function examine(u, text, details, api) {
+    api.assert(u.spot && typeof text === 'string' && text.length < 440, '手电没有对准车。')
+    const pieces = text.split('/')
+    api.assert(pieces.length <= 48, '慢一点，手电没跟上。')
+    for (const sample of pieces) {
+      api.assert(/^\d{1,3}\.\d{1,3}$/.test(sample), '手在车外。')
+      const [x, y] = sample.split('.').map(Number)
+      api.assert(x <= 100 && y <= 100, '手在车外。')
+      stroke(u.spot, u.tool, x, y)
+    }
+    u.reply = reveal(u.spot, u.tool) ? details[u.spot][1] : tools[u.spot][0]
+  }
   const marked = (v) => fields.every((f) => Object.hasOwn(v.notes, f))
   function newCheck(s, id) {
     const p = vehicle(s, id)
@@ -144,9 +202,24 @@
     const issue = near(p) || p.door >= 4 || p.trim >= 52 || p.odor || p.wear >= 0.5
     return !issue || v.proof.length > 1 ? cap : Math.floor(cap / 2000) * 1000
   }
+  function concession(d, k) {
+    if (k === 'tyre') return '“' + d.code + '……我光顾着看胎纹了。这一对得换，我认。”'
+    if (k === 'paint') return '“那块？准是压线喷的。怪我没问细，这儿我认。”'
+    if (k === 'seam') return '“您轻点摔。下边开到了' + d.seam + '毫米，锁舌得调，我认。”'
+    if (k === 'lining')
+      return d.p.odor
+        ? '“别往外抖了。还说柠檬片管用呢，清洗钱我认。”'
+        : '“这里冻得硬邦邦的，开了暖风才渗水。这个我认。”'
+    if (k === 'motor')
+      return d.noise === 'fan'
+        ? '“风扇忽快忽慢，连灯都跟着闪。您耳朵真好，我认。”'
+        : '“凉车就这么响，我听着也犯怵。行，异响我认。”'
+    return '“行，白纸黑字。咱们谈谈零头。”'
+  }
   function argue(s, u, a, b, api) {
     const v = depot(s, u.id)
-    const { p, details } = detail(s, u.id)
+    const d = detail(s, u.id),
+      { p, details } = d
     api.assert(p.checked === 2 && !v.legacy, '车主只认验车单。')
     if (a === 'point') {
       api.assert(b === 'report' || Object.hasOwn(v.notes, b), '笔记本上没有这一项。')
@@ -154,10 +227,14 @@
       const match = b === 'report' ? !!ceiling(p) : v.notes[b] === 1 && details[b][3]
       if (match) {
         v.proof.push(b)
-        u.reply = b === 'report' ? '“行，白纸黑字。咱们谈谈零头。”' : '“这个我认。要不您报个实价？”'
+        u.reply = concession(d, b)
       } else
         u.reply =
-          b === 'report' ? '“复验跟我报的没差多少，真不能再少了。”' : '“再看看笔记，这条可不能往我车上安。”'
+          b === 'report'
+            ? '“复验跟我报的没差多少，真不能再少了。”'
+            : v.notes[b] === 0
+              ? '“您自己还在这条上写了「' + details[b][2][0] + '」。再看看？”'
+              : '“再看看笔记，这条可不能往我车上安。”'
     } else {
       const cut = Number(b) * 100
       api.assert(
@@ -195,7 +272,7 @@
     api.pay(s, '试车保证金', deposit / 100)
     const row = s.l.entries.at(-1)
     row.motorKey = u.id
-    u.trial = { bond: row.id, brake: false, notch: 0, lane: 0, road: 0 }
+    u.trial = { bond: row.id, brake: false, notch: 0, road: 0 }
   }
   function refund(s, u, api) {
     const old = s.l.entries.findLast((row) => row.id === u.trial.bond)
@@ -228,22 +305,44 @@
     )
     s.l.entries.at(-1).motorService = { id, serial: serial(s, id) }
   }
-  const courses = (s, id) => {
-    const { side } = detail(s, id)
-    return [
-      [side, 'gas', '起步 · 绕开雪堆'],
-      [0, 'coast', '松踏板 · 过减速带'],
-      [-side, 'gas', '给电或油 · 进回车道'],
-      [0, 'stop', '对准白线 · 刹停'],
-    ]
+  function route(s, id) {
+    const { p, side } = detail(s, id)
+    const snow = W.forecast(s)
+    return TestTrack.course(p, side, snow.sky === '小雪' || snow.storm)
+  }
+  function track(s, u, a, b, api) {
+    const t = u.trial,
+      c = t.car
+    api.assert(c && t.road < 4, '先记下启动的动静，停稳以后再交钥匙。')
+    const old = t.road,
+      faults = c.faults,
+      elapsed = Math.floor(c.ticks / 900)
+    if (c.hit) {
+      api.assert(a === 'recover', '按下双闪，等师傅帮你挪车。')
+      u.reply = TestTrack.recover(t, route(s, u.id))
+    } else if (c.spill === 1) {
+      api.assert(a === 'wipe', '玻璃上都是水珠，拨一下雨刷。')
+      c.spill = 2
+      u.reply = '刮片擦过玻璃，杯子终于放稳了。'
+    } else if (a === 'gear') {
+      api.assert(['P', 'R', 'N', 'D'].includes(b), '挡位不对。')
+      api.assert(!c.speed && c.foot === 'b', '踩刹车停稳，再换挡。')
+      u.reply = TestTrack.shift(t, b)
+    } else {
+      const input = TestTrack.parse(b)
+      api.assert(a === 'clock' && input, '试车操作没对上。')
+      u.reply = TestTrack.drive(t, route(s, u.id), ...input) || u.reply
+    }
+    const time = (t.road - old) * 3 + c.faults - faults + Math.floor(c.ticks / 900) - elapsed
+    if (time) api.advance(s, time)
   }
   function trial(s, u, a, b, api) {
     const t = u.trial
     const v = depot(s, u.id)
-    const { p } = detail(s, u.id)
     const problem = driveStop(s)
     api.assert(!problem, problem)
     if (a === 'borrow') {
+      const p = vehicle(s, u.id)
       api.assert(
         !t && u.key && marked(v) && p.checked < 2 && (v.paper || p.checked === 1),
         '先对好钥匙、旧票和车身记录。'
@@ -271,53 +370,35 @@
     }
     api.assert(t.notch === 2, '还没启动。')
     if (a === 'listen') {
-      api.assert(t.road === 0 && ['0', '1'].includes(b), '已经离开冷车位。')
+      api.assert(!t.car && ['0', '1'].includes(b), '已经离开冷车位。')
+      t.car = TestTrack.fresh()
       v.notes.motor = +b
       u.reply = '教练把装着茶水的杯子扣进杯架，示意看路。'
       return
     }
     api.assert(v.notes.motor !== undefined, '先记下冷启动的动静。')
-    const course = courses(s, u.id)[t.road]
     if (a === 'return') {
-      api.assert(!course, '车还没停回白线里。')
+      api.assert(t.road === 4 && TestTrack.valid(t), '车还没停回白线里。')
       refund(s, u, api)
       if (Motorpool.is(u.id)) Motorpool.inspect(s, 'check', u.id, api)
       else Garage.act(s, 'garage', 'inspect', u.id, api)
+      v.run = { faults: t.car.faults, ticks: t.car.ticks, spill: !!t.car.spill }
       delete u.trial
-      u.reply = '“车停稳了。验车单有两联，留着那联好讲价。”'
+      u.reply = t.car.spill
+        ? '“刚沏的一杯……先把复验单拿好。我去拿抹布。”'
+        : t.car.faults
+          ? '“路锥我扶好了，您也把这联收好。有什么不对的就指出来。”'
+          : '“好手艺。热茶一滴没洒，您看看单子，咱们谈价。”'
       api.advance(s, 6)
       return
     }
-    api.assert(course, '已经停稳了。')
-    if (a === 'steer') {
-      api.assert(['-1', '0', '1'].includes(b), '方向盘到头了。')
-      t.lane = Number(b)
-      return
-    }
-    api.assert(a === 'pedal' && ['gas', 'coast', 'stop'].includes(b), '脚下只有两块踏板。')
-    if (course[0] !== t.lane || course[1] !== b) {
-      u.reply =
-        course[0] !== t.lane
-          ? '“看路锥！”副驾一脚踩住刹车，把车扶回原位。'
-          : b === 'gas'
-            ? '教练踩住副刹。“咱俩的早饭都在这车里呢。”'
-            : '车停早了，后边的师傅按了两下喇叭。'
-      t.lane = 0
-      api.advance(s, 1)
-      return
-    }
-    t.road++
-    u.reply = [
-      null,
-      '轮胎碾过浅雪，后视镜里留下两道黑印。',
-      p.door >= 4 ? '车尾传来两声哐啷，门把跟着抖了两下。' : '车尾一沉，很快又弹了回来。',
-      near(p) ? '踩下去，车迟了一下才提速。' : '一脚下去，车紧紧跟上了。',
-      '杯里的茶晃了一下，没有洒。手刹拉稳了。',
-    ][t.road]
-    api.advance(s, 3)
+    track(s, u, a, b, api)
   }
-
   const frames = { side: [52, 46], dash: [21, 40], latch: [87, 54] }
+  const lens = Object.freeze({ side: 100, dash: 162, latch: 208 })
+  function focus(k, zoom) {
+    return lens[k] - zoom
+  }
   const captions = ['赶早市 · 看驾驶室', '跑长途 · 看货厢门']
   const sale = (s, u) => !u.id || Garage.model(s) !== 'none'
   function parcels(s, u) {
@@ -343,7 +424,8 @@
       u.order === q.id &&
       u.id === (id || '') &&
       (u.id ? u.key : u.kind === action) &&
-      u.sorted.length === parcels(s, u).length
+      u.sorted.length === parcels(s, u).length &&
+      signed(u.ink)
     )
   }
   function enter(s, kind, id, api) {
@@ -372,10 +454,12 @@
       at: s.t,
       key: false,
       spot: '',
+      tool: null,
       reply: '',
       shots: [],
       target: '',
       sorted: [],
+      ink: '',
       order: '',
     }
   }
@@ -385,6 +469,18 @@
     if (s.garage) s.garage.review = null
     delete s.motorsShift
     if (text) api.note(s, '寄售场 · 铁门边', text)
+  }
+  function signed(text) {
+    if (typeof text !== 'string' || text.length > 392) return false
+    const path = text.split('/')
+    if (path.length < 3 || path.length > 48 || path.some((v) => !/^\d{1,3}\.\d{1,3}$/.test(v))) return false
+    const points = path.map((v) => v.split('.').map(Number))
+    return (
+      points[0][0] <= 32 &&
+      points.at(-1)[0] >= 68 &&
+      points.every(([x, y]) => x <= 100 && y <= 100) &&
+      points.some(([x]) => x > 32 && x < 68)
+    )
   }
   function handover(s, u, a, b, api) {
     if (a === 'review') {
@@ -398,6 +494,7 @@
     if (a === 'back') {
       s.garage.review = null
       u.sorted = []
+      u.ink = ''
       u.order = ''
       u.reply = '合同翻了个面，笔还放在桌上。'
       return
@@ -414,6 +511,12 @@
       }
       return
     }
+    if (a === 'ink') {
+      api.assert(u.sorted.length === items.length && !u.ink && signed(b), '签收线从左画到右，交接完了再落笔。')
+      u.ink = b
+      u.reply = '“两联都写上了。盖下章，这车就换主了。”'
+      return
+    }
     const [action, id] = u.order.split('-')
     api.assert(a === 'sign' && b === u.order && ready(s, action, id), '签字前，得先把东西分清。')
     Garage.act(s, 'garage', action, id, api)
@@ -428,9 +531,16 @@
       return
     }
     if (a === 'photo') {
-      const f = locate(b, true)
+      api.assert(typeof b === 'string' && /^\d{1,3}\.\d{1,3}\.\d{3}$/.test(b), '拨一下镜头的变焦环。')
+      const [x, y, zoom] = b.split('.')
+      const f = locate(x + '.' + y, true)
       if (!f) {
         u.reply = '镜头里只有半辆车。把取景框拉到要拍的地方。'
+        return
+      }
+      const difference = focus(f, Number(zoom))
+      if (Math.abs(difference) > 14) {
+        u.reply = difference > 0 ? '景太远，细节糊成一团。拨到长焦。' : '车头车尾要进框。把焦距调短些。'
         return
       }
       api.assert(!u.shots.includes(f), '这一张已经夹好了。')
@@ -467,17 +577,23 @@
       const spot = locate(b)
       api.assert(spot, '光照到了空地。试试靠近车身。')
       u.spot = spot
-      u.reply = details[spot][1]
+      u.tool = cursor(spot)
+      u.reply = tools[spot][0]
       return
     }
+    if (a === 'probe') return examine(u, b, details, api)
     if (a === 'match') {
-      api.assert(u.spot === 'plate' && ['0', '1', '2'].includes(b), '先找到车门边的铭牌。')
+      api.assert(
+        u.spot === 'plate' && reveal(u.spot, u.tool) && ['0', '1', '2'].includes(b),
+        '先找到车门边的铭牌。'
+      )
+      api.assert(!u.key, '已经领到这辆车的钥匙。')
       u.key = key === +b
       u.reply = u.key ? '尾号 ' + plate + ' 对上了。车主把钥匙留在台面。' : '红绳系错了一把，尾号对不上。'
       return
     }
     if (a === 'mark') {
-      api.assert(fields.includes(u.spot) && ['0', '1'].includes(b), '灯下没看清。')
+      api.assert(fields.includes(u.spot) && reveal(u.spot, u.tool) && ['0', '1'].includes(b), '灯下没看清。')
       api.assert(!v.proof.includes(u.spot), '车主已经签认这条了。')
       api.assert(v.notes[u.spot] !== +b, '这一条已经记过。')
       const first = !Object.hasOwn(v.notes, u.spot)
@@ -567,6 +683,16 @@
       )
         return false
       const { p, details } = detail(s, id)
+      if (
+        v.run !== undefined &&
+        (!v.run ||
+          p.checked !== 2 ||
+          v.legacy ||
+          !int(v.run.ticks, 240, 540000) ||
+          !int(v.run.faults, 0, 601) ||
+          typeof v.run.spill !== 'boolean')
+      )
+        return false
       if (v.paper !== undefined && (v.paper !== true || Motorpool.is(id))) return false
       for (const [spot, n] of Object.entries(v.notes))
         if (![...fields, 'motor'].includes(spot) || !int(n, 0, 1)) return false
@@ -574,7 +700,7 @@
       if (
         !v.legacy &&
         p.checked === 2 &&
-        (!marked(v) || v.notes.motor === undefined || (!Motorpool.is(id) && !v.paper))
+        (!v.run || !marked(v) || v.notes.motor === undefined || (!Motorpool.is(id) && !v.paper))
       )
         return false
       if (
@@ -663,6 +789,12 @@
       u.reply.length > 200 ||
       typeof u.key !== 'boolean' ||
       !['', ...Object.keys(spots)].includes(u.spot) ||
+      (u.spot
+        ? !u.tool ||
+          !int(u.tool.x, 0, 100) ||
+          !int(u.tool.y, 0, 100) ||
+          !int(u.tool.progress, 0, tools[u.spot][3])
+        : u.tool !== null) ||
       !unique(u.shots, Object.keys(frames)) ||
       u.target !== '' ||
       u.peeled !== undefined ||
@@ -670,6 +802,7 @@
         u.sorted,
         parcels(s, u).map((_, i) => i)
       ) ||
+      (u.ink !== '' && (!u.order || !signed(u.ink) || u.sorted.length !== parcels(s, u).length)) ||
       (u.order
         ? s.garage.review?.id !== u.order || (u.id ? !u.key || !u.order.endsWith('-' + u.id) : u.kind !== u.order)
         : u.order !== '' || !!s.garage.review || u.sorted.length)
@@ -709,9 +842,9 @@
       typeof t.brake === 'boolean' &&
       int(t.notch, 0, 2) &&
       (t.notch === 0 || t.brake) &&
-      int(t.lane, -1, 1) &&
-      int(t.road, 0, 4) &&
-      (!t.road || (t.notch === 2 && v.notes.motor !== undefined))
+      (t.car === undefined
+        ? t.road === 0 && (t.notch < 2 || v.notes.motor === undefined)
+        : t.notch === 2 && v.notes.motor !== undefined && TestTrack.valid(t))
     )
   }
   globalThis.Motors = Object.freeze({
@@ -727,14 +860,21 @@
     depot,
     spots,
     fields,
+    tools,
+    reveal,
+    stroke,
     marked,
     frames,
+    focus,
+    locate,
+    lens,
     captions,
     bins,
     parcels,
-    courses,
+    route,
     discount,
     ready,
+    signed,
     service,
     handoff,
     tick,

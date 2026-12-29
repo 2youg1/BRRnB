@@ -1,8 +1,8 @@
 ;(() => {
   'use strict'
   const M = Motors,
-    A = MotorsArt
-  let page, notice, gossip, bid, hot, reset, motion
+    A = MotorsYard
+  let objection, page, notice, gossip, bid, hot, motion, world, control, stroke, frame, viewing
   const clips = [
     ['老师傅', '“别问我这车一手几手。方向盘是两只手握的。”'],
     ['小卖部', '玻璃柜里摆着一排旧钥匙。每一把上都套了同样的兔子，只有耳朵的缺口不同。'],
@@ -26,268 +26,312 @@
   const btn = (a, title, cls = '', attr = '') =>
     '<button class="' + cls + '" data-go="' + a + '" ' + attr + '>' + title + '</button>'
   const go = (cmd, title, cls = '', attr = '') => btn('motors:' + cmd, title, cls, attr)
-  const tab = (name, title) => btn('motorsview:page:' + name, title, '', 'aria-pressed="' + (page === name) + '"')
-  const main = (cmd, title, off = false) => go(cmd, title, 'mx-main', off ? 'disabled' : '')
-  const text = (copy) => '<p>' + copy + '</p>'
-  const title = (copy) => '<h3>' + copy + '</h3>'
-  const small = (copy) => '<small>' + copy + '</small>'
-  const call = (name, copy) =>
-    '<div class="mx-call" aria-live="polite"><b>' + name + '</b><span>' + copy + '</span></div>'
-  const say = (u, copy) => call('车场', htmlText(u.reply) || copy)
-  const ticket = (copy) => '<div class="mx-paper">' + copy + '</div>'
-  const row = (cmd, head, sub, val = '') =>
-    go(
-      cmd,
-      '<span><b>' + head + '</b>' + small(sub) + '</span>' + (val ? '<strong>' + val + '</strong>' : ''),
-      'mx-row'
-    )
-  const grid = (buttons, cls = '') => '<div class="mx-grid ' + cls + '">' + buttons + '</div>'
-  const stage = (art, attr = '') => '<div class="mx-art" ' + attr + '>' + art + '</div>'
-  const split = (a, b, cls = '') =>
-    '<div class="mx-split ' +
-    cls +
-    '"><section class="mx-studio">' +
-    a +
-    '</section><section class="mx-tray">' +
-    b +
-    '</section></div>'
-  const mine = (s) =>
-    Motorpool.card(s, Motorpool.current(s)) ||
-    Motorpool.batch(Garage.model(s) === 'none' ? 'thin' : Garage.model(s))
+  const note = (text) => '<p>' + text + '</p>'
+  const pageBtn = (id, title, cls = 'mx-link') => btn('motorsview:page:' + id, title, cls)
+  const call = (name, text) => '<div class="mx-caption" role="status"><b>' + name + '</b>' + text + '</div>'
+  const depot = (s, u) => M.depot(s, u.id)
+  const surname = (p) => p?.who?.name || (p?.name ? '车主' : '老师傅')
+  const stored = (s) => s.bed !== 'removed' || s.liner || s.items?.curtain
   const company = (s) => (M.desk(s) ? M.location(s) : W.zones[s.loc][0] + ' · 看车点')
+  const props = (id, name, cls = '') => btn(id, '<span>' + name + '</span>', 'mx-prop ' + cls)
+  const thumb = (k) => '<canvas data-mx-print="' + k + '" aria-hidden="true"></canvas>'
+  const plan = () => pageBtn('plans', '过户簿', 'mx-bound')
+  const backToCar = () => pageBtn('scan', '回车边', 'mx-to-car')
   function enter(s) {
-    const id = s.motorsShift?.id
-    page = id && s.motorsShift.key && M.vehicle(s, id).checked === 2 ? 'bargain' : 'lamp'
+    const u = s.motorsShift
     gossip = W.day(s) % clips.length
     notice = hot = null
     motion = ''
+    stroke = ''
     bid = 200
-    reset = true
+    frame = null
+    page = u?.id
+      ? u.key && M.vehicle(s, u.id).checked === 2
+        ? 'bargain'
+        : u.spot &&
+            (!M.reveal(u.spot, u.tool) ||
+              (u.spot === 'plate' ? !u.key : !Object.hasOwn(depot(s, u).notes, u.spot)))
+          ? 'close'
+          : 'scan'
+      : 'lobby'
   }
   function lobby(s) {
     const id = M.meeting(s),
       p = id ? M.vehicle(s, id) : null
-    const open = M.opens(s)
-    const desk = M.desk(s)
-    const obj = M.stop(s)
-    const g = s.garage
+    const open = M.opens(s),
+      desk = M.desk(s),
+      obj = M.stop(s)
+    const canSell = desk && !obj && Garage.model(s) !== 'none'
+    const ad = s.garage?.ad
+    const sale = canSell ? Garage.quote(s, 'sell') : null
+    const offer = canSell ? Garage.quote(s, 'offer') : null
     const waiting = Garage.appointment(s)
-    const canSell = desk && Garage.model(s) !== 'none'
-    const item =
+    const idle =
+      s.loc === 4
+        ? '“车开进棚子，别把火车的汽笛听成发动机响。”'
+        : '“看车翻寄售簿。想卖自己的，过秤估价还是拍照等人？”'
+    const chat =
       hot ||
-      (open
-        ? [
-            '老师傅',
-            s.loc === 4
-              ? '“听到汽笛，别以为车在响。后边那条就是铁道。”'
-              : '“钥匙都挂在墙上。认准车架号，别光看颜色。”',
-          ]
-        : ['铁门上的纸条', '八点开场，下午六点收车。门上拴的铁丝请勿带走。'])
-    const scene = stage(
-      A.lobby(s, p || mine(s)) +
-        (open ? btn('motorsview:talk', '搭句话', 'mx-talk') + btn('motorsview:cup', '茶缸', 'mx-cup') : '') +
-        (motion === 'sign' ? '<span class="mx-stamp">已交割</span>' : '')
+      (notice
+        ? [htmlText(notice.title), htmlText(notice.text)]
+        : !open
+          ? ['铁门', '八点开场，下午六点收车。门上拴的铁丝请勿带走。']
+          : obj
+            ? ['师傅', obj]
+            : p
+              ? [surname(p), p.story]
+              : waiting
+                ? ['车主来信', '约在' + W.zones[waiting.where][0] + '。' + W.when(waiting.until) + ' 前都在。']
+                : [
+                    '收车师傅',
+                    Garage.model(s) !== 'none'
+                      ? idle
+                      : stored(s)
+                        ? '“行李还在架子上，买车后拿寄存联来取。”'
+                        : '“随身包拿好。要找下辆车，就翻翻这本寄售簿。”',
+                  ])
+    const sign = '<strong class="mx-bay-sign">北 泽 寄 售</strong>'
+    const van =
+      open && !obj && p
+        ? props('motors:meet:' + id, p.name + '　' + yuan(p.price) + '<i>拿手电看车</i>', 'mx-van')
+        : open && sale
+          ? props('motors:sell', Garage.name(s) + '<i>车行收购 ' + yuan(sale.gross) + '</i>', 'mx-van')
+          : ''
+    return (
+      sign +
+      van +
+      (open && ad && sale && !p ? go('cancel', '', 'mx-ad', 'aria-label="查看寄售卡"') : '') +
+      (open ? props('motorsview:talk', '搭句话', 'mx-seller') + props('motorsview:cup', '茶缸', 'mx-mug') : '') +
+      props('nav:motorpool', '北泽寄售簿<i>翻车源 · 约车主</i>', 'mx-catalog') +
+      props('nav:garage', '车行账簿<i>车款 · 分期</i>', 'mx-accounts') +
+      (open && sale
+        ? props(ad ? 'motors:cancel' : 'motors:list', ad ? '撤下寄售卡' : '拍照挂牌', 'mx-camera')
+        : '') +
+      (offer && open
+        ? props('motors:offer', Garage.buyers[ad.who] + '出价 ' + yuan(offer.gross), 'mx-offer')
+        : '') +
+      call(...chat)
     )
-    let forms = notice ? call(htmlText(notice.title), htmlText(notice.text)) : ''
-    if (!open || obj) forms += title(obj || '铁门落了锁')
-    if (p)
-      forms +=
-        title('见卖家 · ' + p.name) +
-        text(p.who?.name || p.story) +
-        small('开价 ' + yuan(p.price) + ' · ' + W.when(waiting.until) + ' 前') +
-        (open && !obj ? main('meet:' + id, '接过手电，绕车看看') : '')
-    if (canSell && open && !obj) {
-      const sale = Garage.quote(s, 'sell')
-      const offer = Garage.quote(s, 'offer')
-      forms +=
-        title('手里的车 · ' + Garage.name(s)) +
-        small(Garage.odometer(s) + ' 公里　搬运寄存 ¥80' + (sale.old ? ' · 车款未清 ' + yuan(sale.old) : '')) +
-        (offer
-          ? row(
-              'offer',
-              Garage.buyers[g.ad.who] + '来了',
-              '平台扣一成，' + W.when(g.ad.until) + ' 前',
-              flow(offer.cash)
+  }
+  function scan(s, u, d) {
+    const photo = !d
+    const pins = photo
+      ? ''
+      : Object.entries(M.spots)
+          .map(([k, [x, y]]) =>
+            go(
+              'light:' + x + '.' + y,
+              '<span>' + d.details[k][0] + '</span>',
+              'mx-pin',
+              'style="left:' + x + '%;top:' + y + '%" aria-label="照' + d.details[k][0] + '"'
             )
-          : '') +
-        row('sell', '车行快收', '收价 ' + yuan(sale.gross) + ' · 交割 40 分钟', flow(sale.cash)) +
-        (g?.ad
-          ? row('cancel', '撕下寄售卡', '已有出价也会撤销', '5 分钟')
-          : row('list', '给旧车拍照挂牌', '车照开，成交后扣一成', '约 20 分钟'))
-    }
-    if (!p && waiting) forms += text('约好的车在' + W.zones[waiting.where][0] + '。')
-    if (desk && !canSell && !obj) forms += text('行李还留在架子上。买车到手，凭寄存联装车。')
-    forms +=
-      title('看车先约车主') +
-      grid(btn('nav:motorpool', '北泽寄售簿') + btn('nav:garage', '车行与账单')) +
-      small('卖家 08:00–18:00 在场。寄售车调票 ¥8，复验含票 ¥36。车行自营车复验 ¥32。试车钥匙另押 ¥100。')
-    return split(scene + call(item[0], item[1]), forms)
-  }
-  function targets(s, u, d, photo) {
-    const id = photo ? 'photo' : 'light'
-    const notes = photo ? null : M.depot(s, u.id).notes
-    const src = photo ? M.frames : M.spots
-    return grid(
-      Object.entries(src)
-        .map(([key, xy], i) => {
-          const checked = photo ? u.shots.includes(key) : key === 'plate' ? u.key : Object.hasOwn(notes, key)
-          const label = photo ? parts[i] : d.details[key][0]
-          return go(
-            id + ':' + xy.join('.'),
-            (checked ? '✓ ' : i + 1 + ' ') + label,
-            '',
-            'aria-pressed="' + (key === u.spot) + '" ' + (photo && checked ? 'disabled' : '')
           )
+          .join('')
+    const viewer =
+      '<div class="mx-scope" data-mx-scan="' +
+      (photo ? 'photo' : 'light') +
+      '"><canvas aria-hidden="true"></canvas><span data-mx-sight></span>' +
+      pins +
+      '</div>'
+    if (photo) {
+      const next = !u.shots.includes('side')
+        ? '整车'
+        : u.shots.length < 2
+          ? '驾驶室或尾门特写'
+          : '夹一张特写到寄售卡上。'
+      const film = u.shots
+        .map((k) => {
+          const shot = thumb(k) + '<span>' + parts[Object.keys(M.frames).indexOf(k)] + '</span>'
+          const name = k === 'dash' ? '赶早市' : '跑长途'
+          return k === 'side' || !u.shots.includes('side')
+            ? '<span class="mx-print">' + shot + '</span>'
+            : go('post:' + k, thumb(k) + '<span>' + name + ' · 挂牌</span>', 'mx-print')
         })
-        .join(''),
-      'mx-spots'
+        .join('')
+      return (
+        viewer +
+        call(
+          '北泽照相铺',
+          htmlText(u.reply || '先拍整车，再拍驾驶室或尾门。') + '<em data-mx-hint>' + next + '</em>'
+        ) +
+        '<div class="mx-film">' +
+        film +
+        '</div><div class="mx-lens"><label>变焦 <output>1.0×</output><input type="range" min="100" max="220" step="2" value="100" aria-label="变焦"></label>' +
+        go('photo', '快门', 'mx-shutter') +
+        '<small>取景框可拖动或按方向键。拍照 5 分，挂牌 10 分，成交扣一成。</small></div>'
+      )
+    }
+    const v = depot(s, u),
+      p = d.p
+    const missing = M.fields.find((k) => !Object.hasOwn(v.notes, k))
+    const suggestion = !u.key
+      ? '先找驾驶门边的铭牌，擦干净认尾号。'
+      : p.checked === 2
+        ? '“您说哪儿不对，咱们就到桌边谈。”'
+        : missing
+          ? '接下来看看' + d.details[missing][0] + '，试车得留个手记。'
+          : '翻翻旧保养联。找着票就去试车。'
+    const feedback = motion === 'match' || motion === 'mark' ? htmlText(u.reply) : ''
+    const hint = feedback + suggestion
+    const paper = pageBtn(
+      p.checked === 2 ? 'bargain' : 'paper',
+      p.checked === 2 ? '带单子谈价' : '保养联 · 试车',
+      'mx-bound'
+    )
+    return (
+      viewer +
+      call(surname(p), '<span data-mx-hint>' + hint + '</span>') +
+      '<div class="mx-belt"><span class="mx-flash">拖手电照车身<br>也可以点部位</span>' +
+      paper +
+      (u.key ? plan() : '') +
+      '</div>'
     )
   }
-  function lamp(s, u, d, v) {
-    const spot = u.spot,
-      detail = d.details[spot]
-    const scene = stage(A.yard(s, d), 'data-mx-scan="light"')
-    const light = small('沿车身拖动手电，或点部位细看。') + targets(s, u, d, false)
-    const report = spot ? stage(A.closeup(d, spot)) : ''
-    const notes = Object.entries(v.notes)
-      .filter(([k]) => k !== 'motor')
-      .map(([k, n]) => d.details[k][0] + ' · ' + d.details[k][2][n])
-      .join('　')
-    let inspect
-    if (!spot)
-      inspect =
-        title('门把下面，别着一把手电') +
-        text('车主把三把钥匙倒进搪瓷盘。红绳早褪成了一个颜色。') +
-        call('车主', '“铭牌在驾驶门旁边。看车先对尾号。”')
-    else {
-      inspect = title(detail[0]) + report + text(detail[1])
-      if (spot === 'plate')
-        inspect += u.key
-          ? call('钥匙牌', '尾号 ' + d.plate + ' · 已对好')
-          : small('盘里的三把钥匙') +
-            grid(
-              d.hooks.map((label, i) => go('match:' + i, '<span>' + label + '</span>', 'mx-hook')).join(''),
-              'mx-hooks'
-            ) +
-            (u.reply.includes('红绳系错') ? say(u, '') : '')
-      else
-        inspect +=
-          small(
-            v.proof.includes(spot)
-              ? '车主已签认'
-              : '记在随车夹上 · ' + (Object.hasOwn(v.notes, spot) ? '改记 1 分钟' : '2 分钟')
-          ) +
-          grid(
-            detail[2]
-              .map((item, i) =>
-                go(
-                  'mark:' + i,
-                  item,
-                  '',
-                  'aria-pressed="' +
-                    (v.notes[spot] === i) +
-                    '" ' +
-                    (v.notes[spot] === i || v.proof.includes(spot) ? 'disabled' : '')
-                )
-              )
-              .join('')
-          )
-    }
-    if (notes) inspect += ticket(small('随车夹　手记') + text(notes))
-    if (u.key)
-      inspect += btn('motorsview:page:paper', d.p.checked === 2 ? '翻看复验单' : '去翻旧票、试车', 'mx-main')
-    return split(scene + light, inspect)
+  function closeup(s, u, d) {
+    const k = u.spot,
+      v = depot(s, u),
+      info = d.details[k]
+    const done = M.reveal(k, u.tool)
+    const tag = u.key ? '钥匙尾号 ' + d.plate : '找对应的钥匙'
+    const answer = !done
+      ? '<span class="mx-help">手指拖动或轻点部位，键盘用方向键</span>'
+      : k === 'plate'
+        ? u.key
+          ? '<span>' + tag + '</span>'
+          : '<div class="mx-keys">' +
+            d.hooks.map((digits, i) => go('match:' + i, digits, 'mx-hook')).join('') +
+            '</div>'
+        : '<div class="mx-memo"><small>手记 · ' +
+          (Object.hasOwn(v.notes, k) ? '改记 1 分' : '2 分钟') +
+          '</small>' +
+          info[2]
+            .map((option, j) =>
+              go('mark:' + j, option, 'mx-pencil', v.notes[k] === j || v.proof.includes(k) ? 'disabled' : '')
+            )
+            .join('') +
+          '</div>'
+    return (
+      '<div class="mx-bench"><button class="mx-probe" data-go="motors:probe" ' +
+      (done ? 'disabled' : '') +
+      ' aria-label="' +
+      M.tools[k][0] +
+      '"><canvas width="600" height="330"></canvas></button></div>' +
+      call(info[0], done ? (motion === 'match' ? htmlText(u.reply) : info[1]) : M.tools[k][0]) +
+      '<div class="mx-answer">' +
+      backToCar() +
+      answer +
+      '</div>'
+    )
   }
-  function papers(s, u, d, v) {
-    const p = d.p,
+  function volume(title, body, tail = '') {
+    return '<section class="mx-binder"><h3>' + title + '</h3>' + body + tail + '</section>'
+  }
+  const ink = (text) => '<strong>' + text + '</strong>'
+  const aside = (who, copy, items) => '<div class="mx-right">' + call(who, copy) + items + '</div>'
+  function papers(s, u, d) {
+    const v = depot(s, u),
+      p = d.p,
       consigned = Motorpool.is(p.id)
-    const paid = p.checked || v.paper
-    const can = u.key && M.marked(v)
-    const left = M.fields
-      .filter((k) => !Object.hasOwn(v.notes, k))
-      .map((k) => d.details[k][0])
-      .join('、')
-    const slips = paid
-      ? ticket(
-          title('保养存根 · 尾号 ' + d.plate) +
-            text(p.last.toLocaleString('zh-CN') + ' 公里') +
-            text(p.clue) +
-            small(p.story)
-        )
-      : title('从保养联里找出这辆车') +
-        small(consigned ? '调票 ¥8 · 9 分钟，可抵复验费。' : '自营车看保养单不收费 · 6 分钟。') +
+    const read = p.checked || v.paper
+    const paid = consigned ? '调票 ¥8 · 9 分，连试车共 ¥36。' : '调票免费 · 6 分钟。'
+    const slips = read
+      ? note('保养存根　尾号 ' + d.plate) +
+        ink(p.last.toLocaleString('zh-CN') + ' 公里') +
+        note(p.clue) +
+        note(p.story)
+      : note('按钥匙牌找到存根，尾号 ' + (u.key ? d.plate : '还没核对') + '。' + paid) +
+        '<div class="mx-stack">' +
         d.hooks
           .slice(1)
           .concat(d.hooks[0])
-          .map((n, i) =>
+          .map((k, i) =>
             go(
-              'ticket:' + n,
-              '<b>车架尾号 ' + n + '</b>' + small(['机修厂存根', '冷车检查联', '冬季保养单'][i]),
+              'ticket:' + k,
+              ['保养厂存根', '冷车检查联', '冬季保养单'][i] + '<b>' + k + '</b>',
               'mx-slip',
               u.key ? '' : 'disabled'
             )
           )
-          .join('')
-    let service = title('短道试车 · 08:00–18:00')
-    if (p.checked === 2) service = inspection(d) + btn('motorsview:page:bargain', '带着复验单谈价', 'mx-main')
-    else {
-      const issue = M.driveStop(s)
-      service +=
-        text('试车前押 ¥100。还钥匙原路退押，复验另收 ' + (consigned ? '¥28' : '¥32') + '。中途还车免复验费。') +
-        small('试车约 21 分钟，收车时没跑完会先退押。')
-      if (!can)
-        service +=
-          call('车主', (!u.key ? '对好车架尾号。' : '') + (left ? '手记上还空着' + left + '。' : '')) +
-          btn('motorsview:page:lamp', '拿起手电', 'mx-main')
-      else if (!paid) service += call('车主', '“旧票找到了再打火。”')
-      else if (issue) service += call('车主', issue)
-      else service += main('borrow', '领试车钥匙 · 押 ¥100')
-    }
-    return split(stage(A.desk(s, u)) + slips, service)
-  }
-  function inspection(d) {
-    const p = d.p
-    return ticket(
-      title('复验单 · ' + p.name) +
-        text(
-          '表显 ' +
-            p.km +
-            ' 公里　动力余况 ' +
-            Math.round(p.health * 100) +
-            '%　磨耗 ' +
-            Math.round(p.wear * 100) +
-            '%'
-        ) +
-        text(
-          (p.door >= 4 ? '门扣回弹。' : '门扣合上。') +
-            (p.odor ? '有积味。' : '无积味。') +
-            (p.trim >= 52 ? '内衬留水印。' : '内衬无水印。')
-        ) +
-        (p.claim ? text('挂牌自报 ' + p.claim + ' 分　复验 ' + p.actual + ' 分') : '')
+          .join('') +
+        '</div>'
+    const left = M.fields.filter((k) => !Object.hasOwn(v.notes, k)).map((k) => d.details[k][0])
+    const issue = M.driveStop(s)
+    const permit = read && u.key && !left.length && !issue
+    const advice = !u.key
+      ? '“先找到驾驶门旁边的铭牌。”'
+      : left.length
+        ? '“还得看看' + left.join('、') + '。”'
+        : issue || (!read ? '“旧票找到了再打火。”' : '“把杯子搁稳，拐弯别急。”')
+    const terms =
+      note('押 ¥100，原路退。完整复验另付 ¥' + (consigned ? 28 : 32) + '。') +
+      note('试车约 21 分钟。18 点收车，没开完退押、留手记，不收复验费。')
+    return (
+      volume('车主手册　' + p.name, slips, terms) +
+      aside(
+        '老板',
+        advice,
+        '<div class="mx-work">' +
+          backToCar() +
+          (permit ? go('borrow', '拿钥匙 · 押 ¥100', 'mx-metal') : '') +
+          (u.key ? plan() : '') +
+          '</div>'
+      )
     )
   }
-  function bargain(s, u, d, v) {
-    const p = d.p
-    let options
-    if (p.checked !== 2)
-      options =
-        text('“光看外观可不行。复验单和手记一起摊在桌上，咱慢慢说。”') +
-        btn('motorsview:page:paper', '取旧票、去试车', 'mx-main')
-    else if (v.legacy) options = text('以前的复验单上有车主签字，价钱已经定好。')
-    else {
-      const proof = Object.entries(v.notes).map(([k, n]) => [k, d.details[k][0] + ' · ' + d.details[k][2][n]])
-      const evidence = proof
-        .concat([['report', '递上复验单']])
-        .map(([k, t]) =>
-          go('point:' + k, (v.proof.includes(k) ? '已认 · ' : '') + t, '', v.proof.includes(k) ? 'disabled' : '')
-        )
-        .join('')
-      const offer = bid * 100
-      options =
-        title('指给车主看') +
-        grid(evidence, 'mx-proof') +
-        say(u, '“您说，哪儿看出来的？”') +
-        '<label class="mx-bid">照原价抹去 <output>¥' +
+  function report(p, v) {
+    return (
+      note(
+        '表显 ' +
+          p.km +
+          ' 公里　动力余况 ' +
+          Math.round(p.health * 100) +
+          '%　磨耗 ' +
+          Math.round(p.wear * 100) +
+          '%'
+      ) +
+      note(
+        (p.door >= 4 ? '锁扣回弹。' : '门扣合上。') +
+          (p.odor ? '有积味。' : '无积味。') +
+          (p.trim >= 52 ? '内衬留水印。' : '无水印。')
+      ) +
+      (p.claim ? ink('挂牌自报 ' + p.claim + ' 分　复验 ' + p.actual + ' 分') : '') +
+      (v.run
+        ? note(
+            v.run.spill
+              ? '杯底留着一点茶叶渣。'
+              : v.run.faults
+                ? '双闪试过了。茶水也没洒。'
+                : '归还时，师傅的热茶还满满一杯。'
+          )
+        : '')
+    )
+  }
+  function bargain(s, u, d) {
+    const v = depot(s, u),
+      p = d.p
+    const agreed = ink('开价 ' + yuan(p.asking) + (p.concession ? '　现价 ' + yuan(p.price) : ''))
+    const list = Object.entries(v.notes).map(([k, n]) => [k, d.details[k][0] + '　' + d.details[k][2][n]])
+    const evidence = v.legacy
+      ? note('旧验车单已经议过价。')
+      : '<small>把记录指给车主看</small><div class="mx-evidence">' +
+        list
+          .concat([['report', '递上复验单']])
+          .map(([k, txt]) =>
+            go(
+              'point:' + k,
+              txt + (v.proof.includes(k) ? ' · 认下了' : ''),
+              'mx-underline',
+              v.proof.includes(k) ? 'disabled' : ''
+            )
+          )
+          .join('') +
+        '</div>'
+    const counter = v.counter
+      ? go('bid:' + v.counter / 100, '应下车主还价，抹 ' + yuan(v.counter), 'mx-counter')
+      : ''
+    const offer = v.legacy
+      ? ''
+      : '<div class="mx-bid"><label>抹零 <output>¥' +
         bid +
         '</output><input data-asking="' +
         p.asking +
@@ -296,334 +340,377 @@
         '" aria-label="照原价抹去" type="range" min="5" max="990" value="' +
         bid +
         '" step="5"></label>' +
-        main('bid:' + bid, '开口还价 · ' + yuan(p.asking - offer), offer <= v.cut) +
-        (v.counter ? go('bid:' + v.counter / 100, '照车主的还价 · 减 ' + yuan(v.counter), 'mx-counter') : '')
-    }
-    return split(
-      stage(A.desk(s, u)) +
-        (p.checked === 2 ? inspection(d) : '') +
-        text('挂牌 ' + yuan(p.asking) + (p.concession ? ' · 已抹去 ' + yuan(p.concession) : '')),
-      options
+        go(
+          'bid:' + bid,
+          '开口报 ' + yuan(p.asking - bid * 100),
+          'mx-bid-now',
+          bid * 100 <= v.cut ? 'disabled' : ''
+        ) +
+        counter +
+        '</div>'
+    return (
+      volume('复验联　' + p.name, report(p, v) + agreed + evidence) +
+      aside(
+        '老板',
+        htmlText(u.reply || '“您看看，哪儿还要整备？”'),
+        offer + '<div class="mx-work">' + backToCar() + plan() + '</div>'
+      )
     )
   }
   function plans(s, u, d) {
-    const p = d.p
-    const owner = Garage.model(s) !== 'none'
-    const q = Garage.quote(s, 'buy', p.id)
-    const issue = HousePower.exitIssue(s)
-    const blocked = s.job ? '手里还有一张货单。先送货或退单。' : issue
-    let body =
-      title(owner ? '以旧换车' : '取寄存，接新车') +
-      text(p.name + ' · ' + yuan(q.price)) +
-      (owner
-        ? small(
-            '原车快收 ' +
+    const p = d.p,
+      q = Garage.quote(s, 'buy', p.id),
+      owner = Garage.model(s) !== 'none'
+    const issue = s.job ? '手里还有一张货单，先送货或退单。' : HousePower.exitIssue(s)
+    let page =
+      ink(p.name + '　' + yuan(q.price)) +
+      note(
+        owner
+          ? '旧车收购 ' +
               yuan(q.gross) +
               '，扣搬运寄存 ' +
               yuan(q.transfer) +
               (q.old ? '、原车余款 ' + yuan(q.old) : '') +
-              '。余油电、改装件随车。'
-          )
-        : '')
-    if (!u.key)
-      body +=
-        call('车主', '“先认出这辆车的钥匙，才能签字。”') +
-        btn('motorsview:page:lamp', '回车门边找铭牌', 'mx-main')
-    else if (blocked) body += call('车行', blocked)
+              '。余油电和改装件随原车。'
+          : stored(s)
+            ? '凭寄存联取行李，装上新车。'
+            : '取新车，随身包自己拿好。'
+      )
+    if (p.checked !== 2) page += note('未出复验联，按现状接车。日后整备自费。')
+    if (issue) page += note(issue)
     else {
-      body +=
-        row('review:buy', '现款交割', '核对过户单 · ' + q.minutes + ' 分钟', flow(q.cash)) +
-        small(Garage.financing(s).note)
+      page += go('review:buy', '现款　' + flow(q.cash), 'mx-underline') + note(Garage.financing(s).note)
       for (const count of [2, 3, 4]) {
-        const option = Garage.quote(s, 'finance' + count, p.id)
-        if (option)
-          body += row(
+        const offer = Garage.quote(s, 'finance' + count, p.id)
+        if (offer)
+          page += go(
             'review:finance' + count,
-            count + ' 期 · 看明细',
-            '另收 ' + yuan(option.fee + option.upfront),
-            '首付 ' + yuan(-option.cash)
+            count + ' 期 + ' + yuan(offer.fee + offer.upfront) + '<b>首付 ' + yuan(-offer.cash) + '</b>',
+            'mx-underline'
           )
       }
     }
-    return split(
-      stage(A.desk(s, u)) +
-        (p.checked === 2 ? inspection(d) : call('车主', '“还没跑过试车道。按现状交车，整备得您自己来。”')),
-      body
-    )
-  }
-  const lanes = ['左', '中', '右']
-  function wheel(s, u, d, v) {
-    const t = u.trial,
-      moving = t.notch === 2 && Object.hasOwn(v.notes, 'motor')
-    const sign = M.courses(s, u.id)[t.road]
-    const issue = M.driveStop(s)
-    const scene =
-      stage(A.cockpit(s, d), 'data-mx-drive="' + (moving ? 'steer' : 'turn') + '"') +
-      small('试车钥匙 · 已押 ¥100　还钥匙原路退回')
-    let control
-    if (issue) control = call('教练', issue)
-    else if (t.notch < 2) {
-      control =
-        title('冷车位 · P 挡') +
-        say(u, '转钥匙先看仪表。') +
-        go(
-          'brake',
-          t.brake ? '已踩住刹车' : '踩住刹车',
-          'mx-pedal',
-          t.brake ? 'disabled aria-pressed="true"' : ''
-        ) +
-        small('顺时针拨钥匙，或点挡位。') +
-        grid(go('turn:1', '通电', '', t.notch ? 'disabled aria-pressed="true"' : '') + go('turn:2', '启动'))
-    } else if (!moving)
-      control =
-        title('杯子放在台面上') +
-        call('刚启动', d.details.motor[1]) +
-        small('记下这次动静') +
-        grid(d.details.motor[2].map((name, i) => go('listen:' + i, name)).join(''))
-    else if (sign)
-      control =
-        title(sign[2]) +
-        call('挡风玻璃', lanes[1 + sign[0]] + '道留了一个口子。') +
-        small('左右拨方向盘，或直接选车道。') +
-        grid(
-          lanes
-            .map((k, i) => go('steer:' + (i - 1), k + '道', '', 'aria-pressed="' + (i - 1 === t.lane) + '"'))
-            .join(''),
-          'mx-lanes'
-        ) +
-        grid(
-          go('pedal:stop', '刹车', 'mx-pedal') +
-            go('pedal:coast', '松开') +
-            go('pedal:gas', d.p.drive === 'electric' ? '给电' : '给油', 'mx-pedal mx-gas'),
-          'mx-lanes'
-        ) +
-        say(u, '')
-    else control = title('手刹拉稳了') + say(u, '') + main('return', '还钥匙 · 取复验单')
-    return split(scene, control)
-  }
-  function listing(s, u) {
-    const d = { p: mine(s) }
-    const pic =
-      stage(A.yard(s, d, true), 'data-mx-scan="photo"') +
-      small('拖动取景框松手拍，或选镜头。每张 5 分钟。') +
-      targets(s, u, d, true)
-    let content =
-      title('给 ' + Garage.name(s) + ' 留张照片') +
-      text('中介要一张整车照。想怎么介绍它，再附一张相应的特写。') +
-      grid(
-        u.shots
-          .map(
-            (k) =>
-              '<div class="mx-print">' +
-              small('底片 ' + (Object.keys(M.frames).indexOf(k) + 1)) +
-              '<b>' +
-              parts[Object.keys(M.frames).indexOf(k)] +
-              '</b></div>'
-          )
-          .join('')
-      ) +
-      say(u, '“那只白鸽子要是再落在车顶，您也别管。它是常客。”')
-    for (const [i, k] of ['dash', 'latch'].entries())
-      content += go(
-        'post:' + k,
-        M.captions[i],
-        'mx-main',
-        u.shots.includes('side') && u.shots.includes(k) ? '' : 'disabled'
+    return (
+      volume(owner ? '以旧换车' : '接新车', page) +
+      aside(
+        '老板',
+        '“选一行，我把价款、车况和日子都写进过户单。”',
+        '<div class="mx-work">' +
+          backToCar() +
+          pageBtn(p.checked === 2 ? 'bargain' : 'paper', p.checked === 2 ? '再谈谈' : '先试车', 'mx-bound') +
+          '</div>'
       )
-    return split(pic, content + small('发卡 10 分钟，成交扣一成。约一到四天有人问，保留两天。'))
+    )
   }
   function sale(s, u) {
     const cancel = u.kind === 'cancel',
-      offer = u.kind === 'offer'
-    const ad = s.garage.ad,
-      q = Garage.quote(s, u.kind)
-    const stop = HousePower.exitIssue(s)
-    const seller = offer ? Garage.buyers[ad.who] : '收车师傅'
-    const card = title(Garage.name(s) + '　' + Garage.odometer(s) + ' 公里')
+      offer = u.kind === 'offer',
+      ad = s.garage.ad
+    const who = offer ? Garage.buyers[ad.who] : '老板'
+    const heading = Garage.name(s) + '　' + Garage.odometer(s) + ' 公里'
     if (cancel)
-      return split(
-        stage(A.desk(s, u)),
-        ticket(card + text('寄售中 · 车照开，报价保留两天。')) +
-          call('中介', '“撕下这张卡，已经谈的价也就作废了。”') +
-          main('peel:card', '撕下寄售卡 · 5 分钟')
+      return (
+        volume(
+          '寄售卡',
+          ink(heading) + note('撤牌，已有报价也会取消。') + go('peel:card', '撕下寄售卡 · 5 分钟', 'mx-peel')
+        ) + aside('中介', '“边上撕开个口，逆着风慢慢揭。”', '')
       )
-    const story = offer ? buyerTalk[ad.who] : '“先清点随车的东西。交钥匙之前，您随时能改主意。”'
-    return split(
-      stage(A.desk(s, u)) + call(seller, story),
-      ticket(
-        card +
-          text('收车价 ' + yuan(q.gross) + (q.commission ? ' · 平台扣 ' + yuan(q.commission) : '')) +
-          text('搬运寄存 ' + yuan(q.transfer) + (q.old ? ' · 结清原车分期 ' + yuan(q.old) : '')) +
-          text('交割时' + flow(q.cash))
-      ) +
-        small('交车后货厢不能过夜。工具、补给随身，固定件和余油电随车。') +
-        (s.job || stop
-          ? text(stop || '手里有单，交付或退单后再办。')
-          : main('review:' + u.kind, '摊开清单 · 看过户单'))
+    const q = Garage.quote(s, u.kind)
+    const issue = s.job ? '手里有单，交付或退单后再办。' : HousePower.exitIssue(s)
+    const book =
+      ink(heading) +
+      note('收车价 ' + yuan(q.gross) + (q.commission ? '　平台扣 ' + yuan(q.commission) : '')) +
+      note('搬运寄存 ' + yuan(q.transfer) + (q.old ? '　结清原车分期 ' + yuan(q.old) : '')) +
+      ink('交割时' + flow(q.cash)) +
+      note('交车后货厢不能过夜。工具、补给随身，固定件、余油电随车。') +
+      note(issue || '请把随车的东西拿到柜台上来。')
+    const words = offer ? buyerTalk[ad.who] : '“先看看折旧。您这车要是还在跑活儿，不着急卖。”'
+    return (
+      volume(offer ? '买家出价' : '车行收购 · 含车况折价', book) +
+      aside(who, words, issue ? '' : go('review:' + u.kind, '摊开过户簿 · 分行李', 'mx-bound'))
     )
   }
+  const goods = (title) =>
+    '<canvas width="90" height="50" data-mx-goods="' + title + '" aria-hidden="true"></canvas>'
   function contract(s, u, ui) {
     const q = Garage.quote(s, ...u.order.split('-'))
-    const cargo = M.parcels(s, u)
-    const i = cargo.findIndex((_, index) => !u.sorted.includes(index))
-    const packed = u.sorted.map((index) => cargo[index].join(' · ')).join('　')
+    const items = M.parcels(s, u),
+      i = items.findIndex((_, index) => !u.sorted.includes(index))
     const cash = s.l.cash + q.cash
-    const contents = Garage.confirm(s, q, ui, true)
-    const item =
-      title('柜台 · 行李清点') +
-      (packed ? ticket(text(packed)) : '') +
-      (i < 0
-        ? call('办事员', '“交接单齐了。最后核一遍对象和钱。”')
-        : '<div class="mx-item" data-mx-item>' +
-          cargo[i][0] +
-          '</div>' +
-          small('拖进对应格子，或点去处。') +
-          grid(M.bins.map((name, n) => go('sort:' + i + '.' + n, name, 'mx-bin')).join('')) +
-          say(u, '')) +
-      (cash < 0
-        ? text('还差 ' + yuan(-cash) + '，过户单还没盖章。')
-        : i < 0
-          ? main('sign:' + u.order, '签字 · ' + flow(q.cash))
-          : '') +
-      go('back', '收回清单，先不签')
-    return split(contents, item, 'mx-contract')
+    const file = items
+      .map(
+        ([title, dest], j) =>
+          '<span class="' +
+          (u.sorted.includes(j) ? 'mx-filed' : '') +
+          '">' +
+          goods(title) +
+          '<b>' +
+          title +
+          '</b>' +
+          (u.sorted.includes(j) ? '<i>' + dest + '</i>' : '') +
+          '</span>'
+      )
+      .join('')
+    const copy = u.ink
+      ? '<canvas class="mx-autograph" width="100" height="100" aria-label="签收留痕" data-mx-copy="' +
+        u.ink +
+        '"></canvas>'
+      : ''
+    const sheet =
+      '<div class="mx-binder mx-bill">' +
+      Garage.confirm(s, q, ui, true) +
+      '<div class="mx-file"><small>交接存根 · 随单留存</small><div>' +
+      file +
+      '</div>' +
+      copy +
+      '</div></div>'
+    const line = u.ink
+      ? go('sign:' + u.order, '盖章过户　' + flow(q.cash), 'mx-seal')
+      : go('ink', '<canvas width="100" height="100"></canvas><small>从左向右签收　或按 →</small>', 'mx-line')
+    const box =
+      i >= 0
+        ? '<div class="mx-luggage"><div class="mx-item" data-mx-item>' +
+          goods(items[i][0]) +
+          '<span>' +
+          items[i][0] +
+          '</span></div><div class="mx-crate">' +
+          M.bins.map((name, n) => go('sort:' + i + '.' + n, '<span>' + name + '</span>', 'mx-bin')).join('') +
+          '</div></div>'
+        : cash < 0
+          ? note('还差 ' + yuan(-cash) + '。')
+          : '<div class="mx-ink"><b>' +
+            flow(q.cash) +
+            '　' +
+            q.minutes +
+            ' 分钟</b>' +
+            (q.count
+              ? note('签后余欠 ' + yuan(q.principal + q.fee))
+              : note(u.id ? '盖章后按现状接手。' : '交车后，今晚得另找住处。')) +
+            line +
+            '</div>'
+    const hint = i < 0 && !u.ink ? '“在黄纸上签收。核清价钱再盖章。”' : htmlText(u.reply)
+    return sheet + aside('办事员', hint, box + go('back', '收回清单，先不签', 'mx-to-car'))
+  }
+  function drawLine(root) {
+    const button = root.querySelector('.mx-line')
+    if (!button) return
+    const canvas = button.querySelector('canvas'),
+      hint = button.querySelector('small')
+    const ctx = MotorsArt.brush(canvas)
+    let points = []
+    stroke = ''
+    const clear = () => {
+      points = []
+      ctx.c.clearRect(0, 0, 100, 100)
+      hint.textContent = '从左向右划线　或按 →'
+      stroke = ''
+    }
+    const mark = (x, y) => {
+      if (x < 0 || x > 100 || y < 0 || y > 100) return false
+      const last = points.at(-1)
+      const u = bound(x),
+        v = bound(y)
+      if (!last) {
+        if (x > 32) return false
+        points.push([u, v])
+      } else {
+        const dx = u - last[0],
+          dy = v - last[1]
+        if (Math.hypot(dx, dy) > 36) points.push([Math.round(last[0] + dx * 0.5), Math.round(last[1] + dy * 0.5)])
+        if (Math.hypot(dx, dy) >= 2) points.push([u, v])
+        if (points.length > 46) points = points.filter((_, i) => i % 2 === 0)
+      }
+      stroke = points.map((pt) => pt.join('.')).join('/')
+      ctx.strip('#273f57', points.flat(), 2)
+      hint.textContent = M.signed(stroke) ? '松手，留下签收线' : '沿签收线向右划'
+      return true
+    }
+    gesture(button, mark, (ok) => {
+      if (ok && M.signed(stroke)) button.click()
+      else clear()
+    })
+    button.onclick = (e) => {
+      if (e.detail || !M.signed(stroke)) {
+        e.stopPropagation()
+        hint.textContent = '从左向右划线　或按 →'
+      }
+    }
+    button.onkeydown = (e) => {
+      if (e.key === 'ArrowLeft') clear()
+      if (e.key !== 'ArrowRight') return
+      e.preventDefault()
+      const at = points.length
+      const x = 8 + at * 19
+      mark(x, [48, 35, 59, 41, 53][at] || 50)
+      if (M.signed(stroke)) button.click()
+    }
+  }
+  function receipt(s) {
+    const row = s.l.entries.findLast((r) => r.handover)
+    const change = notice?.text || '交割 ' + flow(row.amount)
+    const sold = Garage.model(s) === 'none'
+    const line =
+      note(htmlText(change)) +
+      ink(sold ? (stored(s) ? '寄存联 · 行李还在架子上' : '随身包 · 已交还') : '新车钥匙　' + Garage.name(s)) +
+      note('手里还剩 ' + yuan(s.l.cash)) +
+      '<div class="mx-taken">' +
+      goods(sold ? '随身包' : '新钥匙') +
+      '<strong class="mx-stamp">交割完毕</strong></div>'
+    return (
+      volume('北泽寄售 · 成交联', line) +
+      aside(
+        '老板',
+        sold ? '“存根别洗了。上回有人把字洗得只剩一个车字。”' : '“钥匙试着挂左边。右边兜里那串，是旧家的。”',
+        pageBtn('lobby', sold ? (stored(s) ? '收好寄存联' : '带好随身包') : '收好新钥匙', 'mx-metal')
+      )
+    )
+  }
+  function owner(s, u) {
+    if (viewing === 'receipt') return 'sold'
+    if (viewing === 'sale') return u.kind === 'sell' ? 'welcome' : ''
+    if (viewing === 'plans') return 'pitch'
+    if (viewing === 'paper') return motion === 'ticket' ? 'inspect' : 'welcome'
+    if (viewing !== 'bargain') return ''
+    const v = depot(s, u)
+    if (motion === 'return') return v.run?.spill ? 'tea' : 'welcome'
+    if (motion === 'bid') return v.counter ? 'bid' : v.cut ? 'wink' : 'firm'
+    if (motion === 'point') {
+      if (!v.proof.includes(objection)) return 'firm'
+      if (objection === 'paint' || objection === 'seam') return 'sweat'
+      return objection === 'report' ? 'shock' : 'calm'
+    }
+    return v.cut ? 'wink' : 'inspect'
+  }
+  function portrait(root, signal) {
+    const glass = root.querySelector('.mx-window')
+    if (!glass) return () => {}
+    const canvas = glass.querySelector('canvas')
+    const name = glass.dataset.mxFace
+    let before = -1
+    const draw = (t) => {
+      const frame = Foreman.pose(name, t)
+      const small = root.classList.contains('mx-thin')
+      const ratio = root.clientWidth / root.clientHeight
+      const factor = small ? 0.3 : Math.min(0.478, ratio * 0.41)
+      const width = Math.round((362 * ratio * (small ? 1 : 0.492)) / factor)
+      const height = Math.round((362 * (small ? 0.4 : 0.484)) / factor)
+      if (frame === before && width === canvas.width && height === canvas.height) return
+      canvas.width = width
+      canvas.height = height
+      if (A.lobbyWall(canvas, world, frame, small)) {
+        before = frame
+        glass.hidden = false
+      }
+    }
+    Foreman.load().then((ready) => {
+      if (ready && !signal.aborted) draw(0)
+    })
+    return draw
   }
   function view(s, ui) {
-    const u = s.motorsShift,
-      d = u?.id ? M.detail(s, u.id) : null,
-      v = d ? M.depot(s, u.id) : null
-    const label = d ? d.p.name + '　' + yuan(d.p.price) : company(s)
-    const bar =
-      '<div class="mx-strip"><b>' + label + '</b><span>' + W.clock(s.t) + ' · ' + yuan(s.l.cash) + '</span></div>'
-    const tabs =
-      d && !u.order && !u.trial
-        ? '<nav>' +
-          tab('lamp', '车身') +
-          tab('paper', '试车') +
-          tab('bargain', '议价') +
-          tab('plans', '交割') +
-          '</nav>'
-        : ''
-    const body = !u
-      ? lobby(s)
+    world = s
+    const u = s.motorsShift
+    if (u?.trial) return ['北泽试车道', '<div class="mx-room">' + MotorsCab.html(s) + '</div>']
+    const d = u?.id ? M.detail(s, u.id) : null
+    viewing = !u
+      ? motion === 'sign'
+        ? 'receipt'
+        : 'lobby'
       : u.order
-        ? contract(s, u, ui)
+        ? 'contract'
         : u.kind === 'list'
-          ? listing(s, u)
+          ? 'photo'
           : !d
-            ? sale(s, u)
-            : u.trial
-              ? wheel(s, u, d, v)
-              : page === 'paper'
-                ? papers(s, u, d, v)
-                : page === 'bargain'
-                  ? bargain(s, u, d, v)
-                  : page === 'plans'
+            ? 'sale'
+            : page
+    const desk = !['lobby', 'scan', 'photo', 'close'].includes(viewing)
+    const who = owner(s, u)
+    const charger = !u ? '' : go('leave', '放下东西　离场', 'mx-leave')
+    const hdr =
+      '<div class="mx-hud"><b>' +
+      (d ? d.p.name + ' · ' + yuan(d.p.price) : company(s)) +
+      '</b><span>' +
+      W.clock(s.t) +
+      '　' +
+      W.forecast(s).sky +
+      '　' +
+      yuan(s.l.cash) +
+      '</span></div>'
+    const body =
+      viewing === 'receipt'
+        ? receipt(s)
+        : viewing === 'lobby'
+          ? lobby(s)
+          : viewing === 'contract'
+            ? contract(s, u, ui)
+            : viewing === 'sale'
+              ? sale(s, u)
+              : viewing === 'paper'
+                ? papers(s, u, d)
+                : viewing === 'bargain'
+                  ? bargain(s, u, d)
+                  : viewing === 'plans'
                     ? plans(s, u, d)
-                    : lamp(s, u, d, v)
-    const exit = u ? go('leave', u.trial ? '中止试车 · 全额退押' : '放下东西，回场门') : btn('close', '走出车场')
+                    : viewing === 'close'
+                      ? closeup(s, u, d)
+                      : scan(s, u, d)
     return [
       '北泽寄售场',
-      '<div class="mx-room mx-motion-' +
-        motion +
-        '">' +
-        bar +
-        tabs +
-        body +
-        '<footer>' +
-        exit +
-        '</footer></div>',
+      '<div class="mx-room mx-at-' +
+        viewing +
+        (desk ? ' mx-desk' : '') +
+        '"><canvas class="mx-backdrop" aria-hidden="true"></canvas>' +
+        (who
+          ? '<div class="mx-window" data-mx-face="' +
+            who +
+            '" hidden><canvas width="362" height="362" aria-label="老板"></canvas></div>'
+          : '') +
+        hdr +
+        charger +
+        (desk ? '<div class="mx-deskflow">' + body + '</div>' : body) +
+        '</div>',
     ]
   }
-  function confirm(s, a, b) {
-    const u = s.motorsShift
-    if (a === 'ticket' && Motorpool.is(u.id))
-      return ['调保养联 · ' + b, '调票 9 分钟。查对尾号后收 ¥8，复验时抵同额。', '调票 ¥8']
-    if (a === 'borrow')
-      return [
-        '领试车钥匙',
-        '预付保证金 ¥100。中途离开、收车或还钥匙原路退还。完成试车另收复验费 ' +
-          (Motorpool.is(u.id) ? '¥28' : '¥32') +
-          '。',
-        '交押金 ¥100',
-      ]
-    if (a === 'return') {
-      const fee = Motorpool.is(u.id) ? 28 : 32
-      return ['还钥匙，拿复验联', '退还保证金 ¥100。开复验联收 ¥' + fee + '，用时 6 分钟。', '退押 · 付 ¥' + fee]
-    }
-    if (a === 'post') return ['夹上寄售卡', '登记后车照开。收到出价会来信，成交时扣一成。', '挂牌 · 10 分钟']
-    if (a === 'peel') return ['现在撤牌？', '买家发来的报价也会撤销。', '撤牌 · 5 分钟']
-    if (a === 'leave' && u.trial) return ['中途还车？', '试车要从头再来。旧票和车身手记还在。', '还车 · 退 ¥100']
-    if (a === 'sign') {
-      const q = Garage.quote(s, ...u.order.split('-'))
-      const subject = u.id
-        ? (q.gross ? '交出' + Garage.name(s) + '，换购' : '接手') + M.vehicle(s, u.id).name
-        : '交出' + Garage.name(s)
-      return [
-        subject,
-        '现在' +
-          flow(q.cash) +
-          '。' +
-          (q.count ? '分 ' + q.count + ' 期，签后余欠 ' + yuan(q.principal + q.fee) + '。' : '') +
-          (u.id ? '钥匙移交后按现状接车。' : '铺盖寄存，今晚得另找住处。') +
-          '过户 ' +
-          q.minutes +
-          ' 分钟。',
-        '签字 · ' + flow(q.cash),
-      ]
-    }
-    return null
-  }
   function select(s, a, b) {
-    if (a === 'page') {
-      page = b
-      reset = true
-    }
+    if (a === 'page') page = b
     if (a === 'talk') hot = clips[gossip++ % clips.length]
     if (a === 'cup') hot = ['茶缸', mug[gossip++ % mug.length]]
-    motion = ''
+    motion = a
   }
   function after(old, s, args, events) {
     if (args[0] !== 'motors') return
-    const [, a] = args
-    motion = a
-    reset = [
-      'meet',
-      'list',
-      'sell',
-      'offer',
-      'cancel',
-      'review',
-      'borrow',
-      'return',
-      'leave',
-      'back',
-      'sign',
-      'peel',
-      'post',
-    ].includes(a)
-    if (a === 'meet') {
-      page = 'lamp'
+    motion = args[1]
+    objection = args[2]
+    if (motion === 'meet') {
+      page = 'scan'
       bid = 200
       hot = notice = null
     }
-    if (a === 'return') page = 'bargain'
+    if (motion === 'light') page = 'close'
+    if (motion === 'mark' || (motion === 'match' && s.motorsShift?.key)) page = 'scan'
+    if (motion === 'return') page = 'bargain'
+    if (motion === 'list') frame = null
     if (!s.motorsShift) {
+      hot = null
       notice = events.findLast((e) => /^(购入|换购|出售|撤下挂牌|寄售场 · 铁门边|车窗上)/.test(e.title)) || null
-      reset = true
     }
   }
-  function drag(el, paint, finish) {
+  function value(s, a, b) {
+    if (a === 'probe' || a === 'ink') return stroke
+    if (a === 'photo') return [Math.round(frame.x), Math.round(frame.y), frame.zoom].join('.')
+    return b
+  }
+  function gesture(el, paint, finish) {
     if (!el) return
     el.onpointerdown = (e) => {
-      if (!e.isPrimary || e.button !== 0) return
+      if (e.button !== 0 || !e.isPrimary) return
       e.preventDefault()
       el.setPointerCapture(e.pointerId)
       const box = el.getBoundingClientRect()
-      const trace = (ev) => {
+      function trace(ev) {
         if (ev.pointerId !== e.pointerId) return
-        const x = (ev.clientX - box.left) / box.width
-        const y = (ev.clientY - box.top) / box.height
+        const x = (100 * (ev.clientX - box.left)) / box.width,
+          y = (100 * (ev.clientY - box.top)) / box.height
         return paint(x, y, ev, ev.clientX - e.clientX, ev.clientY - e.clientY)
       }
       const end = (ev) => {
@@ -636,63 +723,169 @@
       trace(e)
     }
   }
-  function mount(same, still) {
-    const root = document.querySelector('.mx-room')
-    if (!root) return
-    if (reset || !same) root.closest('.scroll').scrollTop = 0
-    reset = false
-    root.classList.toggle('mx-still', still)
-    const click = (cmd) => root.querySelector('[data-go="motors:' + cmd + '"]')?.click()
-    const scan = root.querySelector('[data-mx-scan]')
-    if (scan) {
-      const action = scan.dataset.mxScan
-      const src = action === 'light' ? M.spots : M.frames
-      const beams = [...scan.querySelectorAll('[data-mx-move]')]
-      const start = beams[0].getAttribute('transform')
-      drag(
-        scan,
-        (x, y) => {
-          beams.forEach((beam) => beam.setAttribute('transform', 'translate(' + 600 * x + ' ' + 360 * y + ')'))
-          const entry = Object.values(src).find(
-            ([a, b]) => Math.hypot(100 * x - a, 60 * y - 0.6 * b) <= (action === 'light' ? 9 : 10)
-          )
-          scan.classList.toggle('mx-focus', !!entry)
-          return entry
-        },
-        (xy) => {
-          scan.classList.remove('mx-focus')
-          beams.forEach((beam) => beam.setAttribute('transform', start))
-          if (xy) click(action + ':' + xy.join('.'))
-          else
-            root.querySelector('.mx-studio small').textContent =
-              action === 'light' ? '光照在空地上。把光圈对准部位。' : '没有拍到车身。把取景框拉近些。'
-        }
-      )
+  const motions = { ArrowLeft: [-7, 0], ArrowRight: [7, 0], ArrowUp: [0, -7], ArrowDown: [0, 7] }
+  const bound = (x) => Math.max(0, Math.min(100, Math.round(x)))
+  function mountProbe(root) {
+    const u = world.motorsShift,
+      k = u.spot,
+      d = M.detail(world, u.id)
+    const btn = root.querySelector('.mx-probe'),
+      canvas = btn.querySelector('canvas')
+    const paint = (t) => {
+      A.detail(d, k, t, canvas)
+      const back = root.querySelector('.mx-backdrop')
+      const ctx = back.getContext('2d')
+      ctx.imageSmoothingEnabled = false
+      const scope = btn.getBoundingClientRect(),
+        surf = root.getBoundingClientRect()
+      const u = (scope.width / surf.width) * back.width,
+        v = (scope.height / surf.height) * back.height
+      const x = (back.width - u) / 2,
+        y = ((scope.y - surf.y) / surf.height) * back.height
+      ctx.drawImage(canvas, 0, 0, 600, 330, 0, 0, back.width, back.height)
+      ctx.drawImage(canvas, 0, 0, 1, 330, 0, y, x + 1, v)
+      ctx.drawImage(canvas, 599, 0, 1, 330, x + u - 1, y, x + 2, v)
+      ctx.drawImage(canvas, 0, 0, 600, 1, x, 0, u, y + 2)
+      ctx.drawImage(canvas, 0, 329, 600, 1, x, y + v - 1, u, back.height)
+      ctx.fillStyle = '#07152a85'
+      ctx.fillRect(0, 0, back.width, back.height)
     }
-    const road = root.querySelector('[data-mx-drive]')
-    if (road) {
-      const wheel = road.dataset.mxDrive === 'steer'
-      const rotor = road.querySelector('[data-mx-rotor]')
-      const orig = rotor?.getAttribute('transform')
-      drag(
-        road,
-        (x, y) => {
-          if (wheel) return x < 0.2 ? '-1' : x > 0.32 ? '1' : '0'
-          if (!rotor || y > 0.82 || x < 0.55) return ''
-          const angle = (Math.atan2(600 * x - 455, 251 - 360 * y) * 180) / Math.PI
-          rotor.setAttribute('transform', 'rotate(' + Math.max(-55, Math.min(55, angle)) + ')')
-          return angle > 27 ? '2' : angle > -28 ? '1' : ''
-        },
-        (k) => {
-          if (rotor) rotor.setAttribute('transform', orig)
-          if (k) click((wheel ? 'steer:' : 'turn:') + k)
+    let tool,
+      points = []
+    const init = () => {
+      tool = { ...u.tool }
+      points = []
+      paint(tool)
+      stroke = tool.x + '.' + tool.y
+    }
+    init()
+    if (btn.disabled) return
+    const sample = (x, y) => {
+      x = bound(x)
+      y = bound(y)
+      const dx = x - tool.x,
+        dy = y - tool.y,
+        steps = points.length ? Math.ceil(Math.hypot(dx, dy) / 6) : 1
+      for (let j = 0; j < steps; j++) {
+        const a = bound(x - (dx * (steps - j - 1)) / steps),
+          b = bound(y - (dy * (steps - j - 1)) / steps)
+        if (points.length >= 48) break
+        M.stroke(k, tool, a, b)
+        points.push(a + '.' + b)
+        if (M.reveal(k, tool)) break
+      }
+      stroke = points.join('/')
+      paint(tool)
+    }
+    gesture(
+      btn,
+      (x, y) => {
+        const valid = x >= 0 && x <= 100 && y >= 0 && y <= 100
+        if (valid && !M.reveal(k, tool)) sample(x, y)
+        return valid
+      },
+      (stamp) => {
+        if (stamp && points.length) btn.click()
+        else init()
+      }
+    )
+    btn.onclick = (e) => {
+      if (e.detail) e.stopPropagation()
+    }
+    btn.onkeydown = (e) => {
+      const move = motions[e.key]
+      if (!move) return
+      e.preventDefault()
+      sample(tool.x + move[0], tool.y + move[1])
+      if (M.reveal(k, tool)) btn.click()
+    }
+  }
+  function mountScan(root) {
+    const scan = root.querySelector('[data-mx-scan]')
+    const photo = scan.dataset.mxScan === 'photo'
+    const hint = root.querySelector('[data-mx-hint]'),
+      old = hint.textContent
+    const u = world.motorsShift,
+      d = photo ? null : M.detail(world, u.id)
+    if (photo) frame ??= { x: 52, y: 46, zoom: 100 }
+    const paint = (x, y) => {
+      x = bound(x)
+      y = bound(y)
+      if (photo) Object.assign(frame, { x, y })
+      const hit = scan.aim(x, y, photo ? frame.zoom / 100 : 1)
+      if (photo) {
+        const focus = scan.querySelector('[data-mx-sight]').classList.contains('mx-found')
+        const index = Object.keys(M.frames).indexOf(hit)
+        hint.textContent = hit
+          ? parts[index] +
+            (u.shots.includes(hit)
+              ? ' · 已夹在胶片架上'
+              : focus
+                ? ' · 合焦'
+                : ' · 试试 ' + (M.lens[hit] / 100).toFixed(1) + '×')
+          : '镜头没对上'
+      } else hint.textContent = hit ? d.details[hit][0] + ' · 松手细看' : old
+      return hit
+    }
+    gesture(
+      scan,
+      (x, y) => (x >= 0 && x <= 100 && y >= 0 && y <= 100 ? paint(x, y) : null),
+      (hit) => {
+        if (photo) return
+        if (hit) scan.querySelector('[data-go="motors:light:' + M.spots[hit].join('.') + '"]').click()
+        else hint.textContent = old
+      }
+    )
+    if (photo) {
+      const lens = root.querySelector('.mx-lens input')
+      scan.tabIndex = 0
+      scan.setAttribute('aria-label', '用方向键移动取景框，回车按快门')
+      scan.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          root.querySelector('.mx-shutter').click()
+          return
         }
-      )
+        const delta = motions[e.key]
+        if (!delta) return
+        e.preventDefault()
+        paint(frame.x + delta[0], frame.y + delta[1])
+      }
+      lens.value = frame.zoom
+      lens.oninput = () => {
+        frame.zoom = +lens.value
+        root.querySelector('.mx-lens output').textContent = (frame.zoom / 100).toFixed(1) + '×'
+        paint(frame.x, frame.y)
+      }
+      lens.oninput()
+    } else {
+      scan.addEventListener('pointermove', (e) => {
+        if (e.buttons || e.pointerType !== 'mouse') return
+        const box = scan.getBoundingClientRect()
+        paint(((e.clientX - box.x) * 100) / box.width, ((e.clientY - box.y) * 100) / box.height)
+      })
+      scan.addEventListener('pointerleave', () => {
+        hint.textContent = old
+      })
+      for (const pin of scan.querySelectorAll('.mx-pin'))
+        pin.onfocus = () => {
+          const [x, y] = pin.dataset.go.split(':')[2].split('.')
+          paint(+x, +y)
+        }
+    }
+  }
+  function deskControls(root) {
+    drawLine(root)
+    if (world.motorsShift?.order && ['sort', 'ink'].includes(motion)) {
+      const sheet = root.querySelector('.mx-bill')
+      sheet.scrollTop = sheet.scrollHeight
+      const view = root.querySelector('.mx-deskflow')
+      view.scrollTop = view.scrollHeight
     }
     const item = root.querySelector('[data-mx-item]')
     if (item) {
       const boxes = [...root.querySelectorAll('.mx-bin')]
-      drag(
+      gesture(
         item,
         (x, y, e, dx, dy) => {
           item.style.pointerEvents = 'none'
@@ -711,16 +904,170 @@
     }
     const slider = root.querySelector('.mx-bid input')
     if (slider) {
-      const action = root.querySelector('.mx-bid + button')
-      const base = Number(slider.dataset.asking)
+      const action = root.querySelector('.mx-bid-now'),
+        base = Number(slider.dataset.asking)
       slider.oninput = () => {
         bid = Number(slider.value)
         root.querySelector('.mx-bid output').textContent = '¥' + bid
         action.dataset.go = 'motors:bid:' + bid
         action.disabled = bid <= Number(slider.dataset.cut)
-        action.textContent = '开口还价 · ' + yuan(base - bid * 100)
+        action.textContent = '开口报 ' + yuan(base - bid * 100)
       }
     }
+    const peel = root.querySelector('.mx-peel')
+    if (peel) {
+      gesture(
+        peel,
+        (x, y, e, dx) => {
+          peel.style.clipPath = 'inset(0 0 0 ' + Math.min(90, Math.abs(dx / peel.offsetWidth) * 100) + '%)'
+          return Math.abs(dx / peel.offsetWidth) > 0.45
+        },
+        (ok) => {
+          peel.style.clipPath = ''
+          if (ok) peel.click()
+        }
+      )
+      peel.onclick = (e) => {
+        if (e.detail) e.stopPropagation()
+      }
+      peel.textContent = '横向撕下 · 5 分钟'
+    }
   }
-  globalThis.MotorsRoom = Object.freeze({ view, enter, select, after, confirm, mount })
+  function pause() {
+    control?.abort()
+    control = null
+  }
+  function touchRelease(root, signal) {
+    let tap
+    root.addEventListener(
+      'touchstart',
+      (e) => {
+        const button = e.target.closest('button[data-go]')
+        tap =
+          !button ||
+          button.disabled ||
+          button.matches('.mx-peel,.mx-key,.mx-notch,.mx-probe,.mx-line') ||
+          e.touches.length !== 1
+            ? null
+            : { button, x: e.touches[0].clientX, y: e.touches[0].clientY }
+      },
+      { signal, passive: true }
+    )
+    root.addEventListener(
+      'touchcancel',
+      () => {
+        tap = null
+      },
+      { signal }
+    )
+    root.addEventListener(
+      'touchend',
+      (e) => {
+        if (!tap || !e.cancelable || e.touches.length || e.changedTouches.length !== 1) return
+        const { button, x, y } = tap,
+          { clientX, clientY } = e.changedTouches[0]
+        tap = null
+        if (
+          Math.hypot(x - clientX, y - clientY) > 14 ||
+          !button.contains(document.elementFromPoint(clientX, clientY))
+        )
+          return
+        e.preventDefault()
+        button.click()
+      },
+      { signal, passive: false }
+    )
+  }
+  function mount(same, still, clock) {
+    pause()
+    const root = document.querySelector('.mx-room')
+    if (!root) return
+    control = new AbortController()
+    const { signal } = control
+    touchRelease(root, signal)
+    root.closest('.scroll').scrollTop = 0
+    root.classList.toggle('mx-still', still)
+    Foreman.load()
+    if (world.motorsShift?.trial) return MotorsCab.mount(root, world, still, clock, signal)
+    const canvas = root.querySelector('.mx-backdrop')
+    const face = portrait(root, signal)
+    let paint,
+      raf,
+      prior = 0,
+      elapsed = 0
+    const resize = () => {
+      const { width, height } = root.getBoundingClientRect()
+      const scale = Math.max(1, width / 818, height / 536)
+      canvas.width = Math.round(width / scale)
+      canvas.height = Math.round(height / scale)
+      const small = width < height * 1.08
+      root.classList.toggle('mx-thin', small)
+      const u = world.motorsShift
+      const no =
+        (motion === 'sort' && u?.reply.includes('回来')) ||
+        (motion === 'point' && !u?.reply.includes('认') && !u?.reply.includes('白纸')) ||
+        (motion === 'bid' && u?.reply.includes('最多'))
+      const look = no ? 'no' : ['point', 'bid', 'sort', 'ink', 'talk'].includes(motion) ? 'yes' : ''
+      paint = viewing === 'close' ? () => {} : A.booth(world, root, canvas, small, viewing, look)
+      paint(elapsed)
+      face(elapsed)
+      if (viewing === 'close' && root.querySelector('.mx-probe')) mountProbe(root)
+      if (frame && viewing === 'photo')
+        root.querySelector('[data-mx-scan]').aim(frame.x, frame.y, frame.zoom / 100)
+    }
+    resize()
+    window.addEventListener('resize', resize, { signal })
+    if (viewing === 'scan' || viewing === 'photo') mountScan(root)
+    else if (viewing !== 'close') deskControls(root)
+    if (still) return
+    const run = (now) => {
+      if (!root.isConnected || signal.aborted) return
+      if (!document.hidden && now - prior > 105) {
+        elapsed += Math.min(now - prior, 135) * 0.001
+        paint(elapsed)
+        face(elapsed)
+        prior = now
+      }
+      raf = requestAnimationFrame(run)
+    }
+    raf = requestAnimationFrame(run)
+    signal.addEventListener('abort', () => cancelAnimationFrame(raf), { once: true })
+    if (
+      !same ||
+      [
+        'page',
+        'meet',
+        'light',
+        'review',
+        'borrow',
+        'return',
+        'sign',
+        'leave',
+        'list',
+        'sell',
+        'cancel',
+        'offer',
+      ].includes(motion)
+    )
+      canvas.animate(
+        [
+          { transform: 'scale(1.075)', opacity: 0.67 },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        { duration: 295, easing: 'ease-out' }
+      )
+    if (motion === 'photo')
+      root.animate([{ filter: 'brightness(2.1)' }, { filter: 'brightness(1)' }], { duration: 240 })
+  }
+  globalThis.MotorsRoom = Object.freeze({
+    view,
+    enter,
+    select,
+    value,
+    after,
+    confirm: () => null,
+    mount,
+    pause,
+    continuous: true,
+  })
 })()

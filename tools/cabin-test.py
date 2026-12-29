@@ -242,6 +242,7 @@ def test_incidents(browser, url, _work):
         s=step(s,'motors','review','sell')
         for(const [i,[,box]] of Motors.parcels(s,s.motorsShift).entries())
           s=step(s,'motors','sort',i+'.'+Motors.bins.indexOf(box))
+        s=step(s,'motors','ink','11.43/42.56/61.27/85.67')
         s=step(s,'motors','sign','sell')
     """)
     go("nav:rest")
