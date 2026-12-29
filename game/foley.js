@@ -603,10 +603,14 @@ function action(old, s, args, still = false) {
     gesture(
       {
         ticket: 'punch',
+        transfer: 'punch',
+        attach: 'pin',
         pin: 'pin',
         door: 'step',
         pay: 'clasp',
         mark: 'pencil',
+        memory: 'punch',
+        unwrap: 'fold',
         reverse: 'fold',
         pack: 'canvas',
         give: 'punch',

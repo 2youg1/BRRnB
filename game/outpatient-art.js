@@ -13,8 +13,8 @@
   const round = Math.round
   const palettes = {
     19: ['#275773', '#4b858e', '#8cb4af', '#654041', '#af6844', '#6a4141'],
-    9: ['#2f625a', '#558074', '#99b792', '#4d3532', '#a35832', '#653231'],
-    3: ['#4e5069', '#657790', '#babaad', '#46324a', '#98583f', '#572d3b'],
+    9: ['#4b473b', '#5a7161', '#b4bb88', '#5a3432', '#ac683d', '#663434'],
+    3: ['#373859', '#51748a', '#a3cfca', '#46283f', '#88504a', '#562836'],
   }
   function edge(c, x, y, w, h, fill, top = '#ffeaab', shade = '#513742') {
     c.rect(x - 1, y - 1, w + 2, h + 3, ink)
@@ -135,70 +135,192 @@
       edge(c, -15, -25, 30, 6, '#cf8153')
     })
   }
+
+  function rafters(c, g) {
+    const { w, d, pal } = g
+    for (let x = -8; x < w; x += 17) {
+      const shade = c.pick(['#744031', '#6e3c37', '#854b32', '#754130'])
+      c.rect(x, 0, 16, d, shade)
+      c.rect(x + 1, 0, 1, d, '#b07543')
+      for (let j = 0; j < 7; j++)
+        c.rect(x + 3 + c.rand(12), c.rand(d), 1, c.rand(29) + 10, c.pick(['#49223688', '#f6ad5439']))
+      c.patch(x + 2, 1, 13, d - 8, ['#42183334', '#ffcb7b46'], 40)
+      if (c.rand(4) === 1) {
+        const y = c.rand(d)
+        c.ellipse(x + 7, y, 3, 6, '#8a462e')
+        c.ellipse(x + 7, y - 1, 2, 5, '#542829')
+      }
+    }
+    c.fade(0, 0, w, d, '#341c32bb', '#cb7d3931')
+    edge(c, -2, d * 0.36, w + 4, 7, pal[3], '#dd9c55')
+    for (let x = 2; x < w; x += 31) screw(c, x + 4, d * 0.36 + 3)
+  }
+  function curtain(c, x, y, w, h) {
+    const { line, shape, rect } = c
+    shape([x, y, x + w, y, x + w * 0.5, y + h * 0.65, x + w, y + h, x, y + h], ink)
+    for (let i = 0; i < 5; i++) {
+      const z = x + w * (i / 5)
+      const mid = x + w * (i / 10)
+      const wc = w / 5
+      shape(
+        [z, y, z + wc, y, mid + wc * 0.5, y + h * 0.65, z + wc, y + h, z, y + h, mid, y + h * 0.65],
+        i % 2 ? '#468e87' : '#78b9a1'
+      )
+      line(z + 2, y, mid + 1, y + h * 0.66, '#e7fcbd6d')
+      line(mid + 1, y + h * 0.67, z + 2, y + h - 2, '#e7fcbd6d')
+    }
+    edge(c, x, y + h * 0.65, w * 0.56, 7, '#cfa354')
+    rect(x, y + 2, 3, h - 5, '#205455')
+  }
+  function neon(c, x, y) {
+    c.line(x, 0, x, y, ink, 3)
+    c.line(x, 2, x, y, '#e7a473')
+    edge(c, x - 5, y, 11, 29, '#ad5276', '#ffdea9', '#683656')
+    edge(c, x - 7, y + 5, 15, 20, '#ffc491', '#fff9da', '#d86775')
+    c.rect(x - 3, y + 6, 6, 17, '#fff2be')
+    c.halo(x, y + 18, 37, '#fba9657a')
+    c.halo(x, y + 16, 17, '#ffea8f94')
+  }
+  function windows(c, g) {
+    const { w, d, pal, s, small, night } = g
+    const pine = s.loc === 9,
+      bay = s.loc === 3
+    const { rect, line, patch, fade } = c
+    const x = bay ? 0 : round(w * (small ? 0.21 : pine ? 0.47 : 0.282))
+    const a = bay ? w : round(w * (small ? 0.63 : pine ? 0.48 : 0.405))
+    const top = bay ? 0 : pine ? 23 : 14
+    const bottom = bay ? d - 12 : d - 16
+    const height = bottom - top
+    edge(c, x - 5, top - 6, a + 10, height + 12, pal[3], '#b98f66', ink)
+    rect(x, top, a, height, '#617d90')
+    const winW = Math.max(a, height * (bay ? 2.72 : 2.09))
+    const crop = pine ? 0.48 : bay ? 0.57 : 0.2
+    c.clip([x, top, x + a, top, x + a, bottom, x, bottom], () => {
+      CampPixel.district(c, s, x - (winW - a) * crop, top, winW, height, !night && !bay)
+      if (bay) {
+        fade(x, top, a, height, night ? '#20233a36' : '#a09dd445', '#2c588a26')
+        rect(x, top + height * 0.77, a, height * 0.23, '#72adbc58')
+        for (let j = 0; j < 3; j++) rect(x, top + height * 0.77 + j * 4, a, 2, '#90e8ea8c')
+      } else fade(x, top, a, height, pine ? '#fed3951d' : '#d0d8e329', '#bdcfda29')
+      fade(x, bottom - 22, a, 22, '#c7e9e300', '#ddf7f1ac')
+      patch(x, bottom - 15, a, 15, ['#f5f6ff88', '#d6edf193'], a * 0.8, 3, 2)
+      for (let j = 0; j < a + 42; j += bay ? 89 : 39) {
+        const z = x + j
+        line(z, top, z - 95, bottom, '#f9fbff1c', c.rand(6) + 3)
+        line(z + 6, top, z - 89, bottom, '#f9fbff27', 1)
+      }
+    })
+    const count = bay ? 5 : pine ? 4 : 3
+    const trim = bay ? '#2c3550' : pine ? '#583632' : '#68463f'
+    for (let i = 0; i <= count; i++)
+      edge(c, x + (a * i) / count - 2, top - 1, bay ? 5 : 4, height + 4, trim, bay ? '#acced5' : '#dfa86b', ink)
+    edge(c, x, top + d * (bay ? 0.28 : 0.23), a, bay ? 3 : 4, trim, bay ? '#9eb6c6' : '#e3ab73', ink)
+    edge(c, x - 9, bottom - 3, a + 18, 7, bay ? '#32466a' : '#7e574c')
+    if (pine) {
+      for (let j = 0; j <= a - 15; j += 18) {
+        c.shape(
+          [x + j, top - 3, x + j + 16, top - 3, x + j + 15, top + 10, x + j + 7, top + 14, x + j + 1, top + 9],
+          ink
+        )
+        c.shape(
+          [x + j + 1, top - 2, x + j + 15, top - 2, x + j + 14, top + 9, x + j + 7, top + 12, x + j + 2, top + 8],
+          j % 36 === 0 ? '#b35d43' : '#dcac5b'
+        )
+        c.line(x + j + 3, top + 2, x + j + 13, top + 2, rice)
+      }
+    } else if (!bay) curtain(c, x - 4, top, a * 0.114, height)
+  }
   function walls(c, g) {
     const { w, d, pal, s, small, night } = g
     const { rect, line, patch, fade } = c
+    const pine = s.loc === 9,
+      bay = s.loc === 3
     rect(0, 0, w, d, pal[0])
-    for (let i = 0; i < w; i += 24)
-      for (let j = 0; j < d; j += 16) {
-        rect(i + 1, j + 1, 23, 15, pal[1])
-        rect(i + 2, j + 1, 22, 1, pal[2])
-        rect(i + 2, j + 2, 1, 10, '#edf9cd42')
-        patch(i + 2, j + 2, 21, 13, ['#faefcb26', '#2024341b'], 7)
+    if (pine) rafters(c, g)
+    else if (!bay)
+      for (let i = 0; i < w; i += 24)
+        for (let j = 0; j < d; j += 16) {
+          rect(i + 1, j + 1, 23, 15, pal[1])
+          rect(i + 2, j + 1, 22, 1, pal[2])
+          rect(i + 2, j + 2, 1, 10, '#edf9cd42')
+          patch(i + 2, j + 2, 21, 13, ['#faefcb26', '#2024341b'], 7)
+        }
+    windows(c, g)
+    if (bay) {
+      const bar = d - 58
+      edge(c, -2, bar, w + 4, 58, pal[3], '#ffc599', ink)
+      for (let i = 0; i < w; i += 23) {
+        edge(c, i, bar + 4, 21, 48, '#64405c', '#a16275', '#472644')
+        rect(i + 3, bar + 7, 15, 41, '#523350')
+        rect(i + 3, bar + 11, 15, 2, '#db927051')
       }
-    const x = round(w * (small ? 0.24 : 0.282)),
-      a = round(w * (small ? 0.51 : 0.405))
-    c.window = { x, y: 16, w: a, h: d - 27 }
-    edge(c, x - 5, 8, a + 10, d - 16, pal[3], '#b98f66', ink)
-    rect(x, 14, a, d - 30, '#617d90')
-    const winW = Math.max(a, (d - 12) * 1.95)
-    const crop = s.loc === 19 ? 0.16 : s.loc === 3 ? 0.6 : 0.48
-    c.clip([x, 14, x + a, 14, x + a, d - 16, x, d - 16], () => {
-      CampPixel.district(c, s, x - (winW - a) * crop, 14, winW, d - 30, !night)
-      fade(x, 15, a, d - 30, '#d0d8e329', '#bdcfda45')
-      fade(x, d - 39, a, 22, '#c7e9e300', '#ddf7f1ac')
-      patch(x, d - 30, a, 15, ['#f5f6ff88', '#d6edf193'], a * 0.8, 3, 2)
-      for (let j = 0; j < a; j += 28) line(x + j, 15, x + j - 104, d - 15, '#f9fbff11', c.rand(8) + 4)
-    })
-    for (let i = 0; i <= 3; i++) edge(c, x + (a * i) / 3 - 2, 13, 4, d - 25, '#68463f', '#dfa86b', ink)
-    edge(c, x, 13 + d * 0.23, a, 4, '#87544a', '#e3ab73', ink)
-    edge(c, x - 9, d - 19, a + 18, 6, '#7e574c')
-    if (small) cabinet(c, g, w * 0.765, 17, w * 0.235, d - 16)
-    else cabinet(c, g, w * 0.74, 14, w * 0.26, d - 15)
-    fade(0, 0, w, d, night ? '#191e4e6b' : '#20273736', '#38314b0a')
-    edge(c, -2, 0, w + 4, 13, pal[3], pal[4], ink)
-    for (let i = 5; i < w; i += 15) rect(i, 3, 9, 2, '#e8af7330')
-    edge(c, -3, d - 19, w + 6, 19, pal[3], '#f0a95c', '#291e30')
-    rect(0, d - 15, w, 1, '#c77c50')
+      rect(0, bar + 4, w, 2, '#ff947c')
+      fade(0, bar - 8, w, 48, '#ff8a6111', '#38193066')
+      neon(c, w * (small ? 0.79 : 0.66), small ? 44 : 13)
+      neon(c, w * (small ? 0.89 : 0.72), small ? 52 : 26)
+      if (!small) neon(c, w * 0.78, 8)
+    } else if (pine) {
+      if (!small) cabinet(c, g, 0, d * 0.38, w * 0.35, d * 0.65)
+      sprig(c, w * (small ? 0.904 : 0.89), d - 11, small ? 1 : 1.48)
+      lamp(c, w * (small ? 0.8 : 0.68), small ? 44 : 33)
+    } else {
+      const base = small ? 0.78 : 0.74
+      cabinet(c, g, w * base, 14, w * (1 - base), d - 15)
+      if (!small) sprig(c, w * 0.34, d - 9)
+      lamp(c, w * (small ? 0.705 : 0.68), small ? 43 : 26, small ? 0.65 : 1)
+    }
+    fade(0, 0, w, d, night ? '#191e4e6b' : '#20273727', '#38314b0a')
+    edge(c, -2, 0, w + 4, bay ? 5 : 13, pal[3], pal[4], ink)
+    if (!bay) for (let i = 5; i < w; i += 15) rect(i, 3, 9, 2, '#e8af7330')
+    edge(c, -3, d - 19, w + 6, 19, pal[3], bay ? '#ffc3bc' : '#f0a95c', '#291e30')
+    rect(0, d - 15, w, 1, bay ? '#a9759e' : '#c77c50')
     for (let i = 4; i < w; i += 13) rect(i, d - 13, 2, 12, '#372438')
     if (!small) {
-      clock(c, w * 0.835, 61, s)
-      sprig(c, w * 0.34, d - 1, 0.93)
+      const x = w * (bay ? 0.88 : pine ? 0.336 : 0.835)
+      if (bay) line(x, 0, x, 74, ink, 4)
+      clock(c, x, bay ? 61 : pine ? 59 : 65, s)
+      if (!bay) lamp(c, w * 0.137, 22, 0.88)
+      if (pine) c.halo(w * 0.59, 53, 145, '#ffa0473c')
     }
-    lamp(c, w * (small ? 0.705 : 0.68), small ? 43 : 26, small ? 0.65 : 1)
-    if (!small) lamp(c, w * 0.137, 22, 0.88)
-    if (s.loc === 9) sprig(c, w * 0.946, d - 1, small ? 0.7 : 1)
   }
   function planks(c, g) {
     const { w, h, d, pal } = g
     const { rect, line, fade, patch, rand } = c
     rect(0, d - 2, w, h - d + 2, ink)
-    for (let j = d + 2; j < h; j += 27) {
-      rect(0, j, w, 26, pal[4])
-      rect(0, j, w, 1, '#ffcf84aa')
-      rect(0, j + 24, w, 2, pal[5])
-      for (let i = 0; i < w / 6; i++)
-        rect(rand(w), j + rand(24), rand(39) + 3, 1, c.pick(['#ffcd7d42', '#28153141', '#ffc37529']))
-      patch(0, j + 1, w, 23, ['#ffdf8938', '#210d2b40'], w / 4, 3)
-    }
-    for (let i = -1; i <= 5; i++) {
-      let a = (w * i) / 4
-      line(a, d, a + (a - w * 0.5) * 0.18, h, '#42202b88')
-      line(a + 1, d, a + 1 + (a - w * 0.5) * 0.18, h, '#cc89523d')
-    }
+    const bay = g.s.loc === 3
+    if (bay) {
+      fade(0, d, w, h - d, '#92576a', '#4a405f')
+      for (let i = -4; i < 6; i++) {
+        const x = w * 0.5 + w * i * 0.14
+        line(x, d, x * 1.33 - w * 0.165, h, '#401d3c69', 3)
+        line(x + 2, d, x * 1.33 - w * 0.165 + 2, h, '#f7c9ae4a')
+      }
+      patch(0, d + 4, w, h - d, ['#fce9b04e', '#c4d8fa33', '#38203a80', '#ffcecd30'], w * (h - d) * 0.045, 3, 2)
+      for (let i = 1; i <= 5; i++) {
+        const x = (i * w) / 6
+        fade(x - 3, d, 6, h - d, '#ffd7dd38', '#ffbbab03')
+        line(x - 4, d, x - 4, h, '#fff6cd24', 1, 3)
+      }
+      rect(0, d + 4, w, 3, '#4e2139')
+      rect(0, d + 7, w, 2, '#f0b796')
+    } else
+      for (let j = d + 2; j < h; j += 27) {
+        rect(0, j, w, 26, pal[4])
+        rect(0, j, w, 1, '#ffcf84aa')
+        rect(0, j + 24, w, 2, pal[5])
+        for (let i = 0; i < w / 6; i++)
+          rect(rand(w), j + rand(24), rand(39) + 3, 1, c.pick(['#ffcd7d42', '#28153141', '#ffc37529']))
+        patch(0, j + 1, w, 23, ['#ffdf8938', '#210d2b40'], w / 4, 3)
+      }
+    if (!bay)
+      for (let i = -1; i <= 5; i++) {
+        let a = (w * i) / 4
+        line(a, d, a + (a - w * 0.5) * 0.18, h, '#42202b88')
+        line(a + 1, d, a + 1 + (a - w * 0.5) * 0.18, h, '#cc89523d')
+      }
     fade(0, d, w, h - d, '#f0aa5812', '#220f28c9')
     rect(0, d, w, 2, sand)
-    for (let j = 0; j < w; j += 68) screw(c, j + 13, d + 6)
+    if (!bay) for (let j = 0; j < w; j += 68) screw(c, j + 13, d + 6)
     c.halo(w * 0.55, d - 30, 184, '#ffdc732d')
   }
   function crane(c, x, y, lift = 0) {
@@ -212,22 +334,153 @@
       c.line(1, -2, 7, -3, '#d58e5a')
     })
   }
-  function person(c, g, t) {
+  function sidePart(c, top, doctor) {
+    const { ellipse, path, line, shape } = c
+    if (!doctor) {
+      shape([-31, -84, -48, -89, -61, -69, -53, -48, -47, -31, -32, -25, -36, -50, -27, -64], ink)
+      shape([-33, -82, -47, -86, -57, -69, -50, -48, -43, -31, -36, -30, -40, -50, -27, -64], top)
+      line(-50, -70, -44, -45, '#b55843', 3)
+      line(-32, -85, -44, -93, gold, 5)
+      ellipse(-40, -87, 3, 3, rice)
+    }
+    shape(
+      [
+        -38, -69, -45, -91, -37, -112, -15, -124, 9, -119, 20, -121, 34, -110, 44, -87, 38, -67, 19, -91, 6, -86,
+        9, -94, -8, -83, -3, -92, -26, -78, -22, -85,
+      ],
+      ink
+    )
+    shape(
+      [
+        -36, -73, -42, -91, -34, -110, -14, -121, 9, -116, 18, -118, 32, -108, 41, -87, 37, -71, 19, -94, 10, -90,
+        13, -99, -5, -87, 1, -97, -23, -82, -17, -91,
+      ],
+      top
+    )
+    path([-37, -95, -30, -108, -12, -116, 5, -114, 15, -111], doctor ? '#69768a' : '#bc6547', 4)
+    path([-26, -90, -12, -99, 4, -104], doctor ? '#616682' : '#d97e52', 2)
+    if (!doctor) {
+      line(20, -108, 34, -97, gold, 3)
+      line(20, -102, 31, -92, rice, 2)
+      ellipse(38, -60, 3, 4, ink)
+      ellipse(38, -60, 2, 3, gold)
+    }
+  }
+  function bob(c, top) {
+    const { shape, path, line } = c
+    shape(
+      [
+        -37, -65, -46, -49, -33, -42, -22, -46, -33, -75, -26, -86, -27, -80, -17, -87, -3, -83, 7, -89, 25, -87,
+        32, -71, 23, -44, 39, -40, 49, -48, 45, -67, 43, -99, 22, -119, 1, -124, -31, -116, -44, -94,
+      ],
+      ink
+    )
+    shape(
+      [
+        -36, -66, -43, -50, -33, -45, -26, -47, -36, -75, -23, -91, -25, -84, -16, -91, -4, -86, 9, -93, 29, -87,
+        35, -70, 27, -46, 39, -43, 46, -48, 42, -67, 40, -97, 21, -117, 1, -121, -30, -113, -41, -92,
+      ],
+      top
+    )
+    path([-36, -91, -30, -105, -18, -112, 3, -115, 20, -110, 35, -94], '#75565a', 4)
+    path([-37, -72, -37, -60, -40, -51], '#a58b75', 2)
+    line(38, -83, 42, -56, '#75565a', 3)
+    line(-16, -109, -26, -98, '#bea381', 2)
+    line(-19, -110, -31, -98, '#967a67', 2)
+    for (const j of [-1, 1]) {
+      line(j * 27, -65, j * 32, -61, '#b65b4e')
+      line(j * 29, -66, j * 35, -64, '#b65b4e')
+    }
+  }
+  function documentInHand(c, doctor, drug, e, k) {
+    const { rect, line, ellipse, shape } = c
+    const x = -34 + round(e * 4),
+      y = round(-9 + e * 5)
+    if (drug) {
+      const tag = k === 'fill' ? '#538a80' : '#a95d54'
+      shape([x, -12, x + 13, -24, x + 58, -24, x + 54, -1, x + 48, 5, x, 5], ink)
+      rect(x + 1, -16, 49, 18, paper)
+      rect(x + 2, -15, 6, 16, tag)
+      shape([x + 1, -16, x + 14, -22, x + 56, -22, x + 50, -16], rice)
+      shape([x + 50, -16, x + 56, -22, x + 54, -2, x + 50, 3], tag)
+      sprout(c, x + 22, -7, 4)
+      for (let j = 0; j < 3; j++) line(x + 32, -11 + j * 3, x + 44, -11 + j * 3, '#99524a')
+    } else {
+      rect(x - 2, y - 5, 64, 20, ink)
+      rect(x - 1, y - 4, 62, 17, '#b57b50')
+      rect(x + 1, y - 3, 57, 14, paper)
+      line(x + 3, y, x + 56, y, '#b47850')
+      for (let i = 0; i < 3; i++) rect(x + 13, y + 3 + i * 2, (i % 2) * 10 + 12, 1, '#915856')
+      rect(x + 4, y - 5, 20, 3, '#9d8769')
+      if (!doctor) {
+        ellipse(x + 42, y + 5, 7, 4, '#b25142')
+        ellipse(x + 42, y + 5, 4, 2, paper)
+        rect(x + 39, y + 5, 6, 1, '#a24639')
+      } else if (e > 0.52) c.path([x + 34, y + 5, x + 37, y + 8, x + 44, y + 2], sea, 2)
+    }
+  }
+  function person(c, g, t, delta) {
     const { actor, p, stage } = g
     if (!actor) return
     const { x, y, k } = actor
     const doctor = stage === 'desk' || stage === 'receipt'
     const drug = doctor && p.kind === 'fill'
-    const gray = doctor && !drug
-    const coat = doctor ? '#dce6d8' : g.s.loc === 3 ? '#5da6aa' : '#65b7b1'
-    const seam = doctor ? '#809da1' : '#39737a'
-    const top = gray ? '#465765' : drug ? '#884646' : '#44313c'
+    const pine = g.s.loc === 9,
+      bay = g.s.loc === 3
+    const gray = doctor && !drug && !bay
+    const coat = doctor
+      ? pine
+        ? '#e9e5cb'
+        : bay
+          ? '#c2dfe5'
+          : '#dce6d8'
+      : bay
+        ? '#9d4c61'
+        : pine
+          ? '#93ab74'
+          : '#65b7b1'
+    const seam = doctor ? (pine ? '#8d9d89' : '#809da1') : bay ? '#6c384d' : pine ? '#4e655a' : '#39737a'
+    const top = gray
+      ? pine
+        ? '#78726b'
+        : '#465765'
+      : bay
+        ? doctor
+          ? '#352d48'
+          : '#863f40'
+        : pine
+          ? '#49333b'
+          : drug
+            ? '#884646'
+            : '#44313c'
+    const react =
+      [
+        'mark',
+        'memory',
+        'unwrap',
+        'pack',
+        'length',
+        'pin',
+        'pay',
+        'form',
+        'paper',
+        'money',
+        'reverse',
+        'talk',
+        'give',
+        'drop',
+        'add',
+        'printer',
+        'tea',
+        'bird',
+      ].includes(g.motion) && delta < 550
+    const progress = react ? Math.sin((Math.PI * delta) / 550) : 0
     const { rect, shape, ellipse, line, path } = c
     const glove = doctor ? '#9dd8cf' : '#f3ba84',
       gloveShade = doctor ? '#599fa6' : '#b46756'
     c.placed(x, y, k, () => {
-      const breath = round(Math.sin(t * 0.0025))
-      const reach = t ? round(3 + Math.sin(t * 0.002) * 3) : 0
+      const breath = round(Math.sin(t * 0.0025) + progress * 4) + (pine ? 3 : 0)
+      const reach = round(3 + Math.sin(t * 0.003) * 3 + progress * 7)
       ellipse(0, -1, 76, 6, '#1e1c3266')
       shape([-62, 0, -57, -28, -47, -43, -22, -54, 22, -54, 47, -43, 57, -28, 62, 0], ink)
       shape([-58, 0, -54, -29, -44, -41, -21, -51, 21, -51, 44, -41, 54, -29, 58, 0], coat)
@@ -241,7 +494,21 @@
         c.ctx.restore()
       }
       shape([-19, -51, 19, -51, 0, -16], ink)
-      shape([-10, -47, 10, -47, 0, -20], drug ? '#9e503c' : '#1e6a70')
+      shape([-10, -47, 10, -47, 0, -20], bay ? '#c98270' : drug ? '#9e503c' : '#1e6a70')
+      if (pine) {
+        shape([-19, -45, 19, -45, 10, -31, 0, -25, -11, -30], '#853d35')
+        path([-16, -38, 0, -31, 15, -38], '#e3ae68', 3)
+        path([-14, -35, 0, -28, 12, -35], '#5a3033', 2)
+        for (let i = -13; i < 14; i += 4) line(i, -38, i, -33, '#b76c43', 1)
+        ellipse(0, -28, 4, 4, ink)
+        ellipse(0, -28, 2, 2, '#e2b65e')
+      } else if (bay) {
+        shape([-24, -45, -2, -31, 22, -45, 11, -30, 0, -21, -11, -30], '#66344d')
+        path([-18, -42, 0, -28, 18, -42], '#e7a188', 3)
+        line(0, -29, 0, -9, '#bd5863', 5)
+        rect(-3, -31, 7, 7, gold)
+        rect(-2, -30, 4, 4, '#fef9d7')
+      }
       line(0, -16, 0, 0, seam, 2)
       for (let i = -13; i < 0; i += 7) rect(3, i, 2, 2, rice)
       edge(c, 11, -24, 20, 13, '#ddd8bc', '#fffcd7', '#879c9c')
@@ -253,8 +520,8 @@
         ellipse(32, -22, 5, 5, ink)
         ellipse(32, -22, 3, 3, '#bddbd8')
       }
-      c.placed(0, breath, 1, () => {
-        if (!gray) {
+      c.placed((pine ? 3 : bay ? -4 : 0) + round(progress * 2), breath, 1, () => {
+        if (!gray && !bay && !pine) {
           ellipse(25, -102, 20, 20, ink)
           ellipse(25, -103, 17, 17, top)
           path([14, -111, 23, -117, 32, -114, 37, -108], '#b5654d', 2)
@@ -284,7 +551,9 @@
           top
         )
         path([-36, -73, -33, -84, -25, -89, -13, -94], '#996154', 2)
-        if (gray) {
+        if (bay) sidePart(c, top, doctor && !drug)
+        else if (pine && !gray) bob(c, top)
+        else if (gray) {
           shape(
             [
               -39, -80, -35, -100, -21, -115, -4, -122, 15, -116, 34, -111, 39, -95, 29, -101, 16, -106, -3, -105,
@@ -295,6 +564,14 @@
           path([-32, -100, -24, -111, -5, -118, 11, -113, 18, -112], '#d2d4ba', 3)
           line(-37, -85, -33, -94, '#f9d6a8', 2)
           line(28, -94, 35, -74, '#9ca39a', 3)
+          if (pine) {
+            shape([-34, -85, -20, -103, 6, -107, 30, -96, 20, -86, 11, -92, 7, -87, -3, -95, -25, -86], '#f6c798')
+            path([-40, -90, -29, -109, -10, -119, 16, -116, 32, -106, 39, -94], '#d7c8aa', 5)
+            line(-36, -77, -30, -92, '#c3b19b', 5)
+            line(27, -96, 34, -73, '#d2c1a8', 5)
+            for (let i = -92; i > -101; i -= 4) line(-13, i, 9, i, '#c77d66')
+            for (let i = 0; i < 2; i++) line(-20, -80 - i, -8, -81 - i, '#6a5b56', 2)
+          }
         } else if (!drug) {
           shape([-34, -101, -39, -121, -19, -128, 23, -128, 36, -120, 31, -99, 0, -103], ink)
           shape([-31, -103, -36, -119, -18, -126, 22, -126, 33, -119, 29, -102, 0, -106], white)
@@ -304,18 +581,19 @@
           path([-30, -103, -4, -115, 23, -109, 34, -96], gold, 3)
           line(-33, -87, -18, -100, sand, 3)
         }
-        const blink = t && t % 4200 < 180
+        const blink = t && (t % 4200 < 180 || (g.motion === 'talk' && progress > 0.42))
         for (const j of [-1, 1]) {
           const a = j * 15
           line(a - 7, -79, a + 7, -80, top, 3)
           if (!blink) {
             rect(a - 6, -74, 12, 8, '#ffe9bd')
-            rect(a - 3, -75, 6, 9, ink)
-            rect(a - 1, -74, 2, 2, '#ebfafd')
+            const look = progress > 0.3 ? 1 : 0
+            rect(a - 3 + look, -75 + look, 6, 9, ink)
+            rect(a - 1 + look, -74 + look, 2, 2, '#ebfafd')
           }
           line(a - 6, blink ? -70 : -75, a + 6, blink ? -70 : -75, ink, 2)
           rect(a - 8, -65, 14, 3, '#e88266')
-          if (gray || drug || g.s.loc === 9) {
+          if ((gray || drug || pine) && !bay) {
             path(
               [a - 13, -77, a + 12, -77, a + 10, -65, a + 6, -63, a - 8, -63, a - 12, -67, a - 13, -77],
               ink,
@@ -328,30 +606,58 @@
         }
         if (doctor) {
           shape([-24, -64, 0, -70, 24, -64, 21, -47, 8, -42, -9, -42, -22, -50], ink)
-          shape([-23, -62, 0, -68, 22, -62, 19, -49, 7, -44, -9, -44, -20, -51], '#a1d7d3')
+          shape(
+            [-23, -62, 0, -68, 22, -62, 19, -49, 7, -44, -9, -44, -20, -51],
+            bay ? '#9eabcd' : pine ? '#93baa9' : '#a1d7d3'
+          )
           for (const j of [-60, -55, -50]) line(-17, j, 17, j, '#def2d7', 2)
           for (const j of [-1, 1]) line(j * 21, -61, j * 35, -68, white, 2)
         } else {
           line(-1, -66, -3, -61, '#b4574f', 2)
-          path([-6, -55, -3, -53, 5, -53, 7, -55], '#813e3f', 2)
+          if (g.motion === 'talk' && progress > 0.2) {
+            ellipse(0, -55, 6, 3, '#75343b')
+            line(-3, -54, 4, -54, '#e97863', 2)
+          } else path([-6, -55, -3, -53, 5, -53, 7, -55], '#813e3f', 2)
         }
       })
+      documentInHand(c, doctor, drug, progress, p.kind)
       for (const j of [-1, 1]) {
         c.ctx.save()
         c.ctx.scale(j, 1)
-        const u = 24 + (j > 0 ? reach : -reach)
-        line(48, -24, u, -3, ink, 22)
-        line(48, -24, u, -3, coat, 17)
-        line(50, -18, u + 6, 0, seam, 5)
-        line(43, -29, u - 3, -9, white, 2)
-        ellipse(u, -2, 14, 8, ink)
-        ellipse(u, -3, 12, 7, gloveShade)
-        ellipse(u - 1, -5, 11, 6, glove)
-        for (let r = -6; r < 10; r += 5) line(u + r, -5, u + r - 2, 2, gloveShade)
-        if (j < 0 && doctor) {
-          line(u - 11, 8, u + 1, -15, ink, 4)
-          line(u - 10, 6, u, -13, gold, 2)
-          rect(u - 6, -5, 6, 4, glove)
+        const u = j === 1 ? 26 + round(reach * 0.4) : (doctor ? 23 : 31) - reach
+        const v =
+          j === 1
+            ? -4 + round(progress * 4)
+            : doctor
+              ? -8 + round(3 * Math.cos(t * 0.008)) + round(progress * 3)
+              : -9 - (bay ? 5 : 0) + round(Math.cos(t * 0.005) * 4 + progress * 6)
+        line(48, -24, u, v, ink, 22)
+        line(48, -24, u, v, coat, 17)
+        line(50, -18, u + 6, v + 4, seam, 5)
+        line(43, -29, u - 3, v - 6, white, 2)
+        line(u + 2, v - 9, u + 9, v + 3, seam, 4)
+        line(u + 1, v - 9, u + 8, v + 3, white, 2)
+        if (j < 0 && !doctor) {
+          rect(u - 9, v - 5, 16, 12, ink)
+          rect(u - 8, v - 4, 14, 9, red)
+          rect(u - 8, v + 1, 14, 2, gold)
+          rect(u - 10, v + 6, 18, 4, ink)
+          rect(u - 9, v + 6, 16, 2, '#eb9658')
+          ellipse(u, v - 11, 7, 9, ink)
+          ellipse(u, v - 11, 6, 7, '#b5453a')
+          rect(u - 3, v - 16, 5, 2, '#ffaf61')
+        }
+        ellipse(u, v, 13, 8, ink)
+        ellipse(u, v - 1, 11, 7, gloveShade)
+        ellipse(u - 1, v - 3, 10, 6, glove)
+        for (let r = -6; r < 10; r += 5) line(u + r, v - 3, u + r - 2, v + 4, gloveShade)
+        if (j < 0 && doctor && !drug) {
+          line(u - 11, v + 12, u + 1, v - 13, ink, 4)
+          line(u - 10, v + 9, u, v - 11, gold, 2)
+          rect(u - 6, v - 4, 6, 4, glove)
+        } else {
+          ellipse(u - 7, v - 2, 6, 4, gloveShade)
+          ellipse(u - 7, v - 3, 5, 3, glove)
         }
         c.ctx.restore()
       }
@@ -397,10 +703,130 @@
     for (let i = 0; i < w - 3; i += c.rand(3) + 2) c.rect(x + i, y, 1 + c.rand(2), h - c.rand(3), deep)
   }
   const O = Outpatient
+
+  function tea(c, x, y, k) {
+    c.placed(x, y, k, () => {
+      const { line, ellipse, rect, path, shape } = c
+      ellipse(0, 0, 37, 4, '#26142d88')
+      path([20, -53, 34, -51, 34, -29, 22, -22], ink, 7)
+      path([20, -53, 34, -51, 34, -29, 22, -22], '#af6745', 3)
+      shape([-8, 0, -8, -52, -1, -61, 16, -61, 23, -52, 23, 0], ink)
+      shape([-5, -2, -5, -51, 1, -59, 14, -59, 20, -51, 20, -2], '#a33f38')
+      rect(-3, -52, 5, 48, '#de6c49')
+      rect(14, -52, 5, 48, '#7d302d')
+      rect(-4, -47, 22, 2, '#ffc171')
+      rect(-4, -7, 22, 2, '#ffcb75')
+      ellipse(7, -28, 9, 11, '#f5c886')
+      sprout(c, 7, -27, 4, '#8e3e34')
+      edge(c, -3, -65, 22, 9, '#b2afa5')
+      edge(c, -6, -71, 27, 9, '#e2b76e')
+      path([-25, -22, -37, -21, -36, -9, -26, -7], ink, 6)
+      path([-25, -22, -37, -21, -36, -9, -26, -7], '#fff1bd', 2)
+      edge(c, -28, -25, 25, 25, '#b8dacf', white, sea)
+      edge(c, -30, -26, 29, 5, '#507b81')
+      rect(-24, -20, 4, 16, white)
+      rect(-24, -7, 19, 2, '#51889b')
+      line(-12, -28, -7, -40, ink, 4)
+      line(-12, -28, -7, -40, paper, 2)
+    })
+  }
+  function till(c, x, y, k) {
+    c.placed(x, y, k, () => {
+      edge(c, -36, -47, 69, 41, '#455471', '#d8dfc7', '#2a2944')
+      edge(c, -30, -59, 55, 23, '#858891', '#d3d1be', '#424254')
+      edge(c, -30, -66, 55, 13, '#eabf97', rice, '#9c6a60')
+      for (let i = -26; i <= 22; i += 4) c.line(i, -64, i, -60, '#fff2d287')
+      edge(c, -38, -42, 75, 40, '#8b8191', '#d9d7c8', '#363147')
+      edge(c, -35, -46, 69, 15, '#203348', '#ecd0aa', '#665671')
+      c.rect(-30, -43, 41, 6, '#375567')
+      for (let j = 0; j < 3; j++) c.rect(15 + j * 5, -42, 3, 4, [mint, gold, red][j])
+      edge(c, -33, -27, 65, 14, '#633f54')
+      c.rect(-30, -23, 59, 5, ink)
+      c.rect(-33, -9, 60, 2, '#cca2a3')
+      screw(c, 29, -9)
+    })
+  }
+  function equipment(c, g) {
+    const { w, d, s, small, hit } = g
+    const x = w * (small ? 0.889 : s.loc === 9 ? 0.724 : s.loc === 3 ? 0.862 : 0.72)
+    const k = small ? 0.69 : 1
+    const y = d - 4
+    const prop = s.loc === 3 ? 'printer' : s.loc === 9 ? 'tea' : 'bird'
+    if (prop === 'tea') tea(c, x, y, k)
+    else if (prop === 'printer') till(c, x, y, k)
+    else {
+      edge(c, x - 18, y - 16, 34, 12, '#b1784f')
+      c.rect(x - 11, y - 13, 20, 2, sand)
+      if (!small) {
+        for (let i = 0; i < 4; i++) c.rect(x + 22 + i * 5, y - 30 - c.rand(17), 2, 35, i % 2 ? ink : gold)
+        edge(c, x + 18, y - 20, 21, 20, '#b17945')
+        c.rect(x + 20, y - 18, 3, 14, sand)
+      }
+    }
+    g.prop = { x, y, k, prop }
+    const height = prop === 'bird' ? 40 : 72 * k
+    hit(
+      'outpatientview:' + prop,
+      x - 32 * k,
+      y - height,
+      64 * k,
+      height,
+      { tea: '搪瓷缸', printer: '碰一碰打印机', bird: '折纸鸥' }[prop]
+    )
+    if (!small && prop !== 'printer') {
+      for (let i = 0; i < 4; i++) {
+        const ax = w * (prop === 'tea' ? 0.31 : 0.23) - i * 2
+        edge(c, ax, d - 8 * i - 8, w * 0.093, 7, i % 2 ? '#39636e' : '#8c453b')
+        c.rect(ax + 8, d - 8 * i - 7, w * 0.091 - 10, 3, '#ded5ad')
+      }
+    }
+    if (!small && prop === 'printer') {
+      const bx = w * 0.664
+      edge(c, bx - 14, y - 29, 30, 28, '#ab6b63')
+      edge(c, bx - 31, y - 73, 68, 62, '#384868', '#a8cbd6', '#302638')
+      edge(c, bx - 27, y - 67, 59, 47, '#183448', '#365867', '#696376')
+      c.rect(bx - 23, y - 64, 48, 7, '#7fb9b5')
+      c.ellipse(bx - 15, y - 47, 6, 6, '#ffc5a2')
+      c.rect(bx - 23, y - 40, 16, 9, '#b79892')
+      for (let i = 0; i < 6; i++) c.rect(bx, y - 52 + i * 4, c.rand(13) + 13, 2, i === 2 ? gold : mint)
+      c.rect(bx - 20, y - 16, 12, 2, '#7594a2')
+      c.rect(bx + 24, y - 16, 4, 2, mint)
+      edge(c, bx - 23, y - 7, 46, 6, '#536578')
+    }
+  }
+  function props(c, g, t, delta) {
+    if (!g.prop) return
+    const { x, y, k, prop } = g.prop
+    if (prop === 'bird') crane(c, x, y - 17, g.chat % 2 ? round(5 * Math.sin(t * 0.01)) : 0)
+    if (prop === 'printer') {
+      const h =
+        (g.chat % 3) * 4 +
+        18 +
+        (g.motion === 'printer' && delta < 480 ? round(5 * Math.sin((Math.PI * delta) / 480)) : 0)
+      c.placed(x, y, k, () => {
+        c.shape([-26, -20, 14, -20, -1, h - 20, -46, h - 20], ink)
+        c.shape([-24, -20, 12, -20, -2, h - 22, -42, h - 22], paper)
+        for (let j = 0; j < h - 9; j += 4) c.rect(-24 - j * 0.64, -17 + j, (j % 7) + 19, 2, '#905854')
+        c.line(-40, h - 24, -3, h - 24, '#bb7554', 1, 2)
+      })
+    }
+    if (prop === 'tea') {
+      for (let i = 0; i < 3; i++) {
+        const u = (t * 0.021 + i * 12) % 36
+        const a = x - 15 * k + Math.cos(i * 12 + u * 0.32) * 4 * k
+        const b = y - (u + 31) * k
+        c.line(a - 2, b, a + 2, b - 4, u > 26 ? '#ffeabc55' : '#fff2cc91', 2)
+        c.line(a + 2, b - 4, a, b - 7, '#ffe9cf66')
+      }
+      if (g.chat % 2) c.halo(x - 11 * k, y - 36 * k, 15, '#ffdb9555')
+    }
+  }
   function booth(c, g) {
     const { w, d, pal, s, site, small, p, stage, hit, txt } = g
     walls(c, g)
-    const x = small ? w * 0.565 : w * 0.51
+    const pine = s.loc === 9,
+      bay = s.loc === 3
+    const x = small ? w * 0.558 : w * (bay ? 0.461 : pine ? 0.52 : 0.54)
     g.actor = { x, y: d - 3, k: Math.min((d - (small ? 52 : 28)) / 130, w / 318, 1) }
     const signX = w * 0.032,
       signW = small ? w * 0.31 : w * 0.25,
@@ -423,32 +849,40 @@
     if (stage === 'desk' && p.kind === 'nose') board = [head, '下回见', W.date(O.strip(s, p).due).md]
     if (stage === 'desk' && p.kind === 'fill')
       board = [head, g.call.code + ' 号', Clinic.order(s).kind === 'followup' ? '随诊' : '舒护']
-    for (const a of [0.12, 0.88]) c.line(signX + signW * a, 11, signX + signW * a, signY, ink, 2)
+    if (!bay) for (const a of [0.12, 0.88]) c.line(signX + signW * a, 11, signX + signW * a, signY, ink, 2)
     shadow(c, signX, signY, signW, signH)
-    edge(c, signX, signY, signW, signH, pal[3], '#cea273', '#422433')
-    edge(c, signX + 4, signY + 4, signW - 8, signH - 8, deep, '#896f58', '#613d38')
-    c.fade(signX + 6, signY + 5, signW - 12, signH - 12, '#3daea24a', '#12313b44')
-    for (let j = signY + 8; j < signY + signH - 7; j += 3) c.rect(signX + 6, j, signW - 13, 1, '#0a18282a')
-    c.line(signX + 10, signY + signH * 0.42, signX + signW - 10, signY + signH * 0.42, '#e2c17c')
+    edge(c, signX, signY, signW, signH, pal[3], bay ? '#efcdcb' : '#cea273', '#422433')
+    edge(
+      c,
+      signX + 4,
+      signY + 4,
+      signW - 8,
+      signH - 8,
+      pine ? '#284840' : bay ? '#2a2548' : deep,
+      bay ? '#ffa18b' : '#896f58',
+      bay ? '#9d576b' : '#613d38'
+    )
+    if (pine) {
+      c.patch(signX + 7, signY + 7, signW - 15, signH - 15, ['#fceac926', '#fff6d911', '#0b2a2142'], signH * 2, 7)
+      c.rect(signX + signW - 34, signY + signH - 7, 21, 3, rice)
+      c.rect(signX + signW - 41, signY + signH - 7, 6, 3, '#bc8477')
+    } else {
+      c.fade(signX + 6, signY + 5, signW - 12, signH - 12, bay ? '#a85c8052' : '#3daea24a', '#12313b44')
+      for (let j = signY + 8; j < signY + signH - 7; j += 3) c.rect(signX + 6, j, signW - 13, 1, '#0a18282a')
+    }
+    c.line(
+      signX + 10,
+      signY + signH * 0.42,
+      signX + signW - 10,
+      signY + signH * 0.42,
+      bay ? '#ffae91' : '#e2c17c',
+      1,
+      pine ? 2 : 0
+    )
     for (const u of [5, signW - 6]) for (const v of [6, signH - 5]) screw(c, signX + u, signY + v)
     txt(signX + 6, signY + 6, signW - 12, signH - 12, board, 'board')
     hit('outpatientview:sign', signX, signY, signW, signH, board.join(' '))
-    if (!small) {
-      const bx = w * 0.72
-      c.rect(bx - 14, d - 19, 32, 11, ink)
-      edge(c, bx - 18, d - 20, 34, 9, '#b1784f')
-      c.rect(bx - 11, d - 17, 20, 2, sand)
-      for (let i = 0; i < 3; i++) c.rect(bx + 22 + i * 5, d - 29 - c.rand(10), 2, 24, i === 0 ? gold : ink)
-      edge(c, bx + 18, d - 20, 19, 20, '#b17945')
-      c.rect(bx + 20, d - 18, 3, 14, sand)
-      g.bird = { x: bx - 1, y: d - 21 }
-      hit('outpatientview:bird', bx - 22, d - 49, 42, 36, '折纸鸥')
-      for (let i = 0; i < 4; i++) {
-        const ax = w * 0.24 - i * 2
-        edge(c, ax, d - 8 * i - 8, w * 0.093, 7, i % 2 ? '#39636e' : '#8c453b')
-        c.rect(ax + 8, d - 8 * i - 7, w * 0.091 - 10, 3, '#ded5ad')
-      }
-    }
+    equipment(c, g)
     hit(
       'outpatientview:talk',
       x - g.actor.k * 49,
@@ -458,7 +892,7 @@
       '和' + g.worker + '说话'
     )
     planks(c, g)
-    if (lobby) {
+    if (lobby && !p.kind) {
       const bx = small ? w * 0.053 : w * 0.077,
         bw = small ? w * 0.27 : w * 0.131
       const by = small ? d - 27 : d - 18
@@ -511,12 +945,78 @@
       }
     })
   }
+  function reminder(c, g, k, x, y, w, h) {
+    const { s, txt, hit } = g
+    const o = Clinic.order(s)
+    const eligible = O.carried(s, k)
+    const active = g.held === 'prior:' + k
+    const y0 = y + (active ? 0 : 6)
+    sheet(c, x + 2, y0 + 1, w, h - 9, '#84513b')
+    sheet(c, x, y0, w, h - 10, '#e6ce9c', sea)
+    const old = Clinic.reports(s)[0]
+    const title =
+      k === 'lab'
+        ? '检查单'
+        : k === 'fill'
+          ? '取药联'
+          : k === 'review'
+            ? '回诊联'
+            : k === 'burn'
+              ? '暖具记'
+              : k === 'nose'
+                ? '鼻科旧单'
+                : old
+                  ? '上次体检'
+                  : '随访夹'
+    const more =
+      k === 'lab'
+        ? o.keys.length + ' 项'
+        : k === 'fill'
+          ? o.drugs.length + ' 件'
+          : k === 'burn'
+            ? LocalHeat.wound(s)?.region
+            : k === 'nose'
+              ? s.rhinitis.visits + ' 回'
+              : old
+                ? '有记录'
+                : '无旧单'
+    const at = ['fill', 'lab', 'review'].includes(k)
+      ? o.opened
+      : k === 'burn'
+        ? s.localHeat.wound.at
+        : k === 'nose'
+          ? s.rhinitis.memory?.at
+          : old?.t
+    const date = at == null ? (k === 'nose' ? '去年冬天' : '享平') : W.date(at).md
+    c.rect(x + 5, y0 + 8, w - 10, 1, '#b18b64')
+    const fh = h - 30
+    const row = (a, b, line, tint) => {
+      c.rect(x + 7, y0 + b, w - 14, 1, tint)
+      txt(x + 3, y0 + 9 + a, w - 6, fh / 3, [line], 'ink')
+    }
+    row(0, 9 + fh / 3, title, '#bd9666')
+    row(fh / 3, 9 + (2 * fh) / 3, date, '#cbac72')
+    row((2 * fh) / 3, 9 + fh, eligible ? '带单取号' : more, '#cbac72')
+    edge(c, x + w * 0.55, y0 - 4, 15, 8, '#ba8e72')
+    hit(
+      'outpatientview:prior:' + k,
+      x,
+      y0,
+      w,
+      h - 10,
+      [title, date, more, eligible ? '带单取号' : ''].join(' '),
+      eligible ? { drag: 'prior:' + k, active } : {}
+    )
+  }
   function forms(c, g) {
     const { w, d, end, small, hit, txt, s, p, held } = g
     const choices = p.kind ? [p.kind] : O.options(s)
-    const picked = p.kind || held
-    const cols = small ? Math.min(2, choices.length) : choices.length
-    const rows = small ? Math.ceil(choices.length / 2) : 1
+    const picked = held || p.kind
+    const companion =
+      choices.length === 1 ? choices[0] : choices.length < 4 && choices.find((k) => O.carried(s, k))
+    const slips = choices.length + Number(!!companion)
+    const cols = small ? 2 : Math.max(2, slips)
+    const rows = small ? Math.ceil(slips / 2) : 1
     const top = d + 23
     const space = end - top
     const rx = small ? 0.78 : 0.805,
@@ -527,8 +1027,8 @@
       ax = small ? w * 0.565 : w * 0.545
     if (choices.length) {
       const u = ax / cols,
-        ww = Math.min(104, u - 8)
-      const slab = Math.min(space - 10, rows * (small ? 111 : 109))
+        ww = Math.min(124, u - 8)
+      const slab = Math.min(space - 10, rows * (small ? 128 : 109))
       const h = slab / rows - 5,
         ty = top + (space - slab) * 0.5
       shadow(c, px, ty, ax, slab)
@@ -543,15 +1043,16 @@
         const tint = { take: '#c9e1ca', nose: '#f3c69d', burn: '#ffb792', fill: '#cce7da' }[k] || '#f7dfa8'
         for (let j = 2; j > 0; j--) sheet(c, x + j, y + 3 * j + 1, ww, height - 3, '#9a604e')
         sheet(c, x, y + 1, ww, height, tint, band)
-        if (height > 67) emblem(c, k, x + ww / 2, y + 0.245 * height, Math.min(1.15, ww / 62, height / 88))
+        if (height > 67)
+          emblem(c, k, x + ww / 2, y + (small ? 0.2 : 0.245) * height, Math.min(1.15, ww / 62, height / 88))
         c.line(x + 3, y + height - 9, x + ww - 4, y + height - 9, '#b97b48', 1, 2)
         if (i % cols > 0) c.rect(x - 5, ty + 4, 3, slab - 9, '#b86c44')
         const legend = [O.titles[k], '¥' + q.price, q.min + ' 分钟']
         txt(
           x + 2,
-          y + height * (height > 67 ? 0.38 : 0.13),
+          y + height * (height > 67 ? (small ? 0.342 : 0.38) : 0.13),
           ww - 4,
-          height * (height > 67 ? 0.51 : 0.71),
+          height * (height > 67 ? (small ? 0.564 : 0.51) : 0.71),
           legend,
           'slip'
         )
@@ -559,6 +1060,30 @@
           drag: k,
           active: picked === k,
         })
+      }
+      if (companion) {
+        const ww2 = Math.min(121, u - 10)
+        const at = choices.length
+        reminder(
+          c,
+          g,
+          companion,
+          px + u * ((at % cols) + 0.5) - ww2 / 2,
+          ty + Math.floor(at / cols) * (h + 5),
+          ww2,
+          h
+        )
+      }
+      if (slips < rows * cols) {
+        const cx = px + u * 1.5,
+          cy = ty + (h + 5) * 1.5
+        edge(c, cx - u * 0.4, cy - h * 0.38, u * 0.8, h * 0.74, '#7e4d38', '#c98e50', '#3e292c')
+        for (let i = -1; i <= 1; i++) {
+          c.line(cx + 8 * i, cy - 23, cx + 8 * i - 7, cy + 18, ink, 6)
+          c.line(cx + 8 * i, cy - 23, cx + 8 * i - 6, cy + 15, i === 1 ? red : gold, 4)
+          c.line(cx + 8 * i, cy - 23, cx + 8 * i - 1, cy - 17, rice, 3)
+        }
+        edge(c, cx - u * 0.43, cy + 8, u * 0.86, 9, '#995e3d')
       }
       for (let j = 1; j <= rows; j++) {
         const y = ty + (h + 5) * j - 5
@@ -573,7 +1098,11 @@
     txt(mid - 39 * f, base - 91 * f, 78 * f, 16 * f, ['挂号处'], 'ink')
     txt(mid - 34 * f, base - 68 * f, 68 * f, 25 * f, [picked ? '压号' : '取号'], 'lit')
     hit(
-      picked ? 'outpatient:ticket:' + picked : 'outpatientview:slot',
+      picked
+        ? picked.startsWith('prior:')
+          ? 'outpatient:attach:' + picked.slice(6)
+          : 'outpatient:ticket:' + picked
+        : 'outpatientview:slot',
       mid - 50 * f,
       base - 96 * f,
       107 * f,
@@ -582,9 +1111,127 @@
       { drop: 'slot' }
     )
   }
+
+  function orderly(c, x, y, i) {
+    c.placed(x, y - [0, 6, 2][i], 1, () => {
+      const { rect, path, line, ellipse, shape } = c
+      const hair = ['#4b3440', '#728083', '#754137'][i]
+      const coat = ['#f9e6c7', '#69aaa9', '#c5d6d2'][i]
+      if (i === 1) c.ctx.scale(-1, 1)
+      ellipse(0, -45, 14, 14, ink)
+      ellipse(-1, -46, 12, 12, hair)
+      ellipse(3, -43, 10, 9, '#edae7c')
+      if (i === 0) {
+        shape([-13, -52, -15, -61, -4, -65, 8, -65, 14, -60, 12, -52], ink)
+        shape([-11, -53, -13, -60, -4, -64, 7, -64, 12, -59, 10, -53], white)
+        sprout(c, 0, -58, 2)
+      } else if (i === 1) {
+        path([-11, -49, -7, -56, -1, -54, 5, -55, 11, -50], '#c6c3ae', 3)
+        path([2, -48, 9, -48, 9, -44, 4, -44, 2, -48], ink)
+      } else {
+        ellipse(-11, -56, 6, 6, ink)
+        ellipse(-11, -56, 5, 5, hair)
+        line(-10, -52, -6, -55, gold, 2)
+        line(-6, -48, -1, -53, '#dea461', 2)
+      }
+      line(1, -42, -8, -46, white)
+      rect(-1, -43, 14, 8, '#caeee2')
+      rect(1, -41, 12, 2, '#f6f1d4')
+      shape([-17, 0, -16, -27, -9, -35, 8, -35, 14, -27, 15, 0], ink)
+      shape([-16, 0, -14, -26, -8, -34, 8, -34, 13, -27, 14, 0], coat)
+      path([-8, -33, 2, -26, 7, -33], sea, 2)
+      rect(6, -48, 2, 3, ink)
+      if (i !== 1) {
+        rect(i === 2 ? 1 : -10, -26, 15, 16, '#9e644b')
+        sprout(c, i === 2 ? 8 : -3, -19, 3, rice)
+      }
+      line(-11, -22, -8, -13, '#477475', 7)
+      line(-8, -13, 4, -18, '#477475', 7)
+      line(-8, -14, 4, -19, coat, 5)
+      ellipse(5, -20, 3, 3, '#f0c497')
+      if (i === 1) {
+        rect(5, -21, 10, 15, ink)
+        rect(6, -20, 8, 12, '#bce2cb')
+        line(8, -19, 11, -19, sea)
+      }
+    })
+  }
+  function waiting(c, g, t, delta) {
+    const { d, w, small } = g
+    const { ellipse, rect, path, line, shape } = c
+    const nod = round(Math.sin(t * 0.002) * 2)
+    if (!small)
+      for (const j of [-1, 1]) {
+        const x = w * (j === 1 ? 0.945 : 0.055)
+        c.placed(x, d - 4, 1, () => {
+          edge(c, -32, -26, 64, 24, '#465e70')
+          ellipse(0, -5, 28, 24, ink)
+          ellipse(0, -5, 25, 22, j === 1 ? '#794745' : '#334d65')
+          c.placed(j * nod, -2 + nod * j, 1, () => {
+            if (j === 1) {
+              ellipse(1, -40, 21, 20, ink)
+              ellipse(1, -41, 20, 18, '#825150')
+              ellipse(-2, -55, 21, 14, '#964e3c')
+              edge(c, -23, -54, 46, 10, '#d67f55')
+              for (let i = -21; i < 20; i += 4) rect(i, -53, 2, 7, '#2a29434a')
+              ellipse(-3, -69, 7, 6, '#ecc27d')
+              for (let a = 0; a < 3; a++) ellipse(16 - a * 2, -31 + a * 7, 5, 6, '#55353c')
+              line(8, -15, 14, -16, gold, 2)
+            } else {
+              ellipse(0, -51, 24, 23, ink)
+              ellipse(-1, -52, 22, 21, '#6f6560')
+              path([-21, -52, -10, -66, 2, -70, 19, -64], '#b3a69a', 3)
+              edge(c, -23, -62, 50, 13, '#184151')
+              edge(c, -21, -50, 53, 6, '#316c72')
+              ellipse(-11, -56, 6, 3, gold)
+              for (let i = -14; i < 15; i += 7) line(i, -40, i - 2, -33, '#ac9a88', 2)
+            }
+            path([-20, -28, 0, -22, 20, -28], ink, 13)
+            path([-20, -28, 0, -22, 20, -28], j === 1 ? '#ae5e4c' : '#cc9856', 10)
+            path([-19, -29, 0, -23, 19, -29], j === 1 ? '#de8c5a' : '#f2c370', 3)
+          })
+          edge(c, -31, -13, 63, 16, '#5b7884', '#b3c4ac', '#274252')
+          rect(-29, -10, 57, 2, '#416078')
+          for (let a = -26; a < 28; a += 13) rect(a, -7, 7, 6, '#385064')
+        })
+      }
+    if (!['pin', 'door', 'transfer', 'attach'].includes(g.motion) || delta >= 1160) return
+    const u = delta / 1160
+    const reverse = g.motion === 'door'
+    const x = (w + 84) * (reverse ? 1 - u : u) - 42
+    const step = round(Math.sin(u * 8 * Math.PI) * 7)
+    c.placed(x, d - 6, 1, () => {
+      if (reverse) c.ctx.scale(-1, 1)
+      ellipse(0, 0, 24, 3, '#18334391')
+      for (const j of [-1, 1]) {
+        const foot = (5 + step) * j
+        line(j * 5, -20, foot, -6, ink, 7)
+        line(j * 5, -20, foot, -6, '#4f485f', 5)
+        rect(foot - 4, -6, 13, 5, ink)
+        rect(foot - 3, -2, 10, 1, sand)
+      }
+      c.placed(0, -Math.abs(round(step / 4)), 1, () => {
+        shape([-14, -17, -13, -44, -6, -52, 10, -48, 17, -17], ink)
+        shape([-12, -18, -11, -42, -5, -50, 8, -46, 15, -18], reverse ? '#865658' : '#386270')
+        ellipse(3, -59, 15, 15, ink)
+        ellipse(5, -59, 13, 13, '#f3b175')
+        ellipse(0, -67, 17, 11, reverse ? '#47695c' : '#9b4939')
+        edge(c, -16, -68, 35, 8, reverse ? '#93aa74' : '#e0784e')
+        rect(10, -59, 2, 3, ink)
+        path([-12, -51, -3, -46, 14, -48], ink, 7)
+        path([-12, -51, -3, -46, 14, -48], gold, 5)
+        edge(c, -22, -42, 15, 24, '#774036', '#e6a359', '#422439')
+        line(-6, -40, 5 - step, -26, ink, 9)
+        line(-6, -40, 5 - step, -26, reverse ? '#a96a69' : '#527d88', 6)
+        rect(4 - step, -33, 13, 10, rice)
+        rect(5 - step, -32, 10, 2, red)
+        ellipse(4 - step, -25, 4, 3, '#f5ab74')
+      })
+    })
+  }
   function hallway(c, g) {
     const { w, d, small, p, hit, txt, call, pal } = g
-    const { rect, line, patch, shape } = c
+    const { rect, line, patch } = c
     const ceiling = small ? 69 : 35,
       floor = round(d * 0.87),
       size = Math.min(w * 0.246, 130)
@@ -616,17 +1263,7 @@
         dy = by + mark + 8
       c.fade(a + 7, dy, size - 14, dh, '#9dc0ba', '#365762')
       c.clip([a + 6, dy, x + size * 0.5 - 5, dy, x + size * 0.5 - 5, floor, a + 6, floor], () => {
-        c.placed(x - size * 0.16, dy + dh, 0.54, () => {
-          c.ellipse(0, -95, 24, 22, ink)
-          c.ellipse(3, -87, 18, 16, '#d49d73')
-          rect(-4, -86, 21, 13, '#dfedda')
-          shape([-30, 0, -27, -61, -13, -76, 12, -76, 26, -61, 27, 0], white)
-          line(-14, -64, 2, -52, sea, 3)
-          rect(6, -91, 3, 3, ink)
-          line(17, -39, 0, -23, '#6c8480', 13)
-          rect(-15, -35, 24, 28, '#9e644b')
-          sprout(c, -4, -24, 4, rice)
-        })
+        orderly(c, x - size * 0.23, dy + dh, i)
         rect(a + 5, floor - 15, size, 16, pal[3])
         edge(c, x - size * 0.08, dy, size * 0.5, dh, pal[0], pal[2], ink)
         edge(c, x, dy + 6, size * 0.32, dh * 0.38, '#7db7b5', mint, ink)
@@ -641,22 +1278,6 @@
       if (!small && i === 0) lamp(c, x + span * 0.5, ceiling + 5, 0.75)
       if (!small && i === 2) lamp(c, x - span * 0.5, ceiling + 5, 0.75)
     }
-    if (!small)
-      for (const j of [-1, 1]) {
-        const x = w * (j === 1 ? 0.94 : 0.06)
-        c.placed(x, d - 4, 0.99, () => {
-          edge(c, -32, -26, 64, 24, '#465e70')
-          c.ellipse(0, -47, 23, 21, ink)
-          c.ellipse(0, -48, 21, 18, '#473447')
-          c.ellipse(0, -56, 23, 17, j === 1 ? '#944f3c' : '#275161')
-          edge(c, -23, -55, 46, 10, j === 1 ? '#ce7950' : '#488989')
-          for (let i = -21; i < 20; i += 4) rect(i, -54, 2, 7, '#2a294331')
-          c.ellipse(0, -69, 7, 6, '#d4aa6e')
-          c.ellipse(0, -8, 28, 24, ink)
-          c.ellipse(0, -8, 25, 23, j === 1 ? '#594041' : '#344c5a')
-          c.path([-20, -31, 0, -25, 20, -31], j === 1 ? '#a66045' : '#c79452', 10)
-        })
-      }
     planks(c, g)
   }
   function queue(c, g) {
@@ -706,7 +1327,7 @@
     const tw = small ? 84 : w * 0.125
     sheet(c, tx, ty, tw, 80, rice, red)
     code(c, tx + 6, ty + 63, tw - 12, 10)
-    txt(tx + 1, ty + 6, tw - 2, 53, ['我的号', g.call.code], 'number')
+    txt(tx + 1, ty + 4, tw - 2, 59, ['我的号', g.call.code], 'number')
     const sy = small ? d + h * 0.598 : d + h * 0.19
     const start = small ? 0.04 * w : w * 0.492,
       bookW = small ? 0.926 * w : w * 0.475
@@ -831,11 +1452,12 @@
       ]
     } else {
       rows = O.topics(s)
-      head = '对照单　　旧单　　近记'
+      head = p.paper === 'report' ? ['对照单', '旧单', '这次'] : ['近况', '记录', '近记']
     }
     const hh = Math.min(small ? 40 : 27, h * 0.17)
     const dy = (h - hh - 11) / rows.length
-    txt(x + 5, y + 5, width - 10, hh - 4, [head], 'ink')
+    if (bill) txt(x + 5, y + 5, width - 10, hh - 4, [head], 'ink')
+    else txt(x + 31, y + 5, width - 45, hh - 4, head, 'item discuss')
     for (const [i, l] of rows.entries()) {
       const Y = y + hh + dy * i
       const selected = amend ? l.selected : p.mark === l.key
@@ -848,7 +1470,10 @@
         const z = Math.min(10, dy * 0.55)
         c.rect(a + 2, Y + (dy - z) / 2, z, z, pen)
         c.rect(a + 3, Y + (dy - z) / 2 + 1, z - 2, z - 2, '#fbdfb0')
-        if (selected) c.path([a + 4, Y + dy * 0.5, a + z * 0.6, Y + dy * 0.67, a + z + 4, Y + dy * 0.2], red, 2)
+        if (selected) {
+          const v = Y + dy * 0.5
+          c.path([a + 4, v, a + z * 0.6, v + z * 0.28, a + z + 4, v - z * 0.68], red, 2)
+        }
         if (!amend && selected) {
           c.rect(a - 2, Y + 1, b, dy - 1, '#eeb85668')
           c.rect(a - 3, Y + dy - 2, b, 2, '#cc602c')
@@ -891,6 +1516,93 @@
       txt(x - 38, sy + 1, 76, 23, ['请签单'], 'dark')
     }
   }
+
+  function memoryMarks(c, g, x, y, w, h) {
+    const { hit, txt, s, p } = g
+    for (const [i, m] of O.memories(s).entries()) {
+      const a = x + (w * i) / 3 + 3,
+        b = w / 3 - 6
+      const marked = p.memory === m.key
+      const tint = marked ? red : i === 1 ? '#52486b' : sea
+      const by = y + (marked ? -3 : 0)
+      sheet(c, a, by, b, h, marked ? '#ffd696' : paper, tint)
+      const tall = h >= 59
+      const size = tall ? 1 : 0.8
+      const cx = tall ? a + b / 2 : a + b * 0.24
+      c.placed(cx, by + (tall ? h * 0.39 : h * 0.57), size, () => {
+        if (i === 0) {
+          c.path([-14, -6, 6, -6, 10, -8, 10, -11, 8, -13, 4, -13, 3, -11], tint, 2)
+          c.path([-16, -1, 13, -1, 16, -4, 15, -7, 13, -7], tint, 2)
+          c.path([-11, 5, 4, 5, 6, 8, 5, 11, 1, 11, 0, 9], tint, 2)
+        } else if (i === 1) {
+          c.rect(-14, -8, 3, 18, tint)
+          c.rect(-13, 3, 26, 4, tint)
+          c.rect(11, -2, 3, 12, tint)
+          c.ellipse(-7, -1, 3, 3, tint)
+          c.shape([-3, -4, 8, -4, 10, -2, 10, 2, -3, 2], tint)
+          c.line(5, -10, 11, -10, tint, 2)
+          c.line(1, -14, 7, -14, tint, 2)
+        } else {
+          edge(c, -14, -10, 29, 20, rice, tint, tint)
+          c.line(-13, -7, 10, -7, tint, 2)
+          c.line(2, -4, 2, 6, tint, 1, 2)
+          c.rect(-11, -3, 10, 2, tint)
+          c.rect(-11, 1, 8, 2, tint)
+          c.rect(6, -4, 2, 9, tint)
+        }
+      })
+      if (marked) c.path([a + b - 17, by + 12, a + b - 13, by + 16, a + b - 6, by + 8], red, 2)
+      txt(
+        tall ? a : a + b * 0.4,
+        by + h * (tall ? 0.58 : 0.22),
+        tall ? b : b * 0.53,
+        h * (tall ? 0.34 : 0.65),
+        [m.name],
+        'ink'
+      )
+      hit('outpatient:memory:' + m.key, a, by, b, h, '记下' + m.name + '，' + m.value, { pressed: marked })
+    }
+  }
+  function envelope(c, g, x, y, w, h) {
+    const { s, p, txt, hit } = g
+    const sore = LocalHeat.wound(s)
+    if (!sore) {
+      txt(x, y, w, h, ['红印退了 · 材料未拆'], 'light')
+      return
+    }
+    const left = x + w * 0.42
+    edge(c, x, y, w, h, '#788d96', '#e5dec5', '#39435a')
+    edge(c, x + 4, y + 4, w - 10, h - 10, '#3a565e', '#455068', '#96aaaa')
+    const height = h - 16
+    if (p.unwrapped) {
+      c.placed(x + w * 0.16, y + h * 0.45, h > 65 ? 1 : 0.7, () => {
+        c.rect(-12, -13, 29, 29, '#d0cbb7')
+        for (let i = -10; i < 18; i += 4) c.line(i, -12, i, 15, '#e7e0bc')
+        for (const [r, tint] of [
+          [15, ink],
+          [13, paper],
+          [10, white],
+          [7, '#9da597'],
+          [4, ink],
+        ])
+          c.ellipse(-12, 1, r, r, tint)
+        edge(c, 13, -11, 21, 29, '#b4ddc7', rice, sea)
+        sprout(c, 23, 2, 4)
+      })
+      sheet(c, left, y + 6, w * 0.55, height, rice, sea)
+      txt(left, y + 9, w * 0.55, height - 3, ['领用联 · ' + sore.region], 'ink')
+    } else {
+      sheet(c, x + 10, y + 6, w - 22, height, rice, sea)
+      const tab = x + w * 0.76
+      c.rect(tab, y + 6, w * 0.23 - 9, height, '#e7924c')
+      c.line(tab, y + 6, tab, y + h - 10, red, 2, 2)
+      c.path([tab + 10, y + h * 0.48, x + w - 20, y + h * 0.48, x + w - 27, y + h * 0.48 - 7], ink, 2)
+      c.line(x + w - 20, y + h * 0.48, x + w - 27, y + h * 0.48 + 7, ink, 2)
+      txt(x + 10, y + 9, w * 0.71, height - 3, [sore.region + ' · 拆纸封'], 'ink')
+      hit('outpatient:unwrap', x + 4, y + 2, w - 8, h - 4, '拆开领用联', { drag: 'seal' })
+      g.tab = { x: tab, y: y + 6, w: w * 0.23 - 9, h: height }
+    }
+  }
   function machine(c, g) {
     const { w, d, end, hit, txt, p, s, small } = g
     const strip = O.strip(s, p)
@@ -908,21 +1620,31 @@
     const a = x + 14,
       bw = width - 29
     const hasLength = p.length !== undefined
-    const ry = y + h * (hasLength ? 0.383 : 0.54)
+    const ry = y + h * (hasLength ? 0.383 : 0.35)
     const pitch = bw / 7
     const dy = Math.min(small ? 60 : 33, h * 0.28)
     edge(c, a - 3, ry - dy * 0.58, bw + 6, dy * 1.16, ink, '#223843', '#afbaa1')
     const headline = nose
       ? '下回 ' + W.date(strip.due).md
       : burn
-        ? '包扎材料 · ' + strip.tag
+        ? '处置室 · ' + strip.tag
         : '报告夹 · ' + strip.tag + '　' + O.count(s, p) + ' 项'
-    txt(a, y + 3, bw, h * (hasLength ? 0.2 : 0.3), [headline], 'light')
+    txt(a, y + 3, bw, h * 0.19, [headline], 'light')
+    if (nose) {
+      for (let j = 0; j < 7; j++) {
+        const x = a + pitch * (j + 0.5)
+        c.ellipse(x, y + 2, 3, 4, ink)
+        c.line(x, y + 1, x, y - 6, '#afaca1', 3)
+        c.line(x - 1, y + 1, x - 1, y - 6, rice)
+      }
+    }
     for (const [i, tag] of strip.cells.entries()) {
       const xx = a + i * pitch
       c.rect(xx, ry - dy / 2, pitch - 1, dy, i === p.mark ? '#ffd788' : '#f5e3b9')
-      if (nose) c.rect(xx, ry - dy / 2, pitch - 1, dy * 0.22, red)
-      else code(c, xx + 3, ry - dy * 0.42, pitch - 6, dy * 0.31)
+      if (nose) {
+        c.rect(xx, ry - dy / 2, pitch - 1, dy * 0.22, red)
+        for (const j of [0.22, 0.78]) c.ellipse(xx + pitch * j, ry - dy * 0.39, 2, 2, '#72303b')
+      } else code(c, xx + 3, ry - dy * 0.42, pitch - 6, dy * 0.31)
       c.line(xx + pitch - 1, ry - dy * 0.49, xx + pitch - 1, ry + dy * 0.49, '#a4776b', 1, 2)
       txt(xx, ry - dy * 0.13, pitch - 1, dy * 0.5, [tag], 'ink cell')
     }
@@ -960,7 +1682,10 @@
         { dial: { key: 'length', max: 5, value: p.length } }
       )
     } else {
-      txt(a, y + h * 0.79, bw, h * 0.17, [nose ? '随诊卡 · 享平' : '处置室 · 领用联'], 'light')
+      const rowY = y + h * 0.59,
+        height = h * 0.33
+      if (nose) memoryMarks(c, g, a, rowY, bw, height)
+      else envelope(c, g, a, rowY, bw, height)
     }
     const hx = small ? w * 0.7 : w * 0.819,
       base = small ? end - 32 : y + h * 0.7
@@ -1062,7 +1787,7 @@
         ww + 8,
         dy,
         turned ? '装入 ' + l.label + ' ' + l.tag + (l.damaged ? ' 裂封' : ' 封好') : '翻面 ' + l.label,
-        { drag: turned ? 'box' + i : 'front' + i }
+        { drag: turned ? 'box' + i : 'front' + i, active: turned && g.held === String(i) }
       )
     }
     const bx = w * (small ? 0.68 : 0.815),
@@ -1082,7 +1807,8 @@
     })
     txt(bx - 29, by - 9, 74, 38, [call.code, packed.length + ' / ' + (list.length - 1) + ' 件'], 'ink')
     const ready = O.ready(s, p)
-    const last = list.findIndex((_, i) => p.turned & (1 << i) && !(p.packed & (1 << i)))
+    const turned = list.map((_, i) => i).filter((i) => p.turned & (1 << i) && !(p.packed & (1 << i)))
+    const last = turned.includes(+g.held) && g.held !== '' ? +g.held : turned.length === 1 ? turned[0] : -1
     hit(
       ready ? 'outpatient:give' : last >= 0 ? 'outpatient:pack:' + last : 'outpatientview:bag',
       bx - 60,
@@ -1134,12 +1860,13 @@
       rows = [
         ['下次复诊', W.date(s.rhinitis.consult).md],
         ['随诊卡', '第 ' + s.rhinitis.visits + ' 回'],
+        ['今天记了', Rhinitis.caption(s.rhinitis.memory)],
         ['今天', Rhinitis.symptom(s.rhinitis)],
       ]
     else if (p.kind === 'burn')
       rows = [
         ['处置室', '烫伤检查'],
-        ['材料联', '已交接'],
+        ['材料联', LocalHeat.wound(s)?.dressed ? '已交接' : '原封退回'],
       ]
     else if (o)
       rows = [
@@ -1160,9 +1887,27 @@
       txt(x + 11, yy, width - 23, step, row, 'item simple')
     }
     hit('outpatientview:reply', x, y, width, h, '拿起' + title, { drag: 'receipt' })
-    const bx = small ? w * 0.25 : w * 0.675,
-      by = small ? end - 68 : y + h * 0.5 - 26
-    const bw = small ? w * 0.5 : w * 0.2
+    const next = O.referral(s, p)
+    const bx = small ? w * (next ? 0.063 : 0.25) : w * (next ? 0.615 : 0.675)
+    const by = small ? end - 68 : y + h * (next ? 0.74 : 0.5) - 26
+    const bw = small ? w * (next ? 0.422 : 0.5) : w * (next ? 0.24 : 0.2)
+    if (next) {
+      const mw = bw,
+        mx = small ? w * 0.526 : bx
+      const my = small ? by : y + h * 0.25 - 25
+      const label = O.rooms[next] + ' ¥' + O.quote(s, next).price
+      shadow(c, mx, my, mw, 54)
+      edge(c, mx, my, mw, 55, '#51968f', '#dbefc3', '#29485b')
+      edge(c, mx + 6, my + 5, mw - 12, 20, deep, '#6db6b0', '#21374e')
+      for (const a of [10, mw - 12]) screw(c, mx + a, my + 13)
+      c.rect(mx + 10, my + 29, mw - 22, 14, ink)
+      c.rect(mx + 12, my + 33, mw - 26, 3, mint)
+      c.rect(mx + mw * 0.17, my + 34, mw * 0.64, 18, paper)
+      c.rect(mx + mw * 0.17, my + 34, mw * 0.64, 2, red)
+      txt(mx, my + 6, mw, 16, [label], 'light')
+      txt(mx, my + 36, mw, 15, ['递联取号'], 'ink')
+      hit('outpatient:transfer:' + next, mx, my, mw, 57, '递联取号 ' + label, { drop: 'transfer' })
+    }
     ledger(c, bx, by, bw, 59)
     hit('outpatient:collect', bx, by, bw, 59, '收进随访夹', { drop: 'receipt', text: '收回单', style: 'book' })
   }
@@ -1195,11 +1940,31 @@
       ellipse(-3, 8, 6, 9, shade)
       ellipse(-5, 6, 5, 8, base)
       rect(-8, 0, 5, 5, light)
+      const long = Math.max(90, (c.h - y) / k + 8)
       for (const [a, b] of [
         [0, ink],
         [3, gloved ? white : '#34405b'],
       ])
-        shape([-11 + a, 33, 23, 20 + a, 61 - a, 83, 11 + a, 90], b)
+        shape(
+          [
+            -11 + a,
+            33,
+            23,
+            20 + a,
+            59 - a,
+            85,
+            67 + (long - 85) * 0.25 - a,
+            long,
+            9 + (long - 85) * 0.2 + a,
+            long,
+            8 + a,
+            84,
+          ],
+          b
+        )
+      line(32, 43, 52, 84, '#4d5c75', 2)
+      line(-4, 51, 4, 83, '#242b45', 2)
+      line(22, 54, 9, 66, '#2c344d', 3)
       line(-4, 37, 25, 26, gloved ? '#75afa9' : '#758095', 5)
       line(-2, 40, 26, 29, gloved ? '#416d70' : '#23283f', 3)
       for (let i = 0; i < 6; i++) line(-2 + i * 4, 33 - i, 1 + i * 4, 39 - i, '#4f5e75', 2)
@@ -1207,8 +1972,9 @@
   }
   function animate(c, g, t, delta, drag) {
     c.ctx.clearRect(0, 0, g.w, g.h)
-    person(c, g, t)
-    if (g.bird) crane(c, g.bird.x, g.bird.y, g.chat % 2 ? round(5 * Math.sin(t * 0.01)) : 0)
+    person(c, g, t, delta)
+    props(c, g, t, delta)
+    if (g.stage === 'queue') c.clip([0, 0, g.w, 0, g.w, g.d, 0, g.d], () => waiting(c, g, t, delta))
     if (g.stage === 'queue' && g.p.paper) {
       for (const z of g.targets.filter((v) => v.drop === 'door')) {
         const x = z.x + z.w / 2,
@@ -1218,40 +1984,114 @@
         c.halo(x, y, 13, '#ffad544f')
       }
     }
-    if (drag?.moved && drag.obj.drag) {
+    if (drag?.moved && drag.obj.dial) {
+      hand(c, drag.x - 3, drag.obj.y + drag.obj.h + 3, 1)
+    } else if (drag?.moved && drag.obj.drag === 'seal' && g.tab) {
+      const { x, y, w, h } = g.tab
+      const pull = Math.max(0, Math.min(w * 0.7, drag.x - drag.start.x))
+      c.rect(x, y, w, h, '#3a565e')
+      c.rect(x + pull, y - 4, w, h, '#eead5d')
+      c.line(x + pull, y - 3, x + pull, y + h - 4, red, 2, 2)
+      c.line(x + pull + 4, y, x + pull + w - 6, y, rice, 2)
+      hand(c, x + pull + w - 6, y + h * 0.6, 0.94)
+    } else if (drag?.moved && ['mobile', 'paper'].includes(drag.obj.drag)) {
       const { obj, x, y } = drag
-      c.ctx.save()
-      c.ctx.globalAlpha = 0.87
+      const cash = obj.drag === 'paper'
+      const w = cash ? obj.w * 0.76 + 7 : 48,
+        h = cash ? 40 : 50
+      const a = obj.x + obj.w * 0.5 - (cash ? obj.w * 0.38 : 24) - 1
+      const b = obj.y + obj.h * 0.5 - (cash ? 24 : 30)
+      c.rect(a, b, w, h, '#22233d62')
+      shadow(c, x - w * 0.5, y - h * 0.5, w, h)
       c.ctx.drawImage(
         g.base,
-        round(obj.x),
-        round(obj.y),
-        round(obj.w),
-        round(obj.h),
-        round(x - obj.w * 0.4),
-        round(y - obj.h * 0.5),
-        round(obj.w),
-        round(obj.h)
+        round(a),
+        round(b),
+        round(w),
+        round(h),
+        round(x - w * 0.5),
+        round(y - h * 0.5),
+        round(w),
+        round(h)
       )
-      c.ctx.restore()
-      hand(c, x + obj.w * 0.31, y + obj.h * 0.24, 0.94)
+      hand(c, x + w * 0.43, y + h * 0.33, 1)
+    } else if (drag?.moved && drag.obj.drag) {
+      const { obj, x, y } = drag
+      const k = Math.min(1, 108 / obj.w, 96 / obj.h)
+      const w = round(obj.w * k),
+        h = round(obj.h * k)
+      const ox = round(x - w * 0.56),
+        oy = round(y - h * 0.58)
+      const id = obj.drag
+      c.rect(obj.x, obj.y, obj.w, obj.h, '#2817294a')
+      const label =
+        id === 'folder'
+          ? g.call.code
+          : id === 'receipt'
+            ? '回单'
+            : id.startsWith('box')
+              ? obj.label.split(' ').at(-2)
+              : id.startsWith('front')
+                ? obj.label.split(' ')[1]
+                : id === 'pencil'
+                  ? ''
+                  : obj.label.split(/[ ，]/)[0]
+      if (id === 'pencil') {
+        c.line(x, y, x + 51, y - 23, ink, 7)
+        c.line(x + 4, y - 2, x + 50, y - 22, gold, 4)
+        c.line(x + 37, y - 17, x + 50, y - 22, red, 4)
+        hand(c, x + 19, y - 12, 1)
+      } else {
+        shadow(c, ox, oy, w, h)
+        c.ctx.drawImage(g.base, round(obj.x), round(obj.y), round(obj.w), round(obj.h), ox, oy, w, h)
+        const lw = Math.min(w - 2, 12 * label.length + 6)
+        const yy = oy + h * (id === 'mobile' ? 0.84 : 0.59)
+        c.rect(ox + (w - lw) / 2, yy - 8, lw, 16, rice)
+        c.label(ox + w * 0.5, yy, label, Math.min(12, round((lw - 3) / label.length)), ink)
+        hand(c, ox + w - 5, oy + h * 0.8, 1)
+      }
     } else if (
-      delta < 340 &&
-      ['pay', 'pin', 'door', 'ticket', 'mark', 'length', 'pack', 'give', 'collect', 'reverse'].includes(g.motion)
+      delta < 265 &&
+      [
+        'pay',
+        'pin',
+        'ticket',
+        'transfer',
+        'attach',
+        'mark',
+        'memory',
+        'length',
+        'pack',
+        'give',
+        'collect',
+        'reverse',
+        'form',
+        'money',
+        'paper',
+        'drop',
+        'add',
+        'unwrap',
+      ].includes(g.motion)
     ) {
-      const phase = Math.sin((Math.PI * delta) / 340)
-      const xx = g.w * 0.68,
-        yy = g.h + 9 - (g.h - g.d - 12) * phase * 0.65
-      if (['ticket', 'pin', 'give', 'collect'].includes(g.motion)) {
+      const phase = Math.sin((Math.PI * delta) / 265)
+      const pt = g.aim || { x: 0.67, y: 0.75 }
+      const xx = g.w * pt.x + round(13 * (1 - phase)),
+        yy = g.h + 10 - (g.h * (1 - Math.max(0.44, pt.y)) + 7) * phase
+      if (['mark', 'drop', 'add'].includes(g.motion) && !O.numbered(g.p)) {
+        c.line(xx - 9, yy + 7, xx + 39, yy - 17, ink, 6)
+        c.line(xx - 6, yy + 5, xx + 38, yy - 16, gold, 4)
+        c.line(xx + 29, yy - 12, xx + 38, yy - 16, red, 4)
+      }
+      if (['ticket', 'transfer', 'attach', 'pin', 'give', 'collect'].includes(g.motion)) {
         c.rect(xx - 47, yy - 48, 52, 54, paper)
         c.rect(xx - 43, yy - 45, 44, 4, red)
         c.rect(xx - 40, yy - 33, 36, 3, '#885454')
         c.rect(xx - 40, yy - 27, 20, 2, '#996655')
       }
-      hand(c, xx, yy, g.small ? 0.86 : 1.24)
+      hand(c, xx, yy, 1)
     }
-    if (delta < 295 && ['door', 'enter', 'ticket'].includes(g.motion)) {
-      const n = round(g.w * 0.5 * (1 - delta / 295) ** 2)
+    if (delta < 208 && (['enter', 'ticket'].includes(g.motion) || (g.motion === 'door' && g.stage !== 'queue'))) {
+      const n = round(g.w * 0.5 * (1 - delta / 208) ** 2)
       if (n > 2)
         for (let i = 0; i < 2; i++) {
           const x = i ? g.w - n : 0

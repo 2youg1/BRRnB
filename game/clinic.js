@@ -289,7 +289,7 @@
       }
       text = '收据夹回病历。' + items.map((l) => l.label + ' ¥' + l.price).join('，') + '。'
     }
-    api.note(s, v.name + ' · ' + q.name, text)
+    api.note(s, v.name + ' · ' + q.name, (q.focus ? '先聊了「' + q.focus + '」。' : '') + text)
   }
   const num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi
   const int = (n, lo, hi) => Number.isSafeInteger(n) && num(n, lo, hi)
@@ -362,7 +362,11 @@
     return !!q || !Object.keys(p.care).length
   }
   globalThis.Clinic = Object.freeze({
-    address: (loc) => places[loc] && { name: places[loc].name },
+    address: (loc) => (Number.isInteger(loc) && Object.hasOwn(places, loc) ? { name: places[loc].name } : null),
+    counterOpen(s) {
+      const v = site(s)
+      return !!v && !s.asleep && W.minute(s) < v.close && !blocked(s, v, 0, 0)
+    },
     site,
     sites,
     quote,
