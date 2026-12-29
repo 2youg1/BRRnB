@@ -320,7 +320,6 @@
   }
   function act(s, k, b, api) {
     api.assert(!s.loaded && !s.job, '先交清手上的单子。')
-    const office = desk(s)
     api.assert(k !== 'quick', '袖口请去南湾的洗护窗口。')
     if (k === 'call') {
       const z = api.index(b)
@@ -341,46 +340,7 @@
       return
     }
     api.assert(k !== 'wash', '外套请去合作店送洗。')
-    api.assert(
-      office && W.minute(s) >= 60 * office[3] && W.minute(s) < 60 * office[4],
-      '不在劳务窗口的值班时间。'
-    )
-    const a = (s.access ??= { soil: 0 })
-    const d = W.day(s)
-    if (k === 'book') {
-      const ticket = offers(s).find((v) => v.zone === api.index(b))
-      api.assert(ticket && (!a.placement || a.placement.day < d), '已经领过派工联，或工牌发完了。')
-      const { zone, day, fee } = ticket
-      api.advance(s, 25)
-      a.placement = { zone, day, fee }
-      api.note(
-        s,
-        office[0],
-        dayStamp(day) + ' 去' + W.zones[zone][0] + '领工牌。派遣费 ¥' + fee + ' 从件钱扣，迟到作废。'
-      )
-      return
-    }
-    const item = benefit(s, k)
-    api.assert(Array.isArray(item), '窗口不受理。')
-    const [title, price, min] = item
-    if (k === 'audit') api.assert(block(s, api.index(b)) && !s.reports[b].checked, '没有可复核的退件。')
-    if (k === 'mail') api.assert((a.addressUntil ?? 14) - d < 5, '信箱还有五天以上。')
-    api.counter(s, title, price)
-    s.warming = true
-    api.advance(s, min)
-    delete s.warming
-    if (k === 'mail') a.addressUntil = Math.max(a.addressUntil ?? 14, d - 1) + 21
-    else {
-      s.reports[b].until = W.day(s)
-      s.reports[b].checked = true
-    }
-    api.note(
-      s,
-      title,
-      k === 'mail'
-        ? '邮局只收信件，不收包裹。使用到 ' + dayStamp(a.addressUntil) + '。'
-        : '多出来的那一联，签了字就留在柜台。该区今天可以重新报到。'
-    )
+    api.assert(false, '请到劳务窗口亲手递联。')
   }
   function valid(s) {
     const a = s.access
@@ -420,20 +380,11 @@
     const d = W.day(s),
       a = s.access
     const office = desk(s)
-    const open = office && W.minute(s) >= 60 * office[3] && W.minute(s) < 60 * office[4]
     const receipt = a?.placement?.day >= d ? a.placement : null
-    const action = (k, title = '', z = '') => {
-      const [name, cost, min] = benefit(s, k)
-      return row('dispatch:' + k + ':' + z, title || name, min + ' 分钟', '¥' + cost)
-    }
     const until = a?.addressUntil ?? 14
     const cards = Object.entries(s.reports || {})
       .filter(([z]) => block(s, z))
-      .map(
-        ([z, r]) =>
-          line(W.zones[z][0] + ' · 暂停派班', dayStamp(r.until) + ' 恢复') +
-          (open ? action('audit', '复核 · ' + W.zones[z][0], z) : '')
-      )
+      .map(([z, r]) => line(W.zones[z][0] + ' · 暂停派班', dayStamp(r.until) + ' 恢复'))
       .join('')
     const staff = office
       ? '<div class="dispatch-board"><small>上南泽　／　劳务代办</small><h2>' +
@@ -458,45 +409,15 @@
           '扣 ¥' + receipt.fee
         )
       : ''
-    const next = offers(s)
-    const signed =
-      !receipt && open && next.length
-        ? label('明日派工') +
-          note('窗口代收这一班回执。按现有熟练度和耗材估算，签到时定价。') +
-          next
-            .map((v) =>
-              row(
-                'dispatch:book:' + v.zone,
-                v.j.name,
-                W.zones[v.zone][0] +
-                  ' · ' +
-                  v.j.start +
-                  '–' +
-                  v.j.finish +
-                  ' 时 · ' +
-                  v.j.requirement +
-                  ' · 派遣 −¥' +
-                  v.fee +
-                  (v.bonusPay ? ' · 熟手 +¥' + v.bonusPay : '') +
-                  (v.supplies ? ' · 耗材 −¥' + v.supplies : ''),
-                '约 ¥' + v.net
-              )
-            )
-            .join('')
-        : ''
     return (
+      Post.link(s, ui) +
       staff +
       paper +
       cards +
-      line(
-        '收信地址',
-        hasAddress(s) ? (a?.addressUntil ? '邮局寄存' : '宿舍转信') + ' · 至 ' + dayStamp(until) : '已退回'
-      ) +
-      (open && until - d < 5 ? action('mail') : '') +
+      line('收信地址', hasAddress(s) ? Post.address(s) + ' · 至 ' + dayStamp(until) : '已退回') +
       line('衣着', clean(s) ? '刚洗过' : dirty(s) ? '袖口起垢' : '还算整洁') +
       (globalThis.Commute?.counter(s, ui) || '') +
       (!clean(s) ? row('nav:laundry', '去劳务合作店', benefit(s, 'wash')[0], '送洗', 'jacket') : '') +
-      signed +
       label('附近的劳务窗口') +
       list
         .map((z) =>

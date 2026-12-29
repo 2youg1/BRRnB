@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   const kinds = [
+    ['post', /邮局|劳务窗口|派工联|代收信箱|改收信地址/],
     ['vet', /宠物医院|动物医院|兽医|宠物诊所/],
     ['clinic', /医院|门诊|药房|诊所/],
     ['salvage', /旧货摊|回收站|旧货市场|寄卖摊/],
@@ -32,6 +33,7 @@
         index.set(id, Object.freeze({ id, zone, district, name, kind, go }))
       }
       for (const [kind, name] of Object.entries(Grocer.stores(zone))) add(kind, name, kind, 'nav:aisle:' + kind)
+      if (Post.name(zone)) add('post', Post.name(zone), 'post', 'nav:post')
       if (Salvage.local(zone)) add('salvage', Salvage.title(zone), 'salvage', 'nav:salvage')
       if (Habits.bars[zone]) add('bar', Habits.bars[zone].split(' · ').at(-1), 'bar', 'nav:bar')
       if (!Shangnanze.roles[zone].includes('meal')) add('noodles', district + '汤面铺', 'meal', 'nav:galley')

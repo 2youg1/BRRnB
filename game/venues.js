@@ -23,7 +23,12 @@
   if (!globalThis.Salvage) require('./salvage.js')
   if (!globalThis.Lottery) require('./lottery.js')
   if (!globalThis.Hike) require('./hike.js')
+  if (!globalThis.Post) require('./post.js')
   const rooms = new Map([
+    [
+      'post',
+      { rules: Post, ownReceipt: true, view: () => PostRoom, skin: 'post', stop: '先收好联单再离开窗口。' },
+    ],
     [
       'hike',
       { rules: Hike, ownReceipt: true, view: () => HikeRoom, skin: 'hike', stop: '还在步道上，先走回街口。' },

@@ -1,0 +1,181 @@
+#panels > .stage.post .scroll {
+  overflow: hidden;
+  background: #12243a;
+}
+.pt-room,
+.pt-room canvas,
+.pt-desk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pt-room {
+  font:
+    clamp(14px, 1.35vw, 22px)/1.2 'Fusion Pixel SC',
+    monospace;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  color: #fff0cb;
+}
+.pt-room canvas {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.pt-head,
+.pt-head div,
+.pt-voice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+.pt-head {
+  left: 12px;
+  top: 12px;
+  right: 66px;
+  height: 44px;
+  gap: 6px;
+  pointer-events: none;
+}
+.pt-head div {
+  position: relative;
+  gap: 1em;
+  margin-right: auto;
+}
+.pt-head div,
+.pt-voice,
+.pt-head button {
+  padding: 0.3em 0.55em;
+  background: #081527eb;
+  border-left: 3px solid #ffc270;
+  box-shadow: 0 2px #21112873;
+}
+.pt-head span:first-child {
+  color: #ffcd87;
+}
+.pt-head button {
+  border-radius: 0;
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #eed29f90;
+  pointer-events: auto;
+}
+.pt-voice {
+  bottom: max(1%, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  pointer-events: none;
+  text-align: center;
+}
+.pt-voice.pt-warn {
+  background: #622333f5;
+  color: #ffe0a1;
+}
+.pt-hit,
+.pt-print {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-direction: column;
+  border: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  transition: none;
+}
+.pt-print {
+  pointer-events: none;
+  color: #301b25;
+  line-height: 1.05;
+  text-shadow: none;
+}
+.pt-print span {
+  white-space: nowrap;
+}
+.pt-ivory,
+.pt-chalk {
+  color: #fff2c7;
+  text-shadow: 1px 1px #152135;
+}
+.pt-sign,
+.pt-amber {
+  color: #ffce76;
+  text-shadow: 1px 1px #19162c;
+}
+.pt-chalk span:last-child {
+  color: #abe7d4;
+}
+.pt-price,
+.pt-red {
+  color: #96272a;
+}
+.pt-hit[data-move] {
+  cursor: grab;
+}
+.pt-held .pt-hit,
+.pt-held {
+  cursor: grabbing;
+}
+.pt-room .pt-hit:is(:active, :focus-visible, .pt-over) {
+  translate: none;
+  outline: 2px dashed #ffda70;
+  outline-offset: -2px;
+  background: #ffbd371c;
+}
+.pt-hit.pt-picked {
+  box-shadow: inset 0 0 0 2px #f593325c;
+}
+.pt-room button:active {
+  translate: none;
+}
+@media (hover: hover) {
+  .pt-hit:hover {
+    box-shadow: inset 0 0 0 2px #ffdf8780;
+    background: #ffc7751c;
+  }
+  .pt-head button:hover {
+    color: #ffce76;
+  }
+}
+.large .pt-room {
+  font-size: clamp(16px, 1.56vw, 25px);
+}
+.pt-small .pt-head {
+  left: 5px;
+  top: 9px;
+  right: 60px;
+  gap: 3px;
+}
+.pt-small .pt-head div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0.1em 0.2em;
+  line-height: 1.12;
+}
+.pt-small .pt-head button {
+  padding: 0.1em;
+}
+@media (max-width: 420px) {
+  .pt-small .pt-head div {
+    font-size: 13px;
+  }
+  .pt-small .pt-head span {
+    white-space: nowrap;
+  }
+}
+@media (max-height: 500px) {
+  .pt-head {
+    top: 1px;
+  }
+  .pt-head div {
+    font-size: 12px;
+  }
+  .pt-voice {
+    font-size: 12px;
+  }
+}
