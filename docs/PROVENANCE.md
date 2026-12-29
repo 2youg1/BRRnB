@@ -38,6 +38,8 @@
 - 货运交接台、装卸工、码头猫、车门、垫布、货笼与绑带由项目内的[绘图代码](../game/dock-art.js)和[动画样式](../game/dock.css)绘制。俯视图沿用[货厢](../game/cargo.js)的床铺、工具箱和地板，动作声使用已有[拟音](../game/foley.js)。
 - [停车场绘图](../game/camp-art.js)和[交互动画](../game/camp.css)由项目内代码绘制。街灯、厢车、值守员、风挡、班车和寝具均为原创 SVG。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
+- [旅店绘图](../game/inn-art.js)和[动画](../game/inn.css)为项目内原创。前台、值夜员、房卡、窗景、绣花寝具、浴室和床头钟用 SVG 与 CSS 绘制，操作声沿用[拟音](../game/foley.js)。各店的班车、留言和故事为虚构。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

@@ -732,7 +732,9 @@
       ]
     const hotel = Winter.quote(s, 'hotel', 0, s.loc)
     const cost = (q) => q.name + '，24 小时 ¥' + q.fee + '。现在入住，' + W.when(q.until) + ' 退房。'
-    const here = hotel.open ? cost(hotel) : hotel.reason
+    const here = hotel.open
+      ? cost(hotel) + '前台挑朝向，房卡另押 ¥' + Inn.bond + '，顶楼木牌免押。'
+      : hotel.reason
     if (overdue(s)) {
       return [
         overdue(s) + '集体宿舍和急转床暂时不能用。' + here,

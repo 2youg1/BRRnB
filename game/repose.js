@@ -65,6 +65,7 @@
     const ramp = rush && (day || (h >= 5 && h < 6) || (h >= 19 && h < 23))
     const calm = s.loc === 21 || s.loc === 7
     const cover = inside(kind) ? (kind === 'hotel' ? 0.17 : 0.36) : s.retrofit?.installed?.seal ? 0.79 : 1
+    const suite = kind === 'hotel' ? Inn.noise(s, at) : null
     const glazed = Thermal.info(s).hung
     const light = day && !glazed && !inside(kind) ? 0.07 : 0
     const level = clip(
@@ -73,23 +74,26 @@
         (shift ? 0.66 : freight ? 0.055 : 0) +
         light) *
         (calm ? 0.42 : 1) *
-        cover *
-        (Camp.effect(s, at)?.noise ?? 1)
+        (suite?.scale ?? cover) *
+        (Camp.effect(s, at)?.noise ?? 1) +
+        (suite?.hum ?? 0)
     )
     return {
       level,
       day,
-      tag: shift
-        ? '叉车换班'
-        : ramp
-          ? '站台车流'
-          : level > 0.48
-            ? '临街车声'
-            : calm
-              ? '坡下安静'
-              : level > 0.19
-                ? '偶有车声'
-                : '四周安静',
+      tag: suite
+        ? suite.tag
+        : shift
+          ? '叉车换班'
+          : ramp
+            ? '站台车流'
+            : level > 0.48
+              ? '临街车声'
+              : calm
+                ? '坡下安静'
+                : level > 0.19
+                  ? '偶有车声'
+                  : '四周安静',
     }
   }
   const here = (s, kind = 'park') => sound(s, kind, s.t).tag
@@ -178,9 +182,10 @@
     const f = drive(s)
     const rough = kind === 'rough'
     const curb = rough ? Parking.plan(s, kind, f.wish) : null
-    const wish = kind === 'stranded' || curb?.forceWake ? f.wish : (minutes ?? f.wish)
+    const alarm = kind === 'hotel' && !minutes ? Inn.ring(s) : null
+    const wish = kind === 'stranded' || curb?.forceWake ? f.wish : (alarm ?? minutes ?? f.wish)
     const wet = !inside(kind) && s.odor > 0 && W.spread(s.bed)
-    const room = inside(kind) ? Winter.room(s, s.loc, regular(kind)) : null
+    const room = kind === 'hotel' ? Inn.ambient(s) : inside(kind) ? Winter.room(s, s.loc, regular(kind)) : null
     const hotel = !!room
     const home = hotel ? Winter.current(s) : null
     const returned = home && home.kind === regular(kind)
@@ -216,8 +221,9 @@
     const fallen = projection || !f.insomnia
     const potential = fallen ? wish : 0
     const patrol = parking.forceWake == null ? Infinity : Math.max(0, (parking.forceWake - s.t) / 60)
-    const estimate = Math.min(capacity, patrol, potential + settling + start)
-    const cutoff = estimate < potential + settling + start
+    const target = Math.min(alarm ?? Infinity, potential + settling + start)
+    const estimate = Math.min(capacity, patrol, target)
+    const cutoff = estimate < target
     const ticket = curb ?? Parking.plan(s, hotel ? 'hotel' : kind, estimate)
     const stay = hotel ? Winter.quote(s, kind, estimate) : null
     const patchIssue = !heating ? '' : LocalHeat.patchIssue(s) || (estimate < preheat ? '来不及预热。' : '')
@@ -461,7 +467,8 @@
         break
       }
     }
-    const bus = Camp.departure(s, begin, s.t + elapsed * 60)
+    const bus =
+      kind === 'hotel' ? Inn.knock(s, begin, s.t + elapsed * 60) : Camp.departure(s, begin, s.t + elapsed * 60)
     return bus || { elapsed, reason }
   }
   function dampness(s) {
@@ -628,10 +635,12 @@
     api.assert(!q.parkingIssue, q.parkingIssue)
     if (q.hotel) {
       api.assert(q.stay.open, q.stay.reason)
-      Winter.checkin(s, kind, q.estimate, api)
+      if (kind === 'hotel')
+        api.assert(q.stay.covered && s.innShift?.stage === 'room' && !Inn.issue(s), '请核对房卡。')
+      else Winter.checkin(s, kind, q.estimate, api)
     } else if (q.fee) api.pay(s, '休息泊位', q.fee)
     Parking.enter(s, q.hotel ? 'hotel' : kind, api, q.estimate, q.parking)
-    return rest(s, q, api, false, minutes != null)
+    return rest(s, q, api, false, minutes != null || (kind === 'hotel' && !!Inn.ring(s)))
   }
   function project(s, api, minutes) {
     s.inside = null

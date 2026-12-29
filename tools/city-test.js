@@ -174,18 +174,24 @@ function overnightAndRepairs() {
         denied(guest, 'sleep', 'hotel')
         assert.ok(Ledger.post(funded.l, 'room-fund', '测试补存', room.fee * 100, funded.t))
       } else assert.equal(room.fee, rooms[n])
-      let plan = W.sleepPlan(funded, 'hotel')
-      let stay = act(funded, 'sleep', 'hotel')
+      const sleep = (state) => {
+        const result = require('./hotel-service.js').play(state, 'sleep', 'hotel')
+        assert.equal(result.error, undefined)
+        assert.equal(result.s.failure, '')
+        return result
+      }
+      let { plan, s: stay } = sleep(funded)
       if (!plan.fallen) {
         assert.equal(stay.dream.reason, 'insomnia')
         assert.equal(stay.dream.minutes, 0)
         assert.equal(stay.nights, 0)
         assert.equal(stay.l.cash, funded.l.cash - room.fee * 100)
         const rested = act(stay, 'room', 180)
-        plan = W.sleepPlan(rested, 'hotel')
+        const again = sleep(rested)
+        plan = again.plan
         assert.ok(plan.fallen && plan.stay.covered)
         assert.equal(plan.fee, 0)
-        stay = act(rested, 'sleep', 'hotel')
+        stay = again.s
       }
       assert.equal(stay.l.cash, funded.l.cash - room.fee * 100)
       assert.equal(Winter.held(stay).paid, room.fee)

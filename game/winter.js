@@ -204,6 +204,7 @@
     for (let i = (rows?.length || 0) - 1; i >= 0; i--) {
       const r = rows[i]
       if (r.at <= s.t - 2 * W.D) break
+      if (r.innOut) return null
       if (!r.stay) continue
       const { kind, zone, start } = r.stay
       const until = start + W.D
@@ -302,7 +303,8 @@
     const q = quote(s, kind, minutes)
     api.assert(q.open, q.reason)
     if (q.covered) return q
-    api.pay(s, q.name, q.fee)
+    if (q.kind === 'hotel') Inn.collect(s, q, api)
+    else api.pay(s, q.name, q.fee)
     const entry = s.l.entries.at(-1)
     entry.stay = { kind: q.kind, zone: q.zone, start: q.start }
     if (q.kind === 'refuge') {
@@ -371,7 +373,8 @@
   }
   function act(s, k, api, kind) {
     if (k === 'rent') {
-      api.assert(kind === 'hotel' || kind === 'berth', '这里不能办理入住。')
+      api.assert(kind !== 'hotel', '先到旅店前台挑房间。')
+      api.assert(kind === 'berth', '这里不能办理入住。')
       api.assert(!held(s), '已有住处，退房前不重复收费。')
       checkin(s, kind, 0, api)
       return
@@ -474,6 +477,7 @@
     if (s.stay !== undefined) return false
     let previous
     for (const r of s.l.entries) {
+      if (r.innOut) previous = undefined
       const record = r.stay
       if (record === undefined) continue
       if (!record || Object.keys(record).length !== 3) return false
@@ -501,6 +505,11 @@
             ? title(zone)
             : '急转床'
       if (!expected || r.label !== expected) return false
+      if (kind === 'hotel' && r.inn) {
+        const bill = { ...s, t: start, loc: zone }
+        const q = tariff(bill, 'hotel', zone)
+        if (r.amount !== -100 * q.rate || saleIssue(bill, 'hotel', zone, q)) return false
+      }
       if (kind === 'refuge') {
         const day = overnight({ t: start })
         if (!s.refuges?.includes(day) || zone !== station(s, day) || phase(s, day) !== 'lock') return false

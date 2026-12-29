@@ -579,30 +579,33 @@
     const paid = Winter.held(s)
     const here = Winter.current(s)
     const limits = new Set()
-    const roomTime = here
-      ? [60, 180, 360]
-          .map((min) => {
-            const until = Math.min(s.t + min * 60, here.until, W.end)
-            if (limits.has(until) || until <= s.t) return ''
-            limits.add(until)
-            return act(
-              'room:' + min,
-              '<b>' +
-                timeLeft((until - s.t) / 60) +
-                '</b><span>' +
-                W.clock(until) +
-                (until === here.until ? ' 退房' : '') +
-                '</span>',
-              'kb-depart'
-            )
-          })
-          .join('')
-      : ''
+    const roomTime =
+      here && here.kind !== 'hotel'
+        ? [60, 180, 360]
+            .map((min) => {
+              const until = Math.min(s.t + min * 60, here.until, W.end)
+              if (limits.has(until) || until <= s.t) return ''
+              limits.add(until)
+              return act(
+                'room:' + min,
+                '<b>' +
+                  timeLeft((until - s.t) / 60) +
+                  '</b><span>' +
+                  W.clock(until) +
+                  (until === here.until ? ' 退房' : '') +
+                  '</span>',
+                'kb-depart'
+              )
+            })
+            .join('')
+        : ''
     const receipt = paid
       ? dept(
           bar('房卡 · ' + Winter.quote(s, paid.kind, 0, paid.zone).name, W.when(paid.until) + ' 退房'),
           here
-            ? '<div class="kb-hold"><span>醒着歇一会儿</span><div>' + roomTime + '</div></div>'
+            ? here.kind === 'hotel'
+              ? row('nav:inn', '凭卡回房', '开门歇脚或到前台续住、退房', '进店', 'hotel')
+              : '<div class="kb-hold"><span>醒着歇一会儿</span><div>' + roomTime + '</div></div>'
             : row('nav:area:' + paid.zone, '回住处', name(paid.zone), '', 'pin'),
           'kb-keycard'
         )
@@ -659,6 +662,18 @@
       )
     }
     const roomChoice = (kind, offer) => {
+      if (kind === 'hotel')
+        return row(
+          'sleep:hotel' + suffix,
+          offer.name,
+          offer.open
+            ? (offer.covered
+                ? '凭卡回房 · ' + W.when(offer.until) + ' 退房'
+                : '24 小时 · 房卡押 ¥' + Inn.bond + ' · 木牌免押') + ' · 床头调闹钟'
+            : offer.reason,
+          offer.covered ? '回房' : offer.open ? '¥' + offer.fee + ' · 看房' : '前台',
+          'hotel'
+        )
       if (!offer.open) return note(offer.name + ' · ' + offer.reason)
       const sleep = option(kind, offer.name)
       if (offer.covered) return sleep

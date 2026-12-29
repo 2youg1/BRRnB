@@ -29,7 +29,8 @@
     return { income, recent }
   }
   function position(s) {
-    const liquid = s.l.cash + W.bills(s)
+    const deposit = s.innRoom?.ticket ? Inn.bond * 100 : 0
+    const liquid = s.l.cash + W.bills(s) + deposit
     const civic = Benefits.status(s).balance * 100
     const hire = Garage.debt(s)
     const overdue = Garage.arrears(s)
@@ -45,6 +46,7 @@
     const elapsed = severe && s.shortSince !== undefined ? Math.max(0, s.t - s.shortSince) : 0
     return {
       liquid,
+      deposit,
       civic,
       hire,
       overdue,
@@ -188,7 +190,8 @@
       '<section class="sol-balance">' +
       overview +
       line('到期合计', format(q.due)) +
-      line('现款与待结工钱', format(q.liquid)) +
+      line('现款与待结工钱', format(q.liquid - q.deposit)) +
+      (q.deposit ? line('待退房卡押金', format(q.deposit)) : '') +
       note(advice) +
       label('剩余各期合并') +
       line('周转本息', format(s.l.debt)) +

@@ -208,7 +208,7 @@ for (const { attire, cold, danger, expected, peril, severe } of cohorts) {
 console.log('Curtain checks passed for replay, accumulation, delayed effects, indoor stays and recovery.')
 
 function act(state, ...cmd) {
-  const result = require('./camp-driver.js').play(state, ...cmd)
+  const result = require('./follow-route.js')(state, ...cmd)
   assert.equal(result.error, undefined, [W.when(state.t), ...cmd, result.error].join(' '))
   return result.s
 }
