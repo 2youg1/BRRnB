@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from laundry_play import wash_mat
 from workshop_play import service as workshop_service
 from drive_play import road_action, finish_driving
 
@@ -456,14 +457,9 @@ def run(browser, base, work):
     assert_page()
     go('close','nav:cargo')
     snap('cargo')
-    go('close','nav:area:2','travel:2','nav:time','walk:block','close','nav:area:2','nav:laundry','laundry:use:van')
-    pair = pg.evaluate("key => Laundry.dark(JSON.parse(localStorage.getItem(key)),'van')",save_key)
-    digits = pg.evaluate("s => Laundry.balance(s,'van').fits[0]",data())
-    go('laundryview:sort:'+pair[0],'laundryview:sort:'+pair[1],'laundry:bag:'+pair)
-    for d in digits:
-        go('laundryview:slot:'+d)
-    go('laundry:load:'+digits,'laundry:coin','yes')
-    go('laundry:wash:heavy','laundry:dry:low','laundry:collect','close','nav:area:2','nav:order:65-clean-2:local','reserve:65-clean-2:local','nav:dock','load','yes')
+    go('close','nav:area:2','travel:2','nav:time','walk:block','close','nav:area:2','nav:laundry')
+    wash_mat(game)
+    go('close','nav:area:2','nav:order:65-clean-2:local','reserve:65-clean-2:local','nav:dock','load','yes')
     finish_dock(pg)
     go('deliver')
     print('D65 cash',data()['l']['cash'],'debt',data()['l']['debt'],flush=True)

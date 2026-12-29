@@ -35,7 +35,7 @@
 
 - 渔港饭摊和街坊堂食的窗景沿用项目 24 区街景图。厨师、食客、白鸥、菜品、双灶、备料工具和堂面由项目内的[像素画](../game/galley-art.js)、[交互](../game/galley-room.js)和[样式](../game/galley.css)绘制，复用[像素画笔](../game/camp-pixel.js)。落刀、热油和盘碗的声音由[已有拟音](../game/foley.js)组合。
 
-- 洗衣机、衣物、洗护工具和南湾的袖口台由项目内的[绘图代码](../game/laundry-art.js)和[样式](../game/laundry.css)绘制，操作声取自已有拟音。
+- 两家洗衣店和劳务合作点由项目内的[像素绘图](../game/laundry-art.js)和[操作台](../game/laundry-bench.js)绘制。洗护员、顾客、机具、工具、窗外列车、刺绣和布艺均为本项目原创。窗景沿用对应的街区像素画，声音沿用项目拟音。
 
 - 货运交接台、装卸工、码头猫、车门、垫布、货笼与绑带由项目内的[绘图代码](../game/dock-art.js)和[动画样式](../game/dock.css)绘制。俯视图沿用[货厢](../game/cargo.js)的床铺、工具箱和地板，动作声使用已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车和寝具。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。

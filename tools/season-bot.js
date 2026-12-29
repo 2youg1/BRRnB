@@ -769,16 +769,9 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   function launder(key) {
     const q = Laundry.services(s).find((item) => item.key === key)
     if (!q || Laundry.serviceIssue(s, q)) return false
-    const bag = Laundry.dark(s, key)
-    const load = key === 'uniform' ? Laundry.length(s) : Laundry.balance(s, key).fits[0]
     if (!act('laundry', 'use', key)) return false
-    const ok =
-      act('laundry', 'bag', bag) &&
-      act('laundry', 'load', load) &&
-      act('laundry', 'coin') &&
-      (!q.wash || act('laundry', 'wash', q.wash)) &&
-      act('laundry', 'dry', q.dry) &&
-      act('laundry', 'collect')
+    let ok = true
+    while (ok && city() && s.laundryShift) ok = act('laundry', ...require('./laundry-service.js').next(s))
     if (!ok && s.laundryShift) act('laundry', 'quit')
     return ok
   }
