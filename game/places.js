@@ -17,6 +17,7 @@
     ['bank', /银行/],
     ['library', /图书馆/],
     ['repair', /修车厂|汽修店/],
+    ['walk', /拍照|散心|步道|海堤|观景台|公园/],
   ]
   let index
   function catalog() {

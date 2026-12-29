@@ -411,6 +411,9 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (args[0] === 'floor' && s.loc === 8 && [2, 4].includes(args[1])) confined++
     if (args[0] === 'clockin' || args[0] === 'reserve') attempts++
     s = r.s
+    if (args[0] === 'walk') {
+      while (s.hikeShift && s.mode === 'city') assert.ok(act(...require('./transit-service.js').command(s)))
+    }
     if (args[0] !== 'waterpost' && s.waterpostShift) {
       while (s.waterpostShift && s.mode === 'city')
         assert.ok(act(...require('./waterpost-service.js').command(s)))

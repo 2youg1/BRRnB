@@ -69,6 +69,8 @@
 - [旧货摊和回收站](SALVAGE.md)里的冯叔、纪姨、发条鸭、旧件、秤盘、印章与交接联由项目内[像素代码](../game/salvage-art.js)和[柜台](../game/salvage-room.js)绘制。窗外沿用本区街景图集，操作使用已有[拟音](../game/foley.js)。
 - [东站旧市彩票站](LOTTERY.md)的林姨、小麻雀、双卷出票机、票面套色画、刮层、文具与手部动作用项目内[像素绘图](../game/lottery-art.js)和[现场交互](../game/lottery-room.js)原创。窗外沿用东站街景，声音复用[已有拟音](../game/foley.js)。
 
+- [步道留影](HIKE.md)中的冬季海堤、松林、天桥、渡船、灯塔、路人、相机和照片由项目内[像素绘图](../game/hike-art.js)与[现场操作](../game/hike-room.js)原创。沿用游戏[字体](FONTS.md)和[拟音](../game/foley.js)。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

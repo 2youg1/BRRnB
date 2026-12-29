@@ -22,7 +22,12 @@
   if (!globalThis.Outpatient) require('./outpatient.js')
   if (!globalThis.Salvage) require('./salvage.js')
   if (!globalThis.Lottery) require('./lottery.js')
+  if (!globalThis.Hike) require('./hike.js')
   const rooms = new Map([
+    [
+      'hike',
+      { rules: Hike, ownReceipt: true, view: () => HikeRoom, skin: 'hike', stop: '还在步道上，先走回街口。' },
+    ],
     [
       'lottery',
       {
@@ -163,6 +168,8 @@
     { id: 'workshop', zone: 6, site: 1, icon: 'tool', desc: '验车报价 · 尾门检修', start: 6, finish: 16 },
   ]
   function site(zone, i) {
+    if (Shangnanze.roles[zone]?.[i] === 'walk')
+      return { id: 'hike', zone, site: i, icon: 'street', desc: '走步道 · 观景台拍照' }
     if (Shangnanze.roles[zone]?.[i] === 'bath')
       return { id: 'bath', zone, site: i, icon: 'jacket', desc: '拿牌换鞋 · 工装随洗' }
     if (Shangnanze.roles[zone]?.[i] === 'hotel')
@@ -172,6 +179,7 @@
     return locations.find((r) => r.zone === zone && r.site === i)
   }
   function hours(s, r) {
+    if (r.id === 'hike') return '全天免费'
     if (r.id === 'bath') {
       const p = W.visitPlan(s, r.zone, r.site)
       return p.reason || W.hm(p.start * 60) + '–' + W.hm(p.finish * 60) + ' · ¥' + p.fee + ' · ' + p.min + ' 分钟'
