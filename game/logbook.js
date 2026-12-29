@@ -131,7 +131,13 @@
       ? ''
       : (s.odor
           ? row('air', '开门通风', s.odor > 1 ? '关门还会返味，需洗车。' : '地板的水印能吹散。', '30 分钟')
-          : '') + (s.door && s.items.tool ? row('fix:self', '自己检修', '用工具箱修整尾门', '90 分钟') : '')
+          : '') +
+        (s.door
+          ? [0, 6].includes(s.loc)
+            ? row('nav:workshop', Shangnanze.streets[s.loc][1], '请师傅看看尾门', '进店', 'tool')
+            : row('nav:area:0', '找师傅修尾门', '北岸工业园 · 老周汽修', '看街区', 'tool') +
+              row('nav:area:6', '码头修造厂', '北海造船港', '看街区', 'tool')
+          : '')
     return (
       '<div class="lb">' +
       truck +

@@ -447,6 +447,24 @@
         '</strong>',
       'wd-night'
     )
+    const shops = Venues.locations
+      .filter((r) => r.job)
+      .map((r) =>
+        ui.act(
+          s.loc === r.zone ? 'nav:' + r.id : 'nav:area:' + r.zone,
+          '<b>短工</b><span>' +
+            Shangnanze.streets[r.zone][r.site] +
+            ' · ' +
+            r.job +
+            '<small>' +
+            street(r.zone) +
+            ' · ' +
+            Venues.hours(s, r) +
+            '</small></span><strong>按件结</strong>',
+          'wd-night'
+        )
+      )
+      .join('')
     const bar = Object.entries(Habits.bars)
       .map(([zone, name]) =>
         ui.act(
@@ -470,7 +488,7 @@
       '</div>'
     return wrap(
       'jobs',
-      (globalThis.Commute?.view(s, ui) || '') + ledger(mast + shortcuts + night + bar + board, 'wd-news')
+      (globalThis.Commute?.view(s, ui) || '') + ledger(mast + shortcuts + night + bar + shops + board, 'wd-news')
     )
   }
   function receive(s, ui, z, q) {

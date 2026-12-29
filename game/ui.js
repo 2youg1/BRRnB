@@ -236,7 +236,15 @@
                       ' 分钟。'
                     : ' 额外用时 ' + e.delay + ' 分钟。')
             ) +
-            row('resolve:' + e.key + ':cash', e.remedy, e.min + ' 分钟', fee(e.price)) +
+            (e.type === 'tire'
+              ? row(
+                  'workshop:call:' + e.key,
+                  e.remedy,
+                  '联系流动师傅 · 共 ' + e.min + ' 分钟',
+                  fee(e.price),
+                  'tool'
+                )
+              : row('resolve:' + e.key + ':cash', e.remedy, e.min + ' 分钟', fee(e.price))) +
             (e.tool ? row('resolve:' + e.key + ':self', '自己动手修理', '工具箱 · 155 分钟', '', 'tool') : '') +
             '</article>'
         )
@@ -555,13 +563,18 @@
   function facility(n, i) {
     const key = C.roles[n][i],
       here = s.loc === n
+    const room = Venues.site(n, i)
+    if (room)
+      return here
+        ? room.id === 'workshop'
+          ? Retrofit.link(s, ui)
+          : ''
+        : line(room.desc, Venues.hours(s, room)) + travel(n)
     const v = W.visitPlan(s, n, i)
     const range = (a, b) => hm(a * 60) + ' — ' + hm(b * 60)
     const spec = {
       jobs: ['现场零工与当日货单', ...C.shifts[n]],
       freight: ['货运窗口 · 当日货单', 6, 21],
-      fix: ['尾门检修 · ¥95 · 35 分钟', 7, 19],
-      repair: ['港区维修 · ¥66 · 70 分钟', 6, 16],
       charge: ['共享充电宝 · 可用现金', 0, 24],
       wash: [n === 2 ? '洗护烘干 · ¥48' : '洗护烘干 · ¥60', n === 2 ? 7 : 6, n === 2 ? 19 : 21],
       shop: [
@@ -606,18 +619,6 @@
         return markets() + buyRows(shopKeys(s)) + provisions()
       case 'wash':
         return row('wash', '清洗烘干', hours + ' · ' + timeLeft(W.washTime(s)), n === 2 ? '¥48' : '¥60')
-      case 'fix':
-      case 'repair':
-        return (
-          Retrofit.link(s, ui) +
-          row(
-            'fix:shop',
-            '调校尾门',
-            (n === 6 ? '70' : '35') + ' 分钟 · ' + doorText(),
-            n === 6 ? '¥66' : '¥95',
-            'tool'
-          )
-        )
       case 'hotel':
         return lodging(n)
       case 'bank':
@@ -661,6 +662,11 @@
       sites = C.streets[n],
       here = n === s.loc,
       store = sites[C.roles[n].indexOf('shop')]
+    const door = (i) => {
+      const room = here && Venues.site(n, i)
+      if (!room || (selected === -1 && s.waypoint === 'site' + i + '-' + n)) return ''
+      return row('nav:' + room.id, sites[i], Venues.hours(s, room) + ' · ' + room.desc, '进店', room.icon)
+    }
     const street =
       '<div class="street-meta"><span>' +
       C.neighborhood[n] +
@@ -680,6 +686,7 @@
         street +
         (here && n === 4 && selected === 3 ? Lottery.link(s, ui) : '') +
         (here && s.rhinitis && n === 19 && selected === 0 ? Rhinitis.link(s, ui) : '') +
+        door(selected) +
         town.frontage(n, selected) +
         facility(n, selected) +
         row('site:all', '返回街区总览', name, '', 'back')
@@ -700,6 +707,7 @@
       CatView.link(s, ui, true) +
       CatView.vetLink(s, ui, n) +
       Parking.claim(s, ui) +
+      sites.map((_, i) => door(i)).join('') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
@@ -918,9 +926,9 @@
         money,
         heroPhoto,
       })
+    const venue = Venues.get(type)
+    if (venue) return venue.view().view(s, { ...ui, I })
     switch (type) {
-      case 'bar':
-        return BarRoom.view(s, ui)
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
       case 'assistant':
@@ -1082,13 +1090,15 @@
   let beforePanel = null
   function drawPanel() {
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
-    if (s?.barShift && s.mode === 'city' && !['bar', 'settings', 'credits'].includes(get())) path = ['bar']
+    const shift = Venues.active(s)
+    if (shift && s.mode === 'city' && ![shift, 'settings', 'credits'].includes(get())) path = [shift]
     if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
     if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get())) path = ['journey']
     const key = get(),
       oldEl = $('.scroll')
+    if (priorPane !== key || pending) Venues.get(priorPane)?.view().pause?.()
     const scroll = oldEl?.scrollTop || 0
     if (priorPane !== key && (priorPane?.startsWith('aisle:') || priorPane === 'pantry') && key !== 'pantry')
       Aisle.clear()
@@ -1125,7 +1135,8 @@
       (/^rest(:|$)/.test(key) && /^rest(:|$)/.test(priorPane))
     if (!priorPane && key) beforePanel = document.activeElement?.dataset?.go
     const prevFocus = document.activeElement?.dataset?.go
-    if (key === 'bar' && !same) BarRoom.enter()
+    const venue = Venues.get(key)
+    if (venue && !same) venue.view().enter(s)
     const [title, content] = key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
     const tools = sheetType === 'handset' ? handset().status(key) : ''
@@ -1137,7 +1148,7 @@
       '<h2>' +
       title +
       '</h2>' +
-      ((key === 'bar' && s.barShift) ||
+      (key === shift ||
       (key === 'kitchen' && s.cooking) ||
       key === 'ticket' ||
       key === 'journey' ||
@@ -1164,7 +1175,7 @@
       (key === 'weather:info' && W.instrument(s, 'info') === 3)
     const type =
       sheetType +
-      (key === 'bar' ? ' tavern' : '') +
+      (venue ? ' ' + venue.skin : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (key === 'phone' ? ' homephone' : '') +
@@ -1193,7 +1204,15 @@
     })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
-    if (key === 'bar') BarRoom.mount(same, cfg.still)
+    if (venue)
+      venue.view().mount(same, cfg.still, (ms) => {
+        if (Venues.active(s) !== key) return false
+        const result = W.step(s, key, 'clock', String(ms))
+        if (result.error) return false
+        s = result.s
+        persist()
+        return true
+      })
     if (key.startsWith('building:') && !same && !cfg.still)
       $('.site-grid + *')?.animate(
         [
@@ -1290,14 +1309,15 @@
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
     s = r.s
     Journey.prepare?.(old, s, args)
-    if (oldPanel === 'bar' && s.mode === 'city') BarRoom.after(old, s, args, r.events)
+    const shift = Venues.active(s)
+    if (s.mode === 'city') Venues.get(oldPanel)?.view().after(old, s, args, r.events)
     if (
       s.mode === 'end' ||
       args[0] === 'mark' ||
       (old.barShift?.customer && r.events.some((e) => e.title === '回过神来'))
     )
       path = []
-    else if (s.barShift) path = ['bar']
+    else if (shift) path = [shift]
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
@@ -1420,7 +1440,7 @@
     }
     if (k === 'back' || k === 'close') {
       if (
-        (get() === 'bar' && s?.barShift) ||
+        get() === Venues.active(s) ||
         (get() === 'kitchen' && s?.cooking) ||
         get() === 'ticket' ||
         get() === 'journey' ||
@@ -1523,6 +1543,19 @@
       return
     }
     if (!s) return
+    const room = Venues.get(get())?.view()
+    if (room && k === get() + 'view') {
+      room.select(s, a, b)
+      drawPanel()
+      return
+    }
+    if (room && k === get() && room.confirm) {
+      const q = room.confirm(s, a, b ?? '')
+      const args = [k, a, room.value?.(s, a, b ?? '') ?? b ?? '']
+      if (q) confirm(...q, args)
+      else run(args, 'same', true)
+      return
+    }
     switch (k) {
       case 'catBuy': {
         const q = CatView.offer(s, a)
@@ -1842,10 +1875,6 @@
           true
         )
         break
-      case 'barview':
-        BarRoom.select(s, a, b)
-        drawPanel()
-        break
       case 'bar': {
         if (['soft', 'return', 'sip', 'savor'].includes(a)) BarRoom.request(s, [k, a], { fee, confirm, show })
         else if (a === 'take') {
@@ -1906,6 +1935,13 @@
       case 'shelter':
         run([k, a])
         break
+      case 'workshop': {
+        if (a === 'call') {
+          const q = WorkshopRoom.confirm(s, a, b)
+          if (q) confirm(...q, [k, a, b])
+        }
+        break
+      }
       case 'resolve': {
         const e = W.issues(s).find((v) => v.key === a)
         if (e)
@@ -2056,14 +2092,6 @@
       case 'sell':
         confirm('卖掉工具箱', '旧货摊出价 ¥90。工具一起交出，交易后无法取回。', '成交', ['sell'])
         break
-      case 'fix':
-        if (a === 'self') run(['fix', a], 'same')
-        else
-          confirm('尾门检修', s.loc === 6 ? '码头修造厂 · ¥66，70 分钟。' : '老周汽修 · ¥95，35 分钟。', '进厂', [
-            'fix',
-            a,
-          ])
-        break
       case 'loan': {
         const q = Ledger.quote(s.l, s.t)
         const amount = b ? Number(b) * 100 : q.available
@@ -2168,6 +2196,11 @@
     if (
       !value.startsWith('task:') &&
       !value.startsWith('bar:pour:') &&
+      !(
+        Venues.get(get()) &&
+        get() !== 'bar' &&
+        (value.startsWith(get() + 'view:') || (Venues.active(s) && value.startsWith(get() + ':')))
+      ) &&
       now - lastPick < 280 &&
       recent === value &&
       value !== 'back' &&

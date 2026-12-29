@@ -2,7 +2,7 @@
   'use strict'
   const parts = {
     floor: ['隔热底板', 118, 95, '床脚与钢板之间垫一层硬毡。'],
-    seal: ['尾门压条', 82, 55, '整修锁扣，重做压条。'],
+    seal: ['尾门压条', 82, 55, '重做门框压条，锁扣另行检修。'],
     pane: ['夹层内窗', 95, 70, '原车窗内加一层透明板，沿窗槽压紧。'],
     liner: ['断桥衬条', 81, 55, '用衬条包住梁柱接缝和脚垫边。'],
     cell: ['驻车电源座（空座）', 109, 65, '只装接口，电池另计。可接固定暖器和排风设备。'],
@@ -231,7 +231,6 @@
     }
     if (Object.hasOwn(parts, a)) {
       r.installed[a] = true
-      if (a === 'seal') s.door = 0
       if (a === 'cell') r.power = 0
       if (a === 'unit') r.mode = 'night'
     } else if (a === 'charge') {

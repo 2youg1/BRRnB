@@ -261,6 +261,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'winter',
           'drive',
           'dispatch',
+          'workshop',
           'cabin',
           'eat',
           'pantry',
@@ -695,9 +696,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     return false
   }
 
+  function repair() {
+    if (s.door <= 0 || cash() < 95 || (!Workshop.open(s) && (minute() > 1080 || !commute(0)))) return false
+    if (Workshop.ownerIssue(s) || !act('workshop', 'inspect')) return false
+    if (!act('workshop', 'authorize')) {
+      act('workshop', 'quit')
+      return false
+    }
+    return act('workshop', 'verify') && act('workshop', 'collect')
+  }
   function paperwork() {
     if (!city() || s.loaded || s.shift || s.bench) return
-    if (s.door >= 4 && s.items.tool) act('fix', 'self')
+    if (s.door >= 4) repair()
     if (Dispatch.dirty(s) && !cheap && cash() > 100) act('dispatch', 'wash')
     const desk = Dispatch.desk(s)
     if (
@@ -791,7 +801,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         if (parts.some((k) => !s.retrofit?.installed[k])) return
       }
       if (s.retrofit.installed.unit && s.retrofit.mode !== 'off') install('off')
-      if (s.door > 0 && s.items.tool) act('fix', 'self')
+      if (s.door >= 3) repair()
       if (Energy.status(s).range < 70 && cash() > 450 && !Energy.offer(s, 'fill', 'full').reason)
         act('energy', 'fill', 'full')
       if (s.bed === 'removed' || !s.items.curtain || !s.gear?.mesh || !s.gear?.cloth || s.attire !== 'quilted') {

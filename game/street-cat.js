@@ -19,7 +19,7 @@
     !s.journey &&
     !s.bench &&
     !s.shift &&
-    !s.barShift &&
+    !globalThis.Venues?.active(s) &&
     !s.vendor?.shift &&
     !s.cooking
   const street = (s) => {

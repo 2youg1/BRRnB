@@ -1,4 +1,5 @@
 'use strict'
+const { repair } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'avenue', 'road-art'])
@@ -196,19 +197,21 @@ function overnightAndRepairs() {
       assert.equal(stay.dream.kind, 'hotel')
       assert.ok(stay.dream.minutes > 0 && stay.dream.minutes <= plan.wish)
     }
-    if (![0, 6].includes(n)) denied(storm, 'fix', 'shop')
+    if (![0, 6].includes(n)) denied(storm, 'workshop', 'inspect')
   }
   for (const [n, fee, minutes, close] of [
     [0, 95, 35, 19],
     [6, 66, 70, 16],
   ]) {
     const truck = drive(W.create(2030, 'ice'), n)
-    const fixed = act(truck, 'fix', 'shop')
+    denied(truck, 'fix', 'shop')
+    denied(truck, 'fix', 'self')
+    const fixed = repair(truck)
     assert.equal(fixed.door, 0)
     assert.equal(fixed.t, truck.t + minutes * 60)
     assert.equal(fixed.l.cash, truck.l.cash - fee * 100)
-    denied(fixed, 'fix', 'shop')
-    denied({ ...truck, t: 64 * W.D + close * W.H }, 'fix', 'shop')
+    denied(fixed, 'workshop', 'inspect')
+    denied({ ...truck, t: 64 * W.D + close * W.H }, 'workshop', 'inspect')
   }
   console.log('Services: 24 parking areas, 10 hotels and 2 repair shops.')
 }

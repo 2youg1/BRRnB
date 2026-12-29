@@ -15,7 +15,7 @@
   if (!globalThis.Vendor) require('./vendor.js')
   if (!globalThis.Clinic) require('./clinic.js')
   if (!globalThis.Rhinitis) require('./rhinitis.js')
-  if (!globalThis.Mixology) require('./mixology.js')
+  if (!globalThis.Venues) require('./venues.js')
   if (!globalThis.Kitchen) require('./kitchen.js')
   if (!globalThis.Motorpool) require('./motorpool.js')
   if (!globalThis.Benefits) require('./benefits.js')
@@ -288,7 +288,17 @@
       .map((e) => {
         if (e.major) {
           const [title, body, remedy, price, min, result, extra, repairable] = story(e)
-          return { ...e, title, body, remedy, price, min, result, extra, tool: repairable && !!s.items.tool }
+          return {
+            ...e,
+            title,
+            body,
+            remedy,
+            price,
+            min,
+            result,
+            extra,
+            tool: repairable && e.type !== 'tire' && !!s.items.tool,
+          }
         }
         const [title, cmd, delay, body, remedy, price] = story(e)
         return {
@@ -325,6 +335,7 @@
   function resolve(s, key, how) {
     const e = issues(s).find((v) => v.key === key)
     assert(e, '这件事已经过去了。')
+    assert(e.type !== 'tire', '联系流动师傅，核对维修单。')
     const self = how === 'self'
     if (self) assert(e.tool)
     else pay(s, e.remedy, e.price)
@@ -603,7 +614,13 @@
       if (e.at > begin) note(s, e.title, e.body + (e.major ? ' 估计要到' + date(e.until).md + '。' : ''))
     }
     for (const e of s.schedule) {
-      if (e.major && e.until > begin && e.until <= s.t && !s.cleared.includes(e.key))
+      if (
+        e.major &&
+        e.until > begin &&
+        e.until <= s.t &&
+        !s.cleared.includes(e.key) &&
+        s.workshopShift?.key !== e.key
+      )
         note(s, story(e)[0], '这几天的不便总算过去了。')
     }
     Pantry.expire(s, physical)
@@ -1132,7 +1149,8 @@
       return
     }
     assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
-    assert(!s.barShift || cmd === 'bar', s.barShift?.customer ? '先把杯子放回吧台。' : '先把围裙交回去。')
+    const room = Venues.active(s)
+    if (room && room !== cmd) fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
     assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
     Admission.prepare(s, cmd, a, b)
     const api = {
@@ -1181,15 +1199,14 @@
       !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
       '还没交班。打开当班工牌，做完手里的活。'
     )
-    if (cmd === 'bar') return Mixology.act(s, a, b, api)
+    const venue = Venues.get(cmd)
+    if (venue) return venue.rules.act(s, a, b, api)
     if (cmd === 'habit') return Habits.act(s, a, b, api)
     if (cmd === 'cat') return StreetCat.act(s, a, api)
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
-      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'wash', 'fix', 'move', 'curtain'].includes(
-        cmd
-      ) ||
+      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'wash', 'move', 'curtain'].includes(cmd) ||
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
@@ -1219,8 +1236,7 @@
     if (cmd === 'permit') return Parking.buy(s, api)
     if (cmd === 'stealth') return Parking.act(s, cmd, api)
     if (cmd === 'pantry') return Pantry.sell(s, cmd, a, b, api)
-    if (Garage.model(s) === 'none')
-      assert(!['curtain', 'move', 'fix', 'wash', 'air'].includes(cmd), '车还在车行。')
+    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'wash', 'air'].includes(cmd), '车还在车行。')
     if (Academy.commands.includes(cmd)) return Academy.act(s, cmd, a, b, api)
     if (cmd === 'read') return Library.read(s, a, api)
     if (cmd === 'floor' || cmd === 'tenant') return Blocks.act(s, cmd, a, b, api)
@@ -1374,18 +1390,6 @@
       s.locker = 'none'
       advance(s, 15)
       note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
-    } else if (cmd === 'fix') {
-      assert(s.door && !s.loaded)
-      if (a === 'self') {
-        assert(s.items.tool)
-        advance(s, 90)
-      } else {
-        assert(service(s, 0, 7, 19) || service(s, 6, 6, 16))
-        counter(s, '尾门检修', s.loc === 6 ? 66 : 95)
-        advance(s, s.loc === 6 ? 70 : 35)
-      }
-      s.door = 0
-      note(s, '试锁', '尾门只响了一声，锁舌滑进了槽里。')
     } else if (cmd === 'air') {
       assert(!s.loaded, '货笼挡着，垫布还抽不出来。')
       const damp = s.odor === 1
@@ -1792,7 +1796,7 @@
         !Outfit.valid(state) ||
         !AIAccount.valid(state) ||
         !Habits.valid(state) ||
-        !Mixology.valid(state) ||
+        !Venues.valid(state) ||
         !Metabolism.valid(state) ||
         !Grocer.valid(state) ||
         !Provisions.valid(state) ||
@@ -1913,7 +1917,7 @@
       if (args[0] === 'mark') {
         const id = args[1]
         assert(
-          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !s.barShift && !s.vendor?.shift,
+          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !Venues.active(s) && !s.vendor?.shift,
           '等回到街上再看地图。'
         )
         if (id === '' && s.waypoint) delete s.waypoint
@@ -1931,7 +1935,7 @@
         Hydration.relieve(s)
       afterAction(s, minor)
       Solvency.assess(s, physical, s.t >= end)
-      if (s.mode === 'end') delete s.barShift
+      if (s.mode === 'end') Venues.clear(s)
       StreetCat.notice(s)
       if (s.garage?.review) Garage.restore(s)
       if (s.t > state.t) {

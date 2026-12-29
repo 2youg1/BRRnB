@@ -30,7 +30,7 @@
     !s.vendor?.shift &&
     !s.journey &&
     !s.cooking &&
-    !s.barShift &&
+    !Venues.active(s) &&
     !s.bench &&
     !s.shift &&
     !s.loaded &&

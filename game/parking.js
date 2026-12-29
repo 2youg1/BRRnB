@@ -248,7 +248,7 @@
     !!(
       (s.bench?.job && ['trade', 'academy', 'local'].includes(s.bench.job.kind)) ||
       (s.job && s.loaded) ||
-      (s.barShift && !s.barShift.customer)
+      globalThis.Venues?.active(s)
     )
   function patrol(s, p, z, t) {
     const [, chance, lot] = sites[z]
@@ -684,9 +684,17 @@
     }
     if (impounded(s)) return
     if (p.position === 'impound') p.position = ''
-    if (s.refueling || s.asleep || s.recline || s.labor === 'drive' || work(s)) {
+    if (
+      s.refueling ||
+      s.asleep ||
+      s.recline ||
+      ['owner', 'roadside'].includes(s.workshopShift?.id) ||
+      s.labor === 'drive' ||
+      work(s)
+    ) {
       if (work(s)) {
-        const id = shiftDay(s.t) + '/' + s.loc + '/' + (s.bench?.job.kind || (s.barShift ? 'bar' : 'load'))
+        const id =
+          shiftDay(s.t) + '/' + s.loc + '/' + (s.bench?.job.kind || globalThis.Venues?.active(s) || 'load')
         if (p.employer !== id)
           api.note?.(s, '当班临时车位', '雇主担保本次装货或当班操作。停手离岗、阅读和留宿另计。')
         p.employer = id

@@ -1,4 +1,5 @@
 'use strict'
+const { repair } = require('./play-service.js')
 const assert = require('node:assert/strict')
 for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
 const { W, Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = globalThis
@@ -44,6 +45,8 @@ function installed(seed) {
   }
   assert.equal(initial - s.l.cash, 60700)
   assert.equal(s.t - start, 400 * 60)
+  assert.equal(s.door, 4)
+  s = repair(s)
   assert.equal(s.door, 0)
   assert.equal(s.retrofit.power, 0)
   assert.equal(HousePower.capacity(s), 0)
@@ -55,7 +58,7 @@ function installed(seed) {
   Supply.tick(s)
   s = go(s, 'retrofit', 'collect')
   assert.equal(s.retrofit.power, 1260)
-  assert.equal(initial - s.l.cash, (607 + q.total) * 100)
+  assert.equal(initial - s.l.cash, (607 + 95 + q.total) * 100)
   s = go(s, 'retrofit', 'charge')
   assert.equal(s.retrofit.power, 1800)
   assert.equal(s.retrofit.mode, 'night')
