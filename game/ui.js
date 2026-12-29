@@ -707,7 +707,7 @@
         : '') +
       (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
-      (!s.parking?.hold && Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
+      Motors.link(s, ui) +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
       row('nav:grid:' + n, '街区公报', Disruption.report(s, 0, n)[0]?.title || '供热 · 水电 · 交通', '', 'list') +
       (n === 0 ? row('porch', '三号公寓', '北岸里巷', '', 'pin') : '') +

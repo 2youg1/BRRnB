@@ -1,0 +1,744 @@
+;(() => {
+  'use strict'
+  const desk = (s) => s.loc === 0 || s.loc === 4
+  const opens = (s) => s.t % 86400 >= 28800 && s.t % 86400 < 64800
+  const stop = (s) =>
+    s.parking?.hold || Parking.impounded(s)
+      ? '原车还在保管点，取车后再来。'
+      : s.loaded
+        ? '先把货交给收货人。'
+        : ''
+  const meeting = (s) => {
+    const x = Garage.appointment(s)
+    return x?.where === s.loc ? x.id : ''
+  }
+  const location = (s) => (s.loc === 4 ? '东站棚场' : '北岸车行')
+  function link(s, ui) {
+    if (s.parking?.hold || (!desk(s) && !meeting(s))) return ''
+    return ui.row(
+      'nav:motors',
+      desk(s) ? location(s) + ' · 寄售场' : '北泽寄售 · 见卖家',
+      (meeting(s) ? '看车 · 试开 · 议价' : '挂牌 · 快收 · 换车') + '　08:00–18:00',
+      opens(s) ? '进场' : '已收车',
+      'truck'
+    )
+  }
+  const depot = (s, id) => s.garage?.checks?.[id]
+  function vehicle(s, id) {
+    const p = Motorpool.card(s, id)
+    if (p) return p
+    const v = Garage.stock(s, id)
+    return {
+      ...v,
+      ...Motorpool.batch(id),
+      id,
+      name: Garage.fleet[id].name,
+      story: Garage.fleet[id].seller,
+      clue: Garage.fleet[id].tag,
+      last: v.receipt,
+      checked: s.garage?.checked.includes(id) ? 2 : 0,
+    }
+  }
+  const serial = (s, id) => (Motorpool.is(id) ? 0 : s.garage?.sales[id] || 0)
+  const int = (v, low, high) => Number.isSafeInteger(v) && v >= low && v <= high
+  const unique = (array, keys) =>
+    Array.isArray(array) &&
+    array.length <= keys.length &&
+    array.every((k, i) => keys.includes(k) && array.indexOf(k) === i)
+  const near = (p) => p.health < 0.69 || p.wear >= 0.48
+  const tag = (n) => String(n).padStart(2, '0')
+  function detail(s, id) {
+    const p = vehicle(s, id)
+    const rand = WorldSeed.stream(s.seed, 'motors.bay', id, serial(s, id))
+    const year = 2030 - (p.wear >= 0.5 ? 7 : 1) - rand(3)
+    const code = tag(1 + rand(51)) + tag(year % 100)
+    const patch = rand(4) === 0 || p.door >= 4 || p.trim >= 52
+    const plate = String(1030 + rand(8800))
+    const key = rand(3)
+    const hooks = [0, 1, 2].map((i) => (Number(plate) + (i - key) * 10).toString())
+    const side = rand(2) ? 1 : -1
+    const seam = (p.door >= 4 ? 8 : p.door >= 2 ? 5 : 3) + rand(2)
+    const noise = near(p) ? (p.drive === 'electric' ? 'fan' : 'knock') : 'quiet'
+    const curl =
+      p.drive === 'electric' ? '嗒。继电器合上，风扇转得很匀。' : '突、突、突。水杯里的波纹一圈套一圈。'
+    const details = {
+      plate: ['铭牌', '右铆钉下面压着半根红线。车架尾号 ' + plate + '。'],
+      tyre: [
+        '前胎',
+        '胎侧四位压印 ' +
+          code +
+          '，前两位是周，后两位是年份。' +
+          (year < 2025 ? '胶边有一圈小裂口。' : '胶边还有几根毛刺。'),
+        ['近几年换的', '用了五年以上'],
+        year < 2025,
+      ],
+      paint: [
+        '旧漆',
+        patch ? '门中间的倒影拐了个弯，胶条上有细碎的白漆点。' : '灯管的倒影从头到尾连成一条直线，胶条乌黑。',
+        ['漆面平顺', '补过漆'],
+        patch,
+      ],
+      seam: [
+        '尾门缝',
+        '上沿 3 毫米，下沿 ' +
+          seam +
+          ' 毫米。' +
+          (p.door >= 4 ? '门闩合上又弹开了。' : '关上时，听见一声清脆的响。'),
+        ['一扣就合', '锁扣回弹'],
+        p.door >= 4,
+      ],
+      lining: [
+        '内衬',
+        (p.trim >= 52 ? '手背压出一圈水。' : '指节敲在夹板上，声音很脆。') +
+          (p.odor ? '掀开垫布，一股陈腥味冲出来。' : '鼻子贴近只闻见一点橡胶味。'),
+        ['没有积味水印', '潮湿或有积味'],
+        p.trim >= 52 || !!p.odor,
+      ],
+      motor: [
+        '冷启动',
+        noise === 'quiet'
+          ? curl
+          : noise === 'knock'
+            ? '突、嗒嗒、突。油门松开，金属声又响了。'
+            : '嗒。冷却风扇忽快忽慢，仪表灯跟着发颤。',
+        ['运转平顺', '有异响'],
+        noise !== 'quiet',
+      ],
+    }
+    return { p, plate, hooks, key, side, seam, patch, code, noise, details }
+  }
+  const spots = { plate: [33, 48], tyre: [23, 72], paint: [56, 44], seam: [89, 53], lining: [72, 30] }
+  const fields = ['tyre', 'paint', 'seam', 'lining']
+  function locate(value, photo) {
+    if (typeof value !== 'string' || !/^\d{1,3}\.\d{1,3}$/.test(value)) return ''
+    const [x, y] = value.split('.').map(Number)
+    return (
+      Object.entries(photo ? frames : spots).find(
+        ([, [a, b]]) => Math.hypot(x - a, (y - b) * 0.6) <= (photo ? 9 : 8)
+      )?.[0] || ''
+    )
+  }
+  const marked = (v) => fields.every((f) => Object.hasOwn(v.notes, f))
+  function newCheck(s, id) {
+    const p = vehicle(s, id)
+    const checks = (s.garage.checks ??= {})
+    checks[id] ??= { serial: serial(s, id), legacy: p.checked === 2, notes: {}, proof: [], cut: 0, counter: 0 }
+  }
+  function discount(s, id, cap) {
+    const v = depot(s, id)
+    return !v || v.legacy ? cap : Math.min(v.cut, cap)
+  }
+  function ceiling(p) {
+    if (p.checked !== 2) return 0
+    if (Motorpool.is(p.id)) {
+      const gap = p.claim - p.actual
+      const n = gap < 10 ? 0 : Math.min(9, Math.floor(gap / 4))
+      return Math.min(p.asking - 500000, Math.round((p.asking * n) / 100000) * 1000)
+    }
+    const issues = Number(p.door >= 4) + Number(p.trim >= 52) + Number(p.odor > 0) + Number(near(p))
+    return Math.min(p.asking - 500000, issues * 11500)
+  }
+  function maximum(p, v) {
+    const cap = ceiling(p)
+    if (!v.proof.length) return 0
+    const issue = near(p) || p.door >= 4 || p.trim >= 52 || p.odor || p.wear >= 0.5
+    return !issue || v.proof.length > 1 ? cap : Math.floor(cap / 2000) * 1000
+  }
+  function argue(s, u, a, b, api) {
+    const v = depot(s, u.id)
+    const { p, details } = detail(s, u.id)
+    api.assert(p.checked === 2 && !v.legacy, '车主只认验车单。')
+    if (a === 'point') {
+      api.assert(b === 'report' || Object.hasOwn(v.notes, b), '笔记本上没有这一项。')
+      api.assert(!v.proof.includes(b), '车主已经认下这条了。')
+      const match = b === 'report' ? !!ceiling(p) : v.notes[b] === 1 && details[b][3]
+      if (match) {
+        v.proof.push(b)
+        u.reply = b === 'report' ? '“行，白纸黑字。咱们谈谈零头。”' : '“这个我认。要不您报个实价？”'
+      } else
+        u.reply =
+          b === 'report' ? '“复验跟我报的没差多少，真不能再少了。”' : '“再看看笔记，这条可不能往我车上安。”'
+    } else {
+      const cut = Number(b) * 100
+      api.assert(
+        typeof b === 'string' && /^[1-9]\d{0,2}$/.test(b) && cut > v.cut && cut % 500 === 0,
+        '得另报个价。'
+      )
+      const max = maximum(p, v)
+      if (!max || max <= v.cut) {
+        u.reply = v.proof.length
+          ? v.cut
+            ? '“这一条已经算进去了。”'
+            : '“纸上是这么写的。可当初开价就已经让了。”'
+          : '“要抹这么多，拿张单子给我看看？”'
+      } else if (cut > max) {
+        v.counter = max
+        u.reply = '“把我这壶茶也算上？最多给您抹 ¥' + max / 100 + '。”'
+      } else {
+        v.cut = cut
+        v.counter = 0
+        u.reply = '“抹掉 ¥' + cut / 100 + '。先写在您那联上。”'
+        api.note(s, '车主改价 · ' + p.name, '要价改为 ¥' + (p.asking - cut) / 100 + '。')
+      }
+    }
+    api.advance(s, 1)
+  }
+
+  const deposit = 10000
+  const driveStop = (s) =>
+    Metabolism.locked(s)
+      ? '喝过酒，车主收起了试车钥匙。'
+      : Frost.impaired(s)
+        ? '手冻得握不住方向盘，先去暖暖。'
+        : ''
+  function bond(s, u, api) {
+    api.pay(s, '试车保证金', deposit / 100)
+    const row = s.l.entries.at(-1)
+    row.motorKey = u.id
+    u.trial = { bond: row.id, brake: false, notch: 0, lane: 0, road: 0 }
+  }
+  function refund(s, u, api) {
+    const old = s.l.entries.findLast((row) => row.id === u.trial.bond)
+    api.assert(
+      old?.motorKey === u.id &&
+        old.amount === -deposit &&
+        api.L.post(
+          s.l,
+          'motors/return/' + old.id,
+          '退还试车保证金',
+          deposit,
+          s.t,
+          -(old.notes || 0),
+          old.channel
+        ),
+      '钥匙牌和押金联没对上。'
+    )
+    api.note(s, '试车钥匙', '保证金 ¥100 已原路退回。')
+  }
+  function service(s, title, api) {
+    const { id, trial } = s.motorsShift
+    const refund = s.l.entries.at(-1)
+    const cost = Motorpool.is(id) ? 2800 : 3200
+    const cash = Math.min(refund.notes || 0, cost)
+    const channel = cash === cost ? 'paper' : cash ? 'mix' : 'mobile'
+    api.assert(
+      refund.id === 'motors/return/' + trial.bond &&
+        api.L.post(s.l, 'motors/check/' + trial.bond, title, -cost, s.t, -cash, channel),
+      '没对上押金联，复验还没有结账。'
+    )
+    s.l.entries.at(-1).motorService = { id, serial: serial(s, id) }
+  }
+  const courses = (s, id) => {
+    const { side } = detail(s, id)
+    return [
+      [side, 'gas', '起步 · 绕开雪堆'],
+      [0, 'coast', '松踏板 · 过减速带'],
+      [-side, 'gas', '给电或油 · 进回车道'],
+      [0, 'stop', '对准白线 · 刹停'],
+    ]
+  }
+  function trial(s, u, a, b, api) {
+    const t = u.trial
+    const v = depot(s, u.id)
+    const { p } = detail(s, u.id)
+    const problem = driveStop(s)
+    api.assert(!problem, problem)
+    if (a === 'borrow') {
+      api.assert(
+        !t && u.key && marked(v) && p.checked < 2 && (v.paper || p.checked === 1),
+        '先对好钥匙、旧票和车身记录。'
+      )
+      bond(s, u, api)
+      u.reply = '“踩住刹车，先通电。听一听，凉车不会哄人。”'
+      return
+    }
+    api.assert(t, '先领一把试车钥匙。')
+    if (a === 'brake') {
+      api.assert(!t.brake && t.notch < 2, '脚已经踩稳。')
+      t.brake = true
+      return
+    }
+    if (a === 'turn') {
+      api.assert(t.brake, '钥匙拧不动，先踩住刹车。')
+      api.assert(t.notch < 2 && Number(b) === t.notch + 1 && ['1', '2'].includes(b), '先转到通电挡，等仪表自检。')
+      t.notch++
+      if (t.notch === 2) {
+        delete v.notes.motor
+        u.reply = '“暖风先别开，听听动静。”'
+        api.advance(s, 3)
+      } else u.reply = '仪表一排小灯依次熄灭。'
+      return
+    }
+    api.assert(t.notch === 2, '还没启动。')
+    if (a === 'listen') {
+      api.assert(t.road === 0 && ['0', '1'].includes(b), '已经离开冷车位。')
+      v.notes.motor = +b
+      u.reply = '教练把装着茶水的杯子扣进杯架，示意看路。'
+      return
+    }
+    api.assert(v.notes.motor !== undefined, '先记下冷启动的动静。')
+    const course = courses(s, u.id)[t.road]
+    if (a === 'return') {
+      api.assert(!course, '车还没停回白线里。')
+      refund(s, u, api)
+      if (Motorpool.is(u.id)) Motorpool.inspect(s, 'check', u.id, api)
+      else Garage.act(s, 'garage', 'inspect', u.id, api)
+      delete u.trial
+      u.reply = '“车停稳了。验车单有两联，留着那联好讲价。”'
+      api.advance(s, 6)
+      return
+    }
+    api.assert(course, '已经停稳了。')
+    if (a === 'steer') {
+      api.assert(['-1', '0', '1'].includes(b), '方向盘到头了。')
+      t.lane = Number(b)
+      return
+    }
+    api.assert(a === 'pedal' && ['gas', 'coast', 'stop'].includes(b), '脚下只有两块踏板。')
+    if (course[0] !== t.lane || course[1] !== b) {
+      u.reply =
+        course[0] !== t.lane
+          ? '“看路锥！”副驾一脚踩住刹车，把车扶回原位。'
+          : b === 'gas'
+            ? '教练踩住副刹。“咱俩的早饭都在这车里呢。”'
+            : '车停早了，后边的师傅按了两下喇叭。'
+      t.lane = 0
+      api.advance(s, 1)
+      return
+    }
+    t.road++
+    u.reply = [
+      null,
+      '轮胎碾过浅雪，后视镜里留下两道黑印。',
+      p.door >= 4 ? '车尾传来两声哐啷，门把跟着抖了两下。' : '车尾一沉，很快又弹了回来。',
+      near(p) ? '踩下去，车迟了一下才提速。' : '一脚下去，车紧紧跟上了。',
+      '杯里的茶晃了一下，没有洒。手刹拉稳了。',
+    ][t.road]
+    api.advance(s, 3)
+  }
+
+  const frames = { side: [52, 46], dash: [21, 40], latch: [87, 54] }
+  const captions = ['赶早市 · 看驾驶室', '跑长途 · 看货厢门']
+  const sale = (s, u) => !u.id || Garage.model(s) !== 'none'
+  function parcels(s, u) {
+    const keep = u.id ? '装新车' : '寄存'
+    const list = []
+    if (sale(s, u)) {
+      list.push(['钥匙和油电', '交车'])
+      if (s.retrofit) list.push(['改装件', '交车'])
+    }
+    if (s.bed !== 'removed' || s.liner || s.items?.curtain) list.push(['铺盖和厢布', keep])
+    list.push([s.items?.tool ? '工具箱和随身包' : '随身包', '带走'])
+    if (u.id) list.push(['新钥匙', '带走'])
+    return list
+  }
+  function ready(s, action, id) {
+    const u = s.motorsShift
+    if (!u || u.trial || u.loc !== s.loc || !opens(s) || stop(s)) return false
+    if (action === 'list') return u.kind === 'list' && u.shots.includes('side') && u.shots.includes(u.target)
+    if (action === 'cancel') return u.kind === 'cancel' && u.peeled === true
+    const q = s.garage?.review
+    return (
+      q &&
+      u.order === q.id &&
+      u.id === (id || '') &&
+      (u.id ? u.key : u.kind === action) &&
+      u.sorted.length === parcels(s, u).length
+    )
+  }
+  function enter(s, kind, id, api) {
+    api.assert(
+      s.mode === 'city' && !s.motorsShift && ['meet', 'list', 'sell', 'offer', 'cancel'].includes(kind),
+      '先把车场这边的事办完。'
+    )
+    const issue = stop(s)
+    api.assert(!issue, issue)
+    const g = Garage.ensure(s)
+    if (kind === 'meet') {
+      api.assert(typeof id === 'string' && id && Garage.here(s, id), Garage.reason(s, id))
+      newCheck(s, id)
+    } else {
+      api.assert(desk(s) && opens(s), '北岸、东站两处车行每天 08:00–18:00 受理。')
+      api.assert(Garage.model(s) !== 'none' && (kind !== 'list' || !g.ad), '车已挂牌，或手上没有车。')
+      api.assert(kind !== 'cancel' || g.ad, '没有在售的车。')
+      if (['sell', 'offer'].includes(kind)) api.assert(Garage.quote(s, kind), '这张出价单已经过期。')
+    }
+    g.review = null
+    s.motorsShift = {
+      kind,
+      id: kind === 'meet' ? id : '',
+      loc: s.loc,
+      lot: g.lot,
+      at: s.t,
+      key: false,
+      spot: '',
+      reply: '',
+      shots: [],
+      target: '',
+      sorted: [],
+      order: '',
+    }
+  }
+  function leave(s, api, text) {
+    const u = s.motorsShift
+    if (u.trial) refund(s, u, api)
+    if (s.garage) s.garage.review = null
+    delete s.motorsShift
+    if (text) api.note(s, '寄售场 · 铁门边', text)
+  }
+  function handover(s, u, a, b, api) {
+    if (a === 'review') {
+      api.assert(!u.order && (u.id ? u.key && /^(buy|finance[234]?)$/.test(b) : u.kind === b), '还没对好钥匙牌。')
+      u.order = b + (u.id ? '-' + u.id : '')
+      Garage.act(s, 'garage', 'review', u.order, api)
+      u.reply = '“行李分清了再签。手套箱里那袋糖是哪年的？”'
+      return
+    }
+    api.assert(u.order && s.garage.review?.id === u.order, '核价单失效了，重新核一下。')
+    if (a === 'back') {
+      s.garage.review = null
+      u.sorted = []
+      u.order = ''
+      u.reply = '合同翻了个面，笔还放在桌上。'
+      return
+    }
+    const items = parcels(s, u)
+    if (a === 'sort') {
+      const [slot, box] = typeof b === 'string' ? b.split('.') : []
+      api.assert(/^[0-4]\.[0-3]$/.test(b) && items[slot] && !u.sorted.includes(+slot), '这件东西已不在桌上。')
+      const [title, destination] = items[slot]
+      if (bins[box] !== destination) u.reply = title + '又被推了回来。“这件要' + destination + '。”'
+      else {
+        u.sorted.push(+slot)
+        u.reply = title + ' · ' + destination + '。'
+      }
+      return
+    }
+    const [action, id] = u.order.split('-')
+    api.assert(a === 'sign' && b === u.order && ready(s, action, id), '签字前，得先把东西分清。')
+    Garage.act(s, 'garage', action, id, api)
+    Parking.arrive(s, null, api)
+  }
+  const bins = ['带走', '交车', '寄存', '装新车']
+  function advertise(s, u, a, b, api) {
+    if (u.kind === 'cancel') {
+      api.assert(a === 'peel' && b === 'card', '撕下前挡玻璃上的寄售卡。')
+      u.peeled = true
+      Garage.act(s, 'garage', 'cancel', undefined, api)
+      return
+    }
+    if (a === 'photo') {
+      const f = locate(b, true)
+      if (!f) {
+        u.reply = '镜头里只有半辆车。把取景框拉到要拍的地方。'
+        return
+      }
+      api.assert(!u.shots.includes(f), '这一张已经夹好了。')
+      u.shots.push(f)
+      u.reply = ['整车', '驾驶室', '尾门'][Object.keys(frames).indexOf(f)] + '拍好了，照片在显影。'
+      api.advance(s, 5)
+      return
+    }
+    api.assert(
+      a === 'post' && ['dash', 'latch'].includes(b) && u.shots.includes('side') && u.shots.includes(b),
+      '挂牌卡要附整车照和对应的特写。'
+    )
+    u.target = b
+    Garage.act(s, 'garage', 'list', undefined, api)
+  }
+  function act(s, a, b, api) {
+    const u = s.motorsShift
+    if (!u) return enter(s, a, b, api)
+    if (a === 'leave')
+      return leave(
+        s,
+        api,
+        u.trial
+          ? '把钥匙放回原钩，没做完的复验不收费。'
+          : '风把小旗子吹得啪啪响。门口一排车，挡风玻璃上都夹着价签。'
+      )
+    api.assert(u.loc === s.loc && !stop(s) && opens(s), '铁门已经关上了。')
+    if (u.kind === 'list' || u.kind === 'cancel') return advertise(s, u, a, b, api)
+    if (u.trial) return trial(s, u, a, b, api)
+    if (u.order || a === 'review' || !u.id) return handover(s, u, a, b, api)
+    const v = depot(s, u.id)
+    const { p, key, details, plate } = detail(s, u.id)
+    if (a === 'light') {
+      const spot = locate(b)
+      api.assert(spot, '光照到了空地。试试靠近车身。')
+      u.spot = spot
+      u.reply = details[spot][1]
+      return
+    }
+    if (a === 'match') {
+      api.assert(u.spot === 'plate' && ['0', '1', '2'].includes(b), '先找到车门边的铭牌。')
+      u.key = key === +b
+      u.reply = u.key ? '尾号 ' + plate + ' 对上了。车主把钥匙留在台面。' : '红绳系错了一把，尾号对不上。'
+      return
+    }
+    if (a === 'mark') {
+      api.assert(fields.includes(u.spot) && ['0', '1'].includes(b), '灯下没看清。')
+      api.assert(!v.proof.includes(u.spot), '车主已经签认这条了。')
+      api.assert(v.notes[u.spot] !== +b, '这一条已经记过。')
+      const first = !Object.hasOwn(v.notes, u.spot)
+      v.notes[u.spot] = +b
+      u.reply = '记下了 · ' + details[u.spot][2][b] + '。'
+      api.advance(s, first ? 2 : 1)
+      return
+    }
+    if (a === 'ticket') {
+      api.assert(u.key && !v.paper && !p.checked, '先核对铭牌，这车只调一次票。')
+      api.assert(b === plate, '这是旁边那台车的旧票。再核一遍尾号。')
+      if (Motorpool.is(u.id)) Motorpool.inspect(s, 'papers', u.id, api)
+      else v.paper = true
+      u.reply = '保养单上写着 ' + p.last + ' 公里。' + p.clue
+      api.advance(s, Motorpool.is(u.id) ? 9 : 6)
+      return
+    }
+    if (a === 'borrow') return trial(s, u, a, b, api)
+    api.assert(a === 'point' || a === 'bid', '车主摆摆手。')
+    return argue(s, u, a, b, api)
+  }
+  function handoff(s, id) {
+    const p = vehicle(s, id)
+    const n = WorldSeed.stream(s.seed, 'motors.weathering', id, serial(s, id))
+    const days = 2 + n(4)
+    const under = detail(s, id)
+    if (n(5) > (under.patch || near(p) ? 1 : 0)) return null
+    if (p.door < 4 && (under.patch || p.door >= 2)) return { at: s.t + days * 86400, part: 'seal' }
+    if (!p.odor) return { at: s.t + days * 86400, part: 'floor' }
+    return null
+  }
+  function tick(s, api) {
+    const u = s.motorsShift
+    if (
+      u &&
+      (s.failure ||
+        s.t >= 100 * 86400 ||
+        !opens(s) ||
+        stop(s) ||
+        (u.id && meeting(s) !== u.id) ||
+        (u.kind === 'offer' && !Garage.quote(s, 'offer')) ||
+        (u.kind === 'cancel' && !s.garage.ad))
+    ) {
+      leave(s, api, '场里吹了收车哨。查过的票、记下的车况都收在夹子里。')
+    }
+    const fault = s.garage?.seep
+    if (!fault || fault.at > s.t || s.parking?.hold || s.workshopShift || s.laundryShift) return
+    delete s.garage.seep
+    if (fault.part === 'seal' && s.door < 4) {
+      s.door = 4
+      api.note(s, '门边一块旧漆', '漆皮和底下那片锈一起脱落了。锁扣跟着歪了半寸，门关好又弹开。')
+    }
+    if (fault.part === 'floor' && !s.odor) {
+      s.odor = 2
+      api.note(s, '地板夹层', '一片冻在底下的旧毡子化了，厢里又潮又腥。车主当初塞的柠檬片还在。')
+    }
+  }
+  function validChecks(s) {
+    const g = s.garage
+    if (g?.seep !== undefined) {
+      const bill = s.l.entries.findLast((e) => e.handover?.price)
+      if (
+        !bill?.handover?.bay ||
+        g.type === 'none' ||
+        !g.seep ||
+        !['floor', 'seal'].includes(g.seep.part) ||
+        !int((g.seep.at - bill.at) / 86400, 2, 5)
+      )
+        return false
+    }
+    const checks = g?.checks
+    if (checks === undefined) return true
+    if (!checks || typeof checks !== 'object' || Array.isArray(checks)) return false
+    for (const [id, v] of Object.entries(checks)) {
+      if (
+        (!Motorpool.is(id) && !['long', 'thin', 'insulated'].includes(id)) ||
+        !v ||
+        v.serial !== serial(s, id) ||
+        typeof v.legacy !== 'boolean' ||
+        !v.notes ||
+        typeof v.notes !== 'object' ||
+        Array.isArray(v.notes) ||
+        !unique(v.proof, [...fields, 'motor', 'report']) ||
+        !int(v.cut, 0, 99900) ||
+        v.cut % 500 ||
+        !int(v.counter, 0, 99900)
+      )
+        return false
+      const { p, details } = detail(s, id)
+      if (v.paper !== undefined && (v.paper !== true || Motorpool.is(id))) return false
+      for (const [spot, n] of Object.entries(v.notes))
+        if (![...fields, 'motor'].includes(spot) || !int(n, 0, 1)) return false
+      if (v.legacy && (p.checked !== 2 || v.cut || v.counter || v.proof.length)) return false
+      if (
+        !v.legacy &&
+        p.checked === 2 &&
+        (!marked(v) || v.notes.motor === undefined || (!Motorpool.is(id) && !v.paper))
+      )
+        return false
+      if (
+        v.proof.some(
+          (k) => p.checked !== 2 || (k === 'report' ? !ceiling(p) : v.notes[k] !== 1 || !details[k][3])
+        )
+      )
+        return false
+      const max = maximum(p, v)
+      if (v.cut > max || (v.counter && (v.counter > max || v.counter <= v.cut))) return false
+    }
+    return true
+  }
+  function valid(s) {
+    const u = s.motorsShift
+    let pending = null,
+      returned = null
+    for (const e of s.l.entries) {
+      if (e.id.startsWith('motors/check/') || e.motorService !== undefined) {
+        if (
+          !returned ||
+          e.id !== 'motors/check/' + returned.id ||
+          !e.motorService ||
+          e.motorService.id !== returned.motorKey
+        )
+          return false
+        const { id, serial: batch } = e.motorService
+        const active = serial(s, id)
+        const cost = Motorpool.is(id) ? 2800 : 3200
+        if (
+          !int(batch, 0, active) ||
+          e.amount !== -cost ||
+          (e.notes || 0) !== -Math.min(-(returned.notes || 0), cost)
+        )
+          return false
+        if (batch === active && (!depot(s, id) || depot(s, id).legacy || vehicle(s, id).checked !== 2))
+          return false
+        if (Motorpool.is(id) && (e.motorCheck?.id !== id || e.motorCheck.level !== 2)) return false
+      }
+      returned = null
+      if (e.label === '试车保证金' && e.motorKey === undefined) return false
+      if (e.motorKey !== undefined) {
+        if (
+          pending ||
+          e.amount !== -deposit ||
+          !int(e.notes || 0, -deposit, 0) ||
+          e.label !== '试车保证金' ||
+          (!Motorpool.is(e.motorKey) && !['long', 'thin', 'insulated'].includes(e.motorKey))
+        )
+          return false
+        pending = e
+      } else if (e.id.startsWith('motors/return/')) {
+        if (
+          !pending ||
+          e.id !== 'motors/return/' + pending.id ||
+          e.amount !== deposit ||
+          (e.notes || 0) !== -(pending.notes || 0) ||
+          e.channel !== pending.channel
+        )
+          return false
+        returned = pending
+        pending = null
+      }
+    }
+    if (!validChecks(s) || !!pending !== !!u?.trial) return false
+    if (u === undefined) return true
+    if (
+      !u ||
+      s.mode !== 'city' ||
+      s.inside ||
+      s.bench ||
+      s.shift ||
+      s.cooking ||
+      s.journey ||
+      s.vendor?.shift ||
+      !s.garage ||
+      !int(u.at, 0, s.t) ||
+      Math.floor(u.at / 86400) !== Math.floor(s.t / 86400) ||
+      u.at % 86400 < 28800 ||
+      !opens(s) ||
+      stop(s) ||
+      u.loc !== s.loc ||
+      u.lot !== s.garage.lot ||
+      typeof u.id !== 'string' ||
+      typeof u.reply !== 'string' ||
+      u.reply.length > 200 ||
+      typeof u.key !== 'boolean' ||
+      !['', ...Object.keys(spots)].includes(u.spot) ||
+      !unique(u.shots, Object.keys(frames)) ||
+      u.target !== '' ||
+      u.peeled !== undefined ||
+      !unique(
+        u.sorted,
+        parcels(s, u).map((_, i) => i)
+      ) ||
+      (u.order
+        ? s.garage.review?.id !== u.order || (u.id ? !u.key || !u.order.endsWith('-' + u.id) : u.kind !== u.order)
+        : u.order !== '' || !!s.garage.review || u.sorted.length)
+    )
+      return false
+    if (u.kind !== 'meet')
+      return (
+        desk(s) &&
+        Garage.model(s) !== 'none' &&
+        u.id === '' &&
+        !u.key &&
+        !u.spot &&
+        !u.trial &&
+        (u.kind === 'list'
+          ? !s.garage.ad
+          : !u.shots.length &&
+            (u.kind === 'cancel'
+              ? !!s.garage.ad
+              : ['sell', 'offer'].includes(u.kind) && !!Garage.quote(s, u.kind)))
+      )
+    const v = depot(s, u.id)
+    if (!u.id || meeting(s) !== u.id || !v || u.shots.length) return false
+    const t = u.trial
+    if (t === undefined) return true
+    const p = vehicle(s, u.id)
+    return !!(
+      t &&
+      pending &&
+      t.bond === pending.id &&
+      pending.motorKey === u.id &&
+      pending.at >= u.at &&
+      !u.order &&
+      u.key &&
+      marked(v) &&
+      (p.checked === 1 || v.paper) &&
+      p.checked < 2 &&
+      typeof t.brake === 'boolean' &&
+      int(t.notch, 0, 2) &&
+      (t.notch === 0 || t.brake) &&
+      int(t.lane, -1, 1) &&
+      int(t.road, 0, 4) &&
+      (!t.road || (t.notch === 2 && v.notes.motor !== undefined))
+    )
+  }
+  globalThis.Motors = Object.freeze({
+    desk,
+    opens,
+    meeting,
+    location,
+    link,
+    stop,
+    driveStop,
+    detail,
+    vehicle,
+    depot,
+    spots,
+    fields,
+    marked,
+    frames,
+    captions,
+    bins,
+    parcels,
+    courses,
+    discount,
+    ready,
+    service,
+    handoff,
+    tick,
+    act,
+    valid,
+  })
+})()

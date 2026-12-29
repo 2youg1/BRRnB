@@ -88,7 +88,8 @@
     const wear = Math.max(8, Math.min(70, 12 + (draw(s, salt + 6) % 44) + Math.round(variation / 2900)))
     const asking = 1000 * ({ thin: 525, long: 622, insulated: 656 }[type] + (draw(s, salt + 8) % 149))
     const issues = Number(door >= 4) + Number(odor > 0) + Number(trim >= 52) + Number(health < 69 || wear >= 48)
-    const concession = state(s).checked?.includes(type) ? Math.min(asking - 500000, issues * 11500) : 0
+    const cap = state(s).checked?.includes(type) ? Math.min(asking - 500000, issues * 11500) : 0
+    const concession = globalThis.Motors?.discount(s, type, cap) ?? cap
     return {
       km,
       receipt,
@@ -139,7 +140,7 @@
     const x = appointment(s)
     return x
       ? ui.row(
-          M.is(x.id) ? 'nav:motorpool:' + Number(x.id.slice(1)) : 'nav:garage',
+          here(s, x.id) ? 'nav:motors' : M.is(x.id) ? 'nav:motorpool:' + Number(x.id.slice(1)) : 'nav:garage',
           (x.where === s.loc ? '已到 · ' : '看车 · ') + visitName(s, x.id),
           W.zones[x.where][0] + ' · ' + stamp(x.until) + ' 前',
           here(s, x.id) ? '见卖家' : '看约定'
@@ -178,7 +179,13 @@
       '</b><small>08:00–18:00 接待　' +
       stamp(x.until) +
       ' 前</small></div>'
-    if (s.loc === z) return text + (windowOpen(s) ? '' : note('卖家还没到。约定时段内再来。'))
+    if (s.loc === z)
+      return (
+        text +
+        (windowOpen(s)
+          ? row('nav:motors', '去停车棚见卖家', '核对铭牌 · 看车 · 谈价', '进场')
+          : note('卖家还没到。约定时段内再来。'))
+      )
     const route = W.road(s, s.loc, z)
     const cost = route.energy?.value
     const detail = Number.isFinite(cost)
@@ -405,6 +412,7 @@
     }
     withhold(s, api, s.t)
     collect(s, api)
+    globalThis.Motors?.tick(s, api)
   }
 
   function withhold(s, api, at, id, net) {
@@ -461,6 +469,9 @@
   function swap(s, g, type, api, lot) {
     globalThis.Retrofit?.swap(s)
     delete s.tank
+    delete g.seep
+    const seep = type && Motors.handoff(s, lot?.id || type)
+    if (seep) g.seep = seep
     M.moved(s, lot?.id)
     const next = lot || (type && stock(s, type))
     const previous = s.cabin
@@ -482,6 +493,7 @@
     delete g.appointment
     if (next) {
       g.lot++
+      if (g.checks) delete g.checks[type]
       g.sales[type]++
       g.checked = g.checked.filter((k) => k !== type)
     }
@@ -516,7 +528,7 @@
     }
     if (a === 'contact') return contact(s, b, api)
     if (a === 'papers' || a === 'check') {
-      return M.inspect(s, a, b, api)
+      api.assert(false, '请到车场核对车架号、领钥匙试车。')
     }
     const review = a === 'review'
     const id = review ? b : key(a, b)
@@ -534,9 +546,9 @@
     else api.assert(action === 'repay' || open(s), '北岸、东站两处车行每天 08:00–18:00 受理。')
     if (!review && action === 'inspect') {
       api.assert(type !== model(s) && !g.checked.includes(type), '这辆车已经看过了。')
-      api.pay(s, '验车 · ' + fleet[type].name, 32)
+      api.assert(s.motorsShift?.id === type && s.motorsShift.trial?.road === 4, '车还没试完。')
+      Motors.service(s, '验车 · ' + fleet[type].name, api)
       g.checked.push(type)
-      api.advance(s, 35)
       api.note(s, '验车单 · ' + fleet[type].name, report(stock(s, type)))
       return
     }
@@ -544,13 +556,21 @@
       api.assert(g.type !== 'none' && !g.ad, '车已挂牌，或手上没有车。')
       const listing = arrival(s, api)
       api.assert(listing.at < 100 * D, '买家最早也要冬季收市后才来。仍可直接交给车行。')
+      api.assert(Motors.ready(s, action), '挂牌要附照片。')
+      const target = s.motorsShift.target
+      listing.who = (listing.who % 2) * 2 + Number(target === 'latch')
+      if ((target === 'latch' && s.door < 2) || (target === 'dash' && mileage(g) < 150000))
+        listing.percent = Math.min(88, listing.percent + 1)
       g.ad = listing
-      api.advance(s, 20)
+      delete s.motorsShift
+      api.advance(s, 10)
       api.note(s, '车窗上多了一张小卡片', '号码留给了中介。这几天照常用车，有人询价会来信。')
       return
     }
     if (!review && action === 'cancel') {
       api.assert(g.ad, '没有在售的车。')
+      api.assert(Motors.ready(s, action), '先把卡片撕下来。')
+      delete s.motorsShift
       g.ad = null
       api.advance(s, 5)
       api.note(s, '撤下挂牌', '卡片收回来了。')
@@ -582,6 +602,10 @@
       '请先核对最新报价。'
     )
     api.assert(s.l.cash + q.cash >= 0, '钱还不够，钥匙和原来的合同都没动。')
+    if (action !== 'repay') {
+      api.assert(Motors.ready(s, action, type), '到车场核对钥匙和寄存清单。')
+      delete s.motorsShift
+    }
     const lot = M.card(s, type)
     const title =
       action === 'repay'
@@ -595,7 +619,7 @@
     s.l.entries.at(-1).handover = {
       from: g.type,
       to: action === 'repay' ? g.type : lot?.type || type || 'none',
-      ...(type ? { market: 2 } : {}),
+      ...(type ? { market: 2, bay: true } : {}),
       ...(q.count ? { count: q.count, upfront: q.upfront } : {}),
       ...(lot ? { lot: lot.id, sellerFee: Resale.settlement(lot.price).fee } : {}),
       ...(q.commission ? { commission: q.commission } : {}),
@@ -658,7 +682,9 @@
         result +
         (g.loan ? '签后余欠 ' + amount(debt(s)) + '。' : '')
     )
+    if (type) s.transit = true
     api.advance(s, q.minutes)
+    if (type) delete s.transit
   }
 
   function report(v) {
@@ -723,12 +749,7 @@
           const charge = amount(q.upfront + q.fee)
           const label = q.count + ' 期 · 费 ' + (q.count - 1) * 7 + '%'
           return here(s, type) && !s.job && !s.loaded
-            ? ui.row(
-                'garage:review:' + q.action + '-' + type,
-                label,
-                '加收 ' + charge + '，看每期明细',
-                '首付 ' + amount(-q.cash)
-              )
+            ? ui.row('nav:motors', label, '加收 ' + charge + '，看每期明细', '首付 ' + amount(-q.cash))
             : ui.line(label, '首付 ' + amount(-q.cash))
         })
         .join('') +
@@ -754,14 +775,14 @@
   const storage = (s) => ticket(s) + '工具和补给随身带走，食物照常过期。'
   const flow = (n) => (n < 0 ? '付 ' : '收 ') + amount(Math.abs(n))
 
-  function confirm(s, q, ui) {
+  function confirm(s, q, ui, room = false) {
     const { line, note, row, primary } = ui
     const { action, type, cash, minutes } = q
     const repay = action === 'repay'
     const lot = M.listing(s, type)
     const title = repay ? '提前结清车款' : type ? '接手' + (lot?.name || fleet[type].name) : '交出' + name(s)
     let html = '<div class="gr-contract">'
-    if (q.gross && globalThis.Energy?.link) html += globalThis.Energy.link(s, ui)
+    if (!room && q.gross && globalThis.Energy?.link) html += globalThis.Energy.link(s, ui)
     html += '<div class="gr-slip"><div class="gr-counter"><b>' + title + '</b><small>交割联</small></div>'
     if (q.gross) {
       html +=
@@ -811,8 +832,13 @@
       '</small><strong>' +
       amount(Math.abs(left)) +
       '</strong></div></div>' +
-      (left >= 0 ? primary('garage:' + action + (type ? ':' + type : ''), '签字 · ' + flow(cash)) : '') +
-      row('garage:back', '先不签', '回到车行') +
+      (room
+        ? ''
+        : (left >= 0
+            ? repay
+              ? primary('garage:repay', '签字 · ' + flow(cash))
+              : row('nav:motors', '去车场核钥匙', '带着清单到场再签字')
+            : '') + row('garage:back', '先不签', '回到车行')) +
       '</div>'
     )
   }
@@ -827,7 +853,7 @@
     }
     if (s.parking?.hold) return Parking.claim(s, ui) + account(s, ui)
     const onSite = open(s)
-    const preview = (id, title, desc, val) => row('garage:review:' + id, title, desc, val)
+    const preview = (title, desc, val) => row('nav:motors', title, desc, val)
     const x = appointment(s)
     let html =
       (has
@@ -840,14 +866,14 @@
     if (has) {
       const q = quote(s, 'sell')
       html +=
-        line('快速收车 · 含车况折价', amount(q.gross)) +
+        line('车行收购 · 含车况折价', amount(q.gross)) +
         note(
           '搬运寄存扣 ¥80。' +
             (s.door >= 4 ? '锁扣松了。' : '') +
             (s.odor ? '车里有潮气或积味。' : '') +
             '交割时核对里程、尾门和内饰。'
         )
-      if (onSite) html += preview('sell', '交给车行', '随到随收 · 40 分钟', flow(q.cash))
+      if (onSite) html += preview('交给车行', '随到随收 · 40 分钟', flow(q.cash))
       else html += line('交车净额', flow(q.cash))
       if (g.ad) {
         if (ready(s)) {
@@ -856,14 +882,14 @@
             line(buyers[g.ad.who] + ' 出价', amount(offer.gross)) +
             line('平台收一成', '−' + amount(offer.commission)) +
             note(stamp(g.ad.until) + ' 前有效，按交车时的车况复核。')
-          if (onSite) html += preview('offer', '接受买家报价', '收款后交钥匙 · 40 分钟', flow(offer.cash))
+          if (onSite) html += preview('接受买家报价', '收款后交钥匙 · 40 分钟', flow(offer.cash))
         } else html += note('已挂牌，暂时没人问。等消息的时候可以继续开。')
-        if (onSite) html += row('garage:cancel', '撤下挂牌', '也会撤销收到的出价', '5 分钟')
+        if (onSite) html += row('nav:motors', '撤下挂牌', '也会撤销收到的出价', '5 分钟')
       } else if (onSite)
         html +=
           arrival(s, W).at < 100 * D
             ? row(
-                'garage:list',
+                'nav:motors',
                 '挂到二手平台',
                 '平台扣成交价一成。等一到四天，报价保留两天。期间车照开。',
                 '20 分钟'
@@ -904,16 +930,10 @@
           note(v.tag + v.seller) +
           note('验车单 · ' + report(sample)) +
           (sample.concession ? line('当面复核，压价', '−' + amount(sample.concession)) : '')
-      else if (here(s, type))
-        html += row('garage:inspect:' + type, '核票、试门、看内饰', '仅查这辆车 · 35 分钟', '¥32')
+      else if (here(s, type)) html += row('nav:motors', '核票、试门、看内饰', '约 35 分钟 · 试车另押 ¥100', '¥32')
       const cash = quote(s, 'buy', type)
       if (here(s, type)) {
-        html += preview(
-          'buy-' + type,
-          has ? '现款换购' : '现款买车',
-          '核对交割单 · ' + cash.minutes + ' 分钟',
-          flow(cash.cash)
-        )
+        html += preview(has ? '现款换购' : '现款买车', '核对交割单 · ' + cash.minutes + ' 分钟', flow(cash.cash))
       } else html += line('现款交割', flow(cash.cash))
       html += plans(s, type, ui)
     }
@@ -1115,6 +1135,11 @@
   }
 
   const api = Object.freeze({
+    ensure: (s) => (s.garage ||= initial()),
+    stock,
+    fleet,
+    buyers,
+    confirm,
     model: (s) => (s.parking?.hold ? 'none' : model(s)),
     owned: model,
     name,

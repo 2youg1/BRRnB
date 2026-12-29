@@ -6,7 +6,9 @@
   if (!globalThis.Laundry) require('./laundry.js')
   if (!globalThis.Dock) require('./dock.js')
   if (!globalThis.Camp) require('./camp.js')
+  if (!globalThis.Motors) require('./motors.js')
   const rooms = new Map([
+    ['motors', { rules: Motors, view: () => MotorsRoom, skin: 'motors', stop: '先把车场钥匙放回去。' }],
     ['camp', { rules: Camp, view: () => CampRoom, skin: 'camp', stop: '先把车停稳。' }],
     ['bar', { rules: Mixology, view: () => BarRoom, skin: 'tavern', stop: '先把围裙交回去。' }],
     ['workshop', { rules: Workshop, view: () => WorkshopRoom, skin: 'workshop', stop: '手里的工具还没收。' }],

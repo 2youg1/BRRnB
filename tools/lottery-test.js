@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
 for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + id + '.js')
 const { W, Lottery: L } = globalThis
@@ -66,7 +67,7 @@ refused(close, '20')
 const car = run(initial, 'travel', L.zone)
 assert.equal(car.loc, L.zone)
 const reviewed = run(initial, 'garage', 'review', 'sell')
-const sold = run(reviewed, 'garage', 'sell')
+const sold = transact(reviewed, 'sell', undefined, run)
 assert.equal(Garage.model(sold), 'none')
 const bus = run(sold, 'travel', L.zone)
 assert.equal(bus.loc, L.zone)

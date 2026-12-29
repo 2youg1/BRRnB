@@ -41,7 +41,16 @@ const api = {
   },
 }
 function act(s, a, b) {
-  G.act(s, 'garage', a, b, api)
+  if (
+    ['inspect', 'list', 'cancel'].includes(a) ||
+    (a !== 'review' &&
+      a !== 'repay' &&
+      s.garage?.review?.id === a + (b ? '-' + b : '') &&
+      s.garage.review.funds === s.l.cash &&
+      s.garage.review.cash + s.l.cash >= 0)
+  )
+    require('./motors-service.js').unit(s, a, b, api)
+  else G.act(s, 'garage', a, b, api)
   assert.equal(G.valid(clone(s)), true)
   assert.equal(Moisture.valid(s), true)
   assert.equal(
@@ -68,7 +77,8 @@ function sign(s, a, b) {
   const q = G.quote(s, a, b)
   act(s, 'review', b ? a + '-' + b : a)
   const paper = G.view(s, ui)
-  assert.ok(paper.includes('garage:' + a))
+  assert.ok(paper.includes(a === 'repay' ? 'garage:repay' : 'nav:motors'))
+  if (a !== 'repay') assert.ok(!paper.includes('garage:' + a))
   if (a === 'offer') {
     assert.match(paper, /平台手续费 · 10%/)
     assert.match(paper, /交车净得/)
@@ -372,9 +382,9 @@ if (process.argv.includes('--integrated')) {
   const trade = (a, b) => {
     run('garage', 'review', b ? a + '-' + b : a)
     s = clone(s)
-    run('garage', a, b)
+    s = require('./motors-service.js').transact(s, a, b)
   }
-  run('garage', 'list')
+  s = require('./motors-service.js').transact(s, 'list')
   trade('sell')
   assert.equal(G.model(s), 'none')
   assert.equal(s.l.cash, 208000)

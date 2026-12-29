@@ -20,7 +20,7 @@ function run(s, ...args) {
   assert(W.validSave(clone(res.s)), args.join(' '))
   return res.s
 }
-const call = (s, ...args) => run(s, 'garage', ...args)
+const call = (s, a, b) => require('./motors-service.js').transact(s, a, b, run)
 function rejected(s, a, b) {
   const r = W.step(s, 'garage', a, b)
   assert(r.error, 'unexpectedly accepted ' + a + ' ' + b)

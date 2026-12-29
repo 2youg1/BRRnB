@@ -238,7 +238,11 @@ def test_incidents(browser, url, _work):
     assert data()["cabinAir"]["away"] > data()["t"]
     restore(g, """
         s=step(W.create(2030),'leave')
-        s=step(step(s,'garage','review','sell'),'garage','sell')
+        s=step(s,'motors','sell')
+        s=step(s,'motors','review','sell')
+        for(const [i,[,box]] of Motors.parcels(s,s.motorsShift).entries())
+          s=step(s,'motors','sort',i+'.'+Motors.bins.indexOf(box))
+        s=step(s,'motors','sign','sell')
     """)
     go("nav:rest")
     assert not console.count() and page.locator(".kb-heat").count() == 1

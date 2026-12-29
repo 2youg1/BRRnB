@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const { repair } = require('./play-service.js')
 const assert = require('node:assert/strict')
 for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
@@ -90,7 +91,7 @@ function stocked(raw, night, z = 5) {
 function guards(raw) {
   const unsigned = go(raw, 'garage', 'review', 'sell')
   assert.match(Garage.view(unsigned, ui), /驻车余电/)
-  const sold = go(unsigned, 'garage', 'sell')
+  const sold = transact(unsigned, 'sell', undefined, go)
   assert.equal(Garage.model(sold), 'none')
   assert.equal(sold.retrofit, undefined)
   assert.equal(Retrofit.link(sold, ui), '')

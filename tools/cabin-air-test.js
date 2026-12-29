@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
 const { W, CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = globalThis
@@ -107,7 +108,7 @@ for (const patch of [
   assert.equal(Air.valid(v), false, String(patch))
   assert.equal(W.validSave(v), false, String(patch))
 }
-const sold = step(step(fitted, 'garage', 'review', 'sell'), 'garage', 'sell')
+const sold = transact(step(fitted, 'garage', 'review', 'sell'), 'sell', undefined, step)
 assert.equal(Garage.model(sold), 'none')
 assert.equal(sold.cabinAir, undefined)
 assert.equal(Air.panel(sold), null)
