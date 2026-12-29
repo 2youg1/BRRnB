@@ -433,8 +433,7 @@
   gap: 0.38em;
   white-space: nowrap;
 }
-.pm-order .pm-knob,
-.pm-room .pm-trim-knob {
+.pm-order .pm-knob {
   display: grid;
   place-items: center;
   min-width: 44px;
@@ -454,11 +453,46 @@
     inset 0 -4px #bd7642,
     0 4px #1e1b2b;
 }
-.pm-sheet {
-  flex-direction: column;
+.pm-room .pm-sheet {
+  display: block;
+  overflow: hidden;
+  line-height: 1.3;
+  background: #fae1ac;
+  color: #352835;
 }
-.pm-nutrients {
+.pm-room .pm-sheet b,
+.pm-room .pm-sheet .al-nutrients > span {
+  color: inherit;
+}
+.pm-room .pm-sheet .al-nutrients b {
+  color: #862b26;
+}
+.pm-room .pm-sheet .pm-close {
+  position: absolute;
+  right: 2%;
+  top: 7%;
+  height: 55%;
+  width: 18%;
+  background: #6c302d;
+  color: var(--pm-rice);
+}
+.pm-facts {
+  height: 100%;
+  overflow: auto;
   font-size: var(--pm-mini);
+  width: 77%;
+  overscroll-behavior: contain;
+}
+.pm-facts .al-nutrients {
+  grid-template-columns: repeat(auto-fit, minmax(5.7em, 1fr));
+}
+.pm-facts .al-print-facts {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.pm-facts .al-meter-lock {
+  color: #6c302d;
 }
 .pm-machine {
   position: absolute;
@@ -475,12 +509,37 @@
   position: absolute;
   bottom: 0;
 }
-.pm-room .pm-pan img {
+.pm-load,
+.pm-dial canvas,
+.pm-load canvas {
   position: absolute;
-  bottom: 55%;
-  height: 58%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.pm-dial {
+.pm-on-scale {
+  position: absolute;
+  inset: -6% 21% 55%;
+  transform: scale(var(--load));
+}
+.pm-on-scale img {
+  filter: drop-shadow(2px 3px #251c3a9c);
+}
+.pm-room .pm-on-scale img:nth-child(2) {
+  position: absolute;
+  left: 23%;
+  top: -6%;
+  z-index: -1;
+  rotate: 8deg;
+}
+.pm-room .pm-on-scale img:nth-child(3) {
+  position: absolute;
+  left: -22%;
+  top: 2%;
+  z-index: -1;
+  rotate: -13deg;
+}
+.pm-room .pm-dial {
   position: absolute;
   left: 30%;
   top: 4%;
@@ -557,7 +616,7 @@
   translate: -50% 0;
   width: clamp(20px, 3vw, 55px);
   height: 49%;
-  background: #97512c;
+  background: repeating-linear-gradient(0deg, #95522b 0 5px, #c1803f 5px 7px, #6b4028 7px 8px);
   border: 2px solid #1b1d2e;
   box-shadow:
     inset 4px 0 #f4b85e,
@@ -569,7 +628,7 @@
   position: absolute;
   translate: -50% 0;
   left: 50%;
-  background: #bf8341;
+  background: repeating-linear-gradient(90deg, #b37539 0 5px, #e8ac50 5px 7px, #8e5133 7px 9px);
   border: 2px solid #231d2b;
   box-shadow:
     inset 3px 2px #ffdc7b,
@@ -607,7 +666,8 @@
 }
 .pm-sample-pic {
   position: absolute;
-  inset: 0 0 22%;
+  inset: 2% 0 22%;
+  transform: scale(var(--load));
   filter: drop-shadow(3px 4px #1a1729aa);
 }
 .pm-pick:nth-child(2) .pm-sample-pic {
@@ -630,38 +690,55 @@
 }
 .pm-bruise {
   position: absolute;
-  left: 45%;
-  top: 39%;
-  width: 13%;
-  aspect-ratio: 1;
-  background: #713233;
+  left: 46%;
+  top: 42%;
+  width: 0.38em;
+  height: 0.45em;
+  background: #733737;
   box-shadow:
-    4px 4px #41313b,
-    -3px -3px #935334,
-    6px -4px #a26933;
+    0.14em 0.23em #652831,
+    -0.25em 0.1em #904032,
+    0.42em -0.09em #9c4c36,
+    0.13em -0.19em #a85932,
+    0.49em 0.27em #8d4231,
+    -0.12em 0.34em #b55d3d;
 }
+.pm-frost {
+  background: #c7dfe6;
+  box-shadow:
+    0.17em 0.28em #97bbc8,
+    -0.31em 0.14em #ffdddd,
+    0.34em -0.13em #b9d4e4,
+    0.14em -0.2em #d4f0e7,
+    -0.2em 0.38em #98baa9;
+}
+.pm-speck {
+  position: absolute;
+  width: 0.52em;
+  height: 0.58em;
+  background: #e9b758;
+  box-shadow:
+    4px -4px #d36425,
+    7px 1px #d7e980;
+  pointer-events: none;
+}
+
 .pm-trim {
   width: 34%;
+  height: 95%;
   align-self: center;
   display: flex;
   align-items: center;
   justify-content: space-evenly;
 }
-.pm-room .pm-trim-knob {
-  width: 39%;
-  height: 12dvh;
-  align-content: center;
-  gap: 0.12em;
+.pm-room .pm-chute {
+  width: 47%;
+  height: 100%;
 }
-.pm-room .pm-trim-knob b {
-  font-size: 1.5em;
-}
-.pm-room .pm-trim-knob:last-child {
-  background: #337766;
-  box-shadow:
-    inset 2px 2px #7ed0a1,
-    inset -3px -3px #184249,
-    0 3px #170f1f;
+.pm-room .pm-chute .pm-tag {
+  position: absolute;
+  bottom: 0;
+  font-size: var(--pm-mini);
 }
 .pm-room .pm-mark {
   right: 1%;
@@ -706,6 +783,63 @@
   inset: 0;
   grid-template-rows: 1fr;
 }
+.pm-lip {
+  position: absolute;
+  top: 6%;
+  left: 22%;
+  width: 55%;
+  height: 29%;
+  filter: drop-shadow(2px 3px #121027ab);
+}
+.pm-lip.pm-seal {
+  top: 32%;
+  left: 54%;
+  width: 35%;
+  height: 25%;
+  background: #feedb2;
+  border: 1px solid #392734;
+  box-shadow: 2px 3px #261a318a;
+  rotate: 10deg;
+}
+.pm-grease {
+  position: absolute;
+  top: 58%;
+  left: 20%;
+  background: #fff7d2;
+  color: #55332f;
+  padding: 0.1em 0.4em;
+  rotate: -7deg;
+  font-size: var(--pm-mini);
+}
+.pm-sum {
+  position: absolute;
+  left: 9%;
+  top: 44%;
+  max-height: 39%;
+  width: 35%;
+  padding: 1em;
+  background: repeating-linear-gradient(#f6e6bb 0 1.57em, #d29971 1.58em 1.6em);
+  border-left: 3px solid #aa382d;
+  box-shadow: 4px 6px #35182a75;
+  rotate: -2deg;
+  overflow: auto;
+  font-size: var(--pm-mini);
+  line-height: 1.6;
+  color: #312439;
+  overscroll-behavior: contain;
+}
+.pm-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+.pm-sum strong {
+  color: #862a21;
+}
+.pm-sum small {
+  font-size: inherit;
+  line-height: inherit;
+}
 .pm-bag .pm-tag {
   position: absolute;
   bottom: 10%;
@@ -713,8 +847,9 @@
   font-size: var(--pm-mini);
 }
 .pm-room .pm-cord {
+  scale: var(--pull, 1) 1;
   position: absolute;
-  top: 23%;
+  top: min(22%, calc(46% - 42px));
   left: 3%;
   right: 3%;
   height: max(17%, 42px);
@@ -877,9 +1012,15 @@
   width: 76px;
   height: 74px;
 }
-.pm-room .pm-ghost:not(:has(img)) {
+.pm-room .pm-ghost:not(:has(img)):not(.pm-knot) {
   background: #87342c;
   box-shadow: inset 0 0 0 3px #eeba78;
+}
+.pm-knot {
+  background: repeating-linear-gradient(45deg, #f3ae5f 0 3px, #804232 3px 6px);
+  height: 8px;
+  translate: 0 55px;
+  box-shadow: 0 2px #19122b;
 }
 @media (max-width: 920px) {
   .pm-price,
@@ -930,7 +1071,7 @@
     left: 35%;
   }
 }
-@media (max-width: 689px) {
+@media (max-width: 689px) and (min-height: 510px), (max-width: 549px) {
   .pm-room .pm-clock {
     font-size: var(--pm-mini);
     max-width: calc(100% - 76px);
@@ -1009,8 +1150,15 @@
   .pm-room .pm-person {
     left: 1%;
     width: 30%;
-    height: 19%;
-    bottom: 73%;
+    height: 16%;
+    bottom: 67%;
+  }
+  .pm-room .pm-person .pm-tag {
+    bottom: 80%;
+    left: 50%;
+    translate: -50% 0;
+    font-size: var(--pm-mini);
+    padding: 0.14em;
   }
   .pm-rack,
   .pm-order,
@@ -1063,10 +1211,10 @@
   .pm-beam .pm-prev,
   .pm-pack .pm-prev,
   .pm-side-shop .pm-exit {
-    top: 9.4%;
+    top: 9%;
     bottom: auto;
     left: 1%;
-    height: 32px;
+    height: 34px;
   }
   .pm-grid {
     inset: 39% 2.2% 13%;
@@ -1094,7 +1242,7 @@
   .pm-dial b {
     font-size: var(--pm-mini);
   }
-  .pm-dial {
+  .pm-room .pm-dial {
     left: 38%;
     width: 23%;
     height: 42%;
@@ -1122,8 +1270,8 @@
   }
   .pm-work {
     padding: 0;
-    inset: 71% 1% 1%;
-    height: 28%;
+    inset: 71% 1% 2.3%;
+    height: 26.7%;
     justify-content: space-around;
   }
   .pm-work .pm-pick {
@@ -1136,29 +1284,43 @@
     left: 0;
     bottom: 0;
     width: 62%;
-    height: 40%;
+    height: 42%;
     justify-content: space-evenly;
   }
-  .pm-room .pm-trim-knob {
-    width: 44%;
-    min-height: 44px;
-    height: 87%;
-    font-size: var(--pm-mini);
-    grid-template-columns: auto auto;
+  .pm-room .pm-chute {
+    height: 100%;
+    width: 46%;
   }
   .pm-room .pm-mark {
     width: 34%;
     height: 42%;
     right: 1%;
-    bottom: 1%;
+    bottom: 3%;
   }
   .pm-mark .pm-tag {
-    bottom: 0;
+    bottom: -3%;
   }
   .pm-room .pm-ticket {
     right: 6%;
     top: 8.5%;
     font-size: var(--pm-mini);
+  }
+  .pm-sum {
+    width: 88%;
+    left: 6%;
+    top: 38%;
+    max-height: 22%;
+    padding: 0.32em 0.55em;
+  }
+  .pm-sum small {
+    line-height: 1.14;
+  }
+  .pm-room .pm-sheet .pm-close {
+    width: 24%;
+    font-size: var(--pm-mini);
+  }
+  .pm-facts {
+    width: 74%;
   }
   .pm-side,
   .pm-waiting {
@@ -1318,9 +1480,7 @@
   .pm-work {
     top: 72%;
   }
-  .pm-room .pm-trim-knob {
-    min-height: 52px;
-  }
+
   .pm-room .pm-liner {
     bottom: -19%;
   }
@@ -1328,5 +1488,112 @@
     bottom: 1%;
     width: 15%;
     height: 17%;
+  }
+}
+
+@media (max-width: 760px) and (min-width: 550px) and (max-height: 509px) {
+  .pm-beam .pm-prev,
+  .pm-pack .pm-prev,
+  .pm-side-shop .pm-exit {
+    top: 10%;
+    left: 1%;
+    font-size: var(--pm-mini);
+    height: 38px;
+  }
+  .pm-room .pm-person {
+    left: 17%;
+    width: 15%;
+  }
+  .pm-room .pm-person .pm-tag {
+    left: -105%;
+    bottom: 0;
+    padding: 0.1em 0.2em;
+  }
+  .pm-beam .pm-order,
+  .pm-rack,
+  .pm-haggle {
+    left: 33%;
+    width: 55%;
+    top: 10%;
+    height: 16%;
+    padding: 0;
+    font-size: var(--pm-mini);
+  }
+  .pm-order .pm-label {
+    font-size: var(--pm-mini);
+    gap: 0;
+    padding: 0;
+  }
+  .pm-order .pm-label small {
+    font-size: 14px;
+  }
+  .pm-order .pm-amount {
+    font-size: var(--pm-mini);
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .pm-order .pm-knob {
+    min-width: 30px;
+  }
+  .pm-order .pm-deal .pm-tag,
+  .pm-zero .pm-tag {
+    padding: 0.12em 0.25em;
+    font-size: var(--pm-mini);
+    white-space: nowrap;
+  }
+  .pm-grid .pm-stock {
+    font-size: var(--pm-mini);
+    padding: 0.12em;
+  }
+  .pm-room .pm-say {
+    font-size: var(--pm-mini);
+  }
+  .pm-room .pm-rack b {
+    display: none;
+  }
+  .pm-room .pm-zero {
+    top: 62%;
+    height: 34px;
+    width: 20%;
+    left: 27%;
+  }
+  .pm-tag {
+    padding: 0.16em 0.24em;
+    font-size: var(--pm-mini);
+  }
+  .pm-room .pm-pan .pm-tag {
+    bottom: -6%;
+  }
+  .pm-work .pm-mark {
+    right: 0.3%;
+    width: 13.6%;
+  }
+  .pm-work .pm-chute {
+    width: 49%;
+  }
+  .pm-work .pm-mark .pm-tag,
+  .pm-work .pm-chute .pm-tag {
+    bottom: 0;
+    padding: 0.05em 0.1em;
+  }
+  .pm-room .pm-bags {
+    bottom: 21%;
+  }
+  .pm-room .pm-cord {
+    height: 33px;
+    top: 13%;
+  }
+  .pm-room .pm-liner {
+    height: 32px;
+    bottom: -23%;
+  }
+  .pm-sum {
+    padding: 0.25em 0.45em;
+    left: 5%;
+    width: 42%;
+    top: 41%;
+  }
+  .pm-sum small {
+    font-size: 13px;
   }
 }

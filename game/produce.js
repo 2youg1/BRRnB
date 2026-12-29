@@ -70,10 +70,14 @@
     const position = 9 + ((Grocer.stockCode(q) + s.loc + b.qty + W.day(s)) % 7)
     const paper = tick * (wet(q) ? 4 : 2)
     const net = b.pan ? want + ((item?.delta || 0) + b.trim) * tick : 0
-    const set = Math.max(0, want + (step - position) * tick)
     const gross = net + (b.tared ? 0 : paper)
+    return read({ q, item, want, net, gross, tick, paper, position, loaded: b.pan && b.tared }, step)
+  }
+  function read({ q, item, want, net, gross, tick, paper, position, loaded }, step) {
+    const set = step === 0 ? 0 : Math.max(1, want + (step - position) * tick)
     const balance = gross - set
     return {
+      loaded,
       q,
       item,
       want,
@@ -84,14 +88,19 @@
       position,
       set,
       balance,
-      ready: b.pan && b.tared && net === want && step === position,
+      ready: loaded && net === want && step === position,
     }
+  }
+  function bundleSize(s, q, at) {
+    const day = W.day({ t: at })
+    const v = WorldSeed.stream(s.seed, 'produce.vendor', s.loc, day, q.id)
+    return W.forecast(s).storm ? 4 : v(2) + 2
   }
   function margin(s, q, b) {
     const lot = bundle(s, q, b.sample, b.at)
     const freshMark = lot.loose && lot.mark
     const soft = lot.late && lot.loose
-    const plentiful = b.qty >= 3
+    const plentiful = b.qty >= bundleSize(s, q, b.at)
     const slack = Number(!!freshMark) + Number(soft) + Number(plentiful)
     return Math.min(3, slack)
   }
@@ -157,7 +166,11 @@
   function quote(s) {
     const p = s.produceShift
     const { items, coupon, terms } = order(s)
-    if (!p.side) return Grocer.basket(s, 'market', items, coupon, false, terms)
+    if (!p.side) {
+      const cart = Grocer.basket(s, 'market', items, coupon, false, terms)
+      if ((s.t % W.D) + cart.min * 60 > shop(s).finish * W.H) cart.reason ||= '结完账要过打烊时间，少挑几样吧。'
+      return cart
+    }
     const id = p.lines[0]?.id
     const q = goods(s, id || p.point)
     const total = q.price
@@ -205,7 +218,7 @@
     p.stage = 'paid'
     p.slip = { paid: q.total, discount: q.discount, rows: q.lines.map((l) => [l.id, l.qty, l.amount]) }
   }
-  function weigh(s, a, b, i, api) {
+  function weigh(s, a, i, api) {
     const p = s.produceShift
     const k = p.beam
     const { assert } = api
@@ -213,6 +226,7 @@
     const q = m.q
     if (a === 'qty') {
       assert(i > 0 && i <= q.stock && i + pieces(p) <= 24, '筐里不够，或一篮已满。')
+      assert(Math.abs(i - k.qty) === 1, '一回拆一捆。')
       assert(!k.pan, '把秤上的东西拿回来再拆捆。')
       k.qty = i
       k.trim = k.cut = 0
@@ -239,7 +253,8 @@
       assert(Math.abs(trim) <= 4, '这把拆到底了，换一把试试。')
       k.trim = trim
     } else if (a === 'bid') {
-      assert(k.sample >= 0 && i > 0 && i <= 3 && i < q.price * k.qty, '这价连筐都得送给你了。')
+      assert(k.sample >= 0, '拿一把给我看，照这把谈。')
+      assert(i > 0 && i <= 3 && i < q.price * k.qty, '这价连筐都得送给你了。')
       assert(k.tries < 2 && !k.cut, '说好了，按刚才那个价。')
       const missed = m.item.mark && m.item.loose && !(k.turned & (1 << k.sample))
       const give = margin(s, q, k) - Number(!!missed)
@@ -331,7 +346,7 @@
       return
     }
     if (p.stage === 'pack') return pack(s, a, b, i, api)
-    if (p.stage === 'beam') return weigh(s, a, b, i, api)
+    if (p.stage === 'beam') return weigh(s, a, i, api)
     if (a === 'pack') {
       assert(p.lines.length, '篮子里还是空的。')
       p.stage = 'pack'
@@ -392,12 +407,15 @@
       !integer(p.held, -1, p.lines.length - 1)
     )
       return false
+    if (!p.side && (W.day({ t: p.at }) !== W.day(s) || (!shop(s).open && !['lane', 'paid'].includes(p.stage))))
+      return false
     if (p.side) {
       if (
         !sides.includes(p.point) ||
         p.rack !== 6 ||
         p.coupon ||
         p.lines.length > 1 ||
+        (p.lines.length && !p.bags[0].length && p.held !== 0) ||
         p.bags[1].length ||
         p.lined.some(Boolean) ||
         !['pack', 'paid'].includes(p.stage)
@@ -461,7 +479,7 @@
         p.bags[i].some((v, j) => fit({ ...p, tied: [false, false], bags: { [i]: p.bags[i].slice(0, j) } }, v, i))
       )
         return false
-    if (p.stage !== 'paid') return p.slip === undefined
+    if (p.stage !== 'paid') return p.slip === undefined && (!p.coupon || Boolean(Grocer.coupon(s)))
     const r = p.slip
     return (
       done(p) &&
@@ -494,7 +512,8 @@
     closing,
     bundle,
     beam,
-    margin,
+    read,
+    bundleSize,
     fit,
     fragile,
     bulk,
