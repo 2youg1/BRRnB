@@ -1,6 +1,7 @@
 'use strict'
 const { repair } = require('./play-service.js')
 const { dine } = require('./play-service.js')
+const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + part + '.js')
@@ -182,7 +183,7 @@ function routingAndCleaning() {
       truck = act(truck, 'air')
       assert.equal(truck.odor, 2)
       refused(truck, 'load')
-      truck = act(reach(truck, (W.day(truck) - 1) * W.D + 7 * W.H), 'wash')
+      truck = launder(reach(truck, (W.day(truck) - 1) * W.D + 7 * W.H), 'van')
       assert.equal(truck.odor, 0)
     }
     assert.equal(act(truck, 'load').loaded, true)

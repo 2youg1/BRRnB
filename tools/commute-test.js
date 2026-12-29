@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
-const { W, Commute: C, Dispatch, Supply } = globalThis
+for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
+const { W, Commute: C, Dispatch, Supply, Slot, Laundry, Ledger, Disruption, Pressures } = globalThis
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(['label', 'line', 'note', 'row'].map((k) => [k, (...v) => v.join('|')]))
 function act(s, ...cmd) {
@@ -13,11 +13,61 @@ function act(s, ...cmd) {
   assert.deepEqual(clone(W.step(W.restore(original), ...cmd).s), clone(r.s))
   return r.s
 }
-function deny(s) {
-  const r = W.step(s, 'dispatch', 'quick')
+function deny(s, ...cmd) {
+  const original = clone(s)
+  const r = W.step(s, ...(cmd.length ? cmd : ['laundry', 'use', 'cuff']))
   assert.ok(r.error)
   assert.doesNotMatch(r.error, /undefined|not a function|cannot read/i)
   assert.equal(s, r.s)
+  assert.deepEqual(clone(s), original)
+}
+function clean(s, ...args) {
+  const result = act(s, 'laundry', ...args)
+  const saved = Slot.decode(JSON.stringify(result))
+  assert.deepEqual(saved, clone(result))
+  return saved
+}
+function wash(s) {
+  const c = Laundry.cuff(s)
+  const seen = clean(s, 'use', 'cuff')
+  deny(seen, 'laundry', 'probe', c.side === 'l' ? 'r' : 'l')
+  deny(seen, 'laundry', 'coin')
+  const ready = clean(seen, 'probe', c.side)
+  assert.equal(clean(ready, 'quit').l.cash, s.l.cash)
+  const paid = clean(ready, 'coin')
+  deny(paid, 'laundry', 'coin')
+  deny(paid, 'laundry', 'scrub', '1' + c.marks[1])
+  deny(paid, 'laundry', 'scrub', '0' + c.marks[2])
+  deny(paid, 'laundry', 'stamp', c.number)
+  const switched = clone(paid)
+  switched.l.entries.at(-1).label = '其他收费'
+  assert.equal(Slot.decode(JSON.stringify(switched)), null)
+  const abort = clean(paid, 'quit')
+  assert.equal(abort.l.cash, paid.l.cash)
+  assert.equal(C.until({ ...abort, t: abort.t + W.H }), 0)
+  const stripped = clean(paid, 'scrub', '0' + c.marks[0])
+  deny(stripped, 'laundry', 'scrub', '0' + c.marks[0])
+  const washed = clean(clean(stripped, 'scrub', '2' + c.marks[2]), 'scrub', '1' + c.marks[1])
+  deny(washed, 'laundry', 'hang', '00')
+  const left = [0, 1, 2].find((n) => n !== c.blocked && n + c.width <= 4 && n + c.width !== c.blocked)
+  const dry = clean(washed, 'hang', String(left) + (left + c.width))
+  deny(
+    dry,
+    'laundry',
+    'stamp',
+    c.tags.find((v) => v !== c.number)
+  )
+  const last = clean(dry, 'quit')
+  assert.equal(last.t, s.t + 600)
+  assert.equal(C.until(last), 0)
+  assert.equal(C.until({ ...last, t: last.t + W.H }), 0)
+  assert.ok(Dispatch.status(last, 8).clothes)
+  const issued = clean(dry, 'stamp', c.number)
+  assert.equal(issued.laundryShift, undefined)
+  deny(issued, 'laundry', 'stamp', c.number)
+  last.access.cuff = issued.access.cuff
+  assert.equal(Slot.decode(JSON.stringify(last)), null)
+  return issued
 }
 let driver = W.begin(2030, 'start', { savings: 3000, months: 2 })
 for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip']]) driver = act(driver, ...cmd)
@@ -42,8 +92,9 @@ assert.ok(Dispatch.dirty(source))
 assert.ok(Dispatch.status(source, 8).clothes)
 const q = C.quick(source)
 assert.equal(q.reason, '')
-assert.match(C.counter(source, ui), /dispatch:quick/)
-const washed = act(source, 'dispatch', 'quick')
+assert.match(C.counter(source, ui), /nav:laundry/)
+deny(source, 'dispatch', 'quick')
+const washed = wash(source)
 assert.equal(washed.t - source.t, 600)
 assert.equal(washed.l.cash, source.l.cash - 900)
 assert.equal(C.until(washed), q.until)
@@ -53,14 +104,40 @@ assert.ok(!Dispatch.status(washed, 8).clothes)
 assert.ok(Dispatch.status(washed, 11).mail)
 assert.ok(Dispatch.status({ ...washed, t: q.until }, 8).clothes)
 assert.ok(!Dispatch.status({ ...washed, t: q.until - 60 }, 8).clothes)
+assert.equal(C.until({ ...washed, t: q.until - 1 }), q.until)
+assert.equal(C.until({ ...washed, t: q.until }), 0)
+const legacy = clone(source)
+assert.ok(Ledger.post(legacy.l, 'pay' + ++legacy.seq, '南湾早班 · 袖口快洗', -900, source.t))
+legacy.t += 600
+assert.equal(C.until(Slot.decode(JSON.stringify(legacy))), q.until)
+assert.equal(C.until({ ...legacy, t: q.until }), 0)
 deny(washed)
 deny(fixture(11, 389))
 deny(fixture(11, 491))
+deny({ ...source, t: W.D + 490 * 60 + 1 })
+deny({ ...source, l: { ...source.l, cash: 899 } })
+deny({ ...source, job: { type: 'local' } })
+deny({ ...source, loaded: true })
 deny(fixture(10))
 deny({ ...source, access: { soil: 0 } })
 deny({ ...source, pressureTable: [{ key: 'linen', at: 0, until: W.end }] })
+const water = { ...source, seed: 2031, t: 68 * W.D + 7 * W.H, pressureTable: [] }
+assert.ok(!Pressures.has(water, 'linen') && Disruption.grid(water, 11).water < 0.55)
+assert.match(C.quick(water).reason, /减供/)
+deny(water)
 assert.equal(C.quick(fixture(11, 390)).reason, '')
 assert.equal(C.quick(fixture(11, 490)).reason, '')
+for (const minute of [390, 419, 490]) {
+  const point = fixture(11, minute)
+  assert.equal(C.until(wash(point)), point.t + 130 * 60)
+}
+for (let d = 0; d < 100; d++) {
+  const c = Laundry.cuff({ ...source, t: d * W.D + 7 * W.H })
+  assert.equal(new Set(c.marks).size, 3)
+  assert.equal(new Set(c.tags).size, 3)
+  assert.ok(c.tags.includes(c.number))
+  assert.ok([0, 1, 2].some((n) => n !== c.blocked && n + c.width <= 4 && n + c.width !== c.blocked))
+}
 const west = act(act(washed, 'travel', 8), 'drive', 'on')
 assert.equal(west.loc, 8)
 assert.ok(!Dispatch.status(west, 8).clothes)

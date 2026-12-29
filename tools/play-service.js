@@ -14,3 +14,4 @@ function repair(s, call) {
 }
 exports.repair = repair
 exports.dine = (s, key = 'soup') => done(require('./galley-service.js')(s, key))
+exports.launder = (s, key) => done(require('./laundry-service.js')(s, key))

@@ -1202,7 +1202,7 @@
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
-      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'wash', 'move', 'curtain'].includes(cmd) ||
+      (['energy', 'air', 'retrofit', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
@@ -1232,7 +1232,7 @@
     if (cmd === 'permit') return Parking.buy(s, api)
     if (cmd === 'stealth') return Parking.act(s, cmd, api)
     if (cmd === 'pantry') return Pantry.sell(s, cmd, a, b, api)
-    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'wash', 'air'].includes(cmd), '车还在车行。')
+    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'air'].includes(cmd), '车还在车行。')
     if (Academy.commands.includes(cmd)) return Academy.act(s, cmd, a, b, api)
     if (cmd === 'read') return Library.read(s, a, api)
     if (cmd === 'floor' || cmd === 'tenant') return Blocks.act(s, cmd, a, b, api)
@@ -1261,9 +1261,9 @@
     }
     if (cmd === 'curtain') {
       assert(!s.loaded, '要先卸货。')
+      assert(a !== 'service', '把帘子送到洗衣店烘干。')
       const v = curtainPlan(s, a)
       assert(!v.error, v.error)
-      if (v.fee) pay(s, '帘布烘干', v.fee)
       advance(s, v.min)
       s.curtain = v.next
       note(s, '保温帘', v.text)
@@ -1392,13 +1392,6 @@
             ? '风一吹，味道淡了些。门刚关上，垫布里的鱼腥味又返了出来。'
             : '开着尾门吹了半小时，厢里的闷气散了。'
       )
-    } else if (cmd === 'wash') {
-      assert(!s.loaded && s.odor && (service(s, 2, 7, 19) || service(s, 4, 6, 21)))
-      assert(s.loc !== 4 || !forecast(s).washClosed, '水管抢修，今日停业。')
-      counter(s, '车厢清洗', s.loc === 2 ? 48 : 60)
-      advance(s, washTime(s))
-      s.odor = 0
-      note(s, '洗护单', '垫布烘干了，车里只有洗衣粉的味道。')
     } else if (cmd === 'reserve') {
       assert(!s.job)
       const j = orders(s).find((v) => v.id === a)

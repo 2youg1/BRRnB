@@ -321,7 +321,7 @@
   function act(s, k, b, api) {
     api.assert(!s.loaded && !s.job, '先交清手上的单子。')
     const office = desk(s)
-    if (k === 'quick') return Commute.wash(s, api)
+    api.assert(k !== 'quick', '袖口请去南湾的洗护窗口。')
     if (k === 'call') {
       const z = api.index(b)
       const q = phone(s, z)
@@ -340,11 +340,11 @@
       api.note(s, j.name + ' · ' + W.clock(s.t) + ' 回电', reply)
       return
     }
-    if (k !== 'wash')
-      api.assert(
-        office && W.minute(s) >= 60 * office[3] && W.minute(s) < 60 * office[4],
-        '不在劳务窗口的值班时间。'
-      )
+    api.assert(k !== 'wash', '外套请去合作店送洗。')
+    api.assert(
+      office && W.minute(s) >= 60 * office[3] && W.minute(s) < 60 * office[4],
+      '不在劳务窗口的值班时间。'
+    )
     const a = (s.access ??= { soil: 0 })
     const d = W.day(s)
     if (k === 'book') {
@@ -365,15 +365,11 @@
     const [title, price, min] = item
     if (k === 'audit') api.assert(block(s, api.index(b)) && !s.reports[b].checked, '没有可复核的退件。')
     if (k === 'mail') api.assert((a.addressUntil ?? 14) - d < 5, '信箱还有五天以上。')
-    if (k === 'wash') api.assert(!clean(s), '衣服刚洗过。')
     api.counter(s, title, price)
     s.warming = true
     api.advance(s, min)
     delete s.warming
-    if (k === 'wash') {
-      launder(s)
-      delete s.items.towel
-    } else if (k === 'mail') a.addressUntil = Math.max(a.addressUntil ?? 14, d - 1) + 21
+    if (k === 'mail') a.addressUntil = Math.max(a.addressUntil ?? 14, d - 1) + 21
     else {
       s.reports[b].until = W.day(s)
       s.reports[b].checked = true
@@ -381,11 +377,9 @@
     api.note(
       s,
       title,
-      k === 'wash'
-        ? '换衣间一共三只衣架，另外两只都空着。'
-        : k === 'mail'
-          ? '邮局只收信件，不收包裹。使用到 ' + dayStamp(a.addressUntil) + '。'
-          : '多出来的那一联，签了字就留在柜台。该区今天可以重新报到。'
+      k === 'mail'
+        ? '邮局只收信件，不收包裹。使用到 ' + dayStamp(a.addressUntil) + '。'
+        : '多出来的那一联，签了字就留在柜台。该区今天可以重新报到。'
     )
   }
   function valid(s) {
@@ -501,7 +495,7 @@
       (open && until - d < 5 ? action('mail') : '') +
       line('衣着', clean(s) ? '刚洗过' : dirty(s) ? '袖口起垢' : '还算整洁') +
       (globalThis.Commute?.counter(s, ui) || '') +
-      (!clean(s) ? action('wash') : '') +
+      (!clean(s) ? row('nav:laundry', '去劳务合作店', benefit(s, 'wash')[0], '送洗', 'jacket') : '') +
       signed +
       label('附近的劳务窗口') +
       list

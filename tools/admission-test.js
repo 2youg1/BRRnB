@@ -1,4 +1,5 @@
 'use strict'
+const { launder } = require('./play-service.js')
 const assert = require('node:assert/strict')
 for (const part of ['power', 'cargo', 'ledger', 'incidents', 'world', 'tower']) require('../game/' + part + '.js')
 const { W, Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = globalThis
@@ -165,11 +166,11 @@ function errands() {
   s = act(s, 'wallet', 'draw', 20)
   assert.equal(Admission.atmInside(s, 0), true)
   assert.equal(s.l.cash, start.l.cash)
-  const washed = act({ ...start, items: { towel: true } }, 'dispatch', 'wash')
+  const washed = launder({ ...start, items: { towel: true } }, 'uniform')
   assert.equal(washed.inside, null)
   assert.equal(washed.l.cash, start.l.cash)
   assert.ok(!washed.items.towel)
-  refused(washed, 'dispatch', 'wash')
+  refused(washed, 'laundry', 'use', 'uniform')
   const moved = act(start, 'wallet', 'mobile')
   assert.deepEqual(moved.inside, start.inside)
 }

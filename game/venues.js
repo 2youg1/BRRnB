@@ -3,10 +3,12 @@
   if (!globalThis.Mixology) require('./mixology.js')
   if (!globalThis.Workshop) require('./workshop.js')
   if (!globalThis.Galley) require('./galley.js')
+  if (!globalThis.Laundry) require('./laundry.js')
   const rooms = new Map([
     ['bar', { rules: Mixology, view: () => BarRoom, skin: 'tavern', stop: '先把围裙交回去。' }],
     ['workshop', { rules: Workshop, view: () => WorkshopRoom, skin: 'workshop', stop: '手里的工具还没收。' }],
     ['galley', { rules: Galley, view: () => GalleyRoom, skin: 'galley', stop: '先把灶上的活交了。' }],
+    ['laundry', { rules: Laundry, view: () => LaundryRoom, skin: 'laundry', stop: '这筐衣服还没交。' }],
   ])
   const keys = [...rooms.keys()]
   const get = (key) => rooms.get(key)
@@ -34,6 +36,26 @@
       finish: 19,
     },
     { id: 'galley', zone: 1, site: 1, icon: 'food', job: '煎鱼', desc: '双灶煎鱼 · 点饭或接单' },
+    {
+      id: 'laundry',
+      zone: 2,
+      site: 1,
+      icon: 'jacket',
+      job: '洗护',
+      desc: '自助洗护 · 配袜熨衣',
+      start: 7,
+      finish: 19,
+    },
+    {
+      id: 'laundry',
+      zone: 4,
+      site: 2,
+      icon: 'jacket',
+      job: '洗护',
+      desc: '自助洗护 · 配袜熨衣',
+      start: 6,
+      finish: 21,
+    },
     { id: 'workshop', zone: 6, site: 1, icon: 'tool', desc: '验车报价 · 尾门检修', start: 6, finish: 16 },
   ]
   function site(zone, i) {
@@ -42,6 +64,7 @@
     return locations.find((r) => r.zone === zone && r.site === i)
   }
   function hours(s, r) {
+    if (r.id === 'laundry' && r.zone === 4 && W.forecast(s).washClosed) return '水管抢修 · 暂停营业'
     if (r.id === 'galley') {
       const kitchen = Winter.kitchen(s, r.zone)
       if (kitchen.locked) return kitchen.reason

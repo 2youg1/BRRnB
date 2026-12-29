@@ -263,6 +263,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'dispatch',
           'workshop',
           'galley',
+          'laundry',
           'cabin',
           'eat',
           'pantry',
@@ -711,10 +712,24 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     }
     return act('workshop', 'verify') && act('workshop', 'collect')
   }
+  function launder(key) {
+    const q = Laundry.services(s).find((item) => item.key === key)
+    if (!q || Laundry.serviceIssue(s, q) || !act('laundry', 'use', key)) return false
+    const load = key === 'uniform' ? Laundry.length(s) : Laundry.balance(s, key).fits[0]
+    const ok =
+      act('laundry', 'bag', Laundry.dark(s, key)) &&
+      act('laundry', 'load', load) &&
+      act('laundry', 'coin') &&
+      (!q.wash || act('laundry', 'wash', q.wash)) &&
+      act('laundry', 'dry', q.dry) &&
+      act('laundry', 'collect')
+    if (!ok && s.laundryShift) act('laundry', 'quit')
+    return ok
+  }
   function paperwork() {
     if (!city() || s.loaded || s.shift || s.bench) return
     if (s.door >= 4) repair()
-    if (Dispatch.dirty(s) && !cheap && cash() > 100) act('dispatch', 'wash')
+    if (Dispatch.dirty(s) && !cheap && cash() > 100) launder('uniform')
     const desk = Dispatch.desk(s)
     if (
       desk &&
@@ -816,9 +831,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       }
       if (s.odor === 1) act('air')
       if (s.odor >= 2 && (s.loc === 4 || commute(4)) && W.service(s, 4, 6, 21) && !W.forecast(s).washClosed)
-        act('wash')
-      if (s.cabin?.bedding > 10 && s.loc === 4 && minute() < 1260 && !W.forecast(s).washClosed)
-        act('cabin', 'dry')
+        launder('van')
+      if (s.cabin?.bedding > 10 && s.loc === 4 && minute() < 1260 && !W.forecast(s).washClosed) launder('bed')
       const power = battery()
       if (power && packType !== 'none' && !power.live) {
         const { order } = power

@@ -137,6 +137,9 @@
             ? row('nav:workshop', Shangnanze.streets[s.loc][1], '请师傅看看尾门', '进店', 'tool')
             : row('nav:area:0', '找师傅修尾门', '北岸工业园 · 老周汽修', '看街区', 'tool') +
               row('nav:area:6', '码头修造厂', '北海造船港', '看街区', 'tool')
+          : '') +
+        (s.odor && [2, 4].includes(s.loc)
+          ? row('nav:laundry', '送洗垫布', '带着车厢垫布去洗衣房', '进店', 'jacket')
           : '')
     return (
       '<div class="lb">' +
@@ -329,7 +332,9 @@
       '</div>' +
       (parts.length ? note(parts.join('，') + '。') : '') +
       control('air') +
-      control('dry') +
+      (s.bed !== 'removed' && c.bedding >= 1 && [2, 4].includes(s.loc)
+        ? row('nav:laundry', '去洗衣房烘被', cover.name, '进店', 'jacket')
+        : '') +
       (s.bed !== 'removed' && c.bedding >= 1
         ? note('雨棚晾绳 08:00–16:00。沿河洗护 07:00–19:00 烘被，东站 06:00–21:00，停水时歇业。')
         : '') +
