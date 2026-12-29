@@ -14,7 +14,21 @@
   if (!globalThis.Retail) require('./retail.js')
   if (!globalThis.Produce) require('./produce.js')
   if (!globalThis.Stove) require('./stove.js')
+  if (!globalThis.Hawker) require('./hawker.js')
+  if (!globalThis.Mobile) require('./mobile.js')
+  if (!globalThis.Bath) require('./bath.js')
+  if (!globalThis.Waterpost) require('./waterpost.js')
   const rooms = new Map([
+    ['mobile', { rules: Mobile, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' }],
+    ['bath', { rules: Bath, view: () => BathRoom, skin: 'bath', stop: '腕上还挂着柜牌，先穿鞋交牌。' }],
+    [
+      'waterpost',
+      { rules: Waterpost, view: () => WaterpostRoom, skin: 'waterpost', stop: '先带好东西，从亭子出去。' },
+    ],
+    [
+      'hawker',
+      { rules: Hawker, view: () => HawkerRoom, skin: 'hawker', stop: '摊上还有热食，先把手上的活交了。' },
+    ],
     ['produce', { rules: Produce, view: () => ProduceRoom, skin: 'produce', stop: '手里有菜，先回到市场口。' }],
     ['kitchen', { rules: Stove, view: () => StoveRoom, skin: 'scullery', stop: '锅还在灶上。' }],
     [
@@ -86,6 +100,8 @@
     { id: 'workshop', zone: 6, site: 1, icon: 'tool', desc: '验车报价 · 尾门检修', start: 6, finish: 16 },
   ]
   function site(zone, i) {
+    if (Shangnanze.roles[zone]?.[i] === 'bath')
+      return { id: 'bath', zone, site: i, icon: 'jacket', desc: '拿牌换鞋 · 工装随洗' }
     if (Shangnanze.roles[zone]?.[i] === 'hotel')
       return { id: 'inn', zone, site: i, icon: 'hotel', desc: '看房 · 入住 · 退房' }
     if (Shangnanze.roles[zone]?.[i] === 'meal' && zone !== 1)
@@ -93,6 +109,10 @@
     return locations.find((r) => r.zone === zone && r.site === i)
   }
   function hours(s, r) {
+    if (r.id === 'bath') {
+      const p = W.visitPlan(s, r.zone, r.site)
+      return p.reason || W.hm(p.start * 60) + '–' + W.hm(p.finish * 60) + ' · ¥' + p.fee + ' · ' + p.min + ' 分钟'
+    }
     if (r.id === 'inn') {
       const q = Winter.lodging(s, r.zone)
       return q.covered ? '房卡至 ' + W.when(q.until) : q.open ? '全天 · ¥' + q.rate + ' 起租 24 小时' : q.reason

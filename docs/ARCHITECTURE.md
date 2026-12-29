@@ -25,8 +25,8 @@
 | --- | --- |
 | 城区、门面、楼层 | [街区图](ATLAS.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) |
 | 开车、驻车和换车 | [装卸货](DOCK.md) · [沿途](JOURNEY.md) · [驾驶室](DRIVING.md) · [路耗](ENERGY.md) · [补给](FORECOURT.md) · [停车](PARKING.md) · [车宿](CAMP.md) · [车行](GARAGE.md) |
-| 工作与突发状况 | [工种](SHIFTS.md) · [准入](../game/admission.js) · [工序](../game/bench.js) · [在场规则](../game/venues.js) · [汽修工位](WORKSHOP.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧短工](PIER.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) |
-| 温度与身体 | [门诊](CLINIC.md) · [气象](CLIMATE.md) · [受冻](FROST.md) · [旅店](HOTEL.md) · [睡眠保暖](THERMAL.md) · [凝露](MOISTURE.md) · [体力](PHYSIOLOGY.md) · [病伤](COMPLICATIONS.md) |
+| 工作与突发状况 | [工种](SHIFTS.md) · [准入](../game/admission.js) · [工序](../game/bench.js) · [在场规则](../game/venues.js) · [汽修工位](WORKSHOP.md) · [交班小摊](HAWKER.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧短工](PIER.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) |
+| 温度与身体 | [门诊](CLINIC.md) · [气象](CLIMATE.md) · [受冻](FROST.md) · [旅店](HOTEL.md) · [公共浴场](BATH.md) · [睡眠保暖](THERMAL.md) · [凝露](MOISTURE.md) · [体力](PHYSIOLOGY.md) · [病伤](COMPLICATIONS.md) |
 | 市场与营养 | [供给](GRID.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) |
 | 街边的苹果箱 | [相遇、养护与离别](../game/street-cat.js) · [每日故事](../game/cat-stories.js) · [操作与日记](../game/cat-view.js) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
 | 信息和声音 | [手机与支付](HANDSET.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |

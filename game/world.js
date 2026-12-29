@@ -489,6 +489,19 @@
     s.history.push({ at: s.t, title, text })
   }
   const pay = Purse.pay
+  function warm(s) {
+    advance(s, 20)
+    s.warmUntil = s.t + H
+    note(
+      s,
+      '内袋',
+      s.phoneOff
+        ? '手机捂热了，还关着机。'
+        : s.p.charge
+          ? '手机捂热了，屏幕重新亮起来。'
+          : '手机捂热了，电池依旧是空的。'
+    )
+  }
   function counter(s, title, yuan) {
     pay(s, title, yuan)
     Parking.pass(s, title, yuan)
@@ -1207,7 +1220,10 @@
       note(s, '十点整', '门禁卡交了。桌上还贴着我的名字。')
       return
     }
-    assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
+    assert(
+      !s.vendor?.shift || cmd === 'vendor' || (cmd === 'hawker' && s.hawkerShift?.kind === 'wok'),
+      '还在跑平台单。'
+    )
     const room = Venues.active(s)
     if (room && room !== cmd && room !== 'camp')
       fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
@@ -1222,6 +1238,7 @@
     Admission.prepare(s, cmd, a, b)
     const api = {
       ...physical,
+      warm,
       indoors,
       energy,
       canReceive: Provisions.canReceive,
@@ -1247,12 +1264,21 @@
       } else settleTrip(s, part.duration)
     }
     if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
-    if (cmd === 'wallet' && ['boost', 'cell'].includes(a) && !s.journey) return Purse.act(s, a, b, api)
+    if (cmd === 'wallet' && a === 'boost') fail(Purse.chargeIssue(s, false) || '先到街边充电柜插卡。')
+    if (cmd === 'wallet' && a === 'cell' && !s.journey) return Purse.act(s, a, b, api)
+    if (
+      cmd === 'mobile' &&
+      !s.journey &&
+      !Driving.active(s) &&
+      (s.mobileShift?.plan === 'boost' || (a === 'door' && b === 'boost'))
+    )
+      return Mobile.act(s, a, b, api)
     if (cmd === 'transit') return Transit.act(s, a, b, api)
     if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
     if (cmd === 'civic') return Benefits.act(s, a, api)
     if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
     if (cmd === 'care') {
+      if (Waterpost.handles(s, a)) return Waterpost.start(s, a, api)
       if (a === 'shelter' || a === 'aid') assert(Benefits.eligible(s), Benefits.denied)
       const before = s.t
       Complications.begin(s, a)
@@ -1265,6 +1291,7 @@
     if (cmd === 'kitchen' && a === 'eat') return Kitchen.act(s, cmd, a, b, api)
     if (cmd === 'platform' && a === 'eat') return Platform.act(s, cmd, a, b, api)
     if (cmd === 'ration') {
+      if (a === 'd21' && b === 'care') return Waterpost.start(s, 'paper', api)
       Provisions.act(s, a, b, api)
       Resale.use(s, a, api, b)
       return
@@ -1306,7 +1333,7 @@
     if (cmd === 'grocer' && Retail.local(a)) fail('请带着购物篮到收银台结账。')
     if (cmd === 'grocer') return Grocer.act(s, cmd, a, b, api)
     if (cmd === 'winter') return Winter.act(s, a, api, b)
-    if (cmd === 'stall') return Stalls.act(s, a, b, api)
+    if (cmd === 'stall') fail('到摊车前接餐。')
     if (cmd === 'dispatch') return Dispatch.act(s, a, b, api)
     if (cmd === 'wallet') return Purse.act(s, a, b, api)
     if (cmd === 'permit') return Parking.buy(s, api)
@@ -1338,6 +1365,7 @@
     if (cmd === 'heatkit') return LocalHeat.act(s, a, b, api)
     if (cmd === 'air' && a !== undefined) return CabinAir.act(s, a, b, api)
     if (cmd === 'cabin') {
+      assert(a !== 'repair', '到新湾数码交机送检。')
       assert(!s.loaded, '先卸下车里的货。')
       return Moisture.use(s, cmd, a, b, api)
     }
@@ -1385,12 +1413,12 @@
       assert(!s.loaded && +a === s.loc, '必须先把车停在这里。')
       const v = visitPlan(s, +a, +b)
       assert(v && v.open, v?.reason || '现在不营业。')
+      assert(C.roles[+a][+b] !== 'bath', '先到柜台拿牌换鞋。')
       assert(!v.meal, '进店点餐，凭小票取餐。')
       assert(s.breakDay !== day(s), '今天已经歇过一回了。')
       if (v.fee) counter(s, v.name, v.fee)
       indoors(s, v.min)
       if (s.mode === 'end' || s.failure) return
-      if (C.roles[+a][+b] === 'bath') Dispatch.launder(s)
       s.breakDay = day(s)
       pleasant(s)
       s.relax = Math.max(s.relax, v.rest)
@@ -1533,31 +1561,15 @@
           note(s, '未接来电', s.job.name + ' · ' + clock(s.job.replyBy) + ' 前给货主回电。')
       }
     } else if (cmd === 'warm') {
-      advance(s, 20)
-      s.warmUntil = s.t + H
-      note(
-        s,
-        '内袋',
-        s.phoneOff
-          ? '手机捂热了，还关着机。'
-          : s.p.charge
-            ? '手机捂热了，屏幕重新亮起来。'
-            : '手机捂热了，电池依旧是空的。'
-      )
+      warm(s)
     } else if (cmd === 'charge') {
-      Charging.act(s, a, api)
+      fail('先到街边的充电柜。')
     } else if (cmd === 'fastCharge') {
       Charging.fast(s, a, b, api)
     } else if (cmd === 'bankPlug') {
       Charging.plug(s, a, api)
     } else if (cmd === 'replace') {
-      assert(!Charging.connected(s), '先拔掉共享充电宝。')
-      assert(service(s, 3, 9, 20))
-      counter(s, '更换电池', 499)
-      advance(s, 90)
-      Power.replace(s.p)
-      s.warmUntil = s.t + H
-      note(s, '维修凭证', '新电池已装好。额定容量 5000 mAh。')
+      fail('到新湾数码交机送检。')
     } else if (cmd === 'subscribe') {
       const target = typeof b === 'object' && b !== null ? b : { tier: b }
       const tier = target.tier,
@@ -1708,6 +1720,7 @@
     Benefits.restore(s)
     Garage.restore(s)
     Bench.restore(s)
+    Hawker.restore(s)
     if (
       s.mode === 'office' &&
       s.started === 9.5 * H &&
@@ -2025,7 +2038,9 @@
       const leaving = args[0] === 'forecourt' && args[1] === 'leave' && s.forecourtShift?.route
       const minor = leaving
         ? delayFor({ ...s, t: s.forecourtShift.at }, s.forecourtShift.service)
-        : delayFor(s, ...args)
+        : args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift?.plan !== 'boost'
+          ? delayFor(s, 'charge', s.mobileShift?.plan)
+          : delayFor(s, ...args)
       action(s, ...args)
       if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
@@ -2043,6 +2058,7 @@
         if (s.forecourtShift) Forecourt.interrupt(s, physical)
         Inn.settle(s, physical)
         if (s.journey?.ticket) delete s.journey
+        if (s.hawkerShift?.kind === 'wok') Vendor.finishNoodles(s, physical, true)
         Venues.clear(s)
       }
       StreetCat.notice(s)

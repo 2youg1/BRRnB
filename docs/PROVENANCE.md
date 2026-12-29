@@ -18,6 +18,10 @@
 
 ## 游戏素材
 
+- [街边公厕与公共饮水点](WATERPOST.md)的亭子、闸杆、水台、挎包、双手、老冯和麻雀由项目内[场景画笔](../game/waterpost-art.js)和[交互代码](../game/waterpost-room.js)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图、缝合像素字体和[拟音](../game/foley.js)。
+
+- [交班小摊](HAWKER.md)的摊车、摊主、候餐人、灯笼、轮轴、饮水机、锅火与盒饭由项目内[像素绘图代码](../game/hawker-art.js)和[实物交互](../game/hawker-room.js)绘制，沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图和[拟音](../game/foley.js)。
+
 - [站棚、两侧公交、车厢、读卡机、旅客和过街路口](../game/transit-art.js)由项目内[像素画笔](../game/camp-pixel.js)绘制。车窗与街口远景取自本作各街区的街景图。车号和时刻表依照游戏路网生成。脚步、刷卡、车门和停车铃复用项目已有[拟音](../game/foley.js)。
 - [街口车辆](../game/road-art.js)和[货厢俯视图](../game/cargo.js)使用本项目的像素绘图代码。车漆与旧厂徽取自[虚构车源](../game/motorpool.js)，公交保留独立涂装。
 - [街口步道](../game/curb.js)的积雪、铺砖、行人、停车表、路障、指路牌、钥匙、货笼和面摊由本项目用 SVG 按像素绘制。远处街景沿用各区原有街道图。
@@ -45,6 +49,8 @@
 - [货棚、装卸工、猫和货车](../game/dock-yard.js)、[货物、推车、织带与棘轮](../game/dock-cases.js)以及[装卸现场](../game/dock-art.js)都由项目内原创像素绘图代码生成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../game/cargo.js)和已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车和寝具。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
+- [公共浴场](BATH.md)的三位守柜人、柜牌、喷头、木勺、闸板、工装、橡皮鸭、手部动作和水汽由项目内的[像素绘图](../game/bath-art.js)与[交互](../game/bath-room.js)原创。窗外沿用对应街区的像素画，室内文字沿用[缝合像素](FONTS.md)，锁扣和水管声沿用项目[拟音](../game/foley.js)。
+
 - [旅店绘图](../game/inn-art.js)和[动画](../game/inn.css)为项目内原创。前台、值夜员、走廊、房卡、寝具、浴室、电话、床头钟与手部动作用 Canvas 逐像素绘制。窗外复用项目内街景图集，标牌沿用[缝合像素](FONTS.md)，操作声沿用[拟音](../game/foley.js)。各店的班车、留言和故事为虚构。
 
 - [老板的表情图集](../game/art/foreman.png)由 OpenAI 图像生成工具于 2026 年 12 月 29 日依据项目方提供的参考图绘制。四列三行共十二格，原件未修改，供车行等场景按[人物动作](../game/foreman.js)取帧。可替换为同阵列图集，沿用上文的素材分发说明。
@@ -52,6 +58,7 @@
 
 - [补给站](../game/forecourt-art.js)和[泊车现场](../game/camp-steer.js)的车漆、车厢徽记和车型来自本项目的[车源目录](../game/motorpool.js)。按当下车辆在车身、盖板与镜中绘制。
 
+- [新湾数码与余电街柜](MOBILE.md)里的小容、接机台、旧手机、表线、备件、共享宝及收款设备由项目内[像素代码](../game/mobile-art.js)绘制。[操作现场](../game/mobile-room.js)沿用街区图集、[像素画笔](../game/camp-pixel.js)、项目字体与[拟音](../game/foley.js)。
 - [暖风工坊和技师阿岚](../game/power-bay-art.js)、[电源接点与试机仪表](../game/power-bay-bench.js)、[卷尺、升降机与手工具](../game/power-bay-tools.js)由项目内原创像素代码绘制。车身、涂装和窗外街景沿用项目的修车铺绘图、车源目录和街景图集，按当前车辆和实际街区取用。操作声音沿用[拟音](../game/foley.js)。
 - [门市和卖场](RETAIL.md)的店员、顾客、店内光影、货架、推车、门市样品与收银设备由项目内[像素绘图](../game/retail-art.js)和[样式](../game/retail.css)绘制。窗外沿用本区街景图集，商品采用已有[包装像素画](../game/aisle.js)，取货和结账使用原有[拟音](../game/foley.js)。
 

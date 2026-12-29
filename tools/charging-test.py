@@ -1,4 +1,5 @@
 import runpy
+from mobile_play import finish
 from pathlib import Path
 
 cabin = runpy.run_path(str(Path(__file__).with_name("cabin-test.py")))
@@ -27,10 +28,12 @@ def exercise(browser, url, _work):
         before = game.data()
         go("charge:take")
         game.layout()
-        assert "押金 ¥60" in page.locator(".confirm").inner_text()
-        go("no")
+        assert "押金 ¥60" in page.locator(".mb-room").inner_text()
+        assert not page.locator(".confirm").count()
+        go("mobile:leave")
         assert game.data() == before
-        go("charge:take", "yes")
+        go("charge:take")
+        finish(game)
         taken = game.data()
         assert taken["borrowedPower"]["plugged"] and taken["l"]["cash"] == before["l"]["cash"] - 6000
         assert "正在充电" in card.inner_text()
@@ -50,7 +53,8 @@ def exercise(browser, url, _work):
         go("bankPlug:off")
         assert "已计 ¥6" in card.inner_text()
         assert game.button("bankPlug:on").count() and "已拔线" in card.inner_text()
-        go("charge:return", "yes")
+        go("charge:return")
+        finish(game)
         returned = game.data()
         assert "borrowedPower" not in returned
         assert returned["l"]["cash"] == before["l"]["cash"] - 600
@@ -71,7 +75,8 @@ def exercise(browser, url, _work):
         game.layout()
         restore(game, "s.p.charge=0")
         plug(game)
-        go("charge:10", "yes")
+        go("charge:10")
+        finish(game)
         after = game.data()
         assert after["p"]["charge"] == 180
         assert after["l"]["notes"] == state["l"]["notes"] - 300

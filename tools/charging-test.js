@@ -12,7 +12,7 @@ const restore = (s, share = false) => {
 }
 function step(s, ...args) {
   const before = clone(s)
-  const next = W.step(s, ...args)
+  const next = require('./mobile-service.js').play(s, ...args)
   assert.equal(next.error, undefined, [...args, next.error].join('/'))
   assert.deepEqual(clone(s), before)
   assert.deepEqual(restore(next.s), clone(next.s))

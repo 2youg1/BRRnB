@@ -60,6 +60,26 @@
     chargeIssue(s, true)
       ? ''
       : row('wallet:cell', '接上旧充电宝', '接头松动 · 10 W · 18 分钟', '至多 280 mAh', 'battery')
+  function card(s, api) {
+    const issue = chargeIssue(s, false)
+    api.assert(!issue, issue)
+    api.assert(Ledger.post(s.l, 'wallet' + ++s.seq, '应急充电 · 插卡', -300, s.t, 0, 'card'))
+  }
+  function supply(s, bank, min, { advance, note }) {
+    const start = s.t
+    advance(s, min)
+    if (s.failure || s.mode === 'end') return
+    const title = bank ? '旧充电宝' : '公用应急线'
+    if (!Moisture.canCharge(s)) {
+      note(s, title, '手机亮了水滴灯，断开了充电线。')
+      return
+    }
+    const elapsed = Math.min(min, (s.t - start) / 60)
+    const added = Power.transfer(s.p, bank ? 10 : 1, elapsed, bank ? 280 : 45)
+    if (bank && added > 0) delete s.items.bank
+    const text = bank ? '扶住松动的插头，最后一格灯灭了。' : '卡退了出来，短线断电。'
+    note(s, title, text + (chargeable(s) ? '付款码能亮了。' : '机身冰凉，试试先捂热手机。'))
+  }
   function act(s, a, b, api) {
     const { assert, note, advance } = api
     const id = 'wallet' + ++s.seq
@@ -76,26 +96,10 @@
       note(s, '通信代收', '补扣 ¥' + (due / 100).toFixed(2) + '，账单已补齐。')
       return
     }
-    if (a === 'cell' || a === 'boost') {
-      const bank = a === 'cell'
-      const min = minutes(bank)
-      const start = s.t
-      const issue = chargeIssue(s, bank)
+    if (a === 'cell') {
+      const issue = chargeIssue(s, true)
       assert(!issue, issue)
-      if (!bank) assert(Ledger.post(s.l, id, '应急充电 · 插卡', -300, s.t, 0, 'card'))
-      advance(s, min)
-      if (s.failure || s.mode === 'end') return
-      const title = bank ? '旧充电宝' : '公用应急线'
-      if (!Moisture.canCharge(s)) {
-        note(s, title, '手机亮了水滴灯，断开了充电线。')
-        return
-      }
-      const elapsed = Math.min(min, (s.t - start) / 60)
-      const added = Power.transfer(s.p, bank ? 10 : 1, elapsed, bank ? 280 : 45)
-      if (bank && added > 0) delete s.items.bank
-      const text = bank ? '扶住松动的插头，最后一格灯灭了。' : '卡退了出来，短线断电。'
-      note(s, title, text + (chargeable(s) ? '付款码能亮了。' : '机身冰凉，试试先捂热手机。'))
-      return
+      return supply(s, true, minutes(true), api)
     }
     const draw = a === 'draw'
     assert(draw || a === 'deposit')
@@ -296,6 +300,9 @@
     pulse,
     valid,
     cashpoint,
+    card,
+    supply,
+    chargeIssue,
     chargeable,
     scanCost,
     paperPart,

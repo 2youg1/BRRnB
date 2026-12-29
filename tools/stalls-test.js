@@ -1,4 +1,5 @@
 'use strict'
+const counter = require('./hawker-service.js')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
@@ -8,14 +9,15 @@ const copy = (s) => JSON.parse(JSON.stringify(s))
 const local = (s) => Stalls.board(s).find((p) => p.z === s.loc)
 
 function go(s, ...args) {
-  const r = W.step(s, ...args)
+  const r = counter.play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
   return r.s
 }
 
 function refuse(s, ...args) {
   const snapshot = copy(s)
-  const r = W.step(s, ...args)
+  const r = counter.play(s, ...args)
+  if (args[0] === 'stall') assert.equal(W.step(s, ...args).s, s)
   assert.ok(r.error, 'Accepted ' + args.join(' '))
   assert.deepEqual(copy(r.s), snapshot)
   assert.deepEqual(copy(s), snapshot)

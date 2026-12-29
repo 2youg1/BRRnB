@@ -217,7 +217,7 @@ function stores() {
   wet.cabin.port = 65
   blocked(wet, 'd83', 'plug')
   blocked(wet, 'd82', 'plug')
-  const request = W.step(wired, 'charge', 'take')
+  const request = require('./mobile-service.js').play(wired, 'charge', 'take')
   assert.equal(request.error, undefined)
   const taken = request.s
   assert.ok(globalThis.Charging.connected(taken))

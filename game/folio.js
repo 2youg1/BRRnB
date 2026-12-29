@@ -10,7 +10,6 @@
     pages: '随车本',
     leaf: '冬日文库',
     supply: '进货簿',
-    stalls: '交班小摊',
     market: '街区工价',
     issues: '街头消息',
     receipts: '收支凭证',
@@ -335,8 +334,6 @@
         return Library.page(s, a, ui)
       case 'supply':
         return '<div class="fo-waybill"><time>' + W.when(s.t) + '</time>' + Supply.view(s, ui) + '</div>'
-      case 'stalls':
-        return Stalls.view(s, ui)
       case 'market':
         return bulletin(s, ui)
       case 'issues':

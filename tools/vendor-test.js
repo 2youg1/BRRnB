@@ -9,7 +9,10 @@ const player = (seed = 2030) => {
   return s
 }
 function doIt(s, ...cmd) {
-  const r = W.step(s, 'vendor', ...cmd)
+  const r =
+    s.hawkerShift?.kind === 'wok' && cmd[0] === 'drop'
+      ? W.step(s, 'hawker', 'quit', 'return')
+      : W.step(s, 'vendor', ...cmd)
   assert.ifError(r.error)
   assert(W.validSave(clone(r.s)), cmd.join('/'))
   return r.s
@@ -19,7 +22,24 @@ function fail(s, ...cmd) {
   assert(r.error, cmd.join('/'))
   assert.equal(s, r.s)
 }
-const tick = (s, wrong = false) => doIt(s, 'choose', String((V.challenge(s).right + Number(wrong)) % 3))
+function tick(s, wrong = false) {
+  if (s.vendor.shift.q.k !== 'noodles')
+    return doIt(s, 'choose', String((V.challenge(s).right + Number(wrong)) % 3))
+  fail(s, 'vendor', 'choose', String(V.challenge(s).right))
+  const first = Hawker.replay(s)
+  for (let i = 0; i < 120; i++) {
+    const cmd = require('./hawker-service.js').cook(s, wrong)
+    const r = W.step(s, ...cmd)
+    assert.ifError(r.error)
+    s = r.s
+    assert(W.validSave(clone(s)), cmd.join('/'))
+    if (!s.hawkerShift) return s
+    const p = Hawker.replay(s)
+    if (!first.loaded && p.loaded && (!wrong || p.misses)) return s
+    if (first.loaded && !first.box && p.box) return s
+  }
+  throw Error('炒面没有交齐。')
+}
 const done = (s) => tick(tick(tick(s)))
 const line = Platform.split({ kind: 'meal', subtotal: 20, minutes: 24, grams: 385, litres: 1 })
 assert.deepEqual([line.total, line.merchant, line.rider, line.platform, line.commission], [28, 13, 4, 11, 7])

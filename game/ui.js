@@ -494,10 +494,10 @@
   }
   const powerBankLink = () => {
     const r = Charging.status(s)
-    if (r) return row('nav:battery', '归还充电宝', '已计 ¥' + r.fee, '退 ¥' + r.refund, 'battery')
+    if (r) return row('charge:return', '归还充电宝', '已计 ¥' + r.fee, '退 ¥' + r.refund, 'battery')
     const q = Charging.tariff(s)
     return row(
-      'nav:battery',
+      'charge:street',
       '共享充电宝',
       Charging.shared + ' W · 每半小时 ¥' + q.rate,
       q.extra ? '加收 ¥' + q.extra : '可用现金',
@@ -657,7 +657,7 @@
           ? row('sell', '卖掉工具箱', '站前旧货摊', '+¥90', 'tool')
           : note('旧货摊回收工具箱。你手上没有。')
       case 'battery':
-        return row('replace', '换新电池', '5000 mAh · 90 分钟', '¥499', 'battery')
+        return row('replace', '新湾数码 · 交机检测', '换电池 ¥499 · 接口检修 ¥28', '进店', 'battery')
       case 'charge':
         return powerBankLink()
       case 'walk':
@@ -675,15 +675,19 @@
           ? '18:00–02:00'
           : place.kind === 'toilet'
             ? '全天开放 · ' + fee(Hydration.toilet.fee)
-            : Grocer.channels({ ...s, loc: n }).find(
-                (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
-              )?.hours
+            : place.kind === 'water'
+              ? '全天开放 · 免费接杯水'
+              : Grocer.channels({ ...s, loc: n }).find(
+                  (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+                )?.hours
     const link =
       n !== s.loc
         ? line(address, hours) + travel(n)
         : place.kind === 'toilet'
           ? Exposure.toiletLink(s, ui) || line(address, hours)
-          : row(place.go, address, hours, '前往', 'pin')
+          : place.kind === 'water'
+            ? Exposure.waterLink(s, ui) || line(address, hours)
+            : row(place.go, address, hours, '前往', 'pin')
     return '<div class="am-address">' + link + act('unmark', '移除标记') + '</div>'
   }
   function area(n, selected = -1) {
@@ -745,6 +749,7 @@
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
       (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
+      (s.waypoint === 'water-' + n ? '' : Exposure.waterLink(s, ui)) +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
       Motors.link(s, ui) +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
@@ -1117,7 +1122,7 @@
     const shift = Venues.active(s)
     if (shift && s.mode === 'city' && ![shift, 'settings', 'credits'].includes(get())) path = [shift]
     if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
-    if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
+    if (s?.vendor?.shift && !shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && !s.transitShift && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get()))
       path = ['journey']
@@ -1323,6 +1328,10 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (k === 'stalls' || k === 'vendor:noodles') {
+      HawkerRoom.door(k)
+      k = 'hawker'
+    }
     if (k === 'aisle:market') return run(['produce', 'enter', 'market'], '', true)
     if (k === 'aisle:shop' || k === 'aisle:mart' || k === 'aisle:depot')
       return run(['retail', 'door', k.slice(6)], '', true)
@@ -1390,7 +1399,7 @@
       return
     }
     if (
-      ['drive', 'inn', 'transit', 'retail', 'produce'].includes(args[0]) &&
+      ['drive', 'inn', 'transit', 'retail', 'produce', 'hawker'].includes(args[0]) &&
       $('#notice').classList.contains('rejected')
     )
       $('#notice').className = ''
@@ -1421,7 +1430,10 @@
     else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
     else if (old.retailShift)
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
-    else if (old.innShift) path = ['area:' + s.loc]
+    else if (old.mobileShift && !s.bench && !s.shift)
+      path = [Mobile.service(old.mobileShift) ? 'area:' + s.loc : 'battery']
+    else if (old.waterpostShift) path = []
+    else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
         args[0] === 'camp' || Camp.ticket(old.campShift.kind)
@@ -1452,7 +1464,8 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && args[0] !== 'scratch' && !s.transitShift) Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && args[0] !== 'scratch' && !s.mobileShift && !s.transitShift)
+      Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
       const item = $('.cargo-cutaway .' + moving)
@@ -1690,6 +1703,9 @@
       run(['camp', bay, b ?? ''])
       return
     }
+    if (k === 'wallet' && a === 'boost') return run(['mobile', 'door', 'boost'], '', true)
+    if (k === 'cabin' && a === 'repair') return run(['mobile', 'door', 'port'], '', true)
+    if (k === 'mobile') return run([k, a, b], '', true)
     const room = Venues.get(get())?.view()
     if (get() === 'energy' && k === 'forecourtview') {
       ForecourtRoom.select(s, a, b)
@@ -2061,7 +2077,6 @@
       case 'vendor':
       case 'resale':
       case 'retrofit':
-      case 'stall':
       case 'pantry':
       case 'energy':
       case 'garage':
@@ -2217,54 +2232,10 @@
         confirm(q.name + ' · ' + Power.ceiling + ' W', detail + '。', '接上充电线', [k, a, b], 'battery')
         break
       }
-      case 'charge': {
-        const args = [k, a]
-        if (a === 'return') {
-          const q = Charging.quote(s, a)
-          if (q.issue) return show(q.issue, true)
-          confirm(
-            '归还充电宝',
-            '租金 ¥' + q.fee + ' · 押金退回 ¥' + q.refund + '。用时 ' + q.duration + ' 分钟。',
-            '确认归还',
-            args,
-            'battery'
-          )
-        } else if (a === 'take') {
-          const q = Charging.quote(s, a)
-          if (q.issue) return show(q.issue, true)
-          const text =
-            '押金 ¥' +
-            Charging.deposit +
-            (q.extra ? ' · 服务费 ¥' + q.extra : '') +
-            '。' +
-            q.duration +
-            ' 分钟后取走。每开始半小时 ¥' +
-            q.rate +
-            '，租金封顶 ¥' +
-            Charging.deposit +
-            '。归还时停表。'
-          confirm('借走充电宝', text, '支付 ¥' + q.fee, args, 'battery')
-        } else {
-          const q = Charging.short(s, a, true)
-          if (q.issue && !q.dark) return show(q.issue, true)
-          const text =
-            (q.dark ? '最多 ' : '') +
-            '¥' +
-            q.fee +
-            ' · ' +
-            (q.dark ? '最长 ' : '共 ') +
-            q.duration +
-            ' 分钟。' +
-            (q.delay ? '其中排队约 ' + q.delay + ' 分钟。' : '') +
-            (q.dark ? '接上后按实计费。' : q.limited ? '这台电量有限。' : '') +
-            '用完原地归还。'
-          ask('原地租用 · ' + Charging.shared + ' W', text, '确认租用', () => run(args, 'battery'))
-        }
-        break
-      }
+      case 'charge':
+        return run(['mobile', 'door', a], '', true)
       case 'replace':
-        confirm('更换电池', '新湾数码 · ¥499，90 分钟。旧电池交给店内回收。', '确认更换', ['replace'], 'battery')
-        break
+        return run(['mobile', 'door', 'shop'], '', true)
       case 'sell':
         confirm('卖掉工具箱', '旧货摊出价 ¥90。工具一起交出，交易后无法取回。', '成交', ['sell'])
         break

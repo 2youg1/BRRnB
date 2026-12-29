@@ -198,7 +198,9 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days = [],
     subscriptions = {},
     actions = {}
-  let retailInputs = 0,
+  let waterpostInputs = 0,
+    mobileInputs = 0,
+    retailInputs = 0,
     roadInputs = 0,
     pedalStrokes = 0
   let calls = 0,
@@ -240,6 +242,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const mobile = require('./mobile-service.js')
+    if (mobile.handles(s, ...args)) {
+      do {
+        if (!act(...mobile.command(s, ...args))) {
+          if (s.mobileShift) assert.ok(act('mobile', 'leave'))
+          return false
+        }
+      } while (s.mode === 'city' && s.mobileShift)
+      if (s.mode !== 'city') return false
+      increment(commands, args[0])
+      return true
+    }
     const bay = require('./power-bay-service.js')
     if (bay.handles(s, ...args)) {
       if (!act(...bay.open(...args))) return false
@@ -254,6 +268,15 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       increment(commands, args.join(' '))
       return true
     }
+    const hawker = require('./hawker-service.js')
+    if (hawker.handles(s, ...args)) {
+      do {
+        if (!act(...hawker.command(s, args[1], args[2]))) return false
+      } while (s.hawkerShift && s.mode === 'city')
+      if (s.mode !== 'city') return false
+      increment(commands, args[0] + ' ' + args[1])
+      return true
+    }
     const market = require('./produce-service.js')
     if (market.handles(s, ...args)) {
       const done = market.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
@@ -265,6 +288,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       const done = retail.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
       if (s.retailShift) assert.ok(act('retail', 'leave', 'return'))
       return !!done && !done.retailShift && done.mode === 'city'
+    }
+    const bath = require('./bath-service.js')
+    if (bath.handles(s, ...args)) {
+      const done = bath.visit(s, (_, ...input) => (act(...input) ? s : null))
+      if (s.bathShift) assert.ok(act('bath', 'leave', 'forfeit'))
+      return !!done && !done.bathShift && done.mode === 'city'
     }
     const hotel = require('./hotel-service.js')
     if (hotel.handles(s, ...args)) {
@@ -291,9 +320,13 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       roadInputs++
       if (route.pedal(args[1])) pedalStrokes++
     }
+    if (args[0] === 'waterpost') waterpostInputs++
     if (args[0] === 'retail' && args[1] !== 'door') retailInputs++
+    if (args[0] === 'mobile' && args[1] !== 'door') mobileInputs++
     assert.ok(
-      ++calls - roadInputs - retailInputs < 7000 &&
+      ++calls - roadInputs - retailInputs - waterpostInputs - mobileInputs < 7000 &&
+        waterpostInputs < 5400 &&
+        mobileInputs < 2100 &&
         retailInputs < 3600 &&
         roadInputs < 7200 &&
         pedalStrokes < 4800,
@@ -305,7 +338,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       const row = (actions[d()] ??= { attempts: 0, rejected: 0, charges: 0, subscriptions: [] })
       row.attempts++
       if (r.error) row.rejected++
-      else if (args[0] === 'charge') row.charges++
+      else if (args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift.plan !== 'boost') row.charges++
       else if (args[0] === 'subscribe') row.subscriptions.push(args.slice(1).join(':'))
     }
     if (r.error) {
@@ -320,6 +353,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'retrofit',
           'curtain',
           'care',
+          'waterpost',
           'sleep',
           'inn',
           'winter',
@@ -365,6 +399,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (args[0] === 'floor' && s.loc === 8 && [2, 4].includes(args[1])) confined++
     if (args[0] === 'clockin' || args[0] === 'reserve') attempts++
     s = r.s
+    if (args[0] !== 'waterpost' && s.waterpostShift) {
+      while (s.waterpostShift && s.mode === 'city')
+        assert.ok(act(...require('./waterpost-service.js').command(s)))
+    }
     if (args[0] !== 'forecourt') {
       while (s.forecourtShift && s.mode === 'city') {
         if (!act(...require('./forecourt-service.js').command(s))) {
@@ -375,7 +413,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         }
       }
     }
-    if (args[0] !== 'rhinitis' && Rhinitis.pending(s)) {
+    if (args[0] !== 'rhinitis' && !s.mobileShift && Rhinitis.pending(s)) {
       if (s.rhinitis.scene === 1) assert.ok(act('rhinitis', 'unfold'))
       assert.ok(act('rhinitis', 'pocket'))
     }

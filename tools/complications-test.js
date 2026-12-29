@@ -113,7 +113,7 @@ for (const change of [
   assert.ok(!C.valid({ ...rescue, complications: { ...rescue.complications, ...change } }))
 }
 function step(s, ...args) {
-  const q = W.step(s, ...args)
+  const q = require('./waterpost-service.js').play(s, ...args)
   assert.ok(!q.error, String(args) + ' ' + q.error)
   assert.ok(W.validSave(q.s), 'unrestorable ' + args)
   return q.s
