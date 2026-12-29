@@ -5,6 +5,7 @@
     silver = '#90acc2',
     snow = '#e6effd',
     light = '#fff1c4'
+  const ready = (art) => art.complete && art.naturalWidth > 0
   function type(q) {
     if (q.kind === 'sign' && q.c.missed) return 'ramp'
     if (!q.c.step && q.zone === 0) return 'port'
@@ -69,7 +70,7 @@
         r(x, y, 1, 1 + n(4), night ? '#8ea0c271' : '#f3f7ff96')
       }
     }
-    if (art.naturalWidth) {
+    if (ready(art)) {
       const vw = Math.floor(art.naturalWidth / 2),
         vh = Math.floor(art.naturalHeight / 2)
       const cut = vh * 0.295
@@ -141,6 +142,45 @@
     grad(0, 0.67 * h, w, 0.33 * h, '#abc6f200', night ? '#50638838' : '#ecceb976')
     grit(0, 0, w, h, w * h * 0.14, '#cadff813', '#17265112', 2)
     return sky
+  }
+  function riverside(w, h, night) {
+    const back = A.off(w, h)
+    const { r, l, grad, grit, p } = A.brush(back)
+    const n = A.random(4674)
+    grad(0, 0, w, h, night ? '#273c61' : '#7185a1', night ? '#1c3154' : '#748eae', night ? '#11213f' : '#547496')
+    for (let i = 0; i < 72; i++) {
+      const x = n(w)
+      r(x, 0, n(25) + 3, 1 + n(4), night ? '#182a4b' : '#425676')
+      if (n(3) === 0) {
+        r(x + 2, 3, 3, 2, night ? '#ffb363' : '#ecd89f')
+        for (let u = 0; u < 20; u++) {
+          const depth = n(h * 0.62)
+          r(x - 2 + n(5) - depth * 0.06, 5 + depth, n(2 + depth * 0.1) + 2, 1, u % 2 ? '#ffbc585b' : '#c693754b')
+        }
+      }
+    }
+    for (let j = 0; j < 170; j++) {
+      const y = 4 + n(h - 4),
+        x = n(w),
+        span = (4 + n(27)) * (0.2 + y / h)
+      l(x, y, x + span, y, j % 2 ? '#bce4ff40' : '#08153040')
+      if (j % 7 === 0) {
+        p(
+          night ? '#52698b' : '#c8d9e3',
+          x,
+          y,
+          x + span * 0.8,
+          y - 1,
+          x + span * 1.7,
+          y + 2,
+          x + span * 0.4,
+          y + 4
+        )
+        r(x + span * 0.2, y + 2, span * 0.9, 1, '#e5efef73')
+      }
+    }
+    grit(0, 0, w, h, w * h * 0.06, '#d2ecfb19', '#080e2632', 2)
+    return back
   }
   const roads = new Map()
   function road(q) {
@@ -386,25 +426,67 @@
     return image
   }
   function frontage(art, zone, index) {
-    if (!art.naturalWidth) return null
     const { naturalWidth: w, naturalHeight: h } = art
     const image = A.off(176, 184)
-    const { c, r, grit } = A.brush(image)
-    c.drawImage(
-      art,
-      (zone % 2) * w * 0.5 + w * (0.01 + 0.082 * index),
-      ((zone % 4) >> 1) * h * 0.5 + h * 0.169,
-      w * 0.081,
-      h * 0.218,
-      0,
-      0,
-      176,
-      184
-    )
+    const { c, r, grit, l, glow } = A.brush(image)
+    const walls = ['#735047', '#505669', '#596673', '#6f5040']
+    r(0, 0, 176, 184, walls[(zone + index) % 4])
+    r(0, 0, 176, 6, snow)
+    r(0, 6, 176, 3, silver)
+    for (let n = 0; n < 9; n++) {
+      r(12 + n * 18, 15, 13, 36, ink)
+      r(14 + n * 18, 18, 9, 30, (index + n) % 3 ? '#334360' : '#eab86c')
+      r(12 + n * 18, 33, 13, 2, ink)
+      r(11 + n * 18, 51, 15, 3, snow)
+    }
+    r(5, 61, 166, 38, ink)
+    r(8, 65, 160, 30, index % 3 ? '#813e35' : '#26526b')
+    for (let x = 0; x < 5; x++) {
+      r(24 + x * 30, 72, 16, 16, '#e7d49f')
+      r(26 + x * 30, 74, 12, 12, '#977552')
+    }
+    r(0, 97, 176, 5, snow)
+    r(5, 103, 166, 72, ink)
+    for (let n = 0; n < 5; n++) {
+      const x = 10 + n * 32
+      r(x, 108, 27, 62, n === 3 ? '#875c41' : '#d98f52')
+      r(x, 110, 27, 5, '#fff0b2')
+      r(x, 146, 27, 4, ink)
+      l(x + 12, 110, x + 12, 168, ink)
+      for (let u = 0; u < 5; u++)
+        r(x + u * 5, 137 - (u % 3) * 3, 4, 9 + (u % 3) * 3, ['#51607a', '#b24a34', '#73442f'][u % 3])
+      glow(x + 12, 124, 28, '#ffb555', 0.37)
+    }
+    r(4, 176, 168, 8, silver)
+    r(8, 178, 157, 3, snow)
+    if (ready(art))
+      c.drawImage(
+        art,
+        (zone % 2) * w * 0.5 + w * (0.01 + 0.082 * index),
+        ((zone % 4) >> 1) * h * 0.5 + h * 0.169,
+        w * 0.081,
+        h * 0.218,
+        0,
+        0,
+        176,
+        184
+      )
     r(0, 0, 4, 184, ink)
     r(4, 0, 1, 184, silver)
     grit(0, 0, 176, 184, 1486)
     return image
   }
-  globalThis.DrivePixels = Object.freeze({ type, skyline, road, car, walker, frontage, evergreen, drift, crates })
+  globalThis.DrivePixels = Object.freeze({
+    ready,
+    type,
+    skyline,
+    riverside,
+    road,
+    car,
+    walker,
+    frontage,
+    evergreen,
+    drift,
+    crates,
+  })
 })()

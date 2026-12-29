@@ -199,6 +199,7 @@
     return {
       ...r,
       gate,
+      short: !j.freight && j.km < 11 && !w.storm && !gust,
       a,
       heavy,
       wind,
@@ -338,6 +339,7 @@
     }
     if (a === 'reverse') {
       assert(h.z && !h.v, '车停稳再挂倒挡。')
+      assert(!h.bay || h.z > 1720, '已经退到街口了。')
       Object.assign(h, { z: h.bay ? 1720 : 0, v: 0, x: 0, angle: 0, drift: 0, pulse: h.bay ? 1 : 0 })
       Object.assign(c, { brake: false, mirror: '', report: h.bay ? 'retreat' : 'reverse' })
       leg(s, 1, api, 0)
@@ -532,6 +534,9 @@
         !['', 'left', 'ahead', 'right'].includes(a.bay) ||
         (a.bay && (a.mark !== 2 || a.z < 1720 || Math.abs(a.x) > 118 || c.done)) ||
         (a.z && !a.pulse) ||
+        (a.z === 0 && (a.v > 16 || a.x || a.drift)) ||
+        (!a.v && a.drift) ||
+        a.mark < Math.floor((a.z * 3) / gate) ||
         (c.done && (a.z || a.mark || a.v || a.angle || a.drift || a.pulse || a.x))
       )
         return false
