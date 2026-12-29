@@ -185,6 +185,7 @@
         )
         details = (q.express ? '专送 · 同楼两单' : '拼送 · 顺街 ' + q.n + ' 单') + '，每单一份炒面。'
       } else {
+        q.wok = true
         q.base = 5 + kitchen.price
         q.fee = q.base + Math.max(6, Math.ceil(supply.price / 5)) * (count - q.own) + q.own
         q.stages = [20 + 2 * q.own + fatigue, 10 + 10 * count + jam, 15 + count * 3]
@@ -529,11 +530,11 @@
   const charge = (q) => q.fee - (q.fuel || 0)
   const result = (q, misses) => Math.max(1, receipt(q).gross - Math.min(6, misses * 2))
   const wage = (q) => 'stall' + serial(q.at)
-  function finish(s, api, drop = false) {
+  function finish(s, api, drop = false, extra = 0) {
     const shift = active(s),
       { q, txn } = shift,
       { k, at, z } = q
-    const misses = calls(s, shift).filter(Boolean).length
+    const misses = Math.min(3, calls(s, shift).filter(Boolean).length + extra)
     const amount = drop ? 0 : result(q, misses)
     s.vendor.book.push({
       k,
@@ -584,6 +585,11 @@
     )
     api.advance(s, 0)
   }
+  function finishNoodles(s, api, drop, extra) {
+    api.assert(active(s)?.q.k === 'noodles', '没有要交的炒面。')
+    delete s.hawkerShift
+    finish(s, api, drop, extra)
+  }
   function bookTruck(s, route, api) {
     const o = offer(s, 'freight')
     api.assert(!o.reason, o.reason)
@@ -609,6 +615,7 @@
     const { assert, energy, note, pay, advance } = api
     const current = active(s)
     if (current) {
+      assert(current.q.k !== 'noodles', '炒面要在灶前交餐。')
       if (a === 'drop' && k === 'yes') return finish(s, api, true)
       assert(a === 'choose', '先把手里的单交回。')
       const check = challenge(s),
@@ -672,6 +679,7 @@
         for (let i = 0; i < n; i++) assert(Provisions.take(s, id), '备菜数量有变。')
     }
     s.vendor.shift = { q, txn, picks: [] }
+    if (k === 'noodles') Hawker.restore(s, true)
     note(
       s,
       o.name + ' · 已领单',
@@ -794,8 +802,10 @@
         picks.length < 3 &&
         picks.every((i) => int(i, 0, 2)) &&
         validStart(shift) &&
-        s.t ===
-          (shift.ready ?? q.at) + 60 * (spent(q, picks.length) + calls(s, shift).filter(Boolean).length * wait)
+        (q.k === 'noodles'
+          ? Hawker.workValid(s, calls(s, shift).filter(Boolean).length)
+          : s.t ===
+            (shift.ready ?? q.at) + 60 * (spent(q, picks.length) + calls(s, shift).filter(Boolean).length * wait))
       )
     } catch {
       return false
@@ -1092,6 +1102,8 @@
     )
   }
   globalThis.Vendor = Object.freeze({
+    finishNoodles,
+    caller,
     bookTruck,
     collectTruck,
     offer,

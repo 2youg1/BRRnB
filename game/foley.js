@@ -543,6 +543,15 @@ function action(old, s, args, still = false) {
     else if (key === 'dial') gesture('dial')
     else if (key === 'take' || key === 'collect') gesture('page')
     else gesture('pin', 0, 1.2, 0.9)
+  } else if (cmd === 'hawker') {
+    if (key === 'flip' || key === 'soy' || key === 'splash') {
+      gesture('bench', 0, 1.1, 1.24)
+      if (!still) gesture('mist', 0.15, 1.45, 1.24)
+    } else if (key === 'fire') gesture('dial')
+    else if (['water', 'press', 'drain', 'ladle'].includes(key)) gesture('sip', 0, 1.06, 1.13)
+    else if (['sleeve', 'wrap', 'flap'].includes(key)) gesture('canvas')
+    else if (['hand', 'collect', 'box', 'nest'].includes(key)) gesture('hand')
+    else gesture(key === 'order' ? 'pin' : 'clasp')
   } else if (cmd === 'galley') {
     if (key === 'lay' || key === 'flip' || key === 'lift') {
       gesture('bench', 0, 1.2, key === 'lift' ? 1.2 : 0.96)
