@@ -3,7 +3,8 @@
   const sites = {
     2: {
       sign: '里巷澡堂',
-      house: '老池',
+      mascot: '桥墩',
+      mark: '白床单上多了两行蹼印。梅姨写了张纸条，催桥墩补交洗衣费。',
       finish: '花洒冲沫',
       keeper: '梅姨',
       lines: [
@@ -15,7 +16,8 @@
     },
     14: {
       sign: '里巷热水房',
-      house: '小灶',
+      mascot: '红星',
+      mark: '红星的值日章盖歪了，盆底那条鲤鱼刚好驮住它。',
       finish: '搪瓷盆兑水',
       keeper: '老鲁',
       lines: [
@@ -27,7 +29,8 @@
     },
     19: {
       sign: '温泉浴场',
-      house: '泉池',
+      mascot: '塔塔',
+      mark: '塔塔在工装上站了一会儿。白婶给它也开了张半票。',
       finish: '引泉入池',
       keeper: '白婶',
       lines: [
@@ -112,6 +115,7 @@
       brook,
       loose,
       register,
+      prior: s.history.some((e) => e.title === plan.name && e.text.includes(sites[z].mark)),
       damp: (i) => i === 2 || (i === 1 && humid),
       number: (i) => marks[i] + numbers[i],
     }
@@ -134,7 +138,11 @@
     const late = m.stage !== 'jet'
     const noise = q.repair && !tank
     const low = late && noise
-    const bias = tank ? 0 : shared ? 1 - Number(late || q.rush) - Number(late && q.rush) : -1
+    const bias = tank
+      ? -(q.rush && !q.repair ? 1 : 0)
+      : shared
+        ? 1 - Number(late || q.rush) - Number(late && q.rush)
+        : -1
     const rate = Math.max(0, Math.min(4, m.valve + bias - Number(q.u.water > 0 && !tank) - Number(low)))
     const hot = low
       ? 21
@@ -161,11 +169,22 @@
   function move(q, m, a, b) {
     const n = Number(b),
       v = m.stage
+    if (['borrow', 'wet', 'scoop', 'dip', 'hang', 'fan'].includes(a)) match(b === '', '先认清手里的东西。')
     const dial = (min, max) => {
       match(range(n, min, max) && String(n) === b, '档位没对准。')
       m[a] = n
     }
-    if (v === 'shoes' && a === 'boots') {
+    if (v === 'shoes' && a === 'borrow') {
+      match(!m.duck, '小鸭已经坐在我的腕带上了。')
+      m.duck = true
+    } else if (v === 'jet' && a === 'float') {
+      match(m.duck && !m.stamp, '小鸭在柜台等下一班。')
+      match(String(m.head) === b && m.head >= 0, '先挑好一只喷头。')
+      const f = flow(q, m)
+      match(f.rate > 1 && f.rate < 4, f.rate > 3 ? '水太急，小鸭站不住脚。' : '水太小，漂不起来。')
+      match(warm(f), f.temp < 36 ? '小鸭缩着脖子，要再热一点。' : '小鸭的红嘴变白了，水太烫。')
+      m.stamp = true
+    } else if (v === 'shoes' && a === 'boots') {
       match(String(m.tag) === b, '锁舌顶住了。腕上的牌是「' + q.number(m.tag) + '」。')
       m.stage = 'jet'
       m.min += 6
@@ -237,12 +256,15 @@
       right: 3,
       clean: 0,
       aired: false,
+      duck: false,
+      stamp: false,
       cut: 0,
     }
     for (let i = 0; i < p.steps.length; i++) {
       const step = p.steps[i]
       match(Array.isArray(step) && step.length === 2 && step.every((v) => typeof v === 'string' && v.length <= 8))
       const [a, b] = step
+      if (tweaks.includes(a)) match(!p.steps.slice(m.cut, i).some((e) => e[0] === a))
       move(q, m, a, b)
       if (!tweaks.includes(a)) m.cut = i + 1
     }
@@ -312,7 +334,7 @@
     if (a === 'punch') {
       const reason = barred(s, q)
       match(!reason, reason)
-      match(!p.id && b === String(p.tag), '请核对手里的柜牌。')
+      match(!p.id && api.index(b) === p.tag, '请核对手里的柜牌。')
       api.counter(s, q.plan.name, q.plan.fee)
       p.id = s.l.entries.findLast((e) => e.label === q.plan.name).id
       api.note(s, q.plan.name, '剪票 ¥' + q.plan.fee + '，领了「' + q.number(p.tag) + '」柜牌。工装随票换洗。')
@@ -341,7 +363,7 @@
     s.relax = Math.max(s.relax, q.plan.rest)
     s.strain = Math.max(0, s.strain - q.plan.rest)
     s.warmUntil = Math.max(s.warmUntil, s.t + W.H)
-    api.note(s, q.plan.name, (q.heavy ? '手腕终于没那么沉了。' : '袖口干净了。') + q.echo)
+    api.note(s, q.plan.name, (q.heavy ? '手腕终于没那么沉了。' : '袖口干净了。') + (m.stamp ? q.mark : q.echo))
     delete s.bathShift
   }
   globalThis.Bath = Object.freeze({
