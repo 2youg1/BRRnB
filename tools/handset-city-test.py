@@ -1,3 +1,4 @@
+from drive_play import finish_driving
 import functools
 import http.server
 import shutil
@@ -82,6 +83,7 @@ def check(browser, base):
             go('nav:time')
             while data()['t'] < order['due']:
                 go('walk:block')
+                finish_driving(page, go)
                 page.wait_for_timeout(300)
             go('nav:aisle:orders')
             assert data()['t'] >= order['due']

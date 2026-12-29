@@ -1248,6 +1248,7 @@
     }
     if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
     if (cmd === 'wallet' && ['boost', 'cell'].includes(a) && !s.journey) return Purse.act(s, a, b, api)
+    if (cmd === 'transit') return Transit.act(s, a, b, api)
     if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
     if (cmd === 'civic') return Benefits.act(s, a, api)
     if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
@@ -2042,7 +2043,8 @@
       if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
         Hydration.relieve(s)
-      if (!s.forecourtShift && (!leaving || s.journey || s.loaded)) afterAction(s, minor)
+      if (!s.forecourtShift && (!leaving || s.journey || s.loaded) && !(args[0] === 'travel' && s.transitShift))
+        afterAction(s, minor)
       if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
       Linqin.echo(s, state.t, args[0], note)
       if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
@@ -2053,6 +2055,7 @@
       if (s.mode === 'end') {
         if (s.forecourtShift) Forecourt.interrupt(s, physical)
         Inn.settle(s, physical)
+        if (s.journey?.ticket) delete s.journey
         Venues.clear(s)
       }
       StreetCat.notice(s)

@@ -2,7 +2,18 @@
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'atlas-art', 'atlas', 'road-art'])
+for (const part of [
+  'cargo',
+  'power',
+  'ledger',
+  'incidents',
+  'city',
+  'world',
+  'atlas-art',
+  'atlas',
+  'road-art',
+  'transit-room',
+])
   require('../game/' + part + '.js')
 const { W, Journey, Atlas, AtlasArt, Tasks } = globalThis
 const ui = Object.fromEntries(
@@ -23,7 +34,7 @@ function render(s, key) {
   assert.deepEqual(s, before)
   assert.equal(html, Journey[key](s, ui))
   assert.doesNotMatch(html, /NaN|undefined|Infinity/)
-  assert.match(html, /class="ra-film"/)
+  assert.match(html, s.transitShift ? /class="ts-scene ts-stop".+canvas/ : /class="ra-film"/)
   return html
 }
 const start = next(W.create(2030, 'easy'), 'leave')
@@ -114,10 +125,11 @@ assert.equal(back.loc, start.loc)
 assert.match(render(back, 'curb'), /已折返/)
 const sold = transact(next(start, 'garage', 'review', 'sell'), 'sell', undefined, next)
 const bus = next(sold, 'travel', 2)
-assert.match(render(bus, 'view'), /公交前窗/)
+assert.match(render(bus, 'view'), /公交站/)
 assert.doesNotMatch(render(bus, 'view'), /方向盘摸着冰凉|体感\s*-?\d/)
 assert.doesNotMatch(render(bus, 'view'), /货厢/)
-assert.doesNotMatch(render(next(bus, 'drive', 'on'), 'curb'), /货厢/)
+assert.ok(W.step(bus, 'drive', 'on').error)
+assert.doesNotMatch(render(through(next, bus), 'curb'), /货厢/)
 const job = W.orders(start).find((j) => j.count && j.from === start.loc && !j.pro)
 const loaded = require('./dock-service.js').finish(next(next(start, 'reserve', job.id), 'load'), next)
 const cargo = new RegExp('已装' + job.count + '笼')

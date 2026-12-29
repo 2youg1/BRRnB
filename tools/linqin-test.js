@@ -5,7 +5,7 @@ const { W, Power, Linqin, Platform } = globalThis
 const { H, D } = W
 const restore = (s) => W.restore(JSON.parse(JSON.stringify(s)))
 function step(s, ...args) {
-  const result = W.step(s, ...args)
+  const result = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
   assert.equal(result.error, undefined, args.join(' ') + ' ' + result.error)
   assert.ok(W.validSave(restore(result.s)), args.join(' ') + ' invalid after ' + W.clock(s.t))
   return result.s

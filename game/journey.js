@@ -61,39 +61,19 @@
       assert(!s.journey && !s.bench && !s.shift && !s.loaded && W.zones[to] && to !== s.loc, '还有一段路要走。')
       const ticket = s.forecourtShift
       const route = ticket?.route || W.road(s, s.loc, to)
-      if (route.walk) {
-        s.inside = null
-        s.walking = 'walk'
-        try {
-          api.timed(s, 'travelMinutes', route.min)
-        } finally {
-          delete s.walking
-        }
-        if (s.mode === 'city') {
-          s.loc = to
-          note(
-            s,
-            '步行抵达' + W.zones[to][0],
-            route.via + ' · ' + route.km + ' 公里，走了 ' + route.min + ' 分钟。'
-          )
-        }
-        return
-      }
-      const bus = !!route.bus
-      const unfit = !bus && CabinAir.driveIssue(s)
+      if (route.walk || route.bus) return Transit.start(s, to, route, api)
+      const unfit = CabinAir.driveIssue(s)
       assert(!unfit, unfit)
       if (!ticket && route.energy?.add) return Forecourt.trip(s, 'travel', to, route, api)
-      const busStop = route.shuttle
-      const wait = busStop ? busStop.walk + busStop.wait : route.energy?.delay || 0
+      const wait = route.energy?.delay || 0
       const first = wait + Math.ceil((route.min - wait) / 2)
-      if (bus) pay(s, (busStop ? '接驳 · ' : '公交 · ') + W.zones[to][0], route.fee)
-      else Energy.burn(s, route, api)
+      Energy.burn(s, route, api)
       s.inside = null
       s.journey = {
         from: s.loc,
         to,
         first,
-        bus,
+        bus: false,
         wait,
         km: route.km,
         started: ticket?.at ?? s.t,
@@ -101,29 +81,9 @@
         bridge: route.bridge,
         via: route.via + (route.notice ? ' · ' + route.notice : ''),
       }
-      if (busStop) {
-        s.transit = true
-        try {
-          s.walking = 'walk'
-          api.timed(s, 'travelMinutes', busStop.walk)
-          if (s.failure || s.mode === 'end') return
-          if (busStop.wait) {
-            s.walking = 'porch'
-            api.timed(s, 'travelMinutes', busStop.wait)
-          }
-        } finally {
-          delete s.walking
-          delete s.transit
-        }
-        if (s.failure || s.mode === 'end') return
-        note(s, busStop.stop, W.clock(s.t) + ' · ' + busStop.sign + '发车。')
-      }
-      const risk = bus ? '' : drivingRisk(s, to)
-      if (bus) leg(s, busStop ? first - wait : first, api, route.km / 2)
-      else {
-        Driving.start(s.journey)
-        leg(s, ticket ? 1 : wait + 1, api, 0.5)
-      }
+      const risk = drivingRisk(s, to)
+      Driving.start(s.journey)
+      leg(s, ticket ? 1 : wait + 1, api, 0.5)
       incident(s, risk, api)
       return
     }
@@ -198,6 +158,7 @@
       return false
     const j = s.journey
     if (!j) return true
+    if (j.ticket !== undefined) return j.ticket === 1 && s.transitShift?.kind === 'bus' && Transit.valid(s)
     if (
       (j.impact !== undefined && (j.bus || typeof j.impact !== 'string' || !Object.hasOwn(impacts, j.impact))) ||
       (j.stopped !== undefined && j.stopped !== true) ||
@@ -385,6 +346,7 @@
     return '手脚还算暖和'
   }
   function view(s, { note, row, line, primary, fee }) {
+    if (s.transitShift) return TransitRoom.view(s)[1]
     const j = s.journey
     const arrival = s.t + j.left * 60
     const car = !j.bus

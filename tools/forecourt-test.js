@@ -27,7 +27,7 @@ function read(s) {
 }
 function next(s, ...args) {
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
   assert.ifError(r.error)
   assert.deepEqual(s, before)
   return read(r.s)

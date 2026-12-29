@@ -329,36 +329,46 @@
     )
   }
 
+  function plan(s, which) {
+    const porch = which === 'porch'
+    const loop = Object.hasOwn(loops, which) && loops[which]
+    return {
+      label: routes[s.loc][Number(porch)],
+      min: loop ? loop[0] : porch ? 25 : 45,
+      loop,
+      porch,
+    }
+  }
   function walk(s, which, api) {
     api.assert(!s.loaded, '工单还没签收。')
-    if (Object.hasOwn(loops, which)) {
-      const [minutes, label, detail] = loops[which]
-      const stop = Math.min(s.t + minutes * 60, W.end)
-      const cold = Frost.canShelter(s)
-      s.walking = 'walk'
-      try {
-        while (s.t < stop && s.mode === 'city') {
-          api.advance(s, Math.min(5, (stop - s.t) / 60))
-          if (!cold && Frost.canShelter(s)) break
-        }
-      } finally {
-        delete s.walking
-      }
-      if (s.mode === 'city')
-        api.note(
-          s,
-          '出门走走 · ' + routes[s.loc][0],
-          s.t < stop ? '风太冷，才走一截就停了。' : label + '。' + detail + overheard(s, false)
-        )
+    const q = plan(s, which)
+    api.assert(q.loop || !which || q.porch, '沿街没有这条路。')
+    api.assert(q.loop || s.walked !== W.day(s), '今天已经在附近走过一圈了。')
+    Transit.stroll(s, which || 'open', q.min)
+  }
+  function begin(s, u) {
+    if (u.which !== 'porch') return
+    const pass = lobbyPass(s)
+    if (!pass) return
+    Admission.arrive(s, pass.id, pass.gate)
+    u.hall = s.inside.until
+    s.inside = null
+  }
+  function finish(s, u, cold, api) {
+    const { loop, porch } = plan(s, u.which)
+    if (loop) {
+      api.note(
+        s,
+        '出门走走 · ' + routes[s.loc][0],
+        cold ? '风太冷，才走一截就停了。' : loop[1] + '。' + loop[2] + overheard(s, false)
+      )
       return
     }
-    api.assert(s.walked !== W.day(s), '今天已经在附近走过一圈了。')
-    api.assert(!which || which === 'porch', '沿街没有这条路。')
-    const porch = which === 'porch'
+    const outset = { ...s, t: u.started }
     const [open, cover, day, night, under] = routes[s.loc]
-    const lobby = porch && lobbyPass(s)
-    const h = W.minute(s) / 60
-    const w = W.weather(s)
+    const lobby = u.hall
+    const h = W.minute(outset) / 60
+    const w = W.weather(outset)
     const weather = lobby
       ? '门合上，风声远了。'
       : w.feel <= -35
@@ -375,23 +385,8 @@
               ? '风里卷过一只纸袋。'
               : ''
     const scene = porch ? under : h < 6 || h >= 18 ? night : day
-    const aside = overheard(s, porch)
-    s.walked = W.day(s)
-    s.walking = porch ? 'porch' : 'walk'
-    if (lobby) {
-      Admission.arrive(s, lobby.id, lobby.gate)
-      s.warming = true
-    }
-    try {
-      api.advance(s, porch ? 25 : 45)
-    } finally {
-      delete s.walking
-      if (lobby) {
-        delete s.warming
-        s.inside = null
-      }
-    }
-    if (s.failure) return
+    const aside = overheard(outset, porch)
+    s.walked = W.day(outset)
     if (porch) s.blue = Math.max(0, (s.blue || 0) - 1)
     else api.pleasant(s)
     if (s.physio) {
@@ -402,5 +397,5 @@
     api.note(s, '出门走走 · ' + (porch ? cover : open), weather + scene + aside)
   }
 
-  globalThis.Streetside = { closing, until, leave, options, walk, wander }
+  globalThis.Streetside = { closing, until, leave, options, walk, wander, plan, begin, finish }
 })()
