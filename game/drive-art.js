@@ -28,13 +28,16 @@
   let cache
   function environment(s, q, w, h, art) {
     const type = P.type(q)
-    const k = [w, h, q.night, q.w.storm, q.ice, q.zone, type, art.naturalWidth, Math.floor(s.t / 3600)].join('|')
+    const k = [w, h, q.night, q.w.storm, q.ice, q.zone, type, P.ready(art), Math.floor(s.t / 3600)].join('|')
     if (cache?.key === k) return cache
     cache = {
       key: k,
       type,
       sky: P.skyline(s, q, Math.ceil(1.25 * w), Math.ceil(h * 0.57), art),
       fronts: Array.from({ length: 6 }, (_, i) => P.frontage(art, q.zone, i)),
+      water: ['port', 'bridge', 'ramp'].includes(type)
+        ? P.riverside(Math.ceil(w * 1.2), Math.ceil(h * 0.29), q.night)
+        : null,
       asphalt: P.road(q),
     }
     return cache
@@ -48,6 +51,7 @@
     const ice = night ? '#789ac3' : '#b9d3e6'
     const shift = Y(0, Infinity)
     grad(0, horizon - 3, w, h, night ? '#475a77' : '#a3b0c8', bridge ? '#284363' : '#9cb1ce', '#202f48')
+    if (b.water) g.image(b.water, p.x0 - b.water.width * 0.5, shift)
     for (let y = Math.ceil(shift + 1); y < h; y++) {
       const z = (fy * 2.1) / (y - shift)
       const x = Math.floor(X(-5.62, z))
@@ -57,7 +61,7 @@
       for (const side of [-1, 1]) {
         const gutter = X(side * 5.58, z)
         if (gutter < 0 || gutter > w) continue
-        const tail = Math.ceil((f * 8) / z)
+        const tail = Math.ceil((f * (bridge ? 0.87 : 8)) / z)
         const path = side < 0 ? gutter - tail : gutter
         r(path, y, tail, 1, row % 47 < 10 ? '#7c93b4' : ice)
         r(side < 0 ? gutter - (f * 0.33) / z : gutter, y, (f * 0.33) / z, 1, row % 35 < 17 ? light : '#677c92')
@@ -469,21 +473,27 @@
         white
       )
       const lit = q.red || (motion?.prior.red && k < 0.75)
-      const pole = X(4.82, z)
-      const top = Y(4.32, z)
-      const lamps = Math.max(5, scale * 0.31)
+      const pole = Math.min(p.w * 0.907, X(4.82, z))
+      const top = Math.max(p.h * 0.225, Y(4.16, z))
+      const lamps = clamp(5, p.h * 0.043, scale * 0.31)
       r(pole - 2, top, 4, y - top, ink)
       r(pole - 1, top, 1, y - top, silver)
       r(pole - lamps * 1.5, top - lamps * 1.65, lamps * 3, lamps * 7.4, dark)
+      r(pole - lamps * 1.5, top - lamps * 1.65, lamps * 3, 2, silver)
+      r(pole - lamps * 1.5, top - lamps * 1.65, 2, lamps * 7.4, '#48607b')
+      for (const d of [-1, 1]) r(pole + d * lamps * 1.26, top - lamps * 1.36, 2, 2, silver)
       for (let m = 0; m < 3; m++) {
         const cy = top + m * lamps * 2.06
         const color = lit ? (m ? '#442e39' : '#ff4933') : m !== 2 ? '#24364a' : '#53ffc2'
+        oval(pole, cy - 1, lamps + 1, lamps + 2, '#060d1e')
         oval(pole, cy, lamps, lamps, color)
+        for (let i = -2; i <= 2; i++) r(pole - lamps * 0.76, cy + lamps * i * 0.26, lamps * 1.51, 1, '#1420334d')
+        r(pole - lamps * 0.53, cy - lamps * 0.49, lamps * 0.44, 1, '#eff9ff65')
         if ((lit ? 0 : 2) === m) glow(pole, cy, lamps * 3, color, 0.58)
       }
       const advance = q.red ? 0 : motion?.prior.red ? k : 1
       for (let i = 0; i < 3; i++) {
-        const v = mix(0.8 * a.pulse - 1.3 + i * 0.74, 6.2 + i * 0.8, advance)
+        const v = mix(Math.min(4, a.pulse * 0.79) - 2.61 + i * 1.23, 6.2 + i * 0.8, advance)
         const d = Z(30 + 2 * i)
         const width = (1.14 * fy) / d
         const h = width * (i === 2 ? 1.32 : 1.72)
@@ -632,7 +642,8 @@
     const x0 = w * (0.5 - side * (seen ? 0.11 : 0.21) + a.drift * 0.0004)
     const sun = h * 0.36
     image(b.sky, x0 - w, -h * 0.05, w * 2, h * 0.44)
-    r(0, sun, w, h - sun, '#95b0cc')
+    r(0, sun, w, h - sun, q.night ? '#35496e' : '#95b0cc')
+    if (b.water) image(b.water, 0, sun, w, h * 0.43)
     for (let y = Math.ceil(sun + 1); y < h; y++) {
       const z = (1.25 * h) / (y - sun)
       const x = x0 - ((5.6 + a.x * 0.01 + side) * w * 0.68) / z
@@ -672,7 +683,7 @@
         width,
         (width * motor.height) / motor.width
       )
-    for (let k = 0; k < 6; k++) {
+    for (let k = 5; k >= 0; k--) {
       const z = 4 + k * 3.9 + ((a.z / 100) % 3.9)
       const x = x0 + (side * (4.6 - (side * a.x) / 100) * w * 0.69) / z
       const y = sun + (h * 1.25) / z
@@ -682,6 +693,9 @@
       if (b.type === 'tunnel') {
         r(x, 0, size * 0.4, y - size * 0.86, '#233354')
         r(x, size * 0.16, size * 0.4, size * 0.13, light)
+      } else if (b.type === 'street' && b.fronts[k]) {
+        const xx = x + side * size * 0.31
+        image(b.fronts[k], xx - (side === -1 ? size : 0), y - size * 2.08, size, size * 2.04)
       } else if (b.type === 'port' || b.type === 'ridge') {
         image(P.evergreen(k, q.night), x - size * 0.74, y - size * 2.7, size * 1.47, size * 2.7)
       }
@@ -745,6 +759,20 @@
     }
     if (q.fog) {
       g.c.save()
+      if (wipe) {
+        g.c.beginPath()
+        g.c.rect(0, 0, w, h)
+        g.c.ellipse(
+          w * (0.5 + wipe * 0.27),
+          h * 0.53,
+          18 + w * Math.abs(wipe) * 0.28,
+          h * 0.12,
+          -0.04,
+          0,
+          Math.PI * 2
+        )
+        g.c.clip('evenodd')
+      }
       grad(0, 0, w, h, '#d3e3ebeb', '#d8e3ee79', '#becfdae0')
       for (let n = 0; n < 146; n++)
         glow(w * A.noise(n * 101 + 82), h * A.noise(n + 103), 12 + A.noise(n * 3) * 34, '#f4f8ff', 0.22)
@@ -915,7 +943,10 @@
     const wings = [root.querySelector('.dc-port canvas'), root.querySelector('.dc-starboard canvas')]
     function preview(value) {
       angle = value ?? q.a.angle
-      wipe = 0
+      if (wipe) {
+        wipe = 0
+        if (!paused) paint(performance.now())
+      }
       if (!wheel) return
       const g = fit(wheel),
         w = wheel.width
@@ -940,7 +971,9 @@
         w = glassPane.width,
         h = glassPane.height
       const k =
-        !motion || still ? 1 : Math.min(1, (time - absolute) / (motion.passed || motion.moved ? 460 : 315))
+        !motion || still
+          ? 1
+          : clamp(0, 1, (time - absolute) / (motion.passed || motion.moved ? 460 : q.short ? 216 : 315))
       const t = still ? 1.9 : time / 1000
       const from = motion?.prior
       const bend = motion?.moved || (q.c.missed && !from?.c.missed) || (q.a.bay && !from?.a.bay)
@@ -1011,7 +1044,7 @@
     function resume() {
       if (!paused || !root.isConnected) return
       paused = false
-      if (!art.naturalWidth) art.addEventListener('load', resize, { once: true })
+      if (!art.complete) art.addEventListener('load', resize, { once: true })
       watch.observe(root)
       resize()
       if (!still) frame = requestAnimationFrame(tick)

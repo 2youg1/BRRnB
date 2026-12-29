@@ -89,8 +89,8 @@
           button(
             k,
             'turn dc-turn' + i,
-            ['向左打轮', '向左微调', '空格回正', '向右微调', '向右打轮'][i],
-            ['<b>←</b>', '<b>‹</b>', '回正', '<b>›</b>', '<b>→</b>'][i]
+            ['向左打轮', '向左微调 A', '回正 X', '向右微调 Z', '向右打轮'][i],
+            ['<b>←</b>', '<b>‹</b>' + key('A'), '回正', key('Z') + '<b>›</b>', '<b>→</b>'][i]
           )
         )
         .join('') +
@@ -100,7 +100,13 @@
   function foot(q) {
     return (
       '<div class="dc-foot">' +
-      button('reverse', 'reverse', '挂倒挡退回虚线 · 1 分钟', key('R') + '退回', q.a.v > 0 || !q.a.z) +
+      button(
+        'reverse',
+        'reverse',
+        '挂倒挡退回虚线 · 1 分钟',
+        key('R') + '退回',
+        q.a.v > 0 || !q.a.z || (!!q.a.bay && q.a.z <= 1720)
+      ) +
       button('coast', 'coast dc-pedal', '松油门，缓行', key('S') + '缓行') +
       button('brake', 'brake dc-pedal', '刹车让行', '<canvas></canvas><span>' + key('↓') + '刹车</span>') +
       button('gas', 'gas dc-pedal', '给油，按住向前开', '<canvas></canvas><span>' + key('↑') + '油门</span>') +
@@ -172,6 +178,7 @@
       signs(q) +
       '</div>' +
       (stuck ? '' : mirror(q, true) + mirror(q, false)) +
+      (Motorpool.current(s) ? '<span class="dc-plate">' + tag(s) + '</span>' : '') +
       '<div class="dc-instrument"><div class="dc-look" aria-live="polite">' +
       htmlText(notice) +
       '</div>' +
@@ -180,7 +187,14 @@
       '" role="status">' +
       htmlText(
         (feedback ? feedback + '　' : '') +
-          (q.report || (q.c.step === 0 && !q.c.mirror ? '看镜再并线，入道后回正。' : ''))
+          (q.report ||
+            (q.a.x * q.a.angle > 265
+              ? '车头进道了，方向盘还偏着。'
+              : q.c.step === 0 && !q.c.mirror
+                ? q.short
+                  ? '看镜，轻打轮，按住油门。'
+                  : '看镜再并线，入道后回正。'
+                : ''))
       ) +
       '</div></div></div><div class="dc-console"><canvas class="dc-dash"></canvas>' +
       (stuck ? '' : wheel() + foot(q) + tools(s, q)) +
@@ -227,7 +241,7 @@
       '><summary aria-label="靠边、折返与行车单">停靠</summary>' +
       '<aside>' +
       body +
-      '<div class="dc-legend">方向键 ↑ 给油　↓ 刹车　S 缓行　R 退回<br>← → 打轮　A Z 微调　X 回正<br>Q E 看镜　F 闪灯　W 雨刷<br>C 擦窗　D 除雾　H 暖风</div>' +
+      '<div class="dc-legend">小箭头轻带方向。大箭头打满，入道后回正。<br>按住踏板连续行驶，松手就停在这一刻。<br>方向键 ↑ 给油　↓ 刹车　S 缓行　R 退回<br>← → 打轮　A Z 微调　X 回正<br>Q E 看镜　F 闪灯　W 雨刷<br>C 擦窗　D 除雾　H 暖风</div>' +
       '</aside></details></div>'
     )
   }
@@ -267,7 +281,7 @@
       b.click()
       if (session !== state || state.held !== held) return
       if (prior === state.s || state.q.a.z === 0 || (id === 'brake' && state.q.a.v === 0)) return release()
-      state.timer = setTimeout(pump, 365)
+      state.timer = setTimeout(pump, state.q.short ? 258 : 365)
     }
     press(id)?.classList.add('dc-down')
     if (instant) pump()
@@ -325,8 +339,10 @@
           e.clientX > b.right + 8 ||
           e.clientY < b.top - 8 ||
           e.clientY > b.bottom + 8
-        )
+        ) {
+          state.suppress = e.pointerId
           release()
+        }
       }
       const d = state.drag
       if (!d || d.id !== e.pointerId || !here()) return
@@ -397,6 +413,7 @@
       'pointerdown',
       (e) => {
         if (!e.isPrimary && e.target.closest('.dc-cab')) {
+          if (state.denied.size > 12) state.denied.clear()
           state.denied.add(e.pointerId)
           e.preventDefault()
           return
@@ -407,7 +424,7 @@
       true
     )
     const freeze = () => {
-      state.suppress = state.drag?.id ?? state.held?.pointer
+      state.suppress = state.drag?.id ?? state.held?.pointer ?? state.suppress
       release()
       state.art?.stop()
     }
