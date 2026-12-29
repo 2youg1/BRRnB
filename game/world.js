@@ -1388,12 +1388,12 @@
       assert(!s.loaded && +a === s.loc, '必须先把车停在这里。')
       const v = visitPlan(s, +a, +b)
       assert(v && v.open, v?.reason || '现在不营业。')
+      assert(C.roles[+a][+b] !== 'bath', '先到柜台拿牌换鞋。')
       assert(!v.meal, '进店点餐，凭小票取餐。')
       assert(s.breakDay !== day(s), '今天已经歇过一回了。')
       if (v.fee) counter(s, v.name, v.fee)
       indoors(s, v.min)
       if (s.mode === 'end' || s.failure) return
-      if (C.roles[+a][+b] === 'bath') Dispatch.launder(s)
       s.breakDay = day(s)
       pleasant(s)
       s.relax = Math.max(s.relax, v.rest)

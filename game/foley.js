@@ -582,6 +582,26 @@ function action(old, s, args, still = false) {
     else if (key === 'water') gesture('sip')
     else if (key === 'stack') gesture('bench')
     else gesture('hand')
+  } else if (cmd === 'bath') {
+    const cues = {
+      tag: 'pin',
+      punch: 'punch',
+      boots: 'latch',
+      return: 'clasp',
+      fan: 'motor',
+      hang: 'canvas',
+      dress: 'canvas',
+      red: 'bench',
+      blue: 'bench',
+      left: 'fold',
+      right: 'fold',
+    }
+    if (['wet', 'sweep', 'scoop', 'dump', 'dip'].includes(key)) play('drop', 0, 0.19, 1.2)
+    else gesture(cues[key] || 'dial')
+    if (key === 'wet' && Bath.profile(old).repair) {
+      gesture('latch', 0.08, 1.5, 0.67)
+      gesture('latch', 0.31, 1.4, 0.62)
+    }
   } else if (cmd === 'inn') {
     if (key === 'listen') {
       if (!s.innShift.side) play('commute', 0, 0.06, 0.89, 0, 0.85)
