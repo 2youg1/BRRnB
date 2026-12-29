@@ -246,6 +246,17 @@
       for (let i = 0; i < 3; i++) c.rect(ex - 10 + i * 4, ey + 4, 1, 4, '#b4614b')
     })
   }
+  const sprites = new WeakMap()
+  function sprite(c, x, y, k, draw) {
+    let art = sprites.get(c)
+    if (!art) {
+      art = CampPixel.create(document.createElement('canvas'), 726, 136, 140)
+      sprites.set(c, art)
+    }
+    art.ctx.clearRect(0, 0, art.w, art.h)
+    art.placed(68, 120, 1, () => draw(art))
+    c.ctx.drawImage(art.ctx.canvas, round(x - 68 * k), round(y - 120 * k), round(art.w * k), round(art.h * k))
+  }
   function clerk(c, g, t, e) {
     const { pal, small, d, w } = g
     const [dark, mid, lit, , hair, scarf] = pal
@@ -255,7 +266,7 @@
     const reach = e < 375 ? Math.sin((e * Math.PI) / 375) : 0
     const tilt = round(Math.sin(t * 0.003))
     const talk = g.speaking && e < 1200 && round(e / 110) % 2
-    c.placed(x, d - 3, k, () => {
+    sprite(c, x, d - 3, k, (c) => {
       c.ellipse(-30, -61, 18, 26, ink)
       c.ellipse(-30, -60, 16, 22, hair)
       c.shape([-29, -48, -43, -37, -44, 0, 44, 0, 42, -36, 30, -49], ink)
@@ -264,14 +275,24 @@
       c.path([-27, -40, -20, -23, -24, -21, -3, -4], ink, 3)
       c.path([26, -40, 19, -23, 23, -21, 4, -4], ink, 3)
       c.shape([-19, -39, 20, -39, 4, -4, -4, -4], plum)
+      c.path([-23, -29, -18, -19, -22, -18, -5, -5], lit, 2)
+      c.path([19, -29, 15, -19, 19, -18, 5, -6], lit, 2)
+      c.shape([-19, -30, -7, -22, -8, -13, -14, -17], rice)
+      c.shape([16, -31, 5, -22, 6, -13, 12, -17], rice)
+      for (let i = 0; i < 3; i++) c.rect(-4, -16 + i * 5, 3, 2, gold)
       c.path([-14, -31, 2, -20, 14, -31], scarf, 5)
       c.path([-23, -39, -10, -27, 10, -27, 24, -37], scarf, 10)
       c.path([-25, -38, -11, -30, 6, -29, 18, -33], gold, 2)
+      c.path([-9, -25, -2, -23, 10, -26], brass, 2)
       panel(c, 13, -24, 16, 10, rice)
       c.rect(15, -21, 6, 3, rust)
       c.rect(21, -21, 5, 1, oak)
+      c.path([-42, -4, -25, -7, 25, -7, 37, -4], ink, 2)
+      c.shape([-29, -4, 11, -4, 29, 2, -25, 2], rice)
+      c.path([-21, -1, -7, -1, -6, -2, -5, -1, 5, -1], oak)
       sleeve(c, -27, -28, -1, mid, dark, reach * 5)
       sleeve(c, 25, -29, 1, mid, dark, -reach * 14)
+      c.path([35 - reach * 15, -7, 28 - reach * 17, -1, 17 - reach * 13, -1], oak, 1)
       c.line(34 - reach * 14, 0 - reach * 9, 45 - reach * 14, -17 - reach * 9, ink, 3)
       c.line(34 - reach * 14, 0 - reach * 9, 45 - reach * 14, -17 - reach * 9, gold)
       c.placed(-2, -68 + tilt + reach * 3, 1, () => {
@@ -290,6 +311,10 @@
         c.shape([-26, -4, -7, -11, 10, -20, 22, -3, 21, 13, 12, 24, -6, 26, -20, 20, -25, 13], '#ffca88')
         c.path([-24, -1, -13, -4, 4, -15, -2, -6, 10, -14, 16, -7, 25, 0], hair, 5)
         c.path([-22, -3, -14, -6, 0, -16], '#b26551', 2)
+        c.line(-22, 17, -18, 20, '#ce6957', 2)
+        c.line(19, 18, 14, 20, '#ce6957', 2)
+        c.path([-24, 0, -29, -5, -29, -12], hair, 4)
+        c.path([22, -3, 25, 2, 27, 10], hair, 3)
         c.path([-17, -1, -9, -2, -6, -1], oak, 2)
         c.path([6, -1, 11, -2, 17, 0], oak, 2)
         c.line(-27, 5, 26, 5, ink, 2)
@@ -313,11 +338,14 @@
         c.path([-27, -22, -6, -26, 23, -22], gold, 2)
         c.path([-14, -29, -9, -29, -5, -26, -1, -29, 5, -29], rice, 2)
         c.line(-12, -27, -9, -27, rice)
+        c.rect(-7, -32, 5, 3, gold)
+        c.line(12, -30, 18, -32, '#f8cf8447', 2)
+        c.line(-26, -17, -10, -19, '#fff3ac66')
       })
     })
   }
   function neighbor(c, x, y, k, coat, cap, scarf, blink) {
-    c.placed(x, y, k, () => {
+    sprite(c, x, y, k, (c) => {
       c.shape([-29, 0, -28, -27, -19, -43, 13, -50, 27, -38, 34, -19, 35, 0], ink)
       c.shape([-26, 0, -25, -26, -18, -40, 12, -46, 24, -38, 31, -18, 32, 0], coat)
       c.path([-16, -28, -19, -21, -19, -3], ink, 2)
@@ -349,8 +377,16 @@
     })
   }
   function people(c, g, t, e) {
-    const { d, w, small, waiting, scale } = g
+    const { s, d, w, small, waiting, scale } = g
     c.ctx.clearRect(0, 0, c.w, c.h)
+    if (g.snow) {
+      for (let i = 0; i < (g.storm ? 48 : 21); i++) {
+        const a = (i * 103 + t * 0.017) % (w * (small ? 0.82 : 0.226)),
+          b = ((i * 47 + t * 0.021) % Math.max(1, d - 61)) + 27
+        if (!small && b > 71) c.rect(a, b, 1 + (i % 2), 1, '#fff8eac6')
+        if (small && a > w * 0.53 && b > 66) c.rect(a, b, 1, 1, '#fff8eac6')
+      }
+    }
     if (!small) {
       const stride = e < 520 && g.depart ? Math.floor(30 * (1 - e / 520)) : 0
       if (waiting > 1)
@@ -360,13 +396,14 @@
           c,
           w * 0.143 - stride,
           d - 10,
-          scale * 0.86,
+          scale * (g.active ? 0.66 : 0.86),
           '#625567',
           '#c25e2b',
           '#2e8081',
           t && t % 2740 < 100
         )
-      if (waiting > 2) neighbor(c, -3 - stride, d, scale, '#334355', '#486594', '#a94838', false)
+      if (waiting > 2)
+        neighbor(c, -3 - stride, d, scale * (g.active ? 0.71 : 0.9), '#334355', '#486594', '#a94838', false)
       if (!waiting) {
         for (let j = 0; j < 7; j++) {
           const a = w * 0.14 + Math.cos(j * 1.1) * 20,
@@ -376,6 +413,21 @@
           c.ellipse(a, b - 3, 3, 3, '#e47e37')
         }
         panel(c, w * 0.144 - 12, d - 28, 24, 16, brass)
+      }
+    }
+    if (!small) {
+      if (s.loc === 0 && !waiting) {
+        for (let j = 0; j < 6; j++) {
+          const a = w * 0.025 + j * 8,
+            y = d - 63 + (j % 3) * 2
+          c.line(a, y - 15, a, y - 2, plum, 2)
+          panel(c, a - 3, y, 6, 10, j === 5 ? rice : slate, '#ae9567', '#392835')
+          if (j === 5) c.rect(a - 1, y + 3, 2, 3, rust)
+        }
+      }
+      if (s.loc === 17) {
+        c.shape([w * 0.188, 74, w * 0.192, 74, w * 0.209, 68, w * 0.209, 88, w * 0.192, 81, w * 0.188, 81], slate)
+        c.line(w * 0.19, 73, w * 0.207, 86, rust, 2)
       }
     }
     if (!g.shut) clerk(c, g, t, e)
@@ -571,10 +623,10 @@
     })
   }
   function ledger(c, g, x, y, w, h) {
-    const { s, p, hit, print, report } = g
+    const { s, p, hit, print } = g
     const list = Post.reports(s)
     const chosen = p?.key.startsWith('audit-')
-    const z = chosen ? g.q.z : list[report % list.length]
+    const z = chosen ? g.q.z : list[0]
     if (chosen) y -= 4
     shadow(c, x, y, w, h)
     panel(c, x, y, w, h, '#83312b', '#c08954', plum)
@@ -805,6 +857,16 @@
       { drop: 'ring' }
     )
   }
+  function watermark(c, x, y, k) {
+    c.placed(x, y, k, () => {
+      for (let i = 0; i < 2; i++) {
+        const side = i ? -1 : 1
+        for (let m = 0; m < 3; m++)
+          c.path([side * 7, 0, side * 14, -8 + m * 5, side * (31 - m * 4), -8 + m * 5], '#ae603527', 3)
+      }
+      c.path([-10, -5, 10, -5, 10, 7, -10, 7, -10, -5, 0, 2, 10, -5], '#aa523335', 2)
+    })
+  }
   function duplicate(c, g, x, y, w, h) {
     const { s, p, q, print, hit, small } = g
     const done = p.stage === 'stub',
@@ -828,13 +890,21 @@
           : '原退件日'
     const a = done ? mid - w * 0.33 : x
     const b = done ? w * 0.66 : w
+    paper(c, a + 1, y + 1, b, h, '#c78459', true)
     paper(c, a, y, b, h, '#f3d9a3', true)
+    if (!done) {
+      c.rect(x + 3, y + 8, w * 0.5 - 4, h - 10, '#59878716')
+      c.rect(mid + 2, y + 8, w * 0.5 - 6, h - 10, '#ff863b0e')
+    }
+    for (let u = a + 5; u < a + b - 11; u += 7) c.rect(u, y + h - 5, 4, 1, '#bc795668')
     for (let i = 0; i < 2; i++) {
       const left = i === 0
       if (done && left) continue
       const u = done ? a : left ? x : mid
       const v = done ? b : w * 0.5
+      watermark(c, u + v * 0.5, y + h * 0.54, Math.min(v / 86, h / 51))
       c.rect(u + 4, y + 4, v - 9, 4, left ? jade : rust)
+      for (let n = 0; n < 15; n++) c.rect(u + 8 + 2 * n, y + h - 16, 1 + (n % 5 === 1 ? 1 : 0), 8, '#6e382793')
       for (const j of [0.31, 0.73]) c.line(u + 7, y + h * j, u + v - 8, y + h * j, '#945934')
       print(u + 7, y + 9, v - 14, h * 0.26 - 8, [left ? '柜台存根' : title + '　' + q.number + ' 号'], 'red')
       print(
@@ -854,13 +924,21 @@
         'red'
       )
     }
-    seal(c, done ? a + 2 : mid, y + (h * Post.spot(q)[1]) / 100, small ? 1.1 : 1.6, true)
+    if (!closed)
+      c.clip([a, y, a + b, y, a + b, y + h, a, y + h], () => {
+        seal(c, done ? a : mid, y + (h * Post.spot(q)[1]) / 100, small ? 1.07 : 1.6, true)
+      })
+    if (done) for (let v = y + 4; v < y + h - 4; v += 6) c.rect(a - 1, v, 2, 3, '#22473d')
+    if (closed) c.line(x + 16, y + 21, x + w - 16, y + h - 21, '#b82c2477', 4)
     if (!done && !closed) {
       c.line(mid, y, mid, y + h, plum, 1, 3)
       c.shape([mid - 12, y + 1, mid + 12, y + 1, mid, y + 16], rust)
       c.shape([mid - 5, y + 3, mid + 5, y + 3, mid, y + 10], rice)
       g.seam = { x: mid, y, h }
-      hit('post:tear', mid - 21, y, w * 0.5 + 21, h, '沿虚线撕下并签收' + cost, { drag: 'tear' })
+      const grip = small ? 23 : 26
+      for (let i = 0; i < 2; i++)
+        c.path([mid - 6, y + 18 + i * 6, mid, y + 21 + i * 6, mid + 6, y + 18 + i * 6], rust, 2)
+      hit('post:tear', mid - grip, y - 6, grip * 2, 52, '沿虚线撕下并签收' + cost, { drag: 'tear' })
     } else hit('post:back', a, y, b, h, done ? '收好回执' : '收起废联', { drag: 'keep' })
   }
   function bench(c, g) {
@@ -904,7 +982,11 @@
       panel(c, a - b * 0.5 + 3, u - 23, b - 6, 30, '#d99e67', rice, oak)
       panel(c, a - b * 0.5 + 1, u - 9, b - 3, 40, '#823d31', '#efb16d', plum)
       c.line(a - b * 0.5 + 3, u + 27, a + b * 0.5 - 4, u + 27, '#e8b465', 1, 2)
-      print(a - b * 0.5, u - 7, b, 31, [p.stage === 'signed' ? '签收' : '收好'], 'ivory')
+      c.line(a - b * 0.5 + 3, u - 6, a + b * 0.5 - 4, u - 6, '#c48457', 1, 2)
+      c.rect(a - 8, u - 22, 16, 15, oak)
+      c.rect(a - 7, u - 20, 14, 7, brass)
+      rivet(c, a, u - 16)
+      print(a - b * 0.5, u - 7, b, 31, [p.stage === 'signed' ? '随身夹' : '收好'], 'ivory')
       hit(p.stage === 'signed' ? 'postview:seam' : 'post:back', a - b * 0.5, u - 26, b, 62, '随身包', {
         drop: 'pocket',
       })
