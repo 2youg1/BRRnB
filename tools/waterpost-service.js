@@ -16,6 +16,10 @@ function command(s) {
   if (p.stage === 'tap') {
     if (!p.tap) return row('place', 'warm')
     if (p.spill) return row('wipe')
+    if (p.kind === 'water' && Hydration.gate(s, Waterpost.capacity(p))) {
+      if (p.ml) return row('serve')
+      return row('pour', Hydration.gate(s, 110) ? '5' : '110')
+    }
     if (p.ml < Waterpost.capacity(p)) return row('pour', '110')
     return row('serve')
   }
