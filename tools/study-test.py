@@ -19,7 +19,7 @@ def snap(game, name):
         page.screenshot(path=target / (name + ".png"))
 
 
-def drag(game, action, x, y):
+def drag(game, action, x, y, interrupt=False):
     btn = game.button("study:" + action)
     btn.scroll_into_view_if_needed()
     r = btn.bounding_box()
@@ -28,6 +28,11 @@ def drag(game, action, x, y):
     mouse.move(cx, cy)
     mouse.down()
     mouse.move(cx + x, cy + y, steps=8)
+    if interrupt:
+        if os.environ.get("STUDY_HISTORY"):
+            web["freeze_and_return"](game.page)
+        else:
+            game.page.evaluate("document.dispatchEvent(new Event('freeze'))")
     mouse.up()
 
 
@@ -55,12 +60,16 @@ def test_school(browser, url, _work):
     snap(g, "02-index")
     go("study:stack:0")
     shelf = data()
+    drag(g, "pull:j01", 0, 47, interrupt=True)
+    assert data() == shelf and not g.button("study:pull:j01").evaluate("b => b.style.translate")
     drag(g, "pull:j02", 0, 34)
     assert data() == shelf
     assert "推回" in page.locator(".su-miss").inner_text()
     drag(g, "pull:j01", 0, 47)
     cover = data()
     assert cover["studyShift"]["stage"] == "cover"
+    drag(g, "turn", -50, 0, interrupt=True)
+    assert data() == cover and not page.locator(".confirm").count()
     drag(g, "turn", -50, 0)
     assert page.locator(".stage").evaluate("e=>e.inert")
     assert "支付 ¥8" in page.locator(".confirm").inner_text() and data() == cover
@@ -200,4 +209,4 @@ def test_keys(browser, url, _work):
 
 
 if __name__ == "__main__":
-    web["check"](test_school, test_touch, test_keys)
+    web["check"](test_school, test_touch, test_keys, history=bool(os.environ.get("STUDY_HISTORY")))

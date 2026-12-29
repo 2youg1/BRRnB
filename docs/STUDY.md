@@ -25,3 +25,4 @@
 
 - `node tools/study-test.js` 检查[规则](../game/study.js)、375 篇的书架与选句、11 处阅览台、少一分钱、读档、饥饿中断、跨日与第 100 天。
 - `bun run build` 后运行 `python -B tools/study-test.py`。Chromium 覆盖桌面鼠标和键盘、320 × 568 大字触摸模拟、667 × 375 横屏、静音和减动。设置 `STUDY_STILLS` 为截图目录可保存实机画面。
+- 设置 `CHROMIUM` 为支持前进后退缓存的 Chrome 可执行文件路径，设 `STUDY_HISTORY=1` 后重跑浏览器专项。抽书或翻页拖到一半离开页面，后退并松手，书和付款状态应保持原样。

@@ -380,6 +380,12 @@
       },
       cfg
     )
+    function cancel() {
+      if (!hand) return
+      hand.btn.style.translate = ''
+      hand = null
+      cancelled = true
+    }
     function stop(e) {
       if (!hand || hand.id !== e.pointerId) return
       const { btn, x, y } = hand
@@ -387,14 +393,16 @@
       btn.style.translate = ''
       const dx = e.clientX - x,
         dy = e.clientY - y
-      if (e.type === 'pointercancel' || Math.hypot(dx, dy) < 9) return
+      if (Math.hypot(dx, dy) < 9) return
       cancelled = true
       const delta = { down: dy, left: -dx, right: dx, across: Math.abs(dx) }[btn.dataset.motion]
       if (delta < 14) return reject(btn.dataset.motion === 'down' ? '书脊只往下松动了一点。' : '纸又弹回来了。')
       send(btn.dataset.go)
     }
     root.addEventListener('pointerup', stop, cfg)
-    root.addEventListener('pointercancel', stop, cfg)
+    for (const event of ['pointercancel', 'lostpointercapture']) root.addEventListener(event, cancel, cfg)
+    for (const event of ['pagehide', 'blur', 'resize']) window.addEventListener(event, cancel, cfg)
+    for (const event of ['visibilitychange', 'freeze']) document.addEventListener(event, cancel, cfg)
     root.addEventListener(
       'click',
       (e) => {
