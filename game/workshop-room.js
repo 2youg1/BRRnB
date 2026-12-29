@@ -80,10 +80,10 @@
     message = ''
     if (a === 'tool') tool = b
     if (a === 'ticket' || a === 'back') {
-      picked = b ?? ''
-      if (a === 'back' || picked === undefined) picked = ''
+      const previous = picked
+      picked = a === 'ticket' ? b : ''
       final = null
-      focus = picked ? 'take:' + picked : '@ticket:wheel'
+      focus = picked ? 'take:' + picked : '@ticket:' + previous
     }
     if (a === 'kit') kit = !kit
     if (a === 'chess' && brass(s)) a = 'brass'
@@ -151,6 +151,7 @@
         (a === 'diagnose' && u.diagnosed)
       )
         swing = null
+      if (a === 'take' || (a === 'pad' && u.pad === q.slot)) focus = '@handle'
       if (a === 'fit' && u.fitted.length === q.parts.length) focus = 'test'
       if (a === 'chalk' && u.mark) {
         const [op, i] = u.mark
@@ -619,7 +620,8 @@
       hoverOn(null)
     }
     function at(e) {
-      return find(e.target.closest('button')?.detailKey)
+      const target = e.target.closest('button')
+      return p.hits.find((v) => v.button === target)
     }
     function position(e) {
       const r = area.getBoundingClientRect()

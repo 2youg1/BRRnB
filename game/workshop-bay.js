@@ -432,7 +432,7 @@
         for (let i = -2; i < 3; i++) rect(a + i * 6, b - 6, 2, 4, steel)
       },
     }
-    tray(p, [u.pad === q.slot ? rackItem(p, '螺母盘', '@handle', 'bin') : pad, 'torch', q.tester, q.opener])
+    tray(p, [u.pad === q.slot ? rackItem(p, '螺母盘', '@tray', 'bin') : pad, 'torch', q.tester, q.opener])
   }
   function meter(p, x, y, error, name, r = 21) {
     const { ellipse, line, label } = p
