@@ -22,7 +22,8 @@ function command(s) {
       const pan = m.stage === 'pan'
       const head = q.heads.indexOf(0)
       if (m.head !== head) return step('head', head)
-      if (m.valve !== 2) return step('valve', 2)
+      const valve = q.rush && !q.repair ? 3 : 2
+      if (m.valve !== valve) return step('valve', valve)
       for (let heat = 0; heat <= 10; heat++) {
         const dial = { ...m, heat }
         if (pan ? B.grade(B.basin(q, dial)) !== '温和' : !B.warm(B.flow(q, dial))) continue

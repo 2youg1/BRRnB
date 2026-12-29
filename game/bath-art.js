@@ -123,6 +123,18 @@
       sunset = (s.t / W.H) % 24 >= 16 && (s.t / W.H) % 24 < 18
     fade(x, y, w, h, sunset ? '#ff94595e' : day ? '#97deff75' : '#08294c30', day ? '#d9fbeba4' : '#567b938b')
     g.windows.push({ x, y, w, h })
+    if (g.q.pool && h > 95) {
+      const X = x + w * 0.67,
+        Y = y + h * 0.65
+      p.shape([X - 8, Y, X - 4, Y - 46, X + 4, Y - 46, X + 8, Y], '#c8d6cc')
+      p.shape([X - 8, Y, X - 4, Y - 46, X, Y - 46, X + 1, Y], '#798fa7')
+      for (let j = 0; j < 2; j++) rect(X - 5, Y - 38 + j * 17, 10, 5, '#954335')
+      rim(p, X - 6, Y - 54, 12, 11, '#f9c26a', '#fee7a7', '#88494a')
+      p.shape([X - 9, Y - 54, X, Y - 61, X + 9, Y - 54], '#713439')
+      rect(X - 1, Y - 59, 1, 22, '#3c4155')
+      p.halo(X, Y - 49, 28, '#ffcd7999')
+      p.shape([X, Y - 50, x + w, Y - 70, x + w, Y - 41], '#ffe8b338')
+    }
     for (let i = 0; i < w / 2; i++) {
       const X = x + rand(w)
       const H = rand(Math.max(1, h * 0.22)) + 1
@@ -139,6 +151,80 @@
     rect(x, y + h * 0.46, w, 3, ink)
     rect(x, y + h * 0.46 + 2, w, 1, '#a96547')
     rim(p, x - 6, y + h, w + 12, 7, '#7d402f', '#e39b62', '#533233')
+  }
+  function dial(p, x, y, k) {
+    const { ellipse, line } = p
+    for (const [r, c] of [
+      [19, ink],
+      [18, '#814331'],
+      [16, '#e3a55e'],
+      [14, ink],
+      [13, '#ffdf9e'],
+    ])
+      ellipse(x, y, int(r * k), int(r * k), c)
+    for (let n = 0; n < 13; n++) {
+      const a = (n * Math.PI) / 9 + Math.PI * 0.85
+      line(
+        x + Math.cos(a) * 11 * k,
+        y + Math.sin(a) * 11 * k,
+        x + Math.cos(a) * 9 * k,
+        y + Math.sin(a) * 9 * k,
+        n > 8 ? rust : ink
+      )
+    }
+    line(x, y, x + 6 * k, y - 7 * k, '#9f342e', 2)
+    ellipse(x, y, 2, 2, ink)
+  }
+  function bottle(p, x, y, k, shade) {
+    stamp(p, 'soap' + shade, x, y, k, (p) => {
+      p.ellipse(0, 0, 11, 3, '#121426a8')
+      rim(p, -4, -25, 8, 8, shade, cream, '#303347')
+      rim(p, -7, -20, 14, 19, shade, '#ffdf8d', '#2b3148')
+      p.rect(-5, -19, 2, 14, '#ffffff4a')
+      p.rect(-5, -16, 10, 10, '#f4d598')
+      p.ellipse(0, -11, 3, 3, shade)
+      p.rect(-3, -30, 3, 5, '#c7d3b2')
+      rim(p, -11, -32, 14, 3, '#dee2bd', snow, '#5e6f81')
+    })
+  }
+  function wall(p, g, deck) {
+    const { w, ellipse, path, rect, line } = p
+    for (const X of [w * 0.355, w * 0.645]) {
+      if (g.q.pan) {
+        pipe(p, X - 4, deck * 0.37, deck * 0.59, 8, false, true)
+        dial(p, X, deck * 0.659, g.small ? 0.72 : 1)
+      } else if (g.q.pool) {
+        const x = X - 7
+        line(x, deck * 0.94, x + 15, deck * 0.526, '#2b332d', 3)
+        line(x, deck * 0.94, x + 15, deck * 0.526, '#ac9568')
+        for (let j = 0; j < 6; j++) {
+          const y = deck * (0.85 - j * 0.056)
+          const d = j % 2 ? 1 : -1
+          line(x + j * 2, y, x + j * 2 + d * 14, y - 17, '#2c4a42', 4)
+          line(x + j * 2, y - 2, x + j * 2 + d * 14, y - 18, '#88aa72', 2)
+          line(x + j * 2, y, x + j * 2 + d * 19, y - 9, '#749056', 2)
+        }
+        stone(p, x - 15, deck * 0.86, 40, 22)
+      } else {
+        const y = deck * 0.698
+        ellipse(X, y, 15, 8, '#174b6388')
+        p.shape([X - 11, y, X - 24, y - 7, X - 22, y + 7], '#174b6399')
+        ellipse(X + 7, y - 1, 2, 2, cream)
+        path([X - 12, y + 3, X - 5, y + 7, X + 5, y + 7, X + 10, y + 5], '#8cd1ce9c')
+        for (let a = 0; a < 3; a++) ellipse(X + 17 + a * 3, y - 3 - 5 * a, 2, 2, '#b1e3de75')
+        for (let i = -2; i <= 2; i++) rect(X + i * 2, y - 2, 1, 5, '#87c7c78c')
+      }
+    }
+    if (g.q.pool) for (let x = -10; x < w; x += 32) stone(p, x, deck - 16, 32, 17)
+  }
+  function foot(p, x, y, k, dir, snowy = false) {
+    stamp(p, 'trail' + dir + snowy, x, y, k, (p) => {
+      const c = snowy ? '#deeafdac' : '#1a283672'
+      p.ellipse(0, 0, 7, 5, c)
+      p.ellipse(dir * 4, -9, 9, 5, c)
+      for (let i = 0; i < 5; i++) p.line(-3 + i * 3, -7, 1 + i * 3, -12, '#68afc055')
+      p.patch(-11, -17, 24, 25, ['#e1edfb55', '#22374b88'], 25)
+    })
   }
   function room(p, g, deck) {
     const { w, h, rect, fade, line, patch, rand } = p
@@ -184,8 +270,19 @@
     }
     line(x, y + 3, x + w, y + 3, '#edb67578')
   }
+  const sprites = new Map()
+  function stamp(p, id, x, y, k, draw) {
+    if (!sprites.has(id)) {
+      const canvas = document.createElement('canvas')
+      const brush = C.create(canvas, 7192 + id.length, 144, 192)
+      brush.ctx.translate(72, 96)
+      draw(brush)
+      sprites.set(id, canvas)
+    }
+    p.ctx.drawImage(sprites.get(id), int(x - 72 * k), int(y - 96 * k), int(144 * k), int(192 * k))
+  }
   function bathMark(p, x, y, k) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'steam', x, y, k, (p) => {
       const { path } = p
       for (const i of [-7, 0, 7]) path([i, -12, i - 2, -9, i - 2, -6, i + 1, -2, i, 1, i - 2, 3], cream, 2)
       path([-13, 0, -17, 3, -15, 6, -10, 9, -5, 10, 6, 10, 12, 8, 16, 5, 16, 2, 13, 0], cream, 3)
@@ -203,14 +300,14 @@
     }
   }
   function keeper(p, g, x, y, k) {
-    const { rect, ellipse, path, shape, line, patch } = p
     const { pan, pool } = g.q
     const coat = pool ? '#535991' : pan ? '#3b667c' : '#176b66',
       lit = pool ? '#939ad1' : pan ? '#719aa2' : '#50aba1'
     const hair = pool ? '#4a3746' : pan ? '#333040' : '#452337'
     const skin = '#eeaf7f',
       light = '#ffcf96'
-    p.placed(x, y, k, () => {
+    stamp(p, 'keeper' + g.s.loc + '-' + (g.chat % 2), x, y, k, (p) => {
+      const { rect, ellipse, path, shape, line, patch } = p
       const body = [-42, -4, -39, -24, -32, -33, -21, -39, 18, -39, 31, -34, 39, -24, 43, -4, 38, 1, -39, 1]
       shape(body, coat)
       path([...body, -42, -4], ink, 3)
@@ -288,7 +385,7 @@
     })
   }
   function duck(p, x, y, k, white) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'duck' + white, x, y, k, (p) => {
       const { ellipse, rect } = p
       ellipse(0, 2, 13, 3, '#22162c88')
       ellipse(0, -4, 12, 7, ink)
@@ -303,7 +400,7 @@
     })
   }
   function fob(p, x, y, k, i, dim = false) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'fob' + i + '-' + dim, x, y, k, (p) => {
       const { rect, ellipse, path, line, patch } = p
       const c = ['#b13537', '#27888a', '#5369a3'][i]
       ellipse(2, 24, 24, 4, '#15132566')
@@ -332,7 +429,7 @@
     })
   }
   function press(p, x, y, k, tag) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'press' + tag, x, y, k, (p) => {
       const { rect, ellipse, line, patch } = p
       ellipse(0, 13, 61, 8, '#20112499')
       rim(p, -51, -7, 103, 22, '#46515f', '#9ebdba', '#23253b')
@@ -413,6 +510,23 @@
     )
     if (!small) lamp(p, w * 0.167, 39)
     lamp(p, w * (small ? 0.575 : 0.723), int(40 + deck * 0.08))
+    if (!small) {
+      const x = w * 0.36,
+        Y = deck - 1
+      if (q.pan) {
+        pipe(p, x - 6, Y - 42, 43, 12, false, true)
+        dial(p, x, Y - 39, 1.18)
+        basin(p, x + 44, Y - 4, 0.61, '#2b596d')
+      } else if (q.pool) {
+        stone(p, x - 20, Y - 21, 48, 22)
+        bottle(p, x + 28, Y - 2, 1.07, '#426553')
+        bottle(p, x + 46, Y - 1, 0.91, '#8c513f')
+      } else {
+        bottle(p, x, Y - 2, 1.27, '#37716e')
+        bottle(p, x - 19, Y - 2, 1.04, '#a3493e')
+        towels(p, x + 35, Y - 1, 2)
+      }
+    }
     keeper(p, g, cx, deck, k)
     spot('bathview:talk', cx, deck - 41 * k, 78 * k, 80 * k, q.keeper, '')
     planks(p, 0, deck, w, h - deck, false, small ? 19 : 22)
@@ -424,7 +538,7 @@
     const scale = Math.min(kw / 65, (h * (small ? 0.12 : 0.235)) / 65)
     const panelW = small ? w * 0.94 : w * 0.545
     const panelX = small ? w * 0.03 : w * 0.026
-    const tagY = y + 3
+    const tagY = y + (small ? -3 : 3)
     planks(p, int(panelX), int(y - kw * 0.44), int(panelW), int(kw * 0.91), true, 15)
     rim(p, panelX, y - kw * 0.45, panelW, 4, '#a96843', '#ebbb6f', '#5b2c2f')
     for (let i = 0; i < 3; i++) {
@@ -451,7 +565,7 @@
           x,
           y,
           kw,
-          kw * 0.9,
+          kw * (small ? 1.14 : 0.9),
           back ? '还到' + q.number(i) : '拿' + q.number(i) + '柜牌',
           back ? q.number(i) : B.rack[i],
           !back && !held ? 'tag' : '',
@@ -463,6 +577,13 @@
       ty = h * (small ? 0.823 : 0.765)
     const ratio = Math.min((w * (small ? 0.42 : 0.245)) / 112, (h * (small ? 0.154 : 0.248)) / 59)
     press(p, px, ty, ratio, m.tag ?? -1)
+    if (m.tag !== undefined) {
+      label(px - 24 * ratio, ty - 8 * ratio, 40 * ratio, 16, [q.number(m.tag)], 'stamp')
+      if (m.stamp) {
+        p.ellipse(px - 6, ty + 2, 9, 5, rust)
+        for (let i = 0; i < 3; i++) p.ellipse(px - 11 + 5 * i, ty - 4, 2, 2, rust)
+      }
+    }
     if (m.stage === 'ticket')
       spot(
         'bath:punch:' + m.tag,
@@ -505,7 +626,7 @@
     if (!small) label(w * 0.495, deck + 6, w * 0.4, 17, [tip], 'voice')
   }
   function boots(p, x, y, k, snowy, slippers = false) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'boots' + !!snowy + '-' + slippers, x, y, k, (p) => {
       const { ellipse, rect, line, path, shape } = p
       for (let i = 0; i < 2; i++)
         p.placed(i ? 9 : -10, i ? 0 : -6, 1, () => {
@@ -541,7 +662,7 @@
     })
   }
   function coat(p, x, y, k, i, wet) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'coat' + i + '-' + wet, x, y, k, (p) => {
       const { shape, path, line, rect } = p
       const lit = ['#739aab', '#60999b', '#a96f5a'][i],
         body = ['#416481', '#386c73', '#864b3e'][i]
@@ -655,12 +776,14 @@
         a,
         b,
         row ? '取' + q.number(i) + '工装' : '靴子放进' + q.number(i),
-        row ? (wet ? '滴水' : '干衣') : busy ? '锁着' : '换鞋',
+        row ? (wet ? '滴水' : '干衣') : busy ? '锁着' : '',
         row ? 'coat' : '',
         row ? 'key' : 'boots'
       )
     }
-    const Y = h * 0.804
+    for (let j = 0; j < 4; j++)
+      foot(p, w * (0.18 + 0.2 * j), h * (0.69 + 0.026 * (j % 2)), 0.91, j % 2 ? 1 : -1, !row && q.cool)
+    const Y = h * 0.812
     planks(p, 0, int(h * 0.74), w, int(h * 0.26 + 1), false, 17)
     rim(p, 0, h * 0.736, w, 6, '#8d5037', '#f8cd7e', '#623132')
     const X = w * (small ? 0.72 : 0.65)
@@ -676,21 +799,22 @@
       spot('bath:fan', x, y + 6 * k, 72 * k, 63 * k, '吹干我的工装', m.aired ? '吹干了' : '暖风口', '', 'coat')
     } else {
       const x = w * (small ? 0.28 : 0.35)
-      boots(p, x, Y, Math.min(w / 151, h / 208), q.frost || q.wx.precip)
-      spot('bathview:boots', x, Y - 8 * k, 86 * k, 64 * k, '拿靴子', '我的靴子', 'boots')
+      boots(p, x, Y, Math.min(w / 151, h / 253), q.frost || q.wx.precip)
+      spot('bathview:boots', x, Y - 10 * k, 79 * k, 58 * k, '拿靴子', '提靴带', 'boots')
     }
     fob(p, X, Y - 10, k, m.tag)
     label(X, Y - 10 + 3 * k, 54 * k, 16, [q.number(m.tag)], 'stamp')
     spot('bathview:key', X, Y - 4, 56 * k, 66 * k, '看腕牌', '柜牌', 'key')
-    if (!small) {
-      towels(p, w * 0.88, Y, 3)
-      duck(p, w * 0.88, Y - 25, 1.15, false)
-      spot('bathview:duck', w * 0.88, Y - 25, 41, 43, '浴鸭', '')
-    }
+    const dx = small ? w * 0.5 : w * 0.88,
+      dy = small ? Y + 3 : Y - 25
+    if (!small) towels(p, w * 0.88, Y, 3)
+    const bird = m.duck ? X + 22 * k : dx
+    duck(p, bird, dy, 1.15, m.stamp)
+    spot(row || m.duck ? 'bathview:duck' : 'bath:borrow', bird, dy - 8, 45, 44, '小鸭' + q.mascot, '')
   }
   function palm(p, x, y, k, d = 1, grip = false) {
-    const { shape, line, path, rect } = p
-    p.placed(x, y, k, () => {
+    stamp(p, 'palm' + d + '-' + grip, x, y, k, (p) => {
+      const { shape, line, path, rect } = p
       const outline = grip
         ? [-30, 15, -27, 0, -21, -8, -7, -17, 4, -17, 14, -12, 16, 0, 11, 10, 4, 12, -7, 11, -19, 24]
         : [
@@ -724,7 +848,7 @@
     })
   }
   function basin(p, x, y, k, c, level = 1) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'basin' + c + '-' + level, x, y, k, (p) => {
       const { ellipse, rect, shape, path } = p
       ellipse(0, 7, 52, 7, '#0b102688')
       ellipse(0, 1, 36, 7, ink)
@@ -771,7 +895,7 @@
     g.label(x, y + 23 * k, w + 35, 15, [desc], 'knob')
   }
   function rose(p, x, y, k, selected, old) {
-    p.placed(x, y, k, () => {
+    stamp(p, 'rose' + selected + '-' + old, x, y, k, (p) => {
       const { ellipse, rect, line, patch } = p
       ellipse(2, -22, 13, 12, '#14192d69')
       ellipse(0, -25, 12, 12, ink)
@@ -799,6 +923,16 @@
     glass(p, g, 19, 0, w - 38, int(deck * 0.316))
     beams(p)
     pipe(p, 0, deck * 0.35, w, 9, true, true)
+    wall(p, g, deck)
+    for (let i = 0; i < 5; i++)
+      foot(p, w * (0.2 + i * 0.116), h * (0.648 - i * 0.016 + (i % 2) * 0.026), 0.84, i % 2 ? 1 : -1)
+    if (!small) {
+      for (let i = 0; i < 2; i++) {
+        const x = w * (i ? 0.915 : 0.071)
+        bottle(p, x + 12, deck + 29, 1.17, i ? '#c15536' : '#b67f2e')
+        bottle(p, x - 10, deck + 32, 0.95, '#1e655e')
+      }
+    }
     const k = Math.min(w / (small ? 245 : 381), h / 273),
       y = h * (small ? 0.317 : 0.341)
     for (let i = 0; i < 3; i++) {
@@ -837,7 +971,7 @@
     pipe(p, 0, brown - 6, w, 11, true, true)
     const f = B.flow(q, m),
       pan = m.stage === 'pan' || m.stage === 'spill'
-    const val = pan ? '盆底 ' + q.bowl + '°' : m.stage === 'foam' ? '泡沫' : '混水'
+    const val = pan ? '勺水' : m.stage === 'foam' ? '冲洗' : '混水'
     const read =
       m.head < 0
         ? '挑个喷头'
@@ -854,7 +988,23 @@
       [read],
       m.head < 0 ? 'voice' : pan || B.warm(f) ? 'active' : 'alert'
     )
-    const mid = h * (small ? 0.671 : 0.8),
+    const dx = w * (small ? 0.107 : 0.254),
+      dy = h * (small ? 0.61 : 0.636)
+    if (m.duck) {
+      const test = m.stage === 'jet' && !m.stamp
+      duck(p, dx, dy, small ? 1.25 : 1.37, m.stamp)
+      spot(
+        test ? 'bath:float:' + m.head : 'bathview:duck',
+        dx,
+        dy - 9,
+        49,
+        44,
+        q.mascot + '试水',
+        '',
+        test ? 'duck' : ''
+      )
+    }
+    const mid = h * (small ? 0.65 : 0.8),
       center = w / 2
     const K = Math.min(w / (small ? 206 : 467), h / (small ? 320 : 302))
     if (m.stage === 'jet') {
@@ -863,7 +1013,14 @@
     } else if (pan) {
       basin(p, center, mid + 4, K, '#205481', Number(m.stage === 'spill'))
       const spill = m.stage === 'spill'
-      label(center, mid - 17 * K, 96 * K, 18, [(spill ? '盆水 ' : '兑后 ') + B.basin(q, m) + '°'], 'voice')
+      label(
+        center,
+        mid - 17 * K,
+        96 * K,
+        18,
+        [(spill ? '盆水 ' + B.basin(q, m) : '盆底 ' + q.bowl) + '°'],
+        'voice'
+      )
       spot(
         spill ? 'bath:dump' : 'bath:scoop',
         center,
@@ -1154,6 +1311,10 @@
       const { x, y, k, base, on } = f,
         rate = f.f.rate
       if (on && rate) {
+        if (!g.water)
+          for (let n = 0; n < 32; n++) {
+            rect(x + Math.sin(n * 3.3 + t * 0.002) * 33, base + 3 + (n % 19), 4 + (n % 8), 1, '#d3eaee45')
+          }
         for (let i = 0; i < rate * 5; i++) {
           const side = (i / (rate * 5 - 1) - 0.5) * k
           const v = ((t / 14 + i * 12) % 32) / 32
@@ -1191,6 +1352,8 @@
       }
       for (let j = 0; j < 9; j++) mist(p, (w * (j + 0.5)) / 9, g.water + 24, 1.75, t, j)
     }
+    if (['jet', 'foam', 'pan', 'spill'].includes(g.m.stage) && g.q.pool)
+      for (let j = 0; j < 6; j++) mist(p, (w * (j + 0.49)) / 6, h * 0.574, 0.96, t, j)
     if (g.m.stage === 'entry' || g.m.stage === 'ticket' || g.m.stage === 'change')
       mist(p, w * (g.small ? 0.17 : 0.918), h * (g.small ? 0.82 : 0.728) - 39, 0.65, t, 2)
   }
@@ -1202,6 +1365,14 @@
     if (item === 'head') rose(p, x, y, scale, true, false)
     if (item === 'coat') coat(p, x, y, scale, drag.n, true)
     if (item === 'palm') palm(p, x, y, scale)
+    if (item === 'duck') duck(p, x, y, scale, false)
+    if (item === 'sweep') {
+      const y = drag.dial.y
+      for (let i = -4; i <= 4; i++) p.line(x + i * 2, y - 43, x + i * 5, y + 6, '#ccfbffd9', 2)
+      p.ellipse(x, y - 45, 12, 4, '#49677c')
+      p.ellipse(x, y - 46, 11, 2, '#afddcc')
+      p.ellipse(x, y + 6, 19, 2, '#def6fff0')
+    }
   }
   globalThis.BathArt = Object.freeze({ draw, animate, ghost })
 })()

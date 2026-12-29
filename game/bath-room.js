@@ -37,6 +37,7 @@
       case 'entry':
         return (
           B.barred(s, q) ||
+          (q.prior && q.keeper + '　' + q.mascot + '早就来上班了。老样子，木架取牌。') ||
           (q.repair
             ? '管网抢修。取块柜牌，高箱里还存着热水。'
             : q.humid
@@ -74,7 +75,13 @@
           ? '「' + q.number(m.tag) + '」袖口还潮，送到暖风口。'
           : '找回「' + q.number(m.tag) + '」的干工装。'
       case 'change':
-        return q.keeper + '　鞋也烤暖了。把「' + q.number(m.tag) + '」还到铜钩上吧。'
+        return (
+          q.keeper +
+          (m.stamp ? '　' + q.mascot + '盖的鸭蹼章。还牌啦，' : '　鞋也烤暖了。把') +
+          '「' +
+          q.number(m.tag) +
+          '」还到铜钩上吧。'
+        )
     }
   }
   function select(s, a) {
@@ -84,13 +91,15 @@
     if (a === 'talk') reply = q.keeper + '　' + q.lines[(chat++ + q.order) % q.lines.length]
     if (a === 'duck')
       reply = [
-        '一翻身，肚皮上写着“别让它喝洗澡水”。',
+        q.mascot + '的值日表。鞋柜边上领一只，带它去试水。',
         q.pan
           ? '橡皮鸭的左脚底下有一条鱼。跟盆底那条是一家。'
           : q.pool
             ? '白鸭顺着池水漂过去，今天也没赶上轮渡。'
             : '身上写着“老池专用”。都洗掉色了。',
       ][chat++ % 2]
+    if (a === 'duck' && m.duck) reply = m.stamp ? q.mark : q.mascot + '抖了抖羽毛。水汽把嘴都熏湿了。'
+    if (a === 'duck' && m.stage === 'change' && m.stamp) reply = q.mark
     if (a === 'neighbor')
       reply = q.rush ? '隔壁那双靴子还在往下掉冰碴。' : '铜钩底下一行小字，借鞋还一双，别还两只左脚。'
     if (a === 'price')
@@ -122,6 +131,9 @@
             ? '咚、咚。水管凉了，好在泉眼还冒着热气。'
             : '咚、咚。高箱存的水还热。' + (q.pan ? '兑一勺温水。' : '横冲毛巾上的泡沫。')
     }
+    if (action === 'borrow') reply = q.mascot + '也要去试水。把靴子放进「' + q.number(m.tag) + '」柜吧。'
+    if (action === 'float') reply = q.mascot + '往水里一扎，扑腾着盖了个鸭蹼章。轮到我了。'
+    if (action === 'boots' && m.duck) reply = '挑喷头，调好水量和混水。' + q.mascot + '要先下水。'
     if (action === 'head' && m.stage === 'jet' && B.flow(q, m).noise) reply = '管子打颤。高箱还有存水。'
     if (action === 'fan') reply = '领子吹干了。取回「' + q.number(m.tag) + '」工装。'
     if (action === 'sweep' && m.stage === 'foam') reply = '那头还有点沫。'
@@ -189,7 +201,7 @@
     const size = () => el.clientWidth + 'x' + el.clientHeight
     function paint(t = 0) {
       A.animate(p, g, t)
-      if (drag?.moved && !drag.dial) A.ghost(p, g, drag)
+      if (drag?.moved && (!drag.dial || drag.item === 'sweep')) A.ghost(p, g, drag)
     }
     function draw(preview) {
       const aspect = el.clientWidth / el.clientHeight,
@@ -278,7 +290,8 @@
       if (!drag) return
       const { id } = drag
       drag = null
-      if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
+      for (const btn of hits.querySelectorAll('button'))
+        if (btn.hasPointerCapture(id)) btn.releasePointerCapture(id)
       forget = true
       if (el.isConnected) draw()
     }
@@ -288,14 +301,15 @@
       forget = false
       if (!hit || !hit.item) return
       const point = sprite(e)
-      drag = { ...point, ...hit, origin: point, id: e.pointerId, moved: false }
+      drag = { ...hit, ...point, origin: point, id: e.pointerId, moved: false }
+      e.target.closest('button').setPointerCapture(e.pointerId)
       if (hit.dial) drag.value = at(point, hit.dial)
     }
     function slide(e) {
       if (!drag || drag.id !== e.pointerId) return
       const pt = sprite(e)
       if (!drag.moved && Math.hypot(pt.x - drag.origin.x, pt.y - drag.origin.y) < 3) return
-      if (!drag.moved) el.setPointerCapture(e.pointerId)
+
       Object.assign(drag, pt, { moved: true })
       const d = drag.dial
       if (d && d.a !== 'sweep') {
@@ -305,7 +319,8 @@
       }
       hits.querySelector('.bt-target')?.classList.remove('bt-target')
       const hit = hovered(pt)
-      if (hit && hit.accept === drag.item) hits.children[g.targets.indexOf(hit)]?.classList.add('bt-target')
+      if (hit && (hit.accept === drag.item || (['palm', 'duck'].includes(drag.item) && hit.item === 'head')))
+        hits.querySelector('[data-index="' + g.targets.indexOf(hit) + '"]')?.classList.add('bt-target')
       paint(calm ? 0 : performance.now())
     }
     const dialCmd = (a, n) => 'bath:' + a + ':' + n
@@ -315,7 +330,10 @@
         d = held.dial,
         pt = sprite(e)
       drag = null
-      if (!held.moved && !d) return
+      if (!held.moved && !d) {
+        if (Math.hypot(pt.x - held.origin.x, pt.y - held.origin.y) > 7) forget = true
+        return
+      }
       forget = true
       if (pt.x < 0 || pt.y < 0 || pt.x > g.w || pt.y > g.h) {
         draw()
@@ -332,19 +350,23 @@
       const hit = hovered(pt)
       const pair = held.item + '>' + hit?.go
       let go = ''
-      if (hit?.accept === held.item) {
+      hits.querySelector('.bt-target')?.classList.remove('bt-target')
+      if (held.item === 'duck' && hit?.item === 'head') go = g.m.head === Number(hit.n) ? held.go : hit.go
+      else if (hit?.accept === held.item) {
         if (held.item === 'coat' && Number(held.n) !== g.m.tag) {
           paint()
           reject('那件不是我的。看看腕牌。')
           return
         }
-        if (held.item === 'head' && Number(held.n) !== g.m.head) go = held.go
+        if (held.item === 'tag' || (held.item === 'head' && Number(held.n) !== g.m.head)) go = held.go
         else go = hit.go
       } else if (pair.startsWith('tag>bathview:price')) go = held.go
       else if (pair.startsWith('palm>bath:head:')) go = g.m.head === Number(hit.n) ? 'bath:wet' : hit.go
       else if (pair.startsWith('coat>bathview:key')) go = held.go
-      if (go) send(go)
-      else {
+      if (go) {
+        paint()
+        send(go)
+      } else {
         paint()
         reject('手松开了，东西还在原处。')
       }
