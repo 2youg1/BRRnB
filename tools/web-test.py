@@ -27,7 +27,8 @@ class Server(http.server.ThreadingHTTPServer):
 
 class Game:
     def __init__(self, browser, url, width, height, sound=False, touch=False):
-        self.page = page = browser.new_page(viewport={"width": width, "height": height}, has_touch=touch)
+        options = {"has_touch": True} if touch else {}
+        self.page = page = browser.new_page(viewport={"width": width, "height": height}, **options)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda e: self.errors.append(e.text) if e.type == "error" else None)
