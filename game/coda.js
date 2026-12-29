@@ -58,6 +58,9 @@
       line('出工', timeLeft(s.workMinutes)) +
       line('空驶', timeLeft(s.travelMinutes)) +
       line('已完成', s.done.length + ' 单') +
+      (StreetCat.home(s) || StreetCat.parted(s)
+        ? line('和小黄毛同行', StreetCat.days(s) + ' 天') + note(StreetCat.afterword(s))
+        : '') +
       town.memories() +
       ribbonLink() +
       '</div></details>'

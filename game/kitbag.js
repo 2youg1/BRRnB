@@ -1,6 +1,8 @@
 ;(() => {
   'use strict'
   if (!globalThis.htmlText) require('./plain-text.js')
+  if (!globalThis.CatView) require('./cat-view.js')
+  if (!globalThis.Avenue) require('./avenue.js')
   const titles = {
     rest: '在哪儿睡',
     care: '补给与休息',
@@ -218,6 +220,7 @@
         curtain(201 - shade, slate) +
         berth +
         bag +
+        (s.cat?.phase === 'home' && !s.parking?.hold ? group(27, 22, Avenue.cat) : '') +
         hanging +
         (early ? '' : block(0, 0, 216, 64, '#25173220')) +
         block(0, 60, 216, 4, ink) +
@@ -700,7 +703,13 @@
           wake[dream.reason] +
           '</b></div>'
         : ''
-    const beginning = header + controls(s, ui) + warmers(s, ui, 'rest') + alarm + last
+    const beginning =
+      header +
+      (s.cat?.phase === 'home' ? CatView.link(s, ui) : '') +
+      controls(s, ui) +
+      warmers(s, ui, 'rest') +
+      alarm +
+      last
     const rooms = dept(bar('本区住处', here ? '已入住' : '含停车'), lodging, 'kb-night')
     if (!car(s)) {
       const nearby = Object.keys(C().rooms)
@@ -1070,7 +1079,7 @@
     )
     const pack = person + wallet + '<div class="kb-stitch"></div>'
     const warm = Frost.canShelter(s) ? Frost.banner(s, ui) : ''
-    const paths = warm + Admission.ticket(s, ui) + ui.town.parcel(s)
+    const paths = warm + Admission.ticket(s, ui) + ui.town.parcel(s) + CatView.link(s, ui)
     const keys =
       row('nav:dispatch', '劳务与回执', '工牌、衣着与投递地址', '', 'list') +
       row('nav:care', '补给与休息', '', '', 'cup') +
