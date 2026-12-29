@@ -222,5 +222,28 @@ def offline(browser, url, _):
     print("320 px large type, touch, manual shutdown, no notes, emergency card, keys and restart passed", flush=True)
 
 
+def library(browser, url, _):
+    game = web["Game"](browser, url, 390, 844)
+    page, go, data = game.page, game.go, game.data
+    game.fixture(11, 8)
+    restore(game, """s=step(W.create(2030,'start',false,{savings:0,months:0}),'leave')
+      s.loc=8;s.p.charge=0""")
+    go("nav:phone", "nav:battery", "charge:10")
+    number = re.search("取 (\\d+) 号", page.locator(".mb-room").inner_text())[1]
+    marked(page, "槽 " + number).click()
+    marked(page, "圆口").click()
+    assert "西山馆" in page.locator(".mb-say").inner_text()
+    before = data()
+    item(page, "pay").click()
+    assert before == data() and not before["l"]["cash"]
+    assert "西山馆" in page.locator(".mb-error").inner_text()
+    frame(game, "empty")
+    go("mobile:leave", "close", "nav:area:8", "nav:hub:8", "chooseFloor:8:2", "floor:2:lift", "tenant:2")
+    assert data()["p"]["charge"] > 900 and data()["l"]["cash"] == 0
+    game.layout()
+    game.close()
+    print("Empty wallet, failed payment, free desk and power restored passed", flush=True)
+
+
 if __name__ == "__main__":
-    web["check"](bench, cabinet, offline, history=True)
+    web["check"](bench, cabinet, offline, library, history=True)

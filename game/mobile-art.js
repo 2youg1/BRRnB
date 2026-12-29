@@ -539,7 +539,7 @@
         path([46, 23, 46, 79, 31, 79, 31, 86], yellow)
         for (const bx of [10, 49]) for (const by of [11, 34, 78, 89]) screw(a, bx, by)
       } else {
-        const on = state !== 'off'
+        const on = state === 'wet' || state === 'on'
         a.fade(8, 11, 43, 78, on ? '#315e7a' : '#232b3c', on ? '#203a4b' : '#161b28')
         if (on) {
           a.fade(8, 42, 43, 32, '#376481', '#fb9963')
@@ -560,7 +560,7 @@
         rect(23, 91, 13, 1, iron)
         path([48, 89, 42, 83, 45, 78, 42, 72], '#c2e2f05f')
         line(43, 83, 49, 82, '#dccabf50')
-        if (state === 'wet') {
+        if (state === 'wet' || state === 'wetOff') {
           shape([30, 54, 36, 64, 36, 68, 31, 72, 26, 70, 24, 63], ice)
           rect(26, 65, 2, 3, light)
           bulb(a, 27, 92, red, 6)
