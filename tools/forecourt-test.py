@@ -232,6 +232,14 @@ def desktop(browser,url,_work):
     page.mouse.down()
     page.wait_for_timeout(240)
     page.evaluate("()=>window.dispatchEvent(new Event('blur'))")
+    page.wait_for_timeout(1200)
+    page.mouse.up()
+    assert game.data()==before_hold
+    handle.hover()
+    page.mouse.down()
+    assert page.locator('.fc-squeezing').count()
+    suite['freeze_and_return'](page)
+    assert not page.locator('.fc-squeezing').count()
     page.mouse.up()
     assert game.data()==before_hold
     page.keyboard.press('Escape')
@@ -376,6 +384,11 @@ def outlet(browser,url,_work):
     game.go('forecourtview:socket')
     game.page.set_viewport_size({'width':844,'height':390})
     photo(game,'wide')
+    middle_bay = page.locator('.fc-bay .fc-lanetitle').nth(1)
+    assert middle_bay.evaluate('''el => {
+        const a=el.getBoundingClientRect(), b=document.querySelector('.fc-van').getBoundingClientRect()
+        return a.bottom<=b.top || a.right<=b.left || a.left>=b.right
+    }''')
     game.close()
     print('触屏 320×568 与横屏 844×390 · 驻车电源铭牌、动力电池外放与耗时通过。',flush=True)
 
@@ -468,4 +481,4 @@ def night(browser,url,_work):
 
 
 if __name__=='__main__':
-    suite["check"](desktop,only_signs,mobile,outlet,dispatch,night)
+    suite["check"](desktop,only_signs,mobile,outlet,dispatch,night,history=True)

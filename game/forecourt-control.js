@@ -469,7 +469,7 @@
       display(p.amount)
     }
     function suspend() {
-      if ((press && press.pointer !== 'keyboard') || drag) suppressTap()
+      if ((press && press.pointer !== 'keyboard') || drag) guardRelease = true
       clear()
     }
     function end() {
@@ -607,7 +607,16 @@
       drag.over = over
       over?.classList.add('fc-over')
     }
+    let guardRelease = false
+    bind(root, 'click', (e) => {
+      if (guardRelease && e.isTrusted && e.detail) {
+        e.stopPropagation()
+        e.preventDefault()
+      }
+      guardRelease = false
+    })
     bind(root, 'pointerdown', (e) => {
+      guardRelease = false
       if (!e.isPrimary || e.button !== 0 || drag || press) return
       const item = e.target.closest('button')
       if (!item || item.disabled) return
@@ -665,6 +674,8 @@
     })
     bind(root, 'pointercancel', suspend)
     bind(window, 'blur', suspend)
+    bind(window, 'pagehide', suspend)
+    bind(document, 'freeze', suspend)
     bind(document, 'visibilitychange', () => {
       suspend()
       if (document.hidden) {
