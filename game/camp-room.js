@@ -457,11 +457,9 @@
       (c.stage === 'choose' ? '选泊位' : place.id < 0 ? '原地' : number(place.id) + ' 号 · ' + place.name)
     const back = c.stage === 'drive' ? '退出车位' + (c.moves.length ? ' · 2 分' : '') : '换一排 · 5 分'
     const again = c.stage !== 'choose' && !Camp.reason(s)
-    const rail = box(
-      'foot',
-      (again ? ui.act('camp:again', back) : '') +
-        ui.act('camp:leave', Camp.ticket(c.kind) ? '回停车表' : '回睡觉页')
-    )
+    const exit =
+      (Camp.ticket(c.kind) ? '回停车表' : '回睡觉页') + (c.stage === 'drive' && c.moves.length ? ' · 2 分' : '')
+    const rail = box('foot', (again ? ui.act('camp:again', back) : '') + ui.act('camp:leave', exit))
     return [
       title,
       box(

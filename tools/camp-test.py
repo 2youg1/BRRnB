@@ -88,6 +88,15 @@ def test_drive(browser, url, _):
     photo(game, "reverse")
     page.keyboard.press("p")
     assert data()["campShift"]["stage"] == "cabin"
+    parked = data()
+    go("camp:leave")
+    assert data()["campBay"]["spot"] == parked["campShift"]["spot"]
+    game.reload()
+    go("nav:rest", "nav:rest:480", "sleep:park:480")
+    assert not page.locator(".cp-bayrow").count()
+    go("camp:stay")
+    assert data()["t"] == parked["t"] and data()["l"] == parked["l"]
+    assert data()["campShift"]["spot"] == parked["campShift"]["spot"]
     assert game.button("sleep:park:480").is_disabled()
     go("camp:bed:lay", "yes")
     assert data()["bed"] == "bag"

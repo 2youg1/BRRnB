@@ -209,7 +209,7 @@
     return q &&
       q.zone === s.loc &&
       q.lot === serial(s) &&
-      !curb(c.kind) &&
+      !!q.curb === curb(c.kind) &&
       !Parking.impounded(s) &&
       q.at + 12 * H > s.t &&
       q.site + 24 * H > s.t &&
@@ -295,6 +295,8 @@
       return
     }
     if (action === 'leave') {
+      if (!c.stationary && (c.stage === 'cabin' || c.stage === 'slip')) return finish(s, true)
+      if (c.stage === 'drive' && c.moves.length) api.advance(s, 2)
       delete s.campShift
       return
     }
@@ -411,11 +413,12 @@
     }
     check(false, '摸不到这件东西。')
   }
-  function finish(s) {
+  function finish(s, leaving = false) {
     const c = s.campShift
-    if (c && c.spot >= 0 && !curb(c.kind) && !s.parking?.hold && !Parking.impounded(s))
+    if (c && c.spot >= 0 && (leaving || !curb(c.kind)) && !s.parking?.hold && !Parking.impounded(s)) {
       s.campBay = { zone: s.loc, at: s.t, site: c.site, lot: serial(s), spot: c.spot }
-    else delete s.campBay
+      if (curb(c.kind)) s.campBay.curb = true
+    } else delete s.campBay
     delete s.campShift
   }
   function valid(s) {
@@ -425,6 +428,7 @@
       q !== undefined &&
       !(
         q &&
+        (q.curb === undefined || q.curb === true) &&
         range(q.zone, 0, 23) &&
         range(q.at, 0, s.t) &&
         range(q.site, 0, q.at) &&
@@ -478,7 +482,7 @@
         !c.moves.length &&
         (c.spot === -1
           ? !!reason(s) || !!(s.metabolism?.drinkAt && s.metabolism.drinkAt <= c.at)
-          : !curb(c.kind) &&
+          : !!q?.curb === curb(c.kind) &&
             !bay(s).issue &&
             q?.spot === c.spot &&
             c.site === q.site &&
