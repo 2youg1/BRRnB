@@ -198,7 +198,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days = [],
     subscriptions = {},
     actions = {}
-  let retailInputs = 0,
+  let mobileInputs = 0,
+    retailInputs = 0,
     roadInputs = 0,
     pedalStrokes = 0
   let calls = 0,
@@ -313,8 +314,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       if (route.pedal(args[1])) pedalStrokes++
     }
     if (args[0] === 'retail' && args[1] !== 'door') retailInputs++
+    if (args[0] === 'mobile' && args[1] !== 'door') mobileInputs++
     assert.ok(
-      ++calls - roadInputs - retailInputs < 7000 &&
+      ++calls - roadInputs - retailInputs - mobileInputs < 7000 &&
+        mobileInputs < 2100 &&
         retailInputs < 3600 &&
         roadInputs < 7200 &&
         pedalStrokes < 4800,

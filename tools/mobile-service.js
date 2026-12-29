@@ -51,7 +51,12 @@ function play(s, ...args) {
   const events = []
   for (let count = 0; count < 12; count++) {
     const r = W.step(s, ...command(s, ...args))
-    if (r.error) return r
+    if (r.error) {
+      if (!s.mobileShift || Mobile.sealed(s.mobileShift)) return r
+      const out = W.step(s, 'mobile', 'leave')
+      if (out.error) throw Error(out.error)
+      return { ...r, s: out.s }
+    }
     events.push(...r.events)
     if (r.s.mode !== 'city' || !r.s.mobileShift) return { ...r, events }
     s = r.s
