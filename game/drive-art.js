@@ -618,6 +618,35 @@
         for (let j = 0; j < 3; j++) r(px - 3, y - (1.62 - j * 0.23) * scale, 8, 0.09 * scale, ink)
       }
     }
+    if (q.kind === 'sign' && q.a.z === q.gate - 1 && !q.a.v) {
+      const d = Z(35)
+      const unit = f / d
+      const xx = X(a.x / 100, d)
+      const rail = Y(1.03, d)
+      const dx = unit * 0.22
+      const pin = xx + dx * 7
+      const tilt = motion?.key === 'brake' ? (1 - k) * 0.46 : 0
+      const drop = dx * 0.81
+      const shade = q.night ? '#25314a' : '#374a65'
+      r(pin - dx * 0.61, rail - dx, dx * 1.22, Y(0, d) - rail + dx, shade)
+      r(pin - dx * 0.52, rail - dx * 0.86, dx * 0.94, Y(0, d) - rail + dx * 0.68, '#d88a42')
+      for (let j = 0; j < 3; j++)
+        r(pin - dx * 0.48, rail + dx * (1.32 + 0.33 * j), dx * 0.85, dx * 0.17, '#704136')
+      for (let j = 0; j < 14; j++) {
+        const x = pin - j * dx
+        const y = rail - j * dx * tilt
+        const end = y - tilt * dx
+        g.p(j % 2 ? '#e7553f' : '#ffe7be', x, y, x - dx - 1, end, x - dx - 1, end + drop, x, y + drop)
+        l(x, y, x - dx, end, '#fff2d6', 2)
+        l(x, y + drop, x - dx, end + drop, ink, 2)
+        l(x, y + drop - 2, x - dx, end + drop - 2, '#64182352', 1)
+      }
+      oval(pin, rail + dx * 0.3, dx * 0.44, dx * 0.44, ink)
+      oval(pin, rail + dx * 0.3, dx * 0.22, dx * 0.22, silver)
+      r(pin - dx * 0.52, rail - dx * 1.18, dx * 1.06, dx * 0.23, dark)
+      oval(pin, rail - dx * 1.47, dx * 0.41, dx * 0.47, '#ff7031')
+      glow(pin, rail - dx * 1.47, dx * 1.8, '#ff7629', 0.48 + Math.sin(t * 6) * 0.2)
+    }
     if (q.gust) {
       const x = X(-4.45, z),
         top = Y(3.5, z)
