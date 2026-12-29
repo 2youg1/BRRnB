@@ -415,6 +415,64 @@ def roadside(browser,url,_):
         g.close()
 
 
+def handover(browser,url,_):
+    mx=runpy.run_path(str(Path(__file__).with_name('motors-test.py')))
+    station=runpy.run_path(str(Path(__file__).with_name('forecourt-test.py')))
+    g=Game(browser,url,1440,864)
+    page=g.page
+    page.set_default_timeout(20000)
+    g.go('start','begin','opening:skip','leave','yes','opening:skip','nav:area:0','site:1','nav:workshop')
+    old=livery(g,'handover-before')
+    cash=g.data()['l']['cash']
+    g.go('close','nav:area:0','nav:motors')
+    offer=mx['meet'](g,2)
+    mx['aim'](g,'[data-mx-scan]',(19,36),(33,48))
+    assert g.data()['motorsShift']['spot']=='plate'
+    mx['complete'](g,'plate')
+    g.go('motors:match:'+str(offer['key']))
+    picture(g,'handover-lot')
+    g.go('motorsview:page:plans','motors:review:buy')
+    mx['sort'](g)
+    g.go('motors:sign:buy-m02')
+    bought=g.data()
+    assert bought['garage']['motor']['current']=='m02' and bought['door']==1
+    assert bought['l']['cash']==cash-551000
+    picture(g,'handover-receipt')
+    g.go('close','atlas','nav:area:0','travel:0','nav:area:0','nav:energy','energy:fill:full')
+    board=station['board'](g)
+    assert board['v']['ev']
+    g.go('forecourt:bay:'+str(board['right']))
+    station['align'](g)
+    g.go('forecourt:open')
+    station['drag'](g,g.button('forecourt:pick:dc'),page.locator('.fc-port'))
+    g.go('forecourt:latch:'+board['turn'],'forecourt:hold','forecourtview:gear:1','forecourt:flow')
+    flow=station['board'](g)
+    assert flow['phase']=='flow' and flow['amount']>0
+    picture(g,'handover-charge')
+    g.go('forecourt:stop')
+    station['follow_meter'](g,board)
+    g.go('forecourt:leave')
+    filled=g.data()
+    assert not filled.get('forecourtShift') and filled['tank']['raw']>board['v']['raw']
+    assert filled['l']['cash']==bought['l']['cash']-700
+    if g.button('close').count():g.go('close')
+    g.go('nav:area:0','site:1','nav:workshop')
+    actual=livery(g,'handover-after')
+    assert old!=actual
+    g.go('workshop:inspect','yes')
+    service(g,lambda name:picture(g,'handover-'+name))
+    returned=g.data()
+    assert returned['door']==0 and returned['garage']['motor']['current']=='m02'
+    assert returned['l']['cash']==filled['l']['cash']-9500
+    assert livery(g,'handover-home')==actual
+    g.go('close','nav:rest','nav:rest:480','sleep:park:480')
+    page.locator('[data-space="open"]').click()
+    picture(g,'handover-park')
+    g.go('camp:leave')
+    assert g.data()['l']['cash']==returned['l']['cash']
+    g.close()
+
+
 if __name__=='__main__':
-    suite['check'](ownership,desktop,small,customer,roadside)
+    suite['check'](ownership,desktop,small,customer,roadside,handover)
     print('初始与三辆换购车配色、汽修拖放和失焦、键盘与试车返工、两店和三种流动检修、触屏大字、静音、减动和读档通过')
