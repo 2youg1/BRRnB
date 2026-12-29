@@ -404,6 +404,21 @@ function action(old, s, args, still = false) {
     if (!still) play('drop', 0.31, 0.13, 1.4)
   } else if (payment) {
     play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'transit') {
+    const cues = {
+      step: 'step',
+      light: 'pin',
+      tap: 'punch',
+      bell: 'dial',
+      roll: 'motor',
+      out: 'step',
+      cross: 'canvas',
+      drop: 'latch',
+      hail: 'latch',
+      line: 'page',
+    }
+    gesture(cues[key] || 'pocket')
+    if (key === 'bell' && !still) gesture('pin', 0.12, 1, 1.45)
   } else if (cmd === 'heatkit') {
     const sound = {
       patch: 'pocket',

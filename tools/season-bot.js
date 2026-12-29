@@ -381,15 +381,19 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (!city()) return false
     if (s.loc === z) return true
     if (!act('travel', z)) return false
-    if (city() && s.journey && Exposure.warning(s)) act('drive', 'stop')
+    if (city() && s.journey && !s.transitShift && Exposure.warning(s)) act('drive', 'stop')
     const check = route.guard()
     const drive = () => {
       const input = route.next(s)
       check(input)
       return act(...input)
     }
-    while (city() && s.journey) {
+    while (city() && (s.journey || s.transitShift)) {
       if (drive()) continue
+      if (s.transitShift) {
+        act('transit', 'leave')
+        return false
+      }
       care()
       if (city() && s.journey && !drive()) throw Error('Drive blocked')
     }

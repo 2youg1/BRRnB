@@ -1,3 +1,4 @@
+from drive_play import finish_driving
 import argparse
 import functools
 import http.server
@@ -228,6 +229,7 @@ def run(args):
                                 route("nav:maptools")
                             route("nav:time")
                             route("walk:block")
+                            finish_driving(page, route)
                             route("close")
                             route("nav:rest")
                             route("nav:winter")

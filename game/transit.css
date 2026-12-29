@@ -1,0 +1,1039 @@
+#panels > .sheet.stage.transit > .scroll {
+  overflow: hidden;
+}
+.ts-scene {
+  --paper: #fff2c8;
+  --base: clamp(15px, 2.25vh, 24px);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  font:
+    var(--base)/1.22 'Fusion Pixel SC',
+    monospace;
+  color: var(--paper);
+  background: #172738;
+}
+.large .ts-scene {
+  --base: clamp(18px, 2.75vh, 29px);
+}
+.ts-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ts-scene [data-part] {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border: none;
+  gap: 0.28em;
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-align: center;
+  text-shadow: 1px 2px #0d152d;
+  line-height: 1.22;
+}
+.ts-scene button[data-part]:is(:hover, :focus-visible) {
+  outline: 2px dashed #ffe6a2;
+  outline-offset: 3px;
+  color: #fff6d4;
+  background: #fff1a209;
+}
+.ts-scene button[data-part]:active {
+  background: #ffd8912d;
+}
+.ts-scene b,
+.ts-scene small,
+.ts-scene em,
+.ts-scene strong {
+  font: inherit;
+}
+.ts-scene small {
+  color: #efebd8;
+}
+.ts-scene strong {
+  font-size: 1.3em;
+}
+.ts-scene [data-part] > span,
+.ts-scene .ts-leave,
+.ts-scene .ts-drop,
+.ts-scene .ts-back {
+  background: #0a1629e8;
+  box-shadow: 0 2px #081322;
+  padding: 0.23em 0.6em;
+}
+.ts-scene [data-part] > span {
+  position: absolute;
+  top: 100%;
+  white-space: nowrap;
+}
+.ts-scene button[data-part]:is(:hover, :focus-visible) > span {
+  color: #ffe59b;
+  box-shadow: 0 2px #ecac51;
+}
+.ts-watch,
+.ts-hint,
+.ts-name {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 0.33em 0.68em;
+  background: #08172bda;
+  border-left: 3px solid #e7ba75;
+  display: grid;
+  gap: 3px;
+  text-shadow: 1px 2px #122339;
+  max-width: calc(100% - 80px);
+  pointer-events: none;
+}
+.ts-watch small {
+  color: #a5f1d8;
+}
+.ts-hint {
+  left: 50%;
+  top: auto;
+  bottom: 10px;
+  border: 0;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 68%;
+  text-align: center;
+}
+.ts-hint:empty {
+  display: none;
+}
+.ts-leave,
+.ts-drop,
+.ts-back {
+  left: 6%;
+  top: 94%;
+}
+.ts-poster,
+.ts-lostboard {
+  top: 66%;
+  left: 18%;
+  width: min(26%, 360px);
+  height: 24%;
+}
+.ts-poster strong,
+.ts-lostboard b {
+  color: #fff2ca;
+}
+.ts-poster em {
+  color: #ffcb78;
+}
+.ts-door {
+  width: 12%;
+  left: 73%;
+  top: 53%;
+  height: 22%;
+}
+.ts-door span {
+  color: #ffda8c;
+}
+.ts-front {
+  left: 74%;
+  top: 34%;
+  width: 28%;
+  height: 10%;
+  color: #ffc370 !important;
+}
+.ts-front small {
+  color: #95f7c1;
+}
+.ts-across {
+  top: 16%;
+  left: 62%;
+  width: 22%;
+  height: 10%;
+}
+.ts-warm {
+  left: 41%;
+  top: 74%;
+  width: 7%;
+  height: 11%;
+}
+.ts-foot {
+  left: 86%;
+  top: 78%;
+  width: 18%;
+  height: 10%;
+}
+.ts-foot span {
+  color: #a5f1d8;
+}
+.ts-lost .ts-foot {
+  top: 77%;
+  height: 14%;
+  width: 25%;
+  left: 70%;
+}
+.ts-sign0,
+.ts-sign1 {
+  top: 20%;
+  left: 25%;
+  width: min(31%, 313px);
+  height: 11%;
+}
+.ts-sign1 {
+  left: 75%;
+}
+.ts-lane0,
+.ts-lane1 {
+  left: 25%;
+  top: 68%;
+  height: 18%;
+  width: 21%;
+}
+.ts-lane1 {
+  left: 75%;
+}
+.ts-far .ts-lane0,
+.ts-far .ts-lane1 {
+  top: 41%;
+  height: 16%;
+}
+.ts-scene .ts-lane0 > span,
+.ts-scene .ts-lane1 > span {
+  top: 68%;
+  color: #f8e8ba;
+}
+.ts-signal {
+  top: 45%;
+  left: 50%;
+  width: 6%;
+  height: 10%;
+}
+.ts-signal > span {
+  top: auto !important;
+  bottom: 100%;
+}
+.ts-pace {
+  top: 84%;
+  left: 14%;
+  width: 11%;
+  height: 9%;
+}
+.ts-street .ts-leave {
+  left: auto;
+  right: 12px;
+  top: 89%;
+  transform: translateY(-50%);
+}
+.ts-walker {
+  left: 50%;
+  top: 83%;
+  height: 18%;
+  width: 9%;
+  cursor: grab;
+}
+.ts-far .ts-walker {
+  top: 49%;
+  height: 14%;
+  width: 8%;
+}
+.ts-walk0 .ts-walker {
+  left: 25%;
+}
+.ts-walk1 .ts-walker {
+  left: 75%;
+}
+.ts-fare {
+  left: 60%;
+  top: 29%;
+  width: 29%;
+  height: 13%;
+}
+.ts-fare b {
+  color: #ffdd92;
+}
+.ts-fare small {
+  color: #8effce;
+  font-size: 1.18em;
+}
+.ts-pad {
+  left: 60%;
+  top: 52%;
+  width: 18%;
+  height: 20%;
+}
+.ts-card {
+  left: 29%;
+  top: 69%;
+  width: 16%;
+  height: 27%;
+  cursor: grab;
+}
+.ts-display {
+  left: 50%;
+  top: 14%;
+  width: 32%;
+  height: 12%;
+}
+.ts-display b {
+  font-size: 1.35em;
+  color: #ffcd68;
+}
+.ts-display small {
+  color: #8ae4b6;
+}
+.ts-rail {
+  left: 72%;
+  top: 33%;
+  width: 9%;
+  height: 12%;
+  cursor: grab;
+}
+.ts-bell {
+  left: 87%;
+  top: 56%;
+  width: 8%;
+  height: 12%;
+}
+button.ts-bell > span {
+  color: #ffe3a5;
+}
+.ts-out {
+  left: 43%;
+  top: 57%;
+  width: 31%;
+  height: 40%;
+}
+.ts-out span {
+  color: #a1ffce;
+}
+.ts-scene .ts-itinerary {
+  left: 50%;
+  top: 91%;
+  width: 60%;
+  height: 8%;
+  flex-direction: row;
+  gap: 0;
+  background: #081522df;
+  pointer-events: none;
+}
+.ts-scene .ts-itinerary > span {
+  position: relative;
+  top: auto;
+  box-shadow: none;
+  background: none;
+  padding: 0.08em 0.65em;
+}
+.ts-itinerary .ts-next {
+  color: #ffc168;
+}
+.ts-past {
+  color: #9cabb9;
+}
+.ts-itinerary > span + span:before {
+  content: '›';
+  position: absolute;
+  left: -0.2em;
+  color: #a3baa9;
+}
+.ts-track {
+  position: absolute;
+  color: #1e3340;
+  top: 22%;
+  width: 82%;
+  left: 9%;
+  height: 24%;
+}
+.ts-track.track-1 {
+  top: 59%;
+}
+.ts-caption {
+  position: absolute;
+  left: 2%;
+  top: 0;
+}
+.ts-track .ts-first,
+.ts-track .ts-last,
+.ts-track .ts-middle {
+  position: absolute;
+  left: 15%;
+  top: 71%;
+  width: 30%;
+  height: 45%;
+  display: grid;
+  gap: 1px;
+  text-align: center;
+  color: #192c39;
+  transform: translate(-50%, -50%);
+  text-shadow: none;
+  align-content: center;
+}
+.ts-track .ts-last {
+  left: 85%;
+}
+.ts-track .ts-middle {
+  left: 50%;
+  width: 36%;
+}
+.ts-track small {
+  color: #344858;
+}
+.ts-track button[data-part]:is(:hover, :focus-visible) {
+  color: #173b49;
+  outline-color: #9a3f29;
+}
+.ts-track b {
+  color: #702923;
+}
+.ts-dragging {
+  cursor: grabbing;
+}
+.ts-dragging .ts-card > span,
+.ts-dragging .ts-rail > span {
+  visibility: hidden;
+}
+@media (max-aspect-ratio: 6/5), (max-width: 760px) {
+  .ts-scene {
+    --base: 15px;
+  }
+  .large .ts-scene {
+    --base: 18px;
+  }
+  .ts-watch {
+    padding: 0.28em 0.38em;
+    left: 7px;
+    top: 8px;
+  }
+  .ts-across {
+    top: 20%;
+    left: 65%;
+    width: min(60%, 290px);
+    height: 10%;
+  }
+  .ts-front {
+    top: 35%;
+    left: 64%;
+    width: 60%;
+    height: 10%;
+  }
+  .ts-door {
+    left: 77%;
+    top: 54%;
+    width: 22%;
+    height: 21%;
+  }
+  .ts-poster,
+  .ts-lostboard {
+    left: 29%;
+    width: min(50%, 312px);
+    top: 63%;
+    height: 27%;
+  }
+  .ts-poster strong {
+    font-size: 1.05em;
+  }
+  .ts-poster small {
+    white-space: normal;
+  }
+  .ts-warm {
+    left: 38%;
+    top: 84%;
+    width: 15%;
+    height: 9%;
+  }
+  .ts-foot {
+    left: 76%;
+    top: 81%;
+    height: 8%;
+    width: 34%;
+  }
+  .ts-scene .ts-foot > span {
+    white-space: normal;
+    width: max-content;
+    max-width: 125%;
+    padding: 0.25em 0.36em;
+  }
+  .ts-lost .ts-foot {
+    width: 45%;
+    left: 70%;
+    height: 13%;
+  }
+  .ts-leave,
+  .ts-drop,
+  .ts-back {
+    left: 9px;
+    top: 89%;
+    transform: translateY(-50%) !important;
+  }
+  .ts-hint {
+    bottom: 5px;
+    max-width: 95%;
+    padding: 0.22em 0.36em;
+  }
+  .ts-sign0,
+  .ts-sign1 {
+    top: 21%;
+    width: 42%;
+    height: 12%;
+  }
+  .ts-sign0 b,
+  .ts-sign1 b {
+    max-width: 100%;
+    text-wrap: balance;
+  }
+  .ts-lane0,
+  .ts-lane1 {
+    width: 31%;
+  }
+  .ts-pace {
+    left: 17%;
+    width: 21%;
+  }
+  .ts-walker {
+    width: 20%;
+  }
+  .ts-signal {
+    width: 12%;
+    top: 45%;
+  }
+  .ts-fare {
+    width: min(56%, 292px);
+    left: 62%;
+    height: 13%;
+    top: 28%;
+  }
+  .ts-pad {
+    left: 62%;
+    width: 34%;
+    height: 19%;
+    top: 49%;
+  }
+  .ts-card {
+    left: 25%;
+    width: 25%;
+    height: 19%;
+    top: 69%;
+  }
+  .ts-display {
+    top: 20%;
+    width: 66%;
+    height: 11%;
+  }
+  .ts-display b {
+    font-size: 1.05em;
+  }
+  .ts-rail {
+    top: 35%;
+    width: 18%;
+    height: 10%;
+    left: 65%;
+  }
+  .ts-bell {
+    left: 83%;
+    top: 56%;
+    width: 17%;
+    height: 10%;
+  }
+  .ts-out {
+    width: 43%;
+    height: 31%;
+    top: 54%;
+    left: 32%;
+  }
+  .ts-scene .ts-itinerary {
+    width: 94%;
+    top: 89%;
+    height: auto;
+    flex-wrap: wrap;
+    padding: 0.3em;
+  }
+  .ts-scene .ts-back {
+    top: 78%;
+  }
+  .ts-track {
+    width: 94%;
+    left: 3%;
+    height: 27%;
+  }
+  .ts-track .ts-first,
+  .ts-track .ts-last,
+  .ts-track .ts-middle {
+    height: 55%;
+  }
+  .ts-track .ts-first {
+    left: 16%;
+  }
+  .ts-track .ts-last {
+    left: 84%;
+  }
+  .ts-track .ts-middle {
+    width: 32%;
+    height: 60%;
+  }
+}
+@media (max-height: 525px) {
+  .ts-scene {
+    --base: 14px;
+  }
+  .large .ts-scene {
+    --base: 16px;
+  }
+  .ts-watch {
+    top: 4px;
+    left: 6px;
+  }
+  .ts-sign0,
+  .ts-sign1,
+  .ts-across {
+    top: 24%;
+    height: 14%;
+  }
+  .ts-across {
+    left: 37%;
+    top: 24%;
+    width: 29%;
+  }
+  .ts-door {
+    top: 55%;
+  }
+  .ts-poster {
+    width: 30%;
+    height: 31%;
+    top: 65%;
+  }
+  .ts-front {
+    height: 13%;
+    top: 33%;
+  }
+  .ts-foot {
+    top: 73%;
+    height: 8%;
+    width: 26%;
+  }
+  .ts-warm {
+    top: 71%;
+    left: 46%;
+  }
+  .ts-display {
+    top: 22%;
+    left: 46%;
+    width: 41%;
+    height: 14%;
+  }
+  .ts-rail {
+    top: 37%;
+  }
+  .ts-leave,
+  .ts-back,
+  .ts-drop {
+    left: 9%;
+    top: 91%;
+  }
+  .ts-scene .ts-itinerary {
+    top: 86%;
+    height: 9%;
+  }
+  .ts-hint {
+    bottom: 1px;
+  }
+}
+.ts-watch i {
+  font-style: normal;
+}
+.ts-far .ts-lane0,
+.ts-far .ts-lane1 {
+  top: 38%;
+  height: 13%;
+}
+.ts-far .ts-walker {
+  top: 51%;
+  height: 11%;
+}
+.ts-far .ts-lane0 > span,
+.ts-far .ts-lane1 > span {
+  top: 26%;
+}
+.ts-front b,
+.ts-poster b,
+.ts-fare b {
+  font-size: 1.18em;
+}
+.ts-poster small {
+  margin-bottom: 0.64em;
+}
+.ts-caption {
+  width: 95%;
+  text-align: left;
+}
+.ts-caption em {
+  float: right;
+  color: #802821;
+}
+.ts-track {
+  font-size: 1.2em;
+}
+.ts-track button[data-part] {
+  cursor: pointer;
+}
+.ts-scene .ts-door > span {
+  top: 84%;
+}
+.ts-front {
+  pointer-events: none;
+}
+.ts-name {
+  font-size: 1.15em;
+}
+.ts-scene .ts-across {
+  font-size: 1.05em;
+}
+@media (max-width: 760px), (max-aspect-ratio: 6/5) {
+  .ts-watch i {
+    display: none;
+  }
+  .ts-scene .ts-across,
+  .ts-track,
+  .ts-front b,
+  .ts-poster b,
+  .ts-fare b {
+    font-size: 1em;
+  }
+  .ts-watch b,
+  .ts-watch small {
+    line-height: 1.13;
+  }
+  .ts-scene .ts-poster {
+    height: 25%;
+    top: 61%;
+  }
+  .ts-scene .ts-warm {
+    left: 33%;
+    top: 80%;
+  }
+  .ts-scene .ts-warm > span {
+    top: 93%;
+    padding: 0.16em 0.2em;
+  }
+  .ts-scene .ts-foot {
+    top: 78%;
+    left: 79%;
+  }
+  .ts-scene .ts-leave,
+  .ts-scene .ts-drop {
+    top: 93%;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.2em 0.3em;
+  }
+  .ts-stop .ts-hint {
+    bottom: 6px;
+    left: auto;
+    transform: none;
+    right: 7px;
+    max-width: 69%;
+  }
+  .ts-poster small {
+    margin-bottom: 0.24em;
+  }
+  .ts-scene .ts-card {
+    top: 68%;
+  }
+  .ts-poster b {
+    text-wrap: balance;
+  }
+  .ts-scene .ts-lostboard {
+    top: 59%;
+  }
+  .ts-lost .ts-foot {
+    left: 72%;
+  }
+  .ts-scene .ts-sign0,
+  .ts-scene .ts-sign1 {
+    height: 13%;
+  }
+  .ts-scene .ts-sign0 b,
+  .ts-scene .ts-sign1 b {
+    font-size: 0.98em;
+  }
+  .ts-scene .ts-door > span {
+    top: 87%;
+  }
+}
+@media (max-height: 525px) {
+  .ts-track,
+  .ts-front b,
+  .ts-poster b,
+  .ts-fare b {
+    font-size: 1em;
+  }
+  .ts-scene .ts-poster {
+    height: 32%;
+    width: 31%;
+    top: 62%;
+  }
+  .ts-scene .ts-warm {
+    left: 45%;
+    top: 72%;
+  }
+  .ts-scene .ts-foot {
+    top: 79%;
+    left: 82%;
+  }
+  .ts-poster small {
+    margin-bottom: 0.1em;
+  }
+  .ts-scene .ts-across {
+    left: 46%;
+    top: 23%;
+    height: 13%;
+  }
+  .ts-scene .ts-leave,
+  .ts-scene .ts-drop {
+    left: 12px;
+    top: 90%;
+    transform: translateY(-50%);
+  }
+  .ts-scene .ts-front {
+    width: 29%;
+    left: 77%;
+  }
+  .ts-scene .ts-hint {
+    bottom: 2px;
+    max-width: 56%;
+  }
+  .ts-scene .ts-signal {
+    height: 9%;
+    top: 46%;
+  }
+}
+.ts-scene .ts-retreat {
+  top: 86%;
+  left: 50%;
+  background: #132339e0;
+  padding: 0.32em 0.5em;
+}
+.ts-scene .ts-walker {
+  min-width: 44px;
+  min-height: 44px;
+}
+.ts-walking.ts-on0 .ts-lane0 > span,
+.ts-walking.ts-on1 .ts-lane1 > span {
+  left: 100%;
+}
+.ts-scene .ts-across b {
+  color: #ffcc7d;
+}
+.ts-scene .ts-across small {
+  color: #acf8d9;
+}
+.ts-scene .ts-legend {
+  position: absolute;
+  top: 14.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #654333;
+  font-size: 1.03em;
+  white-space: nowrap;
+}
+.ts-track {
+  height: 29%;
+  top: 16.8%;
+  font-size: clamp(17px, 2.7vh, 28px);
+}
+.ts-track.track-1 {
+  top: 51.8%;
+}
+.ts-track .ts-caption {
+  height: 24%;
+  font-size: 1.06em;
+  top: 1%;
+}
+.ts-track .ts-caption strong {
+  color: #15504c;
+  font-size: 1.22em;
+}
+.ts-track.track-1 .ts-caption strong {
+  color: #8b361f;
+}
+.ts-track .ts-caption span {
+  margin-left: 1.2em;
+}
+.ts-track .ts-caption em {
+  padding-top: 0.08em;
+}
+.ts-track .ts-dot {
+  position: absolute;
+  display: block;
+  top: 32%;
+  color: #533e29;
+  font-style: normal;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ts-track .ts-first,
+.ts-track .ts-last,
+.ts-track .ts-middle {
+  top: 84%;
+  height: 37%;
+}
+.ts-track b {
+  font-size: 1.25em;
+}
+.ts-adhesive {
+  position: absolute;
+  width: 68%;
+  height: 20%;
+  top: 55%;
+  left: 16%;
+  display: grid;
+  gap: 0.53em;
+  text-align: center;
+  align-content: center;
+  color: #2e414c;
+  font-size: 1.25em;
+}
+.ts-adhesive small {
+  color: #614a32;
+}
+.ts-adhesive b {
+  color: #883524;
+  font-size: 1.2em;
+}
+@media (max-width: 760px), (max-aspect-ratio: 6/5) {
+  .ts-scene .ts-across {
+    width: min(64%, 335px);
+    left: 64%;
+  }
+  .ts-scene .ts-across b {
+    font-size: 0.95em;
+  }
+  .ts-closed .ts-door {
+    top: 55%;
+    left: 73%;
+  }
+  .ts-track {
+    font-size: 1em;
+  }
+  .ts-track .ts-caption {
+    top: 0;
+    width: 96%;
+    font-size: 0.95em;
+  }
+  .ts-track .ts-caption span,
+  .ts-track .ts-dot {
+    display: none;
+  }
+  .ts-track .ts-caption strong {
+    font-size: 1.03em;
+  }
+  .ts-track b {
+    font-size: 1em;
+  }
+  .ts-track .ts-first,
+  .ts-track .ts-last,
+  .ts-track .ts-middle {
+    top: 84%;
+    height: 43%;
+  }
+  .ts-track .ts-caption span {
+    display: block;
+    position: absolute;
+    margin-left: 0;
+    margin-top: 3px;
+    top: 50%;
+  }
+  .ts-track .ts-first small,
+  .ts-track .ts-last small {
+    font-size: 0.94em;
+  }
+  .ts-track .ts-middle {
+    line-height: 1.1;
+  }
+  .ts-scene .ts-legend {
+    display: none;
+  }
+  .ts-adhesive {
+    font-size: 1em;
+    left: 12%;
+    width: 76%;
+  }
+}
+@media (max-height: 525px) {
+  .ts-scene .ts-legend,
+  .ts-track .ts-dot {
+    display: none;
+  }
+  .ts-track {
+    font-size: 1em;
+  }
+  .ts-track .ts-caption span {
+    display: none;
+  }
+  .ts-track b {
+    font-size: 1em;
+  }
+  .ts-adhesive {
+    font-size: 1em;
+    gap: 0;
+  }
+}
+
+.ts-track button[data-part] {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  text-shadow: none;
+}
+.ts-track .ts-last {
+  pointer-events: none;
+}
+.ts-track button[data-part]:is(:hover, :focus-visible) {
+  outline: 2px dashed #7a4426;
+  outline-offset: -1px;
+}
+@media (max-height: 525px) and (min-width: 600px) {
+  .ts-scene .ts-across {
+    left: 55%;
+    top: 13%;
+    height: 13%;
+    width: 35%;
+  }
+}
+.ts-dragging .ts-hint {
+  visibility: hidden;
+}
+@media (min-width: 761px) and (min-aspect-ratio: 6/5) {
+  .ts-closed .ts-across {
+    left: 38%;
+  }
+  .ts-closed .ts-door {
+    left: 74%;
+  }
+}
+.ts-scene.ts-street .ts-leave {
+  left: auto;
+  right: 12px;
+  width: max-content;
+}
+@media (max-width: 760px), (max-aspect-ratio: 6/5) {
+  .ts-scene .ts-display {
+    width: 79%;
+  }
+  .ts-scene .ts-lostboard b {
+    font-size: 1.1em;
+    color: #ffcc7d;
+  }
+  .ts-scene .ts-lostboard small {
+    margin-top: 0.6em;
+  }
+}

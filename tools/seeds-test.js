@@ -64,7 +64,8 @@ let first = W.begin(privateName),
 assert.ok(!Slot.exportText(first).includes(privateName))
 const plan = [['opening', 'skip'], ['take', 'cup'], ['leave'], ['opening', 'skip'], ['walk', 'porch']]
 for (const args of plan) {
-  first = W.step(first, ...args).s
+  const play = args[0] === 'walk' ? require('./transit-service.js').play : W.step
+  first = play(first, ...args).s
   assert.ok(W.validSave(first))
   const before = Slot.exportText(second)
   for (const seed of [root, parse('门前另一场雪'), 2030, first.seed]) {
@@ -75,7 +76,7 @@ for (const args of plan) {
     Grocer.quote(side, 'shop', 'n01')
   }
   assert.equal(Slot.exportText(second), before)
-  second = Slot.decode(Slot.exportText(W.step(second, ...args).s))
+  second = Slot.decode(Slot.exportText(play(second, ...args).s))
   assert.equal(Slot.exportText(second), Slot.exportText(first))
 }
 assert.equal(first.mode, 'city')
