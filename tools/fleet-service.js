@@ -32,6 +32,7 @@ if (require.main === module) {
   const m02 = replace(home, 'm02')
   const m13 = replace(m02, 'm13')
   const m17 = replace(m02, 'm17')
-  process.stdout.write(JSON.stringify({ home, m02, m13, m17 }))
+  const dock = ride(exchange(home, 'm17', next), 6, next)
+  process.stdout.write(JSON.stringify({ home, m02, m13, m17, dock }))
 }
 module.exports = exchange

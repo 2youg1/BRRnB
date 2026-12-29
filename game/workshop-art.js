@@ -340,9 +340,8 @@
     p.path([...pts, pts[0], pts[1]], ink, 2)
   }
   function fleet(s) {
-    const type = Garage.model(s)
-    if (type === 'none') return null
-    const spec = Motorpool.card(s, Motorpool.current(s)) || Motorpool.batch(type)
+    const spec = Motorpool.paintwork(s)
+    if (!spec) return null
     return { ...spec, name: Garage.name(s), owner: true }
   }
   function freight(skin, own) {
@@ -526,15 +525,7 @@
       if (sign) {
         sheet(p, mid - 30, emblemY - 10, 60, 20, band, 1)
         p.label(mid, emblemY, sign, 13, white)
-      } else {
-        const badge = rig.style % 4
-        for (let j = 0; j < 3; j++) {
-          const v = emblemY + (j - 1) * 6
-          rect(mid - 21 + j * 5, v, 37 - j * 6, 4, band)
-          if (badge === 1) rect(mid - 16 + j * 5, v - 2, 12, 2, band)
-        }
-        if (badge === 0 || badge === 3) line(mid - 7, emblemY + 12, mid + 9, emblemY - 9, band, 4)
-      }
+      } else Motorpool.paintEmblem(p.ctx, rig, mid, emblemY, 2)
       const railColor = '#707c86'
       for (const j of [start, r - 6]) {
         rect(j, roof, 6, h - 45, railColor)

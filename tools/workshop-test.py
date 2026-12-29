@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 import os
 import runpy
@@ -6,6 +7,11 @@ from workshop_play import service
 suite=runpy.run_path(str(Path(__file__).with_name('web-test.py')))
 Game=suite['Game']
 key=suite['save_key']
+
+
+@lru_cache(maxsize=1)
+def own_cars():
+    return runpy.run_path(str(Path(__file__).with_name('paintwork-test.py')))['snapshots']()
 
 
 def picture(game,name):
@@ -19,21 +25,9 @@ def picture(game,name):
 def fixture(game,zone=0,door=0,motion=False,big=False,incident=-1,model=''):
     p=game.page
     p.set_default_timeout(4500)
-    p.evaluate("""([key,loc,door,motion,big,variant,model])=>{
-        let s=W.step(W.create(2030),'leave').s
-        if(model){
-          const complete=(a,b)=>{
-            const r=W.step(s,'garage',a,b)
-            if(r.error)throw Error(r.error)
-            s=r.s
-          }
-          complete('contact',model)
-          s.loc=Garage.appointment(s).where
-          complete('check',model)
-          complete('review','buy-'+model)
-          complete('buy',model)
-          if(Motorpool.current(s)!==model)throw Error('车型不符')
-        }
+    p.evaluate("""([key,loc,door,motion,big,variant,model,bought])=>{
+        const s=bought||W.step(W.create(2030),'leave').s
+        if(model&&(Motorpool.current(s)!==model||s.loc!==loc))throw Error('车型或送修地点不符')
         Object.assign(s,{loc,door})
         if(variant>=0){
           if(variant!==1)s.items.tool=true
@@ -42,7 +36,7 @@ def fixture(game,zone=0,door=0,motion=False,big=False,incident=-1,model=''):
         if(!W.validSave(s))throw Error('无效的工位存档')
         localStorage.setItem(key,JSON.stringify(s))
         localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({still:!motion,sound:false,big}))
-    }""",[key,zone,door,motion,big,incident,model])
+    }""",[key,zone,door,motion,big,incident,model,own_cars()['dock' if zone==6 else model] if model else None])
     game.reload()
     if incident<0:
         game.go('nav:area:'+str(zone),'site:1','nav:workshop')
