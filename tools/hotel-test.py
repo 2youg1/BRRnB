@@ -181,6 +181,39 @@ def desktop(browser, url, _):
     )
 
 
+def lighthouse(browser, url, _):
+    game = web["Game"](browser, url, 2048, 1078)
+    page, go, data = game.page, game.go, game.data
+    street = url + "art/streets1.png"
+    isolated = street.replace("127.0.0.1", "localhost")
+    assert isolated != street
+    page.route(street, lambda route: route.fulfill(status=302, headers={"Location": isolated}))
+    with page.expect_response(isolated) as asset:
+        load(game, hour=(19 * 60 + 19) / 60, zone=7)
+        go("nav:area:7", "nav:inn")
+    assert asset.value.ok
+    assert "白塔客栈" in page.locator(".ih-watch").inner_text()
+    photo(game, "lighthouse")
+    canvas = page.locator(".ih-world canvas")
+    assert len(canvas.screenshot()) > 80000
+    before = data()
+    go("inn:bell", "inn:look:2", "inn:flip")
+    page.get_by_role("button", name="签名支付").click()
+    number = page.locator(".ih-voice strong").inner_text().split()[1]
+    go("inn:door:" + number, "inn:page:glass")
+    stay = data()
+    assert stay["l"]["cash"] == before["l"]["cash"] - 12800
+    game.reload()
+    assert data() == stay
+    page.set_viewport_size({"width": 1280, "height": 720})
+    photo(game, "lighthouse-window")
+    assert len(canvas.screenshot()) > 50000
+    go("inn:page:chamber", "inn:hall", "inn:counter", "innview:give", "inn:return:" + number, "inn:leave")
+    assert not data().get("innShift") and not data().get("innRoom")
+    game.close()
+    print("白塔客栈，街景隔离时按铃、入住、读档看海和退房通过", flush=True)
+
+
 def sheets(browser, url, _):
     game = web["Game"](browser, url, 1280, 720)
     page, go, data = game.page, game.go, game.data
@@ -255,4 +288,4 @@ def handheld(browser, url, _):
 
 
 if __name__ == "__main__":
-    web["check"](desktop, sheets, handheld, history=True)
+    web["check"](desktop, lighthouse, sheets, handheld, history=True)
