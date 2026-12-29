@@ -97,7 +97,7 @@
   function window(p, s, y) {
     const { rect, w, fade, rand, halo } = p
     const day = W.minute(s) > 400 && W.minute(s) < 1020
-    const size = Math.max(w * 0.64, y * 2)
+    const size = Math.max(w * (s.mobileShift.plan === 'cell' || s.mobileShift.plan === 'port' ? 0.64 : 1), y * 2)
     fade(0, 0, w, p.h, day ? '#546d91' : '#101736', day ? '#c3dddf' : '#655469')
     for (let x = (w - size) / 2 - size; x < w; x += size) CampPixel.district(p, s, x, 0, size, y, day)
     fade(0, 0, w, y, '#0e14252e', '#21162a35')
@@ -135,7 +135,7 @@
   function clerk(p, x, y, H, phase) {
     const busy = ['open', 'fit', 'verify'].includes(phase)
     const happy = phase === 'done'
-    stamp(p, 'clerk' + busy + happy, x, y - H / 2, H * 1.1, H, 132, 120, (a) => {
+    stamp(p, 'clerk' + busy + happy + (phase === 'intake'), x, y - H / 2, H * 1.1, H, 132, 120, (a) => {
       const { rect, ellipse, path, shape, line, patch, dot } = a
       const hair = '#3e2831',
         shadow = '#572c32',
@@ -230,6 +230,7 @@
         dot(q + 7, 24, mint)
       }
       a.ctx.translate(0, -down)
+      if (phase !== 'intake' && phase !== 'done') return
       for (const q of [12, 86]) {
         shape([q, 119, q + 1, 111, q + 10, 104, q + 27, 104, q + 36, 111, q + 36, 120], black)
         shape([q + 3, 118, q + 4, 111, q + 12, 106, q + 24, 106, q + 33, 112, q + 33, 119], '#5b8d9a')
@@ -243,15 +244,17 @@
       line(120, 79, 122, 73, ice)
     })
   }
-  function lamp(p, x, y, r) {
+  function lamp(p, x, y, r, bottom) {
     const { line, path, ellipse, shape, halo } = p
-    const pts = [x + r * 1.7, y + r * 2.1, x + r * 2.3, y - r * 1.3, x + r * 0.3, y - r * 0.7, x, y]
+    const pts = [x + r * 1.7, bottom - 7, x + r * 2.3, y - r * 1.3, x + r * 0.3, y - r * 0.7, x, y]
     for (let v = 0; v < 2; v++) {
       const a = pts.map((q, i) => (i % 2 === 0 ? q + v * 5 : q + v * 4))
       path(a, black, 4)
       path(a, iron, 2)
       path(a, '#9fb9bc', 1)
     }
+    plate(p, pts[0] - 12, bottom - 6, 27, 5, iron, ink)
+    screw(p, pts[0] + 2, bottom - 7)
     for (let i = 2; i < pts.length; i += 2) screw(p, pts[i], pts[i + 1])
     shape([x - r, y + 2, x - r * 0.4, y - r * 0.7, x + r * 0.35, y - r * 0.7, x + r, y + 2], black)
     shape([x - r + 4, y, x - r * 0.4, y - r * 0.6, x + r * 0.25, y - r * 0.6, x + r - 3, y], '#296863')
@@ -328,7 +331,8 @@
       p,
       w * (portrait ? 0.475 : 0.392),
       split * (portrait ? 0.38 : 0.43),
-      Math.max(13, Math.round(Math.min(split * 0.132, w * 0.048)))
+      Math.max(13, Math.round(Math.min(split * 0.132, w * 0.048))),
+      split
     )
     monitor(p, ...screen, !['intake', 'bench'].includes(s.mobileShift.phase))
     wood(p, split)
