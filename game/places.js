@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   const kinds = [
+    ['vet', /宠物医院|动物医院|兽医|宠物诊所/],
     ['mart', /超市|大卖场|商超/],
     ['bar', /酒吧|鸡尾酒吧/],
     ['toilet', /公厕|厕所|卫生间|洗手间/],
@@ -30,6 +31,8 @@
       if (Habits.bars[zone]) add('bar', Habits.bars[zone].split(' · ').at(-1), 'bar', 'nav:bar')
       if (!Shangnanze.roles[zone].includes('meal')) add('noodles', district + '汤面铺', 'meal', 'nav:galley')
       add('toilet', district + '公厕', 'toilet', 'care:toilet')
+      const vet = StreetCat.clinics[zone]
+      if (vet) add('vet', vet.name, 'vet', 'nav:vet:' + zone)
       Shangnanze.streets[zone].forEach((name, i) => {
         const role = Shangnanze.roles[zone][i]
         const kind = name.includes('图书馆')

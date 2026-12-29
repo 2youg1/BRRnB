@@ -52,6 +52,10 @@ function view(s, key) {
 }
 assert.equal(K.handles('constructor'), false)
 assert.match(view(office, 'items'), /工位纸箱/)
+const adopted = step(fixture(3, 9, 2), 'cat', 'adopt')
+assert.match(view(adopted, 'items'), /小黄毛/)
+assert.match(view(adopted, 'rest'), /nav:cat/)
+assert.ok(view(adopted, 'rest').includes(Avenue.cat))
 for (const h of [5, 6, 10, 18, 23])
   for (let z = 0; z < W.zones.length; z++) {
     const s = fixture(3, h, z)
