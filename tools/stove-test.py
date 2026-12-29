@@ -45,6 +45,7 @@ def shot(game,name):
 def kitchen(browser,url,_work):
     g=Game(browser,url,1280,720)
     page=g.page
+    page.set_default_timeout(5000)
     fixture(g,['f13','f40','f43','f33','f48','n01','d11','d14','d15','d16','d17'])
     g.go('close','nav:settings','still','close')
     if not page.locator('.st-kitchen').count():
@@ -66,7 +67,7 @@ def kitchen(browser,url,_work):
     touch(page,'board')
     shot(g,'刀下')
     object_at(page,'board').drag_to(object_at(page,'pot'))
-    touch(page,'jug','jug','pot','gear2','lid','timer')
+    touch(page,'jug','jug','pot','flame','flame','lid','timer')
     assert object_at(page,'lid').inner_text()=='揭盖'
     shot(g,'焖煮')
     g.go('escape')

@@ -5,6 +5,7 @@
     A = StoveArt
   const weight = (n) => n + ' g'
   const volume = (n) => n + ' mL'
+  const packet = (p, i, n) => (p.oil.i === +i ? '' : i + '-') + Math.min(p.food[i].e.grams - p.food[i].poured, n)
   const levels = ['关火', '小火', '中火', '大火']
   const modes = ['tap', 'bench', 'pot', 'pan', 'van']
   const title = { bench: '共享灶', pan: '小炒', pot: '炖锅', van: '电煮', tap: '热水' }
@@ -98,6 +99,7 @@
       trash: false,
       action: '',
       opened: performance.now(),
+      motion: 0,
       dropping: '',
       error: false,
     }
@@ -150,6 +152,8 @@
     u.held = u.notice = ''
     u.error = false
     u.action = a
+    u.motion = performance.now()
+    u.dropping = b
     u.stopping = a === 'stop' && !u.stopping
     u.trash = a === 'trash' && !u.trash
     if (a === 'person') u.notice = talk(model)
@@ -193,14 +197,16 @@
       u.notice = '量杯 ' + volume(u.measure) + '。上下推杯量水，往锅里倒。'
     } else if (a === 'oil') {
       u.held = 'oil'
-      const left = model.z.oil.e.grams - model.z.grease
+      const part = model.z.food[+b]
+      const left = part.e.grams - part.poured
       u.drizzle =
-        prior === 'oil'
+        prior === 'oil' && u.packet === +b
           ? u.drizzle >= left
             ? Math.min(left, 5)
             : Math.min(left, u.drizzle + 5)
           : Math.min(left, 5)
-      u.notice = '挤 ' + weight(u.drizzle) + '。再捏一下多挤点，点锅沿淋进去。'
+      u.packet = +b
+      u.notice = part.e.name + ' · 挤 ' + weight(u.drizzle) + '。再捏一下多挤点，点锅沿淋进去。'
     } else if (a === 'blade') {
       u.thin = !u.thin
       u.notice = u.thin ? '往下走刀，切薄片。' : '横过刀背，留大块。'
@@ -220,7 +226,17 @@
     u.held = u.notice = ''
     u.error = u.stopping = u.trash = false
     u.action = a
+    u.motion = performance.now()
     u.dropping = b
+    u.from = null
+    if (model?.z && a === 'drop') {
+      const part = model.z.food[+b]
+      u.from = part.where === 'block' ? model.block : model.measures?.[part.i]
+    }
+    if (model?.z && a === 'pack') {
+      u.from = at(model.z, 'pot').filter((l) => b === 'all' || l.i === +b)
+    }
+    if (model?.z && a === 'oil') u.from = model.measures?.[b.includes('-') ? +b[0] : model.z.oil.i]
     if (args[0] !== 'kitchen') return
     if (old.cooking?.id !== s.cooking?.id) {
       carry = 0
@@ -234,7 +250,7 @@
     if (s.cooking) {
       const p = S.replay(s.cooking)
       if (a === 'pour') u.measure = Math.min(250, 500 - p.drawn)
-      if (a === 'oil') u.drizzle = Math.min(5, p.oil.e.grams - p.grease)
+      if (a === 'oil') u.drizzle = 5
       if (a === 'rinse') u.notice = p.food[+b].rice ? '浑水倒净，米粒留在手里。' : '叶子洗净了，水珠还在往下滚。'
       if (a === 'cut') u.notice = b === 'thin' ? '刀背一推，薄片散开了。' : '切成大块。往锅里拨。'
       if (a === 'scour') u.notice = '砧板抹净。刀口冲过了。'
@@ -285,17 +301,19 @@
     }
     const pot = at(p, 'pot'),
       board = S.block(p)
+    if (p.drawn === 500 && p.water < p.retain) return '杯底也空了，剩下这点汤装不成一餐。'
     if (p.singe && p.fire) return '闻到焦味了！收火，铲起锅底。'
     if (p.water < p.retain && p.drawn && p.fire) return '汤快收干了，关小火，揭盖补水。'
     if (p.stuck >= 4 && p.fire) return '铲子发涩，锅底粘住了。'
     if (p.heat >= 99 && p.fire === 3) return p.covered ? '锅盖在跳，汤快顶出来了！' : '气泡翻上来了，火开得够旺。'
     if (at(p, 'box').length === p.food.length)
       return p.dirty ? '饭盛好了，把砧板上的菜汁冲掉。' : '把饭盒扣紧，收拾灶台。'
-    if (!p.left && !pot.every(S.ready)) return '定时器跳了，锅里的料还没熟。'
+    if (!p.left && (!pot.every(S.ready) || at(p, 'tray').length || board))
+      return p.extra || p.tap ? '断火后还有夹生的料，这份没法带走。' : '定时器跳了，换掉旧签还能续火六分钟。'
     if (board) return S.pending(board) ? '在料上划刀。横切留块，往下切片。也能点砧板。' : '把砧板上的料拨进锅里。'
     if (p.dirty === 2) return '切过生鲜的砧板要先洗净。'
     if (pot.length && pot.every(S.ready)) {
-      if (p.covered) return '香气从锅盖缝里钻出来了。'
+      if (p.covered) return '香气从锅盖缝里钻出来了。揭盖看看。'
       if (!p.stirred) return '料熟了。用勺子翻匀。'
       if (!p.lined) return '饭盒还叠着，先把它撑开。'
       if (!at(p, 'tray').length) return p.fire ? '料熟透了，关火装盒。' : '锅里的料可以盛了。'
@@ -386,7 +404,7 @@
           (u.stopping ? (q.kind ? '不退费 · 结束' : '倒掉 · 不退料') : '收工') +
           '</button>'
       )
-    spot('cat', '@cat', m.catX - 18, y - 43, 52, 33, '', '', '窗台上的猫')
+    spot('cat', '@cat', m.catX - 18, m.catY - 32, 52, 35, '', '', m.out ? '栏杆上的猫' : '窗台上的猫')
     spot('person', '@person', m.hostX - 33, y - 82, 65, 65, '', '', m.out ? '看看风罩' : '问问阿玉')
     if (!q) market(p, m, spot)
     else if (z.wash) washing(p, m, spot)
@@ -584,8 +602,13 @@
     const tx2 = n ? rx + rw * 0.19 : rx + rw * 0.51,
       ty2 = n ? ry + 23 : ry + rh * 0.26
     if (chosen) {
-      A.lunch(p, tx2, ty2, n ? 68 : 91, false, [], chosen.hot)
-      if (boxes.length > 1) A.lunch(p, tx2 - 6, ty2 - 8, n ? 60 : 86, false, [], chosen.hot)
+      if (box) {
+        A.board(p, tx2 - (n ? 34 : 55), ty2 - (n ? 12 : 18), n ? 68 : 110, n ? 25 : 37)
+        A.knife(p, tx2, ty2, true)
+      } else {
+        A.lunch(p, tx2, ty2, n ? 68 : 91, false, [], chosen.hot)
+        if (boxes.length > 1) A.lunch(p, tx2 - 6, ty2 - 8, n ? 60 : 86, false, [], chosen.hot)
+      }
       hit(
         'boxes',
         box ? '@lunch' : '@lunch:' + chosen.key,
@@ -593,7 +616,7 @@
         ry,
         n ? rw * 0.38 : rw - 12,
         n ? rh : rh * 0.57,
-        box ? '看托盘' : '饭盒 ×' + boxes.length,
+        box ? '回托盘' : '饭盒 ×' + boxes.length,
         'st-base st-gold'
       )
     } else {
@@ -729,6 +752,8 @@
     const slots = z.steam ? q.count : q.ids.length
     const paid = deadlineLabel(q, s)
     const plunger = z.steam ? '开气' : z.tap ? '浸泡' : levels[z.fire]
+    const line =
+      z.water < z.retain ? '快干了' : z.water > z.mark + 50 ? '漫线' : z.water < z.mark - 50 ? '线下' : '齐水线'
     const potTitle =
       (z.steam
         ? S.canTurn(z, q)
@@ -739,20 +764,18 @@
         : z.tap
           ? '浸泡'
           : S.heatName(z)) +
-      (z.water ? ' · ' + volume(z.water) : z.pan && z.grease ? ' · 油 ' + weight(z.grease) : '')
+      (z.water && !z.pan && !z.steam ? ' · ' + line : z.pan && z.grease ? ' · 油 ' + weight(z.grease) : '')
     const actionForPot = () =>
       u.held === 'jug'
         ? 'pour:' + u.measure
         : u.held === 'oil'
-          ? 'oil:' + u.drizzle
-          : z.steam
-            ? S.canTurn(z, q)
-              ? 'turn'
-              : z.covered
-                ? 'cover'
+          ? 'oil:' + packet(z, u.packet, u.drizzle)
+          : z.covered
+            ? 'cover'
+            : z.steam
+              ? S.canTurn(z, q)
+                ? 'turn'
                 : '@help'
-            : z.covered
-              ? 'cover'
               : 'stir'
     const switchFire = () => (z.fire === 0 ? 1 : z.fire === 3 || dial ? 0 : z.fire + 1)
     if (!n) {
@@ -787,7 +810,7 @@
           'piece' + l.i,
           ok ? 'pack:' + l.i : 'stir',
           a,
-          y - 28 * k,
+          y - 55 * k,
           width,
           43 * k,
           S.texture(l),
@@ -820,6 +843,8 @@
       z.fire ? '拧闹钟 · 看锅 4 分钟' : '定时器 · ' + timerText
     )
     const gx = n ? gearX + 26 : gearX
+    m.jug = { x: gx, y: gearY }
+    m.measures = []
     A.jug(p, gx, gearY, u.measure, z.mark)
     u.measure = Math.min(u.measure, 500 - z.drawn)
     const water = z.drawn >= 500 ? '空杯' : volume(u.measure)
@@ -871,6 +896,7 @@
         sinkY = n ? bar + 17 : v + 15,
         sinkW = n ? w * 0.24 : leftW * 0.49,
         sinkH = n ? 42 : 52
+      m.sink = { x: sinkX + sinkW * 0.18 + 21, y: sinkY + 7 }
       A.basin(p, sinkX, sinkY, sinkW, sinkH)
       if (z.dirty) A.sponge(p, sinkX + sinkW - 14, sinkY + sinkH - 1)
       const first = at(z, 'tray').find((l) => l.rinse)
@@ -891,6 +917,7 @@
         bh = n ? 65 : 64
       A.board(p, bx, by, bw, bh, z.dirty)
       const ux = n ? bx + bw * 0.37 : bx + bw * 0.42
+      m.block = { x: ux, y: by + bh * 0.38 }
       if (cold) A.ingredient(p, cold.e, ux, by + bh * 0.38, n ? 49 : 65, cold.cut)
       const cut = cold && S.pending(cold)
       hit(
@@ -983,13 +1010,15 @@
       tray.forEach((l, i) => {
         const x = tx + 13 + i * wd,
           y = trayTop + 5
-        const a = l.oil ? '@oil' : l.rinse ? 'rinse:' + l.i : l.knife ? 'board:' + l.i : 'drop:' + l.i
+        const a = l.oil ? '@oil:' + l.i : l.rinse ? 'rinse:' + l.i : l.knife ? 'board:' + l.i : 'drop:' + l.i
         const desc = l.oil ? '捏出 ' + weight(u.drizzle) : S.texture(l)
+        m.measures[l.i] = { x: x + wd / 2, y: y + ht * 0.35 }
         A.ingredient(p, l.e, x + wd / 2, y + ht * 0.35, Math.min(wd * 0.89, 48, ht * 0.95))
+        const held = u.held === 'oil' && u.packet === l.i
         const tag = l.oil
-          ? u.held === 'oil'
+          ? held
             ? weight(u.drizzle)
-            : '油 ' + weight(l.e.grams - z.grease)
+            : '油 ' + weight(l.e.grams - l.poured)
           : wd > 72
             ? part(l)
             : S.texture(l)
@@ -1001,7 +1030,7 @@
           wd,
           ht,
           tag,
-          'st-base st-cook' + (l.oil && u.held === 'oil' ? ' st-gold' : ''),
+          'st-base st-cook' + (l.oil && held ? ' st-gold' : ''),
           l.e.name + ' · ' + desc
         )
       })
@@ -1034,6 +1063,7 @@
         (z.steam ? '整批 ' + q.count + ' 盒' : K.blend(q.ids, q.mode).name) + small(paid),
         'st-center'
       )
+    m.lunch = { x: bx, y: by }
     A.lunch(p, bx, by, n ? 90 : 115, z.steam ? all : z.lined, boxed, boxed.length > 0)
     const seal =
       z.steam && !z.left
@@ -1075,33 +1105,32 @@
     } else if (n) {
       hit('help', '@help', w - 104, foot - 83, 97, 70, dial ? '看汽' : '看火', 'st-center', '看看锅边')
     }
-    if (!n) {
-      const lines = z.steam
-        ? ['风口', '蒸格', '转半圈']
+    if (!n && (z.left || all || z.extra || z.tap || z.steam)) {
+      const center = bar + toolHeight * 0.5
+      A.meter(p, x, center, z)
+      const text = z.steam
+        ? S.canTurn(z, q)
+          ? '转盘'
+          : z.left
+            ? '回汽'
+            : '热透'
         : z.tap
-          ? ['搅开', '盖住', '浸泡']
-          : ['关', '小火', '中火', '大火']
-      const size = dial ? 66 : 52
-      for (const [i, l] of lines.entries()) {
-        const ax = x - size * lines.length * 0.5 + i * size
-        if (!z.left && !all && !z.extra && !z.tap && !z.steam && i < 2) continue
-        const key = z.tap
-          ? ['stir', 'cover', 'flame:1'][i]
-          : z.steam
-            ? ['@help', 'cover', 'turn'][i]
-            : 'flame:' + i
-        hit(
-          'gear' + i,
-          key,
-          ax,
-          bar,
-          size,
-          toolHeight,
-          l,
-          'st-center st-etch' + (!dial && i === z.fire ? ' st-selected' : ''),
-          l
-        )
-      }
+          ? '保温'
+          : z.pan
+            ? '锅温'
+            : '汤温'
+      hit('thermo', '@help', x - 113, bar, 45, toolHeight, text, 'st-center st-etch', hint(m))
+      hit(
+        'check',
+        '@help',
+        x + 70,
+        bar,
+        45,
+        toolHeight,
+        z.steam ? '到点' : z.tap ? '烫' : '过火',
+        'st-center st-etch',
+        hint(m)
+      )
     }
   }
   function deadlineLabel(q, s) {
@@ -1217,7 +1246,7 @@
         const i = a.slice(4)
         if (into)
           return z.food[i].oil
-            ? 'kitchen:oil:' + Math.min(z.oil.e.grams - z.grease, u.drizzle)
+            ? 'kitchen:oil:' + packet(z, i, u.held === 'oil' && u.packet === +i ? u.drizzle : 5)
             : 'kitchen:drop:' + i
         if (b === 'sink') return 'kitchen:rinse:' + i
         if (b === 'board' || b === 'knife') return 'kitchen:board:' + i
@@ -1412,8 +1441,8 @@
       const Wm = (m.w = Math.round(w / r)),
         Hm = (m.h = Math.round(h / r))
       m.top = Math.round((n ? 117 : 120) + (Hm - (n ? 620 : 396)) * (n ? 0.39 : 0.54))
-      m.catX = Math.floor(Wm * (n ? 0.36 : 0.56))
-      m.hostX = Math.floor(Wm * (n ? 0.66 : 0.858))
+      m.catX = Math.floor(Wm * (n ? 0.405 : 0.575))
+      m.hostX = Math.floor(Wm * (n ? 0.72 : 0.858))
       el.style.setProperty('--st-size', Math.max(13, Math.min(n ? 19 : 22, Math.round(r * (n ? 15 : 9)))) + 'px')
       const p = CampPixel.create(el.querySelector('.st-main'), 831 + m.s.loc, Wm, Hm)
       m.effect = CampPixel.create(el.querySelector('.st-fx'), 41, Wm, Hm)
