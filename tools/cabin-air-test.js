@@ -9,14 +9,14 @@ const metric = (s, name) => Air.panel(s).metrics.find((row) => row.name === name
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...cmd) {
   const before = clone(s)
-  const out = W.step(s, ...cmd)
+  const out = require('./camp-driver.js').play(s, ...cmd)
   const text = [...cmd, W.when(s.t), out.error, out.s.failure].join(' ')
   assert.equal(out.error, undefined, text)
   assert.ok(!out.s.failure, text)
   assert.deepEqual(clone(s), before, text)
   assert.ok(W.validSave(clone(out.s)), text)
   assert.deepEqual(W.restore(clone(out.s)), clone(out.s), text)
-  assert.deepEqual(clone(W.step(W.restore(before), ...cmd).s), clone(out.s), text)
+  assert.deepEqual(clone(require('./camp-driver.js').play(W.restore(before), ...cmd).s), clone(out.s), text)
   return out.s
 }
 function refuse(s, ...cmd) {
@@ -320,7 +320,7 @@ assert.equal(Energy.relocation(ill).blocked, true)
 assert.match(Energy.relocation(ill).text, /头痛/)
 const unsafe = W.sleepPlan(alarm, 'park', 0, 480)
 assert.ok(unsafe.airRisk)
-const ignored = W.step(alarm, 'sleep', 'park', 480)
+const ignored = require('./camp-driver.js').play(alarm, 'sleep', 'park', 480)
 assert.equal(ignored.error, undefined)
 assert.equal(ignored.s.mode, 'end')
 assert.equal(ignored.s.ending, 'air')
@@ -329,6 +329,6 @@ assert.ok(W.validSave(clone(ignored.s)))
 assert.deepEqual(W.restore(clone(ignored.s)), clone(ignored.s))
 const open = step(alarm, 'air', 'vent')
 assert.match(Air.cookIssue(open), /故障/)
-const stillUnsafe = W.step(open, 'sleep', 'park', 480)
+const stillUnsafe = require('./camp-driver.js').play(open, 'sleep', 'park', 480)
 assert.equal(stillUnsafe.s.ending, 'air')
 console.log('车内气体与冷凝、排风和结霜、充放电、交车旧档、空车与住宿、货棚预告和离场对照通过')

@@ -197,10 +197,10 @@ def test_incidents(browser, url, _work):
     go("nav:rest")
     assert "预热 15 分钟" in page.locator(".kb-rest").inner_text()
     before = data()
-    go("sleep:heat")
+    web["park"](g, "sleep:heat")
     notice = page.locator(".confirm").inner_text()
     assert "预热 15 分钟" in notice and "入睡前取下" in notice and "最多拆" not in notice
-    go("no")
+    go("no","camp:leave")
     assert data() == before
     page.locator(".kb-heat summary").click()
     go("heatkit:buy:bottle", "yes", "heatkit:fill:shop", "heatkit:patch:wear")

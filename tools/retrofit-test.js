@@ -10,7 +10,7 @@ const ui = Object.fromEntries(
 )
 const pieces = ['floor', 'seal', 'pane', 'liner', 'cell', 'unit']
 function go(s, ...cmd) {
-  const next = W.step(s, ...cmd)
+  const next = require('./camp-driver.js').play(s, ...cmd)
   const detail = [W.when(s.t), ...cmd, next.error, next.s.failure].join(' ')
   assert.equal(next.error, undefined, detail)
   assert.ok(!next.s.failure, detail)
@@ -164,7 +164,7 @@ function guards(raw) {
     const q = sleep(v)
     assert.equal(q.draw, 0)
     assert.ok(q.peril)
-    const failed = W.step(v, 'sleep', 'park', 480)
+    const failed = require('./camp-driver.js').play(v, 'sleep', 'park', 480)
     assert.equal(failed.error, undefined)
     assert.equal(failed.s.ending, 'frost')
     assert.equal(failed.s.retrofit.power, v.retrofit.power)

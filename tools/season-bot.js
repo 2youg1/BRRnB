@@ -237,6 +237,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const where = Camp.key(s, ...args)
+    if (where && !s.campShift) {
+      while (s.mode === 'city') {
+        const input = require('./camp-driver.js').gesture(s, where, args[2])
+        if (!input) break
+        if (!act(...input)) {
+          if (s.campShift) act('camp', 'leave')
+          return false
+        }
+      }
+      if (s.mode !== 'city') return false
+    }
     assert.ok(++calls < 7000, 'Too many actions on day ' + d())
     const r = W.step(s, ...args)
     if (options.trace) options.trace(s, args, r)
@@ -248,6 +260,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       else if (args[0] === 'subscribe') row.subscriptions.push(args.slice(1).join(':'))
     }
     if (r.error) {
+      if (where && s.campShift) act('camp', 'leave')
       increment(blocks, args[0] + ' ' + r.error)
       return false
     }

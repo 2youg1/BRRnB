@@ -119,6 +119,31 @@ class Game:
         self.page.context.close()
 
 
+def park(game, action):
+    page = game.page
+    game.go(action)
+    if game.button("camp:stay").count():
+        game.go("camp:stay")
+    else:
+        page.locator('.cp-bayrow[data-space="open"]').click()
+        for _ in range(14):
+            if page.locator('.cp-drive .cp-gold').count():
+                game.go('camp:brake')
+                break
+            angle = page.locator('.cp-angle span').first.inner_text()
+            direction = '0' if '右' in angle else '4' if '左' in angle else '2'
+            steer = 'camp:steer:' + direction
+            if not page.locator('.cp-steer [data-go="' + steer + '"][aria-pressed="true"]').count():
+                game.go(steer)
+            game.go("camp:roll:back")
+        else:
+            raise AssertionError("Could not park")
+    if game.data()["campShift"]["stage"] == "cabin":
+        action_id = 'spread' if game.button('camp:bed:spread').count() else 'seat'
+        game.go("camp:bed:" + action_id, "camp:head:rear")
+    game.go(action)
+
+
 def check(*suites):
     web = Path(os.getenv("GAME_WEB", root / "dist" / "web")).resolve()
     assert (web / "index.html").is_file(), f"Build first or point GAME_WEB to a web build: {web}"
@@ -251,9 +276,12 @@ def test_layover(browser, base, _work):
         localStorage.setItem(key,JSON.stringify(s))
     }""", save_key)
     game.reload()
-    go("nav:rest", "nav:rest:360", "sleep:stranded:360")
+    go("nav:rest", "nav:rest:360")
+    park(game, "sleep:stranded:360")
     assert "闹钟" in page.locator(".confirm").inner_text()
-    go("no", "sleep:lot:360", "yes")
+    go("no", "camp:leave")
+    park(game, "sleep:lot:360")
+    go("yes")
     due = game.data()["parking"]["hold"]["amount"]
     game.reload()
     go("nav:cargo")
@@ -365,7 +393,9 @@ def run(browser, base, work):
     go('nav:area:4','buy:meals:local','yes','buy:heat:local','yes','close','nav:cargo','move:bed','move:locker','close','nav:items','eat:meals','close')
     while 6<=data()['t']/3600%24<18:
         go('nav:rest','shelter:plain')
-    go('nav:rest','sleep:heat','yes')
+    go('nav:rest')
+    park(game, 'sleep:heat')
+    go('yes')
     assert data()['nights']==1
     snap('night')
     prog=data()

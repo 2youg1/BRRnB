@@ -1,0 +1,531 @@
+;(() => {
+  'use strict'
+  const H = 3600
+  const nights = ['park', 'heat', 'rough', 'stranded', 'lot']
+  const curb = (kind) => kind === 'rough' || kind === 'stealth'
+  const ticket = (kind) => kind === 'permit' || kind === 'stealth'
+  const types = [...nights, 'plain', 'warm', 'permit', 'stealth']
+  const range = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi
+  const serial = (s) => s.garage?.lot || 0
+  const bodies = {
+    thin: [184, 430, 194, 90, 450],
+    long: [196, 532, 252, 105, 520],
+    insulated: [202, 482, 232, 98, 495],
+  }
+  function vehicle(s) {
+    const [width, length, height, rear, radius] = bodies[Garage.model(s)]
+    return { width, length, height, rear, radius, front: length - rear }
+  }
+  const areas = ['open', 'bus', 'wall', 'beam', 'lock']
+  const names = { open: '外坪', wall: '墙根', bus: '班车旁', beam: '雨棚', lock: '地锁', here: '原地' }
+  const neighbors = [
+    [
+      '接驳大巴',
+      '五十多个座套，一水儿的白。司机拿最后一只擦了擦镜子。',
+      '大巴放了气，车门一合，后轮碾过去一串碎冰。',
+    ],
+    [
+      '菜场早班',
+      '司机把一捆葱当掸子，扫完雪才发现不对。',
+      '旁边的中巴响了两下喇叭。有人跑着追上去，喊葱落下了。',
+    ],
+    ['浴场通勤', '前窗夹着块牌子，背面写着“搓澡巾请勿系在倒车镜上”。', '玻璃起了一层白雾。浴场的班车发车了。'],
+    [
+      '机场短驳',
+      '车身印着一片云。排气管冒出来的那一片，长得还真像。',
+      '短驳车发动了，车底跟着震。拉杆箱的小轮子一路响过去。',
+    ],
+    ['厂区班车', '前门上挂着一副手套，少一根指头。下头拴着一根粉肠。', '厂车点火了。几只饭盒在车里摞得叮当响。'],
+    [
+      '幼儿园校车',
+      '车头有两只睫毛。司机扫雪时摘下一只，架在自己眉毛上。',
+      '小黄车出库了，车载喇叭反复喊着请注意倒车。',
+    ],
+  ]
+  const signature = (s, at) => Math.floor((at - 6 * H) / (24 * H)) * 24 + s.loc
+  function layout(s, c = s.campShift) {
+    const draw = WorldSeed.stream(s.seed, 'parking.ramp', signature(s, c.site), Number(curb(c.kind)))
+    const order = [...areas]
+    const auto = vehicle(s)
+    const passenger = draw(neighbors.length)
+    const bus = neighbors[passenger]
+    const am = passenger === 5 ? 390 : 270 + draw(6) * 10
+    const depart = (Math.floor((c.site - 6 * H) / (24 * H)) + 1) * 24 * H + am * 60
+    const side = draw(2) ? 1 : -1
+    const breeze = W.weather(s, c.site)
+    const shield = (Math.round(breeze.degrees / 45) * 45 + 360) % 360
+    const bays = Array.from({ length: 5 }, (_, id) => {
+      const type = order.splice(draw(order.length), 1)[0]
+      const limit = type === 'beam' ? [190, 205, 215, 235][draw(4)] : 0
+      const locked = type === 'lock'
+      const issue = locked
+        ? '地锁竖着，黄漆蹭到了保险杠的高度。'
+        : limit && limit < auto.height
+          ? '横梁限高 ' + (limit / 100).toFixed(2) + ' 米。车顶过不去。'
+          : ''
+      const width = (type === 'open' ? 338 : type === 'wall' ? 284 : 298) + 8 * draw(5)
+      const sign = draw(2) ? -1 : 1
+      const turn = 2 + draw(type === 'open' ? 2 : 3)
+      const ticks = 7 + draw(3) + Number(turn === 4)
+      return { id, type, width, sign, turn, ticks, limit, locked, issue, name: names[type] }
+    })
+    return { bays, bus, depart, shield, side, wind: breeze.dir }
+  }
+  const bay = (s, c = s.campShift) => layout(s, c).bays[c.spot] || { id: -1, type: 'here', name: names.here }
+  function shape(s, c) {
+    const truck = vehicle(s)
+    const slot = bay(s, c)
+    const { sign, turn, ticks } = slot
+    const angle = sign * turn * 0.16
+    const center = -sign * truck.radius * (1 - Math.cos(angle))
+    const head = truck.front + 74
+    const step = truck.radius * 0.16
+    const target = truck.radius * Math.sin(Math.abs(angle)) + (ticks - turn) * step
+    const rearLine = head + target + truck.rear + 37
+    const lip = rearLine - truck.length - 105
+    return {
+      ...truck,
+      slot,
+      head,
+      step,
+      rearLine,
+      lip,
+      initial: { x: center, y: head, a: angle },
+    }
+  }
+  function wheels(p, angle, distance, radius) {
+    const k = angle / (2 * radius)
+    const a = p.a + k * distance
+    const x = p.x + (k ? (Math.cos(p.a) - Math.cos(a)) / k : Math.sin(a) * distance)
+    const y = p.y + (k ? (Math.sin(a) - Math.sin(p.a)) / k : Math.cos(a) * distance)
+    return { x, y, a }
+  }
+  function corners(g, p) {
+    const e = Math.cos(p.a)
+    const n = Math.sin(p.a)
+    const point = (x, y) => ({ x: p.x + x * e + y * n, y: p.y + y * e - x * n })
+    const r = g.width / 2
+    return [point(-r, -g.front), point(r, -g.front), point(r, g.rear), point(-r, g.rear)]
+  }
+  function clearance(g, p) {
+    const edges = corners(g, p)
+    const xs = []
+    for (let i = 0; i < 4; i++) {
+      const a = edges[i],
+        b = edges[(i + 1) % 4]
+      if (a.y >= g.lip) xs.push(a.x)
+      if (a.y < g.lip !== b.y < g.lip) xs.push(a.x + (b.x - a.x) * ((g.lip - a.y) / (b.y - a.y)))
+    }
+    const y = edges.map((e) => e.y)
+    const front = Math.min(...y)
+    const back = g.rearLine - Math.max(...y)
+    const left = g.slot.width / 2 + Math.min(...xs)
+    const right = g.slot.width / 2 - Math.max(...xs)
+    const bump =
+      back < 4
+        ? 'stop'
+        : left < 4
+          ? 'left'
+          : right < 4
+            ? 'right'
+            : front < 2 || Math.abs(p.a) > 1.1 || Math.abs(p.x) > 382
+              ? 'lane'
+              : ''
+    const issue =
+      back > 74 || front < g.lip
+        ? '车头还在过道上。'
+        : Math.abs(p.a) > 0.091
+          ? '车身斜着，试试往前带一把。'
+          : Math.min(left, right) < 15
+            ? '车门贴着旁边的车打不开。'
+            : ''
+    return { back, left, right, bump, issue }
+  }
+  function roll(g, p, input) {
+    const direction = Math.sign(input)
+    const steer = ((Math.abs(input) - 1) % 5) - 2
+    const dist = (direction * g.step) / (Math.abs(input) > 5 ? 4 : 1)
+    let car = p
+    for (let j = 1; j <= 16; j++) {
+      const next = wheels(p, steer, (dist * j) / 16, g.radius)
+      const { bump } = clearance(g, next)
+      if (bump) return { car, bump }
+      car = next
+    }
+    return { car, bump: '' }
+  }
+  function track(s, c = s.campShift) {
+    const g = shape(s, c)
+    let result = { car: g.initial, bump: '' }
+    for (const input of c.moves) result = roll(g, result.car, input)
+    const { car, bump } = result
+    const arc = []
+    let warning = ''
+    for (let i = 0; i <= 16; i++) {
+      const tip = wheels(car, c.steer, (g.step * i) / 4, g.radius)
+      arc.push(tip)
+      warning = clearance(g, tip).bump
+      if (warning) break
+    }
+    return { ...g, car, arc, warning, ...clearance(g, car), bump }
+  }
+  const key = (s, cmd, kind) =>
+    cmd === 'sleep' && nights.includes(kind)
+      ? kind
+      : ticket(cmd)
+        ? cmd
+        : cmd === 'shelter' && !W.daylight(s) && (kind === 'plain' || kind === 'heat')
+          ? kind === 'plain'
+            ? 'plain'
+            : 'warm'
+          : ''
+  function issue(s, kind) {
+    if (Garage.model(s) === 'none' || s.parking?.hold) return '先到车行或停车场取车。'
+    if (s.loaded || s.shift || s.bench || s.journey || s.transit || s.cooking || s.vendor?.shift)
+      return '手里的活还没交。'
+    if (kind === 'permit' && !Parking.canBuy(s)) return '本区已有登记。'
+    if (curb(kind)) {
+      const movement = Energy.relocation(s)
+      if (movement.blocked) return Metabolism.moveIssue(s) || '街边找位需留半公里挪车余量。'
+      if (kind === 'stealth' && !Parking.canStealth(s)) return '本区已有登记，或还没到下一轮巡查。'
+      if (Parking.impounded(s)) return '车还在保管点。'
+    }
+    return ''
+  }
+  function reason(s, c = s.campShift) {
+    if (c.kind === 'stranded') return '应急留宿。不开车，留在路边等清场。'
+    if (Parking.impounded(s)) return '车在保管点，值守员指了指原地。'
+    if (Metabolism.intoxicated(s)) return '身上还有酒气。钥匙收进包底，不能自行挪车。'
+    if (Energy.relocation(s).blocked) return '车挪不动，值守员拿来了移车板。'
+    return ''
+  }
+  function current(s, c = s.campShift) {
+    const q = s.campBay
+    return q &&
+      q.zone === s.loc &&
+      q.lot === serial(s) &&
+      !curb(c.kind) &&
+      !Parking.impounded(s) &&
+      q.at + 12 * H > s.t &&
+      q.site + 24 * H > s.t &&
+      !s.parking?.hold &&
+      q.site <= s.t
+      ? q
+      : null
+  }
+  function guard(s, cmd, kind, minutes, assert) {
+    const c = s.campShift
+    const id = key(s, cmd, kind)
+    if (!id && !c) return
+    const why = id && !c ? issue(s, id) : ''
+    assert(!why, why)
+    assert(
+      c &&
+        (id === c.kind || (cmd === 'shelter' && c.kind === (kind === 'heat' ? 'warm' : 'plain'))) &&
+        (minutes ?? 0) === c.minutes,
+      '先看车位，停稳了再办。'
+    )
+    assert(ticket(c.kind) ? c.stage === 'slip' : c.stage === 'cabin' && c.rest && c.head, '还没安顿好。')
+    const blocked = issue(s, c.kind)
+    assert(!blocked, blocked)
+  }
+  function parked(c) {
+    c.stage = ticket(c.kind) ? 'slip' : 'cabin'
+    c.steer = 0
+  }
+  function clear(c) {
+    c.stage = 'choose'
+    c.heard = false
+    c.moves = []
+    c.spot = -1
+    c.steer = 0
+    c.rest = ''
+    c.head = ''
+  }
+  function act(s, action, v = '', api) {
+    const cabin = s.campShift?.stage === 'cabin' && ['bed', 'drape', 'vent', 'wipe'].includes(action)
+    if (!cabin) return operate(s, action, v, api)
+    s.parked = true
+    try {
+      return operate(s, action, v, api)
+    } finally {
+      delete s.parked
+      if (s.airWake) {
+        delete s.airWake
+        delete s.campShift
+      }
+    }
+  }
+  function operate(s, action, v, api) {
+    const check = api.assert
+    const c = s.campShift
+    if (!c) {
+      check(types.includes(action), '先到车边。')
+      const why = issue(s, action)
+      check(!why, why)
+      const minutes = v === '' ? 0 : api.index(v)
+      check(minutes === 0 || (nights.includes(action) && Repose.presets.includes(minutes)), '闹钟没调好。')
+      const order = {
+        kind: action,
+        minutes,
+        zone: s.loc,
+        lot: serial(s),
+        site: s.t,
+        at: s.t,
+        wiped: 0,
+        shade: false,
+      }
+      clear(order)
+      s.campShift = order
+      return
+    }
+    if (action === 'leave') {
+      delete s.campShift
+      return
+    }
+    if (action === 'stay') {
+      const q = current(s)
+      check(c.stage === 'choose' && (reason(s) || q), '这里没有刚才停好的车位。')
+      if (q) {
+        c.spot = q.spot
+        c.site = q.site
+      }
+      c.stationary = true
+      parked(c)
+      return
+    }
+    if (action === 'choose') {
+      check(c.stage === 'choose' && range(api.index(v), 0, 4), '先在车场里挑一处。')
+      check(!reason(s), reason(s))
+      check(!current(s), '车已经停好了。换一排要先把车开出去。')
+      c.spot = +v
+      const { issue: why } = bay(s)
+      check(!why, why)
+      c.stage = 'drive'
+      return
+    }
+    if (action === 'again') {
+      check(['drive', 'slip', 'cabin'].includes(c.stage), '车还在入口。')
+      check(!reason(s), reason(s))
+      const switched = c.stage !== 'drive'
+      if (switched) {
+        const movement = Energy.relocation(s)
+        check(!movement.blocked, movement.text)
+        Energy.reposition(s, movement)
+        delete s.campBay
+        api.note(s, '换一排车位', movement.text)
+      }
+      delete c.stationary
+      const spent = switched || c.moves.length > 0
+      clear(c)
+      if (spent) api.advance(s, switched ? 5 : 2)
+      c.site = s.t
+      return
+    }
+    if (c.stage === 'drive') {
+      check(!reason(s), reason(s))
+      if (action === 'steer') {
+        check(range(api.index(v), 0, 4), '方向盘到底了。')
+        c.steer = +v - 2
+        return
+      }
+      if (action === 'brake') {
+        const q = track(s)
+        check(!q.issue, q.issue)
+        parked(c)
+        return
+      }
+      const gear = { back: 1, ahead: -1, inch: 6, pull: -6 }
+      check(action === 'roll' && Object.hasOwn(gear, v) && c.moves.length < 80, '先回过道，重新找角度。')
+      const code = gear[v]
+      c.moves.push(Math.sign(code) * (Math.abs(code) + c.steer + 2))
+      const q = track(s)
+      if (q.bump || (c.moves.length > 12 && c.moves.length % 4 === 1)) api.advance(s, 1)
+      return
+    }
+    check(c.stage === 'cabin', '先把车停稳。')
+    if (action === 'bed') {
+      check(!c.rest && (v === 'seat' || v === 'spread' || v === 'lay'), '先把枕头挪开。')
+      if (v === 'lay') {
+        check(W.folds[s.bed] && !W.spread(s.bed), '车里没收着寝具。')
+        s.bed = W.folds[s.bed]
+        api.advance(s, 10 + (W.delayFor(s, 'move', 'bed')?.delay || 0), 'handling')
+        if (s.airWake || !s.campShift) return
+        api.note(s, '放下寝具', W.bedName(s) + (s.odor ? '，垫布摸着湿漉漉的。' : '。'))
+      }
+      check(v === 'seat' ? !W.spread(s.bed) : W.spread(s.bed), '看看货厢里的床。')
+      c.rest = v === 'seat' ? 'seat' : 'bed'
+      return
+    }
+    if (action === 'head') {
+      check(c.rest && ['front', 'rear'].includes(v), '先铺好躺的地方。')
+      c.head = v
+      return
+    }
+    if (action === 'listen') {
+      c.heard = true
+      return
+    }
+    if (action === 'shade') {
+      c.shade = !c.shade
+      return
+    }
+    if (action === 'drape') {
+      const q = W.curtainPlan(s, 'toggle')
+      check(!q.error, q.error)
+      api.advance(s, q.min)
+      if (s.airWake || !s.campShift) return
+      s.curtain = q.next
+      api.note(s, '保温帘', q.text)
+      return
+    }
+    if (action === 'vent') return Moisture.use(s, 'cabin', 'vent', '', api)
+    if (action === 'wipe') {
+      const index = api.index(v)
+      const glass = Moisture.ensure(s, api)
+      check(range(index, 0, 2) && !(c.wiped & (1 << index)), '这块已经刮过了。')
+      check(glass.water >= 1, '玻璃已经擦干了。')
+      const n = 3 - Number(!!(c.wiped & 1)) - Number(!!(c.wiped & 2)) - Number(!!(c.wiped & 4))
+      const cloth = Fabrics.gear(s).cloth
+      api.advance(s, cloth ? (n === 3 ? 1 : 2) : 5)
+      if (s.airWake || !s.campShift) return
+      c.wiped |= 1 << index
+      Moisture.wipe(glass, glass.water * (cloth ? 1 / n : 0.24 / (1 - 0.24 * (3 - n))))
+      glass.trim = Math.max(0, glass.trim - (cloth ? 4 : 1))
+      return
+    }
+    check(false, '摸不到这件东西。')
+  }
+  function finish(s) {
+    const c = s.campShift
+    if (c && c.spot >= 0 && !curb(c.kind) && !s.parking?.hold && !Parking.impounded(s))
+      s.campBay = { zone: s.loc, at: s.t, site: c.site, lot: serial(s), spot: c.spot }
+    else delete s.campBay
+    delete s.campShift
+  }
+  function valid(s) {
+    const c = s.campShift
+    const q = s.campBay
+    if (
+      q !== undefined &&
+      !(
+        q &&
+        range(q.zone, 0, 23) &&
+        range(q.at, 0, s.t) &&
+        range(q.site, 0, q.at) &&
+        range(q.lot, 0, serial(s)) &&
+        range(q.spot, 0, 4)
+      )
+    )
+      return false
+    if (c === undefined) return true
+    if (
+      !c ||
+      s.mode !== 'city' ||
+      s.loaded ||
+      s.shift ||
+      s.bench ||
+      s.journey ||
+      s.transit ||
+      s.inside ||
+      s.cooking ||
+      s.vendor?.shift ||
+      s.parking?.hold ||
+      Garage.model(s) === 'none' ||
+      c.zone !== s.loc ||
+      c.lot !== serial(s) ||
+      !range(c.at, 0, s.t) ||
+      !range(c.site, 0, s.t) ||
+      !types.includes(c.kind) ||
+      !(c.minutes === 0 || (nights.includes(c.kind) && Repose.presets.includes(c.minutes))) ||
+      !['choose', 'drive', 'slip', 'cabin'].includes(c.stage) ||
+      typeof c.heard !== 'boolean' ||
+      !range(c.wiped, 0, 7) ||
+      typeof c.shade !== 'boolean' ||
+      !['', 'front', 'rear'].includes(c.head) ||
+      !['', 'seat', 'bed'].includes(c.rest) ||
+      (c.head && !c.rest) ||
+      (c.rest && (c.rest === 'bed') !== W.spread(s.bed)) ||
+      !range(c.spot, -1, 4) ||
+      !range(c.steer, -2, 2) ||
+      !Array.isArray(c.moves) ||
+      c.moves.length > 80 ||
+      c.moves.some((n) => !range(n, -10, 10) || !n)
+    )
+      return false
+    const resting = c.stage === 'cabin' || c.stage === 'slip'
+    if ((resting && ticket(c.kind) !== (c.stage === 'slip')) || (c.rest && c.stage !== 'cabin')) return false
+    if (c.stationary !== undefined)
+      return (
+        c.stationary === true &&
+        resting &&
+        !c.steer &&
+        !c.moves.length &&
+        (c.spot === -1
+          ? !!reason(s) || !!(s.metabolism?.drinkAt && s.metabolism.drinkAt <= c.at)
+          : !curb(c.kind) &&
+            !bay(s).issue &&
+            q?.spot === c.spot &&
+            c.site === q.site &&
+            q.zone === s.loc &&
+            q.lot === serial(s))
+      )
+    if (c.stage === 'choose') return !c.steer && !c.moves.length && c.spot === -1
+    if (c.spot < 0 || bay(s).issue) return false
+    return !resting || (!c.steer && !track(s).issue)
+  }
+  function effect(s, at) {
+    const c = s.campShift
+    if (!c || c.stage !== 'cabin') return null
+    const { type } = bay(s)
+    const covered = Thermal.info(s).hung || c.shade
+    const front = c.head === 'front'
+    let warmth = 0,
+      noise = 1
+    if (type === 'wall') {
+      const wind = W.weather(s, at)
+      const lee = Math.cos(((wind.degrees - layout(s).shield) * Math.PI) / 180) > 0.35
+      warmth = lee ? 1 + Number(wind.wind >= 4) : 0
+      noise = 0.76
+    }
+    if (type === 'beam') {
+      warmth = 1
+      noise = W.weather(s, at).precip ? 1.38 : 0.92
+    }
+    if (type === 'bus') {
+      warmth = 1
+      noise = covered ? 1.12 : 1.35
+    }
+    if (front && s.cabin?.vent) warmth--
+    if (front && s.cabin?.water >= 80) warmth--
+    if (!front && s.door >= 3) warmth--
+    if (c.shade) noise *= 0.94
+    return { warmth, noise }
+  }
+  function departure(s, begin, end) {
+    const c = s.campShift
+    if (!c || c.stage !== 'cabin' || bay(s).type !== 'bus') return null
+    const { depart, bus } = layout(s)
+    if (depart < begin + 45 * 60 || depart >= end - 5 * 60) return null
+    return { elapsed: (depart - s.t) / 60, reason: 'noise', text: bus[2] }
+  }
+  globalThis.Camp = Object.freeze({
+    act,
+    valid,
+    key,
+    guard,
+    finish,
+    layout,
+    bay,
+    vehicle,
+    reason,
+    current,
+    track,
+    corners,
+    effect,
+    departure,
+    ticket,
+    nights,
+    curb,
+  })
+})()
