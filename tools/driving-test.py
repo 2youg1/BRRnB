@@ -214,6 +214,22 @@ def return_trip(browser,url,_):
     print("暖房接水、半程回车、手动返程和预扣一次通过",flush=True)
 
 
+def handoff(game):
+    page = game.page
+    stage = page.locator("#panels > .stage.waybill")
+    assert stage.count() == 1 and not page.locator("#world").is_visible()
+    assert "等你交接" in stage.locator(".wd-next").inner_text()
+    task = game.data()["bench"]["task"]
+    assert task["title"] in stage.locator(".jt-tab").inner_text()
+    assert stage.locator(".jt-pick").count() == len(task["items"])
+    assert stage.locator(".scroll").evaluate("el=>el.scrollTop===0 && el.scrollWidth<=el.clientWidth+1")
+    assert stage.locator(".jt-brief,.jt-pick").evaluate_all("""els=>els.every(el=>{
+        const {top,bottom,left,right}=el.getBoundingClientRect()
+        return top>=0 && bottom<=innerHeight+1 && left>=0 && right<=innerWidth+1 &&
+            el.scrollWidth<=el.clientWidth+1 && el.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2))
+    })"""), page.viewport_size
+
+
 def freight(browser, url, _):
     game = Game(browser,url,1024,868)
     page = game.page
@@ -250,7 +266,20 @@ def freight(browser, url, _):
     shot(game,"freight")
     game.drive()
     assert game.data()["bench"]["cab"]["done"] and page.locator(".jobsim").count()
+    stopped = game.data()
+    for w, h in [(1280, 720), (772, 1026), (320, 568), (844, 390)]:
+        page.set_viewport_size({"width": w, "height": h})
+        handoff(game)
+    page.set_viewport_size({"width": 1280, "height": 720})
+    shot(game, "handoff")
+    page.locator("button[data-ra-mode='1']").click()
+    assert page.locator("[data-ra-shot='1']:visible").count()
+    page.locator("button[data-ra-mode='2']").click()
+    assert page.locator("[data-ra-shot='2']:visible").count()
+    game.reload()
+    assert game.data() == stopped
     for _ in range(start["bench"]["segments"] - 1):
+        handoff(game)
         game.go("task:" + str(game.data()["bench"]["task"]["answer"]))
     assert page.locator(".dc-signs span").count() == 3
     assert "东站广场" in page.locator(".dc-look").inner_text()
