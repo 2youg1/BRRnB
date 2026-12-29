@@ -249,7 +249,7 @@
         back: s.loc === j.from,
         was: j.bus ? (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)) : Driving.position(j),
       })
-    } else if (old.dockShift?.trip && s.loc !== old.loc && !s.loaded) {
+    } else if (old.dockShift?.trip && a === 'close' && s.loc !== old.loc && !s.loaded) {
       cuts.set(s, {
         road: { ...old.job, started: old.dockShift.start },
         unload: old.job,
