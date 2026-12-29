@@ -39,7 +39,7 @@ for (const base of [start, ice]) {
     if (z === base.loc) continue
     const moving = next(base, 'travel', z)
     const view = render(moving, 'view')
-    assert.match(view, /ra-depart/)
+    assert.match(view, /dc-pullout/)
     assert.match(view, /ra-chart/)
     assert.doesNotMatch(view, /drive:on/)
     assert.match(view, /drive:lmirror/)
@@ -50,7 +50,7 @@ for (const base of [start, ice]) {
     const saved = JSON.parse(JSON.stringify(moving))
     assert.ok(W.validSave(saved))
     const restored = render(saved, 'view')
-    assert.doesNotMatch(restored, /ra-depart/)
+    assert.doesNotMatch(restored, /dc-pullout/)
     const arrived = through(next, moving)
     const r = W.road(base, base.loc, z)
     assert.equal(arrived.loc, z)
@@ -127,7 +127,7 @@ let work = next(loaded, 'deliver')
 while (work.bench) {
   const { step, task } = work.bench
   const film = render(work, 'freight')
-  assert.equal(film.includes('ra-depart'), step === 0)
+  assert.equal(film.includes('dc-pullout'), step === 0)
   assert.match(film, cargo)
   work = through(next, work)
   work = next(

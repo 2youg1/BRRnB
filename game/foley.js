@@ -562,7 +562,8 @@ function action(old, s, args, still = false) {
     else if (key === 'left' || key === 'right') {
       gesture('tap')
       if (!still) gesture('tap', 0.21, 0.88, 0.8)
-    } else if (key === 'ahead') gesture('motor', 0, 0.7, 1.1)
+    } else if (key === 'gas' || key === 'coast')
+      gesture(Motorpool.paintwork(s)?.drive === 'electric' ? 'pin' : 'motor', 0, key === 'gas' ? 0.42 : 0.22, 1.1)
     else gesture('dial')
   } else if (cmd === 'travel' || cmd === 'drive') {
     gesture(cmd === 'travel' ? 'page' : 'latch')

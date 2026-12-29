@@ -1079,7 +1079,7 @@
     const driving = stage === 'road' || stage === 'haul'
     const cab = p.cockpit
     const hero = cab
-      ? Cockpit.view(s, cab, p.motion) + (depart ? street(s, p, true) : '')
+      ? Cockpit.view(s, cab, depart)
       : driving
         ? view(s, p) + (depart ? street(s, p, true) : '')
         : street(s, p)

@@ -720,5 +720,5 @@
       } else cup(g, w * 0.919, h * 0.495 + Math.sin(seconds * 11) * buzz, h * 0.052, seconds, c)
     }
   }
-  globalThis.MotorsRoad = Object.freeze({ draw })
+  globalThis.MotorsRoad = Object.freeze({ draw, steer, dial, pedal, cone })
 })()

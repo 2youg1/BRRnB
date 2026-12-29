@@ -198,6 +198,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     days = [],
     subscriptions = {},
     actions = {}
+  let pedalStrokes = 0
   let calls = 0,
     alert = 0,
     registered = 0,
@@ -258,7 +259,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       }
       if (s.mode !== 'city') return false
     }
-    assert.ok(++calls < 7000, 'Too many actions on day ' + d())
+    if (args[0] === 'drive' && route.pedal(args[1])) pedalStrokes++
+    assert.ok(++calls - pedalStrokes < 7000 && pedalStrokes < 4800, 'Too many actions on day ' + d())
     const r = W.step(s, ...args)
     if (options.trace) options.trace(s, args, r)
     if (options.days) {
@@ -376,8 +378,14 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       }
       if (care()) continue
       if (Driving.active(s)) {
+        const first = pedalStrokes
         for (let i = 0; city() && Driving.active(s); i++) {
-          assert.ok(i < 12 && act(...route.next(s)), 'Freight drive blocked')
+          if (Exposure.warning(s) && care()) break
+          const extra = pedalStrokes - first
+          assert.ok(
+            i - extra < 12 && extra <= (s.bench.cab.axle?.bay ? 11 : 8) && act(...route.next(s)),
+            'Freight drive blocked'
+          )
         }
         continue
       }

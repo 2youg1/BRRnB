@@ -13,10 +13,15 @@ def road_action(page):
 
 
 def finish_driving(page, press=None):
-    for _ in range(46):
+    moves = pedals = 0
+    while moves < 46 and pedals <= 48:
         action = road_action(page)
         if not action:
             return
+        if action in ('drive:gas', 'drive:coast', 'drive:center'):
+            pedals += 1
+        else:
+            moves += 1
         if press:
             press(action)
         else:
