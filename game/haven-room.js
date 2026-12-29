@@ -29,7 +29,14 @@
     else if (a === 'talk') {
       const i = (s.loc + W.day(s) + saying++) % tales.length
       word = tales[i]
-    } else if (a === 'body') {
+    } else if (a === 'bottle')
+      word = s.flask?.sips
+        ? '保温壶里剩 ' +
+          s.flask.sips +
+          ' 杯。' +
+          (s.t - s.flask.filled < 6 * W.H ? '摸着还有点热。' : '水凉透了。')
+        : '杯底空了。站厅的行囊旁有水台。'
+    else if (a === 'body') {
       const w = W.weather(s)
       word =
         w.dir + ' ' + w.wind + '米/秒，体感 ' + w.feel + '℃。' + Frost.summary(s) + (Hydration.sensation(s) || '')
@@ -72,7 +79,12 @@
             : status.notice || status.label
     }
     if (key === 'pay' && p.stage === 'cot')
-      word = '实付 ¥' + val + '。房卡到 ' + W.when(Haven.own(s).until) + '，随时能回来。'
+      word =
+        '实付 ¥' +
+        val +
+        '。房卡到 ' +
+        W.when(Haven.own(s).until) +
+        (Haven.cot(s).plugged ? '，把被卷拉到枕头。' : '，把帘子拉到飘起的纸条。')
     if (key === 'lights' || key === 'sit') {
       const wake = events.find((e) => e.title.includes('醒来') || e.title === '没睡着' || e.title === '交还房卡')
       word = wake ? wake.title + '。' + wake.text : events.at(-1)?.text
