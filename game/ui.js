@@ -960,13 +960,7 @@
       case 'journey':
         return [s.journey.bus ? '途中' : '驾驶室', Journey.view(s, ui)]
       case 'curb':
-        return [
-          '街口',
-          destination(s.loc) +
-            (StreetCat.street(s) === s.loc ? CatView.link(s, ui, true) : '') +
-            CatView.vetLink(s, ui, s.loc) +
-            Journey.curb(s, ui),
-        ]
+        return ['街口', Journey.curb(s, { ...ui, destination })]
       case 'cat':
         return CatView.view(s, ui, a)
       case 'vet':
@@ -1163,7 +1157,7 @@
     const prevFocus = document.activeElement?.dataset?.go
     const venue = Venues.get(key)
     const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
-    const stage = !!venue || driving || key === 'energy'
+    const stage = !!venue || driving || key === 'energy' || key === 'curb'
     const resting =
       ['settings', 'credits'].includes(key) &&
       path.some(
@@ -1218,6 +1212,7 @@
       sheetType +
       (venue ? ' ' + venue.skin : '') +
       (key === 'energy' ? ' forecourt' : '') +
+      (key === 'curb' ? ' curbside' : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (driving ? ' driving' : '') +
@@ -1253,6 +1248,7 @@
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
     if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
+    if (key === 'curb') Curb.mount()
     if (venue)
       venue.view().mount(
         same,
@@ -1543,6 +1539,7 @@
       return
     }
     if (k === 'back' || k === 'close') {
+      if (get() === 'curb' && Curb.back()) return
       if (
         get() === Venues.active(s) ||
         (get() === 'shift' && Driving.active(s)) ||

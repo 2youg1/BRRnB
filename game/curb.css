@@ -1,0 +1,658 @@
+#panels .sheet.curbside.stage > .scroll {
+  background: #122032;
+  overflow: hidden;
+}
+.curbside .cb-town {
+  --street: min(70dvh,79vw);
+  --pan: clamp(calc(var(--street) * 2.299),100vw,calc(var(--street) * 2.85));
+  --hint-height: max(40px,3.4em);
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--street) 1fr;
+  width: 100%;
+  height: 100dvh;
+  font-family: 'Fusion Pixel SC', 'Beicang Sans', sans-serif;
+  color: #ffedcb;
+  isolation: isolate;
+  background: #142139;
+}
+.cb-road,
+.cb-sidewalk {
+  position: relative;
+  min-height: 0;
+}
+#panels .curbside .ra-film {
+  display: block;
+  margin: 0;
+  box-shadow: none;
+  border: none;
+  width: 100%;
+  height: 100%;
+  container-type: normal;
+  background: #101d32;
+}
+.curbside .ra-film [data-ra-shot='0'],
+.curbside .ra-shot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.curbside .ra-film .ra-side {
+  position: absolute;
+  bottom: 0;
+  width: var(--pan);
+  max-width: none;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: none;
+}
+.curbside .ra-film .ra-side svg {
+  image-rendering: pixelated;
+}
+.curbside .ra-film .ra-side,
+.curbside .ra-film .ra-side > svg {
+  overflow: visible;
+}
+.curbside .ra-seated,
+.curbside .ra-vapor {
+  visibility: var(--cb-seated, hidden);
+}
+.curbside .cb-walker {
+  visibility: var(--cb-step, visible);
+}
+.curbside .cb-town.cb-settled .ra-film .ra-side :is(.ra-motor, .ra-rim, .ra-crate, .ra-porter) {
+  animation: none;
+}
+.cb-name,
+.cb-legend {
+  text-shadow: 1px 2px #091326;
+}
+.curbside .ra-film [data-ra-shot='0'] .ra-reading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  position: absolute;
+  left: 0;
+  top: max(48px, calc(var(--stage-top) + 2.6em));
+  padding: 0 0.8em 0.4em;
+  border: none;
+  font-size: 0.97em;
+  background: #101e31db;
+}
+.curbside .ra-film [data-ra-shot='0'] .ra-reading span {
+  display: none;
+}
+.cb-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  background: #101e31db;
+  height: max(48px, calc(var(--stage-top) + 2.6em));
+  display: flex;
+  align-items: center;
+  padding: 5px 0.8em 0;
+  gap: 18px;
+  max-width: calc(100vw - 68px);
+  pointer-events: none;
+  font-size: 1em;
+}
+.cb-name b {
+  font-size: 1.15em;
+  font-weight: 500;
+  color: #ffd179;
+}
+.curbside .ra-film .ra-modes {
+  display: contents;
+}
+#panels .curbside .ra-modes button {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-width: 44px;
+  min-height: 44px;
+  width: auto;
+  padding: 6px 0.65em;
+  border: 2px solid #192436;
+  border-radius: 0;
+  background: #f0d89f;
+  color: #372623;
+  text-shadow: none;
+  font: inherit;
+  box-shadow:
+    0 3px #08142988,
+    inset 0 2px #fff0bc,
+    inset 0 -2px #b78352;
+}
+#panels .curbside .ra-modes [aria-pressed='true'],
+#panels .curbside .ra-replay {
+  display: none;
+}
+#panels .curbside .ra-modes [data-ra-mode='1'] {
+  right: calc(var(--stage-right) + 52px);
+  top: var(--stage-top);
+  gap: 0.4em;
+}
+#panels .curbside .ra-modes [data-ra-mode='1'] svg {
+  width: 22px;
+  height: 22px;
+  color: #1b645a;
+  transform: rotate(-6deg);
+}
+#panels .curbside .ra-modes [data-ra-mode='2'] {
+  bottom: calc(var(--pan) * 0.065);
+  left: calc(50% - var(--pan) * 0.167);
+  width: calc(var(--pan) * 0.385);
+  height: calc(var(--pan) * 0.16);
+  align-items: flex-end;
+  gap: 0;
+  color: #ffe3a5;
+  text-shadow: 1px 1px #192436;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  cursor: zoom-in;
+}
+#panels .curbside .ra-modes [data-ra-mode='2'] svg {
+  display: none;
+}
+#panels .curbside .ra-modes [data-ra-mode='2'] span {
+  position: absolute;
+  padding: 3px 0.65em;
+  background: #101e31d9;
+  bottom: 0;
+  translate: 0 98%;
+  border-bottom: 2px solid #edb861;
+  font-size: 0.9em;
+}
+#panels .curbside .ra-modes [data-ra-mode='2']:is(:hover, :focus-visible) span {
+  color: #192537;
+  background: #ffe59d;
+  text-shadow: none;
+}
+.curbside .ra-film:has([data-ra-shot='0'][hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: #182f40;
+}
+#panels .curbside .ra-film:has([data-ra-shot='0'][hidden]) .ra-modes button:not([data-ra-mode='0']) {
+  display: none;
+}
+#panels .curbside .ra-modes [data-ra-mode='0'] {
+  top: var(--stage-top);
+  left: var(--stage-right);
+}
+.curbside .ra-film [data-ra-shot]:not([data-ra-shot='0']) {
+  display: flex;
+  position: absolute;
+  inset: 66px 0 0 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 0;
+}
+.curbside [data-ra-shot]:not([data-ra-shot='0']) .ra-scene {
+  width: min(94vw, calc((100dvh - 9em) * 2.1));
+  max-height: calc(100dvh - 9em);
+  aspect-ratio: auto;
+  height: auto;
+  margin: 0;
+}
+.curbside .ra-film .ra-cut .cargo-cutaway {
+  width: 100%;
+  max-height: calc(100dvh - 9em);
+}
+.curbside .ra-film .ra-cut .cargo-cutaway svg {
+  max-height: calc(100dvh - 11.5em);
+}
+.curbside [data-ra-shot]:not([data-ra-shot='0']) .ra-reading {
+  text-shadow: none;
+  font-size: 1em;
+  padding: 0.55em 1.2em;
+  max-width: 94vw;
+  max-height: 5em;
+  overflow: auto;
+}
+.cb-sidewalk {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--hint-height);
+  isolation: isolate;
+}
+.cb-paving {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.cb-stores {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: stretch;
+  gap: 1vw;
+  padding: 0 2vw;
+  isolation: isolate;
+}
+#panels .curbside .cb-object {
+  display: flex;
+  background: none;
+  border: none;
+  box-shadow: none;
+  position: relative;
+  color: #fff2ce;
+  font: inherit;
+  text-shadow: 1px 1px #0a1725;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  max-width: 30vw;
+  text-align: center;
+  align-items: center;
+  justify-content: flex-end;
+  flex-direction: column;
+}
+#panels .curbside .cb-object .cb-prop {
+  position: absolute;
+  width: 100%;
+  height: calc(100% + min(6dvh, 3vw));
+  bottom: 1.15em;
+  max-height: 20vw;
+  overflow: visible;
+  stroke: none;
+  filter: drop-shadow(2px 4px #17253291);
+  pointer-events: none;
+}
+.cb-object span {
+  display: block;
+  padding: 0.2em 0.75em;
+  background: #142032e6;
+  line-height: 1.25;
+  color: inherit;
+  border-bottom: 2px solid #d89b54;
+  isolation: isolate;
+}
+.cb-object.cb-walk span {
+  color: #b8f3da;
+  border-color: #74cdaf;
+}
+#panels .curbside button.cb-object:is(:hover, :focus-visible) span {
+  color: #172332;
+  background: #ffdc91;
+  text-shadow: none;
+}
+#panels .curbside button.cb-object:active .cb-prop {
+  translate: 0 3px;
+}
+#panels .curbside button:focus-visible {
+  outline: 3px solid #ffdb72;
+  outline-offset: 1px;
+}
+.cb-legend {
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  padding: 0.22em 0.55em;
+  text-align: center;
+  background: #0e1c2dea;
+  color: #ffeabd;
+  font-size: 1em;
+  line-height: 1.35;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.cb-notices {
+  position: absolute;
+  z-index: 3;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(var(--stage-top) + 5em);
+  width: min(26vw, 350px);
+  max-height: calc(var(--street) - 8em);
+  overflow: auto;
+  border: 3px solid #814531;
+  border-top-color: #dba061;
+  box-shadow:
+    0 2px #301c21,
+    0 -2px #d7e3d6,
+    inset 0 0 0 2px #18233b;
+  background: #172538ec;
+  font-size: 0.94em;
+}
+.cb-notices .am-address,
+.cb-notices .row,
+.cb-notices .ra-ledger {
+  margin: 0;
+}
+.cb-notices .am-address {
+  background: none;
+  border: 0;
+}
+.cb-notices button.row {
+  background: none;
+  color: #fff2dc;
+  border: 0;
+  border-radius: 0;
+}
+@keyframes cb-steam {
+  from {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.98;
+  }
+  to {
+    transform: translate(4px, -10px);
+    opacity: 0;
+  }
+}
+@keyframes cb-flash {
+  50% {
+    filter: brightness(1.7);
+  }
+}
+@keyframes cb-printer {
+  0%,
+  60% {
+    transform: translateY(0);
+  }
+  65%,
+  90% {
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .curbside .cb-town:has(.ra-arrive):not(.cb-settled) {
+    animation: cb-step-out 1.52s step-end;
+  }
+  body:not(.still) .cb-beacon {
+    animation: cb-flash 1.15s steps(5) infinite;
+  }
+  body:not(.still) .cb-steam {
+    animation: cb-steam 1.75s steps(12) var(--delay) infinite;
+  }
+  body:not(.still) .cb-chit {
+    animation: cb-printer 4s steps(4) infinite;
+  }
+  body:not(.still) .cb-object .cb-prop {
+    transition: transform 0.14s steps(4);
+  }
+  body:not(.still) button.cb-object:is(:hover, :focus-visible) .cb-prop {
+    transform: translateY(-5px);
+  }
+}
+@keyframes cb-step-out {
+  0% {
+    --cb-seated: visible;
+    --cb-step: hidden;
+  }
+  100% {
+    --cb-seated: hidden;
+    --cb-step: visible;
+  }
+}
+@media (max-aspect-ratio: 5/5) {
+  .curbside .cb-town {
+    --street: min(55dvh,81vw);
+    --hint-height: max(52px,4.4em);
+  }
+  .cb-stores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    padding-bottom: 4px;
+  }
+  .cb-stores:has(.cb-object:nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #panels .curbside .cb-object {
+    max-width: none;
+  }
+  #panels .curbside .cb-object .cb-prop {
+    bottom: 1.6em;
+    height: calc(100% - 1.5em);
+    max-height: 34vw;
+  }
+  .cb-object span {
+    font-size: 0.91em;
+    padding: 0.18em 0.32em;
+  }
+  .cb-notices {
+    position: relative;
+    top: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    max-height: min(17.3dvh, 6em);
+    align-items: stretch;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    background: #172538;
+  }
+  .cb-town:has(.cb-notices) {
+    --street: min(39dvh,72vw);
+    --hint-height: max(42px,3.05em);
+    grid-template-rows: var(--street) auto minmax(0, 1fr);
+  }
+  .cb-notices > * {
+    flex: 1 0 max(32%, 94px);
+    min-width: 0;
+    scroll-snap-align: start;
+    border-right: 2px solid #563225;
+  }
+  .cb-notices .am-address {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    gap: 0;
+  }
+  .cb-notices .am-address [data-go='unmark'] {
+    min-height: 44px;
+    padding: 0;
+    align-self: center;
+  }
+  .cb-notices .row {
+    white-space: normal;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.25em 0.4em;
+    gap: 0;
+  }
+  .cb-notices .row.cat-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    text-align: center;
+    padding-inline: 2px;
+  }
+  .cb-notices .cat-thumb {
+    flex: 0 0 auto;
+    width: 50px;
+    height: 33px;
+  }
+  .cb-notices .row svg,
+  .cb-notices .row small,
+  .cb-notices .row strong {
+    display: none;
+  }
+  #panels .curbside .ra-modes [data-ra-mode='1'] {
+    top: var(--stage-top);
+    right: calc(var(--stage-right) + 50px);
+    padding: 4px;
+  }
+  #panels .curbside .ra-modes [data-ra-mode='1'] span {
+    display: none;
+  }
+  #panels .curbside .ra-modes [data-ra-mode='1'] svg {
+    display: block;
+  }
+  .cb-name {
+    max-width: calc(100vw - 112px);
+    font-size: 0.9em;
+    gap: 0.4em;
+  }
+  .curbside .ra-film [data-ra-shot='0'] .ra-reading {
+    font-size: 0.9em;
+  }
+}
+@media (max-width: 490px) {
+  .cb-name span {
+    display: none;
+  }
+  .cb-legend {
+    font-size: 0.9em;
+  }
+  .cb-object span {
+    line-height: 1.12;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .curbside .cb-town {
+    --street: 64dvh;
+    --hint-height: 2.5em;
+  }
+  .cb-name {
+    font-size: 0.88em;
+  }
+  .cb-object span {
+    font-size: 0.83em;
+    padding: 0.2em 0.3em;
+  }
+  .cb-legend {
+    font-size: 0.86em;
+    padding: 0 0.5em;
+  }
+  .curbside .ra-film [data-ra-shot='0'] .ra-reading {
+    font-size: 0.85em;
+    max-width: 38vw;
+  }
+  #panels .curbside .cb-object .cb-prop {
+    bottom: 1.3em;
+    max-height: calc(100% - 1em);
+  }
+  #panels .curbside .ra-modes [data-ra-mode='1'] {
+    right: calc(var(--stage-right) + 52px);
+    top: var(--stage-top);
+  }
+  .cb-notices {
+    top: calc(var(--street) - 0.25em);
+    transform: translateY(-100%);
+    max-height: calc(var(--street) - 5em);
+    width: 26vw;
+  }
+  .cb-notices .row svg,
+  .cb-notices .row small,
+  .cb-notices .row strong {
+    display: none;
+  }
+  .cb-notices .row {
+    padding: 0.25em;
+    min-height: 44px;
+  }
+  .cb-notices .cat-thumb {
+    width: 40px;
+    height: 27px;
+    flex: 0 0 40px;
+  }
+}
+#panels .curbside .cb-object .cb-walker {
+  position: absolute;
+  stroke: none;
+  bottom: 1.7em;
+  left: 2%;
+  height: min(16dvh, 8.5vw);
+  width: auto;
+  overflow: visible;
+  z-index: 2;
+  pointer-events: none;
+}
+.cb-step.cb-left {
+  transform-origin: 19px 28px;
+  transform: scaleX(-1);
+}
+.cb-leg {
+  transform-origin: 16px 37px;
+}
+.cb-arm {
+  transform-origin: 14px 24px;
+}
+#panels .curbside .cb-backstreet .cb-prop {
+  height: 52%;
+  bottom: 1.72em;
+}
+#panels .curbside .cb-ticket .cb-prop {
+  height: 91%;
+  bottom: 1.78em;
+  left: 6%;
+}
+#panels .curbside .cb-package .cb-prop {
+  height: 79%;
+}
+#panels .curbside .cb-keys .cb-prop {
+  height: 77%;
+}
+@keyframes cb-foot {
+  from {
+    transform: rotate(23deg);
+  }
+  to {
+    transform: rotate(-29deg);
+  }
+}
+@keyframes cb-bob {
+  50% {
+    translate: 0 -1px;
+  }
+}
+@keyframes cb-breathe {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  68% {
+    opacity: 0.9;
+  }
+  99%,
+  100% {
+    translate: 5px -4px;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .cb-moving .cb-leg,
+  body:not(.still) .cb-moving .cb-arm {
+    animation: cb-foot 0.175s steps(5) infinite alternate;
+  }
+  body:not(.still) .cb-moving .cb-far,
+  body:not(.still) .cb-moving .cb-arm {
+    animation-direction: alternate-reverse;
+  }
+  body:not(.still) .cb-body {
+    animation: cb-bob 2.2s steps(2) infinite;
+  }
+  body:not(.still) .cb-moving .cb-body {
+    animation-duration: 0.17s;
+  }
+  body:not(.still) .cb-breath {
+    animation: cb-breathe 2.6s steps(10) infinite;
+  }
+}
+@media (max-aspect-ratio: 5/5) {
+  #panels .curbside .cb-object .cb-walker {
+    height: min(11dvh, 17vw);
+    bottom: 1.6em;
+  }
+  #panels .curbside .cb-ticket .cb-prop {
+    height: calc(95% - 1.6em);
+  }
+  #panels .curbside .cb-backstreet .cb-prop {
+    height: calc(68% - 1.6em);
+  }
+}
