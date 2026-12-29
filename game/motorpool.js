@@ -1358,6 +1358,7 @@
     current,
     identity,
     inspect,
+    batch,
     profile,
     banner,
     description,

@@ -1,11 +1,16 @@
 ;(() => {
   'use strict'
-  let source, promise
+  let source,
+    promise,
+    ready = false
   function load() {
     if (promise) return promise
     source = new Image()
     promise = new Promise((resolve) => {
-      source.onload = () => resolve(true)
+      source.onload = () => {
+        ready = true
+        resolve(true)
+      }
       source.onerror = () => resolve(false)
     })
     source.src = 'art/foreman.png'
@@ -36,7 +41,15 @@
     return row[0]
   }
   function paint(ctx, x, y, size, index = 0) {
-    if (!source?.naturalWidth || !Number.isInteger(index) || index < 0 || index >= 12) return false
+    if (
+      !ready ||
+      !source?.complete ||
+      !source.naturalWidth ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= 12
+    )
+      return false
     const w = source.naturalWidth / 4,
       h = source.naturalHeight / 3
     ctx.save()
@@ -46,7 +59,7 @@
       (index % 4) * w,
       Math.floor(index / 4) * h,
       w,
-      h - 10,
+      h,
       Math.round(x),
       Math.round(y),
       Math.round(size),

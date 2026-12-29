@@ -171,7 +171,7 @@
       day = W.minute(s) >= 426 && W.minute(s) < 1020
     const left = road ? 0 : Math.round(w * 0.08)
     const span = road ? w : Math.round(w * (harbor ? 0.62 : 0.52))
-    const sky = Math.max(0, floor - 0.59 * span)
+    const sky = Math.max(0, Math.min(floor - 0.59 * span, p.small ? Math.max(52, floor * 0.24) : floor))
     fade(0, 0, w, h, day ? '#24384b' : '#192737', '#413435')
     if (!road) {
       for (let x = 0; x < w; x += 13) {
@@ -195,7 +195,10 @@
       }
     }
     rect(left - 7, sky - 4, span + 14, floor - sky + 4, ink)
-    CampPixel.district(p, s, left, sky, span, floor - sky, day)
+    const frame = Math.max(span, Math.ceil((floor - sky) / 0.59))
+    p.clip([left, sky, left + span, sky, left + span, floor, left, floor], () =>
+      CampPixel.district(p, s, left + (span - frame) / 2, sky, frame, floor - sky, day)
+    )
     if (!road) {
       const y = Math.max(22, sky + 7)
       for (let x = left; x <= left + span; x += Math.ceil(span / 6)) {
@@ -336,7 +339,253 @@
     })
     p.path([...pts, pts[0], pts[1]], ink, 2)
   }
+  function fleet(s) {
+    const type = Garage.model(s)
+    if (type === 'none') return null
+    const spec = Motorpool.card(s, Motorpool.current(s)) || Motorpool.batch(type)
+    return { ...spec, name: Garage.name(s), owner: true }
+  }
+  function freight(skin, own) {
+    if (skin === 16) return own
+    if (![3, 4, 6, 9, 10].includes(skin)) return null
+    const cold = skin === 10 || skin === 3
+    const type = cold ? 'insulated' : skin === 6 ? 'thin' : 'long'
+    const palette = color(skin)
+    return {
+      type,
+      style: skin,
+      cab: palette[2].slice(1),
+      box: cold ? 'd2d9d6' : palette[3].slice(1),
+      stripe: palette[0].slice(1),
+      drive: 'petrol',
+    }
+  }
+  function dims(rig) {
+    const tall = rig?.type === 'long',
+      cold = rig?.type === 'insulated'
+    return {
+      tall,
+      cold,
+      right: tall ? 330 : cold ? 308 : 285,
+      height: tall ? 154 : cold ? 141 : 128,
+      rear: tall ? 206 : cold ? 194 : 181,
+    }
+  }
+  function truck(p, x, y, k, rig, light) {
+    const { placed, rect, line, patch, halo, ellipse, shape, path } = p
+    const { right: r, height: h, tall, cold } = dims(rig)
+    const cab = '#' + rig.cab,
+      box = '#' + rig.box,
+      band = '#' + rig.stripe
+    const front = 55,
+      rear = r - (tall ? 51 : 44),
+      roof = -h
+    placed(x + (334 - r) * k * 0.5, y, k, () => {
+      rect(15, -45, r - 16, 21, ink)
+      rect(30, -42, r - 40, 4, '#435161')
+      rect(23, -35, r - 38, 2, '#576572')
+      for (let j = 102; j < r - 32; j += 26) {
+        rect(j, -43, 5, 20, '#313640')
+        rect(j + 1, -43, 2, 20, '#656f74')
+        rect(j + 1, -38, 2, 3, ink)
+      }
+      for (const a of [front, rear]) {
+        if (tall && a === rear) tread(p, a - 6, -22, 22)
+        rect(a + 21, -29, 6, 24, ink)
+        rect(a + 23, -28, 3, 20, '#2c323e')
+        ellipse(a, -25, 27, 27, ink)
+        tread(p, a, -22, 22)
+        ellipse(a, -22, 13, 13, '#87949e')
+        ellipse(a, -22, 11, 11, '#475465')
+        for (let j = 0; j < 8; j++) {
+          const dx = Math.sin((j * Math.PI) / 4),
+            dy = Math.cos((j * Math.PI) / 4)
+          ellipse(a + 9 * dx, -22 + 9 * dy, 1.8, 1.8, ink)
+          line(a + 6 * dx, -22 + 6 * dy, a + 7 * dx, -22 + 7 * dy, ice)
+        }
+        bolt(p, a, -22, 4, true)
+      }
+      sheet(p, 100, -39, tall ? 60 : 46, 22, '#596372', 1)
+      rect(102, -35, tall ? 56 : 42, 3, '#8798a0')
+      for (let i = 0; i < 2; i++) rect(107 + i * (tall ? 44 : 31), -38, 4, 21, '#263341')
+      const end = rear - 33
+      for (let j = -32; j < -15; j += 11) {
+        rect(149, j, end - 149, 6, ink)
+        rect(150, j + 1, end - 151, 3, '#bcbab0')
+        rect(150, j + 3, end - 151, 1, '#69798a')
+      }
+      for (const i of [165, end - 8]) rect(i, -41, 4, 21, '#374353')
+      if (rig.drive === 'electric') {
+        sheet(p, 100, -40, end - 102, 16, '#425162')
+        rect(102, -38, end - 107, 2, mint)
+        for (let j = 108; j < end - 7; j += 7) rect(j, -34, 2, 8, shadow)
+      }
+      sheet(p, r - 13, -36, 11, 20, '#485668')
+      sheet(p, r - 18, -18, 24, 5, '#a5b2b8', 1)
+      rect(r - 14, -33, 16, 7, '#922532')
+      rect(r - 13, -32, 13, 3, '#fa7b49')
+      const outline = [
+        9, -21, 6, -45, 8, -66, 17, -74, 31, -105, 39, -112, 90, -112, 97, -105, 98, -40, 92, -23, 82, -23, 77,
+        -37, 69, -46, 53, -50, 40, -46, 30, -36, 26, -22,
+      ]
+      shape(outline, cab)
+      path([...outline, 9, -21], ink, 3)
+      p.clip(outline, () => {
+        rect(9, -101, 11, 80, '#0a172944')
+        rect(17, -71, 79, 3, '#f4ffdf7c')
+        rect(15, -62, 83, 4, band)
+        rect(14, -56, 85, 1, band)
+        rect(6, -35, 93, 14, '#26364a59')
+        rect(90, -104, 7, 90, '#18243642')
+        patch(9, -58, 86, 38, grime, 161, 3)
+        patch(72, -37, 19, 15, ['#4037316a', '#c1915c63', '#cc96554a'], 60, 3)
+      })
+      path([18, -73, 32, -105, 38, -111, 89, -111, 94, -107], '#fcf3c9d9', 2)
+      path(
+        [21, -71, 36, -104, 44, -106, 86, -106, 88, -101, 88, -39, 81, -35, 72, -46, 57, -52, 41, -49, 30, -40],
+        '#262636ac'
+      )
+      glass(p, [24, -73, 37, -103, 43, -103, 32, -73], 24, -103, 21, 30)
+      glass(p, [37, -73, 46, -103, 82, -103, 82, -73], 37, -104, 45, 30)
+      rect(64, -101, 2, 28, '#17293b')
+      rect(46, -102, 36, 2, '#b7d9e885')
+      rect(69, -85, 9, 11, '#152232')
+      line(45, -82, 51, -77, '#6a8594', 2)
+      rect(24, -74, 66, 2, ink)
+      rect(76, -68, 9, 4, '#293744')
+      rect(77, -68, 7, 1, '#e8e5dc')
+      rect(21, -70, 14, 2, ice)
+      path([22, -92, 32, -91, 31, -75, 38, -69], ink, 3)
+      sheet(p, 18, -91, 10, 18, '#1e2d40', 1)
+      rect(19, -90, 3, 13, '#59748a')
+      rect(21, -90, 4, 2, '#a4c4d6')
+      rect(24, -76, 3, 7, '#404758')
+      rect(6, -48, 19, 12, ink)
+      rect(8, -47, 14, 7, light ? '#fff4b7' : '#bcc8c7')
+      for (let j = 0; j < 4; j++) rect(9 + j * 3, -46, 1, 6, '#dbdcbe')
+      rect(9, -39, 12, 3, gold)
+      rect(8, -59, 9, 9, ink)
+      for (let j = 0; j < 3; j++) rect(8, -58 + j * 3, 8, 1, '#727c88')
+      sheet(p, 3, -32, 23, 11, '#57636e', 2)
+      rect(5, -30, 19, 2, '#adb8bd')
+      rect(4, -23, 17, 2, '#27313f')
+      path([25, -22, 29, -37, 40, -47, 52, -51, 65, -49, 75, -43, 82, -33, 84, -23], '#31384a', 4)
+      path([26, -24, 31, -38, 40, -46, 53, -50, 67, -47, 76, -40], '#bdc1b5')
+      rect(84, -26, 12, 7, '#192435')
+      rect(85, -26, 10, 2, ice)
+      if (tall) {
+        shape([42, -113, 57, -127, 78, -133, 96, -132, 96, -111], cab)
+        path([43, -114, 59, -128, 79, -133, 97, -133], '#ffe8ba', 2)
+        rect(64, -120, 31, 3, band)
+        rect(74, -126, 19, 2, '#ffe6bf8f')
+      } else {
+        rect(46, -116, 38, 5, '#67717a')
+        rect(48, -116, 34, 1, ice)
+        rect(53, -121, 23, 5, band)
+        rect(54, -121, 20, 2, sun)
+      }
+      for (let i = 0; i < 2; i++) {
+        rect(98 + i * 3, -96, 2, 45, i ? steel : shadow)
+        rect(98 + i * 3, -106, 2, 11, '#20283b')
+      }
+      const start = 105,
+        width = r - start
+      sheet(p, start, roof, width, h - 43, box, 3)
+      const wall = h - 54
+      rect(start + 5, roof + 5, width - 11, wall, box)
+      rect(start + 6, roof + 6, width - 13, 6, '#faf8dd46')
+      rect(start + 6, roof + 13, width - 12, 1, '#ffffff68')
+      rect(start + 7, -73, width - 13, 21, '#1c293118')
+      rect(start + 6, -56, width - 13, 5, '#1b273629')
+      const stripe = rig.style % 4
+      if (stripe === 0 || stripe === 2) {
+        for (let i = 0; i < 4; i++) {
+          const t = Math.ceil((width - 7) / 4),
+            u = start + 4 + i * t
+          rect(u, -73 - i * (stripe === 2 ? 4 : 0), t, 9, band)
+          rect(u, -77 - i * (stripe === 2 ? 4 : 0), t, 2, band)
+        }
+      } else if (stripe === 1) {
+        rect(start + 3, roof + 8, width - 6, 5, band)
+        rect(start + 4, -68, 53, 6, band)
+        rect(start + 66, -68, width - 75, 6, band)
+      } else {
+        for (const j of [start + 10, r - 21]) rect(j, roof + 7, 9, h - 67, band)
+        rect(start + 8, -68, width - 14, 6, band)
+      }
+      for (let i = start + 31; i < r - 10; i += 30) {
+        rect(i, roof + 6, 2, wall, '#52606927')
+        rect(i + 2, roof + 7, 1, wall, '#eef4e744')
+        for (let j = roof + 14; j < -52; j += 16) rect(i, j, 1, 1, '#28354b8f')
+      }
+      const mid = (r + start) / 2
+      const emblemY = roof + (h - 71) * 0.43
+      const sign = rig.owner
+        ? ''
+        : { 3: '鲜 花', 4: '剧 团', 6: '家 电', 9: '搬 家', 10: '冻 品' }[rig.style] || ''
+      if (sign) {
+        sheet(p, mid - 30, emblemY - 10, 60, 20, band, 1)
+        p.label(mid, emblemY, sign, 13, white)
+      } else {
+        const badge = rig.style % 4
+        for (let j = 0; j < 3; j++) {
+          const v = emblemY + (j - 1) * 6
+          rect(mid - 21 + j * 5, v, 37 - j * 6, 4, band)
+          if (badge === 1) rect(mid - 16 + j * 5, v - 2, 12, 2, band)
+        }
+        if (badge === 0 || badge === 3) line(mid - 7, emblemY + 12, mid + 9, emblemY - 9, band, 4)
+      }
+      const railColor = '#707c86'
+      for (const j of [start, r - 6]) {
+        rect(j, roof, 6, h - 45, railColor)
+        rect(j + 1, roof, 2, h - 45, ice)
+        rect(j + 4, roof, 1, h - 45, '#334256')
+        for (let a = roof + 7; a < -45; a += 16) rect(j + 1, a, 2, 2, '#454957')
+      }
+      for (const j of [roof, -50]) {
+        rect(start - 1, j, width + 2, 6, '#5a6472')
+        rect(start, j, width, 2, '#bec8ca')
+        rect(start + 1, j + 4, width - 2, 1, '#22303d')
+        for (let a = start + 7; a < r; a += 25) rect(a, j + 1, 2, 2, '#3b4551')
+      }
+      for (let j = start + 8; j < r - 20; j += 33) {
+        rect(j, -56, 16, 3, '#a04639')
+        rect(j + 16, -56, 11, 3, '#eee7d0')
+        rect(j + 8, -56, 5, 1, '#ffa97f')
+      }
+      for (const j of [roof + 20, -77]) {
+        sheet(p, r - 10, j, 11, 7, '#929999', 1)
+        rect(r - 6, j, 3, 6, '#415165')
+      }
+      for (const j of [roof + 4, -53]) {
+        rect(r - 7, j, 8, 4, fire)
+        rect(r - 6, j, 6, 2, '#ff763b')
+      }
+      patch(start + 2, roof + 5, width - 7, wall, ['#6b573628', '#8caebe1f', '#fffad649'], width * 0.94)
+      patch(start + 6, -61, width - 11, 16, grime, width * 0.92, 2, 3)
+      const rack = rig.style === 9 || rig.style === 1
+      if (rack) {
+        for (let j = start + 19; j < r - 16; j += 38) rect(j, roof - 9, 4, 10, '#495569')
+        sheet(p, start + 17, roof - 10, width - 31, 4, '#80828a', 1)
+        sheet(p, start + 26, roof - 19, 60, 10, '#834633', 1)
+        rect(start + 33, roof - 19, 4, 10, '#d59c59')
+        rect(start + 70, roof - 19, 4, 10, '#d59c59')
+      }
+      if (cold) {
+        sheet(p, 86, roof + 4, 20, 34, '#c6d4d7', 1)
+        for (let j = 0; j < 5; j++) rect(89, roof + 9 + j * 4, 14, 2, '#4a6975')
+        wire(p, [89, roof + 39, 91, -94, 102, -80, 107, -80], 3)
+        halo(90, roof + 34, 9, '#a6efff45')
+      }
+      if (light) {
+        halo(12, -44, 32, '#ffd56078')
+        halo(r, -31, 19, '#ff613539')
+      }
+    })
+  }
   function car(p, x, y, k, skin, light = false) {
+    const rig = freight(skin, p.m.own)
+    if (rig) return truck(p, x, y, k, rig, light)
     const { placed, ellipse, rect, path, line, shape, patch, halo } = p
     placed(x, y, k, () => {
       const low = sedan(skin),
@@ -463,7 +712,145 @@
       }
     })
   }
+  function freightRear(p, x, y, k, rig, open, glow) {
+    const { placed, ellipse, rect, patch, path, line, label, halo } = p
+    const { rear: h, tall, cold } = dims(rig)
+    const roof = -h
+    const cab = '#' + rig.cab,
+      box = '#' + rig.box,
+      band = '#' + rig.stripe
+    const style = rig.style % 4
+    placed(x, y, k, () => {
+      for (const i of [-1, 1]) {
+        const a = i * 77
+        rect(a - 14, -39, 28, 39, ink)
+        rect(a - 13, -20, 26, 18, '#1c2939')
+        for (let j = -10; j <= 11; j += 5) rect(a + j, -18, 3, 16, '#0e1625')
+        if (tall) rect(a - 3, -19, 5, 19, ink)
+        const u = i * 109
+        sheet(p, u - 8, -121, 16, 76, cab)
+        rect(u - 6, -117, 12, 18, '#152435')
+        rect(u - 5, -115, 11, 7, '#5b7991')
+        rect(u - 7, -83, 14, 5, band)
+        rect(u - 6, -70, 7, 15, '#20283e30')
+        path([u, -100, u + 17 * i, -104, u + 17 * i, -130, u, -136], ink, 3)
+        sheet(p, u + 16 * i - 8, -132, 16, 31, '#2f3c49', 1)
+        rect(u + 16 * i - 6, -130, 12, 18, '#657c8c')
+        rect(u + 16 * i - 5, -130, 10, 3, '#92a4b1')
+        rect(u + 16 * i - 6, -110, 12, 6, '#46576b')
+        rect(u + 16 * i - 6, -108, 12, 1, '#70849c')
+      }
+      sheet(p, -107, roof + 4, 214, h - 29, '#304459')
+      rect(-104, roof + 6, 209, h - 43, '#111c2c')
+      rect(-96, roof + 13, 192, h - 55, '#0b1929')
+      for (let i = -88; i < 96; i += 11) rect(i, roof + 18, 4, h - 62, '#16283a')
+      rect(-104, roof, 208, 11, steel)
+      rect(-105, roof, 210, 3, ice)
+      rect(-105, roof + 4, 210, 2, '#9facb4')
+      rect(-104, roof + 9, 208, 1, '#a2b4bc')
+      for (let a = -93; a < 96; a += 17) rect(a, roof + 4, 2, 2, ink)
+      sheet(p, -21, roof + 4, 43, 6, '#932f29', 1)
+      for (let a = -18; a < 20; a += 4) rect(a, roof + 5, 2, 3, glow ? sun : '#e65c3d')
+      for (const i of [-1, 1]) {
+        const pole = i * 100
+        rect(pole - 5, roof + 10, 11, h - 45, '#536479')
+        rect(pole - 5, roof + 11, 8, h - 50, '#9da7a5')
+        rect(pole - 4, roof + 11, 2, h - 50, '#c9d9d6')
+        for (let j = roof + 20; j < -47; j += 29) rect(pole - 2, j, 2, 3, '#323d52')
+        rect(pole - 8, roof + 3, 17, 10, shadow)
+        rect(pole - 7, roof + 4, 15, 8, '#a13135')
+        rect(pole - 6, roof + 5, 13, 3, glow ? '#ffe375' : '#eb5943')
+        const a = i < 0 ? -92 : 2 + open
+        sheet(p, a, roof + 13, 90, h - 52, '#71818a', 2)
+        rect(a + 2, roof + 16, 86, h - 58, box)
+        rect(a + 2, roof + 16, 86, 3, '#ffffff4d')
+        rect(a + 3, -56, 83, 13, '#1a253525')
+        const y = roof + 23
+        if (cold) {
+          for (let j = 0; j < 7; j++) {
+            rect(a + 6 + 11 * j, y, 4, h - 92, '#2a415218')
+            rect(a + 7 + 11 * j, y + 1, 1, h - 93, '#ffffff52')
+          }
+        } else {
+          for (let j = 0; j < 3; j++) {
+            rect(a + 6 + 26 * j, y + 6, 23, h - 105, '#3f484a38')
+            rect(a + 7 + 26 * j, y + 8, 20, h - 109, box)
+            rect(a + 27 + 26 * j, y + 7, 1, h - 107, '#ffffff7a')
+          }
+        }
+        if (style === 1) rect(a + 2, roof + 19, 86, 6, band)
+        if (style === 3) rect(a + (i < 0 ? 7 : 76), y - 1, 7, h - 74, band)
+        const waist = style === 2 ? -92 : -77
+        rect(a + 2, waist, 86, style === 0 || style === 2 ? 9 : 6, band)
+        if (style === 0) rect(a + 2, -81, 86, 2, band)
+        patch(a + 2, roof + 15, 84, h - 59, grime, 161, 2, 4)
+        patch(a + 1, -58, 87, 15, ['#684c323d', '#23243044', '#ffe0ae4c'], 119, 3)
+        for (let j = 0; j < 4; j++) rect(a + 5 + 20 * j, -49, 20, 4, j % 2 ? '#ab3832' : '#e7e5c9')
+        for (let j = roof + 22; j < -44; j += 21) {
+          rect(a + 4, j, 2, 2, '#34445872')
+          rect(a + 83, j, 2, 2, '#34445872')
+        }
+        const rod = a + (i < 0 ? 64 : 30)
+        rect(rod - 3, roof + 14, 9, h - 53, '#17243371')
+        rect(rod - 3, roof + 13, 6, h - 52, '#435161')
+        rect(rod - 2, roof + 13, 3, h - 52, '#c1cac7')
+        rect(rod - 2, roof + 13, 1, h - 52, '#f1e5c6')
+        for (const v of [roof + 18, -114, -61, -43]) {
+          sheet(p, rod - 7, v - 3, 15, 6, '#828e95', 1)
+          rect(rod - 2, v - 4, 4, 7, '#c2c6bf')
+          rect(rod - 6, v, 2, 2, shadow)
+          rect(rod + 4, v, 2, 2, shadow)
+        }
+        for (const v of [-135, -57]) {
+          const u = i < 0 ? -89 : 83 + open
+          sheet(p, u - 8, v - 6, 24, 12, '#848e95', 1)
+          rect(u - 5, v - 7, 6, 14, '#435167')
+          rect(u - 4, v - 7, 2, 14, '#d6d1b7')
+          rect(u + 4, v - 4, 9, 2, '#bfc3be')
+          rect(u + 5, v, 2, 2, shadow)
+          rect(u + 11, v, 2, 2, shadow)
+        }
+        const lamp = pole - 7
+        rect(lamp - 2, -90, 18, 32, ink)
+        for (let j = 0; j < 3; j++) {
+          rect(lamp, -89 + j * 10, 14, 9, ['#e26e2f', '#b12d31', '#cad1ca'][j])
+          rect(lamp + 2, -89 + j * 10, 3, 8, '#fff3cd7d')
+          for (let g = 2; g < 9; g += 3) rect(lamp + 1, -89 + j * 10 + g, 13, 1, '#4b253356')
+        }
+        if (glow) {
+          halo(pole, -74, 31, '#ff42189f')
+          rect(lamp + 1, -77, 12, 4, '#ffbd63')
+        }
+      }
+      if (cold) {
+        sheet(p, -56, roof + 30, 31, 22, '#334354')
+        label(-40, roof + 41, '−18°', 10, mint)
+      }
+      sheet(p, -49, -94, 22, 8, shadow, 1)
+      rect(-47, -93, 18, 2, ice)
+      sheet(p, open + 7, -90, 29, 10, shadow, 1)
+      rect(open + 8, -89, 25, 3, '#8b9da9')
+      rect(open + 10, -89, 16, 1, ice)
+      rect(open + 30, -90, 5, 9, '#75818a')
+      rect(open + 31, -87, 2, 2, ink)
+      sheet(p, -80, -68, 42, 15, rig.drive === 'electric' ? '#286957' : '#203e68', 1)
+      label(-59, -60, '南 · 车', 10, white)
+      sheet(p, -109, -35, 218, 13, '#465262')
+      rect(-107, -34, 213, 3, '#c2ccc4')
+      for (let a = -102; a < 102; a += 7) rect(a, -30, 3, 4, shadow)
+      for (const u of [-90, -48, 43, 85]) {
+        rect(u - 2, -30, 10, 16, ink)
+        rect(u, -30, 5, 14, '#84919c')
+      }
+      rect(-97, -20, 194, 8, ink)
+      rect(-95, -19, 190, 5, '#8b96a3')
+      for (let a = -91; a < 91; a += 24) rect(a, -18, 12, 3, '#a43f39')
+      patch(-102, -31, 201, 12, grime, 151, 4)
+    })
+  }
   function rear(p, x, y, k, skin, open = 0, glow = false) {
+    const rig = freight(skin, p.m.own)
+    if (rig) return freightRear(p, x, y, k, rig, open, glow)
     const { placed, ellipse, rect, patch, line, path, halo } = p
     placed(x, y, k, () => {
       const [a, b, c, d, e] = color(skin)
@@ -703,6 +1090,9 @@
     grime,
     bright,
     color,
+    fleet,
+    freight,
+    dims,
     sedan,
     pickup,
     sheet,

@@ -327,6 +327,22 @@ for (let i = 0; i < 320; i++) {
 }
 const nextAction = require('./workshop-service.js')
 const proceed = (s) => step(s, ...nextAction(s))
+function quoted(s) {
+  const trace = proceed(s)
+  if (trace.workshopShift.phase === 'quote') return trace
+  assert.equal(trace.workshopShift.phase, 'review')
+  assert.equal(trace.t, s.workshopShift.at + 240)
+  reject(trace, 'workshop', 'authorize')
+  const { extra, invoice } = M.order(trace)
+  assert.equal(invoice.length, 3)
+  reject(trace, 'workshop', 'strike', String((extra + 1) % 3))
+  assert.equal(step(trace, 'quit').l.cash, s.l.cash)
+  const quote = proceed(trace)
+  assert.deepEqual(step(trace, 'strike', 'shop'), quote)
+  assert.equal(quote.workshopShift.phase, 'quote')
+  assert.equal(quote.l.cash, s.l.cash)
+  return quote
+}
 function observe(s) {
   const q = M.order(s)
   assert.equal(s.workshopShift.phase, 'opened')
@@ -366,7 +382,7 @@ for (const [loc, hours, price, minutes] of [
   reject(sight, 'workshop', 'trace', String(1 - M.order(sight).slot))
   reject(sight, 'workshop', 'authorize')
   assert.equal(step(sight, 'quit').l.cash, start.l.cash)
-  const quote = proceed(sight)
+  const quote = quoted(sight)
   assert.equal(quote.l.cash, start.l.cash)
   assert.equal(quote.t, start.t + 300)
   invalid(
@@ -400,7 +416,7 @@ for (const [loc, hours, price, minutes] of [
   reject(collected, 'workshop', 'collect')
   reject(collected, 'workshop', 'inspect')
   const late = at(hours[1] * H - 60)
-  const closed = step(recheck(observe(step(proceed(step(late, 'inspect')), 'authorize'))), 'collect')
+  const closed = step(recheck(observe(step(quoted(step(late, 'inspect')), 'authorize'))), 'collect')
   assert.equal(closed.t, late.t + minutes * 60)
   assert.equal(closed.door, 0)
 }
@@ -512,7 +528,7 @@ for (const zone of [0, 6]) {
   const funds = (amount) => {
     const s = structuredClone(owner)
     assert.ok(Ledger.post(s.l, 'wallet-test', '上笔消费', amount - s.l.cash, s.t, -s.l.notes))
-    return proceed(step(s, 'inspect'))
+    return quoted(step(s, 'inspect'))
   }
   const short = funds(cents - 1)
   reject(short, 'workshop', 'authorize')

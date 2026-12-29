@@ -161,9 +161,10 @@
     lamp(p, x, small ? 67 : 62, 17)
     if (!small) lamp(p, cx - 90, 49, 14)
     const skin =
+      m.q?.skin ??
       final?.skin ??
       chosen?.skin ??
-      (s.door || harbor
+      (m.own || harbor
         ? 16
         : (M.ids.map((id) => M.ticket(s, id)).find((q) => !bills.some((r) => r.id === q.stamp))?.skin ?? 16))
     const raised = m.topic === 'lift' ? 24 : 0
@@ -172,7 +173,11 @@
       hoist(p, x + bayW * 0.42, carY - 9, raised, harbor ? '#15636a' : '#943b36')
     }
     ellipse(x, carY, bayW * 0.46, 11, '#0d1326b5')
-    car(p, x - 167 * scale, carY - 4 - raised, scale, skin, true)
+    if (skin !== 16 || m.own) car(p, x - 167 * scale, carY - 4 - raised, scale, skin, true)
+    const ours = skin === 16 && m.own
+    const client =
+      m.q?.guest || chosen?.guest || M.ids.map((id) => M.ticket(s, id)).find((v) => v.skin === skin)?.guest
+
     if (!m.road) {
       hit('@lift', '看举升架', x, carY - 41, bayW * 0.6, 64)
       const signWidth = harbor ? 127 : 104
@@ -185,6 +190,7 @@
       }
     }
     if (!active && !m.road) {
+      p.hits = []
       for (let j = 0; j < y; j += 10) sheet(p, 0, j, w, 9, j % 40 ? '#414959' : '#384758', 0)
       sheet(p, w * 0.5 - 91, y * 0.52, 182, 44, '#772f32')
       label(w * 0.5, y * 0.52 + 21, '停业　' + shop.hours, 16, white)
@@ -194,10 +200,20 @@
     if (!m.road) {
       if (!small) compressor(p, 43, y - 9)
       bucket(p, small ? 25 : w * 0.594, y - 6)
-      if (small) compressor(p, 87, y - 8)
+      if (small) compressor(p, 67, y + 2)
       foreman(p, cx, y + 2, face)
       hit('@chat', '跟' + shop.shop + '聊几句', cx, y - face * 0.5, face * 0.61, face * 0.89)
     }
+    if (ours || client)
+      tag(
+        p,
+        small ? w * 0.43 : x,
+        carY + 7,
+        ours ? '我的车 · ' + m.own.name : '客户 · ' + client,
+        ink,
+        ours ? mint : white,
+        small ? 12 : 11
+      )
     worktop(p, y, true)
     if (m.road) {
       const y0 = (y + p.edge) / 2
@@ -223,7 +239,7 @@
         slip(p, n, d, tw, h, !!paid)
         rect(n, d + 2, small ? 5 : 9, small ? 11 : 15, A.color(q.skin)[1])
         if (!small) {
-          label(n + tw - 10, d + 7, '0' + (i + 1), 9, '#713c38')
+          label(n + tw - 10, d + 8, '0' + (i + 1), 9, '#713c38')
           rect(n + 3, d + h - 9, tw - 6, 1, '#9d65486b')
           for (let j = 0; j < 5; j++) rect(n + 7 + j * 3, d + h - 6, 1, 3, '#795044')
           rect(n + tw - 17, d + h - 6, 11, 2, '#c14d34')
@@ -231,13 +247,14 @@
         label(n + tw / 2, d + 15, q.title, small ? 13 : 14, '#382a2c')
         label(n + tw / 2, d + 32, paid ? '已交车' : '¥' + q.wage, small ? 13 : 14, '#922e24')
         if (h >= 52) label(n + tw / 2, d + 45, paid ? '¥' + paid.amount / 100 : q.car, small ? 10 : 11, '#654332')
+        if (h >= 66 && !paid) label(n + tw / 2, d + 56, q.guest, 9, '#624533')
         if (chosen?.id === id) {
           rect(n, d + h - 4, tw, 4, fire)
           rect(n + tw / 2 - 4, d - 6, 8, 5, sun)
         }
         hit(
           paid ? '@log' : '@ticket:' + id,
-          q.title + ' · ' + q.car + ' · ' + (paid ? '已交车' : '¥' + q.wage),
+          q.title + ' · ' + q.guest + '的' + q.car + ' · ' + (paid ? '已交车' : '¥' + q.wage),
           n + tw / 2,
           d + h / 2,
           tw,
@@ -277,12 +294,13 @@
       label(u, ownerY + 21, '检修含验车 ' + shop.total + ' 分', 11, '#5c3f37')
     }
     keys(p, ownerX, ownerY - 8, 1.15)
-    const title = chosen ? '拿钥匙开工' : '修我的车 ¥' + shop.price
+    const title = chosen ? '拿钥匙开工' : !m.own ? '没带车' : '修我的车 ¥' + shop.price
     tag(p, ownerX, ownerY + 17, title, '#4f2b24', white, small ? 13 : 12)
-    hit(chosen ? 'take:' + chosen.id : 'inspect', title, ownerX, ownerY, small ? 122 : 98, 51)
+    if (chosen || m.own)
+      hit(chosen ? 'take:' + chosen.id : 'inspect', title, ownerX, ownerY, small ? 122 : 98, 51)
     if (chosen) {
-      tag(p, x, carY - 8, '放回工单', ink, white)
-      hit('@back', '放回工单', x, carY - 8, 60, 27)
+      tag(p, x, carY - 15, '放回工单', ink, white)
+      hit('@back', '放回工单', x, carY - 15, 74, 24)
     }
     patch(0, p.edge + 6, w, 3, grime, w / 3)
   }
@@ -349,7 +367,8 @@
     const { q, u } = m
     const x = w * 0.46,
       y = ledge - 44 - u.height * 17
-    const k = Math.min((w - 48) / 340, 1.61, (y - 42) / 125)
+    const rig = A.freight(q.skin)
+    const k = Math.min((w - 48) / 340, 1.61, (y - 42) / (rig ? A.dims(rig).height + 15 : 125))
     const left = x - 167 * k
     lamp(p, x - 50, 52)
     for (const i of [-1, 1]) hoist(p, x + i * 154 * k, ledge - 9, 21 + u.height * 17)
@@ -440,9 +459,11 @@
     const side = ['wheel', 'panel'].includes(q.id)
     const x = w * 0.5,
       y = ledge - 26
+    const r = A.freight(q.skin),
+      dim = A.dims(r)
     const k = side
-      ? Math.min((w - 15) / 340, (y - 56) / 116, 1.87)
-      : Math.min((w - 38) / 223, (y - 48) / 183, 1.36)
+      ? Math.min((w - 15) / 340, (y - 48) / (r ? dim.height + 17 : 116), 1.87)
+      : Math.min((w - 38) / (r ? 258 : 223), (y - 48) / (r ? dim.rear : 183), 1.36)
     lamp(p, w * 0.25, 51, 18)
     lamp(p, w * 0.75, 51, 18)
     hoist(p, x - 142 * k, ledge - 5, 25)
@@ -453,8 +474,8 @@
     else rear(p, x, y, k, q.skin)
     const spots = side
       ? [
-          [x - k * 106, y - k * (q.id === 'panel' ? 47 : 21)],
-          [x + k * 103, y - k * (q.id === 'panel' ? 47 : 21)],
+          [x - k * (r ? dim.right / 2 - 55 : 106), y - k * (q.id === 'panel' ? 47 : 21)],
+          [x + k * (r ? dim.right / 2 - (dim.tall ? 51 : 44) : 103), y - k * (q.id === 'panel' ? 63 : 21)],
         ]
       : q.id === 'lamp'
         ? [
@@ -608,7 +629,10 @@
             x - width / 2,
             ledge,
           ]
-          p.clip(clipped, () => p.ellipse(x, y + 27, size * r, size * r, c))
+          p.clip(clipped, () => {
+            p.ellipse(x, y + 27, size * r, size * r, c)
+            rect(x - size * r, y + 27, size * r * 2, ledge - y - 27, c)
+          })
         }
         for (let a = 0.38; a < 2.78; a += 0.19) {
           const dx = Math.cos(a) * size * 0.556,
@@ -1101,7 +1125,12 @@
     const { s, p: job, order: o, incident, shop, call } = m
     const { phase } = job
     const owner = o.owner
-    const k = Math.min((w * (small ? 0.85 : 0.52)) / 223, (ledge - p.top - 11) / 181, 1.38)
+    const dims = A.dims(m.own)
+    const k = Math.min(
+      (w * (small ? 0.89 : 0.52)) / (owner ? 249 : 223),
+      (ledge - p.top - 11) / (owner ? dims.rear : 181),
+      1.38
+    )
     const xx = small ? w * 0.5 : w * 0.643,
       y = ledge - 10
     if (!m.road) {
@@ -1110,8 +1139,12 @@
       hoist(p, xx - 102 * k, y, 11, m.harbor ? '#176a71' : '#993731')
       hoist(p, xx + 102 * k, y, 11, m.harbor ? '#176a71' : '#993731')
     } else {
-      car(p, -18, ledge - 28, small ? 0.59 : 1.1, 7, true)
-      tag(p, small ? 48 : 182, ledge - (small ? 99 : 146), '流动检修', fire, white)
+      if (m.own) {
+        const zoom = small
+          ? Math.min(0.71, (ledge - p.top - 122) / (dims.height + 10))
+          : Math.min((w * 0.457) / 334, (ledge - p.top - 39) / (dims.height + 10))
+        car(p, small ? 8 : 0, small ? ledge - 131 : ledge - 23, Math.max(0.45, zoom), 16, true)
+      }
       for (let i = 0; i < 2; i++) {
         const x = small ? 21 + i * 34 : 70 + i * 75
         p.shape([x - 13, y, x - 3, y - 38, x + 3, y - 38, x + 13, y], '#dc522f')
@@ -1120,10 +1153,10 @@
       }
       rect(0, 0, w, h, '#0b1c322c')
     }
-    const near = phase === 'quote' || phase === 'sight' || phase === 'checked'
-    const bossWidth = Math.min((small ? 0.33 : 0.377) * w, 222)
+    const near = phase === 'review' || phase === 'quote' || phase === 'sight' || phase === 'checked'
+    const bossWidth = Math.min((small ? 0.33 : 0.355) * w, 222, Math.max(120, ledge - p.top - 22))
     const bossX = small ? w * 0.105 : w * 0.196
-    if (owner && (!small || phase === 'quote' || phase === 'checked')) foreman(p, bossX, ledge + 4, bossWidth)
+    if (owner && near && !small) foreman(p, bossX, ledge + 4, bossWidth)
     const door = phase === 'pushed' || phase === 'checked' ? 0 : phase === 'snag' ? 6 : 15
     const points = owner
       ? [
@@ -1147,6 +1180,16 @@
     ellipse(xx, y + 1, 113 * k, 10, '#0817268f')
     if (owner) rear(p, xx, y, k, 16, door, phase === 'checked')
     else curb(p, xx, y, k)
+    if (m.own)
+      tag(
+        p,
+        small ? w * 0.5 : w * 0.205,
+        small ? p.top - 12 : p.top + 8,
+        '我的车 · ' + m.own.name,
+        ink,
+        mint,
+        small ? 12 : 13
+      )
     if (phase === 'sight' || phase === 'snag') {
       const op = phase === 'sight' ? 'trace' : 'correct'
       const i0 = phase === 'sight' ? o.slot : 1 - o.slot
@@ -1185,7 +1228,7 @@
         )
       }
     } else if (phase === 'repaired' || phase === 'pushed' || phase === 'arrived') {
-      const a = owner ? xx + 21 * k + door : xx + k * [52, -74, 0][o.kind],
+      const a = owner ? xx + (21 + door) * k : xx + k * [52, -74, 0][o.kind],
         b = owner ? y - 86 * k : y - k * [43, 75, phase === 'arrived' ? 83 : 29][o.kind]
       const operation = phase === 'arrived' ? 'inspect' : phase === 'pushed' || !owner ? 'verify' : 'push'
       const name =
@@ -1200,19 +1243,19 @@
       target(p, operation, null, name, a, b, 66, 56, { source: operation })
       tag(p, a, b + 38, name, ink, white)
     }
-    if (!near && phase !== 'arrived') {
+    if (['opened', 'installed', 'repaired'].includes(phase) || m.topic === 'watch') {
       const [x, t] = points[o.slot]
       p.arm = {
-        x: x + (o.slot ? 25 : -25),
-        y: t + 10,
+        x: x + (o.slot ? 27 : -27),
+        y: t + 17,
         side: o.slot ? 1 : -1,
         k: small ? 0.84 : 1.24,
         kind: phase === 'opened' ? 'driver' : phase === 'installed' ? 'socket' : 'spanner',
       }
     }
     if (phase === 'opened') {
-      const v = small ? xx : xx - 140 * k,
-        t = small ? y - 13 : y - 119 * k
+      const v = small ? xx : w * 0.205,
+        t = small ? y - 13 : p.top + 40
       tag(p, v, t, '旧件 · ' + o.parts[o.size], '#603930', white, 13)
       tray(
         p,
@@ -1236,6 +1279,41 @@
           },
         }))
       )
+    } else if (phase === 'review') {
+      worktop(p, ledge, true)
+      const x = small ? w * 0.5 : w * 0.582
+      const width = small ? w * 0.89 : 346
+      const xx = x - width / 2
+      slip(p, xx + 6, ledge + 13, width, edge - ledge - 9, true)
+      slip(p, xx, ledge + 5, width, edge - ledge - 9)
+      label(xx + 13, ledge + 22, '检修 · 存根联', 13, shadow, 'left')
+      if (!small) {
+        slip(p, bossX - 49, ledge + 35, 98, 43)
+        label(bossX, ledge + 57, '请师傅复核', 14, fire)
+      } else tag(p, xx + width - 50, ledge - 11, '请师傅复核', ink, mint, 13)
+      hit(
+        'strike:shop',
+        '请师傅复核工单',
+        small ? xx + width - 50 : bossX,
+        small ? ledge - 11 : ledge + 40 - bossWidth * 0.45,
+        small ? 96 : bossWidth * 0.7,
+        small ? 39 : bossWidth * 0.92 + 80
+      )
+      label(x + width / 2 - 57, ledge + 22, '¥' + o.invoice.reduce((n, item) => n + item[1], 0), 15, fire)
+      for (const [i, [name, cost]] of o.invoice.entries()) {
+        const y = ledge + 44 + i * 31
+        const ghost = i === o.extra
+        const pen = ghost ? '#8d7261' : '#43302a'
+        if (ghost) {
+          label(xx + 19, y - 2, name, 14, '#7e645332', 'left')
+          patch(xx + 16, y - 7, 117, 14, ['#7f50394a', '#915c293a'], 26, 3, 1)
+        }
+        label(xx + 18, y, name, 14, pen, 'left')
+        label(xx + width * 0.55, y, ghost ? (m.harbor ? '船台' : '出租') : '尾门', 11, pen)
+        label(x + width / 2 - 57, y, '¥' + cost, 14, ghost ? pen : fire)
+        line(xx + 8, y + 13, x + width / 2 - 8, y + 13, '#96331d59')
+        hit('strike:' + i, '核对' + name + ' ¥' + cost, x, y, width - 16, 31)
+      }
     } else if (phase === 'quote') {
       worktop(p, ledge, true)
       const x = small ? w * 0.53 : w * 0.61,
@@ -1319,6 +1397,7 @@
     p.edge = h - Math.max(42, Math.ceil((sub.offsetHeight + 18) / scale))
     p.ledge = p.edge - (p.small ? 78 : 83)
     if (!m.p || m.u?.passed) p.ledge = p.edge - (p.small ? 135 : 96)
+    if (m.p?.phase === 'review') p.ledge -= 51
     if (m.p?.phase === 'quote') p.ledge -= 6
     p.floor = Math.round(p.ledge - (p.small ? 67 : 66))
     p.hits = []

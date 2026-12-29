@@ -14,6 +14,10 @@ def service(game, picture=None, touch=False):
     if spec['owner']:
         shot('paper')
         go('trace:'+str(spec['slot']))
+        if game.data()['workshopShift']['phase']=='review':
+            shot('review')
+            assert not game.button('workshop:authorize').count()
+            go('strike:'+str(spec['extra']))
     else:
         shot('curb')
         go('inspect')
