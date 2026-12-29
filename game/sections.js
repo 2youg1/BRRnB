@@ -116,6 +116,7 @@
       内饰配件: 'd56 d75 d84',
       电源照明: 'd08 d80 d81 d82 d83',
     },
+    宠物用品: { 猫粮与主食罐: 'd89 d90' },
   }
   const byId = new Map()
   for (const [department, group] of Object.entries(shelves)) {
