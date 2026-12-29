@@ -508,11 +508,44 @@
     )
   }
 
-  function motor(bus, type, shine, parked) {
+  function paintSide(p, dx, roof) {
+    const left = 6 - dx
+    const span = 78 + dx
+    const stripe = '#' + p.stripe
+    let band
+    switch (p.style % 4) {
+      case 0:
+        band = r(left, -27, span, 2, stripe) + r(left, -23, span, 5, stripe)
+        break
+      case 1:
+        band = r(left, roof + 1, span, 3, stripe) + r(left, -24, span - 40, 4, stripe) + r(50, -24, 34, 4, stripe)
+        break
+      case 2:
+        band =
+          r(left, -30, span - 61, 6, stripe) +
+          r(23, -28, 16, 6, stripe) +
+          r(39, -26, 18, 6, stripe) +
+          r(57, -24, 27, 6, stripe)
+        break
+      default:
+        band =
+          r(left + 5, roof + 1, 5, -roof - 20, stripe) +
+          r(73, roof + 1, 5, -roof - 20, stripe) +
+          r(left, -21, span, 3, stripe)
+    }
+    return band + at(21 - dx / 2, roof + 6, path(stripe, Motorpool.emblem(p.style)), 1.4)
+  }
+
+  const extension = (p) => (p?.type === 'long' ? 20 : p?.type === 'insulated' ? 6 : 0)
+
+  function motor(p, tag, shine, parked) {
+    const bus = !p
+    const type = p?.type
     const wide = type === 'long'
-    const dx = wide ? 16 : 0
-    const tone = wide ? '#e29a49' : type === 'insulated' ? '#51b6c1' : '#de7451'
-    const roof = wide ? -56 : -50
+    const dx = extension(p)
+    const tone = bus ? '#1c988d' : '#' + p.stripe
+    const roof = wide ? -59 : type === 'insulated' ? -54 : -50
+    const electric = p?.drive === 'electric'
     const driver =
       r(0, 0, 8, 8, '#efab77') +
       r(-1, -2, 9, 5, ink) +
@@ -522,43 +555,48 @@
       r(-1, 7, 8, 11, dusk) +
       r(-2, 7, 10, 3, tone) +
       path(ink, 'M4 9L9 13L14 10L16 12L11 16L5 15Z')
-    const cabin =
-      path(ink, 'M89 -13V-49H112L120 -46L134 -27L144 -24V-8H85Z') +
-      path(snow, 'M91 -13V-47H111L119 -44L132 -26L141 -23V-11H93Z') +
-      path(ice, 'M92 -27H130L124 -11H92Z') +
-      path('#14243b', 'M95 -27V-45H116L128 -27Z') +
-      path('#3c566e', 'M97 -29V-43H115L125 -29Z') +
-      (parked ? '' : at(103, -41, driver)) +
-      path('#b9e6f643', 'M103 -43H109L100 -29H97V-36ZM113 -42H115L123 -30H107Z') +
-      r(96, -27, 28, 2, ice) +
-      r(92, -26, 39, 3, tone) +
-      r(95, -22, 8, 2, ink) +
-      r(93, -14, 30, 5, steel) +
-      r(94, -14, 14, 1, snow) +
-      r(115, -22, 12, 2, dusk) +
-      r(123, -33, 6, 9, ink) +
-      r(125, -32, 4, 6, steel) +
-      r(130, -17, 9, 4, tone)
-    const box =
-      r(-dx, roof - 6, 91 + dx, 54 + (wide ? 6 : 0), ink) +
-      r(2 - dx, roof - 4, 86 + dx, -roof - 12, '#a8c1d7') +
-      r(6 - dx, roof - 3, 78 + dx, -roof - 16, '#dce9eb') +
-      r(3 - dx, roof - 5, 85 + dx, 2, '#f6fdff') +
-      r(6 - dx, roof + 1, 78 + dx, 1, '#f3f7e9') +
-      r(6 - dx, roof + 5, 78 + dx, 1, '#b5c6d3') +
-      r(6 - dx, -25, 78 + dx, 5, tone) +
-      r(6 - dx, -19, 78 + dx, 2, steel) +
-      r(4 - dx, -16, 82 + dx, 3, '#788da6') +
-      r(1 - dx, -12, 87 + dx, 4, ink) +
-      many(4, (i) => r(3 - dx + i * 20, -12, 11, 2, i % 2 ? tone : light)) +
-      r(6 - dx, roof, 3, -roof - 17, ice) +
-      r(79, roof + 1, 3, -roof - 18, ice) +
-      many(3, (i) => r(1 - dx, roof + 2 + i * 12, 5, 3, dusk) + r(2 - dx, roof + 2 + i * 12, 5, 1, ice)) +
-      text(44 - dx / 2, -29, dusk, 10, '上南泽') +
-      path(tone, 'M16 -38H29L26 -35H13ZM14 -34H24L22 -31H13Z') +
-      (type === 'insulated'
-        ? r(84, -60, 19, 11, steel) + r(86, -59, 16, 9, snow) + many(4, (i) => r(88 + 3 * i, -58, 2, 6, steel))
-        : '')
+    const cabin = bus
+      ? ''
+      : path(ink, 'M89 -13V-49H112L120 -46L134 -27L144 -24V-8H85Z') +
+        path('#' + p.cab, 'M91 -13V-47H111L119 -44L132 -26L141 -23V-11H93Z') +
+        path('#1a304b42', 'M92 -19H130L124 -11H92Z') +
+        r(92, -47, 19, 1, light) +
+        r(93, -44, 1, 29, '#fff9df57') +
+        path('#14243b', 'M95 -27V-45H116L128 -27Z') +
+        path('#3c566e', 'M97 -29V-43H115L125 -29Z') +
+        (parked ? '' : at(103, -41, driver)) +
+        path('#b9e6f643', 'M103 -43H109L100 -29H97V-36ZM113 -42H115L123 -30H107Z') +
+        r(96, -27, 28, 1, ice) +
+        r(92, -25, 39, 2, tone) +
+        r(95, -22, 6, 2, ink) +
+        r(93, -14, 30, 5, steel) +
+        r(94, -14, 14, 1, snow) +
+        r(105, -22, 16, 2, '#ffe7c453') +
+        r(123, -33, 6, 9, ink) +
+        r(125, -32, 4, 6, steel) +
+        r(130, -17, 9, 4, tone)
+    const box = bus
+      ? ''
+      : r(-dx, roof - 6, 91 + dx, -roof + 4, ink) +
+        r(2 - dx, roof - 4, 86 + dx, -roof - 12, '#a8c1d7') +
+        r(6 - dx, roof - 3, 78 + dx, -roof - 13, '#' + p.box) +
+        r(3 - dx, roof - 5, 85 + dx, 2, '#f6fdff') +
+        paintSide(p, dx, roof) +
+        many(4, (i) => r(6 - dx, roof + i * 7, 78 + dx, 1, '#fff6cf2b')) +
+        many(6, (i) => r(10 - dx + i * Math.floor((73 + dx) / 6), -18, 1, 1, dusk)) +
+        r(6 - dx, -17, 78 + dx, 1, steel) +
+        r(4 - dx, -16, 82 + dx, 3, '#788da6') +
+        r(1 - dx, -12, 87 + dx, 4, ink) +
+        many(4, (i) => r(3 - dx + i * 20, -12, 11, 2, i % 2 ? tone : light)) +
+        r(6 - dx, roof, 3, -roof - 17, ice) +
+        r(79, roof + 1, 3, -roof - 18, ice) +
+        many(3, (i) => r(1 - dx, roof + 2 + i * 12, 5, 3, dusk) + r(2 - dx, roof + 2 + i * 12, 5, 1, ice)) +
+        r(53, -38, 26, 12, ink) +
+        r(54, -37, 24, 10, electric ? '#9de9af' : '#1c4b84') +
+        text(66, -29, electric ? ink : '#fffddc', 7, tag) +
+        (type === 'insulated'
+          ? r(84, -60, 19, 11, steel) + r(86, -59, 16, 9, snow) + many(4, (i) => r(88 + 3 * i, -58, 2, 6, steel))
+          : '')
     const coach =
       path(ink, 'M-39 -6V-54H-37V-58H130L141 -45V-6Z') +
       path('#94c3d4', 'M-37 -11V-53H-34V-56H129L139 -44V-11Z') +
@@ -619,9 +657,11 @@
         wheel(bus ? -11 : 22 - dx, -9) +
         wheel(bus ? 90 : 117, -9) +
         lights +
-        many(3, (i) =>
-          g('class="ra-vapor" style="--v:' + -i * 0.41 + 's"', r(rear - i * 6, -5 - i, 8, 3, '#d7ebfc62'))
-        )
+        (electric || parked
+          ? ''
+          : many(3, (i) =>
+              g('class="ra-vapor" style="--v:' + -i * 0.41 + 's"', r(rear - i * 6, -5 - i, 8, 3, '#d7ebfc62'))
+            ))
     )
   }
 
@@ -751,7 +791,8 @@
       unload = stage === 'unload',
       rest = stage === 'rest'
     const dock = load || unload
-    const type = Garage.model(s)
+    const paint = bus ? null : Motorpool.paintwork(s)
+    const tag = paint ? Motorpool.badgeNumber(s) : ''
     const time = depart ? p.started : s.t
     const day = W.minute({ t: time }) >= 420 && W.minute({ t: time }) < 1020
     const local = depart ? p.wasWeather : p.weather
@@ -797,9 +838,9 @@
         r(-4, 116, 14, 8, dusk)
     )
     const vehicle = at(
-      dock ? 139 + (type === 'long' ? 16 : 0) : bus ? 169 : 140,
+      dock ? 139 + extension(paint) : bus ? 169 : 140,
       137,
-      cls('motor', motor(bus, type, shine, dock || rest))
+      cls('motor', motor(paint, tag, shine, dock || rest))
     )
     const taxi =
       path(ink, 'M0 -3V-13L14 -15L23 -24H46L56 -15L72 -10V-3Z') +
@@ -829,7 +870,7 @@
     const label =
       (depart ? '出发' : load ? '装车' : unload ? '卸车' : rest ? '服务区停靠' : back ? '折返' : '抵达') +
       '，' +
-      (bus ? '公交车' : Garage.name(s)) +
+      (bus ? '公交车' : Garage.name(s) + '，' + tag) +
       (rest ? '' : '，' + W.zones[actual][0])
     return (
       '<div class="ra-scene ra-side ra-' +
@@ -975,7 +1016,7 @@
     '<div class="ra-reading"><strong>' + htmlText(main) + '</strong><span>' + htmlText(sub) + '</span></div>'
   function freight(s, p) {
     const count = s.loaded ? s.job.count : 0
-    const cut = Cargo.view(s.bed, s.locker, count, Garage.model(s), s.job?.stow ? Dock.manifest(s).boxes : null)
+    const cut = Cargo.own(s, count)
     const main = p.unload ? '已卸 ' + p.unload.count + ' 笼' : count ? '在厢 ' + count + ' 笼' : '空厢'
     const cabin = s.cabin?.temp
     const temp = Number.isFinite(cabin) ? '厢内 ' + Math.round(cabin) + '°C' : ''

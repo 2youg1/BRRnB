@@ -607,6 +607,7 @@
   const money = (n) => '¥' + (n / 100).toFixed(n % 100 ? 2 : 0)
   const rate = (n) => Math.round(n * 100) + '%'
   const code = (p) => '北 ' + p.id.slice(1)
+  const badgeNumber = (s) => (current(s) ? code({ id: current(s) }) : '上南泽')
   const stats = (p) => p.capacity + unit(p) + '　百公里 ' + p.consumption + unit(p, true)
   const description = (p) => p.name + ' · ' + body[p.type] + ' · ' + power(p)
   const defects = (p) =>
@@ -923,7 +924,7 @@
   function identity(s) {
     const p = mine(s)
     if (!p) return ''
-    const tag = current(s) ? code(card(s, current(s))) : '上南泽'
+    const tag = badgeNumber(s)
     const stat = (name, v, bad = false) =>
       '<div><small>' + name + '</small><b' + (bad ? ' class="gr-issue"' : '') + '>' + v + '</b></div>'
     return (
@@ -1378,6 +1379,7 @@
     inspect,
     batch,
     paintwork,
+    badgeNumber,
     emblem,
     paintEmblem,
     profile,
