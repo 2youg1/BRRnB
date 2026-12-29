@@ -8,15 +8,18 @@
     motion = '',
     chat = 0,
     withdraw = false,
-    focus = ''
-  function pause() {
-    release?.()
+    focus = '',
+    aim
+  function pause(exit = false) {
+    release?.(exit)
     release = null
   }
   function enter() {
     pause()
     held = message = motion = focus = ''
     chat = 0
+    aim = null
+    document.querySelector('.op-exit')?.remove()
     withdraw = false
   }
   function view(s) {
@@ -41,7 +44,12 @@
     fill: '取药联',
     burn: '暖具使用记',
   }
-  const service = (s, p) => (p.kind === 'review' && !Clinic.reports(s).length ? '近况' : short[p.kind])
+  const service = (s, p) =>
+    p.kind === 'visit' && Clinic.reports(s).length
+      ? '近况或旧报告'
+      : p.kind === 'review' && !Clinic.reports(s).length
+        ? '近况'
+        : short[p.kind]
   const money = (n) => '¥' + (n / 100).toFixed(n % 100 ? 2 : 0)
   function tender(s, k, how) {
     const q = O.quote(s, k)
@@ -65,6 +73,17 @@
       if (W.minute(s) < site.open || W.minute(s) >= site.close) return '门上贴着接诊时间，' + O.hours(s) + '。'
       if (p.kind) return '号纸拿好了。把「' + O.titles[p.kind] + '」送进取号机。'
       if (!O.options(s).length) return '有单在外院。随访夹里能翻到原窗口。'
+      const o = Clinic.order(s)
+      if (o && !Clinic.expired(s) && o.loc === s.loc)
+        return (
+          worker +
+          '　' +
+          (o.stage === 'fill'
+            ? '取药联收好了。到药房核对包装。'
+            : o.stage === 'request' && o.keys.length
+              ? '这张检查单还能改。想好了再交钱。'
+              : '上回的单子还在，挂回诊看单吧。')
+        )
       return worker + '　挑张挂号纸，塞进取号机。老单都在随访夹。'
     }
     if (stage === 'queue')
@@ -73,13 +92,15 @@
         : '等号时翻翻钱包。把' + service(s, p) + '夹进病历。'
     if (stage === 'counter') {
       const quote = O.quote(s, p.kind)
-      if (quote.issue) return quote.issue
+      if (quote.issue) return quote.issue + (O.editable(s, p.kind) ? ' 能划掉或加回。' : '')
       if (p.kind === 'fill') return '同用途只记一份护理，日用品另算。能划掉，再交钱。'
       if (Clinic.order(s)?.stage === 'request' && ['lab', 'review'].includes(p.kind))
         return '旧单日期写在中间。可划掉或加回，空单只收回诊费。'
       return '拿付款码或现钞交到缴费口。收款后，离开不退费。'
     }
     if (stage === 'receipt') {
+      const next = O.referral(s, p)
+      if (next) return '收好回单，或递到' + O.rooms[next] + '口连着挂号。下一笔还没缴费。'
       if (p.kind === 'visit') return '取回回单，随访夹里有新开的检查单。'
       if (p.kind === 'nose') return '这回日期圈好了。把单子收进夹子里。'
       if (p.kind === 'review')
@@ -88,8 +109,16 @@
     }
     if (p.kind === 'fill')
       return O.ready(s, p) ? '联上的都齐了。提起袋口签收。' : '翻面看封口，对号装袋。同名的放一起了，别串号。'
-    if (p.kind === 'nose') return '旧票根压在玻璃下。把红框移到下回见面的日期。'
-    if (p.kind === 'burn') return '护士拆开包扎材料。红框对上自己的号，盖领用章。'
+    if (p.kind === 'nose')
+      return p.memory
+        ? '把红框移到下回见面的日期，盖到随诊卡上。'
+        : '圈好下回日期。选一样今天的小事，留在随诊卡上。'
+    if (p.kind === 'burn')
+      return !LocalHeat.wound(s)
+        ? '红印已经退了。核对号码，原封退回材料。'
+        : p.unwrapped
+          ? '领用联拆好了。红框对号，盖领用章。'
+          : '把橙色纸封往右拉开，核对领用联上的号码。'
     if (O.numbered(p)) return '上轨对号，下轨按项目数拉开夹口。压印领报告。'
     if (p.mark) return O.topics(s).find((v) => v.key === p.mark).text + ' 可以请医生签单了。'
     return worker + '　想先说哪件事？用铅笔圈给我看。'
@@ -100,19 +129,58 @@
     held = ''
     message = ''
     withdraw = a === 'early'
+    motion = a
     if (a === 'talk') {
       const lines = {
         19: ['窗外那座塔每晚扫两遍。值夜的能省个闹钟。', '别看纸鸥翅膀薄。上回停电，举着它叫完了最后九个号。'],
         9: ['上坡的二路车到站，一车人一块来。', '窗台那盆是橘子。一直没黄，怕我们拿它盖章。'],
         3: ['打印机也算当班的。午饭吃掉了半卷纸。', '这边钟走得快？楼下那只慢七分钟。'],
       }
-      message = worker(s, p) + '　' + lines[s.loc][chat++ % 2]
+      const shift = chat++
+      let line = lines[s.loc][shift % 2]
+      if (p.stage === 'desk' || p.stage === 'receipt') {
+        const notes = {
+          take: '台上的票根留给你。我那半张，等压好了再收。',
+          lab: '下面的夹口留几行，要看你交钱时勾了几项。',
+          visit: '你想聊哪件，我把哪件记在开头。',
+          review: '翻得太勤，两个日期就容易看反。旧单压在左边。',
+          fill: '有两件同名。今天的号签都在背面，封口也得看。',
+          nose: s.rhinitis?.memory
+            ? '夹页里还留着「' + Rhinitis.caption(s.rhinitis.memory) + '」。'
+            : '我这张日历每天都有人给它过生日。',
+          burn: LocalHeat.wound(s) ? '你拉开纸封，我帮你托着盘子。' : '红印已经退了。我把这一包放回去。',
+        }
+        if (shift % 2 === 0)
+          line =
+            p.stage === 'desk'
+              ? notes[p.kind]
+              : O.referral(s, p)
+                ? '下一窗的机器认我盖的章。回单递过去，接着叫号。'
+                : '回单拿稳了。门口风大，我追出去捡过好几趟。'
+      }
+      if (p.stage === 'counter' && shift % 2 === 0) {
+        if (p.kind === 'fill') line = '袋子单算。同用途的盒子拿两件，也只记一份护理。'
+        else if (O.editable(s, p.kind)) line = '看中间那一列，那天查过的，旧报告还在你夹子里。'
+        else line = '码和现钞都能收。拿哪样先付哪样，差的从另一样补。'
+      }
+      message = worker(s, p) + '　' + line
     }
     if (a === 'bird')
       message = [
         '取号纸折的海鸥。肚子上还隐约看得见“请稍候”。',
         '纸鸥换了个方向。今天风从取号机那边吹。',
         '翅膀底下，一枚蓝章，“准假半天”。',
+      ][chat++ % 3]
+    if (a === 'tea')
+      message = [
+        '于姐的搪瓷缸，缸底敲出两个小坑。橘子核就卡在里面。',
+        '水汽又起来了。那盆橘子没结果那年，于姐也放了两片皮。',
+      ][chat++ % 2]
+    if (a === 'printer')
+      message = [
+        '机器吐出一小截空白。阿榛说这行是它的签名。',
+        '沿着虚线撕开，背面印着“请勿沿此线撕开”。',
+        '热敏纸又缩回去一点。午休了。',
       ][chat++ % 3]
     if (a === 'sign')
       message =
@@ -129,7 +197,27 @@
     if (a === 'form') {
       const q = O.quote(s, b)
       if (!p.kind) held = b
-      message = q.issue || O.titles[b] + '　¥' + q.price + ' · ' + q.min + ' 分钟。送进取号机。'
+      message = q.issue
+        ? q.issue + (O.editable(s, b) ? ' 取号后能改。' : '')
+        : O.titles[b] + '　¥' + q.price + ' · ' + q.min + ' 分钟。送进取号机。'
+    }
+    if (a === 'prior') {
+      const o = Clinic.order(s)
+      const old = Clinic.reports(s)[0]
+      message = ['lab', 'review', 'fill'].includes(b)
+        ? '这张单 ' + W.when(Clinic.expires(o)) + ' 到期。'
+        : '贴在挂号纸旁的小存根。'
+      if (['visit', 'take'].includes(b))
+        message = old ? '上次在' + Clinic.site(s, old.loc).name + '拿的报告。' : '随访夹里还没存过报告。'
+      if (b === 'burn') message = LocalHeat.wound(s).note
+      if (b === 'nose')
+        message = s.rhinitis.memory
+          ? '上回写了「' + Rhinitis.caption(s.rhinitis.memory) + '」。'
+          : '旧票根印着白塔。'
+    }
+    if (a === 'prior' && O.carried(s, b)) {
+      held = 'prior:' + b
+      message += ' 连纸带号一起递进取号机。'
     }
     if (a === 'paper') {
       held = b
@@ -145,7 +233,8 @@
     if (a === 'bag') message = '拿起盒子，背面能看到取件号。'
     if (a === 'folder') message = '带着病历去 ' + O.call(s, p).code + ' 亮着的窗口。'
     if (a === 'scanner') message = '今天交 ¥' + O.quote(s, p.kind).price + '。先拿好现钞或付款码。'
-    if (a === 'reply') message = '纸边还温着。收好回单。'
+    if (a === 'reply')
+      message = O.referral(s, p) ? '纸边还温着。收进夹子，或递到下一窗叫号。' : '纸边还温着。收好回单。'
   }
   function after(old, s, args) {
     held = message = focus = ''
@@ -169,7 +258,12 @@
     if (a === 'mark' && !O.numbered(p))
       message = O.topics(s).find((v) => v.key === b).text + '　' + worker(s, p) + '点了点头，等着签单。'
     if (a === 'pack') message = O.ready(s) ? '联上的都齐了。提起袋口签收。' : '放进一件。再核对袋里还缺什么。'
+    if (a === 'memory') {
+      const item = O.memories(s).find((l) => l.key === b)
+      message = item.text + ' 记下「' + item.value + '」。'
+    }
     if (a === 'reverse') {
+      held = String(b)
       const l = O.parcels(s)[+b]
       message = l.label + '　' + l.tag + '，' + (l.damaged ? '纸封有裂口。' : '纸封完整。')
       focus = 'outpatient:pack:' + b
@@ -226,7 +320,9 @@
       options = { signal: controller.signal }
     const img = CampPixel.image(s.loc)
     const started = performance.now()
-    const action = !same ? 'enter' : motion
+    const action = !same ? 'enter' : motion,
+      pointAt = aim
+    aim = null
     motion = ''
     let g,
       canvas,
@@ -241,7 +337,7 @@
     const size = () => root.clientWidth + 'x' + root.clientHeight
     function render(preview) {
       const aspect = root.clientWidth / root.clientHeight,
-        small = aspect < 1.19 || root.clientWidth < 650
+        small = aspect < 1.19 || root.clientWidth < 480
       const h = small ? Math.min(820, Math.max(560, Math.round(320 / aspect))) : 360
       const w = small ? Math.max(320, Math.round(aspect * h)) : Math.round(aspect * h)
       const d = small ? Math.max(156, Math.min(Math.round(h * 0.323), 230)) : 169
@@ -260,7 +356,7 @@
         '%'
       const hit = (go, x, y, b, v, label, meta = {}) => {
         const index = targets.length
-        targets.push({ x, y, w: b, h: v, go, ...meta })
+        targets.push({ x, y, w: b, h: v, go, label, ...meta })
         nodes.push(
           '<button type="button" data-go="' +
             go +
@@ -309,6 +405,7 @@
         chat,
         held,
         motion: action,
+        aim: pointAt,
         worker: worker(s, p),
         targets,
         call: p.kind && O.call(s, p),
@@ -328,7 +425,7 @@
         const scale = Math.min(root.clientWidth / w, root.clientHeight / h)
         root.style.setProperty(
           '--op-font',
-          Math.max(13, Math.min(24, Math.round(scale * (small ? 14 : 9.5)))) + 'px'
+          Math.max(small ? 13 : 11, Math.min(24, Math.round(scale * (small ? 14 : 9.5)))) + 'px'
         )
       }
       caption.textContent = hint(g)
@@ -349,6 +446,7 @@
       if (!drag) return
       const { id, el } = drag
       drag = null
+      root.classList.remove('op-dragging')
       if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
       forget = true
       if (root.isConnected) render()
@@ -360,6 +458,7 @@
         obj = info(e)
       if (!obj) return
       const pt = point(e)
+      aim = { x: pt.x / g.w, y: pt.y / g.h }
       drag = { obj, id: e.pointerId, el, start: pt, ...pt, moved: false }
       el.setPointerCapture(e.pointerId)
     }
@@ -368,10 +467,14 @@
       const pt = point(e)
       if (!drag.moved && Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) < 3) return
       Object.assign(drag, pt, { moved: true })
+      aim = { x: pt.x / g.w, y: pt.y / g.h }
+      if (drag.obj.drag) root.classList.add('op-dragging')
+      if (g.stage === 'counter' && drag.obj.drag) caption.textContent = tender(s, p.kind, drag.obj.drag)
       const key = drag.obj.dial?.key
       if (key) {
         const n = rail(drag.obj, pt)
         if (g.p[key] !== n) render({ ...p, [key]: n })
+        else paint()
       } else if (drag.obj.drag) {
         const drop = over(pt)
         obj.querySelector('.op-target')?.classList.remove('op-target')
@@ -382,8 +485,9 @@
     }
     function up(e) {
       if (!drag || e.pointerId !== drag.id) return
-      const { obj: k, moved, el } = drag
+      const { obj: k, moved, el, start: dragStart } = drag
       drag = null
+      root.classList.remove('op-dragging')
       const pt = point(e),
         drop = over(pt)
       if (!moved && !k.dial) {
@@ -405,11 +509,18 @@
       const id = k.drag
       if (!id) return
       let go
-      if (g.stage === 'form' && drop?.drop === 'slot') go = 'outpatient:ticket:' + id
+      if (g.stage === 'form' && drop?.drop === 'slot')
+        go = id.startsWith('prior:') ? 'outpatient:attach:' + id.slice(6) : 'outpatient:ticket:' + id
       if (g.stage === 'queue' && drop?.drop === 'folder' && id !== 'folder') go = 'outpatient:pin:' + id
       if (id === 'folder' && drop?.drop === 'door') go = drop.go
       if (g.stage === 'counter' && drop?.drop === 'pay') go = 'outpatient:pay:' + id
+      if (id === 'receipt' && drop?.drop === 'transfer') go = drop.go
       if (id === 'receipt' && drop?.drop === 'receipt') go = 'outpatient:collect'
+      if (id === 'seal') {
+        if (pt.x - dragStart.x < Math.min(42, k.w * 0.16) || pt.y < k.y - k.h * 0.48 || pt.y > k.y + k.h * 1.48)
+          return reject('纸封又贴了回去，朝箭头那边拉。')
+        go = 'outpatient:unwrap'
+      }
       if (id === 'pencil' && drop?.go.includes('outpatient:mark:')) go = drop.go
       if (id.startsWith('box') && drop?.drop === 'bag') go = k.go
       if (id.startsWith('front') && drop?.drop === 'bag') return reject('先翻到背面，看看号签和封口。')
@@ -418,6 +529,7 @@
     }
     function click(e) {
       const k = info(e)
+      if (!e.detail && k) aim = { x: (k.x + k.w * 0.5) / g.w, y: (k.y + k.h * 0.5) / g.h }
       if ((e.detail && forget) || k?.dial) {
         e.preventDefault()
         e.stopPropagation()
@@ -448,7 +560,7 @@
     }
     function loop(t) {
       if (!root.isConnected) return
-      if (!document.hidden && document.hasFocus() && t - last > (t - started < 340 ? 31 : 92)) {
+      if (!document.hidden && document.hasFocus() && t - last > (t - started < 1100 ? 31 : 92)) {
         paint(t)
         last = t
       }
@@ -486,16 +598,40 @@
       queueMicrotask(() => {
         if (root.isConnected) obj.querySelector('[data-go="' + focus + '"]')?.focus({ preventScroll: true })
       })
-    release = () => {
+    release = (exit) => {
       controller.abort()
       observer.disconnect()
       cancelAnimationFrame(frame)
       drag = null
+      if (!exit || calm || !root.isConnected) return
+      queueMicrotask(() => {
+        if (document.hidden || document.querySelector('#panels.resting,.op-room')) return
+        const out = document.createElement('canvas')
+        out.className = 'op-exit'
+        out.width = g.w
+        out.height = g.h
+        const ctx = out.getContext('2d')
+        ctx.drawImage(base, 0, 0)
+        ctx.drawImage(fx, 0, 0)
+        out.setAttribute('aria-hidden', 'true')
+        document.body.append(out)
+        const slide = out.animate(
+          [
+            { clipPath: 'inset(0)', opacity: 1 },
+            { clipPath: 'inset(0 48%)', opacity: 0.45 },
+          ],
+          { duration: 215, easing: 'steps(10,end)' }
+        )
+        slide.finished.then(
+          () => out.remove(),
+          () => out.remove()
+        )
+      })
     }
   }
   globalThis.OutpatientRoom = Object.freeze({
     enter,
-    pause,
+    pause: () => pause(true),
     mount,
     view,
     select,
