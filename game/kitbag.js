@@ -8,7 +8,7 @@
     care: '补给与休息',
     quick: '随身',
     habits: '散心与烟酒',
-    time: '等候',
+    time: '打发时间',
     items: '随身物品',
     winter: '集体宿舍与急转床',
   }
@@ -305,7 +305,7 @@
         block(3, 54, 93, 4, frost)
     )
   }
-  function dial(minute, preview) {
+  function dial(minute) {
     const to = (pos, length) => [26 + Math.sin(pos) * length, 26 - Math.cos(pos) * length].map(Math.round)
     const hand = (n, period, length, width, c) => {
       const [x, y] = to((n / period) * 2 * Math.PI, length)
@@ -320,7 +320,6 @@
       52,
       '<circle cx="26" cy="26" r="25" fill="#f2e5c6" stroke="#5b757b" stroke-width="2"/>' +
         marks +
-        (preview != null ? hand(preview, 720, 15, 2, '#bd623e') : '') +
         hand(minute, 720, 11, 3, ink) +
         hand(minute, 60, 17, 2, ink) +
         block(25, 25, 3, 3, oak),
@@ -783,7 +782,12 @@
       )
       .join('')
     return (
-      dept(bar('心情', mood), note(Habits.symptom(s) || Repose.drive(s).feel) + pause) +
+      dept(
+        bar('心情', mood),
+        note(Habits.symptom(s) || Repose.drive(s).feel) +
+          pause +
+          row('nav:time', '去街上晃悠', '在本区走走再回来', '', 'street')
+      ) +
       dept(bar('口袋里的烟盒', '余 ' + stock + ' 支'), smoke) +
       dept(bar('酒吧', '18:00–02:00'), bars + row('nav:pantry', '翻翻食袋', '商超买的酒也放在这里。', '', 'cup'))
     )
@@ -1240,29 +1244,10 @@
   }
   function time(s, ui) {
     const walked = s.history.findLast((e) => e.at === s.t && e.title.startsWith('出门走走 · '))
-    const wait = [30, 60, 180]
-    const seen = new Set()
-    const options = []
-    for (const length of wait) {
-      const stop = Streetside.until(s, length)
-      if (seen.has(stop) || stop <= s.t) continue
-      seen.add(stop)
-      const mins = (stop - s.t) / 60
-      options.push(
-        ui.act(
-          'wait:' + length,
-          '<b>' + ui.timeLeft(mins) + '</b><span>' + W.when(stop) + '</span>',
-          'kb-depart',
-          'data-kb-time="' + W.minute({ t: stop }) + '"'
-        )
-      )
-    }
     const ticket = Admission.ticket(s, ui)
     const now = W.minute(s)
     const hours =
-      '<div class="kb-clock" data-kb-clock="' +
-      now +
-      '">' +
+      '<div class="kb-clock">' +
       dial(now) +
       '<div><span>' +
       name(s.loc) +
@@ -1270,39 +1255,35 @@
       W.clock(s.t) +
       '</strong></div></div>'
     const detail = Frost.alert(s) || Frost.notice(s)
-    const place = s.inside ? '室内等候' : '街边等候'
-    const room = Winter.current(s)
-    const card =
-      room && ready(s) ? ui.row('nav:rest', '到房里休息', W.when(room.until) + ' 退房', '房费已付', 'night') : ''
+    const screen = W.power(s).usable > 0 && ready(s) && !s.loaded
+    const phone = screen
+      ? W.level(s, 'fun')
+        ? Linqin.targets(s)
+            .map((r) =>
+              ui.row('stream:' + r.key + ':' + r.id, r.label, '林檎短剧 · 自动连播', W.clock(r.at), 'phone')
+            )
+            .join('') + ui.row('app:fun', '刷一会儿短剧', '林檎短剧 · 可设置停播时刻', '', 'phone')
+        : ui.row('nav:plan:fun', '林檎短剧', '查看订阅套餐', '', 'phone')
+      : ''
+    const readyOrder = Platform.orders(s).some((q) => q.zone === s.loc && q.action === 'collect')
     return (
       hours +
       (walked ? crossing(s, walked) : '') +
-      card +
+      (readyOrder && W.power(s).usable
+        ? ui.row('nav:aisle:orders', '取件通知', '有订单已送到本区', '', 'food')
+        : '') +
       (ticket ? dept('', ticket) : '') +
       dept('', (detail ? ui.note(detail) : '') + Frost.banner(s, ui), 'kb-attend') +
-      (ready(s)
-        ? dept(
-            bar(place, '结束时刻'),
-            s.inside?.direct ? ui.note('柜台凭条不能用于等候。') : options.join(''),
-            'kb-board'
-          ) + dept(bar('走一圈'), Streetside.options(s, ui))
-        : ui.row('nav:shift', '回到当班', '在工牌里补给休息。'))
+      (ready(s) && !s.loaded
+        ? (phone ? dept(bar('手机'), phone) : '') +
+          dept(bar('街上晃悠', s.inside ? '离开楼内' : '步行往返'), Streetside.wander(s, ui)) +
+          dept(bar('散心'), Streetside.options(s, ui))
+        : s.loaded && !s.bench
+          ? ui.row('nav:job', '手上这单', s.job.name)
+          : ui.row('nav:shift', '回到当班', '先交手头的活。'))
     )
   }
-  function preview(event, end) {
-    const row = event.target.closest?.('[data-kb-time]')
-    if (!row || row.closest('[inert]')) return
-    const watch = row.closest('.kb-time')?.querySelector('.kb-clock')
-    if (!watch) return
-    const minute = Number(watch.dataset.kbClock)
-    if (row.contains(event.relatedTarget)) return
-    watch.querySelector('.kb-dial').outerHTML = dial(minute, end ? null : Number(row.dataset.kbTime))
-  }
-  if (typeof document !== 'undefined') {
-    document.addEventListener('keydown', selectControl)
-    for (const key of ['pointerover', 'focusin']) document.addEventListener(key, (e) => preview(e, false))
-    for (const key of ['pointerout', 'focusout']) document.addEventListener(key, (e) => preview(e, true))
-  }
+  if (typeof document !== 'undefined') document.addEventListener('keydown', selectControl)
   function view(s, type, a, b, ui) {
     if (type === 'quick') return quick(s, a, ui)
     if (type === 'habits') {

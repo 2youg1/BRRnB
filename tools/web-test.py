@@ -66,6 +66,8 @@ class Game:
         for action in actions:
             if os.environ.get("TRACE_STEPS"):
                 print("→", action, flush=True)
+            if action == "nav:time" and not self.button(action).count():
+                self.go("nav:maptools")
             if action == "escape":
                 page.keyboard.press("Escape")
                 continue
@@ -408,7 +410,7 @@ def run(browser, base, work):
     go('home')
     game.reload()
     assert data()==prog
-    go('nav:time','wait:60','nav:settings')
+    go('nav:time','walk:far','close','nav:settings')
     with pg.expect_file_chooser() as ev:
         go('import')
     ev.value.set_files(work / 'saved.json')
@@ -432,7 +434,7 @@ def run(browser, base, work):
     assert_page()
     go('close','nav:cargo')
     snap('cargo')
-    go('close','nav:area:2','travel:2','nav:time','wait:30','nav:area:2','nav:laundry','laundry:use:van')
+    go('close','nav:area:2','travel:2','nav:time','walk:block','close','nav:area:2','nav:laundry','laundry:use:van')
     pair = pg.evaluate("key => Laundry.dark(JSON.parse(localStorage.getItem(key)),'van')",save_key)
     digits = pg.evaluate("s => Laundry.balance(s,'van').fits[0]",data())
     go('laundryview:sort:'+pair[0],'laundryview:sort:'+pair[1],'laundry:bag:'+pair)
@@ -739,5 +741,99 @@ def test_bar(browser, base, _work):
 
 
 
+def test_phone(browser, base, _work):
+    game = Game(browser, base, 320, 640)
+    page, go, data = game.page, game.go, game.data
+    page.set_default_timeout(6000)
+    page.emulate_media(reduced_motion="reduce")
+    def seed(pro=False, reserve=False):
+        page.evaluate("""([key,pro,reserve])=>{
+          let s=W.create(2030)
+          const play=(...args)=>{
+            const result=W.step(s,...args)
+            if(result.error)throw Error(result.error)
+            s=result.s
+          }
+          play('take','jacket')
+          play('leave')
+          play('subscribe','fun',1)
+          if(pro)play('subscribe','body',2)
+          if(reserve) {
+            play('subscribe','jobs',1)
+            play('reserve','1:local:all','remote')
+          } else {
+            play('subscribe','shop',1)
+            s.t=18*W.H
+            play('open','shop')
+            play('platform','takeout',{items:{t01:1}})
+            s.p.charge=732
+          }
+          if(!W.validSave(s))throw Error('手机测试存档无效')
+          localStorage[key]=JSON.stringify(s)
+          localStorage['shangnanze.2030.pref.1']=JSON.stringify({still:true,sound:false,big:true})
+        }""", [save_key,pro,reserve])
+        game.reload()
+    seed()
+    assert not page.locator('.calendar[data-go]').count()
+    go('nav:time')
+    assert not page.locator('.sheet [data-go^="wait:"]').count()
+    go('app:fun')
+    assert 'mAh' not in page.locator('.sheet').inner_text()
+    assert '倒计时 3 秒' in page.locator('.hs-shot').inner_text()
+    game.layout()
+    game.button('stream:next').press('Enter')
+    assert data()['linqin']['seconds'] == 300
+    assert '翻评论找结局' in page.locator('.hs-reel-actions').inner_text()
+    page.wait_for_timeout(300)
+    go('stream:next')
+    assert data()['linqin']['seconds'] == 1200
+    go('stream:due:1','yes')
+    assert data()['t'] == data()['platform']['orders'][0]['due']
+    assert data()['p']['charge'] == 350
+    go('nav:aisle:orders','platform:collect:1','close','nav:phone','nav:battery','nav:battery:today')
+    assert '电池健康度' in page.locator('.hs-life').inner_text()
+    assert '林檎短剧' in page.locator('.hs-usage-row').all_inner_texts()[0]
+    assert not page.locator('.hs-usage-tabs, .hs-usage-plot, .hs-usage-row small').count()
+    game.layout()
+    seed(pro=True)
+    go('nav:phone','app:fun')
+    page.locator('#lq-stop').fill('18:27')
+    go('stream:clock','yes')
+    assert data()['linqin']['seconds'] == 1500
+    go('close','nav:phone','nav:battery','nav:battery:today')
+    graph = page.locator('.hs-chart input')
+    graph.press('End')
+    assert '18:00' in graph.get_attribute('aria-valuetext')
+    assert '%' in page.locator('.hs-usage-row small').first.inner_text()
+    go('nav:battery:week','nav:battery:week:fun')
+    assert '林檎短剧' in page.locator('.hs-usage-plot').inner_text()
+    assert 'mAh' in page.locator('.hs-usage-plot output').inner_text()
+    game.layout()
+    seed(reserve=True)
+    before = data()
+    go('nav:phone','nav:battery','handset:off','no')
+    assert data()==before
+    go('handset:off','yes')
+    assert data()['phoneOff'] and data()['t']==before['t']+180
+    game.reload()
+    go('nav:phone')
+    assert not page.locator('.hs-launch, .hs-cell, .hs-signal').count()
+    go('close','nav:time')
+    assert not game.button('app:fun').count()
+    go('walk:turn','close','nav:phone','handset:on')
+    assert data()['p']==before['p'] and 'phoneOff' not in data()
+    assert '未接来电' in page.locator('.sheet').inner_text()
+    game.layout()
+    go('nav:job','replyJob')
+    assert 'replyBy' not in data()['job']
+    assert game.button('load').count()
+    seed(reserve=True)
+    go('nav:phone','nav:battery','handset:off','yes','close','nav:time','walk:far','close','nav:phone','handset:on')
+    assert not data()['job'] and '另找司机' in page.locator('.sheet').inner_text()
+    game.layout()
+    game.close()
+    print('Shorts, orders, energy analysis, offline calls and job recovery passed',flush=True)
+
+
 if __name__ == "__main__":
-    check(test_masthead, test_layover, test_bar, test_payslip, run, test_city, test_quick)
+    check(test_masthead, test_layover, test_bar, test_payslip, run, test_city, test_quick, test_phone)

@@ -293,6 +293,25 @@
     return true
   }
 
+  const loops = {
+    turn: [15, '走到路口再折返', '风从领口钻进去。两只手换着揣进口袋。'],
+    block: [30, '沿街绕到背面', '绕过两排房子，脚下又是出发时那块翘起来的砖。'],
+    far: [60, '走到街尾再绕回来', '去时看见的那一排车已经换了。两条腿有点沉。'],
+  }
+  function wander(s, { row }) {
+    if (s.loaded) return ''
+    return Object.entries(loops)
+      .map(([key, [min, label]]) =>
+        row(
+          'walk:' + key,
+          label,
+          routes[s.loc][0] + ' · 露天，约 ' + W.clock(s.t + min * 60) + ' 回来',
+          min + ' 分钟',
+          'street'
+        )
+      )
+      .join('')
+  }
   function options(s, { row }) {
     if (s.walked === W.day(s) || s.loaded) return ''
     const [open, cover] = routes[s.loc]
@@ -312,6 +331,27 @@
 
   function walk(s, which, api) {
     api.assert(!s.loaded, '工单还没签收。')
+    if (Object.hasOwn(loops, which)) {
+      const [minutes, label, detail] = loops[which]
+      const stop = Math.min(s.t + minutes * 60, W.end)
+      const cold = Frost.canShelter(s)
+      s.walking = 'walk'
+      try {
+        while (s.t < stop && s.mode === 'city') {
+          api.advance(s, Math.min(5, (stop - s.t) / 60))
+          if (!cold && Frost.canShelter(s)) break
+        }
+      } finally {
+        delete s.walking
+      }
+      if (s.mode === 'city')
+        api.note(
+          s,
+          '出门走走 · ' + routes[s.loc][0],
+          s.t < stop ? '风太冷，才走一截就停了。' : label + '。' + detail + overheard(s, false)
+        )
+      return
+    }
     api.assert(s.walked !== W.day(s), '今天已经在附近走过一圈了。')
     api.assert(!which || which === 'porch', '沿街没有这条路。')
     const porch = which === 'porch'
@@ -362,5 +402,5 @@
     api.note(s, '出门走走 · ' + (porch ? cover : open), weather + scene + aside)
   }
 
-  globalThis.Streetside = { closing, until, leave, options, walk }
+  globalThis.Streetside = { closing, until, leave, options, walk, wander }
 })()

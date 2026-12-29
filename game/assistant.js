@@ -175,9 +175,6 @@
     '<span>电子余额 <b>¥' +
     (Ledger.mobile(s.l) / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) +
     '</b></span>' +
-    '<span>扣款及开通 <b>' +
-    q.purchaseEnergy +
-    ' mAh</b></span>' +
     '<span>服务至 <b>' +
     W.when(s.t + 30 * W.D) +
     '</b></span>' +
@@ -505,9 +502,7 @@
     const q = typed ? preview(s, k, draft) : null
     const hint =
       busy(s) ||
-      (!typed
-        ? '发送前显示耗时和电量'
-        : q.reason || (q.chat ? '聊天' : '问事') + ' · ' + q.minutes + ' 分钟 · ' + q.energy + ' mAh')
+      (!typed ? '发送前显示预计用时' : q.reason || (q.chat ? '聊天' : '问事') + ' · ' + q.minutes + ' 分钟')
     if (el.textContent !== hint) el.textContent = hint
     el.classList.toggle('qd-invalid', !!(q?.reason || busy(s)))
     out.disabled = !q || !!q.reason

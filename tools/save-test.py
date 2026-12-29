@@ -17,6 +17,8 @@ def visit(context, url):
 
 def click(page, *actions):
     for action in actions:
+        if action == "nav:time" and not page.locator('[data-go="nav:time"]:visible').count():
+            click(page, "nav:maptools")
         page.locator(f'button[data-go="{action}"]:visible:not([inert] *)').first.click()
 
 
@@ -41,7 +43,7 @@ def download(page, work, name, action="export"):
 
 
 def advance(page, minutes):
-    click(page, "nav:time", "wait:" + str(minutes))
+    click(page, "nav:time", "walk:far" if minutes == 60 else "walk:block", "close")
 
 
 def exercise(browser, url, work):

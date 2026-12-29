@@ -260,7 +260,7 @@
         : W.minute(s) < 360 || W.minute(s) + min > 1320
           ? '卖家 06–22 时接听。'
           : W.power(s).usable < energy
-            ? '联系还要 ' + energy + ' mAh。'
+            ? '电量不足，暂时联系不上。'
             : s.l.bill?.arrears
               ? '先在钱包补交通信费。'
               : ''
@@ -360,7 +360,7 @@
       if (a === 'contact') {
         const cost = contact(s, q)
         assert(!cost.reason, cost.reason)
-        api.energy(s, cost.energy)
+        api.energy(s, cost.energy, 'call')
         if (!p.contacts) {
           p.contacts = [...p.checked]
           p.legacy = true
@@ -588,11 +588,7 @@
           info + '<p>验货 ¥' + q.fee + ' · 12 分钟</p>' + (call.reason ? '<p>' + call.reason + '</p>' : ''),
           call.reason
             ? ''
-            : act(
-                'resale:contact:' + q.key,
-                '联系卖家 · ' + call.min + ' 分 · ' + call.energy + ' mAh',
-                'rs-button rs-dial'
-              )
+            : act('resale:contact:' + q.key, '联系卖家 · ' + call.min + ' 分钟', 'rs-button rs-dial')
         )
       }
       const place = '<p class="rs-meet">' + q.where + '　' + meeting(q) + '</p>'
