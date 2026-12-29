@@ -50,7 +50,7 @@
     } else notice = ''
     reset = true
   }
-  function after(old, s, args) {
+  function after(old, s, args, events) {
     const c = s.campShift
     if (!c) return
     const prev = old.campShift
@@ -87,18 +87,27 @@
     if (motion === 'listen') notice = listen(s)
     if (motion === 'brake') notice = '拉紧手刹，熄火。' + sound(s)
     if (motion === 'stay') notice = '钥匙挂好。' + sound(s)
+    const bus = events?.find((e) => e.title === '班车出发')
+    if (bus) notice = bus.text
   }
   function confirm(s, a, b) {
     const c = s.campShift
     if (a === 'again' && c.stage !== 'drive')
       return ['换一排车位', Energy.relocation(s).text + ' 绕到入口要 5 分钟。', '打灯出位']
     if (a === 'bed' && b === 'lay')
-      return ['铺开寝具', W.bedName(s) + '。腾出一块货厢地板，需要 10 分钟。', '放下来']
+      return [
+        '铺开寝具',
+        W.bedName(s) +
+          '。腾出一块货厢地板，需要 ' +
+          (10 + (W.delayFor(s, 'move', 'bed')?.delay || 0)) +
+          ' 分钟。',
+        '放下来',
+      ]
   }
   function listen(s) {
     const b = Camp.bay(s),
       l = Camp.layout(s)
-    if (b.type === 'bus') return l.bus[1]
+    if (b.type === 'bus') return l.gone ? '雪上只留了两道车辙。远处传来一声喇叭。' : l.bus[1]
     if (b.type === 'wall') return '墙背后有人磨刀。一阵一阵，是老头在铲雪。'
     if (b.type === 'beam')
       return W.weather(s).precip
@@ -114,7 +123,8 @@
   function sound(s) {
     const b = Camp.bay(s),
       l = Camp.layout(s)
-    if (b.type === 'bus') return l.bus[0] + '就在旁边。噗、噗，排气管冒着白烟。'
+    if (b.type === 'bus')
+      return l.bus[0] + (l.gone ? '已经开走了。车位上留了一摊水。' : '就在旁边。噗、噗，排气管冒着白烟。')
     if (b.type === 'wall') return '积雪都挡在墙外，风声也小了。'
     if (b.type === 'beam') return W.weather(s).precip ? '雨棚顶上响成一片。' : '铁皮顶挡住了灯光。'
     return Repose.here(s) + '。' + (s.door >= 3 ? '尾门漏着风。' : '')
@@ -134,7 +144,9 @@
           : b.type === 'lock'
             ? '黄锁竖起'
             : b.type === 'bus'
-              ? l.bus[0]
+              ? l.gone
+                ? '班车已经开走了'
+                : l.bus[0]
               : '地上有风吹过的雪痕'
     const direct = (b) => 'camp:choose:' + b.id
     const canvas =
@@ -217,15 +229,21 @@
       ? why[q.bump]
       : !q.issue
         ? '车门两侧都留了空，车头进线。'
-        : q.back < 83
-          ? q.issue
-          : Math.abs(q.car.a) < 0.05
-            ? c.steer
-              ? '车身已摆正。方向盘还偏着，再倒会拐弯。'
-              : '车尾正对着挡车器，黄虚线平行。'
-            : q.warning === 'left' || q.warning === 'right'
-              ? (q.warning === 'left' ? '左' : '右') + '后角的红线碰到护柱了。倒车时，车尾往打轮的方向偏。'
-              : '黄虚线是车尾两角的走向，车身摆直就回正。'
+        : q.mark > 16
+          ? c.steer
+            ? '车尾还没到青线。这么早就拐，外侧车门会贴柱。'
+            : '过道深。先让车尾中点直退到青线，再看镜子打轮。'
+          : q.line && Math.abs(q.mark) <= 16
+            ? '车尾齐线了。倒车时，车尾往打轮的方向偏。'
+            : q.back < 83
+              ? q.issue
+              : Math.abs(q.car.a) < 0.05
+                ? c.steer
+                  ? '车身已摆正。方向盘还偏着，再倒会拐弯。'
+                  : '车尾正对着挡车器，黄虚线平行。'
+                : q.warning === 'left' || q.warning === 'right'
+                  ? (q.warning === 'left' ? '左' : '右') + '后角的红线碰到护柱了。倒车时，车尾往打轮的方向偏。'
+                  : '黄虚线是车尾两角的走向，车身摆直就回正。'
     return [
       art.drive(s, q),
       box(
@@ -283,7 +301,7 @@
     const b = Camp.bay(s)
     const visible = m.water < 20 || !!(c.wiped & 1)
     const sign =
-      b.type === 'bus'
+      b.type === 'bus' && !l.gone
         ? visible
           ? l.bus[0] + ' · ' + W.clock(l.depart) + ' 发车'
           : '左窗一层白，班车的发车牌看不清。'
@@ -305,7 +323,7 @@
           : '') +
         box('two', act('camp:vent', vent + ' · 5 分') + act('camp:shade', shade)) +
         box('row cp-quiet', act('camp:listen', '听一听') + '<span>' + sign + '</span>') +
-        (c.heard && visible && b.type === 'bus' ? '<small>' + l.bus[1] + '</small>' : ''),
+        (c.heard && visible && b.type === 'bus' && !l.gone ? '<small>' + l.bus[1] + '</small>' : ''),
     ]
   }
   function bunk(s, ui, m) {
@@ -585,6 +603,15 @@
         const car = room.querySelector('.cp-car')
         if (car) {
           const p = car.transform.baseVal.getItem(0).matrix
+          const body = car.firstElementChild
+          const angle = body.transform.baseVal.getItem(1).angle
+          body.animate(
+            [
+              { transform: 'rotate(' + ((-fromCar.a * 180) / Math.PI - angle) + 'deg)' },
+              { transform: 'rotate(0)' },
+            ],
+            { duration: 190, easing: 'ease-out', composite: 'add' }
+          )
           car.animate(
             [
               { transform: 'translate(' + (fromCar.x - p.e) + 'px, ' + (fromCar.y - p.f) + 'px)' },

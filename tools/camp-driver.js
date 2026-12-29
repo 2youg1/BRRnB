@@ -10,7 +10,7 @@ function gesture(s, kind, minutes) {
   if (c.stage === 'drive') {
     const q = Camp.track(s)
     if (!q.issue) return ['camp', 'brake']
-    const steer = Math.abs(q.car.a) < 0.05 ? 0 : q.car.a > 0 ? -2 : 2
+    const steer = q.mark > 16 || Math.abs(q.car.a) < 0.05 ? 0 : q.car.a > 0 ? -2 : 2
     if (c.steer !== steer) return ['camp', 'steer', steer + 2]
     return ['camp', 'roll', 'back']
   }

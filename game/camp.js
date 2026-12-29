@@ -69,18 +69,21 @@
       const ticks = 7 + draw(3) + Number(turn === 4)
       return { id, type, width, sign, turn, ticks, limit, locked, issue, name: names[type] }
     })
-    return { bays, bus, depart, shield, side, wind: breeze.dir }
+    for (const b of bays) b.lead = b.type === 'wall' ? 1 + draw(2) : b.type === 'beam' ? draw(3) : 0
+    return { bays, bus, depart, gone: depart <= s.t, shield, side, wind: breeze.dir }
   }
   const bay = (s, c = s.campShift) => layout(s, c).bays[c.spot] || { id: -1, type: 'here', name: names.here }
   function shape(s, c) {
     const truck = vehicle(s)
     const slot = bay(s, c)
-    const { sign, turn, ticks } = slot
+    const { sign, turn, ticks, lead } = slot
     const angle = sign * turn * 0.16
-    const center = -sign * truck.radius * (1 - Math.cos(angle))
     const head = truck.front + 74
     const step = truck.radius * 0.16
-    const target = truck.radius * Math.sin(Math.abs(angle)) + (ticks - turn) * step
+    const center = -sign * truck.radius * (1 - Math.cos(angle)) - step * lead * Math.sin(angle)
+    const line = lead ? head + (lead * step + truck.rear) * Math.cos(angle) : 0
+    const target =
+      truck.radius * Math.sin(Math.abs(angle)) + (ticks - turn) * step + lead * step * Math.cos(angle)
     const rearLine = head + target + truck.rear + 37
     const lip = rearLine - truck.length - 105
     return {
@@ -89,6 +92,7 @@
       head,
       step,
       rearLine,
+      line,
       lip,
       initial: { x: center, y: head, a: angle },
     }
@@ -167,7 +171,8 @@
       warning = clearance(g, tip).bump
       if (warning) break
     }
-    return { ...g, car, arc, warning, ...clearance(g, car), bump }
+    const mark = g.line ? g.line - car.y - g.rear * Math.cos(car.a) : 0
+    return { ...g, car, arc, warning, mark, ...clearance(g, car), bump }
   }
   const key = (s, cmd, kind) =>
     cmd === 'sleep' && nights.includes(kind)
@@ -245,9 +250,15 @@
   function act(s, action, v = '', api) {
     const cabin = s.campShift?.stage === 'cabin' && ['bed', 'drape', 'vent', 'wipe'].includes(action)
     if (!cabin) return operate(s, action, v, api)
+    const before = s.t
     s.parked = true
     try {
-      return operate(s, action, v, api)
+      const result = operate(s, action, v, api)
+      if (s.campShift && !s.airWake && !s.failure && s.t > before && bay(s).type === 'bus') {
+        const { depart, bus } = layout(s)
+        if (before < depart && depart <= s.t) api.note(s, '班车出发', bus[2])
+      }
+      return result
     } finally {
       delete s.parked
       if (s.airWake) {
@@ -265,6 +276,10 @@
       check(!why, why)
       const minutes = v === '' ? 0 : api.index(v)
       check(minutes === 0 || (nights.includes(action) && Repose.presets.includes(minutes)), '闹钟没调好。')
+      if (action === 'stranded' || action === 'lot') {
+        const q = W.sleepPlan(s, action, 0, minutes || undefined)
+        check(!q.parkingIssue, q.parkingIssue)
+      }
       const order = {
         kind: action,
         minutes,
@@ -477,14 +492,15 @@
   function effect(s, at) {
     const c = s.campShift
     if (!c || c.stage !== 'cabin') return null
-    const { type } = bay(s)
+    const l = layout(s)
+    const type = l.bays[c.spot]?.type
     const covered = Thermal.info(s).hung || c.shade
     const front = c.head === 'front'
     let warmth = 0,
       noise = 1
     if (type === 'wall') {
       const wind = W.weather(s, at)
-      const lee = Math.cos(((wind.degrees - layout(s).shield) * Math.PI) / 180) > 0.35
+      const lee = Math.cos(((wind.degrees - l.shield) * Math.PI) / 180) > 0.35
       warmth = lee ? 1 + Number(wind.wind >= 4) : 0
       noise = 0.76
     }
@@ -492,7 +508,7 @@
       warmth = 1
       noise = W.weather(s, at).precip ? 1.38 : 0.92
     }
-    if (type === 'bus') {
+    if (type === 'bus' && at < l.depart) {
       warmth = 1
       noise = covered ? 1.12 : 1.35
     }
