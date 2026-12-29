@@ -1,4 +1,5 @@
 from drive_play import finish_driving
+from salvage_play import resale_pan
 import argparse
 import functools
 import http.server
@@ -240,9 +241,12 @@ def run(args):
                             activate(page.locator('[data-rs-jump="1"]'))
                             q=page.locator('.rs-card').filter(has_text='便携炒锅')
                             activate(q.locator('summary'))
-                            for action in ("contact","inspect","buy"):
-                                route("resale:"+action+":1107",760)
+                            route("resale:contact:1107",760)
+                            def capture(action):
                                 save(page,key,action,'touch' if thumb else 'keyboard')
+                            capture('contact')
+                            route('nav:salvage:1107')
+                            resale_pan(page,lambda el:activate(el,110),thumb,capture)
                         elif key=="lottery":
                             page.evaluate(inject,'building:4:3')
                             page.wait_for_timeout(530)

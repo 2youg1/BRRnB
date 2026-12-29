@@ -366,7 +366,8 @@ function coldAndPhone() {
   assert.ok(W.power(start).locked > 0)
   assert.equal(W.bills(start), 72000)
   refused(start, 'wash')
-  const sold = act(start, 'sell')
+  refused(start, 'sell')
+  const sold = require('./salvage-service.js').visit(start, 'tool', 'tool', act)
   assert.equal(sold.l.cash, start.l.cash + 9000)
   refused(sold, 'fix', 'self')
   let pending = {

@@ -170,7 +170,7 @@
       rect(-2, -23, 3, 1, gold)
     })
   }
-  function shelf(p, x, y, w, h, prev) {
+  function shelf(p, x, y, w, h, g) {
     const { rect, line, rand, pick, ellipse } = p
     rect(x - 4, y - 4, w + 8, h + 5, black)
     const colors = [rust, wood, steel, green, red, brass, '#625344', '#534159']
@@ -188,9 +188,51 @@
         radio(p, start + 3, sy - 3, k)
         start += 59 * k
       }
-      if (j === 1) {
+      const racks = g.racks
+      const cols = g.narrow ? 1 : 2
+      const per = cols * 2
+      if (!j && g.prev && w > 88) {
+        product(p, g.prev, start + 23, sy - 20, 50)
+        start += 51
+      }
+      if (j && racks.length) {
+        const b = w / cols
+        for (let i = 0; i < cols; i++) {
+          const offset = (j - 1) * cols + i
+          if (offset >= racks.length) break
+          const idx = (g.chunk * per + offset) % racks.length
+          const q = racks[idx]
+          const a = x + b * (i + 0.5)
+          const width = min(b * 0.89, row * 1.11)
+          shadow(p, a, sy - 5, width * 0.4, 3)
+          if (g.offer === idx) p.halo(a, sy - row * 0.38, width * 0.74, '#fbb14b6d')
+          product(p, q.id, a, sy - row * 0.45, width, 0, 0)
+          const cardW = min(b * 0.62, 38)
+          const flip = i === 0 ? -1 : 1
+          const tagX = a + flip * (b - cardW) * 0.335
+          line(tagX - 6, sy - row * 0.4, tagX + 2, sy - 12, gold)
+          panel(p, tagX - cardW * 0.5, sy - 16, cardW, 13, g.offer === idx ? gold : paper, light, brass)
+          g.text(
+            tagX,
+            sy - 9,
+            cardW - 2,
+            12,
+            q.gone ? '已售' : '¥' + q.asking,
+            g.offer === idx ? ink : rust,
+            0.93
+          )
+          g.hit(
+            'lot' + offset,
+            '@lot:' + idx,
+            q.name + ' · ¥' + q.asking,
+            [x + i * b, sy - row + 2, b, row - 3],
+            'weigh'
+          )
+        }
+        start = x + w
+      } else if (j === 1) {
         const k = min(1.25, (row - 4) / 36, w / 59)
-        if (prev) product(p, prev, start + 24 * k, sy - 3 - 17 * k, 48 * k)
+        if (g.prev && w <= 88) product(p, g.prev, start + 24 * k, sy - 3 - 17 * k, 48 * k)
         else kettle(p, start + 29 * k, sy - 3, k)
         start += 49 * k
       }
@@ -264,7 +306,7 @@
   }
   function store(p, s, g) {
     const { w, rect, line, fade, shape, halo, rand, patch, ellipse, path } = p
-    const { desk: y, narrow, keeper, prev } = g
+    const { desk: y, narrow, keeper } = g
     const east = s.loc === 4
     const lightOn = W.minute(s) >= 405 && W.minute(s) < 1000
     const snow = W.weather(s).precip > 0
@@ -313,7 +355,7 @@
       rect(x, y * 0.844 - a, 3, a, '#d4e5f8')
       rect(x, y * 0.844 - a, 3, 1, '#f7ffff')
     }
-    if (!narrow || y > 183) shelf(p, 3, max(30, y * 0.21), shelfW - 10, y - max(30, y * 0.21) - 5, prev)
+    if (!narrow || y > 183) shelf(p, 3, max(30, y * 0.21), shelfW - 10, y - max(30, y * 0.21) - 5, g)
     else {
       radio(p, 3, y - 3, min(1.3, shelfW / 56))
       clock(p, shelfW * 0.47, 68, 19, s)
@@ -444,7 +486,7 @@
           rect(d * 18 - 1, -48, 2, 3, '#ffb58a')
           rect(d * 22, -46, 3, 1, '#b85f49')
           const eye = d * 12
-          line(eye - 7, -64 + (sour ? -d : 0), eye + 5, -65 + (sour ? d : 0), hair, 2)
+          line(eye - 7, -63 + (sour ? -2 * d : 0), eye + 5, -64 + (sour ? 2 * d : 0), hair, 2)
           rect(eye - 9, -61, 19, 13, ink)
           rect(eye - 7, -59, 15, 9, '#ffe3ab')
           rect(eye - 6, -58, 7, 7, '#fff2cf')
@@ -478,12 +520,12 @@
             hair,
             2
           )
-        ellipse(0, -80, 32, 24, ink)
-        ellipse(0, -80, 30, 22, capDark)
-        ellipse(-2, -80, 28, 21, cap)
-        ellipse(-7, -87, 20, 13, capLit)
-        rect(-24, -74, 48, 13, hair)
-        rect(-24, -68, 48, 9, '#ffcd8b')
+        p.clip([-36, -107, 35, -107, 35, -67, -36, -67], () => {
+          ellipse(0, -80, 32, 24, ink)
+          ellipse(0, -80, 30, 22, capDark)
+          ellipse(-2, -80, 28, 21, cap)
+          ellipse(-7, -87, 20, 13, capLit)
+        })
         for (let i = -24; i <= 24; i += 5) line(i, -75, i * 0.63, -96, capDark, 1)
         shape([-35, -79, -30, -84, 27, -84, 35, -81, 35, -68, 28, -65, -29, -65, -35, -69], ink)
         rect(-32, -80, 64, 12, cap)
