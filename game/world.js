@@ -1332,7 +1332,7 @@
     if (cmd === 'grocer' && a === 'market') fail('先到市场挑货过秤。')
     if (cmd === 'grocer' && Retail.local(a)) fail('请带着购物篮到收银台结账。')
     if (cmd === 'grocer') return Grocer.act(s, cmd, a, b, api)
-    if (cmd === 'winter') return Winter.act(s, a, api, b)
+    if (cmd === 'winter') fail((a === 'register' && Winter.status(s).reason) || '请到避寒站柜面核对回执。')
     if (cmd === 'stall') fail('到摊车前接餐。')
     if (cmd === 'dispatch') return Dispatch.act(s, a, b, api)
     if (cmd === 'wallet') return Purse.act(s, a, b, api)
@@ -1380,20 +1380,7 @@
     } else if (cmd === 'resolve') {
       resolve(s, a, b)
     } else if (cmd === 'room') {
-      const room = Winter.current(s)
-      assert(room && !s.loaded, '没有本区的有效房卡。')
-      assert(room.kind !== 'hotel', '先回旅店，刷卡进房。')
-      assert([30, 60, 180, 360].includes(+a), '请核对退房时间。')
-      const minutes = Math.min(+a, (room.until - s.t) / 60, (end - s.t) / 60)
-      assert(minutes > 0)
-      s.inside = null
-      indoors(s, minutes)
-      if (!s.failure)
-        note(
-          s,
-          s.t >= room.until ? '交还房卡' : '窗帘背后',
-          s.t >= room.until ? '还是得把行李搬回去。' : Winter.room(s, s.loc, room.kind).morning
-        )
+      fail(Winter.current(s)?.kind === 'hotel' ? '先回旅店，刷卡进房。' : '先回避寒站，凭卡进房。')
     } else if (cmd === 'wait') {
       assert([30, 60, 180, 360].includes(+a))
       const inside = !!s.inside
@@ -1538,6 +1525,7 @@
       if (!s.failure) note(s, '车窗内', Frost.summary(s))
     } else if (cmd === 'sleep') {
       assert(a !== 'hotel', '到旅店安顿好，再关灯。')
+      if (['quilt', 'berth', 'refuge'].includes(a)) fail(Benefits.reason(s) || '先到避寒站看床位。')
       return Repose.act(s, a, b, api)
     } else if (cmd === 'handset') {
       const start = a === 'on'
@@ -2023,6 +2011,7 @@
           ? delayFor(s, 'charge', s.mobileShift?.plan)
           : delayFor(s, ...args)
       action(s, ...args)
+      Haven.tidy(s)
       if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
         Hydration.relieve(s)
@@ -2053,7 +2042,7 @@
             : s.travelMinutes > state.travelMinutes && !state.parking?.hold
               ? 'drive'
               : ['rest', 'sleep', 'nap', 'walk', 'hike', 'sit', 'read'].includes(cmd) ||
-                  (cmd === 'inn' && ['lights', 'sit'].includes(args[1]))
+                  (['inn', 'haven'].includes(cmd) && ['lights', 'sit'].includes(args[1]))
                 ? 'rest'
                 : 'life'
         const label =

@@ -72,6 +72,8 @@ function finish(s, back = false) {
 }
 
 function ride(s, ...args) {
+  const haven = require('./shelter-service.js')
+  if (haven.handles(s, ...args)) return haven.play(s, ...args)
   const teller = require('./teller-service.js')
   if (teller.handles(s, ...args)) return teller.play(s, ...args)
   if (args[0] === 'care') return require('./waterpost-service.js').play(s, ...args)

@@ -13,9 +13,11 @@ const fixture = (day, hour, z, source = city) => {
 }
 function step(s, ...params) {
   const result =
-    params[0] === 'walk'
-      ? require('./transit-service.js').play(s, ...params)
-      : require('./retail-service.js').play(s, ...params)
+    params[0] === 'winter'
+      ? require('./shelter-service.js').play(s, ...params)
+      : params[0] === 'walk'
+        ? require('./transit-service.js').play(s, ...params)
+        : require('./retail-service.js').play(s, ...params)
   assert.equal(result.error, undefined, params + ' ' + result.error)
   return result.s
 }

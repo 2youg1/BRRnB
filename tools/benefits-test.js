@@ -7,7 +7,10 @@ const dates = [28, 59, 90].map((n) => n * D)
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const bills = (s) => s.l.entries.filter((r) => r.id.startsWith('city/'))
 const post = require('./post-service.js')
-const play = (s, ...cmd) => (post.handles(s, ...cmd) ? post : require('./teller-service.js')).play(s, ...cmd)
+const haven = require('./shelter-service.js')
+const teller = require('./teller-service.js')
+const play = (s, ...args) =>
+  (post.handles(s, ...args) ? post : haven.handles(s, ...args) ? haven : teller).play(s, ...args)
 function step(s, ...cmd) {
   const old = clone(s),
     result = play(s, ...cmd)
