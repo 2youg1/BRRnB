@@ -1108,6 +1108,8 @@
     if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get())) path = ['journey']
+    if (s?.mode === 'city' && Driving.active(s) && !['shift', 'settings', 'credits'].includes(get()))
+      path = ['shift']
     const key = get(),
       oldEl = $('.scroll')
     if (priorPane !== key || pending) Venues.get(priorPane)?.view().pause?.()
@@ -1148,6 +1150,15 @@
     if (!priorPane && key) beforePanel = document.activeElement?.dataset?.go
     const prevFocus = document.activeElement?.dataset?.go
     const venue = Venues.get(key)
+    const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
+    const stage = !!venue || driving
+    const resting =
+      ['settings', 'credits'].includes(key) &&
+      path.some(
+        (k) => Venues.get(k) || (k === 'journey' && !s.journey?.bus) || (k === 'shift' && Driving.active(s))
+      )
+    const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
+    panels.classList.toggle('resting', resting)
     if (venue && !same) venue.view().enter(s)
     const [title, content] = key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
@@ -1156,11 +1167,12 @@
     pauseScene()
     const top =
       '<header>' +
-      (path.length > 1 ? icon('back', 'back', '返回') : '') +
+      (!stage && path.length > 1 ? icon('back', 'back', '返回') : '') +
       '<h2>' +
       title +
       '</h2>' +
       (key === shift ||
+      driving ||
       (key === 'kitchen' && s.cooking) ||
       key === 'ticket' ||
       key === 'journey' ||
@@ -1190,8 +1202,8 @@
       (venue ? ' ' + venue.skin : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
-      (key === 'journey' && !s.journey.bus ? ' driving' : '') +
-      (key === 'shift' && Driving.active(s) ? ' onroad driving' : '') +
+      (driving ? ' driving' : '') +
+      (driving && key === 'shift' ? ' onroad' : '') +
       (key === 'phone' ? ' homephone' : '') +
       (same ||
       moveWithinPhone ||
@@ -1202,20 +1214,24 @@
         : '')
     const tower = sheetType === 'hub' ? town.tower(+key.split(':')[1], +key.split(':')[2]) : undefined
     Shell.panel({
-      dialog: key
-        ? {
-            title: title || '手机',
-            type,
-            locked: !!pending,
-            header: tools + top,
-            body: content,
-            tower,
-            ...instruments(key),
-            tail: tools ? act('phoneHome', '', 'homebar', 'aria-label="手机主屏"') : '',
-          }
-        : undefined,
+      stage: stage ? { title, type, locked: !!pending, header: top, body: content } : undefined,
+      dialog:
+        !stage && key
+          ? {
+              title: title || '手机',
+              type,
+              locked: !!pending,
+              header: tools + top,
+              body: content,
+              tower,
+              ...instruments(key),
+              tail: tools ? act('phoneHome', '', 'homebar', 'aria-label="手机主屏"') : '',
+            }
+          : undefined,
       prompt,
     })
+    if (wasPlaying && !stage && !resting && !key && !cfg.still)
+      $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
     if (venue)
@@ -1313,7 +1329,7 @@
       if (cfg.sound) Foley.reject?.(args, s, cfg.still)
       drawPanel()
       show(r.error, true)
-      $('.sheet')?.animate(
+      $('.sheet:not(.stage)')?.animate(
         cfg.still ? [] : [{ translate: '0' }, { translate: '-5px' }, { translate: '3px' }, { translate: '0' }],
         { duration: 225 }
       )
@@ -1468,6 +1484,7 @@
     if (k === 'back' || k === 'close') {
       if (
         get() === Venues.active(s) ||
+        (get() === 'shift' && Driving.active(s)) ||
         (get() === 'kitchen' && s?.cooking) ||
         get() === 'ticket' ||
         get() === 'journey' ||

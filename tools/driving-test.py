@@ -217,6 +217,14 @@ def freight(browser, url, _):
     keyboard(game, mirror)
     state = game.data()
     assert state["job"]["roadSpent"] == start["tank"]["raw"] - state["tank"]["raw"] > 0
+    for action in ("escape", "nav:settings"):
+        game.go(action)
+        assert page.locator("#panels.resting .deck-settings").count() == 1
+        game.go("close")
+        assert page.locator("#panels > .stage.driving").count() == 1
+        assert not page.locator("#world").is_visible()
+        assert page.locator("#scene").evaluate("el => el.inert")
+        assert game.data() == state
     game.reload()
     assert game.data() == state
     shot(game,"freight")

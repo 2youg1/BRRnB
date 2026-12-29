@@ -161,7 +161,7 @@
       const veil = panels.querySelector(':scope > .veil')
       if (covered && veil) veil.setAttribute('data-kept', '')
       covered = !!veil
-      const sheet = panels.querySelector('.sheet:not(.handset,.mounted,.tuner,.ribbon,.onroad,[inert])')
+      const sheet = panels.querySelector('.sheet:not(.stage,.handset,.mounted,.tuner,.ribbon,.onroad,[inert])')
       if (!still() && sheet && !sheet.querySelector('.vitals,.wx')) sheet.setAttribute('data-arrive', '')
     }
 

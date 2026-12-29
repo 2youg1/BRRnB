@@ -71,7 +71,7 @@
   animation: none;
 }
 #panels
-  .sheet:not(.handset, .tuner, .ribbon, .onroad, .nasal-scene):not(:has(.vitals, .wx))
+  .sheet:not(.stage, .handset, .tuner, .ribbon, .onroad, .nasal-scene):not(:has(.vitals, .wx))
   > .fragment
   > header {
   position: relative;
@@ -80,7 +80,7 @@
   box-shadow: inset 0 2px #d8f9ff0c;
 }
 #panels
-  .sheet:not(.handset, .tuner, .ribbon, .onroad, .nasal-scene):not(:has(.vitals, .wx))
+  .sheet:not(.stage, .handset, .tuner, .ribbon, .onroad, .nasal-scene):not(:has(.vitals, .wx))
   > .fragment
   > header:after {
   content: '';
@@ -93,10 +93,10 @@
   background: linear-gradient(90deg, #8ce8d5 0 14%, #77c6d178 14% 32%, transparent 60%);
   pointer-events: none;
 }
-#panels .sheet:not(.handset, .tuner, .ribbon) .scroll > .fragment > .row {
+#panels .sheet:not(.stage, .handset, .tuner, .ribbon) .scroll > .fragment > .row {
   position: relative;
 }
-#panels .sheet:not(.handset, .tuner, .ribbon) .scroll > .fragment > .row:focus-visible {
+#panels .sheet:not(.stage, .handset, .tuner, .ribbon) .scroll > .fragment > .row:focus-visible {
   background: #273e5a;
   box-shadow: inset 4px 0 #8ef5d6;
 }
@@ -187,7 +187,7 @@
   #scene .dockbtn:hover:after {
     transform: none;
   }
-  #panels .sheet:not(.handset, .tuner, .ribbon) .scroll > .fragment > .row:hover {
+  #panels .sheet:not(.stage, .handset, .tuner, .ribbon) .scroll > .fragment > .row:hover {
     box-shadow:
       inset 3px 0 #8be8ce,
       0 2px #051424;
