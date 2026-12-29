@@ -124,7 +124,11 @@ def surroundings(browser, url, _work):
         spot(page,"tool."+item).drag_to(source)
     source.drag_to(spot(page,"pan.left"))
     assert game.data()["galleyShift"]["steps"][-1][1].startswith("left.eel~")
-    spot(page,"pan.left").drag_to(page.locator(".gy-pan-title").first)
+    spot(page, "pan.left").hover()
+    page.mouse.down()
+    title = page.locator(".gy-pan-title").first.bounding_box()
+    page.mouse.move(title["x"] + title["width"] / 2, title["y"] + title["height"] / 2, steps=5)
+    page.mouse.up()
     assert [step[0] for step in game.data()["galleyShift"]["steps"]] == ["cut","glaze","lay","flip"]
     assert page.locator(".gy-left").evaluate("el=>el.classList.contains('gy-touch')")
     game.layout()

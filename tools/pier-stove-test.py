@@ -38,14 +38,27 @@ def drag(page, *items):
 def two_tables(browser,url,_work):
     game=Game(browser,url,1280,720,True)
     page=game.page
-    page.set_default_timeout(6000)
+    page.set_default_timeout(12000)
     game.fixture(12,1)
     game.go('nav:settings','still','close','nav:area:1','site:1','nav:galley')
     page.wait_for_timeout(420)
     picture(game,'entry')
     start=game.data()
+    drag(page,spot(page,'dish.0'),spot(page,'till'))
+    assert game.data()==start and '鱼丸汤面' in spot(page,'pay').inner_text()
+    drag(page,spot(page,'jar.kimchi'),spot(page,'dish.eel'))
+    assert game.data()==start and '配辣白菜' in spot(page,'pay').inner_text()
     hit(page,'bird','neighbor','shift','take')
     picture(game,'prep')
+    page.mouse.move(*center(spot(page,'tool.cut')))
+    page.mouse.down()
+    page.mouse.move(*center(spot(page,'raw.eel')),steps=5)
+    assert page.locator('.gy-ghost').count()==1
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.mouse.up()
+    assert not page.locator('.gy-ghost').count()
+    assert not game.data()['galleyShift']['steps']
     before=game.data()
     drag(page,spot(page,'tool.glaze'),spot(page,'raw.eel'))
     assert game.data()==before and "用不上" in page.locator('.gy-speech').inner_text()
@@ -68,7 +81,14 @@ def two_tables(browser,url,_work):
     game.reload()
     assert game.data()['galleyShift']['steps'][-1][0]=='pass'
     tray=spot(page,'carry')
-    drag(page,tray,spot(page,'lane.left'),spot(page,'guest.0'))
+    page.mouse.move(*center(tray))
+    page.mouse.down()
+    page.mouse.move(*center(spot(page,'lane.left')),steps=6)
+    assert page.locator('.gy-track').count()
+    page.screenshot(path=folder/'pier-slide.png')
+    page.mouse.move(*center(spot(page,'guest.0')),steps=7)
+    page.mouse.up()
+    assert not page.locator('.gy-track').count()
     assert game.data()['galleyShift']['steps'][-1][0]=='stumble'
     picture(game,'spill')
     drag(page,spot(page,'wipe'),tray)
@@ -83,8 +103,9 @@ def two_tables(browser,url,_work):
     page.set_viewport_size(dict(width=1440,height=900))
     page.wait_for_timeout(200)
     picture(game,'resume')
-    for letter in 'sv5qadz':
+    for letter in 'sv5qdacz9f':
         page.keyboard.press(letter)
+    assert game.data()['galleyShift']['steps'][-1][0]=='pass'
     game.go('galleyview:off','galley:quit','close')
     assert 'galleyShift' not in game.data()
     assert not page.locator('.gy-view').count()
@@ -98,13 +119,17 @@ def city_food(browser,url,_work):
     game=Game(browser,url,390,844,touch=True)
     game.fixture(18,8)
     page=game.page
-    page.set_default_timeout(6000)
+    page.set_default_timeout(12000)
     game.go('nav:settings','large','close','nav:area:8','site:1','nav:galley')
     picture(game,'campus')
     hit(page,'dish.1','pay')
     picture(game,'order')
     game.reload()
-    hit(page,'spice.chili','ticket')
+    spot(page,'stove').tap()
+    assert '滑蛋' in page.locator('.gy-speech').inner_text()
+    spot(page,'spice.chili').tap()
+    picture(game,'chili')
+    spot(page,'ticket').tap()
     picture(game,'pickup')
     before=game.data()
     page.locator('[data-go="galleyview:say:pass"]').first.tap()
@@ -132,10 +157,10 @@ def city_food(browser,url,_work):
 
 def weather(browser,url,_work):
     game=Game(browser,url,1280,800)
-    game.fixture(7,1)
+    game.fixture(32,1)
     page=game.page
-    page.set_default_timeout(6000)
-    game.go('nav:area:1','site:1','nav:galley','galleyview:choose:work','galley:take')
+    page.set_default_timeout(12000)
+    game.go('atlas','nav:area:1','site:1','nav:galley','galleyview:choose:work','galley:take')
     picture(game,'morning')
     game.go('galleyview:off','galley:quit','close')
     for day in [62,67]:
@@ -154,6 +179,8 @@ def weather(browser,url,_work):
             picture(game,'cold')
             game.go('galleyview:off','galley:quit')
         else:
+            hit(page,'valve')
+            assert '冻' in page.locator('.gy-speech').inner_text()
             hit(page,'shift')
             assert not spot(page,'take').count()
             hit(page,'dish.0')

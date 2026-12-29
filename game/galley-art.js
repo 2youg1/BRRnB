@@ -165,8 +165,31 @@
       day ? '#82c3f954' : dusk ? '#e08c5455' : '#121e472c',
       day ? '#f5efe636' : dusk ? '#cf573447' : '#09193681'
     )
-    if (wthr.feel < 0 || wthr.precip)
+    m.glass = { wx, reach, top: top - 23 }
+    if (wthr.feel < 0 || wthr.precip) {
       patch(wx, 0, reach, top, ['#dfefff7a', '#c4cbf078', '#b3d4e662'], (reach * top) / 83, 1, 2)
+      const cold = wthr.temp <= 0
+      const glaze = Math.min(0.32, 0.07 + Math.max(0, -wthr.temp) / 120)
+      fade(wx, top * 0.47, reach, top * 0.53, '#c4e2ff00', cold ? '#b8d8f68e' : '#c3e7ff25')
+      for (let i = 0; i < reach / 5; i++) {
+        const a = wx + rand(reach - 10) + 5,
+          b = top - 22 - rand(Math.floor(top * glaze))
+        if (cold) {
+          const l = rand(9) + 3
+          line(a, b, a + l * 0.35, b - l, '#c8e2f973', 2)
+          for (let j = 0; j < l; j += 3) {
+            const dx = a + j * 0.35
+            line(dx, b - j, dx + 3, b - j - 2, '#e2f7ff92')
+            line(dx, b - j, dx - 3, b - j - 4, '#e8f1ff80')
+          }
+        } else {
+          const y = 23 + rand(top - 60)
+          line(a, y, a + 1, y + rand(9) + 3, '#ecf5ff6f')
+          rect(a + 1, y + 7, 2, 3, '#97bfea89')
+          rect(a + 1, y + 7, 1, 2, '#ffefdb')
+        }
+      }
+    }
     const posts = compact ? [0, w - 2] : [wx, Math.floor(w * 0.32), Math.floor(w * 0.7), w - wx]
     for (const x of posts) {
       rect(x - 6, 0, 13, top, ink)
@@ -449,7 +472,18 @@
             ellipse(17, 19, 5, 5, '#ce3c54')
             rect(16, 18, 3, 3, milk)
           }
-        } else if (n === 0 || n === 2) {
+        } else if (n === 2) {
+          shape([9, 29, 11, 12, 27, 3, 46, 7, 53, 27, 58, 25, 53, 44, 44, 39, 44, 24, 23, 18], ink)
+          shape([11, 27, 13, 13, 27, 5, 45, 9, 50, 26, 56, 28, 52, 41, 46, 37, 46, 22, 23, 16], '#99412d')
+          line(14, 18, 23, 13, '#d9792b', 3)
+          line(26, 13, 43, 19, '#f2a03e', 2)
+          for (let j = 0; j < 9; j++) rect(18 + j * 3, 13 - (j % 3) * 2, 2, 2, '#ffdc8c')
+          rect(18, 47, 4, 22, '#4c646c')
+          rect(41, 48, 4, 21, '#60787d')
+          rect(18, 55, 26, 16, '#749499')
+          line(20, 58, 41, 58, '#bed8ce')
+          rect(44, 35, 2, 3, rim)
+        } else if (n === 0) {
           for (const u of [11, 47]) {
             rect(u, 17, 6, 25, coat)
             rect(u, 23, 6, 10, milk)
@@ -498,7 +532,21 @@
           if (n === 10) b.path([34, 56, 40, 58, 40, 61, 46, 62], '#5284a8', 2)
           else rect(36, 54, 6, 7, '#b03931')
         }
-        if (n === 0 || n === 5 || n === 2) {
+        if (n === 2) {
+          line(16, 67, 17, 45, ink, 12)
+          line(16, 67, 17, 45, coat, 9)
+          ellipse(17, 43, 7, 6, skin)
+          rect(11, 41, 9, 2, light)
+          line(15, 39, 14, 32, light, 4)
+          rect(29, 37, 6, 3, '#9f4236')
+        }
+        if (n === 5) {
+          b.path([8, 59, 15, 50, 23, 64, 34, 49, 42, 63, 51, 51, 56, 66], '#a09d78', 2)
+          for (let j = 0; j < 4; j++) line(12 + j * 10, 54, 24 + j * 10, 68, '#caaa74')
+          line(22, 65, 35, 52, '#ebe0ae', 2)
+          line(14, 65, 19, 51, '#e57e34', 3)
+        }
+        if (n === 0) {
           line(12, 70, 23, 54, coat, 12)
           line(51, 70, 37, 54, coat, 12)
           rect(21, 48, 19, 16, ink)
@@ -508,6 +556,40 @@
           ellipse(39, 55, 6, 5, skin)
         }
       }
+    })
+  }
+  function frozen(p, x, y, w) {
+    stamp(p, 'frozen', x, y, w, 109, 69, (b) => {
+      const { rect, line, ellipse, patch, shape } = b
+      rect(9, 5, 17, 60, ink)
+      rect(7, 48, 96, 17, ink)
+      rect(10, 6, 14, 57, '#6889a3')
+      rect(16, 49, 86, 14, '#6889a3')
+      rect(11, 6, 4, 53, '#acc9d8')
+      rect(14, 50, 88, 3, '#b0cddb')
+      for (const v of [31, 83]) {
+        rect(v, 46, 8, 21, ink)
+        rect(v + 1, 46, 6, 19, '#324968')
+        rect(v + 2, 47, 3, 7, '#afd0e1')
+      }
+      for (let j = 0; j < 6; j++) {
+        const h = 4 + b.rand(11)
+        const u = 15 + b.rand(77)
+        shape([u - 3, 53, u + 1, 53 + h, u + 4, 51], '#c4f3fc')
+        line(u - 1, 53, u, 53 + h - 3, milk)
+      }
+      rect(52, 15, 9, 36, ink)
+      rect(53, 17, 4, 34, '#a0b5be')
+      ellipse(56, 24, 18, 17, '#231429')
+      ellipse(56, 23, 16, 15, '#c54328')
+      ellipse(56, 23, 12, 11, '#37283a')
+      for (const d of [-1, 1]) line(46, 23 + d * 9, 66, 23 - d * 9, '#c44d34', 4)
+      ellipse(56, 23, 6, 6, '#1f2031')
+      ellipse(56, 22, 5, 5, '#e48c4d')
+      rect(55, 21, 5, 2, rim)
+      patch(9, 13, 15, 42, ['#e6feff9b', '#d4ecf087'], 69, 3, 4)
+      patch(33, 46, 62, 9, ['#cee8f7ce', '#eff8f8d6'], 97, 5, 2)
+      patch(38, 4, 32, 8, ['#e2f2fbad', '#f3ffffce'], 48, 4, 3)
     })
   }
   function gull(p, x, y, w, stole) {
@@ -563,7 +645,7 @@
     stamp(p, 'tool' + tag + color, x, y, w, 64, 52, (b) => {
       const { rect, shape, line, ellipse, path, patch } = b
       const blade = '#92abb3'
-      if (tag === 'rice' || tag === 'tea' || tag === 'pot') {
+      if (tag === 'rice' || tag === 'tea' || tag === 'pot' || tag === 'boil') {
         const tea = tag === 'tea'
         ellipse(31, 45, 29, 5, '#190e2083')
         rect(7, 15, 50, 24, black)
@@ -581,7 +663,9 @@
         ellipse(32, 15, 25, 10, black)
         ellipse(32, 15, 24, 9, rim)
         ellipse(32, 15, 22, 8, night)
-        if (tag === 'rice') {
+        if (tag === 'boil') {
+          ellipse(32, 15, 20, 7, '#ca752a')
+        } else if (tag === 'rice') {
           ellipse(32, 13, 19, 8, '#f9d092')
           patch(17, 9, 30, 10, ['#efc082', milk, '#fff9df'], 90)
           ellipse(32, 13, 17, 5, '#ffedd1')
@@ -848,101 +932,266 @@
       p.rect(xx, yy - l, 2, 1, palette[2])
     }
   }
+  function specialty(b, zone) {
+    const { ellipse, line, path, shape, patch, rect, rand, pick } = b
+    const sauce = (dark, bright) => {
+      ellipse(75, 35, 41, 17, dark)
+      for (let i = 0; i < 38; i++) {
+        const x = rand(67) - 33
+        ellipse(75 + x, 33 + (rand(25) - 12) * Math.sqrt(1 - (x / 36) ** 2), 11, 7, bright)
+      }
+      patch(41, 24, 68, 16, ['#ffe79480', '#5e191b60'], 63, 3, 2)
+    }
+    const yolk = (x, y) => {
+      ellipse(x, y + 2, 14, 11, '#c95414')
+      ellipse(x, y, 14, 10, '#ff9315')
+      ellipse(x - 4, y - 4, 7, 3, '#ffbc27')
+      rect(x - 9, y - 5, 5, 2, milk)
+      rect(x - 3, y - 7, 3, 2, milk)
+    }
+    const stew = [0, 7, 12, 14, 18, 21].includes(zone)
+    if (stew) sauce('#a5471d', zone === 14 ? '#964321' : zone === 18 ? '#87512c' : '#dd872e')
+    const meat = (x, y, lean, edge, fat) => {
+      const slice = [x - 10, y - 3, x + 2, y - 10, x + 11, y - 6, x + 10, y + 4, x - 3, y + 10, x - 10, y + 6]
+      shape(slice, edge)
+      shape(
+        slice.map((v, i) => (i % 2 ? v - 3 : v)),
+        lean
+      )
+      shape([x - 9, y - 6, x + 2, y - 12, x + 10, y - 9, x - 2, y - 2], fat)
+      line(x - 8, y - 1, x - 4, y + 1, fat, 2)
+      line(x + 3, y - 1, x + 8, y - 4, edge)
+      rect(x - 1, y - 9, 4, 2, rim)
+    }
+    if ([0, 18, 21].includes(zone)) {
+      for (let i = 0; i < 33; i++) {
+        const xx = 44 + rand(57),
+          yy = 20 + rand(26)
+        const kelp = zone === 18
+        const leaf = kelp ? '#386040' : zone === 21 ? '#dbad31' : '#8f9b3a'
+        path([xx - 7, yy + 2, xx - 4, yy - 3, xx + 4, yy + 3, xx + 8, yy], kelp ? '#113937' : '#966727', 7)
+        path([xx - 7, yy, xx - 4, yy - 5, xx + 4, yy + 1, xx + 8, yy - 2], leaf, 5)
+        line(xx - 3, yy - 6, xx + 4, yy, kelp ? '#789840' : milk, 2)
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = 47 + 13 * i,
+          y = 26 + ((i + 1) % 2) * 13
+        if (zone === 21) {
+          path([x - 4, y + 8, x + 4, y, x, y - 7, x + 6, y - 10], '#b05538', 11)
+          path([x - 4, y + 6, x + 4, y - 2, x, y - 9, x + 6, y - 12], '#ffd8a4', 10)
+          line(x - 2, y + 5, x + 5, y - 1, '#d8885e', 3)
+          line(x - 2, y - 8, x + 6, y - 12, milk, 3)
+        } else meat(x, y, '#ae4928', '#6b271b', '#e98c44')
+      }
+    } else if ([1, 7, 12].includes(zone)) {
+      const pot = zone === 12,
+        fold = zone === 7
+      if (fold) patch(32, 21, 79, 22, ['#271e32', '#343d3b', '#563941'], 86, 6, 4)
+      if (pot) for (let i = 0; i < 6; i++) meat(53 + i * 8, 22 + rand(17), '#f4d597', '#cf8035', milk)
+      for (let i = 0; i < (pot ? 4 : 7); i++) {
+        const x = pot ? 40 + i * 20 : 72 + Math.cos(i * 0.91) * 31
+        const y = pot ? 42 + Math.sin(i) * 3 : 32 + Math.sin(i * 0.91) * 15
+        ellipse(x, y + 2, 15, 8, pot ? '#733021' : '#a76231')
+        ellipse(x, y, 14, 8, pot ? '#e58224' : '#fdb76e')
+        ellipse(x - 2, y - 3, 13, 7, pot ? '#ffcc6a' : milk)
+        if (fold) {
+          shape([x - 14, y, x - 12, y - 14, x + 1, y - 6, x + 14, y - 13, x + 12, y], rim)
+          ellipse(x, y - 2, 7, 6, '#ef8660')
+          ellipse(x - 1, y - 3, 5, 4, '#ffc47a')
+          line(x - 14, y - 13, x - 5, y - 2, milk, 2)
+        } else
+          for (let j = 0; j < 5; j++)
+            line(x - 7 + 4 * j, y - 4, x - 9 + 4 * j, y - 9, pot ? '#99431f' : '#c78a54')
+      }
+    } else if (zone === 14) {
+      for (let i = 0; i < 10; i++) {
+        const x = 40 + rand(69),
+          y = 20 + rand(25)
+        line(x, y, x + 5, y + 9, '#53201e', 8)
+        line(x - 1, y, x + 4, y + 9, '#efb657', 6)
+        ellipse(x, y, 12, 8, '#401a22')
+        ellipse(x, y - 3, 11, 7, '#824125')
+        ellipse(x - 2, y - 5, 8, 5, '#a55124')
+        line(x - 4, y - 8, x + 4, y - 2, rim, 2)
+        line(x + 1, y - 8, x - 4, y - 2, rim, 2)
+      }
+    } else if ([8, 20].includes(zone)) {
+      for (let i = 0; i < 9; i++) ellipse(72 + Math.cos(i) * 22, 32 + Math.sin(i) * 9, 19, 10, '#ffba28')
+      ellipse(69, 29, 30, 15, '#ffebbd')
+      if (zone === 20) food(b, 84, 32, 69, 'tofu', 'raw', true)
+      yolk(zone === 8 ? 63 : 53, 26)
+    } else if ([6, 9, 15].includes(zone)) {
+      const tomato = zone === 15
+      sauce('#8d361f', tomato ? '#ca3420' : '#ad5528')
+      for (let i = 0; i < 8; i++) {
+        const x = 42 + 18 * (i % 4) + 6 * Math.floor(i / 4),
+          y = 22 + Math.floor(i / 4) * 17 + rand(5)
+        if (tomato && i % 3 === 1) {
+          ellipse(x, y, 13, 9, '#8e2216')
+          ellipse(x, y - 2, 12, 8, '#f6571d')
+          line(x - 6, y - 3, x + 3, y - 5, '#ffb035', 4)
+          patch(x - 6, y - 6, 10, 5, [rim, milk], 5)
+        } else if (zone === 9 && i % 2 === 0) meat(x, y, '#e3a23a', '#a14926', '#ffe28a')
+        else {
+          meat(x, y, tomato ? '#973521' : '#9a4027', '#632320', '#c5743a')
+          if (zone === 9) {
+            ellipse(x - 5, y + 1, 5, 4, '#f6dfa4')
+            ellipse(x - 5, y + 1, 3, 2, '#c79459')
+          }
+        }
+      }
+    } else if ([10, 11].includes(zone)) {
+      if (zone === 10) sauce('#984620', '#d47b1c')
+      for (let i = 0; i < 6; i++) {
+        const xx = 28 + i * 13,
+          yy = 31 + rand(8)
+        const char = zone === 11 && i > 2
+        const cut = [xx, yy, xx + 13, yy - 15, xx + 22, yy - 11, xx + 12, yy + 10, xx + 2, yy + 9]
+        shape(cut, clay)
+        shape(
+          cut.map((v, j) => (j % 2 ? v - 3 : v)),
+          char ? '#8d281e' : '#dd7a22'
+        )
+        line(xx + 3, yy - 3, xx + 13, yy - 14, char ? '#eb8556' : rim, 3)
+        patch(xx + 8, yy - 7, 7, 8, ['#f7c449', '#953925'], 11, 2, 2)
+      }
+    } else if (zone === 13) {
+      patch(39, 22, 68, 24, ['#87312d', '#6d353c', '#f2b352', '#b83c27'], 152, 3, 2)
+      line(80, 32, 109, 19, '#712f1d', 8)
+      line(80, 32, 109, 19, '#ffdc9d', 6)
+      for (const dy of [-3, 3]) ellipse(108, 19 + dy, 5, 4, milk)
+      ellipse(65, 33, 25, 16, '#6e271d')
+      ellipse(72, 30, 26, 13, '#80351c')
+      ellipse(66, 28, 24, 15, '#be4e16')
+      ellipse(62, 24, 19, 10, '#d66f24')
+      ellipse(56, 22, 7, 3, rim)
+      patch(46, 19, 37, 14, ['#af4219', '#f39d36', '#fece7f'], 59, 3, 2)
+    } else if (zone === 16) {
+      ellipse(74, 35, 49, 22, '#732427')
+      ellipse(74, 30, 49, 21, '#d45418')
+      ellipse(74, 28, 47, 20, '#ffac34')
+      patch(35, 19, 75, 19, ['#853922', '#e6510f', '#ea7924', '#a53319'], 97, 8, 4)
+      for (const [x, y] of [
+        [36, 16],
+        [102, 11],
+        [31, 40],
+        [105, 42],
+      ]) {
+        line(72, 27, x, y, '#87301b', 2)
+        line(72, 26, x, y - 1, '#ffe272')
+      }
+    } else if (zone === 17 || zone === 23) {
+      const strips = [
+        ['#1e4e29', '#5e9f2e', '#cee441'],
+        ['#b25624', '#f49d31', '#fee784'],
+        ['#87271c', '#d33920', '#ffa541'],
+      ]
+      for (let i = 0; i < 48; i++) {
+        const j = zone === 17 ? rand(2) : i % 3
+        const x = zone === 17 ? 43 + rand(59) : 42 + j * 23 + rand(13),
+          y = 22 + rand(24)
+        const [edge, skin, light] = strips[j]
+        path([x - 6, y + 4, x + 3, y - 1, x + 6, y - 7], edge, 6)
+        path([x - 6, y + 3, x + 3, y - 2, x + 6, y - 8], skin, 4)
+        line(x - 6, y + 2, x + 2, y - 3, light)
+      }
+    } else if (zone === 19) food(b, 76, 28, 99, 'mackerel', 'gold', true)
+    else if (zone === 22) {
+      sauce('#b45b21', '#fbb339')
+      for (let i = 0; i < 14; i++) {
+        const x = 42 + rand(62),
+          y = 19 + rand(25)
+        ellipse(x, y, 10, 6, pick(['#993220', '#d86a1f', '#f28c20']))
+        ellipse(x, y - 1, 8, 5, '#ffce67')
+      }
+      for (let i = 0; i < 23; i++) {
+        const x = 34 + rand(57),
+          y = 20 + rand(27)
+        line(x, y, x + rand(14) + 13, y - 3, pick(['#ffe683', '#fff2bd', '#ffbf46']), 2)
+      }
+    }
+  }
   function bowl(p, x, y, w, key, veg, spice, zone = 1) {
     const local = key === 'local',
-      soup = key === 'soup' || (local && [2, 5, 7, 14, 21].includes(zone))
-    stamp(p, 'bowl' + key + veg + spice + (local ? zone : ''), x, y, w, 146, 94, (b) => {
-      const { ellipse, line, rand, patch, shape } = b
-      crockery(b, 72, 39, 123, true, Number(!soup))
-      if (key === 'empty') {
-        patch(51, 34, 35, 7, ['#c25c34', '#fffede', '#709938'], 10, 3)
-        return
-      }
-      ellipse(72, 38, 55, 22, soup ? '#af5323' : '#dec07d')
-      ellipse(72, 35, 53, 22, soup ? '#dc802c' : milk)
-      if (soup) {
-        for (let j = 0; j < 12; j++) {
-          const xx = 34 + rand(44),
-            yy = 30 + rand(16)
-          b.path(
-            [
-              xx,
-              yy,
-              xx + 6,
-              yy - 3,
-              xx + 15,
-              yy + 1,
-              xx + 19,
-              yy + 1,
-              xx + 31,
-              yy - 4,
-              xx + 36,
-              yy + 2,
-              xx + 40,
-              yy + 1,
-            ],
-            '#f8d573',
+      soup = key === 'soup',
+      broth = soup || (local && [0, 7, 12, 14, 18, 21].includes(zone))
+    stamp(
+      p,
+      'bowl' + key + veg + spice + (local ? zone : soup && zone === 1 ? 'fish' : ''),
+      x,
+      y,
+      w,
+      146,
+      94,
+      (b) => {
+        const { ellipse, line, rand, patch } = b
+        crockery(b, 72, 39, 123, true, Number(!broth))
+        if (key === 'empty') {
+          patch(51, 34, 35, 7, ['#c25c34', '#fffede', '#709938'], 10, 3)
+          return
+        }
+        ellipse(72, 38, 55, 22, broth ? '#af5323' : '#dec07d')
+        ellipse(72, 35, 53, 22, broth ? '#dc802c' : milk)
+        if (soup) {
+          for (let j = 0; j < 12; j++) {
+            const xx = 34 + rand(44),
+              yy = 30 + rand(16)
+            b.path(
+              [
+                xx,
+                yy,
+                xx + 6,
+                yy - 3,
+                xx + 15,
+                yy + 1,
+                xx + 19,
+                yy + 1,
+                xx + 31,
+                yy - 4,
+                xx + 36,
+                yy + 2,
+                xx + 40,
+                yy + 1,
+              ],
+              '#f8d573',
+              2
+            )
+          }
+          for (let i = 0; i < 3; i++) {
+            const xx = [52, 79, 91][i],
+              yy = [37, 42, 26][i]
+            ellipse(xx, yy, 10, 8, clay)
+            ellipse(xx, yy - 3, 10, 9, '#ffc773')
+            ellipse(xx - 2, yy - 4, 8, 7, milk)
+            if (zone !== 1) ellipse(xx - 2, yy - 4, 5, 4, '#fc8f23')
+            else patch(xx - 6, yy - 7, 9, 6, ['#be9771', '#f9dab3'], 5)
+          }
+        } else {
+          patch(36, 22, 72, 28, ['#ffe8b5', '#eed4ac', '#ffffff'], 181, 3)
+          if (local) specialty(b, zone)
+          else if (key !== 'rice') food(b, 70, 29, 91, key, 'gold', true)
+        }
+        for (let i = 0; i < 18; i++) {
+          const xx = rand(27) + 30,
+            yy = rand(15) + 18
+          line(xx, yy, xx - 3, yy + 4, i % 2 ? '#256039' : '#74a436', 4)
+          line(xx, yy, xx - 3, yy + 4, '#cce651')
+        }
+        if (veg) side(b, 115, 51, 45, veg)
+        if (spice && spice !== 'plain')
+          patch(
+            46,
+            21,
+            49,
+            21,
+            [{ chili: '#ce2416', pepper: '#39242a', vinegar: '#81302b' }[spice]],
+            spice === 'vinegar' ? 14 : 38,
+            2,
             2
           )
-        }
-        for (let i = 0; i < 3; i++) {
-          const xx = [52, 79, 91][i],
-            yy = [37, 42, 26][i]
-          ellipse(xx, yy, 10, 8, clay)
-          ellipse(xx, yy - 3, 10, 9, '#ffc773')
-          ellipse(xx - 2, yy - 4, 8, 7, milk)
-          if (zone !== 1 || local) ellipse(xx - 2, yy - 4, 5, 4, '#fc8f23')
-          else patch(xx - 6, yy - 7, 9, 6, ['#be9771', '#f9dab3'], 5)
-        }
-      } else {
-        patch(36, 22, 72, 28, ['#ffe8b5', '#eed4ac', '#ffffff'], 181, 3)
-        if (local && zone === 1) {
-          for (let i = 0; i < 7; i++) {
-            const xx = 72 + Math.cos(i * 0.91) * 32,
-              yy = 33 + Math.sin(i * 0.91) * 14
-            ellipse(xx, yy, 15, 9, '#ac6139')
-            ellipse(xx, yy - 2, 14, 8, '#ffcd85')
-            ellipse(xx - 3, yy - 5, 10, 6, milk)
-            for (let j = 0; j < 5; j++) line(xx - 7 + 4 * j, yy - 4, xx - 9 + 4 * j, yy - 9, '#c78a54')
-          }
-        } else if (local && [8, 15].includes(zone)) {
-          for (let i = 0; i < 7; i++) ellipse(72 + Math.cos(i) * 20, 32 + Math.sin(i) * 9, 19, 10, '#ffba28')
-          ellipse(69, 29, 30, 15, '#ffebbd')
-          ellipse(63, 26, 16, 11, '#e66520')
-          ellipse(63, 24, 15, 10, '#ff9f16')
-          ellipse(58, 21, 5, 2, '#ffec8a')
-        } else if (local && ![19, 20].includes(zone)) {
-          const meat = ['#9c4223', '#aa4825', '#a85c2c', '#b33523'][zone % 4]
-          for (let j = 0; j < 6; j++) {
-            const xx = 29 + j * 13,
-              yy = 30 + rand(8)
-            shape([xx, yy, xx + 13, yy - 15, xx + 22, yy - 11, xx + 12, yy + 10, xx + 2, yy + 9], clay)
-            shape([xx, yy - 3, xx + 13, yy - 16, xx + 22, yy - 12, xx + 12, yy + 6, xx + 2, yy + 6], meat)
-            line(xx + 3, yy - 3, xx + 13, yy - 14, zone === 10 ? rim : '#fac079', 3)
-          }
-        } else if (key !== 'rice')
-          food(b, 70, 29, 91, local ? (zone === 19 ? 'mackerel' : 'tofu') : key, 'gold', true)
+        patch(43, 19, 55, 24, ['#95aa35', '#338643', '#fbf1b0'], 33, 3, 2)
       }
-      for (let i = 0; i < 18; i++) {
-        const xx = rand(27) + 30,
-          yy = rand(15) + 18
-        line(xx, yy, xx - 3, yy + 4, i % 2 ? '#256039' : '#74a436', 4)
-        line(xx, yy, xx - 3, yy + 4, '#cce651')
-      }
-      if (veg) side(b, 115, 51, 45, veg)
-      if (spice && spice !== 'plain')
-        patch(
-          46,
-          21,
-          49,
-          21,
-          [{ chili: '#ce2416', pepper: '#39242a', vinegar: '#81302b' }[spice]],
-          spice === 'vinegar' ? 14 : 38,
-          2,
-          2
-        )
-      patch(43, 19, 55, 24, ['#95aa35', '#338643', '#fbf1b0'], 33, 3, 2)
-    })
+    )
   }
   function pan(p, x, y, w, pan, flame, slot, moving) {
     const burnt = pan && Galley.burnt(pan)
@@ -1087,26 +1336,143 @@
       kitchen(b, 63, 75, 37, 'spatula')
     })
   }
+  function simmer(p, x, y, w, key, zone, t) {
+    const { ellipse, line, rect, path } = p
+    const k = w / 96
+    const soup = key === 'soup'
+    const local = key === 'local'
+    const height = Math.round((1 - Math.cos(t * 0.14)) * 12 * k)
+    const lift = Math.round(y - 2 * k - height)
+    const xx = Math.round(x + Math.cos(t * 0.21) * 8 * k)
+    const side = local && [1, 7, 12, 14].includes(zone)
+    ellipse(x, y, Math.round(w * 0.31), Math.round(w * 0.12), '#541e1f')
+    ellipse(x, y - 1, Math.round(w * 0.3), Math.round(w * 0.1), soup || side ? '#c47c2e' : '#cc501e')
+    for (let i = 0; i < 18; i++) {
+      const dx = ((i * 19) % 48) - 24
+      const dy = ((i * 13) % 11) - 5
+      rect(x + dx * k, y + dy * k, 3, 1, (t + i) % 5 === 0 ? '#ffe899' : '#ee9a41')
+      if (i % 4 === 0) rect(x + dx * k, y + dy * k - 2, 3, 2, '#659935')
+    }
+    if (soup) {
+      for (let i = 0; i < 6; i++) {
+        const xx1 = xx + (i - 2) * 3 * k,
+          r = Math.sin(t * 0.5 + i) * 2
+        path(
+          [xx1, lift - 4, xx1 + r, lift + height * 0.4, xx1 - r, y + 1, xx1 + 3, y + 3],
+          i % 2 ? '#ffc750' : '#ffeb91',
+          2
+        )
+      }
+      for (let i = 0; i < 2; i++) {
+        line(xx + 16 * k, lift - 3 - i * 5, x - 36 * k, lift - 10 - i * 6, ink, 4)
+        line(xx + 16 * k, lift - 4 - i * 5, x - 36 * k, lift - 11 - i * 6, '#e78743', 2)
+        line(xx + 16 * k, lift - 5 - i * 5, x - 36 * k, lift - 12 - i * 6, rim)
+      }
+      for (let j = 0; j < 3; j++) {
+        const u = x + (j - 1) * 17 * k,
+          v = y - 3 + Math.round(Math.sin(t * 0.28 + j))
+        ellipse(u, v, 5, 4, '#a35425')
+        ellipse(u, v - 1, 4, 4, '#ffcf72')
+        ellipse(u - 1, v - 2, 3, 2, milk)
+      }
+    } else {
+      line(xx, lift - 2, x - 42 * k, lift - 19 * k, black, 6)
+      line(xx, lift - 3, x - 42 * k, lift - 20 * k, '#b7c7be', 3)
+      line(x - 34 * k, lift - 17 * k, x - 50 * k, lift - 25 * k, clay, 6)
+      ellipse(xx, lift, Math.round(16 * k), Math.round(6 * k), ink)
+      ellipse(xx, lift - 1, Math.round(15 * k), Math.round(5 * k), '#8f9c9c')
+      ellipse(xx, lift - 2, Math.round(14 * k), Math.round(4 * k), '#50383c')
+      if (!local) food(p, xx, lift - 5, 41 * k, key, 'gold', true)
+      else if (side) {
+        for (let i = 0; i < 3; i++) {
+          const dx = xx + (i - 1) * 9 * k
+          ellipse(dx, lift - 6, Math.round(7 * k), Math.round(5 * k), zone === 14 ? '#913c24' : '#e6a651')
+          ellipse(dx - 2, lift - 8, Math.round(5 * k), Math.round(3 * k), zone === 14 ? '#db9148' : milk)
+        }
+      } else {
+        for (let i = 0; i < 6; i++) {
+          const dx = xx + (((i * 9) % 23) - 11) * k
+          ellipse(
+            dx,
+            lift - 6 - (i % 2) * 3,
+            Math.round(6 * k),
+            Math.round(4 * k),
+            zone === 8 ? '#ffb122' : i % 3 ? '#d8701f' : '#6c8b33'
+          )
+          rect(dx - 2, lift - 10, 3, 1, rim)
+        }
+      }
+      if (height > 6 && t % 7 < 5) rect(xx + 4, lift + 5 + (t % 7) * 2, 2, 3, '#ed8725')
+    }
+    const u = x - 39 * k,
+      v = lift - (soup ? 12 : 20) * k
+    line(x - 66 * k, y + 19 * k, u, v, ink, Math.round(17 * k))
+    line(x - 66 * k, y + 19 * k, u, v, '#dfae77', Math.round(14 * k))
+    line(x - 68 * k, y + 17 * k, u - 2, v, milk, Math.round(8 * k))
+    ellipse(u, v, Math.round(10 * k), Math.round(9 * k), ink)
+    ellipse(u, v - 1, Math.round(9 * k), Math.round(8 * k), '#eb996a')
+    rect(u - 7 * k, v - 5 * k, 10 * k, 3 * k, '#ffdc9f')
+    line(u + 1, v + 3, u + 3, v + 1, '#af5233', 2)
+  }
   function shaker(p, x, y, w, kind) {
-    stamp(p, 'shaker' + kind, x, y, w, 46, 62, (b) => {
-      const { rect, ellipse, patch } = b
-      const powder = { chili: '#b31f11', pepper: '#939070', vinegar: '#722722', plain: '#808f8e' }[kind]
-      ellipse(23, 56, 20, 4, '#17111c93')
-      rect(6, 20, 34, 36, black)
-      ellipse(23, 21, 16, 8, ink)
-      rect(8, 23, 30, 31, '#afaba1')
-      rect(10, 27, 26, 26, powder)
-      patch(11, 27, 24, 22, ['#ffe58776', '#2615225e'], 70, 2)
-      rect(10, 32, 27, 14, '#ecd099')
-      rect(10, 34, 27, 2, clay)
-      rect(15, 39, 17, 3, powder)
-      rect(11, 24, 3, 28, '#fff1c480')
-      rect(27, 26, 6, 26, '#27213938')
-      rect(11, 11, 24, 9, ink)
-      rect(13, 10, 20, 8, kind === 'chili' ? '#c53d26' : '#68808b')
-      rect(14, 10, 7, 6, '#efd193')
-      ellipse(23, 10, 11, 3, milk)
-      for (let j = 0; j < 4; j++) rect(16 + j * 4, 9, 2, 2, ink)
+    stamp(p, 'shaker' + kind, x, y, w, 52, 68, (b) => {
+      const { rect, ellipse, patch, line, shape } = b
+      ellipse(26, 60, 23, 5, '#160e2096')
+      if (kind === 'plain') {
+        crockery(b, 26, 48, 38, true)
+        ellipse(26, 47, 13, 4, '#f7e2ba')
+        line(38, 41, 13, 18, ink, 6)
+        line(38, 40, 13, 17, '#fff4d1', 4)
+        ellipse(34, 42, 9, 5, '#435f7a')
+        ellipse(34, 40, 8, 4, milk)
+        ellipse(34, 40, 6, 2, '#caa06f')
+        line(11, 17, 25, 30, '#4798a1')
+      } else if (kind === 'vinegar') {
+        ellipse(26, 54, 16, 7, black)
+        rect(10, 28, 33, 27, black)
+        ellipse(26, 31, 16, 11, black)
+        rect(12, 29, 29, 24, '#733021')
+        ellipse(26, 52, 14, 6, '#542423')
+        ellipse(26, 30, 14, 9, '#ae5326')
+        rect(19, 9, 15, 17, ink)
+        rect(21, 12, 11, 15, '#844025')
+        rect(20, 22, 4, 12, '#ffaa43')
+        rect(18, 6, 16, 6, ink)
+        rect(18, 6, 16, 4, '#c2472c')
+        rect(20, 6, 8, 2, rim)
+        line(21, 8, 12, 3, ink, 4)
+        line(21, 8, 12, 3, '#f17a38', 2)
+        rect(12, 36, 29, 12, '#e8ba66')
+        shape([26, 34, 33, 42, 26, 50, 19, 42], clay)
+        rect(15, 29, 3, 23, '#ffe39a9e')
+        rect(29, 14, 2, 7, '#e2b661')
+        rect(34, 28, 4, 23, '#2710224a')
+      } else if (kind === 'chili') {
+        crockery(b, 26, 46, 42, true, 1)
+        ellipse(26, 45, 17, 7, '#b0130a')
+        patch(14, 41, 24, 8, ['#871414', '#ff790e', '#ffbe32'], 45, 3, 2)
+        line(30, 43, 43, 19, ink, 5)
+        line(30, 42, 43, 18, '#e99747', 3)
+        line(29, 41, 42, 17, rim)
+        ellipse(27, 41, 8, 4, clay)
+        ellipse(27, 40, 7, 4, '#e5360d')
+        patch(21, 38, 12, 4, ['#ff800c', rim], 11)
+      } else {
+        rect(9, 26, 34, 33, black)
+        ellipse(26, 26, 16, 8, ink)
+        rect(11, 28, 30, 29, '#afaba1')
+        rect(13, 32, 26, 22, '#87765d')
+        patch(14, 32, 24, 22, ['#ffe58783', '#231327bb'], 87, 2)
+        rect(13, 35, 27, 4, '#ecd099')
+        rect(13, 37, 27, 2, clay)
+        rect(14, 29, 3, 25, '#fff1c480')
+        rect(30, 31, 6, 23, '#27213938')
+        rect(14, 16, 24, 9, ink)
+        rect(16, 15, 20, 8, '#68808b')
+        rect(17, 15, 7, 6, '#efd193')
+        ellipse(26, 15, 11, 3, milk)
+        for (let j = 0; j < 4; j++) rect(19 + j * 4, 14, 2, 2, ink)
+      }
     })
   }
   globalThis.GalleyArt = Object.freeze({
@@ -1116,6 +1482,7 @@
     shop,
     person,
     gull,
+    frozen,
     crockery,
     kitchen,
     food,
@@ -1124,6 +1491,7 @@
     side,
     till,
     apron,
+    simmer,
     shaker,
     bottle,
   })

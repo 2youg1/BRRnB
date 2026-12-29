@@ -101,6 +101,37 @@
       '<div class="gy-view"><canvas class="gy-scene" aria-hidden="true"></canvas><canvas class="gy-effects" aria-hidden="true"></canvas><div class="gy-links"></div></div>',
     ]
   }
+  function guestAt(s, number) {
+    if (s.loc !== 1) return (s.loc + 2) % guests.length
+    const previous = G.bills(s)[number]
+    const mark = previous?.id.split('/')[4]
+    if (previous && !mark?.includes('!')) return G.ticket(s, number).guest
+    if (s.galleyShift?.steps && s.galleyShift.number === number) return G.current(s).guest
+    return G.shiftTicket(s, number, mark ? parseInt(mark, 36) : s.galleyShift?.at).guest
+  }
+  function talk(s, i) {
+    const guest = guestAt(s, i)
+    if (s.loc !== 1) return '邻座　' + G.kitchens[s.loc][1]
+    const person = guests[guest]
+    const q = G.current(s)
+    if (!q || i < q.number) return person[0] + '　' + person[2]
+    if (i !== q.number || !s.galleyShift?.steps) return person[0] + '　' + person[1]
+    const k = G.replay(s.galleyShift, q)
+    const voice = k.pans.some((t) => t && G.burnt(t))
+      ? ['我没点熏鱼呀。', '哪口锅在冒黑烟？', '风向变了，隔壁也闻着了。'][guest % 3]
+      : k.side && k.side !== q.side
+        ? '我记得点的是' + sides[q.side][0] + '。'
+        : !G.warm(k, q)
+          ? '头盘都不冒气儿了，催一催吧。'
+          : G.ready(k, q)
+            ? '朝这儿！' + table(i) + '，筷子已经摆好了。'
+            : k.ms >= q.seconds * 1000
+              ? '船先走吧，我赶下一班。'
+              : q.crisp
+                ? fish[q.crisp][0] + '要脆边，正面多煎一火。'
+                : person[1]
+    return person[0] + '　' + voice
+  }
   function select(s, a, b) {
     motion = a
     reply = ''
@@ -111,19 +142,19 @@
     }
     leaving = false
     if (a === 'talk') {
-      const i = Number(b),
-        q = G.current(s)
-      const guest = s.loc === 1 ? (i === q?.number ? q.guest : G.shiftTicket(s, i).guest) : (s.loc + 2) % 12
-      const busy = s.galleyShift?.steps
-      const k = busy ? G.replay(s.galleyShift, q) : null
+      reply = talk(s, Number(b))
+      return
+    }
+    if (a === 'pot') {
+      const d = G.quoted(s)
       reply =
-        guests[guest][0] +
-        '　' +
-        (k?.pans.some((t) => t && G.burnt(t)) && i === q?.number
-          ? '“我没点熏鱼呀。”'
-          : i < q?.number
-            ? guests[guest][2]
-            : guests[guest][1])
+        d.key === 'local'
+          ? G.kitchens[s.loc][0] + '，' + d.meal.name + '就能装盘了。'
+          : d.key === 'soup'
+            ? s.loc === 1
+              ? '鱼丸浮起来了。漏勺给插在长筷上，跑不了。'
+              : '师傅把面高高挑起来，手腕一转，面跟着打了个结。'
+            : fish[d.key][0] + '翻个面，往饭里收最后一点鱼汁。'
       return
     }
     if (a === 'hold') {
@@ -136,19 +167,36 @@
       return
     }
     hand = ''
+    if (a === 'pair') {
+      ;[choice, jar] = b.split('.')
+      page = 'menu'
+      served = null
+      return
+    }
     if (a === 'back') return
     if (a === 'bird') {
       const lines = s.loc === 1 ? gulls : ['窗框上有张过期餐票。背面画了一只馋嘴的白鸥。', G.kitchens[s.loc][1]]
       reply = lines[bird++ % lines.length]
     } else if (a === 'chat') {
-      const lines =
-        s.loc === 1 ? banter : [G.kitchens[s.loc][1], '门外风大，坐里面吧。筷子洗过了，头都朝着一边。']
+      const lines = Winter.kitchen(s).locked
+        ? ['水下不来。阀门还在等人修。', '靠窗坐一下吧，别搁外头冻着。']
+        : s.loc === 1
+          ? banter
+          : [G.kitchens[s.loc][1], '门外风大，坐里面吧。筷子洗过了，头都朝着一边。']
       reply = lines[chat++ % lines.length]
     } else if (['menu', 'log', 'tips'].includes(a)) {
       page = a
       choice = ''
-    } else if (a === 'season') spice = b
-    else if (a === 'choose') {
+    } else if (a === 'season') {
+      spice = b
+      reply =
+        {
+          plain: '师傅把调料拨到一旁。',
+          pepper: '瓶底在手心磕了两下，胡椒香从纸缝里钻出来。',
+          vinegar: '点一小圈米醋，留着热汤的鲜。',
+          chili: '舀了半勺辣油。小心，红的都浮在上面。',
+        }[b] + ' 递票上灶。'
+    } else if (a === 'choose') {
       choice = choice === b ? '' : b
       served = null
       page = 'menu'
@@ -203,6 +251,8 @@
       reply = events.find((e) => e.title === '交还锅铲' || e.title === G.shop(s))?.text || '交接完了。'
   }
   const messages = {
+    frost: '手轮冻成一整块，扳不动。今天停火。',
+    till: '想吃哪碗，拿过来看看价钱。点付钱才开票。',
     tool: '这件用不上。看砧板边的刀口和签子。',
     raw: '肉还没收拾好，先拿刀具来。',
     free: '锅里有东西，得先起锅。',
@@ -298,7 +348,15 @@
       const burnt = k.pans.findIndex((t) => t && G.burnt(t))
       if (burnt >= 0) return pos[burnt] + '锅焦了！点焦锅关气刷洗，两口锅都停火。'
       if (hand === 'tray') return '端稳盘子，送到' + table(q.number) + '。'
-      if (hand.startsWith('tool.')) return tools[hand.slice(5)] + '。选中砧板上的食材，刀具也能直接拖过去。'
+      if (hand.startsWith('tool.')) {
+        const tool = hand.slice(5)
+        const pieces = m.order
+          .filter((id) => G.waiting(id, k) && G.needed(k, q, id) === tool)
+          .map((id) => (id === 'next' ? '下桌的' : '') + fish[G.ingredient(q, id)][0])
+        return pieces.length
+          ? tools[tool] + '。把工具落在' + pieces.join('或') + '上。'
+          : '这会儿用不上。先看砧板上的食材。'
+      }
       if (hand.startsWith('raw.')) {
         const a = G.needed(k, q, hand.slice(4))
         return a ? '这份还要' + tools[a] + '，从刀架拿工具。' : '压进空锅。下料也占一分钟，两锅一起走火。'
@@ -316,19 +374,45 @@
         )
       )
         return '贴锅那面好了。向上抛锅翻面，或者点一下锅心。'
-      if (k.pans.some(Boolean)) return '动一次就煎一分钟。分火阀拧向哪边，哪边旺，另一口停火。'
+      if (k.pans.some(Boolean)) {
+        if (q.number === 0 && !k.prep?.next) return '动一次就煎一分钟。分火阀拧向哪边，哪边旺，另一口停火。'
+        const first = k.pans.find((t) => t && !G.cooked(t, q))
+        if (first)
+          return (
+            fish[first.key][0] +
+            '还在煎。' +
+            (k.fire === 'even' ? '两边各走一火。' : k.fire === 'left' ? '左旺右停。' : '右旺左停。')
+          )
+        return '下桌的锅先停火，等送完这桌再接手。'
+      }
       if (k.remade) return '换了新料，两口锅又对开了。'
       if (q.items.every((v) => k.tray[v])) return '最后还差一碟' + sides[q.side][0] + '。'
       if (k.prep?.next) return '下桌的料已经接了。送完这桌，就接着做。'
-      if (k.prep && q.items.some((v) => G.waiting(v, k) && G.needed(k, q, v)))
-        return '把刀具拖到食材上。也能先点工具，再点食材。'
+      if (k.prep) {
+        const key = q.items.find((v) => G.waiting(v, k) && G.needed(k, q, v))
+        if (key) {
+          const op = G.needed(k, q, key)
+          return (
+            '拿' +
+            { cut: '菜刀', thread: '竹签', glaze: '酱刷', shell: '虾剪' }[op] +
+            '给' +
+            fish[key][0] +
+            tools[op] +
+            '。拖过去，或依次点。'
+          )
+        }
+      }
       return '把备好的料拖进锅里。正面先贴锅。'
     }
     if (p?.order) {
       if (p.phase === 'cook') return '要什么味儿？调好味把票递到灶边。'
       if (p.phase === 'collect') return '“' + G.queue(p) + ' 号好啦！” 端走跟餐票同号的盘子。'
       if (p.phase === 'seat') return '把餐盘端到空位。' + (m.weather.feel <= 0 ? '窗缝漏风，里头暖和。' : '')
-      return G.kitchens[m.s.loc][1]
+      if (hand === 'sticks') return '筷尖对着热菜。伸到碗里就能吃。'
+      if (p.seat?.endsWith('+')) return '一口热茶下去，杯底的碎叶子慢慢打起了旋。'
+      if (p.seat?.startsWith('stove')) return '炉子烤热了裤脚。趁热吃，别让饭凉了。'
+      if (p.seat?.startsWith('counter')) return '筷子刚摆好，就听见师傅在喊下一桌的号。'
+      return m.weather.feel <= 0 ? '玻璃上结了一层霜。风从窗缝里漏进来。' : G.kitchens[m.s.loc][1]
     }
     if (served?.dish) return served.dish.flavor + ' ' + served.line
     if (served?.q) return served.line
@@ -336,6 +420,7 @@
       return G.issue(m.s) || '拿铲就计时。' + W.clock(G.hours(m.s).end) + ' 收火，没上桌不结钱。'
     if (choice)
       return m.chosen?.reason || '开票后不退款。' + (Winter.kitchen(m.s).limited ? '用掉本区今日热食票。' : '')
+    if (Winter.kitchen(m.s).locked) return '阀门裹上了冰壳。今天停火。'
     return m.port
       ? compact
         ? '点餐看碗和黑板，短工拿围裙。'
@@ -374,7 +459,8 @@
           '</div>'
         : m.ui.act('galleyview:off', m.p.order ? '退席' : '交班', 'gy-off', attr)
     }
-    if (!c && k) html += '<span class="gy-stop">' + G.hours(s).time + '　工钱 ' + currency(q.wage) + '</span>'
+    if (!c && k && !leaving)
+      html += '<span class="gy-stop">' + G.hours(s).time + '　工钱 ' + currency(q.wage) + '</span>'
     return html
   }
   function lobby(m) {
@@ -413,8 +499,23 @@
       '瞧瞧白鸥',
       'gy-hidden-label'
     )
-    if (!c) {
-      const present = served?.q?.guest ?? (port ? G.shiftTicket(s, 0).guest : (s.loc + 2) % 12)
+    if (locked.locked) {
+      const u = c ? 161 : 348,
+        v = c ? 138 : 150,
+        size = c ? 49 : 127
+      A.frozen(p, u, v, size)
+      spot(
+        'valve',
+        say('frost'),
+        u - size / 2,
+        v - size * 0.3,
+        size,
+        size * 0.63,
+        '结冰的阀门',
+        'gy-hidden-label'
+      )
+    } else if (!c) {
+      const present = served?.q?.guest ?? guestAt(s, 0)
       A.person(p, 354, 169, 58, present, 'happy')
       m.people.push({ x: 354, y: 169, size: 58, n: present, mood: 'eat' })
       spot(
@@ -450,7 +551,7 @@
         c ? 93 : 48,
         aw,
         c ? 130 : 153,
-        q ? '短工 · ' + table(q.number) : '已收工',
+        locked.locked ? '停工' : q ? (c ? '短工 ' + table(q.number) : '短工 · ' + table(q.number)) : '已收工',
         'gy-shift' + (caseWork ? ' gy-selected' : ''),
         '',
         '接单看围裙'
@@ -458,7 +559,7 @@
     } else {
       A.kitchen(p, c ? 279 : 643, c ? 210 : 170, c ? 64 : 98, 'pot')
       if (!locked.locked) mist(c ? 279 : 643, c ? 186 : 146, 39)
-      note(c ? 237 : 575, c ? 97 : 72, c ? 79 : 149, 36, locked.locked ? '停火' : W.zones[s.loc][0], 'gy-sign')
+      note(c ? 216 : 575, c ? 82 : 72, c ? 99 : 149, 36, locked.locked ? '停火' : W.zones[s.loc][0], 'gy-sign')
     }
     A.board(p, x, y, bw, bh)
     if (port && page === 'log') {
@@ -474,6 +575,7 @@
           ' ' +
           currency(row.amount) +
           ' ' +
+          (stove && c ? '<br>' : '') +
           (stove ? '连盘' + currency(G.bonus(stove, bill)) + ' 赶船赏' + currency(G.rush(stove, bill)) : '') +
           '</span>'
       })
@@ -481,7 +583,7 @@
         s.l.entries.some((r) => r.id.startsWith('galley/') && r.label.includes(fish[k][0]))
       )
       history += '<small>今冬 ' + caught.length + ' 种鱼获</small>'
-      note(x + 5, y + 6, bw - 10, bh - 37, history, 'gy-book')
+      note(x + 5, y + 6, bw - 10, bh - 37, history, 'gy-book gy-history')
     } else if (port && (caseWork || page === 'tips')) {
       const lines =
         caseWork && q
@@ -508,7 +610,8 @@
         y + 8,
         bw - 10,
         22,
-        '双潮铁板　' + (c ? G.hours(s).time.replaceAll(':00', '') + '时' : G.hours(s).time),
+        '双潮铁板　' +
+          (locked.locked ? '停火' : c ? G.hours(s).time.replaceAll(':00', '') + '时' : G.hours(s).time),
         'gy-chalktitle'
       )
       const hh = c ? 20 : 17
@@ -523,7 +626,7 @@
           hh,
           '<span>' + fish[k][3] + '</span><b>¥' + dish.fee + '</b>',
           'gy-chalk' + (k === choice ? ' gy-selected' : ''),
-          '',
+          locked.locked ? '' : 'sample.' + k,
           dish.meal.name + ' ¥' + dish.fee
         )
       })
@@ -537,7 +640,7 @@
           G.shop(s) +
           '</b><span>' +
           W.zones[s.loc][0] +
-          ' · 堂食</span><span>' +
+          (c ? ' 堂食</span><span>' : ' · 堂食</span><span>') +
           (locked.reason ||
             (locked.limited
               ? '今日凭票，限一份'
@@ -573,7 +676,10 @@
       const yy = main ? y2 : y1
       const diameter = c ? (main ? 115 : 103) : port ? 146 : 192
       const d = G.menu(s, main ? key + '.' + jar : key)
-      A.bowl(p, xx, yy, diameter, key, main ? jar : '', null, s.loc)
+      if (locked.locked) {
+        A.bowl(p, xx, yy, diameter, 'empty')
+        A.kitchen(p, xx, yy - diameter * 0.14, diameter * 0.78, 'lid')
+      } else A.bowl(p, xx, yy, diameter, key, main ? jar : '', null, s.loc)
       if (!d.reason) mist(xx, yy - diameter * 0.19, diameter * 0.32)
       const hw = c ? (main ? 124 : 108) : port ? 159 : 205
       spot(
@@ -585,7 +691,7 @@
         diameter * 0.72 + 18,
         (main ? fish[key][3] : d.meal.name) + ' ¥' + d.fee,
         'gy-bowl' + (choice === key ? ' gy-selected' : ''),
-        '',
+        locked.locked ? '' : 'sample.' + key,
         d.meal.name + ' ¥' + d.fee
       )
     }
@@ -603,19 +709,29 @@
           c ? 61 : 57,
           sides[key][0],
           'gy-jar' + (jar === key ? ' gy-selected' : ''),
-          key
+          locked.locked ? '' : 'pickle.' + key
         )
       })
     const xx = c ? 273 : 665,
       yy = c ? 285 : 272,
       size = c ? 81 : 139
     A.till(p, xx, yy, size)
+    spot(
+      'till',
+      locked.locked ? say('frost') : say('till'),
+      xx - size * 0.46,
+      yy - size * 0.33,
+      size * 0.92,
+      size * 0.67,
+      '查价',
+      'gy-hidden-label'
+    )
     note(
       xx - size * 0.33,
       yy - size * 0.29,
       size * 0.64,
       size * 0.19,
-      chosen ? '¥' + chosen.fee : caseWork ? '短 工' : '开 票',
+      locked.locked ? '停 火' : chosen ? '¥' + chosen.fee : caseWork ? '短 工' : '开 票',
       'gy-led'
     )
     if (caseWork) {
@@ -713,6 +829,24 @@
       '</span>'
     )
   }
+  function plated(p, q, k, x0, stepY, dishWidth) {
+    const pieces = q.items
+    A.crockery(p, x0, stepY, dishWidth * 0.87)
+    p.ellipse(x0, stepY - 4, Math.round(dishWidth * 0.35), Math.round(dishWidth * 0.13), '#ffedc1')
+    pieces.forEach((piece, i) =>
+      A.food(
+        p,
+        x0 + dishWidth * 0.21 * (i - (pieces.length - 1) / 2),
+        stepY - 9 + i * 3,
+        dishWidth * (pieces.length > 1 ? 0.5 : 0.69),
+        piece,
+        'gold',
+        true
+      )
+    )
+    A.side(p, x0 + dishWidth * 0.31, stepY + 5, dishWidth * 0.22, k.side)
+    if (k.lid) A.kitchen(p, x0, stepY - 12, dishWidth * 0.79, 'lid')
+  }
   function hall(m) {
     const { s, q, stove: k, pix: p, w, compact: c, note, spot, mist } = m
     const { rect, ellipse, line, patch, shape, halo, rand } = p
@@ -742,7 +876,7 @@
       const y = i > 1 ? nearY : c ? 154 : 125
       const scale = i > 1 ? 1 : 0.86
       const ww = width * scale
-      const guest = i === q.number ? q.guest : G.shiftTicket(s, i, m.p.at).guest
+      const guest = guestAt(s, i)
       const hh = ww * 0.26
       const mood = i < q.number ? 'happy' : i === q.number && k.spill ? 'frown' : 'guest'
       ellipse(x, y + hh, Math.round(ww * 0.54), Math.round(hh * 0.55), '#1c1426a1')
@@ -854,29 +988,14 @@
         c ? 70 : 45,
         c ? 92 : 138,
         c ? 57 : 51,
-        '<b>' + table(q.number) + ' · ' + sides[q.side][0] + '</b><span>' + q.name + '</span>',
+        '<b>' + table(q.number) + (c ? ' ' : ' · ') + sides[q.side][0] + '</b><span>' + q.name + '</span>',
         'gy-ticket'
       )
     }
     const dishWidth = chosen ? (c ? 84 : 148) : c ? 163 : 198
     A.wood(p, x0 - dishWidth * 0.55, stepY - dishWidth * 0.19, dishWidth * 1.1, dishWidth * 0.39)
-    const pieces = q.items
-    A.crockery(p, x0, stepY, dishWidth * 0.87)
-    ellipse(x0, stepY - 4, Math.round(dishWidth * 0.35), Math.round(dishWidth * 0.13), '#ffedc1')
-    pieces.forEach((piece, i) =>
-      A.food(
-        p,
-        x0 + dishWidth * 0.21 * (i - (pieces.length - 1) / 2),
-        stepY - 9 + i * 3,
-        dishWidth * (pieces.length > 1 ? 0.5 : 0.69),
-        piece,
-        'gold',
-        true
-      )
-    )
-    A.side(p, x0 + dishWidth * 0.31, stepY + 5, dishWidth * 0.22, k.side)
-    if (G.warm(k, q)) mist(x0, stepY - 25, 31)
-    if (k.lid) A.kitchen(p, x0, stepY - 12, dishWidth * 0.79, 'lid')
+    plated(m.platter, q, k, x0, stepY, dishWidth)
+    if (G.warm(k, q)) mist(x0, stepY - 25, 31, 'dish')
     const cents = q.wage + G.bonus(k, q)
     const label =
       table(q.number) +
@@ -887,7 +1006,7 @@
       '</b>'
     const hitWidth = dishWidth * 1.08
     if (k.spill) {
-      patch(x0 - 39, stepY, 89, 36, ['#cd4819', '#e89532', '#ffb751'], 40, 5, 3)
+      m.platter.patch(x0 - 39, stepY, 89, 36, ['#cd4819', '#e89532', '#ffb751'], 40, 5, 3)
       const dx = c ? 268 : 571
       rect(dx - 25, stepY - 17, 50, 33, '#202039')
       rect(dx - 24, stepY - 18, 48, 31, '#99b5ae')
@@ -942,7 +1061,7 @@
       const xx = c ? 160 + i * 45 : 249 + 92 * i
       const delivered = i < q.number,
         owner = i === q.number
-      const guest = owner ? q.guest : G.shiftTicket(s, i, m.p.at).guest
+      const guest = guestAt(s, i)
       const yy = c ? 91 : 78
       const size = c ? (owner ? 41 : 38) : owner ? 64 : 55
       const sour =
@@ -982,7 +1101,7 @@
         '<b>' +
           heat +
           ' · 连盘赏 ' +
-          currency(k.remade ? 0 : q.bonus) +
+          currency(G.bonus(k, q)) +
           '</b><span>' +
           (q.cold ? '风硬，盖好盘。' : next ? '可先备' + table(q.number + 1) + '，上桌换单。' : '收火前端完。') +
           '</span>',
@@ -1024,7 +1143,9 @@
         )
         if (Object.hasOwn(tools, m.motion) && id === m.repeat)
           m.flight = { x: cx + 18, y: cy - 13, u: cx - 17, v: cy + 6, kind: m.motion, peak: 0, ms: 320 }
-        const label = (following ? '下桌 ' : '') + fish[key][0]
+        if (op && (!c || order.length < 3))
+          A.kitchen(p, c ? cx - dx * 0.33 : xx + dx * 0.55, c ? cy : cy - 13, c ? 28 : 24, op)
+        const label = (following ? table(q.number + 1) + ' ' : '') + fish[key][0]
         const action = op ? tools[op] : '下锅'
         spot(
           'raw.' + id,
@@ -1034,9 +1155,9 @@
           dx,
           dy,
           c
-            ? '<span>' + (following ? '下桌' : fish[key][0]) + '·' + action + '</span>'
+            ? '<span>' + (following ? table(q.number + 1) : fish[key][0]) + '·' + action + '</span>'
             : '<span>' + label + '<br><b>' + action + '</b></span>',
-          'gy-raw' + (selection === id ? ' gy-selected' : ''),
+          'gy-raw' + (selection === id ? ' gy-selected' : '') + (op && hand === 'tool.' + op ? ' gy-match' : ''),
           'raw.' + id,
           label + ' · ' + action,
           foodKeys[i]
@@ -1061,7 +1182,7 @@
         aw / 4,
         rackH,
         tools[tool],
-        'gy-tool',
+        'gy-tool' + (hand.startsWith('raw.') && G.needed(k, q, hand.slice(4)) === tool ? ' gy-match' : ''),
         'tool.' + tool,
         tools[tool],
         keys[i]
@@ -1097,7 +1218,7 @@
           food: pan.key,
           color,
           size: size * 0.65,
-          peak: turning ? size * 0.43 : 28,
+          peak: turning ? size * (c ? 0.165 : 0.245) : 28,
           ms: turning ? 420 : 270,
         }
       }
@@ -1311,10 +1432,13 @@
         18,
         (next ? '下桌可先备 · ' : '') +
           (q.cold ? '风大 ' : '') +
-          '头盘 ' +
-          (q.warm + Number(k.lid) * 2) +
-          ' 分钟内 · 连盘赏 ' +
-          currency(k.remade ? 0 : q.bonus),
+          (Object.keys(k.tray).length
+            ? G.warm(k, q)
+              ? '头盘余 ' + (q.warm + Number(k.lid) * 2 - G.oldest(k)) + ' 分钟'
+              : '头盘已凉'
+            : '头盘 ' + q.warm + ' 分钟内') +
+          ' · 连盘赏 ' +
+          currency(G.bonus(k, q)),
         'gy-warm'
       )
   }
@@ -1336,7 +1460,12 @@
       const xx = c ? 193 : 390
       A.person(b, xx, top - (c ? 60 : 62), c ? 113 : 128, 6, 'chef')
       spot('chef', 'galleyview:chat', xx - 54, top - 120, 108, 114, action, 'gy-chat')
-      A.kitchen(b, c ? 272 : 531, top - 34, c ? 79 : 112, meal.key === 'soup' ? 'pot' : 'rice')
+      m.people.push({ x: xx, y: top - (c ? 60 : 62), size: c ? 113 : 128, n: 6, mood: 'chef' })
+      const potX = c ? 272 : 531,
+        potW = c ? 79 : 112
+      A.kitchen(b, potX, top - 34, potW, 'boil')
+      m.pot = { x: potX, y: top - 34 - potW * 0.17, w: potW }
+      spot('stove', 'galleyview:pot', c ? 247 : 470, top - 128, c ? 70 : 114, 124, '看灶', 'gy-hidden-label')
       mist(c ? 272 : 531, top - 64, 32)
       if (!c) {
         A.kitchen(b, 251, 171, 114, 'pot')
@@ -1437,8 +1566,11 @@
         const xx = c ? 55 + i * 105 : 160 + i * 224
         const size = c ? 98 : 184
         const yy = c ? 229 : 195
-        if (occupied) A.person(b, xx, yy - (c ? 41 : 50), c ? 73 : 93, (s.loc + 4 + i) % 12)
-        else {
+        if (occupied) {
+          const guest = (s.loc + 4 + i) % 12
+          A.person(b, xx, yy - (c ? 41 : 50), c ? 73 : 93, guest, 'happy')
+          m.people.push({ x: xx, y: yy - (c ? 41 : 50), size: c ? 73 : 93, n: guest, mood: 'eat' })
+        } else {
           A.wood(b, xx - size * 0.24, yy - 36, size * 0.48, 45)
           b.rect(xx - size * 0.2, yy - 31, size * 0.4, 20, '#793b32')
         }
@@ -1465,9 +1597,39 @@
       if (!c) {
         A.person(b, 168, 174, 75, (s.loc + 5) % 12)
         A.wood(b, 80, 202, 218, 35)
-        A.bowl(b, 170, 207, 68, 'soup')
+        A.bowl(b, 170, 207, 68, 'soup', '', null, s.loc)
+        m.people.push({ x: 168, y: 174, size: 75, n: (s.loc + 5) % 12, mood: 'eat' })
         A.person(b, 610, 171, 86, (s.loc + 3) % 12)
         A.wood(b, 513, 208, 209, 29)
+        A.bottle(b, 580, 211, 30, '#c56027')
+        m.people.push({ x: 610, y: 171, size: 86, n: (s.loc + 3) % 12, mood: 'guest' })
+      }
+      if (p?.seat?.startsWith('stove')) {
+        const u = c ? 72 : 313,
+          v = top - 35
+        A.metal(b, u - 42, v - 30, 84, 65)
+        b.rect(u - 31, v - 21, 62, 44, '#21131e')
+        for (let i = 0; i < 7; i++) {
+          b.rect(u - 27 + i * 8, v - 15, 4, 33, '#cb5018')
+          b.rect(u - 26 + i * 8, v - 13, 2, 28, '#ffd057')
+        }
+        b.halo(u, v, 104, '#ff521684')
+        A.kitchen(b, u, v - 56, 64, 'tea')
+        mist(u, v - 80, 23)
+      } else if (p?.seat?.startsWith('counter')) {
+        const u = c ? 71 : 329
+        A.wood(b, u - 58, top - 10, 116, 16, true)
+        for (let i = 0; i < 5; i++) A.crockery(b, u - 20, top - 15 - i * 5, 55)
+        A.bottle(b, u + 27, top - 12, 44, '#a83827')
+        A.bottle(b, u + 41, top - 11, 39, '#ae8633')
+      } else if (p?.seat) {
+        const u = c ? 78 : 312
+        b.rect(u - 5, 0, 10, top - 5, '#542d2c')
+        b.rect(u - 3, 0, 2, top - 5, '#bf764d')
+        b.rect(u + 3, 0, 1, top - 5, '#ffb863')
+        b.patch(u - 42, top - 65, 76, 48, ['#fff2d58b', '#eaf1f299', '#afceeb82'], 99, 2, 4)
+        b.rect(u - 12, top - 44, 25, 5, '#141934')
+        b.rect(u - 11, top - 44, 14, 3, '#d5cab1')
       }
       A.gull(b, w * 0.54, top - 27, 61, bird % 2)
       spot('bird', 'galleyview:bird', w * 0.54 - 30, top - 55, 60, 53, '白鸥', 'gy-hidden-label')
@@ -1492,8 +1654,15 @@
       const tea = c ? 46 : 178,
         ty = c ? 461 : 319
       A.kitchen(b, tea, ty, c ? 64 : 107, 'tea')
+      if (p?.seat?.endsWith('+')) {
+        const tx = tea + (c ? 47 : 57)
+        A.crockery(b, tx, ty + 4, c ? 34 : 51, true)
+        b.ellipse(tx, ty + 5, c ? 6 : 10, c ? 3 : 4, '#bd8039')
+        b.rect(tx - 3, ty + 5, 6, 2, '#645731')
+        mist(tx, ty, 10)
+      }
       if (p?.seat && !p.seat.endsWith('+')) {
-        const reason = Hydration.gate(s, 150)
+        const reason = Hydration.gate(s, 150) || Hydration.intake(s) > 29850
         spot(
           'tea',
           reason ? say('full') : cook('tea'),
@@ -1530,7 +1699,7 @@
       )
     }
   }
-  function draw(el, m) {
+  function draw(el, m, sceneryOnly) {
     const width = el.clientWidth,
       height = el.clientHeight
     m.compact = width / height < 1.1
@@ -1540,7 +1709,7 @@
     m.pix = CampPixel.create(canvas, 5820 + m.s.loc, w, h)
     m.clouds = []
     m.people = []
-    m.flight = null
+    m.flight = m.pot = null
     m.mist = (x, y, size, type = 'steam') => m.clouds.push({ x, y, size, type })
     el.classList.toggle('gy-compact', m.compact)
     el.classList.toggle('gy-working', !!m.stove)
@@ -1590,23 +1759,35 @@
         attr
       )
     }
-    if (m.stove?.carrying) hall(m)
-    else if (m.stove) station(m)
+    if (m.stove?.carrying) {
+      let tray = el.querySelector('.gy-platter')
+      if (!tray) {
+        tray = document.createElement('canvas')
+        tray.className = 'gy-platter'
+        tray.setAttribute('aria-hidden', 'true')
+        canvas.after(tray)
+      }
+      m.platter = CampPixel.create(tray, 3012, w, h)
+      hall(m)
+    } else if (m.stove) station(m)
     else if (m.d || served?.dish) dining(m)
     else lobby(m)
+    if (!m.p && !served?.dish && Winter.kitchen(m.s).locked)
+      m.pix.fade(0, 34, w, h - 34, '#294c7433', '#11244962')
     const message = explain(m)
-    el.querySelector('.gy-links').innerHTML =
-      front(m) +
-      '<div class="gy-spots" ' +
-      (leaving ? 'inert' : '') +
-      '>' +
-      buttons +
-      '</div><div class="gy-speech" role="status">' +
-      message +
-      '</div>'
+    if (!sceneryOnly)
+      el.querySelector('.gy-links').innerHTML =
+        front(m) +
+        '<div class="gy-spots" ' +
+        (leaving ? 'inert' : '') +
+        '>' +
+        buttons +
+        '</div><div class="gy-speech" role="status">' +
+        message +
+        '</div>'
     const glass = el.querySelector('.gy-effects')
     m.fx = CampPixel.create(glass, 948, w, h)
-    if (m.stove) {
+    if (m.stove && !sceneryOnly) {
       const prev = watch?.dataset.left
       watch = el.querySelector('.gy-watch')
       if (prev !== undefined) watch.dataset.left = prev
@@ -1615,6 +1796,7 @@
   }
   function details(m, p, t, now) {
     const { rect, line, ellipse, ctx } = p
+    if (m.pot) A.simmer(p, m.pot.x, m.pot.y, m.pot.w, m.d.key, m.s.loc, t)
     for (const { x, y, size, n, mood } of m.people) {
       const k = size / 64,
         phase = (t + n * 23) % 63
@@ -1646,7 +1828,13 @@
           line(dx - q * k, dy + 4 * k, dx + 7 * k - q * k, dy - 7 * k, '#8a4231', 2)
           line(dx - q * k, dy + 4 * k, dx + 7 * k - q * k, dy - 7 * k, '#eba644')
         }
-      } else if (mood === 'chef' || [0, 2, 5].includes(n)) {
+      } else if (n === 2) {
+        const v = phase % 19
+        if (v < 9) line(x - 19 * k, y - 3 * k, x - (21 + v) * k, y - 5 * k, '#ffe396', 2)
+      } else if (n === 5) {
+        const v = Math.sin(phase * 0.5) * 3 * k
+        line(x - 12 * k, y + 10 * k + v, x + 10 * k, y + 19 * k - v, '#bb9c5a', 2)
+      } else if (mood === 'chef' || n === 0) {
         const rise = phase % 13
         ctx.globalAlpha = (13 - rise) / 20
         ellipse(x + Math.sin(phase) * k * 3, y + (10 - rise) * k, 2, 2, '#fff4cc')
@@ -1688,6 +1876,7 @@
     const t = Math.floor(now / 90)
     details(m, p, t, now)
     for (const { x, y, size, type } of clouds) {
+      if (type === 'dish' && m.platter.ctx.canvas.hidden) continue
       const ash = type === 'burn',
         oil = type === 'oil'
       const n = ash ? 32 : oil ? 13 : 20
@@ -1717,10 +1906,24 @@
     }
     ctx.globalAlpha = 1
     if (m.weather.precip || m.weather.sky.includes('雪')) {
-      for (let i = 0; i < 55; i++) {
-        const x = (i * 59 + t) % w,
-          y = (i * 137 + t * 2) % (m.stove ? 80 : 159)
-        if (x > w * 0.16 && x < w * 0.81) rect(x, y, 2, 1, '#edf8ffb0')
+      const { wx, reach, top } = m.glass
+      const wet = m.weather.temp > 2 && !m.weather.sky.includes('雪')
+      const direction = m.weather.dir.includes('东') ? -1 : 1
+      const slip = direction * Math.max(1, Math.round(m.weather.wind * 0.22))
+      for (let i = 0; i < reach * 0.13; i++) {
+        const x = wx + ((((i * 59 + t * slip) % reach) + reach) % reach),
+          y = (i * 137 + t * (wet ? 8 : 2)) % top
+        if (
+          y < 29 ||
+          x < wx + 6 ||
+          x > wx + reach - 8 ||
+          m.people.some(
+            (person) => Math.abs(x - person.x) < person.size * 0.47 && Math.abs(y - person.y) < person.size * 0.6
+          )
+        )
+          continue
+        if (wet) p.line(x, y, x + slip, y + 6, '#dcecff8e')
+        else rect(x, y, i % 4 ? 2 : 1, i % 3 ? 1 : 2, '#edf8ffaf')
       }
     }
   }
@@ -1734,12 +1937,15 @@
       if (object.isConnected) object.dataset.go = prior
     }
     const mousedown = (element, source, command) => fire(element, command || route(m, source))
-    let grip
+    let grip,
+      prevent = false
     function release() {
       if (!grip) return
       grip.ghost?.remove()
+      grip.trace?.ctx.canvas.remove()
       grip.target?.classList.remove('gy-drop')
       grip.source.classList.remove('gy-grab')
+      if (m.platter) m.platter.ctx.canvas.hidden = false
       grip = null
     }
     function result(e, under) {
@@ -1773,12 +1979,16 @@
         if (kind === 'tray' && to.startsWith('guest.')) return route(m, to, from)
         if (kind === 'fire' && to.startsWith('fire.')) return route(m, to)
       } else if (m.p?.order) {
-        if (from === 'ticket' && to === 'chef') return cook('cook', spice)
-        if (kind === 'spice' && to === 'ticket') return 'galleyview:season:' + key
+        if (from === 'ticket' && (to === 'chef' || to === 'stove')) return cook('cook', spice)
+        if (kind === 'spice' && ['ticket', 'chef', 'stove'].includes(to)) return 'galleyview:season:' + key
         if (from === 'meal' && to?.startsWith('seat.')) return under.dataset.go
         if (kind === 'pass' && e.clientY - grip.y > 33) return grip.source.dataset.go
         if (from === 'sticks' && to === 'eat') return cook('eat')
         if (from === 'eat' && e.clientY - grip.y > 35) return cook('eat')
+      } else if (to === 'till' || to === 'pay') {
+        if (kind === 'sample' || kind === 'pickle') return grip.source.dataset.go
+      } else if (kind === 'pickle' && to?.startsWith('dish.') && !['dish.0', 'dish.1'].includes(to)) {
+        return 'galleyview:pair:' + under.dataset.grab.split('.')[1] + '.' + key
       }
     }
     function ghost(grab) {
@@ -1786,10 +1996,15 @@
       const node = document.createElement('canvas')
       node.className = 'gy-ghost'
       const p = CampPixel.create(node, 122, 100, 80)
-      if (kind === 'raw') A.food(p, 50, 40, 90, G.ingredient(m.q, key))
+      if (kind === 'sample') A.bowl(p, 50, 40, 97, key, mains.includes(key) ? jar : '', null, m.s.loc)
+      else if (kind === 'pickle') A.side(p, 50, 36, 60, key)
+      else if (kind === 'raw') A.food(p, 50, 40, 90, G.ingredient(m.q, key))
       else if (kind === 'pan') A.food(p, 50, 40, 89, m.stove.pans[slots.indexOf(key)].key, 'gold', true)
       else if (kind === 'wipe') p.rect(18, 26, 64, 29, '#85bcb1')
-      else if (kind === 'tray' || kind === 'carry') A.bowl(p, 50, 40, 98, m.q.items[0], m.stove.side)
+      else if (kind === 'carry' || (kind === 'tray' && G.ready(m.stove, m.q))) {
+        plated(p, m.q, m.stove, 50, 44, 97)
+        if (kind === 'carry') m.platter.ctx.canvas.hidden = true
+      } else if (kind === 'tray') A.crockery(p, 50, 40, 97)
       else if (kind === 'side') A.side(p, 50, 36, 60, key)
       else if (kind === 'spice') A.shaker(p, 50, 41, 50, key)
       else if (kind === 'ticket') A.board(p, 23, 10, 54, 61, true)
@@ -1799,6 +2014,36 @@
       else A.kitchen(p, 50, 40, 80, kind === 'tool' ? key : kind)
       el.append(node)
       return node
+    }
+    function track(x, y) {
+      if (!grip.trace) {
+        const node = document.createElement('canvas')
+        node.className = 'gy-track'
+        el.append(node)
+        grip.trace = CampPixel.create(node, 114, m.w, m.h)
+      }
+      const { ctx, line, ellipse, rect } = grip.trace
+      ctx.clearRect(0, 0, m.w, m.h)
+      const startX = m.w / 2,
+        startY = m.compact ? 443 : 348
+      const crossed = grip.lane
+      const gateX = crossed ? startX + (crossed === 'left' ? -1 : 1) * (m.compact ? 81 : 103) : x
+      const gateY = crossed ? m.lineY : y
+      const spill = crossed && crossed !== m.q.lane
+      const hue = spill ? '#ffc476' : '#fcefa5'
+      line(startX, startY, gateX, gateY, hue, 2, 6)
+      if (crossed) {
+        line(gateX, gateY, x, y, hue, 2, 6)
+        ellipse(gateX, gateY, 10, 10, spill ? '#c23e26' : '#376554')
+        if (spill) {
+          rect(gateX - 1, gateY - 7, 3, 9, '#ffe9bd')
+          rect(gateX - 1, gateY + 4, 3, 3, '#ffe9bd')
+          for (let i = 0; i < 6; i++) ellipse(x - 23 + i * 6, y + 10 + i, 3, 2, '#ec7826')
+        } else {
+          line(gateX - 5, gateY, gateX - 1, gateY + 4, '#ffedab', 2)
+          line(gateX - 1, gateY + 4, gateX + 5, gateY - 5, '#ffedab', 2)
+        }
+      }
     }
     function drag(e) {
       if (grip?.id !== e.pointerId) return
@@ -1823,6 +2068,7 @@
           Math.abs(xx - m.w / 2) > (m.compact ? 18 : 37)
         )
           grip.lane = xx < m.w / 2 ? 'left' : 'right'
+        track(xx, yy)
       }
       grip.go = below && el.contains(below) ? result(e, under) : null
       if (
@@ -1837,7 +2083,6 @@
       grip.target = grip.go ? under || grip.source : null
       grip.target?.classList.add('gy-drop')
     }
-    let prevent = false
     el.addEventListener(
       'click',
       (e) => {
@@ -1875,30 +2120,37 @@
       },
       { signal }
     )
-    for (const event of ['pointercancel', 'lostpointercapture']) el.addEventListener(event, release, { signal })
-    window.addEventListener(
-      'blur',
-      () => {
-        release()
-        save()
-      },
-      { signal }
-    )
-    window.addEventListener('pagehide', save, { signal })
-    window.addEventListener(
-      'focus',
-      () => {
-        if (watch) tick()
-      },
-      { signal }
-    )
+    m.cancel = () => {
+      prevent = true
+      release()
+    }
+    function suspend() {
+      m.cancel()
+      save()
+    }
+    signal.addEventListener('abort', release, { once: true })
+    function resume() {
+      if (watch) tick()
+    }
+    for (const event of ['pointercancel', 'lostpointercapture'])
+      el.addEventListener(
+        event,
+        (e) => {
+          if (grip?.id !== e.pointerId) return
+          prevent = true
+          release()
+        },
+        { signal }
+      )
+    for (const event of ['blur', 'pagehide']) window.addEventListener(event, suspend, { signal })
+    for (const event of ['focus', 'pageshow']) window.addEventListener(event, resume, { signal })
+    document.addEventListener('freeze', suspend, { signal })
+    document.addEventListener('resume', resume, { signal })
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) {
-          release()
-          save()
-        } else if (watch) tick()
+        if (document.hidden) suspend()
+        else resume()
       },
       { signal }
     )
@@ -1974,8 +2226,10 @@
     function redraw(force) {
       const box = el.clientWidth + 'x' + el.clientHeight
       if ((!force && size === box) || !el.isConnected) return
+      const sameFrame = size === box
+      if (size && !sameFrame) m.cancel?.()
       size = box
-      draw(el, m)
+      draw(el, m, sameFrame)
       animate(m, reduce ? 0 : performance.now() - opened)
     }
     redraw(true)

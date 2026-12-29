@@ -82,6 +82,15 @@ assert.equal(settled.workMinutes, (settled.t - base.t) / 60)
 const broken = structuredClone(settled)
 G.bills(broken)[1].id = G.bills(broken)[1].id.replace('!11010!', '!01010!')
 assert.equal(Slot.decode(JSON.stringify(broken)), null)
+const nearClose = { ...base, t: 20 * W.H - 31 * 60, lastMeal: 20 * W.H - 31 * 60, lastRest: 14 * W.H }
+const late = work(
+  step(nearClose, 'take'),
+  'cut:eel glaze:eel rice lay:left.eel fire:left fire:even flip:left side:kelp lift:left cut:next side:radish side:kelp pass'
+)
+const handoff = serve(late)
+assert.equal(handoff.galleyShift, undefined)
+assert.equal(handoff.l.cash - nearClose.l.cash, 800)
+denied(handoff, 'galley', 'take')
 const out = step(follow, 'quit')
 assert.equal(out.l.cash, follow.l.cash)
 assert.equal(G.current(out).number, 1)

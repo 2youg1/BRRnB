@@ -779,7 +779,7 @@
         q.wage / 100 +
         detail +
         (fast ? '，赶船赏 ¥' + fast / 100 : '，没赶上船') +
-        '。'
+        (line !== 'n' && !s.galleyShift ? '。摊主接手了下桌的料。' : '。')
     )
   }
   globalThis.Galley = Object.freeze({
