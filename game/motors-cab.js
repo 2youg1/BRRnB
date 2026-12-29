@@ -240,7 +240,17 @@
         reset()
       }
     }
+    const switches = new Map()
+    function captureLever(el, id) {
+      el.setPointerCapture(id)
+      switches.set(id, el)
+    }
     function freeze() {
+      for (const [id, el] of switches) {
+        if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
+      }
+      switches.clear()
+      gear?.querySelector('.mx-active')?.classList.remove('mx-active')
       interrupted = !!get().car?.speed
       reset()
       paint(get(), foot())
@@ -341,7 +351,7 @@
     }
     if (gear) {
       const update = (e) => {
-        if (!gear.hasPointerCapture(e.pointerId)) return
+        if (switches.get(e.pointerId) !== gear || !gear.hasPointerCapture(e.pointerId)) return
         const box = gear.getBoundingClientRect()
         const u = (e.clientX - box.left) / box.width,
           v = (e.clientY - box.top) / box.height
@@ -353,7 +363,7 @@
       listen(gear, 'pointerdown', (e) => {
         if (e.button !== 0 || locked()) return
         e.preventDefault()
-        gear.setPointerCapture(e.pointerId)
+        captureLever(gear, e.pointerId)
         update(e)
       })
       listen(gear, 'pointermove', update)
@@ -361,7 +371,10 @@
         const chosen = update(e)
         if (chosen) chosen.click()
       })
-      listen(gear, 'lostpointercapture', () => gear.querySelector('.mx-active')?.classList.remove('mx-active'))
+      listen(gear, 'lostpointercapture', (e) => {
+        switches.delete(e.pointerId)
+        gear.querySelector('.mx-active')?.classList.remove('mx-active')
+      })
       gear.addEventListener(
         'click',
         (e) => {
@@ -386,7 +399,7 @@
       listen(key, 'pointerdown', (e) => {
         if (e.button !== 0) return
         e.preventDefault()
-        key.setPointerCapture(e.pointerId)
+        captureLever(key, e.pointerId)
         start = [e.clientX, e.clientY]
         aim(e)
       })
@@ -394,7 +407,7 @@
         if (key.hasPointerCapture(e.pointerId)) aim(e)
       })
       listen(key, 'pointerup', (e) => {
-        if (!key.hasPointerCapture(e.pointerId)) return
+        if (switches.get(e.pointerId) !== key || !key.hasPointerCapture(e.pointerId)) return
         aim(e)
         const rect = key.getBoundingClientRect()
         if (
@@ -405,7 +418,8 @@
         )
           key.click()
       })
-      listen(key, 'lostpointercapture', () => {
+      listen(key, 'lostpointercapture', (e) => {
+        switches.delete(e.pointerId)
         twist = null
         dirty = true
       })
@@ -453,6 +467,8 @@
       }
     })
     listen(window, 'blur', freeze)
+    listen(window, 'pagehide', freeze)
+    listen(document, 'freeze', freeze)
     listen(window, 'resize', size)
     listen(document, 'visibilitychange', freeze)
     signal.addEventListener('abort', () => cancelAnimationFrame(raf), { once: true })
