@@ -148,19 +148,231 @@
       rect(-11, -8, 23, 2, brass)
     })
   }
+  function tao(p, look) {
+    const { ellipse, rect, line, shape, path } = p
+    const shadow = '#b76f53',
+      face = '#e6a76d',
+      bright = '#ffd094',
+      grey = '#829598',
+      white = '#d0cbb2',
+      deep = '#364456'
+    shape([-45, 0, -43, -17, -35, -23, -22, -26, -15, -30, 18, -30, 25, -25, 38, -21, 44, -13, 45, 0], ink)
+    shape([-41, -1, -40, -15, -34, -20, -14, -27, 15, -27, 36, -19, 41, -12, 41, -1], '#273f65')
+    for (let i = -32; i <= 32; i += 4) line(i, -17, i + 2, -1, '#344f71')
+    shape([-20, -24, 18, -24, 13, -7, 1, 0, -14, -8], white)
+    shape([-14, -22, 14, -22, 10, -14, 1, -7, -10, -15], cream)
+    shape([-5, -17, 6, -17, 3, -10, 6, -1, -3, 0, -2, -10], '#173052')
+    line(-2, -11, 4, -14, brass)
+    line(-2, -4, 3, -7, gold)
+    for (const d of [-1, 1]) {
+      shape([d * 17, -24, d * 28, -19, d * 21, -15, d * 24, -10, d * 11, -1, d * 5, -1], '#476486')
+      line(d * 17, -24, d * 6, -2, '#7492a5')
+      line(d * 31, -11, d * 30, -1, ink, 2)
+      rect(d * 22 - 5, -14, 9, 3, '#20334c')
+      if (d < 0) for (let i = 0; i < 3; i++) rect(-26 + i * 3, -14, 2, 4, gold)
+      else {
+        rect(20, -16, 9, 4, brass)
+        rect(21, -16, 7, 2, cream)
+      }
+      ellipse(d * 24, -39, 5, 7, ink)
+      ellipse(d * 24, -39, 3, 5, shadow)
+      ellipse(d * 24, -40, 2, 3, face)
+    }
+    shape(
+      [
+        -26, -49, -23, -62, -19, -67, -10, -65, -5, -70, 13, -70, 20, -65, 24, -65, 27, -56, 23, -32, 14, -21, 7,
+        -18, -13, -18, -23, -27,
+      ],
+      ink
+    )
+    shape(
+      [-24, -54, -22, -62, -15, -64, -11, -61, -4, -67, 11, -68, 18, -63, 23, -63, 25, -54, 22, -36, -20, -34],
+      deep
+    )
+    shape([-22, -53, -21, -59, -15, -61, -9, -58, -3, -64, 11, -65, 18, -61, 23, -57, 21, -40, -19, -39], grey)
+    shape(
+      [-19, -49, -16, -56, -7, -54, 9, -60, 18, -57, 21, -49, 21, -32, 13, -23, 6, -20, -12, -20, -21, -28],
+      shadow
+    )
+    shape([-19, -45, -15, -54, -9, -53, 8, -58, 15, -57, 18, -47, 18, -32, 10, -25, -8, -24, -18, -31], face)
+    path([-22, -53, -21, -59, -15, -61, -9, -58, -3, -64, 11, -65, 18, -61], white, 2)
+    path([-7, -60, 0, -63, 8, -63], cream)
+    path([2, -60, 9, -62, 16, -59], white)
+    path([-9, -51, 0, -52, 8, -52], shadow)
+    rect(-3, -49, 12, 1, '#c58560')
+    for (const d of [-1, 1]) {
+      const a = d * 10
+      line(a + 6 * d, -45, a + 4 * d, -47, deep, 2)
+      line(a + 4 * d, -47, a - 5 * d, -44, deep, 3)
+      line(a + 4 * d, -48, a - 5 * d, -45, grey)
+      rect(a - 4, -41, 9, 3, cream)
+      line(a - 5, -42, a + 4, -42, hair, 2)
+      rect(a - 2, -41, 3, 4, hair)
+      rect(a - 6, -36, 8, 1, shadow)
+      line(a + 4 * d, -35, a + 7 * d, -33, shadow)
+      line(d * 21, -52, d * 21, -39, white, 2)
+      rect(a - 6, -33, 3, 1, '#ffd097')
+    }
+    shape([-1, -42, -5, -34, 1, -33, 5, -35, 1, -36], shadow)
+    rect(-2, -36, 5, 2, bright)
+    shape([-15, -26, -9, -32, -4, -34, 2, -32, 7, -33, 14, -28, 16, -25, 6, -27, 1, -29, -3, -28, -9, -27], deep)
+    line(-10, -30, -3, -33, grey, 2)
+    line(4, -32, 11, -29, white)
+    path([-5, -26, -2, -25, 4, -26], '#703e38')
+    rect(-4, -22, 10, 2, white)
+    for (const d of [-1, 1]) {
+      const x = d * (look ? 16 : 21)
+      ellipse(x, -3, 9, 6, ink)
+      ellipse(x, -3, 7, 5, shadow)
+      rect(x - 6, -7, 11, 5, face)
+      for (let i = -4; i <= 4; i += 3) rect(x + i, -4, 1, 4, '#af6345')
+    }
+    if (look) {
+      rect(-13, -10, 26, 10, '#ebdaa9')
+      rect(-10, -8, 15, 1, '#6a6761')
+      rect(-10, -5, 8, 1, '#8b7a66')
+      rect(6, -6, 4, 4, red)
+    } else {
+      rect(-8, -8, 20, 7, '#552b34')
+      rect(-6, -7, 15, 4, '#ae4835')
+      rect(-3, -13, 8, 7, '#7a3743')
+      rect(-5, -16, 12, 5, red)
+      rect(-4, -16, 8, 1, '#e98c54')
+    }
+  }
+  function folder(p, x, y, w, h) {
+    const { rect, line, shape, ellipse } = p
+    edge(p, x - 5, y - 5, w + 10, h + 11, '#733339', '#f5bd72', '#2e2636')
+    rect(x - 3, y - 2, w + 5, h + 6, '#c48858')
+    for (let j = 3; j >= 1; j--) {
+      rect(x + 1 - j, y + j, w + 2, h, '#986649')
+      rect(x + 1 - j, y + j, w, h - 1, '#ffc886')
+    }
+    paper(p, x, y, w, h)
+    p.fade(x + 1, y + 1, w * 0.075, h - 4, '#6f32414b', '#dfb77500', false)
+    p.fade(x + w * 0.88, y + 2, w * 0.117, h - 6, '#d6955300', '#99552b38', false)
+    for (let j = y + 11; j < y + h - 4; j += 16) {
+      ellipse(x + 6, j, 2, 2, '#713e39')
+      rect(x - 7, j - 1, 14, 3, ink)
+      rect(x - 6, j - 1, 13, 1, '#ebc281')
+      rect(x - 5, j, 11, 1, '#875f43')
+    }
+    line(x + 13, y + 3, x + 13, y + h - 6, '#b1423d68')
+    line(x + 15, y + 3, x + 15, y + h - 6, '#b1423d44')
+    const f = Math.min(w * 0.11, h * 0.16)
+    shape([x + w - f, y, x + w, y, x + w, y + f], '#6b4131')
+    shape([x + w - f, y, x + w, y + f, x + w - f, y + f], '#dda96b')
+    shape([x + w - f + 2, y, x + w - 1, y + f - 1, x + w - f + 2, y + f - 2], cream)
+  }
+  function form(p, x, y, w, h) {
+    paper(p, x + 3, y + 3, w, h, 'red')
+    paper(p, x - 2, y + 2, w, h, 'blue')
+    paper(p, x, y, w, h, 'blue')
+    const { line, ellipse, rect } = p
+    for (const i of [x + 6, x + w - 6]) {
+      for (let j = y + 8; j < y + h - 4; j += 10) {
+        ellipse(i, j + 1, 2, 2, '#f7d7aa')
+        ellipse(i, j, 2, 2, '#815540')
+      }
+    }
+    for (const i of [x + 11, x + w - 11]) line(i, y + 1, i, y + h - 4, '#1d64658f', 1, 2)
+    for (const j of [y + 4, y + h - 6]) rect(x + 11, j, w - 22, 1, '#33747494')
+    p.fade(x + w * 0.45, y + 1, w * 0.06, h - 4, '#e1f9c700', '#8fb7a762', false)
+    rect(x + w * 0.51, y + 1, 1, h - 4, '#ffffff5a')
+    rect(x + 19, y - 3, 7, 9, '#795b3d')
+    rect(x + 20, y - 3, 5, 8, '#d7b57a')
+    rect(x + 20, y - 3, 5, 1, cream)
+    rect(x + 21, y - 1, 2, 6, '#938554')
+  }
+  function clip(p, x, y, w, h) {
+    const { rect, line, ellipse } = p
+    const m = x + w * 0.5
+    rect(x + 2, y + 5, w, h - 3, '#222d3d76')
+    rect(x, y, w, h - 3, '#e9d5a1')
+    rect(x, y, w, 2, '#d29253')
+    line(x + 3, y + h - 7, x + w - 4, y + h - 7, '#ae724d', 1, 2)
+    for (const i of [x + 8, x + w - 8]) ellipse(i, y + h * 0.41, 2, 2, '#a56e42')
+    edge(p, m - 18, y - 6, 36, 10, '#46596b', '#d0dfdd', '#2c3246')
+    chrome(p, m - 17, y, 34, 5)
+    for (const j of [-1, 1]) line(m + j * 9, y - 6, m + j * 11, y - 13, ink, 2)
+    rect(m - 10, y - 14, 21, 2, ink)
+    rect(m - 10, y - 14, 17, 1, '#a7bbbe')
+  }
+  function autograph(p, x, y, k) {
+    p.placed(x, y, k, () => {
+      const strokes = [
+        [11, 0, 15, 2],
+        [0, 7, 30, 4],
+        [6, 10, 7, 16, 19, 13, 22, 8, 6, 11],
+        [3, 20, 23, 16, 14, 24, 15, 31, 9, 29],
+        [0, 25, 28, 21, 37, 19, 40, 13, 36, 12],
+        [34, 8, 56, 4],
+        [43, 8, 46, 25, 44, 32],
+        [54, 9, 50, 16],
+        [31, 23, 59, 17, 68, 19],
+      ]
+      for (const stroke of strokes) p.path(stroke, '#123967', 2)
+    })
+  }
+  function hand(p, x, y, k, grip = false) {
+    p.placed(x, y, k, () => {
+      const { shape, rect, ellipse, line } = p
+      const shade = '#b76747'
+      shape([4, 6, 7, -7, 16, -13, 29, -11, 38, -4, 47, 11, 69, 31, 47, 55, 28, 33, 17, 28, 6, 17], ink)
+      shape([6, 5, 8, -5, 18, -11, 27, -9, 35, -2, 45, 12, 65, 31, 48, 51, 31, 31, 18, 26, 8, 16], shade)
+      shape([7, 4, 9, -5, 18, -10, 26, -8, 34, -1, 44, 11, 30, 24, 18, 21, 8, 13], skin)
+      for (let j = 0; j < 4; j++) {
+        const fy = grip ? 1 + j * 6 : 2 + j * 5
+        const fx = grip ? j * 3 : -4 + j * 4
+        line(fx, fy, fx + 17, fy - 5, ink, 8)
+        line(fx, fy, fx + 17, fy - 5, shade, 6)
+        line(fx, fy - 1, fx + 15, fy - 6, peach, 4)
+      }
+      ellipse(8, 6, 10, 7, ink)
+      line(7, 6, 23, -3, ink, 12)
+      ellipse(8, 6, 8, 5, peach)
+      line(8, 6, 23, -3, skin, 9)
+      line(5, 5, 20, -4, peach, 5)
+      rect(3, 2, 7, 4, '#fff0c3')
+      const reach = Math.max(120, Math.ceil((p.h - y) / k) + 58)
+      shape([23, 31, 46, 9, 72, 22, 103, 46, reach + 67, reach, reach - 27, reach, 46, 78, 35, 58], ink)
+      shape([26, 32, 46, 12, 69, 24, 101, 48, reach + 62, reach, reach - 17, reach, 50, 77, 39, 56], '#365574')
+      shape([46, 12, 66, 24, 96, 44, reach + 58, reach, reach + 38, reach, 70, 43, 49, 29], '#597a8c')
+      shape([44, 60, 72, 83, 66, 73, 106, 111, reach + 5, reach, reach - 20, reach, 50, 78], '#253a58')
+      shape([77, 36, 105, 56, 92, 57, 134, 92, 101, 70, 78, 62, 111, 78], '#446481')
+      shape([59, 67, 79, 77, 85, 87, 64, 72], '#192b4a')
+      line(27, 32, 46, 14, '#a4aaaa', 3)
+      line(37, 48, 61, 22, ink, 3)
+      line(41, 49, 64, 23, '#789aaa', 2)
+      ellipse(62, 34, 3, 3, ink)
+      rect(61, 32, 3, 2, brass)
+    })
+  }
+  function speaker(p, x, y, k = 1) {
+    p.placed(x, y, k, () => {
+      p.ellipse(0, 0, 21, 21, ink)
+      p.ellipse(0, 0, 20, 20, '#78909a')
+      p.ellipse(0, 0, 18, 18, '#293a4b')
+      for (let i = -4; i <= 4; i++)
+        for (let j = -4; j <= 4; j++) if (i * i + j * j < 17) p.rect(4 * i - 1, 4 * j - 1, 2, 2, black)
+      p.path([-16, -10, -8, -17, 4, -19, 10, -17], '#b7c4bc', 2)
+      bolt(p, -18, 0)
+      bolt(p, 18, 0)
+    })
+  }
+
   function banker(p, x, y, k, second, look = false) {
     const { ellipse, rect, line, path, shape } = p
-    const jacket = second ? '#354b6b' : '#286067',
-      lit = second ? '#587298' : '#479591'
+    if (second) return p.placed(x, y, k, () => tao(p, look))
+    const jacket = '#286067',
+      lit = '#479591'
     p.placed(x, y, k, () => {
       ellipse(0, -34, 26, 31, ink)
-      if (!second) {
-        ellipse(14, -61, 10, 10, ink)
-        ellipse(14, -61, 8, 8, '#432733')
-        rect(6, -62, 10, 2, '#815043')
-        line(4, -60, 26, -71, '#cd894a', 2)
-        ellipse(26, -71, 3, 3, red)
-      }
+      ellipse(14, -61, 10, 10, ink)
+      ellipse(14, -61, 8, 8, '#432733')
+      rect(6, -62, 10, 2, '#815043')
+      line(4, -60, 26, -71, '#cd894a', 2)
+      ellipse(26, -71, 3, 3, red)
       shape([-39, 1, -36, -16, -29, -23, -9, -30, 8, -30, 31, -22, 38, -13, 40, 1], ink)
       shape([-36, 0, -34, -15, -26, -21, -8, -28, 8, -28, 28, -21, 36, -14, 37, 0], jacket)
       shape([-18, -24, -7, -28, 7, -28, 17, -24, 0, 0], '#d8c4a5')
@@ -190,10 +402,6 @@
       path([-19, -51, -14, -58, -9, -60, 0, -62, 7, -60], '#6f453d', 2)
       path([-17, -49, -10, -53, -5, -58], '#53313b', 2)
       path([9, -59, 13, -57, 17, -50], '#845440', 2)
-      if (second) {
-        rect(-22, -56, 42, 5, hair)
-        rect(-16, -56, 28, 1, '#70514a')
-      }
       for (const d of [-1, 1]) {
         const xx = d * 10
         line(xx - 5, -43, xx + 3, -44, hair, 2)
@@ -207,11 +415,9 @@
       }
       rect(-4, -38, 7, 2, ink)
       rect(-1, -33, 2, 3, '#d58150')
+      ellipse(-19, -30, 2, 2, gold)
+      rect(-20, -29, 2, 1, cream)
       path([-4, -27, -2, -25, 3, -25, 5, -27], '#823336')
-      if (second) {
-        path([-16, -29, -14, -24, -7, -21, 8, -21, 15, -26, 16, -29], hair, 3)
-        rect(-6, -29, 12, 2, hair)
-      }
       for (const d of [-1, 1]) {
         const f = d * (look ? 15 : 23)
         ellipse(f, -3, 9, 7, ink)
@@ -472,10 +678,33 @@
     for (let j = 0; j < 5; j++) line(x + w * 0.62 + 3 * j, y + 4, x + w * 0.49 + 3 * j, y + h - 5, a + 'a1')
     ellipse(cx, cy, round(h * 0.33), round(h * 0.35), a)
     ellipse(cx, cy, round(h * 0.25), round(h * 0.28), b)
-    rect(cx - 2, cy - h * 0.16, 4, h * 0.29, a)
-    rect(cx - 6, cy + h * 0.1, 12, 2, a)
-    line(cx - 7, cy - 2, cx, cy - h * 0.26, c)
-    line(cx + 7, cy - 2, cx, cy - h * 0.26, c)
+    const k = Math.max(0.37, h / 75)
+    p.placed(cx, cy, k, () => {
+      p.shape([-17, 4, -14, -1, -10, -2, -4, -8, 1, -6, 4, -9, 15, -1, 18, 7, -12, 7], a)
+      for (const [u, v] of [
+        [-9, -7],
+        [-5, -6],
+        [1, -12],
+        [6, -8],
+        [9, -11],
+      ]) {
+        rect(u, v, 3, 13, a)
+        rect(u, v, 2, 2, c)
+      }
+      line(-15, 8, 15, 8, c)
+      line(-13, 12, 8, 12, a)
+      line(-9, 14, 11, 14, a)
+      if (h > 45) ellipse(-6, -13, 3, 3, a)
+    })
+    if (h > 45) {
+      for (let k = 0; k < 4; k++)
+        line(x + w * 0.48 + 3 * k, y + 1, x + w * 0.48 + 3 * k, y + h - 3, a + '73', 1, 2)
+      for (let j = 0; j < 27; j++) {
+        const o = Math.sin(j * 0.54) * h * 0.024
+        line(x + w * 0.032 + j * w * 0.013, y + h * 0.8 + o, x + w * 0.037 + j * w * 0.013, y + h * 0.8 + o, c)
+        line(x + w * 0.032 + j * w * 0.013, y + h * 0.84 + o, x + w * 0.037 + j * w * 0.013, y + h * 0.84 + o, a)
+      }
+    }
     line(x + w * 0.42, y + 1, x + w * 0.42, y + h - 2, c, 1, 1)
     p.patch(x + 2, y + 2, w - 4, h - 4, [a + '36', b + '4f'], (w * h) / 28)
     if (bent) {
@@ -506,6 +735,12 @@
     p.patch(x - r * 0.75, y - r * 0.75, r * 1.5, r * 1.5, ['#9a433b74', '#feda8e9e'], r * 2)
   }
   globalThis.TellerArt = Object.freeze({
+    folder,
+    form,
+    clip,
+    autograph,
+    hand,
+    speaker,
     edge,
     bolt,
     shadow,

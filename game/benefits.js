@@ -467,6 +467,7 @@
     savingsText,
     total,
     monthly,
+    counterTime,
     takeHome,
     salary,
     payouts,

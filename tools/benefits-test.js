@@ -112,6 +112,7 @@ function opening() {
 function midnight() {
   const initial = at(dates[0] - 32 * 60)
   refuse(initial, 'civic', 'desk')
+  refuse(initial, 'teller', 'number', 'civic', /都齐了/)
   refuse(initial, 'civic', 'online')
   const auto = civic(initial, 'auto')
   refuse(auto, 'civic', 'auto')
@@ -164,6 +165,7 @@ function midnight() {
     if (i < 2) blocked(restored, 'civic', 'call')
   }
   refuse(restored, 'civic', 'desk')
+  refuse(restored, 'teller', 'number', 'civic', /都齐了/)
   refuse(restored, 'civic', 'auto')
   assert.equal(restored.l.cash, late.l.cash - 300000)
   assert.ok(B.status(restored).rows.every((e) => e.paid && e.open))
