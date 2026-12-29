@@ -62,6 +62,9 @@ function check() {
     const s = ready(z)
     const q = B.profile(s),
       site = B.site(z)
+    const target = 'site' + site + '-' + z
+    assert.equal(Places.get(target).go, 'nav:bath')
+    assert.deepEqual(Places.directions(s, q.sign).places, [target])
     assert.equal(Venues.site(z, site).id, 'bath')
     assert.ok(Venues.hours(s, Venues.site(z, site)).includes('¥22'))
     assert.ok(handles(s, 'visit', z, site))
@@ -265,7 +268,59 @@ function hands() {
   deny(aired, 'fan')
   assert.equal(visit(aired, step).access.soil, 0)
 }
+function cold() {
+  const from = W.step(W.create(2030, 'start', false, { savings: 680, months: 0 }), 'leave').s
+  const foot = require('./motors-service.js').transact(from, 'sell')
+  Object.assign(foot, { loc: 2, t: 12 * W.H })
+  Parking.arrive(foot)
+  assert.equal(Garage.model(foot), 'none')
+  assert.ok(W.validSave(foot))
+  const dressed = visit(foot, step)
+  assert.equal(Garage.model(dressed), 'none')
+  assert.equal(dressed.breakDay, 1)
+  const volumes = new Set()
+  let entries = 0
+  for (const seed of [1, 29, 2030]) {
+    const state = ready(2, 11, 1, seed)
+    for (let day = 1; day <= 100; day++)
+      for (const loc of [2, 14, 19])
+        for (const h of [10, 18]) {
+          const t = (day - 1) * W.D + h * W.H
+          const q = B.profile({ ...state, t, loc })
+          volumes.add(q.u.water)
+          if (!q.plan.open) continue
+          const task = { stage: 'jet', valve: q.rush && !q.repair ? 3 : 2, head: q.heads.indexOf(0) }
+          const gears = Array.from({ length: 11 }, (_, heat) => ({ ...task, heat }))
+          const where = [seed, loc, day, h].join('/')
+          assert.ok(
+            gears.some((m) => B.warm(B.flow(q, m))),
+            where
+          )
+          if (q.pan)
+            assert.ok(
+              gears.some((m) => B.grade(B.basin(q, { ...m, stage: 'pan' })) === '温和'),
+              where
+            )
+          if (q.pool) {
+            const gates = [1, 2, 3, 4]
+            assert.ok(
+              gates.some((red) =>
+                gates.some(
+                  (blue) => red + blue >= 3 && red + blue <= 5 && B.grade(B.spring(q, { red, blue })) === '温和'
+                )
+              ),
+              where
+            )
+          }
+          entries++
+        }
+  }
+  assert.ok(entries > 1500)
+  assert.ok(volumes.has(0) && volumes.has(1) && volumes.has(2) && volumes.has(3))
+  console.log('整冬三家早晚时段 1800 组，' + entries + ' 组开门，均有可用水温与水压')
+}
 check()
 edges()
 hands()
+cold()
 console.log('三处浴场的付票、衣柜、管线冷热、鸭章、冲淋与兑水、温泉、干衣、跨日、打断和逐步读档通过')
