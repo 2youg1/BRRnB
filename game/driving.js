@@ -98,6 +98,7 @@
     straight: '路牌从头顶掠过，顺着主路往前。',
     stop: '热水壶烧开了第二遍。暖房的灯还亮着。',
   }
+  const report = (c) => reports[c.report] || ''
   function observe(s) {
     const j = s.journey || truck(s)
     const c = cab(j)
@@ -142,7 +143,7 @@
     const blocked = !obscured && fenced ? barrier : ''
     const traffic = [rand(3), rand(3)]
     const vehicle = mirrors[rand(mirrors.length)]
-    const wide = j.freight && kind === 'sign'
+    const wide = !!j.freight && kind === 'sign'
     const passing =
       !brake && (kind === 'merge' || kind === 'hole' || wide) && mirror && traffic[sides.indexOf(mirror)] === 0
         ? vehicle
@@ -180,7 +181,7 @@
       caution,
       side: mirror === 'left' ? '左' : '右',
       reverse: turning(j, c),
-      report: reports[c.report] || '',
+      report: report(c),
       tipsy: Metabolism.intoxicated(s),
       fan: cost(v.ev ? (v.heatpump ? 120 : 180) : 36),
       warm: cost(v.ev ? (v.heatpump ? 220 : 340) : 65),
@@ -325,7 +326,8 @@
       (s.mode === 'end' ||
         (c.step === freightStep(s) &&
           (!c.missed || c.step === checkpoints(s.job.route) - 1) &&
-          (c.done ? s.t >= started + minutes * 60 : minutes > 0)))
+          c.done === (!minutes || (c.step ? ['turn', 'straight'].includes(c.report) : c.report === 'merge')) &&
+          (!c.done || s.t >= started + minutes * 60)))
     )
   }
   function valid(s, j) {
@@ -345,6 +347,7 @@
   globalThis.Driving = Object.freeze({
     start,
     observe,
+    report,
     steer,
     valid,
     position,

@@ -232,8 +232,7 @@
   const place = (z) => W.zones[z][0]
   const cuts = new WeakMap()
   const drive = (s) => s.bench?.job.kind === 'drive'
-  const worked = (s) => Math.floor((s.bench.duration * s.bench.step) / s.bench.segments) + Bench.driven(s)
-  const progress = (s) => worked(s) / s.bench.duration
+  const progress = (s) => Bench.worked(s) / s.bench.duration
   function action(old, c, key) {
     const prior = Driving.observe(old)
     const moved = !!c && (prior.c.step !== c.step || c.done)
@@ -495,14 +494,15 @@
     const j = s.job
     const road = cuts.get(s)?.road || { ...j, started: j.attendance?.start ?? b.started }
     const route = j.route || W.road({ ...s, t: road.started }, j.from, j.to, true)
-    const arrival = s.t + (b.duration - worked(s)) * 60
+    const arrival = s.t + (b.duration - Bench.worked(s)) * 60
     const cockpit = Driving.active(s) && Driving.observe(s)
-    const report = b.cab?.done && b.cab.report ? Driving.observe(s).report : ''
+    const report = b.cab?.done ? Driving.report(b.cab) : ''
     const r = Parking.scout(s, j.to, arrival)
     return (
       scene(s, road, progress(s), 'haul', r.high, cockpit).film +
       '<small class="route-caption">' +
-      (report || (b.step === 0 ? route.via + '　→　' + place(j.to) : r.text)) +
+      report +
+      (b.step === 0 ? route.via + '　→　' + place(j.to) : r.text) +
       '</small>'
     )
   }

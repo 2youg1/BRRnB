@@ -124,8 +124,11 @@
     if (p && !p.attendance) p.attendance = { start: s.t, work: s.workMinutes || 0, shelter: 0 }
   }
   function valid(s) {
-    if (byRoad(s) ? !Driving.validFreight(s, roadTime(s)) : s.bench?.cab !== undefined) return false
     const a = ticket(s)?.attendance
+    if (byRoad(s)) {
+      if (!Driving.validFreight(s, roadTime(s))) return false
+      if (s.mode !== 'end' && s.workMinutes - a.work < s.job.loadSpent + worked(s)) return false
+    } else if (s.bench?.cab !== undefined) return false
     const first = s.shift?.first
     if (
       first !== undefined &&
@@ -229,6 +232,7 @@
     return Math.max(0, Math.min(share, chunk(b) - 1 - (last ? 12 * s.job.count : 0)))
   }
   const driven = (s) => (s.bench.cab?.done ? roadTime(s) : 0)
+  const worked = (s) => Math.floor((s.bench.duration * s.bench.step) / s.bench.segments) + driven(s)
   function onRoad(s, min, api, extra) {
     const t = s.t
     s.labor = 'drive'
@@ -272,7 +276,7 @@
       if (Driving.steer(s, a, api, onRoad) === 'passed') {
         onRoad(s, roadTime(s), api, 0)
         b.cab.done = true
-        if (s.mode === 'city') note(s, '货运途中', Driving.observe(s).report)
+        if (s.mode === 'city') note(s, '货运途中', Driving.report(b.cab))
       }
       return
     }
@@ -313,8 +317,9 @@
     const pending = reviewing(b)
     const offer = b.command === 'clockout' ? Trades.options(s)[b.a] : null
     const driving = Driving.active(s)
+    const urgent = driving && warning
     const status =
-      line(b.job.name, W.when(s.t)) +
+      (driving ? '' : line(b.job.name, W.when(s.t))) +
       '<div class="workline" aria-hidden="true">' +
       Array.from(
         { length: pending ? 1 : b.segments },
@@ -330,12 +335,14 @@
       (offer && !pending && s.shift.hit ? note('复核单退回，返工多留 ' + offer.late + ' 分钟。') : '') +
       (b.feedback ? note(b.feedback) : '')
     return (
-      (driving ? line(b.job.name + '　' + s.job.count + ' 笼', W.clock(s.t)) + Journey.freight(s) : '') +
+      (driving ? line(b.job.name + '　' + s.job.count + ' 笼', W.clock(s.t)) : '') +
+      (urgent ? Exposure.view(s, ui) : '') +
+      (driving ? Journey.freight(s) : '') +
       status +
       note(notice(s)) +
       (driving ? '' : Journey.freight(s)) +
       (warning || driving ? '' : Tasks.view(b.task)) +
-      Exposure.view(s, ui) +
+      (urgent ? '' : Exposure.view(s, ui)) +
       Physiology.buttons(s, ui) +
       row('retire', '提前收工', '放弃本班收入，垫付款不退')
     )
@@ -350,7 +357,7 @@
     environment,
     segments,
     current,
-    driven,
+    worked,
     open,
     valid,
     protect,

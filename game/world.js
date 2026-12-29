@@ -973,7 +973,8 @@
     if (!s.workDays.includes(day(s))) s.workDays.push(day(s))
     const minutes = (j.loadSpent || 0) + trip
     s.effort = (s.effort || 0) + (j.count ? minutes + 20 * j.count : Math.round((minutes * 2) / 3))
-    const timeText = Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + (minutes % 60) + ' 分钟' : '')
+    const actual = j.stow && j.attendance ? s.workMinutes - j.attendance.work : minutes
+    const timeText = Math.floor(actual / 60) + ' 小时' + (actual % 60 ? ' ' + (actual % 60) + ' 分钟' : '')
     if (j.count) s.door++
     let spill = ''
     if (['fish', 'icebox'].includes(j.type) && !s.liner) {

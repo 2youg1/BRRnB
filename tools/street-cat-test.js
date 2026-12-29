@@ -1,5 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
+const { through } = require('./follow-route.js')
 for (const id of ['power', 'ledger', 'cargo', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
 const { W, StreetCat: Cat, Slot, Provisions: P, Grocer } = globalThis
 const { H, D } = W
@@ -47,10 +48,13 @@ function sighting() {
   assert.equal(Cat.street(saved(day3)), 0)
   const onRoad = go(day3, 'travel', 2)
   refuse(onRoad, 'cat', 'adopt')
-  const away = go(onRoad, 'drive', 'on')
+  refuse(onRoad, 'drive', 'on')
+  const away = through(go, onRoad)
+  assert.equal(away.loc, 2)
   assert.equal(Cat.street(away), 0)
   refuse(away, 'cat', 'adopt')
-  const again = go(go(away, 'travel', 0), 'drive', 'on')
+  const again = through(go, go(away, 'travel', 0))
+  assert.equal(again.loc, 0)
   assert.equal(adopt(again).cat.zone, 0)
   const old = saved(at(3 * D + 8 * H, 4))
   assert.equal(old.cat, undefined)

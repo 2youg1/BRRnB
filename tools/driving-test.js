@@ -254,6 +254,11 @@ function freight() {
     Object.assign(invalid.bench.cab, patch)
     assert.equal(read(invalid), null, JSON.stringify(patch))
   }
+  const resting = step(depart, 'care', 'rest')
+  assert.ok(Driving.active(read(resting)))
+  const skipped = copy(resting)
+  Object.assign(skipped.bench.cab, { done: true, report: 'merge' })
+  assert.equal(read(skipped), null)
   const erased = copy(depart)
   delete erased.bench.cab
   assert.equal(read(erased), null)
@@ -317,6 +322,12 @@ function freight() {
     assert.equal(signed.punches[0].gross, run.gross)
     assert.equal(W.bills(signed) - W.bills(depart), run.gross * 100)
     assert.equal(signed.l.cash, depart.l.cash)
+    const actual = signed.workMinutes - reserved.workMinutes
+    assert.ok(
+      signed.history
+        .findLast((e) => e.title.startsWith('签收'))
+        .text.includes(Math.floor(actual / 60) + ' 小时 ' + (actual % 60) + ' 分钟')
+    )
     reject(signed, 'deliver')
   }
   console.log('货运驾驶通过。两处行车操作、原工位与旧单、额外油耗、误入匝道、卸货留时、交班与里程各记一次。')
