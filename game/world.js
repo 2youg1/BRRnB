@@ -1462,12 +1462,7 @@
           (s.locker === 'none' ? '' : '工具箱在' + (s.locker === 'front' ? '车头。' : '尾门边。'))
       )
     } else if (cmd === 'sell') {
-      assert(!s.loaded && s.loc === 4 && s.locker !== 'none')
-      pay(s, '旧工具箱转卖', -90)
-      delete s.items.tool
-      s.locker = 'none'
-      advance(s, 15)
-      note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
+      fail('工具箱要到东站回收站当面点清。')
     } else if (cmd === 'air') {
       assert(!s.loaded, '货笼挡着，垫布还抽不出来。')
       const damp = s.odor === 1

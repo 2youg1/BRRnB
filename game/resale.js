@@ -349,83 +349,85 @@
   }
   function act(s, cmd, a, b, api) {
     if (cmd !== 'resale') return false
-    const { assert, advance, pay, counter, note } = api
+    const { assert, advance, note } = api
+    assert(a === 'contact' && typeof b === 'string', '请到旧货摊当面看货。')
     const p = ensure(s)
-    const durations = { contact: 5, inspect: 12, buy: 10, sell: 16, repair: 32 }
-    assert(Object.hasOwn(durations, a) && typeof b === 'string', '请再看一眼摊位号。')
-    const min = durations[a]
-    if (a === 'contact' || a === 'inspect' || a === 'buy') {
-      const q = listings(s).find((row) => row.key === b)
+    const q = listings(s).find((row) => row.key === b)
+    assert(q && !q.reason, q?.reason || '这一批已经换走了。')
+    const cost = contact(s, q)
+    assert(!cost.reason, cost.reason)
+    api.energy(s, cost.energy, 'call')
+    if (!p.contacts) {
+      p.contacts = [...p.checked]
+      p.legacy = true
+    }
+    p.contacts.push(q.key)
+    p.focus = q.key
+    advance(s, cost.min)
+    note(
+      s,
+      q.vendor.name + ' · ' + q.name,
+      meeting(q) +
+        '。在' +
+        q.where +
+        '见。' +
+        (q.required ? '带好验货费 ¥' + q.fee + '。' : '带来当面交接，验不验你定。')
+    )
+    return true
+  }
+  function transfer(s, api) {
+    const { assert, pay, counter, note } = api
+    const { ref, slip, price } = s.salvageShift
+    const p = ensure(s)
+    if (slip === 'tool') {
+      pay(s, '旧工具箱转卖', -90)
+      delete s.items.tool
+      s.locker = 'none'
+      note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
+    } else if (slip === 'inspect' || slip === 'buy') {
+      const q = listings(s).find((row) => row.key === ref)
       assert(q && !q.reason, q?.reason || '这一批已经换走了。')
-      if (a === 'contact') {
-        const cost = contact(s, q)
-        assert(!cost.reason, cost.reason)
-        api.energy(s, cost.energy, 'call')
-        if (!p.contacts) {
-          p.contacts = [...p.checked]
-          p.legacy = true
-        }
-        p.contacts.push(q.key)
-        p.focus = q.key
-        advance(s, cost.min)
-        note(
-          s,
-          q.vendor.name + ' · ' + q.name,
-          meeting(q) +
-            '。在' +
-            q.where +
-            '见。' +
-            (q.required ? '带好验货费 ¥' + q.fee + '。' : '带来当面交接，验不验你定。')
-        )
-        return true
-      }
-      const reason = appointment(s, q, min)
-      assert(!reason, reason)
-      if (a === 'inspect') {
+      if (slip === 'inspect') {
         assert(!q.checked, '拿过验货条了。')
         counter(s, '摊位验货 · ' + q.name, q.fee)
         p.checked.push(q.key)
         p.focus = q.key
       } else {
         assert(!q.required || q.checked, '这件得先当面验货。')
-        counter(s, '二手 · ' + q.name, q.asking)
+        counter(s, '二手 · ' + q.name, price)
         p.bought.push(q.key)
         Provisions.receive(s, Provisions.item(q.id), 1)
         if (q.id === 'd17') s.provisions.cells = 0
-        p.goods[q.id] = { condition: q.condition, quality: q.quality, paid: q.asking, fixed: q.fixed }
+        p.goods[q.id] = { condition: q.condition, quality: q.quality, paid: price, fixed: q.fixed }
         p.focus = q.id
       }
-      advance(s, min)
       const measured = '自报 ' + q.shown + '，实测 ' + q.condition + '。' + inspectText(q)
       note(
         s,
-        a === 'inspect' ? '验货条 · ' + q.name : '交接 · ' + q.name,
-        (a === 'inspect' || q.checked ? measured : '没验就收了，拆包时再看成色。') +
-          (a === 'buy' ? '买入价 ' + money(q.settlement.gross) + '。' : '')
+        slip === 'inspect' ? '验货条 · ' + q.name : '交接 · ' + q.name,
+        (slip === 'inspect' || q.checked ? measured : '没验就收了，拆包时再看成色。') +
+          (slip === 'buy' ? '买入价 ' + money(price * 100) + '。' : '')
       )
     } else {
-      assert(open(s, min), '东站、红砖里 08:00–18:00，收摊前留出办理时间。')
-      const q = assess(s, b)
+      const q = assess(s, ref)
       assert(q && !q.reason, q?.reason || '这件不在身上。')
-      if (a === 'repair') {
+      if (slip === 'repair') {
         assert(!q.service, q.service)
         counter(s, '修补 · ' + q.name, q.repair)
         const condition = Math.min(92, q.condition + 32)
-        p.goods[b] = { condition, quality: q.quality, paid: q.paid, fixed: true }
-        p.focus = b
-        advance(s, min)
+        p.goods[ref] = { condition, quality: q.quality, paid: q.paid, fixed: true }
+        p.focus = ref
         note(s, '修补 · ' + q.name, '成色回到 ' + condition + '，这件不能再修。')
       } else {
-        assert(q.offer, '收货人不接这件。')
-        assert(Provisions.remove(s, b), '物品对不上。')
-        delete p.goods[b]
+        assert(slip === 'sell' && q.offer, '收货人不接这件。')
+        assert(Provisions.remove(s, ref), '物品对不上。')
+        delete p.goods[ref]
         delete p.focus
-        pay(s, '转卖 · ' + q.name + ' · 已扣 ' + money(q.settlement.fee), -q.settlement.net / 100)
-        advance(s, min)
-        note(s, '收货条', q.name + ' · ' + receipt(q.settlement))
+        const account = settlement(price * 100)
+        pay(s, '转卖 · ' + q.name + ' · 已扣 ' + money(account.fee), -account.net / 100)
+        note(s, '收货条', q.name + ' · ' + receipt(account))
       }
     }
-    return true
   }
   function valid(s) {
     const p = s.resale
@@ -512,8 +514,7 @@
     const mine = inventory(s)
     const focus = current(s).focus
     const last = Math.min(100, period(s) * 4 + 4)
-    const action = (a, b, text, min, tone = '') =>
-      act('resale:' + a + ':' + b, text, 'rs-button ' + tone, open(s, min) ? '' : 'disabled')
+    const visit = (ref, label) => act('nav:salvage:' + ref, label, 'rs-button rs-pay')
     const clip = (q, right, detail) =>
       '<summary>' +
       figure(q) +
@@ -594,37 +595,28 @@
       const place = '<p class="rs-meet">' + q.where + '　' + meeting(q) + '</p>'
       if (s.loc !== q.zone) return wrap(q.key, title, info + place + travel(q.zone), '')
       const route = appointment(s, q, q.required && !q.checked ? 12 : 10)
-      const check = q.checked
-        ? ''
-        : action('inspect', q.key, '验货 ¥' + q.fee + ' <span>12 分</span>', 12, 'rs-pay')
-      const sale =
-        q.required && !q.checked
-          ? ''
-          : action(
-              'buy',
-              q.key,
-              (q.checked ? '买下' : '不验收下') + ' ¥' + q.asking + ' <span>10 分</span>',
-              10,
-              q.checked ? 'rs-pay' : ''
-            )
+      const check = q.checked ? '' : '验货 ¥' + q.fee + ' · 12 分钟。'
+      const sale = '交接 ¥' + q.asking + ' · 10 分钟。'
       return wrap(
         q.key,
         title,
-        info + place + (route ? '<p>' + route + '</p>' : ''),
-        route ? '' : (appointment(s, q, 12) ? '' : check) + sale
+        info + place + '<p>' + check + sale + route + '</p>',
+        route ? '' : visit(q.key, '到摊位看货')
       )
     }
     const sell = (q) => {
       const title = clip(q, q.offer ? '净收 ' + money(q.settlement.net) : '不收', surface(q))
       const info =
         '<p>' + (q.service || '摊主接修。每件只修一次。') + '</p>' + (q.offer ? settlementLine(q.settlement) : '')
-      const repair = q.service ? '' : action('repair', q.id, '修补 ¥' + q.repair + ' · 32 分', 32)
+      const repair = q.service ? '' : '<p>修补 ¥' + q.repair + ' · 32 分钟</p>'
       const extra = ['d17', 'd83'].includes(q.id) ? '<p>电量随货交出，不另计价。</p>' : ''
-      const sale =
-        !q.reason && q.offer
-          ? action('sell', q.id, '卖出净收 ' + money(q.settlement.net) + ' · 16 分', 16, 'rs-pay')
-          : ''
-      return wrap(q.id, title, info + extra, repair + sale)
+      const sale = !q.reason && q.offer ? '<p>卖出净收至多 ' + money(q.settlement.net) + ' · 16 分钟</p>' : ''
+      return wrap(
+        q.id,
+        title,
+        info + extra + repair + sale,
+        place(s) && (repair || sale) ? visit(q.id, '带到秤前') : ''
+      )
     }
     const head =
       '<div class="rs-banner">' +
@@ -633,10 +625,9 @@
       last +
       ' 天</span></div></div>'
     const locations = place(s)
-      ? open(s, 10)
-        ? ''
-        : note('摊主收工了。明早八点再来。')
-      : mine.length
+      ? visit('', Salvage.title(s.loc)) +
+        (open(s, 10) ? '' : note(s.loc === 4 ? '夜秤只收车用工具箱。' : '摊主收工了。明早八点再来。'))
+      : mine.length || s.items.tool
         ? '<details class="rs-away"><summary>去收货摊卖出或修补</summary>' + travel(4) + travel(14) + '</details>'
         : ''
     const buttons =
@@ -709,6 +700,13 @@
     use,
     tick,
     act,
+    contact,
+    appointment,
+    open,
+    transfer,
+    report,
+    surface,
+    category,
     valid,
     view,
   })

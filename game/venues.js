@@ -19,7 +19,18 @@
   if (!globalThis.Bath) require('./bath.js')
   if (!globalThis.Waterpost) require('./waterpost.js')
   if (!globalThis.Teller) require('./teller.js')
+  if (!globalThis.Salvage) require('./salvage.js')
   const rooms = new Map([
+    [
+      'salvage',
+      {
+        rules: Salvage,
+        ownReceipt: true,
+        view: () => SalvageRoom,
+        skin: 'salvage',
+        stop: '东西还在秤上，收好再走。',
+      },
+    ],
     [
       'teller',
       {
