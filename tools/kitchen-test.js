@@ -205,9 +205,9 @@ function fire() {
   const used = base(['f13', 'f40'], 4, 5)
   const listing = Resale.offers(used).find((q) => q.id === 'd14')
   const contacted = action(used, 'resale', 'contact', listing.key)
-  const seen = action(contacted, 'resale', 'inspect', listing.key)
+  const seen = require('./salvage-service.js').visit(contacted, 'inspect', listing.key, action)
   const pot = Resale.offers(seen).find((q) => q.id === 'd14')
-  const bought = action(seen, 'resale', 'buy', pot.key)
+  const bought = require('./salvage-service.js').visit(seen, 'buy', pot.key, action)
   for (const id of ['d15', 'd16']) I.receive(bought, I.item(id), 1)
   bought.loc = 5
   const result = cook(bought, 'pan', ids)

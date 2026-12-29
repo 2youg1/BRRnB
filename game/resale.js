@@ -106,13 +106,14 @@
     '成交 ' + money(gross) + '，手续费 ' + money(fee) + '，转卖到账 ' + money(net) + '。'
   const place = (s) => [4, 14].includes(s.loc)
   const open = (s, minutes = 0) =>
-    place(s) && W.minute(s) >= 480 && W.minute(s) + minutes <= 1080 && s.t + minutes * 60 <= W.end
+    place(s) && W.minute(s) >= 480 && (s.t % W.D) + minutes * 60 <= 18 * W.H && s.t + minutes * 60 <= W.end
   const current = (s) => s.resale || { goods: {}, bought: [], checked: [], contacts: [], cycle: period(s) }
   function ensure(s) {
     const p = (s.resale ??= current(s))
     if (p.cycle !== period(s)) {
       p.cycle = period(s)
       p.checked = []
+      delete p.circled
       p.contacts = []
       delete p.legacy
       p.bought = []
@@ -217,23 +218,29 @@
       defect,
     }
   }
-  function listings(s) {
+  function listings(s, ref) {
     const p = current(s),
       cycle = period(s)
     const same = p.cycle === cycle
     const legacy = same && (p.legacy || !p.contacts)
     const arriving = new Set((globalThis.Platform?.orders(s) || []).flatMap((order) => Object.keys(order.items)))
-    return racks.flatMap((_, k) =>
-      lots(s, k, cycle, legacy).map((id) => {
-        const q = listing(s, id, cycle, legacy)
-        const gone = same && p.bought.includes(q.key)
-        const checked = same && p.checked.includes(q.key)
-        const contacted = checked || (same && !!p.contacts?.includes(q.key))
-        const reason = gone
-          ? '已售'
-          : Provisions.canReceive(s, [{ id, qty: 1 }]) || (arriving.has(id) && '已有同款在路上。') || ''
-        return { ...q, gone, checked, contacted, reason }
-      })
+    const target = ref === undefined ? null : stock[Number(ref) - cycle * 1000 - 100]
+    if (ref !== undefined && !target) return []
+    return racks.flatMap((rack, k) =>
+      !target || rack.includes(target)
+        ? lots(s, k, cycle, legacy)
+            .filter((id) => !target || id === target)
+            .map((id) => {
+              const q = listing(s, id, cycle, legacy)
+              const gone = same && p.bought.includes(q.key)
+              const checked = same && p.checked.includes(q.key)
+              const contacted = checked || (same && !!p.contacts?.includes(q.key))
+              const reason = gone
+                ? '已售'
+                : Provisions.canReceive(s, [{ id, qty: 1 }]) || (arriving.has(id) && '已有同款在路上。') || ''
+              return { ...q, gone, checked, contacted, reason }
+            })
+        : []
     )
   }
   function visible(q) {
@@ -244,7 +251,7 @@
     if (!q.contacted) delete view.where
     return view
   }
-  const offers = (s) => listings(s).map(visible)
+  const offers = (s, ref) => listings(s, ref).map(visible)
   const meeting = (q) => stalls[Number(q.zone === 14)][0] + ' · ' + q.start + '–' + q.finish + ' 时'
   const inspectText = (q) => (q.defect ? q.defect + '。' : '') + report(q) + '。'
   function contact(s, q) {
@@ -271,7 +278,7 @@
       ? '先联系卖家，约好见面。'
       : s.loc !== q.zone
         ? '约在' + meeting(q) + '。'
-        : W.minute(s) < q.start * 60 || W.minute(s) + min > q.finish * 60 || s.t + min * 60 > W.end
+        : W.minute(s) < q.start * 60 || (s.t % W.D) + min * 60 > q.finish * W.H || s.t + min * 60 > W.end
           ? '见面时间 ' + q.start + '–' + q.finish + ' 时，留出 ' + min + ' 分钟。'
           : ''
   }
@@ -349,88 +356,110 @@
   }
   function act(s, cmd, a, b, api) {
     if (cmd !== 'resale') return false
-    const { assert, advance, pay, counter, note } = api
+    const { assert, advance, note } = api
+    assert(a === 'contact' && typeof b === 'string', '请到旧货摊当面看货。')
     const p = ensure(s)
-    const durations = { contact: 5, inspect: 12, buy: 10, sell: 16, repair: 32 }
-    assert(Object.hasOwn(durations, a) && typeof b === 'string', '请再看一眼摊位号。')
-    const min = durations[a]
-    if (a === 'contact' || a === 'inspect' || a === 'buy') {
-      const q = listings(s).find((row) => row.key === b)
+    const q = listings(s, b).find((row) => row.key === b)
+    assert(q && !q.reason, q?.reason || '这一批已经换走了。')
+    const cost = contact(s, q)
+    assert(!cost.reason, cost.reason)
+    api.energy(s, cost.energy, 'call')
+    if (!p.contacts) {
+      p.contacts = [...p.checked]
+      p.legacy = true
+    }
+    p.contacts.push(q.key)
+    p.focus = q.key
+    advance(s, cost.min)
+    note(
+      s,
+      q.vendor.name + ' · ' + q.name,
+      meeting(q) +
+        '。在' +
+        q.where +
+        '见。' +
+        (q.required ? '带好验货费 ¥' + q.fee + '。' : '带来当面交接，验不验你定。')
+    )
+    return true
+  }
+  function transfer(s, api) {
+    const { assert, pay, counter, note } = api
+    assert(s.salvageShift?.seal && s.salvageShift.money && Salvage.valid(s), '货和联单没对齐。')
+    const { ref, slip, price } = s.salvageShift
+    const p = ensure(s)
+    const display = (id, condition) => {
+      const shelves = (p.shelves ??= {})
+      shelves[s.loc] = { id, condition, receipt: s.l.entries.at(-1).id }
+    }
+    if (slip === 'tool') {
+      Teller.receive(s, '旧工具箱转卖', [0, 0, 0, 9])
+      display('tool', 58)
+      delete s.items.tool
+      s.locker = 'none'
+      note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
+    } else if (slip === 'inspect' || slip === 'buy') {
+      const q = listings(s, ref).find((row) => row.key === ref)
       assert(q && !q.reason, q?.reason || '这一批已经换走了。')
-      if (a === 'contact') {
-        const cost = contact(s, q)
-        assert(!cost.reason, cost.reason)
-        api.energy(s, cost.energy, 'call')
-        if (!p.contacts) {
-          p.contacts = [...p.checked]
-          p.legacy = true
-        }
-        p.contacts.push(q.key)
-        p.focus = q.key
-        advance(s, cost.min)
-        note(
-          s,
-          q.vendor.name + ' · ' + q.name,
-          meeting(q) +
-            '。在' +
-            q.where +
-            '见。' +
-            (q.required ? '带好验货费 ¥' + q.fee + '。' : '带来当面交接，验不验你定。')
-        )
-        return true
-      }
-      const reason = appointment(s, q, min)
-      assert(!reason, reason)
-      if (a === 'inspect') {
+      if (slip === 'inspect') {
         assert(!q.checked, '拿过验货条了。')
         counter(s, '摊位验货 · ' + q.name, q.fee)
         p.checked.push(q.key)
         p.focus = q.key
       } else {
         assert(!q.required || q.checked, '这件得先当面验货。')
-        counter(s, '二手 · ' + q.name, q.asking)
+        counter(s, '二手 · ' + q.name, price)
         p.bought.push(q.key)
         Provisions.receive(s, Provisions.item(q.id), 1)
         if (q.id === 'd17') s.provisions.cells = 0
-        p.goods[q.id] = { condition: q.condition, quality: q.quality, paid: q.asking, fixed: q.fixed }
+        p.goods[q.id] = { condition: q.condition, quality: q.quality, paid: price, fixed: q.fixed }
         p.focus = q.id
       }
-      advance(s, min)
       const measured = '自报 ' + q.shown + '，实测 ' + q.condition + '。' + inspectText(q)
       note(
         s,
-        a === 'inspect' ? '验货条 · ' + q.name : '交接 · ' + q.name,
-        (a === 'inspect' || q.checked ? measured : '没验就收了，拆包时再看成色。') +
-          (a === 'buy' ? '买入价 ' + money(q.settlement.gross) + '。' : '')
+        slip === 'inspect' ? '验货条 · ' + q.name : '交接 · ' + q.name,
+        (slip === 'inspect' || q.checked ? measured : '没验就收了，拆包时再看成色。') +
+          (slip === 'buy' ? '买入价 ' + money(price * 100) + '。' : '')
       )
     } else {
-      assert(open(s, min), '东站、红砖里 08:00–18:00，收摊前留出办理时间。')
-      const q = assess(s, b)
+      const q = assess(s, ref)
       assert(q && !q.reason, q?.reason || '这件不在身上。')
-      if (a === 'repair') {
+      if (slip === 'repair') {
         assert(!q.service, q.service)
         counter(s, '修补 · ' + q.name, q.repair)
         const condition = Math.min(92, q.condition + 32)
-        p.goods[b] = { condition, quality: q.quality, paid: q.paid, fixed: true }
-        p.focus = b
-        advance(s, min)
+        p.goods[ref] = { condition, quality: q.quality, paid: q.paid, fixed: true }
+        p.focus = ref
         note(s, '修补 · ' + q.name, '成色回到 ' + condition + '，这件不能再修。')
       } else {
-        assert(q.offer, '收货人不接这件。')
-        assert(Provisions.remove(s, b), '物品对不上。')
-        delete p.goods[b]
+        assert(slip === 'sell' && q.offer, '收货人不接这件。')
+        assert(Provisions.remove(s, ref), '物品对不上。')
+        delete p.goods[ref]
         delete p.focus
-        pay(s, '转卖 · ' + q.name + ' · 已扣 ' + money(q.settlement.fee), -q.settlement.net / 100)
-        advance(s, min)
-        note(s, '收货条', q.name + ' · ' + receipt(q.settlement))
+        const account = settlement(price * 100)
+        pay(s, '转卖 · ' + q.name + ' · 已扣 ' + money(account.fee), -account.net / 100)
+        display(ref, q.condition)
+        note(s, '收货条', q.name + ' · ' + receipt(account))
       }
     }
-    return true
+  }
+  function validDisplay(s, zone, d) {
+    if (!plain(d) || !['4', '14'].includes(zone) || !number(d.condition, 1, 100) || typeof d.receipt !== 'string')
+      return false
+    const e = s.l.entries.findLast((v) => v.id === d.receipt)
+    if (!e || e.amount <= 0) return false
+    if (d.id === 'tool') return zone === '4' && e.label === '旧工具箱转卖'
+    return stock.includes(d.id) && e.label.startsWith('转卖 · ' + Provisions.item(d.id).name + ' · ')
   }
   function valid(s) {
     const p = s.resale
     if (p === undefined) return true
     if (!plain(p) || !plain(p.goods) || !number(p.cycle, 0, period(s))) return false
+    if (
+      p.shelves !== undefined &&
+      (!plain(p.shelves) || Object.entries(p.shelves).some(([zone, d]) => !validDisplay(s, zone, d)))
+    )
+      return false
     if (p.focus !== undefined && typeof p.focus !== 'string') return false
     if (p.legacy !== undefined && p.legacy !== true) return false
     for (const list of [p.checked, p.bought, ...(p.contacts === undefined ? [] : [p.contacts])]) {
@@ -442,6 +471,14 @@
       )
         return false
     }
+    if (
+      p.circled !== undefined &&
+      (!Array.isArray(p.circled) ||
+        p.circled.length > 12 ||
+        new Set(p.circled).size !== p.circled.length ||
+        p.circled.some((k) => !p.checked.includes(k)))
+    )
+      return false
     if (p.contacts) {
       const live = new Set(
         racks
@@ -512,8 +549,7 @@
     const mine = inventory(s)
     const focus = current(s).focus
     const last = Math.min(100, period(s) * 4 + 4)
-    const action = (a, b, text, min, tone = '') =>
-      act('resale:' + a + ':' + b, text, 'rs-button ' + tone, open(s, min) ? '' : 'disabled')
+    const visit = (ref, label) => act('nav:salvage:' + ref, label, 'rs-button rs-pay')
     const clip = (q, right, detail) =>
       '<summary>' +
       figure(q) +
@@ -594,37 +630,28 @@
       const place = '<p class="rs-meet">' + q.where + '　' + meeting(q) + '</p>'
       if (s.loc !== q.zone) return wrap(q.key, title, info + place + travel(q.zone), '')
       const route = appointment(s, q, q.required && !q.checked ? 12 : 10)
-      const check = q.checked
-        ? ''
-        : action('inspect', q.key, '验货 ¥' + q.fee + ' <span>12 分</span>', 12, 'rs-pay')
-      const sale =
-        q.required && !q.checked
-          ? ''
-          : action(
-              'buy',
-              q.key,
-              (q.checked ? '买下' : '不验收下') + ' ¥' + q.asking + ' <span>10 分</span>',
-              10,
-              q.checked ? 'rs-pay' : ''
-            )
+      const check = q.checked ? '' : '验货 ¥' + q.fee + ' · 12 分钟。'
+      const sale = '交接 ¥' + q.asking + ' · 10 分钟。'
       return wrap(
         q.key,
         title,
-        info + place + (route ? '<p>' + route + '</p>' : ''),
-        route ? '' : (appointment(s, q, 12) ? '' : check) + sale
+        info + place + '<p>' + check + sale + route + '</p>',
+        route ? '' : visit(q.key, '到摊位看货')
       )
     }
     const sell = (q) => {
       const title = clip(q, q.offer ? '净收 ' + money(q.settlement.net) : '不收', surface(q))
       const info =
         '<p>' + (q.service || '摊主接修。每件只修一次。') + '</p>' + (q.offer ? settlementLine(q.settlement) : '')
-      const repair = q.service ? '' : action('repair', q.id, '修补 ¥' + q.repair + ' · 32 分', 32)
+      const repair = q.service ? '' : '<p>修补 ¥' + q.repair + ' · 32 分钟</p>'
       const extra = ['d17', 'd83'].includes(q.id) ? '<p>电量随货交出，不另计价。</p>' : ''
-      const sale =
-        !q.reason && q.offer
-          ? action('sell', q.id, '卖出净收 ' + money(q.settlement.net) + ' · 16 分', 16, 'rs-pay')
-          : ''
-      return wrap(q.id, title, info + extra, repair + sale)
+      const sale = !q.reason && q.offer ? '<p>卖出净收至多 ' + money(q.settlement.net) + ' · 16 分钟</p>' : ''
+      return wrap(
+        q.id,
+        title,
+        info + extra + repair + sale,
+        place(s) && (repair || sale) ? visit(q.id, '带到秤前') : ''
+      )
     }
     const head =
       '<div class="rs-banner">' +
@@ -633,10 +660,9 @@
       last +
       ' 天</span></div></div>'
     const locations = place(s)
-      ? open(s, 10)
-        ? ''
-        : note('摊主收工了。明早八点再来。')
-      : mine.length
+      ? visit('', Salvage.title(s.loc)) +
+        (open(s, 10) ? '' : note(s.loc === 4 ? '夜秤只收车用工具箱。' : '摊主收工了。明早八点再来。'))
+      : mine.length || s.items.tool
         ? '<details class="rs-away"><summary>去收货摊卖出或修补</summary>' + travel(4) + travel(14) + '</details>'
         : ''
     const buttons =
@@ -709,6 +735,13 @@
     use,
     tick,
     act,
+    contact,
+    appointment,
+    open,
+    transfer,
+    report,
+    surface,
+    category,
     valid,
     view,
   })

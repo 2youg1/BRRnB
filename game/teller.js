@@ -35,6 +35,12 @@
       ? last.packet.slice()
       : packet(Purse.notes(s))
   }
+  function receive(s, label, pieces) {
+    if (!validCounts(pieces) || !total(pieces)) throw Error('再核对一次钞票面额。')
+    const packet = pocket(s).map((n, i) => n + pieces[i])
+    Purse.pay(s, label, -total(pieces) / 100)
+    Object.assign(s.l.entries.at(-1), { packet, pieces: pieces.slice() })
+  }
   function number(s) {
     const base = (s.tellerShift?.at ?? s.t) + s.loc + (s.tellerShift?.entry ?? s.l.entries.length)
     const n = (WorldSeed.at(s.seed, base, 'teller') % 899) + 100
@@ -479,6 +485,7 @@
     slips,
     issue,
     cashIssue,
+    receive,
     notes,
     denominations,
     labels,

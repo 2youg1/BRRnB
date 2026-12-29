@@ -1,5 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
+const { visit, command } = require('./salvage-service.js')
 const retail = require('./retail-service.js')
 for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world', 'resale']) require('../game/' + p + '.js')
 const { Provisions: I, Resale: R, W } = globalThis
@@ -28,14 +29,25 @@ function refused(s, ...args) {
   assert.deepEqual(copy(r.s), old)
   assert.deepEqual(r.events, [])
 }
+function failsOnCounter(s, action, ref) {
+  for (let j = 0; j < 20; j++) {
+    const args = command(s, action, ref)
+    if (['ticket', 'bid'].includes(args[1])) {
+      refused(s, ...args)
+      return
+    }
+    s = step(s, ...args)
+  }
+  assert.fail('没走到开条这一步')
+}
 const offer = (s, id) => R.offers(s).find((q) => q.id === id)
 const contact = (s, id) => step(s, 'resale', 'contact', offer(s, id).key)
-const inspect = (s, id) => step(s, 'resale', 'inspect', offer(s, id).key)
+const inspect = (s, id) => visit(s, 'inspect', offer(s, id).key, step)
 function buy(s, id) {
   const q = offer(s, id)
   const called = q.contacted ? s : contact(s, id)
   const ready = q.required && !q.checked ? inspect(called, id) : called
-  return step(ready, 'resale', 'buy', q.key)
+  return visit(ready, 'buy', q.key, step)
 }
 const ui = {
   act: (key, text, kind, attr) =>
@@ -86,15 +98,14 @@ function distribution() {
           assert.ok(!Object.hasOwn(q, key))
         assert.ok(!q.contacted && !q.checked)
         assert.ok(q.asking < q.retail && q.shown % 10 === 0)
-        const v = copy(s)
+        let v = copy(s)
         v.loc = q.zone
-        const api = { note() {}, assert: assert.ok, counter() {}, advance() {}, energy() {} }
-        R.act(v, 'resale', 'contact', q.key, api)
+        v = W.step(v, 'resale', 'contact', q.key).s
         const called = offer(v, q.id)
         assert.ok(called.contacted && called.where && !called.checked)
         for (const key of ['condition', 'quality', 'fixed', 'defect', 'settlement'])
           assert.ok(!Object.hasOwn(called, key))
-        R.act(v, 'resale', 'inspect', q.key, api)
+        v = visit(v, 'inspect', q.key)
         const seen = offer(v, q.id)
         assert.ok(seen.checked && seen.condition > 0 && seen.quality >= 0 && typeof seen.defect === 'string')
         assert.ok(!Object.hasOwn(seen, 'settlement'))
@@ -112,13 +123,13 @@ function distribution() {
           nhonest++
           if (seen.defect) faultHonest++
         }
-        R.act(v, 'resale', 'buy', q.key, api)
+        v = visit(v, 'buy', q.key)
         const used = R.assess(v, q.id)
         assert.ok(used.settlement.net < q.asking * 100)
         assert.ok(R.valid(v) && I.valid(v) && Outfit.valid(v))
         worst = Math.max(worst, used.settlement.net / (q.asking * 100))
         if (!used.service) {
-          R.act(v, 'resale', 'repair', q.id, api)
+          v = visit(v, 'repair', q.id)
           assert.ok(R.assess(v, q.id).settlement.net - used.repair * 100 <= used.settlement.net)
         }
         checked++
@@ -152,9 +163,11 @@ function trade() {
   const id = 'd11',
     q = offer(s, id)
   refused(s, 'resale', 'buy', q.key)
+  refused(s, 'salvage', 'fetch', q.key)
   refused(s, 'resale', 'inspect', q.key)
   refused(at(17), 'resale', 'contact', q.key)
   refused(s, 'resale', 'buy', '__proto__')
+  refused(s, 'salvage', 'fetch', '__proto__')
   const remote = { ...s, loc: 2 }
   assert.match(card(remote, id), /resale:contact/)
   assert.doesNotMatch(card(remote, id), /实测|验货条|余 [0-9]+ 次|不收修|修过了|resale:buy|resale:inspect/)
@@ -166,17 +179,21 @@ function trade() {
   assert.equal(contacted.l.cash, remote.l.cash)
   assert.ok(card(contacted, id).includes('travel:' + q.zone))
   refused(contacted, 'resale', 'inspect', q.key)
+  refused(contacted, 'salvage', 'fetch', q.key)
   refused(contacted, 'resale', 'buy', q.key)
   refused(contacted, 'resale', 'contact', q.key)
   const arrived = { ...W.restore(copy(contacted)), loc: q.zone }
-  assert.match(card(arrived, id), /resale:inspect/)
-  assert.match(card(arrived, id), /resale:buy/)
+  assert.match(card(arrived, id), /验货 ¥.*交接 ¥/)
+  assert.match(card(arrived, id), /nav:salvage:/)
+  assert.doesNotMatch(card(arrived, id), /resale:inspect|resale:buy/)
   refused({ ...arrived, t: arrived.t + 9 * W.H }, 'resale', 'inspect', q.key)
+  refused({ ...arrived, t: arrived.t + 9 * W.H }, 'salvage', 'fetch', q.key)
   const inspected = inspect(arrived, id)
   assert.ok(offer(inspected, id).checked)
   assert.match(card(inspected, id), /验货条/)
   assert.equal(inspected.l.cash, s.l.cash - q.fee * 100)
   refused(inspected, 'resale', 'inspect', q.key)
+  failsOnCounter(inspected, 'inspect', q.key)
   const acquired = buy(inspected, id)
   assert.equal(acquired.l.cash, inspected.l.cash - q.asking * 100)
   for (const stage of [s, remote, contacted, arrived, inspected, acquired]) {
@@ -213,39 +230,45 @@ function trade() {
   assert.match(oldLines[0].text, /实测 44。常规货 · 可修一次/)
 
   refused(acquired, 'resale', 'buy', q.key)
+  refused(acquired, 'salvage', 'fetch', q.key)
   refused(acquired, 'grocer', 'mart', { items: { d11: 1 } })
   const duplicate = retail.play(acquired, 'grocer', 'mart', { items: { d11: 1 } })
   assert.match(duplicate.error, /已经备好/)
   assert.equal(duplicate.s.l.cash, acquired.l.cash)
   assert.equal(I.qty(duplicate.s, id), I.qty(acquired, id))
-  const fixed = step(acquired, 'resale', 'repair', id)
+  const fixed = visit(acquired, 'repair', id, step)
   assert.ok(R.assess(fixed, id).condition > offer(inspected, id).condition)
   refused(fixed, 'resale', 'repair', id)
+  failsOnCounter(fixed, 'repair', id)
   assert.match(R.view(fixed, ui), /手续费 10%/)
   assert.match(R.view(fixed, ui), /卖出净收/)
-  const sold = step(fixed, 'resale', 'sell', id)
+  const sold = visit(fixed, 'sell', id, step)
   assert.match(W.restore(copy(sold)).history.find((e) => e.title === '收货条').text, /手续费.*转卖到账/)
   assert.equal(sold.l.cash - fixed.l.cash, R.assess(fixed, id).settlement.net)
   assert.ok(sold.l.cash < s.l.cash)
   assert.equal(I.qty(sold, id), 0)
   refused(sold, 'resale', 'sell', id)
+  refused(sold, 'salvage', 'fetch', id)
   refused({ ...sold, loc: 14 }, 'resale', 'buy', q.key)
   const newItem = retail.visit(at(), step, 'grocer', 'mart', { items: { d14: 1 } })
   assert.equal(I.qty(newItem, 'd14'), 1)
   assert(!newItem.retailShift)
-  const newSold = step(newItem, 'resale', 'sell', 'd14')
+  const newSold = visit(newItem, 'sell', 'd14', step)
   assert.ok(newSold.l.cash < base.l.cash)
   const appointed = contact(at(9, 14), 'd17')
   refused(appointed, 'resale', 'buy', offer(appointed, 'd17').key)
+  failsOnCounter(appointed, 'buy', offer(appointed, 'd17').key)
   assert.doesNotMatch(card(appointed, 'd17'), /resale:buy/)
   const sealed = buy(appointed, 'd17')
   assert.equal(sealed.provisions.cells, 0)
   refused(sealed, 'resale', 'repair', 'd17')
+  failsOnCounter(sealed, 'repair', 'd17')
   sealed.provisions.cells = 120
-  const removed = step(sealed, 'resale', 'sell', 'd17')
+  const removed = visit(sealed, 'sell', 'd17', step)
   assert.equal(removed.provisions.cells, 0)
   const low = buy(at(), 'd11')
   refused(low, 'resale', 'repair', 'd11')
+  failsOnCounter(low, 'repair', 'd11')
   const scratched = at(5)
   const promised = contact(scratched, 'd14')
   assert.doesNotMatch(card(promised, 'd14'), /锅底不平|损耗偏快/)
@@ -311,6 +334,7 @@ function use() {
   assert.doesNotMatch(locked.reason, /\d{2}:\d{2}|小时|分钟/)
   assert.ok(R.view(ordinary, ui).includes(locked.reason))
   refused(ordinary, 'resale', 'sell', 'd51')
+  refused(ordinary, 'salvage', 'fetch', 'd51')
   refused(ordinary, 'resale', 'repair', 'd51')
   const until = ordinary.outfit.until.d51
   assert.deepEqual(R.assess({ ...ordinary, t: until - 1 }, 'd51'), locked)
@@ -324,6 +348,7 @@ function use() {
   assert.ok(Outfit.effects(worn).warm > 0)
   assert.equal(R.assess(worn, 'd51').condition, 0)
   refused(worn, 'resale', 'sell', 'd51')
+  refused(worn, 'salvage', 'fetch', 'd51')
   worn.t = worn.outfit.until.d51
   R.tick(worn, { note() {} })
   assert.equal(I.has(worn, 'd51'), false)
@@ -338,12 +363,14 @@ function orders() {
   assert.equal(I.has(channel, 'd13'), false)
   assert.match(offer(channel, 'd13').reason, /在路上/)
   refused(channel, 'resale', 'buy', offer(s, 'd13').key)
+  refused(channel, 'salvage', 'fetch', offer(s, 'd13').key)
   const ready = step(channel, 'platform', 'wait', 1)
   const received = step(ready, 'platform', 'collect', 1)
   assert.equal(R.assess(received, 'd13').condition, 100)
   assert.equal(I.qty(received, 'd13'), 1)
   refused(received, 'resale', 'buy', offer(s, 'd13').key)
-  const sold = step(received, 'resale', 'sell', 'd13')
+  refused(received, 'salvage', 'fetch', offer(s, 'd13').key)
+  const sold = visit(received, 'sell', 'd13', step)
   assert.equal(I.qty(sold, 'd13'), 0)
   const replacement = buy(sold, 'd13')
   assert.notEqual(R.assess(replacement, 'd13').condition, 100)
@@ -368,6 +395,7 @@ function oldInventory() {
   const nextCycle = { ...looked, t: looked.t + 4 * W.D }
   assert.ok(R.offers(nextCycle).every((v) => !v.checked && !v.contacted))
   refused(nextCycle, 'resale', 'buy', pot.key)
+  refused(nextCycle, 'salvage', 'fetch', pot.key)
   for (const id of ['d11', 'd13', 'd14', 'd15', 'd17', 'd18', 'd19', 'd20', 'd32', 'd87', 'd88'])
     I.receive(s, I.item(id), 1)
   assert.equal(s.resale, undefined)
@@ -380,7 +408,7 @@ function oldInventory() {
     assert.equal(I.qty(legacy, q.id), 1)
   }
   assert.ok(W.validSave(legacy))
-  assert.ok(W.validSave(step(legacy, 'resale', 'sell', 'd17')))
+  assert.ok(W.validSave(visit(legacy, 'sell', 'd17', step)))
   assert.ok(W.validSave(s) && !s.resale)
 }
 distribution()

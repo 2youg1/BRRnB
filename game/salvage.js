@@ -1,0 +1,456 @@
+;(() => {
+  'use strict'
+  const local = (z) => z === 4 || z === 14
+  const title = (z) => (z === 4 ? '东站旧货摊 · 回收站' : '红砖里旧货摊')
+  const link = (s, ui) =>
+    ui.row(
+      'nav:salvage',
+      title(s.loc),
+      '寄卖、修补 08–18 时' + (s.loc === 4 ? ' · 全天收工具箱 ¥90' : ''),
+      '进摊',
+      'tool'
+    )
+  const plain = (q) => !!q && typeof q === 'object' && !Array.isArray(q)
+  const int = (n, a, b) => Number.isSafeInteger(n) && n >= a && n <= b
+  const amount = (b) => (typeof b === 'string' && /^(0|[1-9]\d{0,4})$/.test(b) ? +b : -1)
+  const minutes = { tool: 15, sell: 16, repair: 32, inspect: 12, buy: 10 }
+  const elapsed = (v) => (v.checked ? 12 : v.pinned ? 3 : Number(v.unpacked))
+  const left = (v, kind) => minutes[kind] - (v.checked ? 0 : elapsed(v))
+  const empty = { slip: '', price: 0, seal: false, money: false, fix: 0 }
+  function toolbox(s) {
+    if (!s.items.tool || !['front', 'rear'].includes(s.locker)) return null
+    return {
+      id: 'tool',
+      name: '车用工具箱',
+      offer: 90,
+      reason: s.loc !== 4 ? '东站夜秤全天收工具箱。' : s.loaded ? '货笼压着，卸完再来。' : '',
+      service: '整箱回收，扳手、钳子和油都得在。',
+    }
+  }
+  const mine = (s) => [toolbox(s), ...Resale.inventory(s)].filter(Boolean)
+  const find = (s, ref) =>
+    ref === 'tool'
+      ? toolbox(s)
+      : /^d\d\d$/.test(ref)
+        ? Resale.assess(s, ref)
+        : Resale.offers(s, ref).find((q) => q.key === ref)
+  const trade = (q) => (q.id === 'tool' ? 'tool' : q.key ? 'buy' : 'sell')
+  function issue(s, q, min) {
+    if (!q) return '货架上找不到这件。'
+    if (q.reason) return q.reason
+    if (s.t + min * 60 > W.end) return '来不及在入春前办完。'
+    if (q.key) return Resale.appointment(s, q, min)
+    if (q.id === 'tool') return ''
+    return Resale.open(s, min) ? '' : '收货修补 08–18 时，请留足办理时间。'
+  }
+  function startIssue(s, q) {
+    if (!q) return '找不到这件旧物。'
+    if (q.key) return issue(s, q, !q.checked && q.required ? 12 : 10)
+    if (q.id === 'tool') return issue(s, q, 15)
+    if (!q.offer && q.service) return q.reason || '这件不收，也修不了。'
+    return issue(s, q, q.offer ? 16 : 32)
+  }
+  const pairs = new Set(['d12', 'd40', 'd45', 'd46', 'd48', 'd50', 'd53', 'd54'])
+  const split = {
+    tool: [
+      ['wrench', '扳手'],
+      ['pliers', '钳子'],
+      ['oil', '机油'],
+    ],
+    d11: [
+      ['d11', '饭盒'],
+      ['lid', '盒盖'],
+    ],
+    d13: [
+      ['d13', '锅体'],
+      ['lid', '锅盖'],
+      ['cord', '电源线'],
+    ],
+    d14: [
+      ['d14', '锅身'],
+      ['lid', '锅盖'],
+    ],
+    d17: [
+      ['d17', '储能箱'],
+      ['cord', '充电线'],
+    ],
+    d20: [
+      ['d20', '调料盒'],
+      ['lid', '盒盖'],
+    ],
+    d33: [
+      ['stick', '第一双'],
+      ['stick', '第二双'],
+    ],
+    d87: [
+      ['d33', '筷子'],
+      ['spoon', '勺子'],
+    ],
+  }
+  function marks(s, q) {
+    const id = q.id
+    const parts =
+      split[id] ||
+      (pairs.has(id)
+        ? [
+            [id, '左只'],
+            [id, '右只'],
+          ]
+        : [[id, q.name]])
+    const serial = W.seedAt(s.seed, id === 'tool' ? 702 : 800 + Number(id.slice(1)), 'salvage.die')
+    const grams = id === 'tool' ? 1300 + (serial % 5) * 100 : Provisions.item(id).grams
+    const unit = [2, 5, 10, 20, 50, 100, 200].find((u) => grams <= 22 * u)
+    const total = Math.round(grams / unit)
+    const weights =
+      parts.length === 1
+        ? [total]
+        : parts.length === 2
+          ? [Math.round(total * (pairs.has(id) || id === 'd33' || id === 'd87' ? 0.5 : 0.76))]
+          : [Math.floor(total * (id === 'tool' ? 0.4 : 0.62)), Math.floor(total * (id === 'tool' ? 0.3 : 0.2))]
+    if (weights.length < parts.length) weights.push(total - weights.reduce((a, b) => a + b, 0))
+    const fabric =
+      ['d07', 'd12', 'd18', 'd24', 'd34', 'd40', 'd68', 'd70', 'd73', 'd74', 'd75'].includes(id) ||
+      Resale.category(id) === 2
+    const face = (serial >>> 9) % 2
+    const shift = (serial >>> 19) % 3
+    const tags = ['泽', '桥', '山', '海', '北', '东']
+    return {
+      parts,
+      weights,
+      grams,
+      total,
+      unit,
+      all: (1 << parts.length) - 1,
+      fabric,
+      face,
+      code: tags[(serial >>> 15) % tags.length] + String(100 + (serial % 900)),
+      shift,
+      spot: q.checked ? (q.condition + shift) % 3 : -1,
+    }
+  }
+  const load = (m, v) => m.weights.reduce((n, g, i) => (v.pan & (1 << i) ? n + g : n), 0)
+  const balanced = (m, v) => v.pan === m.all && v.tick === m.total
+  const ready = (v) => v.clean === 7
+  const claimable = (q) => !!q.checked && q.shown > q.condition + 5 && q.asking >= 5
+  const counter = '再商量一下价钱。'
+  function prices(q, v) {
+    const buy = !!q.key
+    const tag = buy ? q.asking : q.offer
+    const revised =
+      buy && claimable(q) && v.proof
+        ? Math.min(
+            q.fee,
+            Math.floor(tag * 0.2),
+            Math.max(0, Math.ceil(((q.shown - q.condition - 5) * tag) / 130))
+          )
+        : 0
+    const limit = buy ? tag - revised : ready(v) ? tag : Math.max(1, Math.floor(tag * 0.76))
+    const low = Math.max(1, Math.floor(tag * 0.68))
+    const high = buy || q.id === 'tool' ? tag : Math.ceil(tag * 1.21)
+    return { tag, limit, low, high, buy }
+  }
+  function plan(s, v, q, slip, price) {
+    if (slip === 'inspect') {
+      if (!q.key || q.checked) return '这件不用再验。'
+      if (!ready(v)) return '验货条要拓出全号，擦干净再来。'
+      if (price !== q.fee) return '验货费对不上。'
+    } else if (slip === 'repair') {
+      if (q.key || q.id === 'tool' || q.service) return q.service || '这件不收修。'
+      if (!ready(v)) return '先把印记擦出来，看看配什么件。'
+      if (price !== q.repair) return '修补费对不上。'
+    } else {
+      if (slip !== trade(q)) return '拿错联了。'
+      if (q.required && !q.checked) return '这件要先验货，出条才能卖。'
+      if (!q.key && !q.offer) return '这件只收修。'
+      if (q.id === 'tool' && !ready(v)) return '整套得看厂印，先擦出来。'
+      const { low, high, buy, limit } = prices(q, v)
+      if (!int(price, low, high) || (q.id === 'tool' && price !== 90)) return '开价超出算盘了。'
+      if (buy ? price < limit : price > limit) return counter
+    }
+    return issue(s, q, left(v, slip))
+  }
+  function bill(s, v = s.salvageShift) {
+    const { gross, fee, net } = Resale.settlement(v.price * 100)
+    const receive = ['sell', 'tool'].includes(v.slip)
+    const money = v.slip === 'sell' ? net : gross
+    const paper = receive ? money : Purse.paperPart(s, money)
+    return { gross, fee: v.slip === 'sell' ? fee : 0, net: money, receive, paper, scan: money - paper }
+  }
+  function shortage(s, due) {
+    if (due.receive) return ''
+    return due.net > s.l.cash
+      ? '钱不够。钱和单子都可以拿回去。'
+      : due.scan && !Purse.chargeable(s)
+        ? '手机亮不了码，现钞也不够。'
+        : ''
+  }
+  const coupling = (marks, i) => (i + marks.shift) % 3
+  function act(s, a, b, api) {
+    const { assert, advance } = api
+    const v = s.salvageShift
+    assert(local(s.loc), '去东站或红砖里的摊上。')
+    if (a === 'fetch') {
+      assert(!v && typeof b === 'string', '先收回台上的东西。')
+      const why = startIssue(s, find(s, b))
+      assert(!why, why)
+      s.salvageShift = {
+        zone: s.loc,
+        at: s.t,
+        ref: b,
+        unpacked: false,
+        pan: 0,
+        tick: 0,
+        pinned: false,
+        face: 0,
+        clean: 0,
+        proof: false,
+        checked: false,
+        bargain: 0,
+        ...empty,
+      }
+      return
+    }
+    assert(v && v.zone === s.loc, '先把东西搬到秤边。')
+    if (a === 'leave' || a === 'back') {
+      delete s.salvageShift
+      return
+    }
+    assert(!v.receipt, '已经钱货两清了。')
+    const q = find(s, v.ref)
+    assert(q && !q.reason, q?.reason || '没找着那一件。')
+    const m = marks(s, q)
+    if (!v.unpacked) {
+      assert(a === 'unpack', '先解开搭扣。')
+      v.unpacked = true
+      advance(s, 1)
+      return
+    }
+    if (!v.pinned) {
+      const i = amount(b)
+      if (a === 'scoop') {
+        assert(typeof b === 'string' && /^[012]{2,3}$/.test(b), '先拢好两件。')
+        for (const ch of b) {
+          const bit = 1 << Number(ch)
+          assert(bit <= m.all && !(v.pan & bit), '手里没拢到这些。')
+          v.pan |= bit
+        }
+      } else if (a === 'part' || a === 'take') {
+        assert(int(i, 0, m.parts.length - 1), '查查包里的件数。')
+        const bit = 1 << i
+        assert(a === 'part' ? !(v.pan & bit) : v.pan & bit, '这件已经挪过了。')
+        v.pan ^= bit
+      } else if (a === 'slide') {
+        assert(int(i, 0, 25) && i !== v.tick, '秤砣还在原处。')
+        v.tick = i
+      } else {
+        assert(a === 'pin', '秤还没压平。')
+        assert(v.pan === m.all, '包里还有东西，得一起称。')
+        assert(balanced(m, v), v.tick < m.total ? '秤盘沉了，游砣往右拨。' : '游砣太远，往左收一点。')
+        v.pinned = true
+        if (q.checked) {
+          v.clean = 7
+          v.face = m.face
+          v.proof = claimable(q) && !!s.resale.circled?.includes(q.key)
+        }
+        advance(s, 2)
+      }
+      return
+    }
+    if (!v.slip) {
+      if (a === 'flip') {
+        v.face = 1 - v.face
+        return
+      }
+      if (a === 'circle') {
+        assert(claimable(q) && ready(v) && !v.proof && m.face === v.face, '货得先验清，印记朝上。')
+        assert(
+          amount(b) === m.spot,
+          m.fabric ? '这段针脚还连着。看看旁边的断线。' : '这道是浅擦痕。斜着看，找磨断的地方。'
+        )
+        v.proof = true
+        v.bargain = 0
+        ;(s.resale.circled ??= []).push(q.key)
+        return
+      }
+      if (a === 'wipe') {
+        assert(v.face === m.face && typeof b === 'string' && /^[012]{1,3}$/.test(b), '这面没摸到印记，翻过来看。')
+        const clean = [...b].reduce((n, c) => n | (1 << Number(c)), v.clean)
+        assert(clean !== v.clean, '这儿已经擦干净了。')
+        v.clean = clean
+        v.bargain = 0
+        return
+      }
+      const slip = a === 'bid' ? trade(q) : b
+      assert(a === 'bid' || (a === 'ticket' && ['inspect', 'repair'].includes(b)), '先找摊主开条。')
+      const price = a === 'bid' ? amount(b) : slip === 'inspect' ? q.fee : q.repair
+      const error = plan(s, v, q, slip, price)
+      if (error === counter) {
+        assert(price !== v.bargain, '刚才谈过这个数了。')
+        v.bargain = price
+        return
+      }
+      assert(!error, error)
+      Object.assign(v, { slip, price, bargain: 0 })
+      return
+    }
+    if (a === 'undo') {
+      Object.assign(v, empty)
+      return
+    }
+    const error = plan(s, v, q, v.slip, v.price)
+    assert(!error, error)
+    const due = bill(s)
+    if (v.slip === 'repair' && v.fix !== 7) {
+      assert(a === 'mend' && typeof b === 'string' && /^[012]{2}$/.test(b), '先对好断口。')
+      const i = Number(b[0])
+      assert(!(v.fix & (1 << i)) && coupling(m, i) === Number(b[1]), '两头纹路对不上，换个眼。')
+      v.fix |= 1 << i
+      return
+    }
+    if (!v.seal) {
+      assert(a === 'seal' && amount(b) === due.net, '在写明实收实付的地方盖章。')
+      v.seal = true
+      return
+    }
+    if (!v.money) {
+      assert(a === 'money' && amount(b) === due.net, '钱放在两人中间再交货。')
+      const unavailable = shortage(s, due)
+      assert(!unavailable, unavailable)
+      v.money = true
+      return
+    }
+    assert(a === 'give' && b === v.ref, '这件还没交到对方手里。')
+    const duration = left(v, v.slip)
+    Resale.transfer(s, api)
+    if (v.slip === 'inspect') {
+      Object.assign(v, empty, { checked: true, bargain: 0 })
+    } else {
+      s.salvageShift = {
+        zone: v.zone,
+        id: q.id,
+        slip: v.slip,
+        price: v.price,
+        receipt: s.l.entries.at(-1).id,
+        at: s.t,
+      }
+    }
+    advance(s, duration)
+  }
+  function valid(s) {
+    const v = s.salvageShift
+    if (v === undefined) return true
+    if (
+      !plain(v) ||
+      !local(s.loc) ||
+      v.zone !== s.loc ||
+      s.mode !== 'city' ||
+      s.journey ||
+      s.shift ||
+      s.bench ||
+      s.vendor?.shift ||
+      s.inside
+    )
+      return false
+    if (!int(v.at, 0, s.t) || !int(v.price, 0, 999)) return false
+    if (v.receipt !== undefined) {
+      if (
+        typeof v.receipt !== 'string' ||
+        typeof v.id !== 'string' ||
+        !['buy', 'sell', 'tool', 'repair'].includes(v.slip) ||
+        !v.price ||
+        Object.keys(v).length !== 6
+      )
+        return false
+      const e = s.l.entries.findLast((row) => row.id === v.receipt)
+      const due = bill(s)
+      if (
+        !e ||
+        e.at !== v.at ||
+        e.amount !== (due.receive ? due.net : -due.net) ||
+        ![minutes[v.slip], minutes[v.slip] - 3].includes((s.t - v.at) / 60)
+      )
+        return false
+      if (v.slip === 'tool')
+        return (
+          s.loc === 4 &&
+          v.id === 'tool' &&
+          e.label === '旧工具箱转卖' &&
+          !s.items.tool &&
+          s.locker === 'none' &&
+          v.price === 90
+        )
+      if (Resale.category(v.id) < 0) return false
+      const name = Provisions.item(v.id).name
+      if (v.slip === 'sell') return !Provisions.has(s, v.id) && e.label.startsWith('转卖 · ' + name + ' · ')
+      const q = Resale.assess(s, v.id)
+      return (
+        !!q &&
+        (v.slip === 'repair'
+          ? q.fixed && q.repair === v.price && e.label === '修补 · ' + name
+          : q.paid === v.price && e.label === '二手 · ' + name)
+      )
+    }
+    if (
+      Object.keys(v).length !== 17 ||
+      typeof v.ref !== 'string' ||
+      typeof v.slip !== 'string' ||
+      !int(v.pan, 0, 7) ||
+      !int(v.tick, 0, 25) ||
+      !int(v.face, 0, 1) ||
+      !int(v.clean, 0, 7) ||
+      !int(v.fix, 0, 7) ||
+      !int(v.bargain, 0, 999)
+    )
+      return false
+    if (
+      [v.unpacked, v.pinned, v.checked, v.seal, v.money].some((k) => typeof k !== 'boolean') ||
+      v.at + elapsed(v) * 60 !== s.t
+    )
+      return false
+    const q = find(s, v.ref)
+    if (!q || q.reason || startIssue({ ...s, t: v.at }, q)) return false
+    const m = marks(s, q)
+    if (
+      typeof v.proof !== 'boolean' ||
+      (v.pinned && q.checked && !ready(v)) ||
+      v.proof !== (v.pinned && claimable(q) && !!s.resale.circled?.includes(q.key))
+    )
+      return false
+    if (v.pan > m.all || (!v.unpacked && (v.pan || v.tick)) || (v.pinned && !balanced(m, v))) return false
+    if (!v.pinned && (v.slip || v.checked || v.clean || v.face || v.bargain)) return false
+    if (
+      v.checked &&
+      (!ready(v) ||
+        !q.checked ||
+        !s.l.entries.some(
+          (e) => e.label === '摊位验货 · ' + q.name && e.amount === -q.fee * 100 && e.at === v.at + 180
+        ))
+    )
+      return false
+    if (v.bargain && (v.slip || plan(s, v, q, trade(q), v.bargain) !== counter)) return false
+    if (!v.slip) return !v.fix && !v.price && !v.money && !v.seal
+    if (plan(s, v, q, v.slip, v.price) || (v.money && (!v.seal || shortage(s, bill(s))))) return false
+    return v.slip === 'repair' ? !v.seal || v.fix === 7 : !v.fix
+  }
+  globalThis.Salvage = Object.freeze({
+    local,
+    title,
+    link,
+    mine,
+    find,
+    trade,
+    marks,
+    load,
+    balanced,
+    prices,
+    claimable,
+    issue,
+    startIssue,
+    plan,
+    bill,
+    coupling,
+    left,
+    act,
+    valid,
+  })
+})()
