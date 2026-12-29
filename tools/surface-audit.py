@@ -251,16 +251,19 @@ def run(args):
                             page.evaluate(inject,'building:4:3')
                             page.wait_for_timeout(530)
                             route("nav:lottery")
-                            route("scratch:10" if thumb else "scratch:20")
+                            route("lottery:choose:1" if thumb else "lottery:choose:4")
+                            route("lotteryview:hold:mobile")
+                            route("lottery:pay:mobile")
                             storage="()=>localStorage.getItem('shangnanze.2030.game.2')"
-                            stored=page.evaluate(storage)
-                            if not json.loads(stored).get("lottery"):raise BrowserError("未存入票根")
+                            issued=json.loads(page.evaluate(storage))
+                            if not issued.get("lottery",{}).get("open"):raise BrowserError("未存入待验票")
                             money=page.locator('.hud [data-go="nav:wallet"]')
                             if money.is_visible():raise BrowserError("揭票前余额可见")
                             save(page,key,'issued','touch' if thumb else 'keyboard')
-                            foil=page.locator('.lo-foil')
+                            route("lottery:spread")
+                            route("lottery:tool:coin")
+                            foil=page.locator('[data-lo="foil"]')
                             if thumb:
-                                foil.scroll_into_view_if_needed()
                                 box=foil.bounding_box()
                                 session=ctx.new_cdp_session(page)
                                 for i in range(12):
@@ -269,21 +272,34 @@ def run(args):
                                     page.wait_for_timeout(36)
                                 session.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
                             else:
-                                foil.press("Enter")
-                            page.wait_for_timeout(680)
-                            if foil.is_visible():raise BrowserError("票面未能刮开")
-                            if not money.is_visible():raise BrowserError("揭票后余额未恢复")
-                            if not thumb and not page.locator(".lo-status:focus").count():raise BrowserError("揭票后焦点离开回执")
+                                foil.focus()
+                                for i in range(10):
+                                    if not foil.count():break
+                                    page.keyboard.press("Space")
+                            page.wait_for_timeout(480)
+                            if foil.count():raise BrowserError("票面未能刮开")
+                            if not thumb and not page.locator('[data-lo="mark0"]:focus').count():
+                                raise BrowserError("揭票后焦点离开票面")
+                            if json.loads(page.evaluate(storage))["l"]!=issued["l"]:
+                                raise BrowserError("刮开后重复结算")
                             save(page,key,'revealed','touch' if thumb else 'keyboard')
-                            if page.evaluate(storage)!=stored:raise BrowserError("刮开后重复结算")
+                            target=page.locator('[data-lo="ticket"]').get_attribute("aria-label").split()[1]
+                            match=next((i for i in range(3) if page.locator(f'[data-lo="mark{i}"]').get_attribute("aria-label")=="圈 "+target),3)
+                            route("lottery:mark:"+str(match))
+                            route("lottery:claim")
+                            stored=page.evaluate(storage)
+                            receipt=page.locator(".lo-hot").inner_text()
+                            if not page.locator('[data-lo="stub"]').count():raise BrowserError("未收到票根")
                             results["sound"][prefix+"-"+key+"-issued"]=page.evaluate("window.qaSounds")
                             page.reload(wait_until="domcontentloaded",timeout=45000)
                             page.locator('[data-go="continue"]').click()
-                            page.evaluate(inject,'lottery')
-                            activate(page.locator('.lo-reopen summary'))
-                            activate(foil,780)
                             save(page,key,'reloaded','touch' if thumb else 'keyboard')
-                            if page.evaluate(storage)!=stored or foil.is_visible():raise BrowserError("读档重看不一致")
+                            if page.evaluate(storage)!=stored or foil.count() or page.locator(".lo-hot").inner_text()!=receipt:
+                                raise BrowserError("读档重看不一致")
+                            activate(page.locator('[data-lo="stub"]'))
+                            if not money.is_visible():raise BrowserError("离开后余额未恢复")
+                            if json.loads(page.evaluate(storage))["l"]!=json.loads(stored)["l"]:
+                                raise BrowserError("收票根重复兑付")
                         else:
                             page.evaluate(inject,'jobs')
                             page.wait_for_timeout(620)

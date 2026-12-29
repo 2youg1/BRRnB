@@ -1092,8 +1092,6 @@
         return [apps[a][1], power(s).usable ? handset().appPage(a) : handset().phone()]
       case 'battery':
         return ['电池与充电', handset().batteryPage(a, b)]
-      case 'lottery':
-        return ['旧市彩票站', Lottery.view(s, ui)]
       case 'wallet':
         return [
           '钱包',
@@ -1451,6 +1449,7 @@
       ]
     else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
     else if (old.waterpostShift) path = []
+    else if (old.lotteryShift) path = ['area:' + s.loc]
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
@@ -1490,8 +1489,7 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && args[0] !== 'scratch' && !Venues.get(shift)?.ownReceipt)
-      Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && !Venues.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
       const item = $('.cargo-cutaway .' + moving)
@@ -1805,9 +1803,6 @@
         )
         break
       }
-      case 'scratch':
-        run([k, a], 'same', true)
-        break
       case 'local':
         path = ['area:' + s.loc]
         drawPanel()

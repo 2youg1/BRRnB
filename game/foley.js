@@ -329,6 +329,8 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
+  else if (k === 'lotteryview')
+    tone = a === 'lamp' ? 'clasp' : a === 'bird' ? 'pin' : a === 'hold' ? 'pocket' : 'page'
   else if (k === 'tellerview') tone = a === 'bird' ? 'punch' : 'page'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'laundryview') {
@@ -798,8 +800,18 @@ function action(old, s, args, still = false) {
     else if (key === 'repay' || key === 'arrears' || key === 'repair') gesture('fold')
     else if (key === 'cancel') gesture('pencil')
     else return
-  } else if (cmd === 'scratch') {
-    gesture('pocket', 0, 0.87, 0.86)
+  } else if (cmd === 'lottery') {
+    gesture(
+      {
+        choose: 'clasp',
+        pay: 'pocket',
+        change: 'pin',
+        rub: 'pencil',
+        mark: 'pencil',
+        tool: 'pin',
+        claim: 'punch',
+      }[key] || 'page'
+    )
   } else if (cmd === 'vendor') {
     if (key === 'card') gesture('punch')
     else if (key === 'choose') gesture(s.vendor?.shift ? 'pin' : 'clasp')
