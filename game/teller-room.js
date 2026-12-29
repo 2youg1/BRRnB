@@ -20,6 +20,7 @@
     reply = '',
     last = '',
     page = 0,
+    motion,
     pecks = 0
   function pause() {
     release?.()
@@ -59,6 +60,10 @@
   }
   function select(s, a, b) {
     last = a
+    if (a === 'send') {
+      reply = '联单拿好了。往上递进黑色单口。'
+      return
+    }
     if (a === 'book') {
       page = +b
       reply = ''
@@ -66,7 +71,7 @@
     }
     const old = s.l.entries.findLast((r) => r.channel === 'card' && r.pieces)
     const sayings = [
-      '铜雀低头一叩。底下的章倒着刻了两个字，收讫。',
+      '铜雀低头一叩。底下的章倒着刻了两个字，已核。',
       '叩，叩。它嘴里的硬币和桌面焊在了一起。',
       old
         ? '它守着上一张回单，' + date(old.at) + '的' + old.label + '。'
@@ -90,9 +95,12 @@
                   ? '请先把纸联对准日期和金额。'
                   : '取号纸的齿印有点浅。'
   }
+  const teller = (s) => (R.number(s).window === 1 ? '小陆' : '老陶')
   function after(old, s, args) {
+    page = 0
     reply = ''
     last = args[1]
+    motion = args[2]
     if (args[1] === 'tear' && !s.tellerShift) reply = '小陆　客户联夹好啦。下回在存折里翻。'
     if (args[1] === 'take') reply = '卡塞回了内袋。回单还烫手。'
     if (args[1] === 'cancel') reply = '单子作废，卡和钞票都收回来了。'
@@ -101,6 +109,7 @@
     if (args[1] === 'match')
       reply =
         s.tellerShift?.kind === 'loan' ? '小陆　核准了。两联叠齐，一次签清。' : '小陆　对上了，核对付款来源。'
+    reply = reply.replace('小陆', teller(old))
   }
   function reject(text) {
     const el = document.querySelector('.ze-say')
@@ -127,13 +136,14 @@
       const c = R.count(s, v)
       const why = R.authorize(s, v)
       if (why) return why
-      if (c.picked !== c.target) return '点清现金送进钞盘。整票可以换开，点盘里的票能取回。'
+      if (c.picked !== c.target) return '点清现金送进钞盘。大票能换开。'
       if (c.online && !v.scanned)
         return v.kind === 'bill' ? '小陆　把卡贴到读卡器上。' : '小陆　付款码朝上放到扫描器。递单时才扣款。'
       return '小陆　核对好了就拿笔签字，签完再递单。'
     }
     return {
-      signed: '小陆　递单即入账。要改，抽回去重写就行。',
+      signed: '小陆　铜雀是核对章，压在两联的骑缝上。',
+      sealed: '小陆　把双联单递过来就入账。要改，抽回去重写。',
       slot: '卡面向上，芯片一头先送进去。',
       key: v.kind === 'atm' ? '先选存款或取款。' : '按键输入整元金额，核实后按确认。',
       sort: v.kind === 'draw' ? '点选要出的面额。钞槽里的票可撤回。' : '从钱包点钞，换开整票。点钞槽可退回。',
@@ -142,7 +152,7 @@
         v.kind === 'draw'
           ? '核对金额和手续费，按出钞，抽出后记账。'
           : '核对金额和手续费，确认入账。也可以退回重数。',
-      cash: '钞夹打开了。取走才记账，撤单就原样收回。',
+      cash: '从右数几张，捏住那张往下抽。取完记账。',
       stub: '回单出来了。沿齿口撕下客户联。',
       card: '别落下银行卡。',
     }[v.stage]
@@ -258,7 +268,7 @@
     const open = R.open(s),
       q = R.number(s),
       gate = Purse.cashpoint(s)
-    const table = n ? h * 0.708 : h * 0.708,
+    const table = h * 0.708,
       glass = n ? h * 0.367 : h * 0.49
     A.city(p, s, glass + 11)
     const side = n ? w * 0.055 : w * 0.239,
@@ -294,12 +304,14 @@
       if (off)
         word(cx, by + height * 0.475, dx * 0.64, height * 0.22, s.loc === 3 ? '09 – 17' : '新湾柜面', cream, 1.07)
       if (v || !off)
-        hit('window' + (i + 1), v ? 'window:' + (i + 1) : '@clerk:' + i, '0' + (i + 1) + ' 窗 ' + id, [
-          x,
-          y,
-          dx,
-          glass + 17 - y,
-        ])
+        hit(
+          'window' + (i + 1),
+          v ? 'window:' + (i + 1) : '@clerk:' + i,
+          '0' + (i + 1) + ' 窗 ' + id,
+          [x, y, dx, glass + 17 - y],
+          '',
+          String(i + 1)
+        )
     }
     if (!n) {
       A.lamp(p, w * 0.21, 40)
@@ -402,7 +414,7 @@
         ],
         ink
       )
-      hit('ticket', 'window:' + q.window, '递交号码纸 ' + q.id, [tx, py - th / 2, tw, th], 'window1 window2', 't')
+      hit('ticket', '@ticket', '拿起号码纸 ' + q.id, [tx, py - th / 2, tw, th], 'window1 window2', 't')
     } else {
       const tx = n ? w * 0.042 : w * 0.154,
         tw = n ? w * 0.62 : w * 0.405,
@@ -422,10 +434,11 @@
       hit('ledger', '@book:1', '翻开存折核对账款', [tx, py - th / 2, tw, th], '', 'l')
     }
     if (!n) {
-      A.card(p, w * 0.615, py - 22, 81, 48)
-      word(w * 0.673, py + 13, 68, 10, '泽行 · 0301', cream, 0.9)
-      if (!v) hit('bankcard', 'number:atm', '拿卡到自助机', [w * 0.615, py - 22, 81, 48], 'atm')
-      else {
+      if (!v) {
+        A.card(p, w * 0.615, py - 22, 81, 48)
+        word(w * 0.673, py + 13, 68, 10, '泽行 · 0301', cream, 0.9)
+        hit('bankcard', 'number:atm', '拿卡到自助机', [w * 0.615, py - 22, 81, 48], 'atm')
+      } else {
         A.paper(p, w * 0.1, py - 20, w * 0.16, 46)
         lines([w * 0.1, py - 20, w * 0.16, 46], ['号纸背面', '老城招待所'], teal)
         hit('ad', '@ticket', '看号码纸背面', [w * 0.1, py - 20, w * 0.16, 46])
@@ -519,7 +532,7 @@
     const reserve = R.reserve(s, v)
     const n = c.usingCoins ? 5 : 4
     const dx = w / n
-    const point = atm ? 'feed' : 'sign'
+    const point = atm ? 'feed' : ''
     const hh = min(h * 0.3, dx * 0.496)
     for (let i = 0; i < n; i++) {
       const cx = x + dx * (i + 0.5)
@@ -544,7 +557,10 @@
         word(cx - du * 0.185, top, du * 0.5, j * 0.7, label, ink, 1.08)
         tag(cx + du * 0.273, top, du * 0.405, j * 0.86, '×' + v.tray[i], cream)
         hit('pull' + i, 'pull:' + i, '取回一张 ' + label, [cx - dx * 0.49, y, dx * 0.98, h * 0.32], 'push' + i)
-      } else word(cx, top, du, j * 0.69, '—', '#567080')
+      } else {
+        word(cx, top, du, j * 0.69, '—', '#567080')
+        hit('pull' + i, 'push:' + i, '放一张 ' + label, [cx - dx * 0.49, y, dx * 0.98, h * 0.32])
+      }
       const cy = y + h * 0.559
       if (left) {
         A.wad(p, cx - du / 2, cy - hh / 2, du, hh, i, min(left, 3))
@@ -638,22 +654,28 @@
       ry = n ? start + lt + 7 : start,
       rh = n ? span - lt - 7 : span
     const cx = rx + ww / 2
-    A.paper(p, left, start, ww, lt)
-    A.paper(p, rx, ry, ww, rh, 'blue')
+    A.folder(p, left, start, ww, lt)
+    A.form(p, rx, ry, ww, rh)
+    const ear = [left + ww - 0.14 * ww, start, ww * 0.14, lt * 0.21]
+    hit('passbook', '@book:1', '翻到账款页', ear, '', 'b')
     const loan = v.kind === 'loan',
       civic = v.kind === 'civic',
       bill = v.kind === 'bill'
     const amounts = Ledger.amounts(s.l, s.t)
-    const signed = v.stage === 'signed'
+    const signed = ['signed', 'sealed'].includes(v.stage)
     const c = R.count(s, v)
     const t = v.amount ? R.term(s, v) : null
     const title = ['泽行　' + R.labels[v.kind] + '　•• 0301', teal, 1.13]
     const first = t ? [t.label + ' ' + date(t.at) + '　' + cash(t.amount), red, 1.15] : ['在借据上圈金额', red]
     const rest = loan
       ? [
-          '电子入账 ' + cash(v.amount) + '　固定息 ' + cash(t?.fee || 0),
-          '待结工钱 ' + cash(W.bills(s)) + '　不可取借款',
-          '工钱扣 25%　' + date(s.t + 28 * W.D) + ' 起 40%',
+          ...(n
+            ? ['入账 ' + cash(v.amount) + '　息 ' + cash(t?.fee || 0) + '　限电子款']
+            : [
+                '电子入账 ' + cash(v.amount) + '　固定息 ' + cash(t?.fee || 0),
+                '待结工钱 ' + cash(W.bills(s)) + '　借款不能提现',
+              ]),
+          '工钱扣 25%　' + compact(s.t + 28 * W.D) + ' 起 40%',
           '每周 06:00 另扣　共用余欠',
           '欠付停网购和新订阅，次日重扣',
           '提前结清不退息',
@@ -662,7 +684,7 @@
           '电子 ' + cash(Purse.digital(s)) + '　现钞 ' + cash(Purse.notes(s)),
           [R.labels[v.kind] + ' ' + cash(v.amount), red, 1.22],
           civic
-            ? '代收用时 ' + (Purse.cashpoint(s).time + 5) + ' 分钟'
+            ? '代收用时 ' + Benefits.counterTime(s) + ' 分钟'
             : bill
               ? '补齐欠付，余款按期扣'
               : '提前结清，固定利息不退',
@@ -670,14 +692,35 @@
           '点钞 ' + cash(c.picked) + ' / ' + cash(c.target) + (c.change ? '　找 ' + cash(c.change) : ''),
         ]
     const tabs = loan ? min(33, lt * 0.196) : 0
-    lines([left + 6, start + 3, ww - 13, lt - tabs - 8], [title, first, ...rest], ink)
+    const rows = [title, first, ...rest]
+    const rowHeight = (lt - tabs - 8) / rows.length
+    for (let i = 1; i <= rows.length; i++)
+      p.rect(left + 15, start + 3 + rowHeight * i, ww - 20, 1, i === 1 ? '#99322f77' : '#19545735')
+    lines([left + 16, start + 3, ww - 23, lt - tabs - 8], rows, ink)
     if (loan) {
       for (const [i, a] of amounts.entries()) {
         const dx = (ww - 18) / amounts.length
         const box = [left + 9 + dx * i, start + lt - tabs - 4, dx - 5, tabs - 3]
-        if (!signed)
-          key('amt' + i, 'amount:' + a / 100, cash(a), box, a === v.amount ? 'gold' : 'blue', String(i + 1))
-        else if (a === v.amount)
+        if (!signed) {
+          const [x, y, w, h] = box
+          const z = x + w * 0.513
+          const mid = y + h * 0.5
+          word(z, mid, w * 0.78, h * 0.68, cash(a), v.amount === a ? red : ink, 1.22)
+          p.line(x + w * 0.185, y + h * 0.85, x + w * 0.84, y + h * 0.85, '#5f7278')
+          if (v.amount === a) {
+            const curve = []
+            for (let j = 0; j <= 36; j++)
+              curve.push(
+                z + Math.cos(j * 0.196) * w * 0.393,
+                mid + h * 0.436 * Math.sin(j * 0.196) + Math.cos(j * 0.196) * 2
+              )
+            p.path(curve, '#a43e30', 2)
+          } else {
+            p.rect(x + w * 0.082, mid - 3, 6, 6, '#876e5b')
+            p.rect(x + w * 0.082 + 1, mid - 2, 4, 4, cream)
+          }
+          hit('amt' + i, 'amount:' + a / 100, '圈选本金 ' + cash(a), box, '', String(i + 1))
+        } else if (a === v.amount)
           word(
             left + ww / 2,
             start + lt - tabs * 0.57,
@@ -692,12 +735,12 @@
     if (!v.matched) {
       if (t) {
         const dates = R.slips(s, v)
-        const hh = rh * 0.533
-        const dw = (ww - 10) / 3
+        const hh = rh * 0.509
+        const dw = (ww - 22) / 3
         word(cx, ry + rh * 0.1, ww - 12, rh * 0.17, '挑同一笔账单联', teal, 1.21)
         for (const [i, r] of dates.entries()) {
-          const x = rx + 7 + i * dw,
-            sy = ry + rh * 0.21
+          const x = rx + 13 + i * dw,
+            sy = ry + rh * (i === 1 ? 0.175 : 0.208)
           A.slip(p, x, sy, dw - 5, hh, ['white', 'cream', 'red'][i])
           lines(
             [x + 2, sy + 7, dw - 10, hh - 15],
@@ -713,15 +756,15 @@
             ['j', 'k', 'l'][i]
           )
         }
-        A.edge(p, rx + 8, ry + rh * 0.798, ww - 17, rh * 0.153, '#377577', '#779f91', '#123644')
-        word(cx, ry + rh * 0.875, ww - 22, rh * 0.145, '夹账单联　↓', cream, 1.02)
+        A.clip(p, rx + ww * 0.11, ry + rh * 0.801, ww * 0.78, rh * 0.163)
+        word(cx, ry + rh * 0.875, ww - 22, rh * 0.098, '夹 账 单 联', teal, 1.03)
         hit('receipt', '@cover', '夹账单联', [rx + 8, ry + rh * 0.798, ww - 17, rh * 0.153])
       } else {
         const arr = Solvency.position(s),
           q = Ledger.quote(s.l, s.t),
           due = Benefits.status(s)
         lines(
-          [rx + 5, ry + 6, ww - 11, rh - 13],
+          [rx + 14, ry + 6, ww - 28, rh - 13],
           [
             ['核 额 联', teal, 1.33],
             '已核可借 ' + cash(q.available),
@@ -738,20 +781,48 @@
     }
     const ready = c.picked === c.target && (!c.online || v.scanned) && !R.authorize(s, v)
     if (signed) {
+      const sealed = v.stage === 'sealed'
+      const tx = rx + ww * 0.064,
+        ty = ry + rh * 0.05,
+        tw = ww * 0.87,
+        th = rh * 0.567
+      A.slip(p, tx, ty, tw, th, 'white')
+      p.line(tx + 4, ty + th * 0.576, tx + tw - 4, ty + th * 0.576, '#a44d47', 1, 2)
       lines(
-        [rx + 5, ry + 4, ww - 10, rh * 0.55],
-        [
-          [R.labels[v.kind] + '　' + cash(v.amount), red, 1.25],
-          first,
-          loan ? '本人签收　电子入账' : '核款无误　同意扣款',
-          ['享 平　✓', teal, 1.47],
-        ],
+        [tx + 4, ty + 6, tw - 8, th * 0.52 - 5],
+        [[R.labels[v.kind] + '　' + cash(v.amount), red, 1.17], first, loan ? '本人签收' : '同意扣款'],
         ink
       )
-      key('amend', 'amend', '改写', [rx + 8, ry + rh * 0.69, ww * 0.3, rh * 0.222], 'blue')
-      key('lodge', 'lodge', '递单入账 ↑', [rx + ww * 0.374, ry + rh * 0.69, ww * 0.59, rh * 0.222], 'gold')
-      hit('paper', 'lodge', '将签单递交入账', [rx + 6, ry + 4, ww - 12, rh * 0.61], 'slot')
-      hit('slot', 'lodge', '递单入账', tray)
+      A.autograph(p, tx + tw * 0.134, ty + th * 0.64, min(0.98, th * 0.008))
+      const x = tx + tw * 0.83,
+        sy = ty + th * 0.585,
+        r = round(min(tw * 0.127, th * 0.192))
+      if (sealed) {
+        A.seal(p, x, sy, r)
+        word(x, sy, r * 1.61, r * 1.2, '已核', red, 1.13)
+        hit('paper', '@send', '拿起双联单', [tx, ty, tw, th], 'slot', 'u')
+        hit('slot', 'lodge', '递单入账', tray)
+        hit('lodge', 'lodge', '递单入账', [rx + ww * 0.302, ry + rh * 0.7, ww * 0.342, rh * 0.202])
+      } else {
+        const d = r + 3
+        for (const j of [-d, d]) {
+          p.line(x + j, sy - d, x + j, sy + d, '#ab6958', 1, 2)
+          p.line(x - d, sy + j, x + d, sy + j, '#ab6958', 1, 2)
+        }
+        word(x, sy, r * 1.76, r * 1.4, '核印', red)
+        hit('stampPad', 'stamp', '盖双联核对章', bcenter(x, sy, d * 2, d * 2))
+      }
+      const padY = ry + rh * 0.81
+      const stampX = rx + ww * 0.797
+      A.bird(p, stampX, padY + rh * 0.113, rh * 0.00554, sealed ? 3 : 0)
+      if (!sealed)
+        hit('stamp', 'stamp', '拿起铜雀核对章', bcenter(stampX, padY, ww * 0.291, rh * 0.28), 'stampPad', 'g')
+      const bx = rx + ww * 0.063,
+        by = ry + rh * 0.717
+      A.paper(p, bx, by, ww * 0.205, rh * 0.194, 'red')
+      word(bx + ww * 0.101, by + rh * 0.094, ww * 0.18, rh * 0.13, '改写', red)
+      hit('amend', 'amend', '取回改写', [bx, by, ww * 0.205, rh * 0.194], '', 'e')
+      word(rx + ww * 0.478, padY, ww * 0.352, rh * 0.145, sealed ? '↑ 递单入账' : '盖核对章 ↗', teal, 1.06)
       return
     }
     if (!loan && !ready) {
@@ -765,22 +836,23 @@
           'm'
         )
       if (c.online)
-        key(
-          'scan',
-          'scan',
-          v.scanned ? '已核对' : (bill ? '刷卡 ' : '亮码 ') + cash(c.online),
-          [rx + ww * 0.446, ry + 5, ww * 0.524, min(31, rh * 0.169)],
-          v.scanned ? 'blue' : 'green',
-          's'
+        word(
+          rx + ww * 0.706,
+          ry + rh * 0.104,
+          ww * 0.54,
+          rh * 0.145,
+          (bill ? '刷卡 ' : '亮码 ') + cash(c.online),
+          teal,
+          1.1
         )
-      if (c.cash) {
+      if (c.picked !== c.target) {
         rack(m, [rx + 9, ry + rh * 0.234, ww - 18, rh * 0.715], false)
         return
       }
       const slot = bcenter(cx, ry + rh * 0.35, ww * 0.572, rh * 0.17)
       A.slot(p, ...slot)
       word(cx, ry + rh * 0.35, ww * 0.456, rh * 0.143, bill ? '感应区' : '扫码器', mint)
-      hit('reader', 'scan', bill ? '读银行卡' : '扫描付款码', slot)
+      hit('reader', 'scan', bill ? '读银行卡' : '扫描付款码', slot, '', 's')
       if (bill) {
         const box = bcenter(cx, ry + rh * 0.695, min(ww * 0.62, rh * 0.61), rh * 0.39)
         A.card(p, ...box)
@@ -803,16 +875,28 @@
         ['核对无误后签字', ink],
       ]
     )
+    p.line(rx + 12, ry + rh * 0.434, rx + ww - 12, ry + rh * 0.434, '#316b6688', 1, 2)
     const pen = bcenter(rx + ww * 0.233, ry + rh * 0.673, ww * 0.292, rh * 0.26)
     const slot = bcenter(rx + ww * 0.678, ry + rh * 0.673, ww * 0.445, rh * 0.26)
+    const ex = pen[0] + pen[2] - 4,
+      ey = pen[1] + 5
+    for (let i = 0; i < 2; i++) {
+      const chain = []
+      for (let k = 0; k <= 38; k++)
+        chain.push(ex - k * 2 + Math.sin(k * 0.25) * 3, ey + Math.sin(k * 0.123) * 6 + 6 + i)
+      p.path(chain, i ? '#b68040' : '#593534', 2, 1)
+    }
     A.pen(p, ...pen)
-    p.rect(slot[0], slot[1], slot[2], slot[3], '#f8e3b0')
+    A.slip(p, slot[0] - 4, slot[1] - 12, slot[2] + 8, slot[3] + 14)
+    p.rect(slot[0], slot[1], slot[2], slot[3] - 5, '#f8e3b0')
     p.line(slot[0], slot[1] + slot[3], slot[0] + slot[2], slot[1] + slot[3], red)
     word(rx + ww * 0.678, ry + rh * 0.673, slot[2], slot[3] * 0.68, '签　名', red)
     hit('pen', 'sign', '拿笔签名', pen, 'sign', 's')
     hit('sign', 'sign', '签名', slot)
-    if (!loan && !bill) hit('method', 'method', '重选付款方式', [rx + 8, ry + rh * 0.82, ww - 16, rh * 0.15])
-    if (!loan && !bill) tag(cx, ry + rh * 0.904, ww * 0.6, rh * 0.128, '重选付款方式')
+    if (!loan && !bill) {
+      hit('method', 'method', '重选付款方式', [rx + 8, ry + rh * 0.82, ww - 16, rh * 0.15])
+      tag(cx, ry + rh * 0.904, ww * 0.6, rh * 0.128, '重选付款方式')
+    }
   }
   function machine(m) {
     const { s, v, p, w, h, narrow: n, top, floor, word, hit, lines, key } = m
@@ -836,11 +920,32 @@
     const bezel = [x + 12, y + 13, cw - 24, span * (n ? 0.294 : 0.288)]
     const [sx, sy, sw, sh] = bezel
     A.screen(p, ...bezel)
-    const display = [
-      [name + '　•• 0301　' + (gate.fee ? '代办 ¥3' : '免手续费') + '　' + gate.time + ' 分钟', mint, 1.07],
-      '电子 ' + cash(Purse.digital(s)) + '　现钞 ' + cash(Purse.notes(s)),
-      '可取 ' + cash(max(0, Ledger.withdrawable(s.l) - gate.fee * 100)) + (s.l.bill?.arrears ? '　有欠付' : ''),
-    ]
+    const display =
+      stage === 'slot'
+        ? [
+            ['泽行  ·  24 小时自助', mint, 1.23],
+            gate.name + '　' + gate.time + ' 分钟',
+            gate.fee ? '每笔手续费 ¥3' : '本机存取免手续费',
+          ]
+        : [
+            [name + '　•• 0301　' + (gate.fee ? '代办 ¥3' : '免手续费') + '　' + gate.time + ' 分钟', mint, 1.07],
+            '电子 ' + cash(Purse.digital(s)) + '　现钞 ' + cash(Purse.notes(s)),
+            '可取 ' +
+              cash(max(0, Ledger.withdrawable(s.l) - gate.fee * 100)) +
+              (s.l.bill?.arrears ? '　有欠付' : ''),
+          ]
+    if (stage === 'cash') {
+      const fan = R.fan(v)
+      const shown = fan.visible.reduce((n, i) => n + R.notes[i], 0)
+      display[2] =
+        '夹口 ' +
+        fan.visible.length +
+        ' 张 ' +
+        cash(shown) +
+        (fan.count > fan.visible.length
+          ? '　机内 ' + (fan.count - fan.visible.length) + ' 张 ' + cash(fan.left - shown)
+          : '　最后一叠')
+    }
     const text =
       stage === 'key'
         ? v.kind === 'atm'
@@ -857,7 +962,7 @@
                 : stage === 'stub'
                   ? '已记账　' + cash(v.amount)
                   : stage === 'cash'
-                    ? '出钞 ' + cash(amt) + '　请取走'
+                    ? '出钞 ' + cash(amt) + '　已点 ' + cash(amt - R.fan(v).left)
                     : name + ' ' + cash(amt) + '　待核对'
     lines([sx + 6, sy + 2, sw - 12, sh - 4], [...display, [text, gold, 1.32]])
     const y1 = sy + sh + 13,
@@ -865,6 +970,18 @@
     const dx = sw * 0.94,
       left = sx + sw * 0.03
     A.edge(p, x + 8, y1 - 3, cw - 16, h1 + 15, '#364758', '#788ea1', '#172538')
+    if (!n && ['slot', 'card', 'verify', 'stub', 'cash', 'crease'].includes(stage)) {
+      for (const k of [-1, 1]) {
+        const x = w * 0.5 + k * sw * 0.434
+        if (stage === 'slot' || stage === 'card' || stage === 'stub') {
+          A.speaker(p, x, y1 + h1 * 0.31, 0.91)
+          for (let j = 0; j < 7; j++) {
+            p.rect(x - 15, y1 + h1 * 0.57 + j * 4, 30, 3, '#1a2635')
+            p.rect(x - 14, y1 + h1 * 0.57 + j * 4 + 2, 28, 1, '#577187')
+          }
+        }
+      }
+    }
     if (stage === 'stub') {
       const ww = dx * (n ? 0.76 : 0.52)
       stub(m, [w * 0.5 - ww / 2, y1 + 11, ww, h1 - 15])
@@ -974,30 +1091,53 @@
       return
     }
     const bent = stage === 'crease'
-    const bill = v.tray.findIndex((n) => n)
-    const ww = min(dx * 0.73, h1 * 1.21)
-    const slot = bcenter(w * 0.5, y1 + h1 * 0.197, ww + 21, h1 * 0.222)
+    const fan = bent ? { visible: [v.tray.findIndex((n) => n)] } : R.fan(v)
+    const len = fan.visible.length
+    const ww = min((dx / (1 + 0.241 * (len - 1))) * 0.968, h1 * 1.15)
+    const offset = min(ww * 0.41, ((dx - ww) / max(1, len - 1)) * 0.94)
+    const spanW = ww + offset * (len - 1)
+    const slot = bcenter(w * 0.5, y1 + h1 * 0.171, spanW + 14, h1 * 0.211)
     A.slot(p, ...slot)
-    const btop = y1 + h1 * 0.216
-    const box = [(w - ww) / 2, btop, ww, ww * 0.445]
-    A.wad(p, ...box, bill, bent ? 1 : min(4, v.tray[bill]), bent)
-    word(w * 0.5 - ww * 0.189, btop + ww * 0.227, ww * 0.436, ww * 0.224, String(R.notes[bill] / 100), ink, 3.2)
-    hit(
-      bent ? 'crease' : 'cash',
-      bent ? 'flatten' : 'cash',
-      bent ? '压平折角' : '抽走钞票',
-      box,
-      bent ? 'rub' : 'down',
-      bent ? 'r' : 'c'
-    )
+    if (!bent && fan.count > len) {
+      for (let i = min(6, fan.count - len); i; i--) {
+        const x0 = (w - spanW) / 2 + 1
+        p.rect(x0, y1 + h1 * 0.184 - i * 2.3, spanW - 2, 2, '#a79b79')
+        p.rect(x0, y1 + h1 * 0.184 - i * 2.3, spanW - 2, 1, '#efdfab')
+      }
+    }
+    const btop = y1 + h1 * 0.184
+    for (let i = len - 1; i >= 0; i--) {
+      const bill = fan.visible[i]
+      const x = (w + spanW) / 2 - ww - i * offset
+      const by = btop + (len - 1 - i) * h1 * 0.026
+      const box = [x, by, ww, ww * 0.443]
+      A.wad(p, ...box, bill, 1, bent)
+      const head = i ? offset : ww * 0.449
+      word(
+        x + head * 0.51,
+        by + ww * 0.2,
+        head * 0.86,
+        ww * 0.156,
+        String(R.notes[bill] / 100),
+        ink,
+        i ? 1.26 : 2.55
+      )
+      if (!i && !bent) word(x + ww * 0.245, by + ww * 0.323, ww * 0.39, ww * 0.075, '上南泽', red, 0.93)
+      if (bent) {
+        hit('crease', 'flatten', '压平折角', box, 'rub', 'r')
+      } else {
+        const touch = [x, by, i ? offset : ww, ww * 0.443]
+        hit('cash' + i, 'cash:' + (i + 1), '抽取 ' + (i + 1) + ' 张', touch, 'down', i ? String(i + 1) : 'c')
+      }
+    }
     word(
       w * 0.5,
-      y1 + h1 * 0.901,
+      y1 + h1 * 0.9,
       dx - 6,
-      h1 * 0.144,
-      bent ? '右上折角　→　抹平' : '整叠 ' + cash(amt) + '　↓ 取钞',
+      h1 * 0.133,
+      bent ? '右上折角　→　抹平' : '剩 ' + fan.count + ' 张　' + cash(fan.left) + '　↓ 取钞',
       gold,
-      1.1
+      1.12
     )
   }
   function mount(same, still, _clock, fire) {
@@ -1011,7 +1151,97 @@
       held,
       lastSize = '',
       skip = false
+    const on = !still && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    let frame = 0,
+      blink
+    function rest() {
+      if (!on || held || page || document.hidden || signal.aborted) return
+      const q = m.v
+      if ((!q || q.stage === 'ticket') && R.open(s)) {
+        const glass = m.h * (m.narrow ? 0.367 : 0.49)
+        const height = glass - m.top - (m.narrow ? 31 : 57)
+        const left = m.w * (m.narrow ? 0.055 : 0.239)
+        const span = m.w - 2 * left
+        const dx = span / 2 - 4
+        const zoom = min(height / 79, dx / 89)
+        const clerk = (blink?.index || 0) % 2
+        const right = !!clerk
+        const x = left + (clerk * span) / 2 + dx * 0.49
+        const y = glass - (right ? 40 : 36) * zoom
+        for (const i of [-1, 1]) {
+          const center = x + i * 10 * zoom
+          m.fx.rect(center - 4 * zoom, y - 1 * zoom, 8 * zoom, 5 * zoom, right ? '#edaf78' : '#ffd59d')
+          m.fx.line(center - 4 * zoom, y + zoom, center + 3 * zoom, y + zoom, ink, 2)
+        }
+        const index = clerk + 1
+        blink = {
+          index,
+          timer: setTimeout(() => {
+            m.fx.ctx.clearRect(0, 0, m.w, m.h)
+            if (!held) blink.timer = setTimeout(rest, 2700 + clerk * 1900)
+          }, 120),
+        }
+      }
+    }
+    function animate() {
+      const lookup = (id) => m.objects.find((o) => o.id === id)?.box
+      const paper = lookup('paper')
+      const receipt = lookup('tear')
+      const card = lookup('card')
+      const a = lookup('cash0') || lookup('crease')
+      const pen = lookup('sign')
+      const pad = lookup('stampPad')
+      const start = performance.now()
+      function tick(time) {
+        if (held || signal.aborted) return
+        const z = min(1, (time - start) / 280)
+        const y = 1 - z
+        const f = m.fx
+        f.ctx.clearRect(0, 0, m.w, m.h)
+        if (z >= 1) return
+        if (last === 'stamp' && paper) {
+          const [x, top, w, h] = paper
+          const dy = Math.abs(z - 0.44)
+          const dx = x + w * 0.83
+          const base = top + h * 0.585 - 62 * dy * dy
+          A.bird(f, dx, base, 1.14, dy < 0.1 ? 4 : 0)
+          A.hand(f, dx + 1, base - 27, 1.46, true)
+        } else if (last === 'sign' && pad) {
+          const [x, top, , h] = pad
+          const tx = x - 116 + min(1, z * 1.5) * 77,
+            ty = top + h * 0.91 + Math.sin(z * 35) * 5
+          A.pen(f, tx, ty - 54, 66, 51)
+          A.hand(f, tx + 25, ty - 14, 1.16, true)
+        } else if (last === 'insert' || last === 'match' || last === 'window') {
+          const x = last === 'insert' ? m.w * 0.5 : pen ? pen[0] : m.w * 0.5
+          const h = m.h * (last === 'insert' ? 0.415 : 0.71)
+          const top = h + y * y * 65
+          if (last === 'insert') {
+            A.card(f, x - 49, top, 98, 58)
+            f.label(x, top + 42, '•• 0301', 11, cream)
+          }
+          A.hand(f, x + 17 + y * 12, top + 41, 1.37)
+        } else if (
+          (last === 'feed' || last === 'release' || last === 'cash' || last === 'tear') &&
+          (a || card || receipt)
+        ) {
+          const [x, top, w, h] = a || card || receipt
+          const v = last === 'cash' || last === 'tear' ? z : y
+          A.hand(f, x + w * 0.58, top + h * 0.78 + v * 71, 1.36)
+        } else if (['push', 'pull', 'split'].includes(last)) {
+          const o = lookup('push' + motion)
+          if (o) {
+            const [x, top, w, h] = o
+            A.hand(f, x + w * 0.34, top + h * 0.23 + (last === 'pull' ? z - 0.5 : 0.5 - z) * h, 1.05)
+          }
+        } else return
+        frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+    }
     const idle = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(blink?.timer)
       if (!m) return
       m.fx.ctx.clearRect(0, 0, m.w, m.h)
       held = null
@@ -1029,7 +1259,8 @@
       else if (R.machine(m.v)) machine(m)
       else counter(m)
       m.finish()
-      root.querySelector('.ze-say').textContent = reply || explain(s)
+      root.querySelector('.ze-say').textContent =
+        reply || (s.tellerShift ? explain(s).replace('小陆', teller(s)) : explain(s))
       if (focus) root.querySelector('[data-ze="' + focus + '"]')?.focus({ preventScroll: true })
     }
     paint()
@@ -1053,7 +1284,19 @@
       const o = m.objects.find((r) => r.id === src.dataset.ze)
       if (!o?.to) return
       const [x, y] = point(e)
-      held = { o, x, y, src, ptr: e.pointerId, moved: false }
+      idle()
+      const base = root.getBoundingClientRect()
+      const letters = Array.from(root.querySelectorAll('.ze-letter'), (el) => {
+        const r = el.getBoundingClientRect()
+        return {
+          x: (r.x + r.width / 2 - base.x) / m.scale,
+          y: (r.y + r.height / 2 - base.y) / m.scale,
+          text: el.textContent,
+          color: el.style.color,
+          size: round(parseFloat(el.style.fontSize) / m.scale),
+        }
+      })
+      held = { o, x, y, src, ptr: e.pointerId, moved: false, trace: [], letters }
       src.setPointerCapture(e.pointerId)
       src.classList.add('ze-held')
     }
@@ -1074,12 +1317,31 @@
         t.classList.toggle('ze-hover', target?.id === t.dataset.ze)
       if (o.to === 'rub') {
         m.fx.line(held.x, held.y, x, y, '#fcf9cca6', 7)
+        A.hand(m.fx, x, y, 1.18)
+      } else if (o.id === 'pen') {
+        A.pen(m.fx, x, y - 57, 74, 56)
+        A.hand(m.fx, x + 26, y - 12, 1.12, true)
+        if (target) {
+          held.trace.push(x, y)
+          m.fx.path(held.trace, '#264697', 2)
+        }
+      } else if (o.id === 'stamp') {
+        A.bird(m.fx, x, y, 1.21, target ? 3 : 0)
+        A.hand(m.fx, x + 8, y - 26, 1.33, true)
       } else {
         const tx = x0 + (o.to === 'down' ? 0 : dx),
           ty = y0 + dy
-        m.fx.rect(tx + 4, ty + 6, w, h, '#1216266c')
-        ctx.drawImage(m.p.ctx.canvas, x0, y0, w, h, round(tx), round(ty), w, h)
-        if (o.id === 'pen') m.fx.line(held.x, held.y, x, y, '#264697', 2)
+        const bill = o.id.startsWith('cash')
+        const width = bill
+          ? m.objects.find((t) => t.id === 'cash0').box[0] + m.objects.find((t) => t.id === 'cash0').box[2] - x0
+          : w
+        m.fx.rect(tx + 4, ty + 6, width, h, '#1216266c')
+        ctx.drawImage(m.p.ctx.canvas, x0, y0, width, h, round(tx), round(ty), width, h)
+        for (const item of held.letters) {
+          if (item.x >= x0 && item.x < x0 + width && item.y >= y0 && item.y < y0 + h)
+            m.fx.label(item.x + tx - x0, item.y + ty - y0, item.text, item.size, item.color)
+        }
+        A.hand(m.fx, x + (bill ? 6 : 0), y + 5, 1.05)
       }
     }
     function end(e) {
@@ -1093,7 +1355,7 @@
       const inside = xx >= 0 && yy >= 0 && xx < m.w && yy < m.h
       if (!inside) return
       if (o.to === 'down' ? yy - y > 9 : o.to === 'rub' ? Math.hypot(xx - x, yy - y) > 13 : !!target) {
-        fire(o.id === 'ticket' ? target.go : o.go)
+        fire(['ticket', 'paper'].includes(o.id) ? target.go : o.go)
       } else reject(o.id === 'ticket' ? '把号纸递到亮着号码的窗口。' : '没放稳，东西还在原处。')
     }
     function click(e) {
@@ -1115,21 +1377,27 @@
     root.addEventListener('pointercancel', idle, { signal })
     root.addEventListener('lostpointercapture', idle, { signal })
     root.addEventListener('click', click, { capture: true, signal })
-    for (const name of ['blur', 'pagehide']) window.addEventListener(name, idle, { signal })
-    for (const name of ['freeze', 'visibilitychange']) document.addEventListener(name, idle, { signal })
+    const cancel = () => {
+      skip = true
+      idle()
+    }
+    for (const name of ['blur', 'pagehide']) window.addEventListener(name, cancel, { signal })
+    for (const name of ['freeze', 'visibilitychange']) document.addEventListener(name, cancel, { signal })
     document.addEventListener(
       'keydown',
       (e) => {
         if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || held || root.closest('[inert]')) return
         const o = m.objects.find((r) => r.key && r.key.toLowerCase() === e.key.toLowerCase())
-        if (!o || (e.key === 'Enter' && e.target.closest?.('button'))) return
+        if (!o || (e.key === 'Enter' && e.target.closest?.('button') && e.target.matches(':focus-visible')))
+          return
         e.preventDefault()
         if (!e.repeat) fire(o.go)
       },
       { signal }
     )
-    const on = !still && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (on) blink = { index: 0, timer: setTimeout(rest, 2600) }
     if (on && same && last) {
+      animate()
       const el = root.querySelector('.ze-scene')
       if (['window', 'number', 'book', 'tear', 'take', 'cancel'].includes(last))
         el.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 160, easing: 'steps(6)' })

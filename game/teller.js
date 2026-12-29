@@ -36,7 +36,8 @@
       : packet(Purse.notes(s))
   }
   function number(s) {
-    const n = (WorldSeed.at(s.seed, s.t + s.loc + s.l.entries.length, 'teller') % 899) + 100
+    const base = (s.tellerShift?.at ?? s.t) + s.loc + (s.tellerShift?.entry ?? s.l.entries.length)
+    const n = (WorldSeed.at(s.seed, base, 'teller') % 899) + 100
     return { id: 'A' + n, window: 1 + (n % 2), n }
   }
   function issue(s, kind) {
@@ -82,10 +83,12 @@
   function slips(s, p) {
     const { at, amount } = term(s, p)
     const n = number(s).n
+    const other = p.kind === 'loan' ? Ledger.amounts(s.l, s.t).find((other) => other !== p.amount) : 0
+    const alternate = other ? term(s, { ...p, amount: other }).amount : 0
     const list = [
       { at, amount },
       { at: at + (p.kind === 'civic' ? 1 : 7) * W.D, amount },
-      { at, amount: amount + ((n % 9) + 1) * 100 },
+      { at, amount: alternate || amount + ((n % 9) + 1) * 100 },
     ]
     const k = n % 3
     return list.slice(k).concat(list.slice(0, k))
@@ -180,6 +183,15 @@
     }
     note(s, '泽行回单', cmd === 'borrow' ? '周转款已入账。' : '本笔借款已结清。')
   }
+  function fan(p) {
+    const all = p.tray.flatMap((n, i) => Array(n).fill(i))
+    const remaining = all.slice(p.lifted || 0)
+    return {
+      visible: remaining.slice(0, 5),
+      count: remaining.length,
+      left: remaining.reduce((n, i) => n + notes[i], 0),
+    }
+  }
   function terminal(s, p, a, b, api) {
     const { assert } = api
     if (p.stage === 'slot' && a === 'insert') p.stage = 'key'
@@ -225,12 +237,16 @@
       p.flat = true
       p.stage = 'sort'
     } else if (p.stage === 'verify' && a === 'edit') p.stage = 'sort'
-    else if (p.stage === 'verify' && a === 'release' && p.kind === 'draw') p.stage = 'cash'
-    else if (
-      (p.stage === 'cash' && a === 'cash') ||
-      (p.stage === 'verify' && p.kind === 'deposit' && a === 'book')
-    )
-      post(s, p, api)
+    else if (p.stage === 'verify' && a === 'release' && p.kind === 'draw') {
+      p.stage = 'cash'
+      p.lifted = 0
+    } else if (p.stage === 'cash' && a === 'cash') {
+      const fanout = fan(p)
+      const take = b == null || b === '' ? 1 : api.index(b)
+      assert(take >= 1 && take <= fanout.visible.length, '夹口没有这么多张。')
+      p.lifted = (p.lifted || 0) + take
+      if (take === fanout.count) post(s, p, api)
+    } else if (p.stage === 'verify' && p.kind === 'deposit' && a === 'book') post(s, p, api)
     else assert(false, '请核对机上的指示。')
   }
   function desk(s, p, a, b, api) {
@@ -238,10 +254,13 @@
     if (p.stage === 'ticket') {
       assert(a === 'window' && api.index(b) === number(s).window, '叫的不是这张号。看看另一扇窗。')
       p.stage = 'desk'
-    } else if (p.stage === 'signed') {
+    } else if (p.stage === 'signed' || p.stage === 'sealed') {
       if (a === 'amend') p.stage = 'desk'
-      else {
-        assert(a === 'lodge', '把签好的联单递进槽里。')
+      else if (p.stage === 'signed') {
+        assert(a === 'stamp', '在两联骑缝处盖好铜雀核对章。')
+        p.stage = 'sealed'
+      } else {
+        assert(a === 'lodge', '把双联单递进槽里。')
         post(s, p, api)
       }
     } else if (p.kind === 'loan' && a === 'amount') {
@@ -267,13 +286,14 @@
       assert(!why, why)
       const c = count(s, p)
       if (['push', 'pull', 'split', 'coins'].includes(a)) {
-        assert(c.cash, '不用交现金。')
+        assert(c.cash && !p.scanned, '不用交现金。')
         if (a === 'coins') {
           assert(c.usingCoins && Purse.notes(s) % 1000)
           p.coins = !p.coins
         } else move(s, p, a, b, api)
       } else if (a === 'scan') {
         assert(!p.scanned && c.online, '这张联不用再刷了。')
+        assert(c.picked === c.target, '先把现金点清。')
         p.scanned = true
       } else {
         assert(a === 'sign')
@@ -321,7 +341,9 @@
   }
   function receipt(s, p) {
     const row = s.l.entries[p.entry]
+    const duration = machine(p) ? Purse.cashpoint(s).time : p.kind === 'civic' ? Benefits.counterTime(s) : 0
     if (
+      s.t !== p.at + duration * 60 ||
       !row ||
       row.at !== p.at ||
       !Number.isSafeInteger(p.entry) ||
@@ -329,7 +351,10 @@
       (p.stage === 'card' && !machine(p))
     )
       return false
-    if (p.kind === 'draw' || p.kind === 'deposit')
+    if (p.kind === 'draw' || p.kind === 'deposit') {
+      const cashAt = s.l.entries
+        .slice(p.entry + 1)
+        .reduce((amount, row) => amount - (row.notes || 0), Purse.notes(s))
       return (
         denominations.includes(p.amount / 100) &&
         row.channel === 'card' &&
@@ -337,16 +362,34 @@
         row.amount === -Purse.cashpoint(s).fee * 100 &&
         validCounts(row.pieces) &&
         total(row.pieces) === p.amount &&
-        validCounts(row.packet)
+        validCounts(row.packet) &&
+        total(row.packet) === cashAt - (cashAt % 1000)
       )
+    }
     if (p.kind === 'civic')
       return row.id.startsWith('city/') && -row.amount === p.amount && p.amount === Benefits.monthly * 100
-    if (s.loc !== 3 || p.at !== s.t || !open(s)) return false
+    if (!open(s)) return false
     if (p.kind === 'loan')
       return row.label === '周转借款' && row.amount === p.amount && row.id === s.l.contract.id
     if (p.kind === 'pay') return row.label === '结清借款' && !s.l.debt && -row.amount === p.amount
     return p.kind === 'bill' && row.id.endsWith('/manual') && row.kind === 'deduction' && -row.amount === p.amount
   }
+  const fields = new Set([
+    'zone',
+    'at',
+    'kind',
+    'stage',
+    'amount',
+    'digits',
+    'method',
+    'flat',
+    'matched',
+    'pack',
+    'tray',
+    'coins',
+    'scanned',
+    'lifted',
+  ])
   function valid(s) {
     const p = s.tellerShift
     if (p === undefined) return true
@@ -367,8 +410,18 @@
       p.amount < 0
     )
       return false
-    if (done(p)) return receipt(s, p)
+    if (done(p)) return Object.keys(p).length === 6 && receipt(s, p)
+    if (p.stage === 'cash') {
+      if (
+        !Number.isInteger(p.lifted) ||
+        p.lifted < 0 ||
+        !validCounts(p.tray) ||
+        p.lifted >= p.tray.reduce((a, b) => a + b, 0)
+      )
+        return false
+    } else if (p.lifted !== undefined) return false
     if (
+      Object.keys(p).some((k) => !fields.has(k)) ||
       p.at !== s.t ||
       issue(s, p.kind) ||
       !validCounts(p.pack) ||
@@ -398,7 +451,7 @@
     if (
       p.flat ||
       p.digits ||
-      !['ticket', 'desk', 'signed'].includes(p.stage) ||
+      !['ticket', 'desk', 'signed', 'sealed'].includes(p.stage) ||
       (p.kind === 'loan' ? p.amount && !Ledger.amounts(s.l, s.t).includes(p.amount) : due(s, p.kind) !== p.amount)
     )
       return false
@@ -409,11 +462,12 @@
       (!p.matched && (c.picked || p.scanned)) ||
       (!c.cash && c.picked) ||
       (p.coins && !c.usingCoins) ||
-      (p.scanned && !c.online)
+      (p.scanned && (!c.online || c.picked !== c.target))
     )
       return false
     return (
-      p.stage !== 'signed' || (p.matched && !authorize(s, p) && c.picked === c.target && (!c.online || p.scanned))
+      !['signed', 'sealed'].includes(p.stage) ||
+      (p.matched && !authorize(s, p) && c.picked === c.target && (!c.online || p.scanned))
     )
   }
   globalThis.Teller = Object.freeze({
@@ -428,6 +482,7 @@
     notes,
     denominations,
     labels,
+    fan,
     contract,
     count,
     authorize,

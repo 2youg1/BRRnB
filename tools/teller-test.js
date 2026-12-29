@@ -102,7 +102,10 @@ function counters() {
   assert.equal(signed.l.debt, 0)
   assert.equal(tap(signed, 'amend').tellerShift.stage, 'desk')
   assert.deepEqual(tap(signed, 'cancel').l, black.l)
-  const loan = tap(signed, 'lodge')
+  deny(signed, 'lodge')
+  const sealed = tap(signed, 'stamp')
+  deny(sealed, 'stamp')
+  const loan = tap(sealed, 'lodge')
   assert.equal(loan.l.debt, 10525)
   assert.equal(loan.l.cash - black.l.cash, 10000)
   assert.equal(L.withdrawable(loan.l), Purse.digital(black))
@@ -180,6 +183,65 @@ function machines() {
   assert.equal(ended.mode, 'end')
   assert.ok(!ended.tellerShift)
 }
+function fan() {
+  const start = branch()
+  let s = tap(digits(start, 'draw', '50'), 'enter')
+  for (const i of [2, 2, 3]) s = tap(s, 'push', i)
+  s = tap(tap(s, 'feed'), 'release')
+  assert.deepEqual(R.fan(s.tellerShift), { visible: [2, 2, 3], count: 3, left: 5000 })
+  deny(s, 'cash', 4)
+  invalid(s, { lifted: -1 })
+  invalid(s, { lifted: 3 })
+  const one = tap(s, 'cash', 1)
+  assert.deepEqual(R.fan(one.tellerShift), { visible: [2, 3], count: 2, left: 3000 })
+  assert.deepEqual(one.l, start.l)
+  assert.deepEqual(tap(one, 'cancel').l, start.l)
+  const paid = tap(one, 'cash', 2)
+  assert.deepEqual(paid.l.entries.at(-1).pieces, [0, 0, 2, 1])
+  const bad = copy(paid)
+  bad.l.entries.at(-1).packet[0]++
+  assert.ok(!W.validSave(bad))
+  assert.ok(!W.validSave({ ...paid, t: paid.t + 1 }))
+  deny(paid, 'cash', 2)
+  s = tap(digits(start, 'draw', '300'), 'enter')
+  for (let i = 0; i < 30; i++) s = tap(s, 'push', 3)
+  s = tap(tap(s, 'feed'), 'release')
+  for (let i = 30; i > 0; i -= 5) {
+    const f = R.fan(s.tellerShift)
+    assert.deepEqual(f, { visible: [3, 3, 3, 3, 3], count: i, left: i * 1000 })
+    deny(s, 'cash', 6)
+    assert.deepEqual(s.l, start.l)
+    s = tap(s, 'cash', 5)
+  }
+  assert.equal(s.l.notes, start.l.notes + 30000)
+  assert.equal(s.l.entries.length, start.l.entries.length + 1)
+  const backed = drive(s, 'wallet', 'draw', 300)
+  assert.deepEqual(tap(digits(backed, 'deposit', '20'), 'enter').tellerShift.pack, [1, 0, 0, 30])
+}
+function payday() {
+  const base = drive(branch(), 'borrow', 'local', 100)
+  const first = L.nextBill(base.l)
+  base.t = first.due - 120
+  base.lastMeal = base.lastRest = base.t
+  Supply.tick(base)
+  assert.ok(L.earn(base.l, 'port/1', '码头工钱', 4000, first.due))
+  assert.ok(W.validSave(base))
+  const count = base.l.entries.length
+  const after = drive(base, 'wallet', 'deposit', 50)
+  assert.equal(after.l.debt, base.l.debt - 1000 - first.amount)
+  assert.equal(after.l.cash, base.l.cash + 4000 - 1000 - first.amount)
+  assert.equal(after.l.notes, base.l.notes - 5000)
+  assert.equal(after.l.pending.length, 0)
+  assert.deepEqual(
+    after.l.entries.slice(count).map((r) => [r.at, r.amount]),
+    [
+      [base.t, 0],
+      [first.due, 4000],
+      [first.due, -1000],
+      [first.due, -first.amount],
+    ]
+  )
+}
 function channels() {
   const start = branch()
   const sub = go(start, 'subscribe', 'bank', 2)
@@ -223,5 +285,7 @@ function channels() {
 }
 counters()
 machines()
+fan()
+payday()
 channels()
 console.log('泽行 · 叫号、错联、点钞、签单、换钞、原路退钞、跨日、无电、到账、付清和续档通过')

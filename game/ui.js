@@ -401,7 +401,7 @@
         )
       : ''
   }
-  function bank(where) {
+  function bank() {
     const l = s.l,
       q = Ledger.quote(l, s.t),
       c = l.contract
@@ -419,11 +419,9 @@
             when(l.maturity) +
             ' 起代扣 40%，直至清偿。'
         ) +
-        (where === 'app' && level(s, 'bank') === 1
-          ? ''
-          : row('repay:' + where, '提前结清', '固定利息不退', cash(l.debt)))
+        (level(s, 'bank') === 1 ? '' : row('repay:app', '提前结清', '固定利息不退', cash(l.debt)))
       )
-    if (where === 'app' && level(s, 'bank') === 1) return ''
+    if (level(s, 'bank') === 1) return ''
     if (Garage.arrears(s)) return carBill()
     if (Solvency.freeze(s)) return Solvency.link(s, ui) + note(Solvency.freeze(s))
     if (!q.available) return note(q.reason || '本日暂无可用额度。')
@@ -434,7 +432,7 @@
       amounts
         .map((n) =>
           row(
-            'loan:' + where + (n === q.available ? '' : ':' + n / 100),
+            'loan:app' + (n === q.available ? '' : ':' + n / 100),
             '借 ' + cash(n),
             '首期 ' + when(Ledger.firstBill(s.t)),
             '利息 ' + cash(Ledger.interest(n, q.rate))
@@ -1983,12 +1981,7 @@
         else
           confirm(
             '专项扣除',
-            W.date(Benefits.status(s).unpaid[0]).md +
-              ' · ' +
-              (a === 'desk' ? '柜台' : '在线') +
-              '缴款 ' +
-              fee(Benefits.monthly) +
-              '。',
+            W.date(Benefits.status(s).unpaid[0]).md + ' · 在线缴款 ' + fee(Benefits.monthly) + '。',
             '确认缴费',
             [k, a]
           )

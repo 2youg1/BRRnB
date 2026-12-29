@@ -22,7 +22,8 @@ function command(s, cmd, a, b) {
   if (p.stage === 'stub') return input('tear')
   if (p.stage === 'card') return input('take')
   if (p.stage === 'ticket') return input('window', Teller.number(s).window)
-  if (p.stage === 'signed') return input('lodge')
+  if (p.stage === 'signed') return input('stamp')
+  if (p.stage === 'sealed') return input('lodge')
   if (p.stage === 'desk') {
     if (!p.amount) return input('amount', b ?? Ledger.quote(s.l, s.t).available / 100)
     if (!p.matched) {
@@ -34,7 +35,7 @@ function command(s, cmd, a, b) {
     }
   }
   const { online, picked, target, usingCoins } = Teller.count(s, p)
-  if (online && !p.scanned) return input('scan')
+  if (online && !p.scanned && picked === target) return input('scan')
   if (usingCoins && !p.coins) return input('coins')
   if (picked === target) return input(p.stage === 'sort' ? 'feed' : 'sign')
   const left = Teller.reserve(s, p).map((n, i) => n - p.tray[i])
