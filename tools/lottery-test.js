@@ -222,7 +222,52 @@ const finalTicket = play(finalDay, 10, run)
 assert.equal(finalTicket.t, W.D * 99 + 19 * W.H)
 bad({ ...at(18, 51), t: 18 * W.H + 51 * 60 + 1 }, 'choose', '1')
 bad({ ...at(), t: W.end - 2 }, 'choose', '0')
-const heavy = { mode: 'city', seed: 2030, t: 0, loc: L.zone, l: { entries: [] }, history: [] }
+const win = { ...W.step(W.create(9), 'leave').s, loc: 4 }
+const paidBefore = get(get(win, 'choose', '3'), 'pay', 'mobile')
+const uncovered = get(get(get(paidBefore, 'spread'), 'tool', 'key'), 'rub', '1,9;94,9')
+assert.equal(L.book(uncovered).rows[0].paid, null)
+assert.ok(!uncovered.l.entries.some((r) => r.label.startsWith('旧市兑付')))
+assert.notEqual(mark(uncovered), '3')
+const picked = get(uncovered, 'mark', mark(uncovered))
+const closedTicket = get(picked, 'leave')
+const nextDay = { ...copy(closedTicket), t: W.D + 10 * W.H, lastRest: W.D + 9 * W.H, lastMeal: W.D + 9 * W.H }
+Supply.tick(nextDay)
+const payout = get(get(roundTrip(nextDay), 'unclip'), 'claim')
+assert.equal(payout.l.cash - nextDay.l.cash, 5000)
+assert.equal(payout.l.notes - nextDay.l.notes, 5000)
+assert.equal(payout.t, nextDay.t)
+bad(roundTrip(payout), 'claim')
+const samePrice = play(win, 20, run, 5)
+assert.equal(value(samePrice), value(payout))
+assert.equal(samePrice.l.cash, payout.l.cash)
+const oldPaid = copy(samePrice)
+delete oldPaid.lottery.last
+oldPaid.l.entries.find((r) => r.label.startsWith('旧市兑付')).at = win.t
+roundTrip(oldPaid)
+const mixed = get(at(), 'choose', '0')
+const mixBefore = copy(mixed)
+assert.equal(L.method(mixed, 10, 'mobile').digital, 1000)
+assert.deepEqual(mixed, mixBefore)
+const dead = copy(mixed)
+dead.p.charge = 0
+bad(dead, 'pay', 'mobile')
+const allPaper = get(dead, 'pay', 'paper')
+assert.equal(allPaper.l.notes, dead.l.notes - 1000)
+const partialPay = copy(mixed)
+partialPay.l.notes = 500
+assert.equal(L.method(partialPay, 10, 'paper').paper, 500)
+const noCash = copy(mixed)
+noCash.l.notes = 0
+bad(noCash, 'pay', 'paper')
+bad(noCash, 'pay', 'twenty')
+const heavy = {
+  mode: 'city',
+  seed: 2030,
+  t: 0,
+  loc: L.zone,
+  l: { entries: [], cash: 14000000, notes: 14000000 },
+  history: [],
+}
 const api = {
   pay: (s, label, amount) =>
     s.l.entries.push({

@@ -329,6 +329,8 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
+  else if (k === 'lotteryview')
+    tone = a === 'lamp' ? 'clasp' : a === 'bird' ? 'pin' : a === 'hold' ? 'pocket' : 'page'
   else if (k === 'tellerview') tone = a === 'bird' ? 'punch' : 'page'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'laundryview') {
