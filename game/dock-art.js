@@ -464,10 +464,18 @@
     }
     if (q.rack) {
       const { x, y, w, h } = m.area(q.rack)
+      const start = q.bed ? m.area(q.bed).x + m.area(q.bed).w : m.deck.x
+      for (let a = start; a < x - 7; a += 7) p.line(a, y + h - 1, a + 6, y + 1, '#f7b64f72', 2)
+      if (x - start > 82) stencil(p, x - 44, y + h / 2, '尾架挡道', paper, '#643320', 10)
       bevel(p, x, y, w, h - 1, '#25616a', 1)
       p.rect(x + 3, y + 3, w - 6, h - 7, '#182c43')
       for (const dx of [4, w - 8]) bevel(p, x + dx, y + 4, 4, 4, tin, 1)
-      stencil(p, x + w / 2, y + h / 2, '电源', paper, '#154851', 10)
+      const u = x + w * (m.what === 'mat' || m.what === 'roll' ? 0.36 : 0.5),
+        v = y + h / 2
+      p.shape(
+        [u - 2, v - 8, u + 5, v - 8, u + 1, v - 2, u + 6, v - 2, u - 5, v + 9, u - 2, v + 2, u - 6, v + 2],
+        gold
+      )
     }
     if (q.locker) {
       const { x, y, w, h } = m.area(q.locker)

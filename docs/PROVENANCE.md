@@ -49,6 +49,8 @@
 
 - [补给站](../game/forecourt-art.js)和[泊车现场](../game/camp-steer.js)的车漆、车厢徽记和车型来自本项目的[车源目录](../game/motorpool.js)。按当下车辆在车身、盖板与镜中绘制。
 
+- [暖风工坊和技师阿岚](../game/power-bay-art.js)、[电源接点与试机仪表](../game/power-bay-bench.js)、[卷尺、升降机与手工具](../game/power-bay-tools.js)由项目内原创像素代码绘制。车身、涂装和窗外街景沿用项目的修车铺绘图、车源目录和街景图集，按当前车辆和实际街区取用。操作声音沿用[拟音](../game/foley.js)。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。
