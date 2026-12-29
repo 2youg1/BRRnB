@@ -1,4 +1,5 @@
 'use strict'
+const stove = require('./stove-service.js')
 const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
@@ -177,13 +178,11 @@ assert.equal(charged.provisions.cells, 180 - 12)
 assert.equal(charged.localHeat.cell, 4 * W.H)
 const bank = step(charged, 'ration', 'd83', 'store')
 assert.equal(bank.provisions.cells, 168)
-let cook = step(bank, 'kitchen', 'start', 'van-n01')
+let cook = step(bank, ...stove.first(bank, 'kitchen', 'start', 'van-n01'))
 assert.equal(cook.provisions.cells, 138)
 refuse(cook, 'fastCharge', 'box', 100)
-for (let i = 0; i < 2; i++) {
-  const part = Kitchen.stages(cook.cooking)
-  cook = step(cook, 'kitchen', 'heat', part.key + '-' + part.target)
-}
+cook = stove.visit(cook, step)
+assert.ok(Kitchen.boxes(cook).length)
 assert.ok(!cook.cooking)
 const cooked = fast(phone(cook), 'box', 80)
 assert.equal(cooked.provisions.cells, 119)

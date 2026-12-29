@@ -1,4 +1,5 @@
 'use strict'
+const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + part + '.js')
 const { W, Dock, Cargo, Slot, Hydration, Tasks, Garage } = globalThis
@@ -306,12 +307,10 @@ const three = step(folded, 'load')
 const loaded = replay(three)
 const groceries = clone(loaded)
 Provisions.receive(groceries, Provisions.item('n01'), 1)
-let lunch = step(groceries, 'kitchen', 'start', 'bench-n01')
+let lunch = step(groceries, ...stove.first(groceries, 'kitchen', 'start', 'bench-n01'))
 reject(lunch, 'deliver')
-for (let i = 0; i < 2; i++) {
-  const plate = Kitchen.stages(lunch.cooking)
-  lunch = step(restore(lunch), 'kitchen', 'heat', plate.key + '-' + plate.target)
-}
+lunch = stove.visit(lunch, (s, ...cmd) => step(restore(s), ...cmd))
+assert.ok(Kitchen.boxes(lunch).length)
 assert.ok(!lunch.cooking)
 assert.deepEqual(Dock.manifest(lunch), Dock.manifest(loaded))
 assert.ok(step(restore(lunch), 'deliver').loaded)

@@ -7,7 +7,6 @@
   const publicStoves = [0, 2, 4, 5, 7, 8, 9, 14, 16, 17, 19, 20]
   const current = (s) => s.kitchen || { serial: 0, boxes: [], soil: 0, warm: 0 }
   const ensure = (s) => (s.kitchen ??= current(s))
-  const value = (s, id) => Provisions.qty(s, id)
   const has = (s, id) => Provisions.has(s, id)
   const get = (id) => Provisions.item(id)
   const int = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max
@@ -150,6 +149,7 @@
     } else {
       if (current(s).soil >= 3) return '锅底的油垢结硬了，先洗锅。'
       if (mode === 'van') {
+        if (s.parking?.hold) return '车还在停车场，先补缴取车。'
         if (Garage.model(s) === 'none' || s.loaded) return '要有空车，卸完货再停车做饭。'
         if (!has(s, 'd13') || !has(s, 'd17')) return '车内只用随车电煮锅和独立储能箱，禁用明火与怠速。'
         const danger = CabinAir.cookIssue(s)
@@ -174,10 +174,16 @@
     return W.forecast(s).storm || w.temp <= -26 || w.gust >= 11 || w.precip >= 1.8
   }
   const stageTime = (q) => [q.prep, Math.ceil((q.min - q.prep) / 2), Math.floor((q.min - q.prep) / 2)]
-  function plan(s, mode, ids) {
+  function plan(s, mode, ids, batches) {
     const invalid = recipe(ids, mode)
     if (invalid) return { reason: invalid, min: 0, fee: 0, entry: null }
-    const first = ids.map((id) => s.pantry?.lots.find((l) => l.key === id && l.until > s.t)).filter(Boolean)
+    const first = ids
+      .map((id, i) =>
+        s.pantry?.lots.find((l) => l.key === id && l.until > s.t && (!batches || batches[i] === l.id))
+      )
+      .filter(Boolean)
+    if (batches && (first.length !== ids.length || ids.length !== batches.length))
+      return { reason: '这批料已经不在袋里了。', min: 0, fee: 0, entry: null }
     const stored = Pantry.trace(first)
     const entry = Pantry.season(blend(ids, mode), stored)
     const parts = ids.map(get)
@@ -287,7 +293,7 @@
       p.boxes = p.boxes.filter((x) => x.expires > s.t)
       api.note(s, '饭盒过期', old.map((x) => blend(x.ids, x.mode).name).join('、') + '，清出食袋。')
     }
-    if (s.cooking && (s.cooking.zone !== s.loc || s.t > s.cooking.start + s.cooking.min * 60 || s.failure)) {
+    if (s.cooking && (s.cooking.zone !== s.loc || s.t > Stove.deadline(s.cooking) || s.failure)) {
       delete s.cooking
       api.note(s, '灶台断开', '食材已下锅，不能再收回。')
     }
@@ -312,17 +318,6 @@
           : payment(s, fee))
     const name = count === 1 ? '借灶回热' : '整批回热 ' + count + ' 份'
     return { fee, min, reason, name }
-  }
-  function reheat(s, row, api) {
-    const q = reheatPlan(s, row)
-    api.assert(q && !q.reason, q?.reason || '这份现在不能回热。')
-    api.counter(s, '共享灶 · 饭盒回热', q.fee)
-    elapsed(s, q.min, 'bench', api)
-    if (s.failure) return
-    api.assert(s.t < row.expires, '饭盒来不及回热了。')
-    row.reheated = s.t
-    row.hotUntil = Math.min(row.expires, s.t + 20 * 60)
-    api.note(s, '共享灶 · 饭盒回热', '盒盖又冒起水汽。小票上盖了「已回热」的章。')
   }
   function boxes(s) {
     return current(s)
@@ -371,42 +366,9 @@
       } else s.parked = parked
     }
   }
-  function stages(q) {
-    const first = q.stage === 0,
-      tap = q.mode === 'tap',
-      pan = q.mode === 'pan'
-    const parts = q.ids.map(get)
-    const dense = parts.some(dry) || parts.some((r) => r.group === '冷冻')
-    const delicate = parts.some(vegetable)
-    const level = first
-      ? Math.min(
-          9,
-          5 +
-            Number(dense) +
-            Number(q.cold) +
-            Number(sum(parts, (e) => e.grams) > 310) +
-            Number(pan) -
-            Number(q.residual)
-        )
-      : Math.min(8, Math.max(2, 4 + Number(pan) + Number(dense) - Number(delicate) - Math.sign(q.last)))
-    const target = tap
-      ? first
-        ? parts.some((e) => e.group === '干拌')
-          ? 4
-          : parts.some(cup)
-            ? 6
-            : 8
-        : parts.some((e) => e.group === '冲泡')
-          ? 3
-          : 5
-      : level
-    const label = tap ? (first ? '水线' : '浸泡') : pan ? (first ? '热锅' : '收汁') : first ? '起温' : '焖煮'
-    const hint = tap ? (first ? '看碗沿的刻线' : '等面饼松开') : first ? '看锅底的细泡' : '看余热和汤汁'
-    return { label, target, hint, min: stageTime(q)[q.stage + 1], key: q.id + '-' + q.stage }
-  }
-  function start(s, text, api) {
-    const [mode, ...ids] = text.split('-')
-    const q = plan(s, mode, ids)
+  function start(s, mode, batches, api) {
+    const ids = batches.map((id) => s.pantry?.lots.find((l) => l.id === id)?.key)
+    const q = plan(s, mode, ids, batches)
     api.assert(!q.reason, q.reason)
     const p = ensure(s),
       stash = Provisions.ensure(s)
@@ -415,7 +377,9 @@
     if (q.fee) api.counter(s, names[mode] + ' · 配餐', q.fee)
     if (mode === 'tap') api.assert(Grocer.draw(s), '这杯热水的小票过期了。')
     if (q.water) s.flask.sips--
-    for (const id of ids.concat(q.spend)) api.assert(Provisions.take(s, id), '食材或耗材已用完。')
+    for (const [i, id] of ids.entries())
+      api.assert(Pantry.take(s.pantry, id, s.t, batches[i]) === batches[i], '食材已用完。')
+    for (const id of q.spend) api.assert(Provisions.take(s, id), '耗材已用完。')
     if (q.spend.includes('d16')) stash.fuel += 120
     stash.fuel -= q.fuel
     stash.cells -= q.cell
@@ -427,6 +391,10 @@
       vessel: q.vessel,
       bowl: q.bowl,
       stage: 0,
+      batches,
+      turns: [],
+      clock: 0,
+      sheltered: q.tools.includes('d18'),
       score: 0,
       zone: s.loc,
       start: s.t,
@@ -441,54 +409,19 @@
       p.soil = Math.min(3, p.soil + 1 + Number(mode === 'pan' && !q.tools.includes('d18')))
     for (const id of q.tools) Resale.use(s, id, api)
     elapsed(s, row.prep, mode, api)
-    if (s.cooking) api.note(s, names[mode], q.entry.name + ' · 已扣食材。停手不能取回。')
+    if (s.cooking) api.note(s, names[mode], q.entry.name + ' · 已拆封。停手不能取回。')
   }
-  function heat(s, text, api) {
-    const q = s.cooking
-    api.assert(q, '手上没有开着的锅。')
-    const step = stages(q)
-    const power = Number(text.split('-').at(-1))
-    api.assert(int(power, 1, 10) && text === step.key + '-' + power, '请按当前刻度重新调一回。')
-    const delta = power - step.target
-    const error = Math.max(0, Math.abs(delta) - 1)
-    q.score += error
-    q.last = delta
-    elapsed(s, step.min, q.mode, api)
-    if (!s.cooking) return
-    const p = ensure(s)
-    const van = q.mode === 'van'
-    if (van) {
-      const c = Moisture.ensure(s, api)
-      c.temp = Math.min(70, c.temp + 1.25)
-      Moisture.deposit(c, (c.vent ? 2 : 6) + Math.max(delta, 0))
-      c.trim = Math.min(100, c.trim + (c.vent ? 1 : 3))
-      p.warm = s.t + 45 * 60
-    }
-    const stopped = (van && Moisture.liquid(s.cabin) >= 85) || (['pan', 'pot'].includes(q.mode) && closure(s))
-    if (stopped || q.score > 5) {
-      delete s.cooking
-      api.note(
-        s,
-        stopped ? '灶位停用' : '这锅没成',
-        stopped ? '环境变了，灶台自动停下。' : '偏离了两边的刻度，食材已清掉。'
-      )
-      return
-    }
-    if (!q.stage) {
-      q.stage = 1
-      api.note(
-        s,
-        step.label,
-        error ? (delta < 0 ? '偏低，下一轮要补一点。' : '偏高，下一轮收小一点。') : '这回刚好，看看下一道刻线。'
-      )
-      return
-    }
+  function finish(s, state, api) {
+    const q = s.cooking,
+      p = ensure(s),
+      van = q.mode === 'van'
+    q.score = Math.min(5, q.score + Stove.errors(state))
     const expires = Math.min(q.limit, s.t + 6 * H)
     const warm = Math.max(
       12,
       38 + Number(s.pantry?.bag) * 14 + Number(van) * 6 + Math.min(0, W.temperature(s)) * 0.55 - q.score * 2
     )
-    const hotUntil = Math.min(expires, s.t + Math.round(warm) * 60)
+    const hotUntil = Math.min(expires, s.t + Math.max(2, Math.round(warm) - Stove.cooling(state)) * 60)
     p.boxes.push({
       ...Pantry.trace([q]),
       id: q.id,
@@ -502,10 +435,11 @@
       expires,
     })
     delete s.cooking
+    const saved = Stove.saved(state)
     api.note(
       s,
       blend(q.ids, q.mode, q.score).name,
-      q.score ? '刚才火候有点偏，盛完把盒盖压紧了。' : '掀开一条缝，热气扑到脸上。'
+      Stove.taste(state) + (saved ? ' 趁焖煮腾出手，省了 ' + saved + ' 分钟。' : '')
     )
   }
   function wash(s) {
@@ -540,21 +474,9 @@
   }
   function act(s, cmd, a, b, api) {
     if (cmd !== 'kitchen') return false
-    const { assert, note, advance, counter } = api
-    assert(!s.cooking || a === 'stop' || a === 'heat', '这锅还没收。')
-    if (a === 'heat') {
-      assert(typeof b === 'string', '请先调好刻度。')
-      heat(s, b, api)
-    } else if (a === 'stop') {
-      assert(s.cooking && b === String(s.cooking.id), '这次已经停下。')
-      delete s.cooking
-      advance(s, 2)
-      note(s, '中途收锅', '食材和已用的耗材都没有退回。')
-    } else if (a === 'reheat') {
-      const row = current(s).boxes.find((v) => String(v.id) === String(b))
-      assert(row && blend(row.ids, row.mode).kind !== 'drink', '这份不是可回热的饭盒。')
-      reheat(s, row, api)
-    } else if (a === 'eat' || a === 'discard') {
+    const { assert, note, advance } = api
+    if (s.cooking) return Stove.work(s, a, b, api)
+    if (a === 'eat' || a === 'discard') {
       const q = boxes(s).find((r) => String(r.id) === String(b))
       assert(q, '饭盒不在手里了。')
       const p = s.kitchen
@@ -576,27 +498,7 @@
       }
     } else {
       assert(!s.shift && !s.bench && !s.journey && !s.vendor?.shift, '交班后再开灶。')
-      if (a === 'start') {
-        assert(typeof b === 'string', '请重新选料。')
-        start(s, b, api)
-      } else if (a === 'wash') {
-        const q = wash(s)
-        assert(!q.reason, q.reason)
-        if (q.fee) counter(s, '洗锅 · 清洁剂', q.fee)
-        if (q.soap) Provisions.take(s, 'd35')
-        if (q.paper) Provisions.take(s, 'd36')
-        if (q.scrub) Resale.use(s, 'd34', api)
-        ensure(s).soil = 0
-        advance(s, q.min, 'handling')
-        note(s, '洗完了', '锅底露出一圈磨亮的金属。')
-      } else if (a === 'charge') {
-        const q = charge(s)
-        assert(!q.reason, q.reason)
-        counter(s, '独立储能箱 · 充电', q.fee)
-        advance(s, q.min)
-        Provisions.ensure(s).cells += q.qty
-        note(s, '储能箱', '补了 ' + q.qty + ' 格。与手机分开计电。')
-      } else assert(false, '请重新选一次。')
+      return Stove.open(s, a, b, api)
     }
     return true
   }
@@ -635,6 +537,8 @@
     }
     const q = s.cooking
     if (!q) return true
+    if (s.mode !== 'city' || s.bench || s.shift || s.journey || s.asleep || s.vendor?.shift) return false
+    if (q.kind !== undefined) return Stove.valid(s)
     if (
       !validRow(q) ||
       q.id !== p.serial ||
@@ -654,313 +558,35 @@
       !int(q.limit, q.start + q.min * 60 + 1, q.start + q.min * 60 + 6 * H)
     )
       return false
+    if (q.turns !== undefined) return Stove.valid(s)
+    if (q.batches !== undefined || q.clock !== undefined || q.sheltered !== undefined) return false
     return s.t === q.start + sum(stageTime(q).slice(0, q.stage + 1), (v) => v * 60)
-  }
-  const image = (id) => globalThis.Aisle?.art(get(id), true) || ''
-  function illustration(q) {
-    const tap = q.mode === 'tap',
-      pan = q.mode === 'pan'
-    const row = (x, y, w, h, c) =>
-      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>'
-    const table = row(0, 47, 120, 4, '#986653') + row(0, 51, 120, 8, '#5c3c3f') + row(0, 59, 120, 3, '#35283b')
-    const burner = tap
-      ? ''
-      : row(30, 42, 60, 5, '#17243d') +
-        row(33, 44, 48, 2, '#4a7584') +
-        row(85, 44, 3, 2, '#eedeab') +
-        '<g class="kt-coil">' +
-        row(38, 39, 44, 3, '#fc7438') +
-        row(45, 41, 31, 1, '#ffe09b') +
-        '</g>'
-    const pot = tap
-      ? '<path fill="#f6d593" d="M41 24H79V32H77V39H75V47H45V39H43V32H41Z"/>' +
-        row(43, 32, 34, 7, '#a74534') +
-        row(36, 22, 48, 4, '#ffeab7') +
-        row(58, 35, 6, 2, '#ffcc80')
-      : '<path fill="#243656" d="M27 22H93V30H89V34H85V38H81V40H39V38H35V34H31V30H27Z"/>' +
-        row(25, 21, 70, 4, '#a7c7ca') +
-        row(31, 21, 58, 2, '#d6813c') +
-        row(36, 27, 4, 6, '#668c9b') +
-        row(40, 33, 8, 3, '#42667c') +
-        (pan
-          ? row(92, 21, 23, 4, '#bd7550') + row(104, 20, 11, 2, '#df9360')
-          : row(18, 24, 12, 5, '#486880') + row(90, 24, 12, 5, '#486880'))
-    const vapor = [38, 53, 72]
-      .map(
-        (x, i) =>
-          '<g class="kt-steam" style="--pause:-' +
-          i * 0.57 +
-          's">' +
-          row(x, 14, 3, 6, '#ffebbb') +
-          row(x + 3, 10, 3, 5, '#f1e5c4') +
-          row(x, 6, 3, 5, '#d9e0d2') +
-          '</g>'
-      )
-      .join('')
-    return (
-      '<svg viewBox="0 0 120 62" aria-hidden="true" shape-rendering="crispEdges">' +
-      table +
-      burner +
-      pot +
-      vapor +
-      row(7, 35, 10, 12, '#93929d') +
-      row(9, 32, 6, 3, '#8a4540') +
-      row(7, 39, 10, 4, '#d89f77') +
-      row(99, 41, 18, 6, '#bd805a') +
-      row(102, 38, 11, 3, '#ead8a7') +
-      '</svg>'
-    )
-  }
-  const button = (ui, id, text, reason = '', main = false) =>
-    ui.act(id, text, 'kt-btn' + (main ? ' kt-pay' : ''), reason ? 'disabled' : '')
-  function live(s, ui) {
-    const q = s.cooking,
-      stage = stages(q)
-    const tap = q.mode === 'tap'
-    const target = stage.target
-    const title = blend(q.ids, q.mode).name
-    const msg = tap
-      ? '纸杯上画着两道水痕。'
-      : q.mode === 'van'
-        ? '驻车用独立电源。锅沿有水汽。'
-        : '火候偏离过多，这锅会作废。'
-    return (
-      '<section class="kt kt-live" style="--dial:0;--goal:' +
-      target +
-      '"><div class="kt-heading"><b>' +
-      title +
-      '</b><span>' +
-      names[q.mode] +
-      '　' +
-      (q.stage + 1) +
-      '/2</span></div>' +
-      '<div class="kt-scene">' +
-      illustration(q) +
-      '<div class="kt-chips">' +
-      q.ids.map(image).join('') +
-      '</div></div>' +
-      '<label class="kt-dial"><b>' +
-      stage.label +
-      ' <output>未调</output></b><span>' +
-      stage.hint +
-      ' · 目标 ' +
-      (target - 1) +
-      '–' +
-      (target + 1) +
-      '</span>' +
-      '<span class="kt-track"><input type="range" min="0" max="10" value="0" step="1" aria-label="' +
-      stage.label +
-      '，目标 ' +
-      (target - 1) +
-      ' 至 ' +
-      (target + 1) +
-      '" data-kt="' +
-      stage.key +
-      '"></span></label>' +
-      '<p class="kt-sub">' +
-      (q.score ? '上一段' + (q.last < 0 ? '偏低' : '偏高') + '。' : '') +
-      msg +
-      '</p>' +
-      button(
-        ui,
-        'kitchen:heat:' + stage.key + '-0',
-        (q.stage ? '装盒' : '下一段') + ' · ' + stage.min + ' 分钟',
-        '未调',
-        true
-      ) +
-      button(ui, 'kitchen:stop:' + q.id, '弃掉这一锅 · 不退料') +
-      '</section>'
-    )
-  }
-  if (typeof document !== 'undefined')
-    document.addEventListener('input', (event) => {
-      const input = event.target
-      if (!input.matches?.('input[data-kt]')) return
-      const parent = input.closest('.kt-live')
-      const confirm = parent.querySelector('.kt-pay')
-      const n = +input.value
-      const diff = n - Number(parent.style.getPropertyValue('--goal'))
-      const message = !n ? '未调' : n + (Math.abs(diff) <= 1 ? ' 刚好' : diff > 0 ? ' 偏高' : ' 偏低')
-      parent.querySelector('output').textContent = message
-      parent.style.setProperty('--dial', n)
-      input.setAttribute('aria-valuetext', message)
-      confirm.dataset.go = 'kitchen:heat:' + input.dataset.kt + '-' + n
-      confirm.disabled = !n
-    })
-  function view(s, ui, entry = '') {
-    if (s.cooking) return live(s, ui)
-    const { row, label, note, line } = ui
-    const path = String(entry || '').split('-')
-    const fixed = modes.includes(path[0]) ? path.shift() : ''
-    const ids = [...new Set(path.filter((id) => has(s, id) && ingredients(get(id))))].slice(0, 4)
-    const all = Provisions.bag(s).filter(ingredients).sort(Pantry.byLabel)
-    const warmAgain = (q) => {
-      const v = q.reheat
-      if (!v) return ''
-      return (
-        '<div class="kt-reheat">' +
-        button(ui, 'kitchen:reheat:' + q.id, v.name + ' · ¥' + v.fee + ' · ' + v.min + ' 分', v.reason) +
-        '<small>' +
-        (v.reason || '只回热一次，原期限不延长。') +
-        '</small></div>'
-      )
-    }
-    const stowed = boxes(s)
-      .map(
-        (q) =>
-          '<div class="kt-box"><span>' +
-          image(q.ids[0]) +
-          '</span><div><b>' +
-          q.name +
-          ' · ' +
-          q.heat +
-          (q.vessel ? ' · 留锅' : '') +
-          '</b><small>出锅 ' +
-          W.when(q.at) +
-          ' · ' +
-          q.entry.grams +
-          ' 克' +
-          (q.condition ? ' · ' + q.condition : '') +
-          (q.reason ? ' · ' + q.reason : '') +
-          '</small></div>' +
-          button(ui, 'kitchen:eat:' + q.id, '吃 · ' + q.min + ' 分', q.reason) +
-          button(ui, 'kitchen:discard:' + q.id, '丢弃') +
-          warmAgain(q) +
-          '</div>'
-      )
-      .join('')
-    const selected = fixed || (get(ids[0])?.steep ? 'tap' : has(s, 'd13') && has(s, 'd17') ? 'van' : 'bench')
-    const v = plan(s, selected, ids)
-    const ticket = Grocer.water(s),
-      p = current(s),
-      cells = s.provisions?.cells || 0,
-      fuel = s.provisions?.fuel || 0
-    const link = (mode, ids) => 'nav:kitchen:' + mode + (ids.length ? '-' + ids.join('-') : '')
-    const tabs = modes
-      .map((mode) => ui.act(link(mode, ids), names[mode], 'kt-tab', 'aria-pressed="' + (selected === mode) + '"'))
-      .join('')
-    const goods = all
-      .map((item) => {
-        const yes = ids.includes(item.id)
-        const next = yes ? ids.filter((k) => k !== item.id) : [...ids, item.id]
-        const text =
-          image(item.id) +
-          '<span>' +
-          item.name +
-          '<small>×' +
-          item.qty +
-          (item.printed ? ' · 标至 ' + W.when(item.printed) : '') +
-          '</small></span>'
-        return ui.act(
-          link(selected, next),
-          text,
-          'kt-pick',
-          'aria-pressed="' + yes + '"' + (!yes && ids.length >= 4 ? ' disabled' : '')
-        )
-      })
-      .join('')
-    const costs = v.entry
-      ? '¥' + v.fee + ' · ' + v.min + ' 分' + (v.cell ? ' · 用电 ' + v.cell : v.fuel ? ' · 燃料 ' + v.fuel : '')
-      : ''
-    const quote = v.entry
-      ? '<div class="kt-price"><b>' + v.entry.name + '</b><span>' + costs + '</span></div>'
-      : ''
-    const extras = v.entry
-      ? [
-          Pantry.condition(v.stored),
-          '约 ' + v.entry.grams + ' 克',
-          v.bowl ? '用' + get(v.bowl).name : '',
-          v.vessel ? '留在锅里，吃完再起锅' : '',
-          v.entry.spicy ? '有辣味' : '',
-          v.entry.caffeine ? '含咖啡因' : '',
-          v.packageFee ? '含餐盒 ¥2' : '',
-          v.residual ? '锅胆还有余温' : '',
-          v.water ? '用一杯壶水' : '',
-          ...v.spend.map((id) => '用' + get(id).name),
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : ''
-    const trial = ids.length
-      ? quote +
-        (extras ? note(extras) : '') +
-        (v.reason
-          ? note(v.reason)
-          : button(ui, 'kitchen:start:' + [selected, ...ids].join('-'), '下料 · ' + costs, '', true))
-      : note('点食材入锅，再点一次拿掉。一锅至多四样。')
-    const washPlan = wash(s),
-      cell = charge(s)
-    const rack =
-      (has(s, 'd17')
-        ? line('独立储能', cells + ' / 360') +
-          (cell.reason
-            ? note(cell.reason)
-            : row('kitchen:charge', '补电站 +' + cell.qty + ' 格', cell.min + ' 分钟', '¥' + cell.fee, 'battery'))
-        : '') +
-      (has(s, 'd15') ? line('炉具余量', fuel + ' 格 · 备用 ' + value(s, 'd16') + ' 罐') : '') +
-      (p.soil
-        ? line('锅底', ['洗净了', '一层薄油', '油垢发黏', '油垢结硬了'][Math.min(3, p.soil)]) +
-          (washPlan.reason
-            ? note(washPlan.reason)
-            : row(
-                'kitchen:wash',
-                '洗锅',
-                washPlan.min + ' 分钟' + (washPlan.soap ? ' · 洗洁精' : '') + (washPlan.paper ? ' · 厨房纸' : ''),
-                '¥' + washPlan.fee
-              ))
-        : '')
-    const detail =
-      selected === 'tap'
-        ? '小票可接 ' + ticket.uses + ' 杯。' + ticket.text
-        : selected === 'van'
-          ? '只用驻车电煮锅，车里禁用明火与怠速。'
-          : selected === 'bench'
-            ? '借灶 ¥8，另租餐具 ¥1、餐盒 ¥2。06:00–21:00。'
-            : '露天灶位 06:00–20:00。只在指定位置开放，恶劣天气停用。'
-    const zones = selected === 'bench' ? publicStoves : ['pot', 'pan'].includes(selected) ? outdoor : []
-    const nearby =
-      zones.length && !zones.includes(s.loc) && ui.travel
-        ? zones
-            .toSorted((a, b) => W.road(s, s.loc, a).min - W.road(s, s.loc, b).min)
-            .slice(0, 2)
-            .map((z) => ui.travel(z))
-            .join('')
-        : ''
-    return (
-      '<section class="kt">' +
-      stowed +
-      '<div class="kt-tabs">' +
-      tabs +
-      '</div>' +
-      note(detail) +
-      trial +
-      (zones.length
-        ? '<details class="kt-places"><summary>有灶的街区</summary>' +
-          note(zones.map((z) => W.zones[z][0]).join(' · ')) +
-          nearby +
-          '</details>'
-        : '') +
-      (all.length
-        ? label('按包装标期排列') + '<div class="kt-grid">' + goods + '</div>'
-        : row('nav:aisle:shop', '去便利店', '带回食材或泡面', '', 'shop')) +
-      rack +
-      row('nav:pantry', '回到行李', '', '', 'bag') +
-      '</section>'
-    )
   }
   globalThis.Kitchen = Object.freeze({
     plan,
     blend,
     reheatPlan,
     charge,
-    reheat,
+    names,
+    outdoor,
+    publicStoves,
+    ingredients,
+    dry,
+    flavor,
+    canned,
+    issue,
+    closure,
+    payment,
+    elapsed,
+    ensure,
+    wash,
+    start,
+    finish,
     boxes,
     payload,
-    stages,
     suggest,
     act,
     tick,
     valid,
-    view,
   })
 })()
