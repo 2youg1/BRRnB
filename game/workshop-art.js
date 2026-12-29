@@ -704,7 +704,7 @@
     })
   }
   function freightRear(p, x, y, k, rig, open, glow) {
-    const { placed, ellipse, rect, patch, path, line, label, halo } = p
+    const { placed, ctx, rect, patch, path, label, halo } = p
     const { rear: h, tall, cold } = dims(rig)
     const roof = -h
     const cab = '#' + rig.cab,
@@ -751,7 +751,15 @@
         rect(pole - 8, roof + 3, 17, 10, shadow)
         rect(pole - 7, roof + 4, 15, 8, '#a13135')
         rect(pole - 6, roof + 5, 13, 3, glow ? '#ffe375' : '#eb5943')
-        const a = i < 0 ? -92 : 2 + open
+        ctx.save()
+        if (i > 0 && open) {
+          ctx.translate(92, 0)
+          ctx.scale(1 - open / 90, 1)
+          ctx.translate(-92, 0)
+          rect(-4, roof + 14, 6, h - 55, '#192838')
+          rect(-2, roof + 16, 3, h - 61, '#505c67')
+        }
+        const a = i < 0 ? -92 : 2
         sheet(p, a, roof + 13, 90, h - 52, '#71818a', 2)
         rect(a + 2, roof + 16, 86, h - 58, box)
         rect(a + 2, roof + 16, 86, 3, '#ffffff4d')
@@ -793,7 +801,7 @@
           rect(rod + 4, v, 2, 2, shadow)
         }
         for (const v of [-135, -57]) {
-          const u = i < 0 ? -89 : 83 + open
+          const u = i < 0 ? -89 : 83
           sheet(p, u - 8, v - 6, 24, 12, '#848e95', 1)
           rect(u - 5, v - 7, 6, 14, '#435167')
           rect(u - 4, v - 7, 2, 14, '#d6d1b7')
@@ -801,6 +809,7 @@
           rect(u + 5, v, 2, 2, shadow)
           rect(u + 11, v, 2, 2, shadow)
         }
+        ctx.restore()
         const lamp = pole - 7
         rect(lamp - 2, -90, 18, 32, ink)
         for (let j = 0; j < 3; j++) {
@@ -819,13 +828,14 @@
       }
       sheet(p, -49, -94, 22, 8, shadow, 1)
       rect(-47, -93, 18, 2, ice)
-      sheet(p, open + 7, -90, 29, 10, shadow, 1)
-      rect(open + 8, -89, 25, 3, '#8b9da9')
-      rect(open + 10, -89, 16, 1, ice)
-      rect(open + 30, -90, 5, 9, '#75818a')
-      rect(open + 31, -87, 2, 2, ink)
+      const offset = Math.round(open * 0.79)
+      sheet(p, offset + 7, -90, 29, 10, shadow, 1)
+      rect(offset + 8, -89, 25, 3, '#8b9da9')
+      rect(offset + 10, -89, 16, 1, ice)
+      rect(offset + 30, -90, 5, 9, '#75818a')
+      rect(offset + 31, -87, 2, 2, ink)
       sheet(p, -80, -68, 42, 15, rig.drive === 'electric' ? '#286957' : '#203e68', 1)
-      label(-59, -60, '南 · 车', 10, white)
+      label(-59, -60, rig.owner ? (rig.id ? '北 ' + rig.id.slice(1) : '上南泽') : '厢 · ' + rig.style, 10, white)
       sheet(p, -109, -35, 218, 13, '#465262')
       rect(-107, -34, 213, 3, '#c2ccc4')
       for (let a = -102; a < 102; a += 7) rect(a, -30, 3, 4, shadow)
@@ -839,9 +849,156 @@
       patch(-102, -31, 201, 12, grime, 151, 4)
     })
   }
+  function passengerRear(p, x, y, k, skin, glow) {
+    const { placed, shape, ellipse, rect, patch, path, line, label, halo } = p
+    const [a, b, c, d, e] = color(skin)
+    const bed = pickup(skin)
+    const high = bed ? -157 : -138
+    placed(x, y, k, () => {
+      for (const i of [-1, 1]) {
+        const xx = i * 82
+        rect(xx - 14, -52, 29, 52, ink)
+        rect(xx - 12, -40, 25, 38, '#1e2c41')
+        for (let j = -10; j < 12; j += 6) rect(xx + j, -22, 3, 19, '#101a2a')
+        line(i * 90, -77, i * 113, -85, ink, 5)
+        sheet(p, i * 115 - 10, -94, 20, 10, b, 2)
+        rect(i * 115 - 9, -93, 18, 3, d)
+      }
+      path([-74, -16, -54, -31, 54, -31, 74, -16], '#1c2333', 7)
+      rect(-74, -24, 149, 5, ink)
+      if (bed) ellipse(0, -19, 13, 8, '#1e2a3e')
+      const outline = bed
+        ? [-100, -62, -88, -144, -73, high, 72, high, 88, -144, 100, -62]
+        : [
+            -108,
+            -54,
+            -102,
+            -80,
+            -83,
+            -116,
+            -74,
+            -130,
+            -57,
+            high,
+            58,
+            high,
+            74,
+            -130,
+            85,
+            -116,
+            102,
+            -80,
+            108,
+            -54,
+          ]
+      shape(outline, c)
+      path(outline, ink, 3)
+      path([-83, high + 18, -70, high + 6, -55, high + 2, 56, high + 2, 71, high + 6, 82, high + 18], d, 3)
+      const win = bed ? [-77, -105, -72, -143, 72, -143, 77, -105] : [-89, -90, -65, -127, 66, -127, 89, -90]
+      glass(p, win, -90, high + 10, 180, 48)
+      p.clip(win, () => {
+        for (let j = 0; j < 7; j++) line(-90, high + 17 + j * 5, 90, high + 17 + j * 5, '#dba97530')
+        for (const v of [-44, 44]) {
+          sheet(p, v - 12, high + 31, 24, 11, '#192436')
+          rect(v - 15, high + 43, 30, 10, '#152335')
+        }
+        if (bed) {
+          rect(-32, -147, 3, 49, ink)
+          rect(32, -147, 3, 49, ink)
+        }
+      })
+      rect(-18, bed ? high + 6 : -95, 36, 4, '#74212b')
+      rect(-16, bed ? high + 7 : -94, 32, 2, glow ? sun : '#c84b39')
+      if (bed) {
+        sheet(p, -104, -102, 209, 66, b, 2)
+        rect(-98, -100, 197, 6, shadow)
+        for (let j = -87; j < 90; j += 14) rect(j, -95, 8, 54, '#34293042')
+        line(-107, -99, -90, -120, steel, 4)
+        line(107, -99, 90, -120, steel, 4)
+        line(-91, -121, 91, -121, '#92a3aa', 4)
+      }
+      const top = bed ? -93 : -84
+      const boot = [
+        -107,
+        -34,
+        -109,
+        top + 13,
+        -99,
+        top + 4,
+        -80,
+        top,
+        80,
+        top,
+        99,
+        top + 4,
+        109,
+        top + 13,
+        107,
+        -34,
+        90,
+        -23,
+        -90,
+        -23,
+      ]
+      shape(boot, c)
+      path([...boot, -107, -34], ink, 3)
+      rect(-96, top + 4, 192, 4, d)
+      rect(-94, top + 5, 188, 1, e)
+      rect(-82, -44, 164, 10, b)
+      for (const i of [-1, 1]) {
+        const edge = bed ? 84 : 72
+        path([i * (edge + 7), top + 1, i * edge, top + 12, i * edge, -38, i * (edge - 7), -34, 0, -34], a, 2)
+        rect(i * edge - 1, top + 14, 2, 22, d)
+        if (bed) {
+          for (let j = 0; j < 6; j++) {
+            rect(i * (31 + j * 8) - 3, -77, 5, 25, b)
+            rect(i * (31 + j * 8) - 2, -76, 4, 24, d)
+          }
+          sheet(p, i * 96 - 9, -81, 19, 40, '#622431', 1)
+          for (let j = 0; j < 3; j++) {
+            rect(i * 96 - 7, -79 + j * 12, 15, 11, ['#c97337', '#be3033', '#f7d8af'][j])
+            rect(i * 96 - 5, -77 + j * 12, 3, 9, '#ffdfa181')
+          }
+        } else {
+          const v = i < 0 ? -105 : 55
+          sheet(p, v - 1, -74, 52, 23, '#472137', 1)
+          for (let j = 0; j < 3; j++) {
+            const xx = i < 0 ? v + j * 16 : v + 34 - j * 16
+            rect(xx, -72, 15, 18, ['#c25821', '#bb2d31', '#dfa78a'][j])
+            for (let m = 0; m < 4; m++) rect(xx + 2 + m * 3, -71, 1, 15, '#ffb17d66')
+            rect(xx, -70, 15, 2, '#ffd4a252')
+            rect(xx, -58, 14, 2, '#53163256')
+          }
+        }
+        if (glow) {
+          halo(i * 92, -62, 29, '#ff502cde')
+          rect(i * 92 - 7, -66, 13, 5, '#ffeabc')
+        }
+      }
+      sheet(p, -17, top + 9, 34, 8, shadow, 1)
+      rect(-14, top + 9, 28, 3, ice)
+      if (!bed) {
+        ellipse(0, -66, 7, 5, a)
+        ellipse(0, -67, 6, 4, ice)
+        rect(-4, -68, 9, 2, steel)
+      }
+      sheet(p, -31, -58, 62, 18, '#204375', 2)
+      label(0, -49, bed ? '沿河 · 07' : '北岸 · 05', 11, white)
+      sheet(p, -104, -36, 208, 14, a, 4)
+      rect(-103, -36, 206, 3, d)
+      for (const v of [-92, 68]) {
+        rect(v, -31, 23, 5, '#752734')
+        rect(v + 2, -30, 19, 2, '#d25939')
+      }
+      patch(-103, -46, 206, 21, grime, 165, 4)
+      sheet(p, 46, -21, 19, 6, '#566174', 1)
+      rect(47, -19, 17, 4, ink)
+    })
+  }
   function rear(p, x, y, k, skin, open = 0, glow = false) {
     const rig = freight(skin, p.m.own)
     if (rig) return freightRear(p, x, y, k, rig, open, glow)
+    if (sedan(skin) || pickup(skin)) return passengerRear(p, x, y, k, skin, glow)
     const { placed, ellipse, rect, patch, line, path, halo } = p
     placed(x, y, k, () => {
       const [a, b, c, d, e] = color(skin)
@@ -898,7 +1055,7 @@
       sheet(p, open + 7, -90, 27, 9, shadow, 1)
       rect(open + 9, -89, 22, 3, '#75818a')
       sheet(p, -58, -65, 42, 15, '#22416c', 1)
-      p.label(-37, -57, '南 · 车', 10, white)
+      p.label(-37, -57, '客 · ' + skin, 10, white)
       rect(-108, -32, 216, 20, ink)
       rect(-106, -31, 212, 11, '#3c4756')
       rect(-105, -31, 210, 3, '#798793')
