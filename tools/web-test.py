@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 save_key = "shangnanze.2030.game.2"
+road_inputs = (root / "tools" / "follow-route.js").read_text(encoding="utf-8")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -24,8 +25,8 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 class Game:
-    def __init__(self, browser, url, width, height, sound=False):
-        self.page = page = browser.new_page(viewport={"width": width, "height": height})
+    def __init__(self, browser, url, width, height, sound=False, touch=False):
+        self.page = page = browser.new_page(viewport={"width": width, "height": height}, has_touch=touch)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda e: self.errors.append(e.text) if e.type == "error" else None)
@@ -76,12 +77,27 @@ class Game:
                 assert page.locator(".am-list-row").count() == 24
             if action.startswith("travel:"):
                 assert self.data()["journey"]["to"] == int(action.split(":")[1])
-                self.go("drive:on", "close")
+                self.drive()
+                self.go("close")
             if action == "deliver":
                 self.finish()
                 if self.button("stealth").count() or self.button("permit").count():
                     self.go("close")
             assert not self.errors, self.errors
+
+    def road_action(self):
+        return self.page.evaluate("key=>{const module={};\n" + road_inputs + """
+        const state=JSON.parse(localStorage.getItem(key))
+        return state.mode==='city' && state.journey ? module.exports.next(state).join(':') : ''
+        }""", save_key)
+
+    def drive(self, press=None):
+        for _ in range(46):
+            action = self.road_action()
+            if not action:
+                return
+            (press or self.go)(action)
+        raise AssertionError(("Unfinished drive", self.data()["journey"]))
 
     def finish(self):
         for _ in range(16):

@@ -1,0 +1,226 @@
+'use strict'
+
+const assert = require('node:assert/strict')
+const ride = require('./follow-route.js')
+for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
+const { W, Slot, Driving, Energy, Garage } = globalThis
+const copy = (s) => JSON.parse(JSON.stringify(s))
+const read = (s) => Slot.read(JSON.stringify(s)).state
+const at = (hour = 10, seed = 2030) => {
+  const s = W.step(W.create(seed, 'easy'), 'leave').s
+  const t = hour * W.H
+  return { ...s, t, lastMeal: t, lastRest: t - 7 * W.H }
+}
+function step(s, ...args) {
+  const before = structuredClone(s)
+  const result = W.step(s, ...args)
+  assert.equal(result.error, undefined, args.join('/') + ' ' + result.error)
+  assert.deepEqual(s, before)
+  const save = read(result.s)
+  assert.ok(save, args.join('/') + ' ' + W.when(result.s.t))
+  assert.deepEqual(save, copy(result.s))
+  return result.s
+}
+function reject(s, ...args) {
+  const before = structuredClone(s)
+  const result = W.step(s, ...args)
+  assert.ok(result.error, args.join('/'))
+  assert.doesNotMatch(result.error, /TypeError|undefined|cannot read|is not a function/i)
+  assert.equal(result.s, s)
+  assert.deepEqual(s, before)
+  assert.deepEqual(result.events, [])
+}
+function until(s, kind) {
+  for (let i = 0; i < 36 && s.journey; i++) {
+    const q = Driving.observe(s)
+    if (q.kind === kind && !q.obscured) return s
+    s = step(s, ...ride.next(s))
+  }
+  throw Error('没找到路况 ' + kind)
+}
+const base = at()
+const trip = step(base, 'travel', 8)
+const quote = W.road(base, 0, 8)
+assert.equal(trip.loc, 0)
+assert.equal(trip.t, base.t + 60)
+assert.equal(trip.journey.left, quote.min - 1)
+assert.equal(trip.garage.distance, 0.5)
+const first = Driving.observe(trip)
+assert.equal(first.kind, 'merge')
+const side = first.blocked === 'left' ? 'right' : 'left'
+for (const args of [
+  ['drive', 'on'],
+  ['wait', 30],
+  ['mark', ''],
+  ['drive', 'ahead'],
+  ['drive', side],
+  ['drive', first.blocked],
+  ['drive', 'relief'],
+  ['drive', 'beam'],
+  ['drive', 'cloth'],
+  ['drive', 'clock', 800],
+  ['travel', 5],
+])
+  reject(trip, ...args)
+const mirror = step(trip, 'drive', side === 'left' ? 'lmirror' : 'rmirror')
+assert.equal(mirror.t, trip.t)
+assert.ok(Driving.observe(mirror).passing)
+const emergency = step(mirror, 'drive', side)
+assert.equal(emergency.t - mirror.t, 180)
+assert.equal(emergency.journey.cab.step, 0)
+assert.equal(emergency.garage.distance, trip.garage.distance)
+assert.equal(emergency.journey.cab.report, 'panic')
+const clear = step(mirror, 'drive', 'brake')
+assert.equal(Driving.observe(clear).passing, '')
+reject(clear, 'drive', 'brake')
+const next = step(clear, 'drive', side)
+assert.equal(next.journey.cab.step, 1)
+assert.equal(next.journey.cab.mirror, '')
+const quick = ride.through(step, next)
+assert.equal(quick.t - base.t, quote.min * 60)
+assert.equal(quick.garage.distance, quote.km)
+assert.equal(quick.tank.raw, quote.energy.to)
+assert.deepEqual(ride.finish(read(mirror)).s, quick)
+assert.equal(ride.finish(emergency).s.t - quick.t, 180)
+reject(quick, 'drive', side)
+const cross = until(next, 'cross')
+const hard = step(cross, 'drive', 'ahead')
+assert.equal(hard.t - cross.t, 180)
+assert.equal(hard.journey.cab.step, cross.journey.cab.step)
+assert.equal(ride.finish(hard).s.t - quick.t, 180)
+const hole = until(next, 'hole')
+const bump = step(hole, 'drive', 'ahead')
+assert.equal(bump.journey.cab.report, 'knock')
+assert.equal(ride.finish(bump).s.t - quick.t, 360)
+const creep = step(step(hole, 'drive', 'brake'), 'drive', 'ahead')
+assert.equal(creep.journey.cab.report, 'crawl')
+assert.equal(ride.finish(creep).s.t - quick.t, 120)
+const sign = until(next, 'sign')
+assert.ok(!Driving.canReturn(sign.journey))
+reject(sign, 'drive', 'back')
+const wrong = (s) => (ride.next(s)[1] === 'left' ? 'right' : 'left')
+const missed = step(sign, 'drive', wrong(sign))
+const loop = Driving.observe(sign).loop
+assert.equal(missed.t - sign.t, 300)
+assert.equal(missed.journey.left, sign.journey.left)
+assert.equal(missed.tank.raw, sign.tank.raw - loop.units)
+assert.equal(missed.garage.distance, sign.garage.distance + 1)
+assert.equal(missed.journey.cab.missed, true)
+reject(missed, 'drive', wrong(missed))
+const caught = ride.through(step, read(missed))
+assert.equal(caught.t - quick.t, 300)
+assert.equal(caught.l.cash, quick.l.cash)
+assert.equal(caught.garage.distance, quick.garage.distance + 1)
+assert.equal(caught.history.filter((e) => e.title === '错过路口').length, 1)
+assert.equal(caught.history.filter((e) => e.title.startsWith('行车联')).length, 1)
+const dry = copy(sign)
+dry.tank.raw = 0
+for (const action of ['demist', 'warm', wrong(sign)]) reject(dry, 'drive', action)
+assert.equal(ride.through(step, dry).loc, 8)
+const late = at(21)
+const dark = step(late, 'travel', 8)
+let dusk = dark
+while (Driving.observe(dusk).kind !== 'hole') dusk = step(dusk, ...ride.next(dusk))
+assert.ok(Driving.observe(dusk).unlit)
+reject(dusk, 'drive', 'ahead')
+const flash = step(dusk, 'drive', 'beam')
+assert.ok(!Driving.observe(flash).unlit)
+assert.equal(ride.finish(flash).s.t, late.t + W.road(late, 0, 8).min * 60)
+const cold = step(W.create(2030, 'ice'), 'travel', 1)
+const wet = Driving.observe(cold)
+assert.ok(wet.fog && wet.spray)
+reject(cold, 'drive', 'left')
+const demisted = step(cold, 'drive', 'demist')
+assert.equal(demisted.tank.raw, cold.tank.raw - wet.fan.units)
+assert.ok(demisted.cabin.glass > cold.cabin.glass)
+assert.ok(!Driving.observe(demisted).fog)
+reject(demisted, 'drive', 'demist')
+reject(demisted, 'drive', 'ahead')
+const warmed = step(demisted, 'drive', 'warm')
+assert.equal(warmed.tank.raw, demisted.tank.raw - wet.warm.units)
+assert.ok(warmed.cabin.temp > cold.cabin.temp)
+reject(warmed, 'drive', 'warm')
+const wiped = step(warmed, 'drive', 'blade')
+assert.ok(!Driving.observe(wiped).obscured)
+reject(wiped, 'drive', 'blade')
+assert.equal(ride.through(step, wiped).tank.raw, wiped.tank.raw)
+const reserve = copy(cold)
+reserve.tank.raw = 0
+assert.equal(ride.through(step, reserve).loc, 1)
+const booked = step(base, 'garage', 'contact', 'm02')
+const there = ride.through(step, step(booked, 'travel', Garage.appointment(booked).where))
+const checked = step(there, 'garage', 'check', 'm02')
+const car = step(step(checked, 'garage', 'review', 'finance4-m02'), 'garage', 'finance4', 'm02')
+assert.equal(Energy.status(car).ev, true)
+const ev = step(step(car, 'energy', 'fill', 'full'), 'travel', car.loc === 0 ? 1 : 0)
+const fan = Driving.observe(ev).fan
+assert.match(fan.text, /kWh/)
+assert.equal(step(ev, 'drive', 'demist').tank.raw, ev.tank.raw - fan.units)
+
+const backward = step(trip, 'drive', 'back')
+assert.equal(backward.t, trip.t)
+assert.ok(backward.journey.cab.back)
+reject(backward, 'drive', 'back')
+reject(backward, 'drive', 'on')
+const returned = ride.through(step, read(backward))
+assert.equal(returned.loc, base.loc)
+assert.equal(returned.tank.raw, quick.tank.raw)
+assert.equal(returned.garage.distance, quick.garage.distance)
+let mid = next
+while (Driving.position(mid.journey) < 0.5) mid = step(mid, ...ride.next(mid))
+assert.equal(mid.t, base.t + mid.journey.first * 60)
+assert.equal(ride.through(step, mid, true).loc, base.loc)
+const old = copy(mid)
+delete old.journey.cab
+assert.ok(read(old))
+reject(old, 'drive', 'on')
+assert.equal(ride.through(step, read(old)).loc, 8)
+assert.equal(ride.through(step, read(old), true).loc, base.loc)
+const earlier = copy(old)
+delete earlier.journey.km
+delete earlier.journey.wait
+assert.ok(read(earlier))
+assert.equal(ride.through(step, earlier).loc, 8)
+for (const patch of [
+  { step: -1 },
+  { step: 10 },
+  { span: 0 },
+  { brake: 0 },
+  { beam: 1 },
+  { mirror: 'ahead' },
+  { report: 'test' },
+  { missed: true },
+  { extra: 1 },
+  { warm: trip.t + 901 },
+  { demist: -1 },
+]) {
+  const bad = copy(trip)
+  Object.assign(bad.journey.cab, patch)
+  assert.equal(read(bad), null, JSON.stringify(patch))
+}
+for (const change of [(j) => delete j.cab, (j) => j.left--, (j) => (j.cab = null)]) {
+  const bad = copy(trip)
+  change(bad.journey)
+  assert.equal(read(bad), null)
+}
+const midnight = at(23.75)
+const out = step(midnight, 'travel', 8)
+const dawn = ride.through(step, out)
+assert.equal(W.day(dawn), 2)
+assert.deepEqual(ride.finish(read(out)).s, dawn)
+const last = at()
+Object.assign(last, { t: W.end - 480, lastMeal: W.end - 480, lastRest: W.end - 7200 })
+const brief = step(last, 'travel', 8)
+const stopped = ride.through(step, brief)
+assert.equal(stopped.mode, 'end')
+assert.equal(stopped.t, W.end)
+assert.equal(stopped.loc, last.loc)
+assert.equal(stopped.travelMinutes, 8)
+assert.ok(stopped.garage.distance < quote.km)
+assert.equal(
+  stopped.history.some((e) => e.title.startsWith('抵达')),
+  false
+)
+console.log(
+  '城市行驶通过。覆盖镜面盲区、并线让行、夜间闪灯、过坑、绕路、油电与除雾、原路折返、中途旧档、跨日和中断。'
+)

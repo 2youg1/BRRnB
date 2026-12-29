@@ -1,12 +1,15 @@
 ;(() => {
   'use strict'
   if (!globalThis.htmlText) require('./plain-text.js')
+  if (!globalThis.Driving) require('./driving.js')
+  if (!globalThis.Cockpit) require('./cockpit.js')
   function leg(s, min, api, km) {
     s.transit = true
     s.labor = s.journey.bus ? 'inside' : 'drive'
     const start = s.t
     api.timed(s, 'travelMinutes', min)
-    Garage.drive(s, (s.t - start) / 60, s.t - start === 60 * min ? km : undefined)
+    const elapsed = (s.t - start) / 60
+    Garage.drive(s, elapsed, km === undefined ? undefined : Math.floor((2 * km * elapsed) / min) / 2)
     delete s.labor
     delete s.transit
   }
@@ -114,7 +117,11 @@
         note(s, busStop.stop, W.clock(s.t) + ' · ' + busStop.sign + '发车。')
       }
       const risk = bus ? '' : drivingRisk(s, to)
-      leg(s, busStop ? first - wait : first, api, route.km / 2)
+      if (bus) leg(s, busStop ? first - wait : first, api, route.km / 2)
+      else {
+        Driving.start(s.journey)
+        leg(s, wait + 1, api, 0.5)
+      }
       incident(s, risk, api)
       return
     }
@@ -133,7 +140,7 @@
       delete s.transit
       return
     }
-    assert(cmd === 'drive' && ['on', 'back', 'stop', 'park', 'heat', 'relief'].includes(a), '还在路上。')
+    assert(cmd === 'drive', '还在路上。')
     if (a === 'park' || a === 'heat') {
       assert(stalled(s), '不必在路肩久停。')
       return pullOver(s, api, a === 'heat')
@@ -141,11 +148,13 @@
     if (a === 'stop') {
       assert(!j.stopped)
       j.stopped = true
+      if (j.cab) Object.assign(j.cab, { mirror: '', report: 'stop', cloth: false })
       s.transit = true
       s.warming = true
       api.advance(s, 30)
       delete s.transit
       delete s.warming
+      if (s.mode === 'end') return
       if (!Hydration.gate(s, 250)) Metabolism.sip(s, 250)
       note(s, '路旁暖房', '热水壶烧开了第二遍。')
       return
@@ -158,9 +167,20 @@
       if (s.mode === 'end') return
       note(s, '换班司机', '她调了一下后视镜。只顺路送到前面那个路口。')
     } else assert(!stalled(s), '手指扣不住方向盘。')
-    const back = a === 'back'
-    if (back && j.bus) pay(s, '返程车票', Math.ceil(W.road(s, j.to, j.from).fee / 2))
-    leg(s, back ? j.first - (j.wait || 0) : j.left, api, j.km ? j.km / 2 : undefined)
+    let back
+    if (j.bus) {
+      assert(a === 'back' || a === 'on', '还在路上。')
+      back = a === 'back'
+      if (back) pay(s, '返程车票', Math.ceil(W.road(s, j.to, j.from).fee / 2))
+      leg(s, back ? j.first - (j.wait || 0) : j.left, api, j.km ? j.km / 2 : undefined)
+    } else if (help) {
+      back = !!j.cab?.back
+      leg(s, j.left, api, Driving.remaining(j))
+    } else {
+      const outcome = Driving.steer(s, a, api, leg)
+      if (!outcome) return
+      back = outcome === 'back'
+    }
     if (s.mode === 'end') return
     delete s.journey
     s.loc = back ? j.from : j.to
@@ -205,23 +225,31 @@
       [j.first, j.left].every((n) => Number.isSafeInteger(n) && n > 0 && n < 1440) &&
       Number.isInteger(j.started) &&
       j.started >= 0 &&
-      j.started < s.t
+      j.started < s.t &&
+      Driving.valid(s, j)
     )
   }
   const place = (z) => W.zones[z][0]
   const cuts = new WeakMap()
   const drive = (s) => s.bench?.job.kind === 'drive'
   const progress = (b) => Math.floor((b.duration * b.step) / b.segments) / b.duration
-  function prepare(old, s, [cmd]) {
+  function prepare(old, s, [cmd, a]) {
     if (s.mode !== 'city') return
     const prev = cuts.get(old)
     if (old.journey && !s.journey) {
       const j = old.journey
       cuts.set(s, {
         road: j,
+        arrivalTurn: j.bus ? '' : a === 'left' ? '左转' : a === 'right' ? '右转' : a === 'ahead' ? '直行' : '',
         back: s.loc === j.from,
-        was: (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)),
+        was: j.bus ? (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)) : Driving.position(j),
       })
+    } else if (old.journey && s.journey && !s.journey.bus) {
+      const prior = Driving.observe(old)
+      const moved = prior.c.step !== s.journey.cab?.step && !!s.journey.cab
+      const passed = prior.passing && s.journey.cab?.brake
+      const motion = { key: cmd === 'drive' ? a : '', moved, passed, prior }
+      cuts.set(s, { was: Driving.position(old.journey), motion })
     } else if (drive(old) && s.loc !== old.loc && !s.loaded) {
       cuts.set(s, {
         road: prev?.road || { ...old.job, started: old.bench.started },
@@ -233,7 +261,7 @@
       cuts.set(s, { road, depart: cmd === 'deliver', was: old.bench ? progress(old.bench) : 0 })
     } else if (cmd === 'travel' && s.journey) cuts.set(s, { depart: true, was: 0 })
   }
-  function scene(s, road, part, stage, high = false) {
+  function scene(s, road, part, stage, high = false, cockpit) {
     const cut = cuts.get(s) || {}
     const { from, to, started } = road
     const start = { ...s, t: started }
@@ -254,7 +282,7 @@
         nearest = distance
       }
     }
-    const weather = W.weather(s, s.t, sample)
+    const weather = cockpit?.w || W.weather(s, s.t, sample)
     const wasWeather = W.weather(start, started, from)
     const issue = W.issues(start).find((e) =>
       freight
@@ -289,6 +317,7 @@
       bridge: r.bridge,
       started,
       was: part,
+      cockpit,
       ...cut,
     })
     return { film, weather }
@@ -347,35 +376,47 @@
   function view(s, { note, row, line, primary, fee }) {
     const j = s.journey
     const arrival = s.t + j.left * 60
-    const scout = Parking.scout(s, j.to, arrival)
+    const car = !j.bus
+    const cockpit = car && Driving.observe(s)
+    const target = j.cab?.back ? j.from : j.to
+    const scout = Parking.scout(s, target, arrival)
     const { film, weather } = scene(
       s,
       j,
-      (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)),
-      j.stopped ? 'rest' : 'road',
-      scout.high
+      car ? Driving.position(j) : (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)),
+      j.stopped && (!car || !j.cab || j.cab.report === 'stop') ? 'rest' : 'road',
+      scout.high,
+      cockpit
     )
     const warn = shoulder(s, { note, row })
-    const hold = s.job?.from === j.to ? line('登记截止', W.clock(s.job.deadline)) : ''
-    const clue = Dispatch.clue(s, j.to)
+    const pause = stalled(s) || cockpit?.tipsy
+    const caution = cockpit?.tipsy
+      ? '<div class="dc-warning">路牌叠了影，握着方向盘手在飘。喝过酒，先靠边。</div>' +
+        (j.stopped ? row('care:rest', '把钥匙收起来', '服务区长凳 · 歇一阵', '45 分钟', 'bag') : '')
+      : ''
+    const hold = s.job?.from === target ? line('登记截止', W.clock(s.job.deadline)) : ''
+    const clue = Dispatch.clue(s, target)
+    const route = j.cab?.back ? '折返' + place(j.from) : place(j.from) + ' → ' + place(j.to)
     return (
-      line(place(j.from) + ' → ' + place(j.to), W.clock(s.t)) +
-      film +
+      line(route, W.clock(s.t) + (car ? ' · 约 ' + W.clock(arrival) + ' 到' : '')) +
       (j.impact ? note(impacts[j.impact]) : '') +
+      caution +
+      (pause ? warn : '') +
+      film +
       line(j.via, roadFeel(s, weather)) +
-      (j.bus ? '' : note(scout.text)) +
+      (car ? note(scout.text) : '') +
       (clue ? note(clue) : '') +
-      warn +
+      (pause ? '' : warn) +
       hold +
-      (j.bus || !Frost.impaired(s) ? primary('drive:on', '继续　' + W.clock(arrival) + ' 到') : '') +
+      (j.bus ? primary('drive:on', '继续　' + W.clock(arrival) + ' 到') : '') +
       (s.flask?.sips && s.thirst >= 35
         ? row('care:sip', '喝壶里的水', '还剩 ' + s.flask.sips + ' 杯', '2 分钟', 'cup')
         : '') +
-      (j.bus || !Frost.impaired(s)
+      (j.bus || (!stalled(s) && Driving.canReturn(j))
         ? row(
             'drive:back',
             '折返' + place(j.from),
-            j.first - (j.wait || 0) + ' 分钟',
+            j.bus ? j.first - (j.wait || 0) + ' 分钟' : '半程回车道 · 原路开回',
             j.bus ? fee(Math.ceil(W.road(s, j.to, j.from).fee / 2)) : '已预扣',
             'back'
           )

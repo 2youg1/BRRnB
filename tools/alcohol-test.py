@@ -74,7 +74,10 @@ def test_street(browser, base, _work):
             assert (result['door'] == 4) == (outcome == 'door')
             assert (result['workload']['hand'] >= 50) == (outcome == 'injury')
             game.reload()
-            enter(game, 'drive:on')
+            assert not game.button('drive:on').count()
+            assert '喝过酒，先靠边' in page.locator('.dc-warning').inner_text()
+            assert game.button('drive:stop').count()
+            game.drive(lambda action: enter(game, action))
             assert game.data()['loc'] == 3
     load(game, 31, 22, 85, 100)
     page.locator('.feel-summary').click()

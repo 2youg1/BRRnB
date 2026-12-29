@@ -924,7 +924,7 @@
       case 'benefits':
         return ['市民服务', Benefits.view(s, ui)]
       case 'journey':
-        return ['途中', Journey.view(s, ui)]
+        return [s.journey.bus ? '途中' : '驾驶室', Journey.view(s, ui)]
       case 'curb':
         return ['街口', destination(s.loc) + Journey.curb(s, ui)]
       case 'parking':
@@ -1154,6 +1154,7 @@
       (venue ? ' ' + venue.skin : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
+      (key === 'journey' && !s.journey.bus ? ' driving' : '') +
       (key === 'phone' ? ' homephone' : '') +
       (same ||
       moveWithinPhone ||
@@ -1280,6 +1281,7 @@
       )
       return
     }
+    if (args[0] === 'drive' && $('#notice').classList.contains('rejected')) $('#notice').className = ''
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
@@ -2101,6 +2103,7 @@
     const now = performance.now()
     if (
       !value.startsWith('task:') &&
+      !value.startsWith('drive:') &&
       !value.startsWith('bar:pour:') &&
       !(
         Venues.get(get()) &&

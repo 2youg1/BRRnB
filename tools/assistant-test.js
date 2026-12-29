@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const n of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + n + '.js')
 const { W, AskDesk, Answers, AIAccount } = globalThis
@@ -153,7 +154,7 @@ for (const locked of [step(office, 'clockin', 0), step(office, 'travel', 9)]) {
   assert.match(reason, /到站|交班/)
   reject(locked, 'ask', 'c', { text: '嗨' })
 }
-const campus = step(step(step(W.create(2030), 'leave'), 'travel', 8), 'drive', 'on')
+const campus = through(step, step(step(W.create(2030), 'leave'), 'travel', 8))
 const active = (s) => step(step(step(step(s, 'floor', 4), 'aiPlan', 'c'), 'subscribe', 'fun', 1), 'open', 'fun')
 const reading = active(campus)
 assert.ok(reading.inside)

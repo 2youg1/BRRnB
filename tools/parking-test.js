@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'parking', 'world'])
@@ -429,8 +430,8 @@ function act(s, ...cmd) {
 }
 function fixture(seed) {
   let s = W.begin(seed, 'start', { savings: 3000, months: 2 })
-  for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip'], ['travel', 5], ['drive', 'on']])
-    s = act(s, ...cmd)
+  for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip'], ['travel', 5]]) s = act(s, ...cmd)
+  s = through(act, s)
   s.t = 21 * H
   s.lastMeal = s.t
   s.lastRest = 0

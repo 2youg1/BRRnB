@@ -452,6 +452,15 @@ function action(old, s, args, still = false) {
   } else if (cmd === 'travel' && s.journey && !s.journey.bus) {
     play('shut', 0, 0.19, 0.94)
     if (!still) play('commute', 0.13, 0.12, 0.96, 0, 2.5)
+  } else if (cmd === 'drive' && old.journey && !old.journey.bus) {
+    if (key === 'blade' || key === 'cloth') gesture('canvas')
+    else if (key === 'demist' || key === 'warm') gesture('motor')
+    else if (key === 'brake') gesture('bench', 0, 1, 0.75)
+    else if (key === 'left' || key === 'right') {
+      gesture('tap')
+      if (!still) gesture('tap', 0.21, 0.88, 0.8)
+    } else if (key === 'ahead') gesture('motor', 0, 0.7, 1.1)
+    else gesture('dial')
   } else if (cmd === 'travel' || cmd === 'drive') {
     gesture(cmd === 'travel' ? 'page' : 'latch')
   } else if (cmd === 'garage' || cmd === 'resale') {

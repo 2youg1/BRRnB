@@ -1,8 +1,45 @@
 'use strict'
 
-module.exports = function ride(s, ...args) {
+function next(s) {
+  if (s.journey.bus) return ['drive', 'on']
+  const q = Driving.observe(s)
+  if (q.fog) return ['drive', 'cloth']
+  if (q.spray) return ['drive', 'blade']
+  if (q.unlit) return ['drive', 'beam']
+  if (q.caution) return ['drive', 'brake']
+  if (q.kind === 'cross') return ['drive', 'ahead']
+  if (q.kind === 'sign') return ['drive', ['left', 'ahead', 'right'][q.signs.indexOf(q.goal)]]
+  const side = q.blocked === 'left' ? 'right' : 'left'
+  if (q.c.mirror !== side) return ['drive', side === 'left' ? 'lmirror' : 'rmirror']
+  return ['drive', q.passing ? 'brake' : side]
+}
+
+function through(step, s, back = false) {
+  if (back) s = step(s, 'drive', 'back')
+  for (let i = 0; s.mode === 'city' && s.journey; i++) {
+    if (i > 45) throw Error('行程未结束')
+    s = step(s, ...next(s))
+  }
+  return s
+}
+
+function finish(s, back = false) {
+  const events = []
+  for (let i = 0; s.mode === 'city' && s.journey; i++) {
+    if (i > 45) throw Error('行程未结束')
+    const args = back && i === 0 ? ['drive', 'back'] : next(s)
+    const r = W.step(s, ...args)
+    if (r.error) return r
+    s = r.s
+    events.push(...r.events)
+  }
+  return { s, events }
+}
+
+function ride(s, ...args) {
   const r = W.step(s, ...args)
   if (r.error || !r.s.journey || r.s.mode !== 'city' || args[0] !== 'travel') return r
-  const done = W.step(r.s, 'drive', 'on')
+  const done = finish(r.s)
   return { ...done, events: [...r.events, ...done.events] }
 }
+module.exports = Object.assign(ride, { next, finish, through })

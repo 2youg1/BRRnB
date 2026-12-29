@@ -23,6 +23,7 @@
 - [吧台配方](../game/mixology.js)参考 [IBA 鸡尾酒的 2023 年配方整理](https://github.com/rasmusab/iba-cocktails/blob/main/iba-web/iba-cocktails-web.json)中十四款的用量与手法。金汤力采用店内 1 比 3 配比。莫吉托的苏打水、长岛冰茶的可乐等补足量，少量清水、苦精及装饰按门店做法固定，威士忌酸省去可选蛋白。饮品沿用原酒单标示的度数和营养估算。饮用时按实际份量入账，工时、容差、代谢、驾驶后果与工价均属游戏设定。
 - [主画面](../game/art/title.png)、[货棚结局](../game/art/last-air.png)等场景与人物由 OpenAI 图像生成工具为本项目绘制。[三号公寓](../game/art/home.png)借用下北泽建筑意象，门牌、地理与环境均为虚构。其他人物见[人物图集](../game/art/neighbors.png)。
 - [中心](../game/art/city.png)、[近郊](../game/art/outer.png)、[北线](../game/art/north.png)与[海湾](../game/art/coast.png)构成分区图。[街景组件](../game/avenue.js)从六幅街景图集选取画面，叠加行人、灯光、天气与点击位置。更换图片时同步热点和车流坐标。
+- [驾驶室](../game/cockpit.js)里的路面、路牌、灯光、桥梁、楼群、行人、方向盘与镜中车流均由项目内原创 SVG 和[样式](../game/cockpit.css)绘制。开关、转向和雨刷使用已有[拟音](../game/foley.js)。
 - [原声与片头](OST.md)由 Sound 按原创器乐要求生成。[曲目清单](../fixtures/score.json)与曲目 ID 对应，工程使用 MP3。替换时同步播放列表、标题和时长。
 - [字体来源与声明](FONTS.md)列出缝合像素、八丁饰尾体、站酷庆科黄油体、Noto Sans SC、Noto Serif SC 和 IBM Plex Mono。缝合像素沿用原包字形，其余五款为改名子集。`game/fonts/` 保留六个 WOFF2 和九份上游声明。
 - 代码许可与素材许可分别适用。生成的场景、肖像与音乐未附加 MPL 或公共领域声明。发行前仍需核实肖像授权、生成素材的使用条件、分发范围、音频内容及署名。

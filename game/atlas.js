@@ -23,26 +23,7 @@
   let layer = 0
   let focus = -1
 
-  function itinerary(s, from, to) {
-    const network = C.network(W.zones, W.forecast(s).storm)
-    const result = [from]
-    let n = from
-    while (n !== to) {
-      const base = network[n][to]
-      const names = base.via.split(' › ')
-      if (names.length < 2) break
-      const name = names.shift(),
-        rest = names.join(' › ')
-      const next = network[n].findIndex(
-        (leg, i) => leg.via === name && network[i][to].via === rest && leg.min + network[i][to].min === base.min
-      )
-      if (next < 0 || result.includes(next)) break
-      n = next
-      result.push(next)
-    }
-    if (from !== to) result.push(to)
-    return result
-  }
+  const itinerary = (s, from, to) => C.itinerary(C.network(W.zones, W.forecast(s).storm), from, to)
 
   function route(s, from, to) {
     const stops = itinerary(s, from, to)

@@ -218,6 +218,11 @@
         (q.fee ? '实付 ¥' + q.fee + '。' : '用车里剩的，未扣款。')
     )
   }
+  function auxiliary(s, units, api) {
+    const v = status(s)
+    api.assert(v && int(units, 1, v.usable), '这一趟的油电已经留好，表底没有余量。')
+    write(s).raw -= units
+  }
   function arrived(s) {
     if (s.tank) s.tank.last = s.t
   }
@@ -689,6 +694,7 @@
     relocation,
     reposition,
     burn,
+    auxiliary,
     arrived,
     valid,
     offer,

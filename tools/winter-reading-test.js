@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
 const { W, Library, Sources, Slot } = globalThis
@@ -44,7 +45,7 @@ function read(s, id) {
 
 const start = turn(W.create(2030), 'leave')
 denied(start, 'k13', /西山图书馆/u)
-const seat = turn(turn(turn(start, 'travel', 8), 'drive', 'on'), 'floor', 4)
+const seat = turn(through(turn, turn(start, 'travel', 8)), 'floor', 4)
 const shelf = Library.model(seat, false)
 assert.equal(shelf.reason, '')
 for (const id of ids) {
@@ -87,7 +88,7 @@ state = read(state, 'k14')
 denied(state, 'k15', /余 15 分钟/u)
 state = turn(turn(turn(state, 'wait', 60), 'wait', 60), 'floor', 4)
 state = read(read(state, 'k15'), 'k16')
-state = turn(turn(turn(state, 'wait', 60), 'travel', 2), 'drive', 'on')
+state = through(turn, turn(turn(state, 'wait', 60), 'travel', 2))
 assert.equal(state.loc, 2)
 for (const share of [false, true]) {
   const restored = Slot.decode(Slot.exportText(state, share))

@@ -960,14 +960,14 @@
       extra +
       '>' +
       '<svg aria-hidden="true" viewBox="0 0 17 17"><path d="' +
-      icons[i] +
+      (i === 3 ? 'M1 9L8 2L16 9M3 8V15H14V8' : icons[i === 'replay' ? 3 : i]) +
       '"/></svg><span>' +
       label +
       '</span></button>'
     return (
       '<div class="ra-modes" role="group" aria-label="行程视角">' +
       views.map(([label], i) => (label ? btn(label, i, 'aria-pressed="' + (i === 0) + '"') : '')).join('') +
-      btn('重播', 3, 'class="ra-replay" aria-label="重播当前镜头"') +
+      btn('重播', 'replay', 'class="ra-replay" aria-label="重播当前镜头"') +
       '</div>'
     )
   }
@@ -991,7 +991,12 @@
   function film(s, p) {
     const { part, stage, weather: w, wasWeather, depart, back, bus, stops } = p
     const driving = stage === 'road' || stage === 'haul'
-    const hero = driving ? view(s, p) + (depart ? street(s, p, true) : '') : street(s, p)
+    const cab = p.cockpit
+    const hero = cab
+      ? Cockpit.view(s, cab, p.motion) + (depart ? street(s, p, true) : '')
+      : driving
+        ? view(s, p) + (depart ? street(s, p, true) : '')
+        : street(s, p)
     const cause =
       stage === 'rest'
         ? '服务区暖房'
@@ -1000,7 +1005,7 @@
           : stage === 'unload'
             ? p.unload.count + ' 笼已卸下'
             : stage === 'arrive'
-              ? (back ? '折返' : '抵达') + name(s.loc)
+              ? (p.arrivalTurn ? p.arrivalTurn + ' · ' : '') + (back ? '折返' : '抵达') + name(s.loc)
               : p.condition || (bus ? '公交' : '行车') + '途中'
     const wind =
       w.gust >= 12
@@ -1010,29 +1015,38 @@
           : Math.round(w.temp) + '°C'
     const sky = (wasWeather.sky === w.sky ? '' : wasWeather.sky + '转') + w.sky
     const wipe =
-      driving && !bus
+      driving && !bus && !cab
         ? '<button type="button" data-ra-mode="4" class="ra-wipe" aria-label="拨动雨刷">' +
           '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 5Q12 0 22 5L18 13Q12 10 6 13ZM12 14L19 6M14 5L21 8"/></svg></button>'
         : ''
     const modes = [
       [
-        driving ? '前窗' : stage === 'load' || stage === 'unload' ? '月台' : stage === 'rest' ? '暖房' : '街口',
-        '<div class="ra-shot">' + hero + wipe + '</div>' + reading(cause, sky + ' · ' + wind),
+        cab || driving
+          ? '前窗'
+          : stage === 'load' || stage === 'unload'
+            ? '月台'
+            : stage === 'rest'
+              ? '暖房'
+              : '街口',
+        '<div class="ra-shot">' + hero + wipe + '</div>' + (cab ? '' : reading(cause, sky + ' · ' + wind)),
       ],
     ]
     if (stops.length > 1) {
-      const label = back
-        ? '已折返'
-        : stage === 'load'
-          ? '待出发'
-          : stage === 'haul'
-            ? '工时 ' + Math.floor(part * 100) + '%'
-            : part === 1
-              ? '已抵达'
-              : '已行 ' + Math.round(part * 100) + '%'
+      const label = cab?.reverse
+        ? '回程中'
+        : back
+          ? '已折返'
+          : stage === 'load'
+            ? '待出发'
+            : stage === 'haul'
+              ? '工时 ' + Math.floor(part * 100) + '%'
+              : part === 1
+                ? '已抵达'
+                : '已行 ' + Math.round(part * 100) + '%'
       modes.push(['导航', navigator(p) + reading(label, stops.map(name).join(' › '))])
     } else modes.push(['', ''])
     if (!bus) modes.push(['货厢', freight(s, p)])
+    if (cab && stage === 'rest') modes.push(['暖房', street(s, p)])
     return (
       '<section class="ra-film" aria-label="沿途画面">' +
       buttons(modes) +
@@ -1063,12 +1077,13 @@
       }
       return
     }
-    if (mode === '3') {
+    if (mode === 'replay') {
       const shot = film.querySelector('[data-ra-shot]:not([hidden])')
       for (const animation of shot.getAnimations({ subtree: true })) animation.currentTime = 0
       return
     }
-    for (const b of film.querySelectorAll('[aria-pressed]')) b.setAttribute('aria-pressed', String(b === btn))
+    for (const b of film.querySelectorAll('.ra-modes [aria-pressed]'))
+      b.setAttribute('aria-pressed', String(b === btn))
     for (const el of film.querySelectorAll('[data-ra-shot]')) el.hidden = el.dataset.raShot !== mode
   })
   globalThis.RoadArt = Object.freeze({ view, film })

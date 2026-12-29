@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
 const { W, Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = globalThis
@@ -126,7 +127,7 @@ try {
     assert.equal(W.road(bus, 0, 1).min, road.min + 20)
     assert.equal(Energy.status(bus), null)
     const transit = step(low, 'travel', '1')
-    const arrived = step(transit, 'drive', 'on')
+    const arrived = through(step, transit)
     assert.equal(arrived.loc, 1)
     assert.equal(arrived.t - low.t, route.min * 60)
     assert.equal(low.l.cash - arrived.l.cash, route.fee * 100)

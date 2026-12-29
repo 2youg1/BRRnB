@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
@@ -270,7 +271,7 @@ function city() {
   const lost = step(parked, 'sleep', 'heat')
   assert.equal(lost.mode, 'end')
   assert.match(lost.failure, /没能醒来/)
-  let rest = step(step(stocked, 'travel', 8), 'drive', 'on')
+  let rest = through(step, step(stocked, 'travel', 8))
   for (let i = 0; i < 7; i++) {
     const ready = prepare(rest)
     const plan = W.sleepPlan(ready, 'berth')
@@ -336,7 +337,7 @@ function road() {
   const city = W.create(2030, 'ice')
   const start = step(city, 'travel', 21)
   assert.ok(start.journey && start.loc === city.loc)
-  const arrived = step(copy(start), 'drive', 'on')
+  const arrived = through(step, copy(start))
   const full = ride(city, 'travel', 21)
   assert.equal(full.error, undefined)
   assert.deepEqual(full.s, arrived)
@@ -351,7 +352,7 @@ function road() {
   assert.deepEqual(aided.journey, cold.journey)
   assert.equal(aided.travelMinutes, cold.travelMinutes)
   assert.ok(!F.canShelter(aided) && aided.frost.load < cold.frost.load)
-  assert.equal(step(aided, 'drive', 'on').loc, 5)
+  assert.equal(through(step, aided).loc, 5)
 }
 
 lateNights()

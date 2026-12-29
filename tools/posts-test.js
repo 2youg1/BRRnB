@@ -1,4 +1,5 @@
 'use strict'
+const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const id of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'workdesk'])
   require('../game/' + id + '.js')
@@ -31,7 +32,7 @@ function denied(s, z) {
   assert.equal(record, JSON.stringify(s))
 }
 function arrive(s, z) {
-  const a = step(step(s, 'travel', z), 'drive', 'on')
+  const a = through(step, step(s, 'travel', z))
   return Blocks.hubs[z] ? step(a, 'floor', 0) : a
 }
 const ui = {
