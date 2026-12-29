@@ -282,10 +282,15 @@
     padding: 3px 9px;
   }
   .ih-sweep {
-    bottom: 21%;
+    bottom: 30%;
   }
   .ih-point {
     font-size: 1rem;
+  }
+}
+@media (max-width: 560px) and (min-height: 561px) {
+  body.large .ih-room .ih-back {
+    top: 84px;
   }
 }
 @media (max-height: 560px) {

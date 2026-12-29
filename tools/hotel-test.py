@@ -74,6 +74,21 @@ def desktop(browser, url, _):
     go("inn:flip")
     photo(game, "signature")
     before = data()
+    pen = page.locator(".ih-sign").bounding_box()
+    page.mouse.move(pen["x"] + 40, pen["y"] + 92)
+    page.mouse.down()
+    page.mouse.move(pen["x"] + pen["width"] - 35, pen["y"] + 94, steps=5)
+    session = page.context.new_cdp_session(page)
+    other = browser.new_page()
+    other.bring_to_front()
+    session.send("Page.setWebLifecycleState", {"state": "frozen"})
+    other.wait_for_timeout(210)
+    session.send("Page.setWebLifecycleState", {"state": "active"})
+    session.detach()
+    page.bring_to_front()
+    page.mouse.up()
+    other.close()
+    assert data() == before
     drag(page, ".ih-sign", (420, 215))
     assert data() == before
     go("inn:flip", "inn:flip")
@@ -89,6 +104,7 @@ def desktop(browser, url, _):
     page.wait_for_timeout(500)
     drag(page, ".ih-fob", '.ih-scene [data-go="inn:door:214"]')
     assert data()["innShift"]["stage"] == "room", data()["innShift"]
+    assert not page.locator("#notice.rejected").count()
     photo(game, "room")
     go("inn:page:bed", "inn:inspect")
     photo(game, "bed")
@@ -152,11 +168,40 @@ def desktop(browser, url, _):
     go("inn:leave")
     assert not data().get("innShift")
     assert not page.locator(".ih-room").count()
+    settled = data()
+    go("site:2", "nav:inn", "innview:album", "innview:leaf:2")
+    photo(game, "album")
+    assert "214 室" in page.locator(".ih-voice").inner_text()
+    go("innview:leaf:7", "innview:close")
+    assert data() == settled
     game.close()
     print(
         "桌面旅店，取消签字、错门、铺床和读档、内线、冲澡、饮水、充电、夜宿、退押通过",
         flush=True,
     )
+
+
+def sheets(browser, url, _):
+    game = web["Game"](browser, url, 1280, 720)
+    page, go, data = game.page, game.go, game.data
+    load(game, zone=14)
+    go("nav:rest", "nav:rest:180", "sleep:hotel:180", "inn:look:2", "inn:flip")
+    page.get_by_role("button", name="签名支付").click()
+    number = page.locator(".ih-voice strong").inner_text().split()[1]
+    go("inn:door:" + number, "inn:page:bed", "inn:inspect")
+    before = data()
+    photo(game, "damp")
+    page.get_by_role("button", name="角上有蓝印").click()
+    assert data()["t"] == before["t"] + 60
+    assert data()["innRoom"]["rejected"]
+    photo(game, "swatch")
+    game.reload()
+    drag(page, '[aria-label^="绣着小太阳"]', (335, 215))
+    assert data()["t"] == before["t"] + 480
+    assert data()["innRoom"]["linen"]
+    photo(game, "dry")
+    game.close()
+    print("布草架上找床单、错拿后读档重铺通过", flush=True)
 
 
 def handheld(browser, url, _):
@@ -210,4 +255,4 @@ def handheld(browser, url, _):
 
 
 if __name__ == "__main__":
-    web["check"](desktop, handheld)
+    web["check"](desktop, sheets, handheld)

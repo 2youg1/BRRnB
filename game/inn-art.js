@@ -227,6 +227,37 @@
       }
       const inRoom = scene === 'glass' || scene === 'chamber'
       if (inRoom && r.curtain) return
+      const span = inRoom && p.side === 0 && z === 2 ? y + Math.round(h * 0.62) : 0
+      const coach = inRoom && p.side === 0 && Math.abs(W.minute(s) - p.min) < 17
+      if (span) {
+        const floor = y + h - 9
+        for (const ratio of [0.32, 0.74]) {
+          const a = x + Math.round(w * ratio)
+          R(a - 6, span, 13, floor - span, '#252940')
+          R(a - 4, span, 7, floor - span, '#4c5769')
+          R(a - 4, span, 2, floor - span, '#87839a')
+          polygon('#39435d', a - 16, span + 6, a + 16, span + 6, a + 8, span + 18, a - 8, span + 18)
+          R(a - 13, span + 11, 26, 2, '#7d7c87')
+          R(a - 6, span + 16, 13, 7, '#151e3270')
+          for (let i = 0; i < 3; i++) R(a - 4, floor - 13 + i * 4, 7, 2, i % 2 ? ink : '#b88948')
+        }
+        R(x, span, w, 12, ink)
+        R(x, span + 3, w, 2, '#5b6680')
+        R(x, span + 5, w, 5, '#343e59')
+        R(x, span + 8, w, 1, '#7786a1')
+        R(x, span + 1, w, 2, sand)
+        for (let i = 6; i < w - 4; i += 11) R(x + i, span - 6, 2, 7, coal)
+        R(x, span - 6, w, 2, coal)
+        R(x, span - 7, w, 1, '#c1cdec')
+        for (let i = 3; i < w - 3; i += 16) R(x + i, span - 1, 6, 1, '#e4b374')
+        for (const ratio of [0.21, 0.6]) {
+          const a = x + Math.round(w * ratio)
+          path(ink, a, span, a, span - 37, a + 4, span - 41, a + 18, span - 41)
+          R(a + 7, span - 40, 12, 2, day ? sand : ivory)
+          if (!day) glow(a + 13, span - 34, 22, '#ffb54392')
+        }
+        speck(x, span - 9, w, 3, w / 5, pale, 3)
+      }
       if (inRoom && p.side === 1) {
         const room = scene === 'glass'
         const sy = y + Math.floor(h * 0.34)
@@ -284,7 +315,38 @@
             )
           }
           g.clip()
-          if (!near && inRoom && p.side === 0) {
+          if (span) {
+            const q = x + w - ((Math.floor(t * 2.8) + Math.floor(w * 0.2)) % (w + 36))
+            R(q, span - 10, 26, 7, '#35445e')
+            R(q + 6, span - 13, 15, 5, '#41587b')
+            R(q + 8, span - 12, 10, 3, '#cad7ce')
+            R(q - 1, span - 8, 4, 2, ivory)
+            R(q + 24, span - 8, 2, 2, red)
+            glow(q - 4, span - 7, 11, '#ffe89d6b')
+          }
+          if (!near && coach) {
+            const a = x + Math.floor(w * 0.49) - 88,
+              b = y + h - 40
+            box(a, b, 76, 29, '#305367', ink, '#cad9f1', black)
+            R(a + 2, b + 1, 71, 3, '#a8bfe2')
+            for (let i = 0; i < 6; i++) {
+              R(a + 4 + i * 10, b + 6, 8, 11, i % 2 ? sand : '#ffde8b')
+              R(a + 5 + i * 10, b + 11, 6, 6, '#39475996')
+            }
+            R(a + 65, b + 5, 8, 17, '#1e3144')
+            R(a, b + 20, 65, 4, rust)
+            R(a, b + 20, 65, 1, brass)
+            R(a + 71, b + 22, 5, 3, ivory)
+            for (const u of [a + 12, a + 58]) {
+              circle(u, b + 29, 6, 6, ink)
+              circle(u, b + 29, 3, 3, pool)
+            }
+            glow(a + 80, b + 23, 16, '#ffe89997')
+            for (let j = 0; j < 5; j++) {
+              const u = (t + 7 * j) % 28
+              circle(a - u, b + 25 - Math.floor(u / 2), 2 + Math.floor(u / 5), 2 + Math.floor(u / 5), '#cdeaff36')
+            }
+          } else if (!near && inRoom && p.side === 0) {
             const a = x + ((Math.floor(t * 1.7) + Math.round(w * 0.52)) % (w + 42)) - 37,
               b = y + h - 19
             R(a, b, 32, 11, '#3a576c')
@@ -657,6 +719,9 @@
         text(318, 228, hot.receipt, red)
         plaque(319, 273, 104, '手续已清')
       } else {
+        box(195, 229, 55, 16, '#efd2a1', oak, ivory, pine)
+        R(197, 230, 2, 14, red)
+        text(224, 237, '留念簿', red)
         circle(312, 228, 33, 8, '#19152470')
         clip(277, 185, 64, 39, () => {
           circle(308, 216, 23, 21, plum)
@@ -727,13 +792,10 @@
       plaque(512, 269, 89, '暂不登记', red)
       glow(357, 216, 183, '#f69d4e18')
     }
-    function register() {
+    function openBook() {
       boards(-extra, 0, width, 360, 32)
       R(-extra, 0, width, 360, '#21132369')
       glow(320, 96, 315, '#ffbe6325')
-      const fresh = scene === 'ledger'
-      const fee = hot.offer
-      const total = fee.fee + (fresh ? p.deposit : 0)
       box(77, 43, 451, 255, red, ink, honey, plum)
       for (let i = 0; i < 2; i++) {
         const x = 85 + i * 217
@@ -741,7 +803,9 @@
         box(x + 2, 51, 212, 237, '#efd6a1', oak, pale, '#c29568')
         R(x + 4, 57, 207, 1, '#d09770')
         R(x + 4, 75, 207, 2, '#96393196')
-        for (let j = 0; j < 9; j++) R(x + 4, 98 + j * 22, 206, 1, '#a3665869')
+        if (scene === 'album') {
+          for (let j = 0; j < 5; j++) R(x + 4, 117 + j * 40, 206, 1, '#a3665869')
+        } else for (let j = 0; j < 9; j++) R(x + 4, 98 + j * 22, 206, 1, '#a3665869')
         R(x + 19, 80, 1, 198, '#ba62549d')
         speck(x + 4, 54, 201, 229, 420, '#4d342a25', 2)
         shade(x + (i ? 3 : 206), 52, 6, 233, '#4828342c')
@@ -751,6 +815,85 @@
         R(296, y, 12, 3, plum)
         R(297, y, 10, 1, brass)
       }
+    }
+    function album() {
+      openBook()
+      text(194, 65, '上南泽  ·  一夜留念', red, 15)
+      text(411, 65, '旅店印记    ' + hot.count + ' / 10', red, 15)
+      for (const q of hot.book) {
+        const x = q.x + 14,
+          y = q.y
+        const color = q.date ? red : '#a16b5670'
+        if (q.selected) {
+          R(q.x - 4, y - 18, 186, 36, '#e19a4a58')
+          path(red, q.x - 3, y + 15, q.x + 176, y + 15)
+        }
+        circle(x, y, 17, 17, color)
+        circle(x, y, 15, 15, '#edcda1')
+        circle(x, y, 13, 13, color)
+        circle(x, y, 12, 12, '#efcfa2')
+        const line = (...coords) => path(color, ...coords.map((v, i) => v + (i % 2 ? y : x)))
+        if (q.zone === 2) {
+          line(-9, 1, -6, -4, 6, -4, 9, 1)
+          line(-8, 4, -4, 2, 0, 4, 4, 2, 8, 4)
+          line(-5, 7, 0, 5, 5, 7)
+        } else if (q.zone === 7) {
+          line(-9, 3, 8, 3, 5, 7, -5, 7, -9, 3)
+          line(-2, 0, -2, -8, 6, 0, -2, 0)
+        } else if (q.zone === 8) {
+          line(-9, 6, -3, -7, 3, 6, -9, 6)
+          line(1, 1, 5, -5, 9, 6, 2, 6)
+          line(-6, -1, -2, 0, 0, -2)
+        } else if (q.zone === 10) line(0, 9, -1, 3, -9, 5, -9, 3, -1, -2, 0, -10, 1, -2, 9, 3, 9, 5, 1, 3, 0, 9)
+        else if (q.zone === 12) {
+          line(-6, -7, -4, -6, 4, 8)
+          line(5, -7, 3, -6, -5, 8)
+          line(-6, 4, -2, 7)
+          line(6, 4, 2, 7)
+        } else if (q.zone === 14) {
+          line(-8, 6, -8, -6, 8, -6, 8, 6, -8, 6)
+          for (let i = -2; i <= 2; i += 4) line(-8, i, 8, i)
+          line(-3, -6, -3, -2)
+          line(1, -2, 1, 2)
+          line(-3, 2, -3, 6)
+        } else if (q.zone === 16) {
+          line(-7, 6, -7, -5, -5, -7, 5, -7, 7, -5, 7, 6, -7, 6)
+          line(-7, 0, 7, 0)
+          line(0, 0, 0, -7)
+          for (const j of [-4, 4]) R(x + j - 1, y + 2, 3, 2, color)
+        } else if (q.zone === 19) {
+          line(-4, 8, -3, -4, 0, -9, 3, -4, 4, 8, -4, 8)
+          for (const j of [-4, 0, 4]) line(-6, j, 6, j)
+        } else if (q.zone === 20) {
+          circle(x, y, 8, 8, color)
+          circle(x, y, 7, 7, '#edcda1')
+          line(0, -6, 0, 0, 5, 1)
+        } else {
+          line(-7, -6, -7, 6, 7, 6, 7, -6, -7, -6)
+          line(0, -6, 0, 6)
+          line(-7, -6, 7, 6)
+          line(7, -6, -7, 6)
+        }
+        if (q.date) speck(x - 12, y - 12, 25, 24, 69, '#efc8969b')
+        text(q.x + 42, y - 6, q.name, q.date ? red : oak, 12, 'left')
+        text(
+          q.x + 42,
+          y + 8,
+          q.date ? q.date + '   ' + q.room + ' 室' : '· · · · · · · · ·',
+          q.date ? jade : pine,
+          12,
+          'left'
+        )
+      }
+      const ribbon = hot.count === 10 ? red : jade
+      polygon(ribbon, 313, 47, 323, 47, 323, 125, 318, 119, 313, 125)
+      path('#f3d8a6', 315, 51, 315, 116)
+    }
+    function register() {
+      openBook()
+      const fresh = scene === 'ledger'
+      const fee = hot.offer
+      const total = fee.fee + (fresh ? p.deposit : 0)
       text(194, 65, '住宿登记簿', red, 15)
       text(411, 65, Shangnanze.lodging(s.loc), red, 15)
       const line = (x, i, t, k = ink) => text(x, 89 + i * 22, t, k, 12, 'left')
@@ -1111,13 +1254,34 @@
       if (r.wool) blanket(146, 252, 298, 45, 1)
       box(484, 80, 105, 192, pine, ink, honey, plum)
       R(489, 86, 94, 178, '#321d29')
-      if (!r.linen) {
-        for (let i = 0; i < 4; i++) {
-          const x = 493 + random(4),
-            y = 110 + i * 13
-          box(x, y, 81, 14, sand, plum, ivory, oak)
-          R(x + 12, y + 4, 59, 2, '#f7dab0')
-          R(x + 3, y + 6, 7, 2, pine)
+      for (let i = 0; i < 3; i++) {
+        if (i === p.fold && r.linen) continue
+        const dry = i === p.fold
+        const damp = i === p.wet
+        const back = r.rejected & (1 << i)
+        const x = back ? 504 : 492
+        const y = 108 + i * 19
+        const w = dry || damp ? 82 : 57
+        box(x, y, w, 18, damp ? '#b8a58c' : sand, plum, ivory, oak)
+        R(x + 2, y + 2, w - 3, 4, dry ? '#ffe1b5' : '#eed4ac')
+        path('#b8886c', x + 16, y + 9, x + w - 6, y + 9, x + w - 3, y + 12)
+        path('#fcdbab', x + 16, y + 10, x + w - 6, y + 10, x + w - 4, y + 12)
+        for (let j = 21; j < w - 2; j += 7) R(x + j, y + 13, 3, 1, pine)
+        if (dry) {
+          circle(x + 9, y + 8, 4, 4, rust)
+          for (let j = 0; j < 8; j++)
+            R(x + 8 + 6 * Math.sin((j * Math.PI) / 4), y + 7 + 6 * Math.cos((j * Math.PI) / 4), 2, 2, red)
+        } else if (damp) {
+          circle(x + 9, y + 10, 5, 4, '#3d647e80')
+          circle(x + 15, y + 7, 4, 4, '#3d647e67')
+          circle(x + 27, y + 6, 2, 3, '#3d647e67')
+        } else {
+          path(red, x + 4, y + 4, x + 4, y + 13, x + 12, y + 13, x + 12, y + 4, x + 4, y + 4)
+        }
+        if (back) {
+          R(x, y, w, 18, '#18133180')
+          path('#d79d71', 493, y + 6, 499, y + 12)
+          path('#d79d71', 499, y + 6, 493, y + 12)
         }
       }
       plank(485, 165, 102, 7)
@@ -1370,7 +1534,19 @@
         box(clockX - 31, clockY + 27, 62, 20, jade, ink, oak, pale)
         text(clockX, clockY + 36, W.hm(t), mint, 16)
       }
-      animate.push((t, hand) => hands(hand?.alarm ?? hot.display))
+      animate.push((t, hand) => {
+        const set = hand?.alarm !== undefined || !!r.alarm?.at
+        const time = hand?.alarm ?? hot.display
+        hands(set ? time : W.minute(s))
+        const note = set
+          ? '响铃时刻'
+          : r.alarm
+            ? '睡足 ' + (r.alarm === 90 ? '90分' : r.alarm / 60 + '小时')
+            : r.alarm === 0
+              ? '自然醒'
+              : '现在'
+        text(clockX, clockY + 18, note, set ? red : jade)
+      })
       box(245, 250, 264, 37, oak, ink, brass, plum)
       for (const [i, n] of [0, ...Repose.presets].entries()) {
         const x = 267 + i * 43
@@ -1453,6 +1629,7 @@
     }
     const render = {
       lobby: reception,
+      album,
       counter: reception,
       receipt: reception,
       desk: board,
@@ -1528,7 +1705,7 @@
         [428, 136, 160],
       ],
     }
-    const lamps = ceiling[scene] || ceiling[scene === 'renew' ? 'ledger' : 'lobby']
+    const lamps = ceiling[scene] || ceiling[scene === 'renew' || scene === 'album' ? 'ledger' : 'lobby']
     const light = g.getImageData(0, 0, width, 360)
     const pixels = light.data
     const dusk = day ? 0.27 : 0.46
