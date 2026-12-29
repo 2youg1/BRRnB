@@ -1,5 +1,6 @@
 from drive_play import finish_driving
 import functools
+from retail_play import pick_product, finish_retail, retail_go
 import http.server
 import shutil
 import sys
@@ -126,32 +127,33 @@ def check(browser, base):
 
     store(3)
     go('nav:area:0', 'nav:aisle:mart')
+    retail_go(page, ':take:wheel')
     before = data()
-    shelf('tab:food')
-    shown = page.locator('.al-slot').count()
-    assert shown <= 42
-    if page.locator('.al-more').count():
-        shelf('more')
-        assert page.locator('.al-slot').count() > shown
-    shelf('catalog')
     count = page.evaluate('s=>new Set(Grocer.list(s,"mart").map(it=>Provisions.section(it).department)).size', before)
-    assert page.locator('.al-dept').count() == count
-    page.locator('.al-dept').last.click()
-    aisle = page.locator('.al-rack-pick span').first.inner_text()
-    page.locator('.al-rack-pick').first.click()
-    assert page.evaluate("""aisle=>Array.from(document.querySelectorAll('.al-label')).every(el=>
-      Provisions.section(Provisions.item(el.dataset.al.split(':')[1])).aisle===aisle)""", aisle)
-    assert page.locator('.al-label').count() > 0
-    shelf('tab:meal')
+    assert page.locator('.rt-island').count() == count
+    page.locator('.rt-island').last.click()
+    retail_go(page, 'view:index')
+    aisle = page.locator('.rt-ruled span').first.inner_text()
+    page.locator('.rt-ruled').first.click()
+    assert page.evaluate("""aisle=>Array.from(document.querySelectorAll('.rt-goods')).every(el=>
+      Provisions.section(Provisions.item(el.dataset.id)).aisle===aisle)""", aisle)
+    assert page.locator('.rt-goods').count() > 0
+    retail_go(page, ':back', ':go:0')
     for product in ('b01', 'b02', 'b03'):
-        shelf('add:'+product)
-    shelf('cart')
-    shelf('sub:b02')
-    assert page.evaluate('Aisle.basket().items') == {'b01': 1, 'b03': 1}
-    shelf('add:b02')
-    assert data() == before
+        pick_product(page, product)
+    retail_go(page, 'view:basket', ':drop:1')
+    assert {v['id']: v['qty'] for v in data()['retailShift']['items']} == {'b01':1,'b03':1}
+    retail_go(page, 'view:close')
+    pick_product(page, 'b02')
+    assert data()['l'] == before['l']
+    assert data().get('grocer') == before.get('grocer')
+    mart = page.evaluate('s=>Retail.quote(s)', data())
+    assert mart['count'] == 3 and not mart['reason'], mart
     fits()
-    mart = buy('mart', 3)
+    finish_retail(page, ':pantry')
+    assert before['l']['cash']-data()['l']['cash'] == mart['total']*100
+    assert len(data()['l']['entries']) == len(before['l']['entries'])+1
+    assert page.evaluate("key=>W.validSave(JSON.parse(localStorage[key]))", key)
     assert page.locator('.al-slot').count() == 3
     page.set_viewport_size({'width': 390, 'height': 844})
     shelf('item:b01')
@@ -165,6 +167,21 @@ def check(browser, base):
     page.keyboard.press('p')
     assert page.locator('[data-go="nav:assistant"]').is_visible()
     go('app:shop', 'nav:aisle:online')
+    shelf('tab:food')
+    shown = page.locator('.al-slot').count()
+    assert shown <= 42
+    if page.locator('.al-more').count():
+        shelf('more')
+        assert page.locator('.al-slot').count() > shown
+    shelf('catalog')
+    count = page.evaluate('s=>new Set(Grocer.list(s,"online").map(it=>Provisions.section(it).department)).size', data())
+    assert page.locator('.al-dept').count() == count
+    page.locator('.al-dept').last.click()
+    aisle = page.locator('.al-rack-pick span').first.inner_text()
+    page.locator('.al-rack-pick').first.click()
+    assert page.evaluate("""aisle=>Array.from(document.querySelectorAll('.al-label')).every(el=>
+      Provisions.section(Provisions.item(el.dataset.al.split(':')[1])).aisle===aisle)""", aisle)
+    assert page.locator('.al-label').count() > 0
     page.locator('.al-search input').fill('火鸡面')
     assert page.locator('.al-slot').count() >= 2
     shelf('item:n01')

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from retail_play import shop_one
 from laundry_play import wash_mat
 from workshop_play import service as workshop_service
 from drive_play import road_action, finish_driving
@@ -421,7 +422,11 @@ def run(browser, base, work):
     s=data()
     assert s['loc']==4 and len(s['l']['pending'])==1 and s['door']==1
     print('Loaded and delivered',s['l']['cash'],s['l']['pending'],flush=True)
-    go('nav:area:4','buy:meals:local','yes','buy:heat:local','yes','close','nav:cargo','move:bed','move:locker','close','nav:items','eat:meals','close')
+    go('nav:area:4','buy:meals:local')
+    shop_one(pg, 'meals')
+    go('buy:heat:local')
+    shop_one(pg, 'heat')
+    go('close','nav:cargo','move:bed','move:locker','close','nav:items','eat:meals','close')
     while 6<=data()['t']/3600%24<18:
         go('nav:rest','shelter:plain')
     go('nav:rest')

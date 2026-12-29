@@ -1,4 +1,3 @@
-from drive_play import finish_driving
 import json
 import runpy
 from pathlib import Path
@@ -21,8 +20,6 @@ def click(page, *actions):
         if action == "nav:time" and not page.locator('[data-go="nav:time"]:visible').count():
             click(page, "nav:maptools")
         page.locator(f'button[data-go="{action}"]:visible:not([inert] *)').first.click()
-        if action.startswith("walk:"):
-            finish_driving(page)
 
 
 def warning(page, text):
@@ -45,8 +42,26 @@ def download(page, work, name, action="export"):
     return content
 
 
-def advance(page, minutes):
-    click(page, "nav:time", "walk:far" if minutes == 60 else "walk:block", "close")
+def advance(page, minutes, *, writable=True, backup=True):
+    click(page, "nav:time")
+    previous = disk(page)
+    copy = disk(page, spare)
+    for turn in range(1 + minutes // 15):
+        before = disk(page)
+        if turn == 0:
+            click(page, "walk:far" if minutes == 60 else "walk:block")
+        else:
+            lane = page.locator('button[data-go^="transit:step:"][aria-label*="通行"]:visible')
+            lane.first.click()
+        if writable:
+            assert before != disk(page)
+            assert disk(page, spare) == (before if backup else None)
+            previous = before
+        else:
+            assert disk(page) == previous and disk(page, spare) == copy
+    assert not page.locator('.ts-scene').count()
+    click(page, "close")
+    return previous
 
 
 def exercise(browser, url, work):
@@ -67,17 +82,18 @@ def exercise(browser, url, work):
     click(second, "continue", "nav:settings")
     first.evaluate("localStorage.setItem('unrelated','yes')")
     assert not second.locator(".cd-issue").count()
-    advance(first, 60)
+    crossing = advance(first, 60)
     active = disk(first)
-    assert active["t"] == start["t"] + 3600 and disk(first, spare) == start
+    assert crossing["transitShift"]["kind"] == "stroll" and crossing["t"] == start["t"] + 2700
+    assert active["t"] == start["t"] + 3600 and disk(first, spare) == crossing
     warning(second, "另一个窗口")
     click(second, "close")
-    advance(second, 30)
+    advance(second, 30, writable=False)
     click(second, "nav:settings")
     warning(second, "暂停写入")
     draft = download(second, work, "other-tab")
     assert draft["t"] == start["t"] + 1800
-    assert disk(second) == active and disk(first, spare) == start
+    assert disk(second) == active and disk(first, spare) == crossing
     click(second, "home", "continue", "nav:settings")
     assert download(second, work, "in-memory") == draft
     assert disk(second) == active
@@ -100,16 +116,17 @@ def exercise(browser, url, work):
         return write.call(this,id,v)
       }
     }""", key)
-    advance(first, 30)
+    last = advance(first, 30)
     after = disk(first)
     assert first.evaluate("rejectCount") == 1
-    assert after["t"] == active["t"] + 1800 and disk(first, spare) == active
+    assert last["t"] == active["t"] + 900 and disk(first, spare) == last
+    assert after["t"] == active["t"] + 1800
     first.evaluate("quota='spare'")
-    advance(first, 60)
+    advance(first, 60, backup=False)
     current = disk(first)
     assert current["t"] == after["t"] + 3600 and disk(first, spare) is None
     first.evaluate("quota='always'")
-    advance(first, 30)
+    advance(first, 30, writable=False)
     click(first, "nav:settings")
     warning(first, "无法保存")
     pending = download(first, work, "full")

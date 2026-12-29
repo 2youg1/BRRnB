@@ -52,6 +52,7 @@
 - [补给站](../game/forecourt-art.js)和[泊车现场](../game/camp-steer.js)的车漆、车厢徽记和车型来自本项目的[车源目录](../game/motorpool.js)。按当下车辆在车身、盖板与镜中绘制。
 
 - [暖风工坊和技师阿岚](../game/power-bay-art.js)、[电源接点与试机仪表](../game/power-bay-bench.js)、[卷尺、升降机与手工具](../game/power-bay-tools.js)由项目内原创像素代码绘制。车身、涂装和窗外街景沿用项目的修车铺绘图、车源目录和街景图集，按当前车辆和实际街区取用。操作声音沿用[拟音](../game/foley.js)。
+- [门市和卖场](RETAIL.md)的店员、顾客、店内光影、货架、推车、门市样品与收银设备由项目内[像素绘图](../game/retail-art.js)和[样式](../game/retail.css)绘制。窗外沿用本区街景图集，商品采用已有[包装像素画](../game/aisle.js)，取货和结账使用原有[拟音](../game/foley.js)。
 
 ## 运行依赖
 

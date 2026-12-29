@@ -118,7 +118,7 @@ test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可�
       removeItem: (k) => memory.delete(k),
     }))
   const step = (s, ...cmd) => {
-    const result = W.step(s, ...cmd)
+    const result = require('./retail-service.js').play(s, ...cmd)
     assert.equal(result.error, undefined)
     const replay = Slot.read(Slot.exportText(result.s))
     assert.equal(replay.reason, '')

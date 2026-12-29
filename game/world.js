@@ -1302,6 +1302,7 @@
     if (cmd === 'resale') return Resale.act(s, cmd, a, b, api)
     if (cmd === 'ask') return AskDesk.act(s, a, b, api)
     if (cmd === 'aiPlan') return AIAccount.subscribe(s, a, api)
+    if (cmd === 'grocer' && Retail.local(a)) fail('请带着购物篮到收银台结账。')
     if (cmd === 'grocer') return Grocer.act(s, cmd, a, b, api)
     if (cmd === 'winter') return Winter.act(s, a, api, b)
     if (cmd === 'stall') return Stalls.act(s, a, b, api)
@@ -1309,6 +1310,7 @@
     if (cmd === 'wallet') return Purse.act(s, a, b, api)
     if (cmd === 'permit') return Parking.buy(s, api)
     if (cmd === 'stealth') return Parking.act(s, cmd, api)
+    if (cmd === 'pantry' && Object.hasOwn(Pantry.gear, a)) fail('请到门市提货。')
     if (cmd === 'pantry') return Pantry.sell(s, cmd, a, b, api)
     if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'air'].includes(cmd), '车还在车行。')
     if (Academy.commands.includes(cmd)) return Academy.act(s, cmd, a, b, api)
@@ -1394,26 +1396,9 @@
       s.warmUntil = Math.max(s.warmUntil, s.t + H)
       note(s, v.name, v.text)
     } else if (cmd === 'buy') {
-      if (a === 'curtain') assert(!s.loaded, '先卸下货。保温帘只在门市量窗。')
-      assert(shop[a] && !owned(s, a), '车上已有同类物品。')
-      const [name, , field, val] = shop[a]
-      if (field === 'bed' || a === 'tool' || a === 'liner') assert(!s.loaded, '先卸货，车里才能腾出空位。')
       assert(b !== 'online', '线上订单要从邻里购下单。')
-      assert(shopKeys(s).includes(a))
-      if (field === 'heat') {
-        const limit = Provisions.canReceive(s, [{ id: 'd06', qty: val }])
-        assert(!limit, limit)
-      }
-      counter(s, name, localPrice(s, a))
-      if (['meals', 'heat'].includes(a)) Supply.remove(s, a, s.loc, 1, 'sold')
-      advance(s, 10)
-      if (Object.hasOwn(Fabrics.catalog, a)) Fabrics.buy(s, a)
-      else if (a === 'liner') s.liner = true
-      else if (field === 'meals') Pantry.add(s, val, 'local')
-      else if (field === 'heat') s.heat += val
-      else s.items[field] = true
-      if (a === 'tool') s.locker = 'rear'
-      note(s, '取货单', name + (Garage.model(s) === 'none' ? '已收好。' : '已送到车上。'))
+      const q = Retail.product(s, a, 'depot')
+      fail(q?.reason || '请到门市提货，带着购物篮结账。')
     } else if (cmd === 'eat') {
       if (a === 'food') {
         assert(s.items.food)

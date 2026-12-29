@@ -451,6 +451,27 @@ function action(old, s, args, still = false) {
         leave: 'fold',
       }[key] || 'tap'
     )
+  } else if (cmd === 'retail') {
+    const sound = {
+      door: 'latch',
+      take: 'clasp',
+      go: 'step',
+      back: 'step',
+      pick: 'bench',
+      red: 'bench',
+      drop: 'hand',
+      queue: 'step',
+      join: 'step',
+      lift: 'hand',
+      turn: 'fold',
+      scan: 'pin',
+      bag: 'canvas',
+      coupon: 'page',
+      pay: 'punch',
+      leave: 'latch',
+    }
+    gesture(sound[key] || 'pocket', 0, 0.92, key === 'scan' ? 1.6 : 1)
+    if (key === 'pay' && !still) gesture('page', 0.21)
   } else if (cmd === 'forecourt') {
     const sound = {
       bay: 'motor',

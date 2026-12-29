@@ -15,12 +15,12 @@ function base(ids = [], z = 0, d = 1) {
 }
 function action(s, ...args) {
   const old = clone(s)
-  const r = W.step(s, ...args)
+  const r = require('./retail-service.js').play(s, ...args)
   assert.equal(r.error, undefined, args.join('/') + ' ' + r.error)
   assert.equal(r.s.failure, '')
   assert.ok(K.valid(r.s))
   assert.ok(W.validSave(clone(r.s)), args.join('/'))
-  assert.deepEqual(clone(W.step(W.restore(old), ...args).s), clone(r.s))
+  assert.deepEqual(clone(require('./retail-service.js').play(W.restore(old), ...args).s), clone(r.s))
   assert.deepEqual(clone(s), old)
   return r.s
 }

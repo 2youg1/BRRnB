@@ -73,6 +73,8 @@ function finish(s, back = false) {
 
 function ride(s, ...args) {
   if (args[0] === 'walk') return require('./transit-service.js').play(s, ...args)
+  const retail = require('./retail-service.js')
+  if (retail.handles(s, ...args)) return retail.play(s, ...args)
   const hotel = require('./hotel-service.js')
   if (hotel.handles(s, ...args)) return hotel.play(s, ...args)
   if (Camp.key(s, ...args)) return require('./camp-driver.js').play(s, ...args)
