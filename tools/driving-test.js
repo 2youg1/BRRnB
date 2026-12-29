@@ -224,3 +224,101 @@ assert.equal(
 console.log(
   '城市行驶通过。覆盖镜面盲区、并线让行、夜间闪灯、过坑、绕路、油电与除雾、原路折返、中途旧档、跨日和中断。'
 )
+
+function freight() {
+  const unload = (s) => require('./dock-service.js').finish(s, step)
+  const answer = (s) => step(s, 'task', s.bench.task.answer)
+  const run = W.orders(base).find((j) => j.type === 'lock' && j.from === base.loc && !j.pro)
+  const reserved = step(base, 'reserve', run.id)
+  const loaded = unload(step(reserved, 'load'))
+  const depart = step(loaded, 'deliver')
+  const paid = loaded.job.route
+  const duration = W.haulMinutes(loaded, loaded.job)
+  assert.ok(Driving.active(depart))
+  assert.equal(depart.bench.duration, duration)
+  assert.equal(depart.bench.segments, 3)
+  assert.equal(depart.tank.raw, paid.energy.to)
+  assert.equal(depart.l.cash, base.l.cash - (run.cost + paid.fee) * 100)
+  for (const args of [
+    ['drive', 'on'],
+    ['drive', 'back'],
+    ['drive', 'park'],
+    ['travel', run.to],
+    ['task', depart.bench.task.answer],
+    ['deliver'],
+    ['dock', 'open'],
+  ])
+    reject(depart, ...args)
+  for (const patch of [{ step: 4 }, { done: true }, { mirror: 'ahead' }, { missed: true }, { back: true }]) {
+    const invalid = copy(depart)
+    Object.assign(invalid.bench.cab, patch)
+    assert.equal(read(invalid), null, JSON.stringify(patch))
+  }
+  const erased = copy(depart)
+  delete erased.bench.cab
+  assert.equal(read(erased), null)
+  delete erased.job.stow
+  assert.ok(read(erased))
+  const oldTruck = require('./play-work.js')(read(erased), 'task', erased.bench.task.answer).s
+  assert.equal(oldTruck.loc, run.to)
+  assert.equal(oldTruck.workMinutes - depart.workMinutes, duration)
+  const paidHeat = step(depart, 'drive', 'warm')
+  assert.equal(paidHeat.tank.raw, paid.energy.to - Driving.observe(depart).warm.units)
+  assert.deepEqual(paidHeat.job.route, paid)
+  const altered = copy(paidHeat)
+  altered.job.roadSpent++
+  assert.equal(read(altered), null)
+  const reassigned = step(read(paidHeat), 'retire')
+  assert.equal(reassigned.loc, run.from)
+  assert.ok(!reassigned.job && !reassigned.loaded && !reassigned.bench && !reassigned.punches?.length)
+  assert.equal(reassigned.tank.raw, paidHeat.tank.raw)
+  assert.equal(reassigned.l.cash, loaded.l.cash)
+  const passed = ride.through(step, read(paidHeat))
+  assert.deepEqual(passed.bench.task, depart.bench.task)
+  assert.equal(passed.workMinutes - loaded.workMinutes, Math.ceil(paid.min / 2))
+  reject(passed, 'drive', 'warm')
+  const middleJob = answer(passed)
+  assert.equal(middleJob.bench.step, 1)
+  assert.ok(!Driving.active(middleJob))
+  const lastJob = answer(middleJob)
+  assert.equal(lastJob.bench.step, 2)
+  assert.ok(Driving.active(lastJob))
+  const board = Driving.observe(lastJob)
+  assert.ok(board.wide)
+  assert.equal(board.goal, W.zones[run.to][0])
+  const wrong = board.signs[0] === board.goal ? 'right' : 'left'
+  reject(lastJob, 'drive', wrong)
+  let sideView = step(lastJob, 'drive', wrong === 'left' ? 'lmirror' : 'rmirror')
+  if (Driving.observe(sideView).passing) sideView = step(sideView, 'drive', 'brake')
+  const detour = step(read(sideView), 'drive', wrong)
+  assert.equal(detour.garage.distance, 1)
+  assert.equal(detour.tank.raw, paidHeat.tank.raw - board.loop.units)
+  assert.equal(detour.workMinutes - lastJob.workMinutes, 5)
+  assert.ok(detour.bench.cab.missed)
+  reject(detour, 'task', lastJob.bench.task.answer)
+  for (const road of [lastJob, detour]) {
+    const lost = road === detour
+    const entering = ride.through(step, read(road))
+    const ready = answer(entering)
+    assert.ok(ready.loaded && !ready.bench && !ready.punches?.length)
+    assert.equal(ready.dockShift.trip, duration)
+    assert.equal(ready.loc, run.from)
+    assert.equal(ready.garage?.distance || 0, Number(lost))
+    assert.equal(ready.workMinutes - loaded.workMinutes, duration + (lost ? 5 : 0) - 12 * run.count)
+    const signed = unload(read(ready))
+    assert.equal(signed.workMinutes - ready.workMinutes, 12 * run.count)
+    assert.equal(signed.t - depart.t, (duration + (lost ? 5 : 0)) * 60)
+    assert.equal(signed.loc, run.to)
+    assert.equal(signed.garage.distance, paid.km + Number(lost))
+    assert.equal(signed.garage.driven, paid.min + (lost ? 5 : 0))
+    assert.equal(signed.tank.raw, road.tank.raw)
+    assert.equal(signed.travelMinutes, depart.travelMinutes)
+    assert.equal(signed.punches.length, 1)
+    assert.equal(signed.punches[0].gross, run.gross)
+    assert.equal(W.bills(signed) - W.bills(depart), run.gross * 100)
+    assert.equal(signed.l.cash, depart.l.cash)
+    reject(signed, 'deliver')
+  }
+  console.log('货运驾驶通过。两处行车操作、原工位与旧单、额外油耗、误入匝道、卸货留时、交班与里程各记一次。')
+}
+freight()

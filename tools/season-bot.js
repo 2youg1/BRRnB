@@ -341,6 +341,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         continue
       }
       if (care()) continue
+      if (Driving.active(s)) {
+        for (let i = 0; city() && Driving.active(s); i++) {
+          assert.ok(i < 12 && act(...route.next(s)), 'Freight drive blocked')
+        }
+        continue
+      }
       const { items, ref, prompt, mode } = s.bench.task
       const i = solve({ items, ref, prompt, mode })
       assert.ok(Number.isInteger(i) && i >= 0 && i < items.length, 'Unresolved prompt ' + mode + ' ' + prompt)

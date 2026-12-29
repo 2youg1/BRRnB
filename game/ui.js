@@ -991,6 +991,7 @@
       case 'academy':
         return ['A·1 学院', Workdesk.academy(s, ui)]
       case 'shift':
+        if (Driving.active(s)) return ['货运驾驶室', Bench.view(s, ui)]
         return [
           '当班工牌',
           Workdesk.shift(
@@ -1155,6 +1156,7 @@
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (key === 'journey' && !s.journey.bus ? ' driving' : '') +
+      (key === 'shift' && Driving.active(s) ? ' onroad driving' : '') +
       (key === 'phone' ? ' homephone' : '') +
       (same ||
       moveWithinPhone ||

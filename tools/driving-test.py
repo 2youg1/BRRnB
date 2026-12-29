@@ -1,5 +1,6 @@
 from pathlib import Path
 from runpy import run_path
+from dock_play import finish_dock
 
 web = run_path(str(Path(__file__).with_name("web-test.py")))
 Game, check, key, root = (web[name] for name in ("Game", "check", "save_key", "root"))
@@ -193,5 +194,51 @@ def return_trip(browser,url,_):
     print("暖房接水、半程回车、手动返程和预扣一次通过",flush=True)
 
 
+def freight(browser, url, _):
+    game = Game(browser,url,1024,868)
+    page = game.page
+    page.evaluate("""key=>{
+        const s=W.step(W.create(2030,'easy'),'leave').s
+        Object.assign(s,{t:10*W.H,lastMeal:10*W.H,lastRest:3*W.H})
+        const j=W.orders(s).find(j=>j.from===s.loc && j.type==='lock' && !j.pro)
+        const load=W.step(W.step(s,'reserve',j.id).s,'load').s
+        if (!load.dockShift || !W.validSave(load)) throw Error('没有待运的货')
+        localStorage.setItem(key,JSON.stringify(load))
+    }""", key)
+    game.reload()
+    finish_dock(page)
+    game.button("deliver").click()
+    start = game.data()
+    assert not start["bench"]["cab"]["done"] and not page.locator(".jobsim").count()
+    assert not game.button("drive:on").count() and not game.button("drive:back").count()
+    keyboard(game, "drive:warm")
+    mirror = game.road_action()
+    assert mirror in ("drive:lmirror", "drive:rmirror")
+    keyboard(game, mirror)
+    state = game.data()
+    assert state["job"]["roadSpent"] == start["tank"]["raw"] - state["tank"]["raw"] > 0
+    game.reload()
+    assert game.data() == state
+    shot(game,"freight")
+    game.drive()
+    assert game.data()["bench"]["cab"]["done"] and page.locator(".jobsim").count()
+    for _ in range(start["bench"]["segments"] - 1):
+        game.go("task:" + str(game.data()["bench"]["task"]["answer"]))
+    assert page.locator(".dc-signs span").count() == 3
+    assert "东站广场" in page.locator(".dc-look").inner_text()
+    shot(game,"freight-exit")
+    game.finish()
+    door = game.data()
+    assert door["loc"] == start["job"]["from"] and door["dockShift"]["trip"] == start["bench"]["duration"]
+    finish_dock(page)
+    signed = game.data()
+    assert signed["loc"] == start["job"]["to"] and not signed["job"]
+    assert signed["t"] - start["t"] == start["bench"]["duration"] * 60
+    assert signed["tank"]["raw"] == state["tank"]["raw"]
+    assert signed["garage"]["distance"] == start["job"]["route"]["km"]
+    game.close()
+    print("装货、在途换道与读档、工位、按牌驶出及实物交货通过",flush=True)
+
+
 if __name__ == "__main__":
-    check(desktop,touch,return_trip)
+    check(desktop,touch,return_trip,freight)

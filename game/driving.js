@@ -9,17 +9,21 @@
   const exits = (j, c) => (c.back ? outbound(j) : c.span)
   const turning = (j, c) => c.back && c.step >= middle(j)
   const clear = () => ({ mirror: '', brake: false, beam: false, cloth: false, missed: false })
-  function create(j, step) {
-    return {
-      step,
-      span: j.left,
-      back: false,
-      blade: false,
-      demist: 0,
-      warm: 0,
-      report: '',
-      ...clear(),
-    }
+  const panel = () => ({ blade: false, demist: 0, warm: 0, report: '', ...clear() })
+  const create = (j, step) => ({ step, span: j.left, back: false, ...panel() })
+  const active = (s) => !!s.bench?.cab && !s.bench.cab.done
+  const truck = (s) => ({
+    from: s.job.from,
+    to: s.job.to,
+    started: s.job.attendance.start,
+    km: s.job.route.km,
+    freight: true,
+    cab: s.bench.cab,
+  })
+  const freightStep = (s) => (s.bench.step + 1 === s.bench.segments ? checkpoints(s.job.route) - 1 : 0)
+  function freight(s, minutes) {
+    const { blade, demist, warm } = s.bench.cab || panel()
+    s.bench.cab = { ...panel(), blade, demist, warm, step: freightStep(s), done: !minutes }
   }
   const cab = (j) => j.cab ?? create(j, middle(j))
   function left(j, c, i = c.step) {
@@ -95,7 +99,7 @@
     stop: '热水壶烧开了第二遍。暖房的灯还亮着。',
   }
   function observe(s) {
-    const j = s.journey
+    const j = s.journey || truck(s)
     const c = cab(j)
     const { step, brake, missed, mirror } = c
     const r = route(s, j, c)
@@ -138,8 +142,9 @@
     const blocked = !obscured && fenced ? barrier : ''
     const traffic = [rand(3), rand(3)]
     const vehicle = mirrors[rand(mirrors.length)]
+    const wide = j.freight && kind === 'sign'
     const passing =
-      !brake && (kind === 'merge' || kind === 'hole') && mirror && traffic[sides.indexOf(mirror)] === 0
+      !brake && (kind === 'merge' || kind === 'hole' || wide) && mirror && traffic[sides.indexOf(mirror)] === 0
         ? vehicle
         : ''
     const goal = c.back && !turning(j, c) ? '回车道' : step === n - 1 || !r.next ? W.zones[r.target][0] : r.next
@@ -156,6 +161,8 @@
     const caution = !brake && (kind === 'cross' || ice || gust)
     return {
       ...r,
+      started: j.started,
+      wide,
       c,
       kind,
       night,
@@ -182,12 +189,12 @@
     }
   }
   function steer(s, a, api, leg) {
-    const j = s.journey
+    const j = s.journey || truck(s)
     const c = (j.cab ??= cab(j))
     const { assert, note } = api
     const q = observe(s)
     if (a === 'back') {
-      assert(canReturn(j), '已经过了回车道。')
+      assert(!j.freight && canReturn(j), j.freight ? '车上有货，要按运单交车。' : '已经过了回车道。')
       c.back = true
       c.report = 'back'
       if (turning(j, c)) Object.assign(c, clear(), { report: 'turned' })
@@ -248,8 +255,9 @@
     if (around) {
       assert(a !== q.blocked, '锥桶挡住这条车道了。')
       assert(lateral || q.kind === 'hole', '前面车道收窄，要并线了。')
-      if (lateral) assert(c.mirror === a, (a === 'left' ? '左' : '右') + '边是盲区，先看那边的后视镜。')
     }
+    if (lateral && (around || q.wide))
+      assert(c.mirror === a, (a === 'left' ? '左' : '右') + '边是盲区，先看那边的后视镜。')
     if (q.caution || (lateral && q.passing)) {
       c.brake = true
       c.report = 'panic'
@@ -284,6 +292,10 @@
       if (s.mode === 'end') return
       note(s, slow ? '低速过坑 · 1 分钟' : '停车看胎 · 6 分钟', reports[report])
     }
+    if (j.freight) {
+      c.report = report
+      return 'passed'
+    }
     const km = j.km ? distance(j, c, c.step + 1) - distance(j, c) : undefined
     leg(s, j.left - left(j, c, c.step + 1), api, km)
     if (s.mode === 'end') return
@@ -293,27 +305,53 @@
     j.left = left(j, c)
   }
   const int = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max
+  function validPanel(s, c, template) {
+    return (
+      !!c &&
+      !Array.isArray(c) &&
+      Object.keys(c).length === Object.keys(template).length &&
+      Object.keys(template).every((k) => typeof template[k] === typeof c[k]) &&
+      (!c.report || Object.hasOwn(reports, c.report)) &&
+      (!c.mirror || sides.includes(c.mirror)) &&
+      int(c.demist, 0, s.t + 1200) &&
+      int(c.warm, 0, s.t + 900)
+    )
+  }
+  function validFreight(s, minutes) {
+    const { cab: c, started } = s.bench
+    return (
+      !!s.job.attendance &&
+      validPanel(s, c, { ...panel(), step: 0, done: false }) &&
+      (s.mode === 'end' ||
+        (c.step === freightStep(s) &&
+          (!c.missed || c.step === checkpoints(s.job.route) - 1) &&
+          (c.done ? s.t >= started + minutes * 60 : minutes > 0)))
+    )
+  }
   function valid(s, j) {
     const c = j.cab
     if (c === undefined) return j.bus || s.mode === 'end' || s.t >= j.started + j.first * 60
-    if (j.bus || !c || Array.isArray(c) || !int(c.step, 0, checkpoints(j) - 1) || !int(c.span, 1, 1439))
-      return false
-    const template = create(j, 0)
-    if (
-      Object.keys(c).length !== Object.keys(template).length ||
-      Object.keys(template).some((k) => typeof template[k] !== typeof c[k])
-    )
-      return false
     return (
+      !j.bus &&
+      validPanel(s, c, create(j, 0)) &&
+      int(c.step, 0, checkpoints(j) - 1) &&
+      int(c.span, 1, 1439) &&
       (!j.km || outbound(j) - c.span === 0 || outbound(j) - c.span === 1) &&
-      (!c.report || Object.hasOwn(reports, c.report)) &&
-      (!c.mirror || sides.includes(c.mirror)) &&
       (!c.missed || c.step === checkpoints(j) - 1 || (c.step === 2 && checkpoints(j) >= 5)) &&
-      int(c.demist, 0, s.t + 1200) &&
-      int(c.warm, 0, s.t + 900) &&
       j.left === left(j, c) &&
       (s.mode === 'end' || s.t >= j.started + (j.first + exits(j, c) - j.left) * 60)
     )
   }
-  globalThis.Driving = Object.freeze({ start, observe, steer, valid, position, remaining, canReturn })
+  globalThis.Driving = Object.freeze({
+    start,
+    observe,
+    steer,
+    valid,
+    position,
+    remaining,
+    canReturn,
+    active,
+    freight,
+    validFreight,
+  })
 })()

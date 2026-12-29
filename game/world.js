@@ -1194,7 +1194,7 @@
       Resale.use(s, a, api, b)
       return
     }
-    if (cmd === 'task' || cmd === 'retire') return Bench.act(s, cmd, a, api)
+    if (cmd === 'task' || cmd === 'retire' || (cmd === 'drive' && s.bench)) return Bench.act(s, cmd, a, api)
     assert(
       !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
       '还没交班。打开当班工牌，做完手里的活。'

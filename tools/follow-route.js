@@ -1,22 +1,27 @@
 'use strict'
 
 function next(s) {
-  if (s.journey.bus) return ['drive', 'on']
+  if (s.journey?.bus) return ['drive', 'on']
   const q = Driving.observe(s)
   if (q.fog) return ['drive', 'cloth']
   if (q.spray) return ['drive', 'blade']
   if (q.unlit) return ['drive', 'beam']
   if (q.caution) return ['drive', 'brake']
   if (q.kind === 'cross') return ['drive', 'ahead']
-  if (q.kind === 'sign') return ['drive', ['left', 'ahead', 'right'][q.signs.indexOf(q.goal)]]
-  const side = q.blocked === 'left' ? 'right' : 'left'
+  const sign = q.kind === 'sign'
+  const side = sign
+    ? ['left', 'ahead', 'right'][q.signs.indexOf(q.goal)]
+    : q.blocked === 'left'
+      ? 'right'
+      : 'left'
+  if (sign && (!q.wide || side === 'ahead')) return ['drive', side]
   if (q.c.mirror !== side) return ['drive', side === 'left' ? 'lmirror' : 'rmirror']
   return ['drive', q.passing ? 'brake' : side]
 }
 
 function through(step, s, back = false) {
   if (back) s = step(s, 'drive', 'back')
-  for (let i = 0; s.mode === 'city' && s.journey; i++) {
+  for (let i = 0; s.mode === 'city' && (s.journey || Driving.active(s)); i++) {
     if (i > 45) throw Error('行程未结束')
     s = step(s, ...next(s))
   }
@@ -25,7 +30,7 @@ function through(step, s, back = false) {
 
 function finish(s, back = false) {
   const events = []
-  for (let i = 0; s.mode === 'city' && s.journey; i++) {
+  for (let i = 0; s.mode === 'city' && (s.journey || Driving.active(s)); i++) {
     if (i > 45) throw Error('行程未结束')
     const args = back && i === 0 ? ['drive', 'back'] : next(s)
     const r = W.step(s, ...args)

@@ -52,6 +52,7 @@ s = require('./dock-service.js').finish(s, step)
 s = step(s, 'deliver')
 assert.ok(s.bench)
 while (s.bench) {
+  s = through(step, s)
   const task = s.bench.task
   s = step(
     s,

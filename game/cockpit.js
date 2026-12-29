@@ -315,14 +315,7 @@
     )
   }
   function windshield(s, q, motion) {
-    const rand = WorldSeed.stream(
-      s.seed,
-      'journey.glass',
-      s.journey.started,
-      q.zone,
-      q.c.step,
-      Number(q.c.missed)
-    )
+    const rand = WorldSeed.stream(s.seed, 'journey.glass', q.started, q.zone, q.c.step, Number(q.c.missed))
     const p = palette(q)
     const landscape =
       sky(q, p, rand) +
@@ -423,7 +416,13 @@
         (q.kind === 'cross' ? '斑马线上还有行人。' : q.gust ? '桥上横风，风袋拉直了。' : '路面结冰，限速慢行。') +
         mirror
       )
-    if (q.kind === 'sign') return (q.c.missed ? '回线出口' : '前方路口') + ' · 往' + q.goal
+    if (q.kind === 'sign')
+      return (
+        (q.c.missed ? '回线出口' : '前方路口') +
+        ' · 往' +
+        q.goal +
+        (q.wide ? '。' + (mirror || '货厢挡眼，转弯前看侧镜。') : '')
+      )
     if (q.kind === 'cross') return '斑马线上没人了，只有直行道。'
     return (q.kind === 'hole' ? '中间有坑，' : '前面并道，') + mark + '。' + mirror
   }
@@ -453,7 +452,7 @@
   }
   function view(s, q, motion) {
     const c = q.c
-    const stuck = Frost.impaired(s)
+    const stuck = s.bench ? Exposure.warning(s) : Frost.impaired(s)
     const toggle = (id, key, label, disabled, lit = false) =>
       button(id, '<kbd>' + key + '</kbd>' + label, 'key' + (lit ? ' dc-lit' : ''), disabled)
     const vent = (id, name, cost, key) => {

@@ -7,10 +7,10 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from drive_play import road_action, finish_driving
 
 root = Path(__file__).resolve().parents[1]
 save_key = "shangnanze.2030.game.2"
-road_inputs = (root / "tools" / "follow-route.js").read_text(encoding="utf-8")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -88,24 +88,19 @@ class Game:
             assert not self.errors, self.errors
 
     def road_action(self):
-        return self.page.evaluate("key=>{const module={};\n" + road_inputs + """
-        const state=JSON.parse(localStorage.getItem(key))
-        return state.mode==='city' && state.journey ? module.exports.next(state).join(':') : ''
-        }""", save_key)
+        return road_action(self.page)
 
     def drive(self, press=None):
-        for _ in range(46):
-            action = self.road_action()
-            if not action:
-                return
-            (press or self.go)(action)
-        raise AssertionError(("Unfinished drive", self.data()["journey"]))
+        finish_driving(self.page, press or self.go)
 
     def finish(self):
         for _ in range(16):
             bench = self.data().get("bench")
             if not bench:
                 return
+            if bench.get("cab") and not bench["cab"]["done"] and self.button("drive:lmirror").count():
+                self.drive()
+                continue
             key = "task:" + str(bench["task"]["answer"])
             if not self.button(key).count():
                 key = next((f"care:{name}" for name in ("shelter","warm","water","meal","snack")

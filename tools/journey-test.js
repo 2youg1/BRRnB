@@ -128,6 +128,7 @@ while (work.bench) {
   const film = render(work, 'freight')
   assert.equal(film.includes('ra-depart'), step === 0)
   assert.match(film, cargo)
+  work = through(next, work)
   work = next(
     work,
     'task',

@@ -232,7 +232,13 @@
   const place = (z) => W.zones[z][0]
   const cuts = new WeakMap()
   const drive = (s) => s.bench?.job.kind === 'drive'
-  const progress = (b) => Math.floor((b.duration * b.step) / b.segments) / b.duration
+  const worked = (s) => Math.floor((s.bench.duration * s.bench.step) / s.bench.segments) + Bench.driven(s)
+  const progress = (s) => worked(s) / s.bench.duration
+  function action(old, c, key) {
+    const prior = Driving.observe(old)
+    const moved = !!c && (prior.c.step !== c.step || c.done)
+    return { key, moved, passed: prior.passing && c?.brake, prior }
+  }
   function prepare(old, s, [cmd, a]) {
     if (s.mode !== 'city') return
     const prev = cuts.get(old)
@@ -251,20 +257,18 @@
         was: 1,
       })
     } else if (old.journey && s.journey && !s.journey.bus) {
-      const prior = Driving.observe(old)
-      const moved = prior.c.step !== s.journey.cab?.step && !!s.journey.cab
-      const passed = prior.passing && s.journey.cab?.brake
-      const motion = { key: cmd === 'drive' ? a : '', moved, passed, prior }
+      const motion = action(old, s.journey.cab, cmd === 'drive' ? a : '')
       cuts.set(s, { was: Driving.position(old.journey), motion })
     } else if (drive(old) && s.loc !== old.loc && !s.loaded) {
       cuts.set(s, {
         road: prev?.road || { ...old.job, started: old.bench.started },
         unload: old.job,
-        was: progress(old.bench),
+        was: progress(old),
       })
     } else if (drive(s)) {
-      const road = prev?.road || { from: s.job.from, to: s.job.to, started: old.bench?.started ?? old.t }
-      cuts.set(s, { road, depart: cmd === 'deliver', was: old.bench ? progress(old.bench) : 0 })
+      const road = prev?.road || { ...s.job, started: s.job.attendance?.start ?? old.bench?.started ?? old.t }
+      const motion = cmd === 'drive' && Driving.active(old) ? action(old, s.bench.cab, a) : undefined
+      cuts.set(s, { road, depart: cmd === 'deliver', was: old.bench ? progress(old) : 0, motion })
     } else if (cmd === 'travel' && s.journey) cuts.set(s, { depart: true, was: 0 })
   }
   function scene(s, road, part, stage, high = false, cockpit) {
@@ -489,14 +493,16 @@
     const b = s.bench
     if (!drive(s)) return ''
     const j = s.job
-    const road = cuts.get(s)?.road || { ...j, started: b.started }
+    const road = cuts.get(s)?.road || { ...j, started: j.attendance?.start ?? b.started }
     const route = j.route || W.road({ ...s, t: road.started }, j.from, j.to, true)
-    const arrival = s.t + (b.duration - Math.floor((b.duration * b.step) / b.segments)) * 60
+    const arrival = s.t + (b.duration - worked(s)) * 60
+    const cockpit = Driving.active(s) && Driving.observe(s)
+    const report = b.cab?.done && b.cab.report ? Driving.observe(s).report : ''
     const r = Parking.scout(s, j.to, arrival)
     return (
-      scene(s, road, progress(b), 'haul', r.high).film +
+      scene(s, road, progress(s), 'haul', r.high, cockpit).film +
       '<small class="route-caption">' +
-      (b.step === 0 ? route.via + '　→　' + place(j.to) : r.text) +
+      (report || (b.step === 0 ? route.via + '　→　' + place(j.to) : r.text)) +
       '</small>'
     )
   }

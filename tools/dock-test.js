@@ -36,6 +36,7 @@ const act = (s, key, v = '') => step(s, 'dock', key, v)
 function arrival(s) {
   let r = step(s, 'deliver')
   while (r.bench) {
+    r = require('./follow-route.js').through(step, r)
     const task = r.bench.task
     r = step(
       r,

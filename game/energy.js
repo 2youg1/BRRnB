@@ -222,6 +222,7 @@
     const v = status(s)
     api.assert(v && int(units, 1, v.usable), '这一趟的油电已经留好，表底没有余量。')
     write(s).raw -= units
+    if (s.job?.route) s.job.roadSpent = (s.job.roadSpent || 0) + units
   }
   function arrived(s) {
     if (s.tank) s.tank.last = s.t
@@ -230,6 +231,8 @@
     if (s.refueling !== undefined) return false
     if (s.pumpShift !== undefined && !int(s.pumpShift, 0, s.t)) return false
     const p = s.job?.route
+    const used = s.job?.roadSpent
+    if (used !== undefined && (!s.job.stow || !p || !int(used, 1, p.energy?.to))) return false
     if (p !== undefined) {
       const e = p?.energy
       if (
@@ -245,7 +248,7 @@
         !int(e.delay, 0, p.min) ||
         !int(e.stops, 0, 24) ||
         !s.tank ||
-        e.to !== s.tank.raw ||
+        e.to !== s.tank.raw + (used || 0) ||
         e.from + e.add - e.used !== e.to ||
         p.km !== e.km ||
         p.fee !== e.purchase + e.toll ||
