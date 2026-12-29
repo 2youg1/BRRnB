@@ -588,7 +588,7 @@
     api.assert(q.to === s.forecourtShift.to && route.fee === q.fuel, '平台已换单。')
     q.stages[2] -= route.energy.delay
     api.pay(s, deposit(q), charge(q), true)
-    api.energy(s, q.energy)
+    api.energy(s, q.energy, o.app)
     return { q, txn: s.l.entries.at(-1).id }
   }
   function collectTruck(s, api) {
