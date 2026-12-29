@@ -737,6 +737,7 @@
     )
   }
   function make(s, p, act) {
+    p.paint = Motorpool.paintwork(s)
     scene = p
     if (p.phase === 'flow' && !p.v.ev && !gear) gear = p.vented ? 1 : 2
     const k = p.phase
