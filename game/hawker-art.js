@@ -428,6 +428,51 @@
       R(20, 24, 45, 4, scarf[1])
       R(20, 25, 45, 1, scarf[3])
     }
+    if (!boss) {
+      if (id === 0 || id === 6) {
+        D([14, 42, 15, 28, 21, 16, 35, 9, 51, 9, 64, 15, 73, 27, 74, 43], ink, 4)
+        D([16, 39, 17, 28, 23, 17, 34, 11, 52, 11, 65, 18, 71, 28, 72, 38], id === 0 ? cream : rose[3], 2)
+        for (const x of [12, 68]) {
+          box(p, x, 36, 10, 18, scarf[3], white)
+          R(x + 2, 39, 4, 11, scarf[1])
+        }
+        if (id === 0) {
+          D([16, 53, 19, 59, 31, 59], ink, 2)
+          R(29, 56, 8, 4, ink)
+          R(30, 57, 4, 1, steel)
+        } else {
+          D([73, 53, 72, 69, 59, 87], ink, 2)
+          R(59, 82, 8, 12, ink)
+          R(60, 84, 6, 7, '#81d5cf')
+        }
+      }
+      if (id === 1 || id === 5) {
+        for (const x of [10, 67]) {
+          R(x, 83, 10, 6, cream)
+          R(x, 84, 10, 2, id === 5 ? cider : '#98c2cb')
+        }
+        R(27, 85, 11, 10, jacket[1])
+        R(28, 87, 9, 3, white)
+        R(30, 91, 3, 2, steel)
+      }
+      if (id === 2 || id === 4) {
+        const hue = id === 2 ? cream : '#ffd476'
+        for (let i = 0; i < 5; i++) E(67 + 5 * Math.cos(i * 1.256), 29 + 5 * Math.sin(i * 1.256), 3, 3, hue)
+        E(66, 29, 3, 3, red)
+        if (id === 4) {
+          R(24, 82, 12, 16, jacket[1])
+          R(26, 76, 2, 11, cream)
+          R(30, 79, 3, 10, red)
+          R(24, 86, 12, 2, jacket[3])
+        }
+      }
+      if (id === 3 || id === 7) {
+        R(18, 78, 20, 17, '#ab8466')
+        for (let i = 0; i < 3; i++) R(21, 82 + i * 3, 13, 1, cream)
+        L(22, 77, 24, 81, ink, 2)
+        if (id === 7) D([19, 48, 24, 61, 37, 65, 47, 67, 58, 62, 66, 48], hair, 4)
+      }
+    }
     for (const x of [16, 72]) {
       E(x, 99, 12, 8, ink)
       E(x, 98, 10, 7, dark)
@@ -479,7 +524,7 @@
     const { rect: R, ellipse: E, line: L, shape: S } = p
     E(70, 90, 54, 11, shade)
     if (small) {
-      const full = v.p?.ladle || v.done
+      const full = v.p?.ladle
       E(70, 85, 30, 9, ink)
       E(70, 82, 28, 8, '#9d4a37')
       S([19, 53, 121, 53, 114, 71, 92, 87, 48, 87, 26, 71], ink)
@@ -496,7 +541,18 @@
       E(70, 53, 49, 18, white)
       E(70, 53, 46, 16, '#bf916f')
       E(70, 55, 41, 13, '#ffe3af')
-      if (full) soup(p, 70, 50, 44, 16, v.q)
+      if (full) {
+        soup(p, 70, 50, 44, 16, v.q)
+        if (full === 'rim') {
+          for (let i = 0; i < 25; i++) {
+            const a = i * Math.PI * 0.076
+            const x = 70 + 36 * Math.cos(a)
+            const y = 50 + 11 * Math.sin(a)
+            R(x, y, 3, 2, v.q.recipe.meals ? rust : sun)
+            R(x, y, 2, 1, v.q.recipe.meals ? copper : cream)
+          }
+        }
+      }
       L(92, 52, 121, 20, ink, 6)
       L(92, 51, 121, 19, '#bd7245', 4)
       L(92, 50, 121, 18, cream)
@@ -909,9 +965,9 @@
     R(57, 42, 27, 11, cream)
     R(59, 46, 22, 2, rust)
   }
-  function hob(p, v) {
-    const { ellipse: E, rect: R, line: L, patch, rand } = p
-    const { fire, pan, wind, flap } = v.r
+  function gas(p, v) {
+    const { ellipse: E, rect: R, line: L, rand } = p
+    const { fire, wind, flap } = v.r
     const blown = wind && !flap
     E(141, 145, 125, 26, '#180f2199')
     E(144, 133, 106, 34, black)
@@ -932,6 +988,10 @@
         if (j % 5 === 0 || fire === 3) p.halo(x, y - 3, 15, '#366fff5d')
       }
     }
+  }
+  function hob(p, v) {
+    const { ellipse: E, rect: R, line: L, patch, rand } = p
+    const { fire, pan } = v.r
     for (let i = 0; i < 2; i++) {
       const x = i ? 228 : 20
       box(p, x, 66, 39, 21, '#3a2f39', '#a98c76')
@@ -983,7 +1043,15 @@
     R(0, yard + 3, w, 1, cream)
     R(0, yard + 6, w, 4, '#240e255a')
     p.fade(0, yard, w, h - yard, '#ffba5e11', '#190e295e')
-    if (!work) {
+    if (!v.day) {
+      p.fade(0, yard, w, h - yard, '#09123439', '#0d0c2b70')
+      for (const x of [w * 0.18, w * 0.82]) {
+        p.halo(x, yard + 23, w * 0.28, '#ff9c3363')
+        for (let i = 0; i < 76; i++)
+          R(x + p.rand(74) - 36, yard + p.rand(h - yard), p.rand(9) + 2, 1, '#ffdc8935')
+      }
+    }
+    if (!work || v.r?.glass) {
       p.halo(w / 2, yard + 11, w * 0.4, '#ff8d2e47')
       for (let x = 8; x < w; x += 21) {
         R(x, yard + 3, 7, 1, '#fff7c55e')
@@ -1031,6 +1099,8 @@
       case 'press':
         return dispenser(p, true)
       case 'water':
+        p.ctx.translate(140, 0)
+        p.ctx.scale(-1, 1)
         return dispenser(p, false)
       case 'apron':
         return apron(p)
@@ -1076,6 +1146,12 @@
         610 * a,
         241 * a
       )
+      if (!v.day) {
+        p.fade(x + 20 * a, y + 10 * a, 570 * a, 215 * a, '#1c153e3d', '#0b0d230d')
+        for (const k of [49, 555]) p.halo(x + k * a, y + 99 * a, 74 * a, '#ff7c2a7d')
+        for (const k of [163, 393]) p.halo(x + k * a, y + 114 * a, 105 * a, '#ff944b59')
+        p.halo(x + 297 * a, y + 165 * a, 150 * a, '#ffa44242')
+      }
       if (v.open || v.hire || v.done)
         blit(
           p,
@@ -1101,7 +1177,9 @@
       p.rect(0, yard - 6, w, 2, cream)
       for (const o of v.items.filter((o) => o.role === 'person')) {
         if (o.gone) continue
-        const size = Math.min(o.h * 0.94, o.w * 1.19)
+        const size = Math.min(o.h * (o.chosen ? 0.98 : 0.89), o.w * (o.chosen ? 1.2 : 1.1))
+        o.face = { size, y: yard - size - 4 }
+        const g = v.r.guests.find((g) => o.id === 'guest' + g.i)
         blit(
           p,
           source(88, 108, (b) => face(b, o.number, false, false, o.chosen, o.chosen)),
@@ -1110,6 +1188,18 @@
           size * 0.82,
           size
         )
+        if (g.urgent && v.r.refill) {
+          const flask = v.r.refill === 'flask'
+          blit(
+            p,
+            source(140, 108, (b) => drink(b, v, flask)),
+            o.x - size * 0.02,
+            yard - size * 0.43,
+            size * 0.54,
+            size * 0.4
+          )
+          o.face.drink = true
+        }
       }
     }
     bench(p, v)
@@ -1122,7 +1212,13 @@
         y = o.y - (pic.height * z) / 2
       o.picture = pic
       o.bounds = [x, y, pic.width * z, pic.height * z]
-      if (!wk) blit(p, pic, ...o.bounds)
+      if (wk)
+        blit(
+          p,
+          source(288, 186, (b) => gas(b, v)),
+          ...o.bounds
+        )
+      else blit(p, pic, ...o.bounds)
     }
   }
   function fx(p, v, t, elapsed) {
@@ -1157,7 +1253,7 @@
       }
     }
     if (!work && (v.open || v.hire || v.done)) {
-      steam(truck.x + 100 * truck.a, truck.y + 131 * truck.a, truck.a)
+      if (!v.items.some((o) => o.id === 'guide')) steam(truck.x + 100 * truck.a, truck.y + 131 * truck.a, truck.a)
       if (t % 4.1 > 3.93)
         blit(
           p,
@@ -1169,6 +1265,7 @@
         )
     }
     for (const o of v.items) {
+      if (o.face?.drink) steam(o.x + o.face.size * 0.24, yard - o.face.size * 0.36, o.face.size / 159)
       if (!o.picture) continue
       const [x, y, a, b] = o.bounds
       if (o.art === 'wok') {
@@ -1194,6 +1291,15 @@
           }
           p.halo(o.x, y + b * 0.79, a * 0.21, '#006aff1d')
         }
+        if (v.scorch) {
+          for (let j = 0; j < 16; j++) {
+            const u = (t * 1.2 + j * 0.076) % 1
+            const xx = o.x + Math.sin(j * 7 + u) * a * 0.25
+            const yy = y + b * (0.4 - 0.21 * u) - lift
+            R(xx, yy, 2, 2, j % 3 ? cider : cream)
+          }
+          p.halo(o.x, y + b * 0.42 - lift, a * 0.26, '#ff640539')
+        }
         if (pan.turns) steam(o.x, y + b * 0.36 - lift, a / 162, pan.brown >= 7)
       }
       if (
@@ -1209,19 +1315,78 @@
       ) {
         const end = v.items.find((z) => z.role === 'drink')
         if (end) {
-          const d = (t * 4) % 1
-          const tx = x + a * 0.77,
-            ty = y + b * 0.6
-          for (let i = 0; i < 22; i++) {
-            const u = (i + d) / 22
-            const xx = tx + (end.x - tx) * u,
-              yy = ty + (end.y - ty - b * 0.23) * u - 26 * Math.sin(Math.PI * u)
-            R(xx, yy, 3, 4, o.art === 'press' ? cider : frost)
+          const fruit = o.art === 'press'
+          const sign = fruit ? 1 : -1
+          const tx = x + a * (fruit ? 0.765 : 0.235)
+          const ty = y + b * 0.61
+          const hue = fruit ? cider : frost
+          const held = v.grip?.type === o.art
+          const u = held ? 0 : Math.min(1, elapsed / 0.28)
+          const [ex, ey, ew, eh] = end.bounds
+          const top = ey + eh * (end.art === 'cup' ? 0.3 : 0.139)
+          const unit = Math.max(0.52, Math.min(1.24, ew / 121))
+          const px = tx + (end.x - tx) * u - sign * unit * 14 * u
+          const py = ty + 9 + (top - ty - 23) * u - 12 * Math.sin(u * Math.PI)
+          const tilt = u >= 1 ? Math.min(1, (elapsed - 0.28) / 0.1) : 0
+          if (held) {
+            const m = v.m
+            const juice = m.juice + (fruit ? v.grip.quantity : 0)
+            const level = m.level + v.grip.quantity
+            const mix = { ...v, m: { ...m, juice, pulp: juice / m.n, level } }
+            blit(
+              p,
+              source(140, 108, (b) => drink(b, mix, end.art === 'flask')),
+              ex,
+              ey,
+              ew,
+              eh
+            )
+            p.line(tx, ty, tx, ty + 16, hue, 3)
+            R(tx, ty + ((t * 36) % 7), 1, 4, white)
           }
+          if (tilt > 0.25) {
+            p.line(end.x - 3 * sign, py + 7 * unit, end.x, top, hue, 4)
+            p.line(end.x - 3 * sign, py + 8 * unit, end.x, top, white)
+            R(end.x - 4, top - 2, 8, 2, cream)
+          }
+          p.ctx.save()
+          p.ctx.translate(round(px), round(py))
+          p.ctx.scale(unit * sign, unit)
+          p.ctx.rotate(tilt * 0.75)
+          box(p, -23, -1, 18, 14, blue, steel)
+          R(-19, 3, 8, 6, ink)
+          p.shape([-14, -5, 15, -5, 9, 2, 8, 18, -11, 18], ink)
+          p.shape([-12, -3, 12, -3, 7, 2, 6, 16, -9, 16], steel)
+          R(-7, 2, 11, 12, hue)
+          R(-6, 1, 9, 2, white)
+          for (let i = 0; i < 3; i++) R(0, 4 + i * 4, 5, 1, cream)
+          E(-20, 9, 8, 9, ink)
+          E(-20, 9, 6, 7, '#dc855a')
+          E(-19, 5, 4, 3, '#ffc686')
+          p.ctx.restore()
         }
       }
     }
-    if (!vDay) p.fade(0, 0, w, 24, '#120b2237', '#120b2200')
+    if (v.grip?.pointer) {
+      const [x, y] = v.grip.pointer
+      const edge = v.grip.type === 'rim'
+      const direction = edge ? -1 : 1
+      E(x, y + 5, 18, 6, shade)
+      p.line(x, y, x + 25 * direction, y - 31, ink, 6)
+      p.line(x, y - 1, x + 25 * direction, y - 32, copper, 4)
+      p.line(x, y - 2, x + 25 * direction, y - 33, cream)
+      E(x, y, 17, 7, ink)
+      E(x, y - 1, 16, 6, steel)
+      E(x, y - 2, 13, 4, edge ? copper : '#efb84a')
+      R(x - 5, y - 4, 6, 2, white)
+      R(x + 3, y - 3, 4, 2, '#acc55f')
+      steam(x, y - 2, 0.75)
+    }
+    if (!vDay) {
+      p.fade(0, 0, w, 24, '#120b2237', '#120b2200')
+      p.fade(0, 0, w * 0.17, v.h, '#0d0e313e', '#13102900', false)
+      p.fade(w * 0.83, 0, w * 0.17, v.h, '#13102900', '#0d0e313e', false)
+    }
   }
   function paint(root, v, stillMode) {
     const canvas = root.querySelector('.hw-scene')

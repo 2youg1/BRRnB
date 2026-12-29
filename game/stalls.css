@@ -142,6 +142,9 @@
   font-size: 0.96em;
   pointer-events: none;
 }
+button.hw-object span {
+  pointer-events: auto;
+}
 .hw-object.paper span,
 .hw-object.brass span,
 .hw-world .hw-give {
@@ -371,5 +374,92 @@
   to {
     scale: 1;
     filter: brightness(1);
+  }
+}
+
+.hw-flavor.smoke {
+  color: #ffc18c;
+  background: #562529e6;
+}
+#panels:has(.hawker.stage):not(.resting) ~ #notice {
+  top: 62px;
+  left: 8px;
+  width: max-content;
+  max-width: min(42vw, 384px);
+  bottom: auto;
+  translate: none;
+  padding: 0.4em 0.65em;
+  font:
+    15px/1.1 'Fusion Pixel SC',
+    monospace;
+  color: #ffe6be;
+  background: #1c152bee;
+  border-color: #d68b51;
+}
+#panels:has(.hawker.stage) ~ #payment {
+  justify-content: end;
+  right: 120px;
+}
+#panels:has(.hawker.stage) ~ #payment .payment-stub {
+  font-family: 'Fusion Pixel SC', monospace;
+  box-shadow: 0 2px #1b1027;
+  border-radius: 0;
+  background: #f6d9a0;
+  border-color: #452232;
+  color: #702632;
+  padding: 4px 8px;
+}
+#panels:has(.hawker.stage) ~ #payment .payment-stub svg {
+  display: none;
+}
+#panels:has(.hawker.stage) ~ #payment span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#panels:has(.hawker.stage) ~ #payment .payment-stub b {
+  font-size: 17px;
+  font-weight: 400;
+}
+#panels:has(.hawker.stage) ~ #payment small {
+  font-size: 14px;
+}
+@media (max-width: 940px) {
+  #panels:has(.hawker.stage) ~ #payment {
+    top: 56px;
+    right: 10px;
+  }
+}
+
+.hw-short .hw-meta {
+  top: 3px;
+  left: 4px;
+  font-size: 0.9em;
+  padding: 0.16em 0.32em;
+}
+.hw-short .hw-order {
+  font-size: 0.95em;
+  padding: 0.1em 0.4em;
+}
+.hw-short .hw-flavor {
+  padding: 0.05em;
+}
+.hw-short .hw-object.valve span {
+  padding: 0.12em 0.54em;
+}
+@media (max-height: 469px) and (min-width: 500px) {
+  #panels:has(.hawker.stage) ~ #payment {
+    top: 3px;
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+    width: max-content;
+  }
+  #panels:has(.hawker.stage) ~ #payment .payment-stub {
+    padding: 0 3px;
+  }
+  #panels:has(.hawker.stage) ~ #payment .payment-stub b,
+  #panels:has(.hawker.stage) ~ #payment small {
+    font-size: 13px;
   }
 }
