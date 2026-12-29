@@ -54,6 +54,13 @@ def sunset(browser, url, _work):
         g.go('produce:leave')
         assert 'produceShift' not in g.data() and g.data()['l']['cash'] == before['l']['cash']
         assert page.locator('.pm-room').count() == 0
+    g.fixture(28*24+8, 0)
+    g.go('nav:area:0','nav:aisle:market','produceview:neighbor')
+    assert '霜斑' in page.locator('.pm-say').inner_text()
+    shot(g, 'ice')
+    g.go('produce:stall:0','produceview:say','produceview:say','produceview:say')
+    assert '桥' in page.locator('.pm-say').inner_text()
+    g.go('produce:back','produce:leave')
     g.close()
     print('Produce last-minute entry, closed market, reload, exit and no payment in both districts passed', flush=True)
 
@@ -71,6 +78,9 @@ def shop(browser, url, _work):
     state = lambda: g.data()['produceShift']
     beam = lambda: state()['beam']
     shot(g, 'open')
+    g.go('produceview:neighbor','produceview:neighbor')
+    assert '葱' in page.locator('.pm-say').inner_text()
+    shot(g, 'chat')
     g.go('produce:stall:0', 'produceview:say')
     shot(g, 'shop')
     g.go('produce:lot:f17', 'produce:pick:0')
@@ -114,6 +124,7 @@ def shop(browser, url, _work):
     assert beam()['trim'] == -1
     g.go('produce:tag')
     assert '沉' in page.locator('.pm-error').inner_text()
+    shot(g, 'heavy')
     g.go('produce:less')
     assert page.locator('.pm-dial b').inner_text() == '平'
     page.keyboard.press('Escape')
@@ -132,6 +143,9 @@ def shop(browser, url, _work):
     drag(page, pos('.pm-cord', .22), pos('.pm-cord', .85))
     assert state()['tied'] == [True, False]
     shot(g, 'bound')
+    drag(page,pos('.pm-bag[data-i="0"]', .72),pos('.pm-bag[data-i="0"]', .31))
+    assert state()['tied'] == [False, False]
+    g.go('produce:tie:0')
     drag(page, pos('.pm-pay'), pos('.pm-person'))
     paid = g.data()
     assert paid['l']['cash'] == before['l']['cash']-200
@@ -171,7 +185,22 @@ def narrow(browser, url, _work):
     g.button('produce:pick:0').tap()
     g.button('produce:flip').tap()
     shot(g, 'narrow-turn')
-    g.button('produce:pan').tap()
+    touch = page.context.new_cdp_session(page)
+    def send(kind, position=None):
+        points = [] if position is None else [dict(x=position[0], y=position[1])]
+        touch.send('Input.dispatchTouchEvent', dict(type='touch'+kind, touchPoints=points))
+    source = point(page,'.pm-pick[data-i="0"]')
+    target = point(page,'.pm-pan')
+    send('Start',source)
+    send('Move',target)
+    send('Cancel')
+    assert not g.data()['produceShift']['beam']['pan'] and not page.locator('.pm-ghost').count()
+    send('Start',source)
+    send('Move',((source[0]+target[0])/2,(source[1]+target[1])/2))
+    send('Move',target)
+    send('End')
+    assert g.data()['produceShift']['beam']['pan']
+    touch.detach()
     page.locator('.pm-slide').focus()
     for _ in range(9):
         page.keyboard.press('ArrowRight')

@@ -17,17 +17,18 @@
   const ink = (k, i = 0) => 'data-ink="' + k + '" data-i="' + i + '"'
   const carry = (id) => ' data-drag="' + id + '"'
   const target = (id) => ' data-drop="' + id + '"'
-  const art = (q) => Aisle.art(q, true)
+  const art = (q) => ProduceArt.garden(q) || Aisle.art(q, true)
   const sideIcon = (id) => ({ egg: 'f11', fruit: 'f162', veg: 'f188' })[id] || id
   const imageOf = (id) => art(Provisions.item(sideIcon(id)))
   function offer() {
     const k = s.produceShift.beam
     const { q, item } = P.beam(s)
     if (!item) return '“翻过来看。压了的挑出来，我在单子上让一块。”'
-    if (k.cut) return '“谈好少收 ¥' + k.cut + '，按这把拿。换了得另算。”'
+    if (k.cut) return '“谈好少收 ¥' + k.cut + '，按这份拿。换了得另算。”'
     const qty = P.bundleSize(s, q, k.at)
     const line = []
-    if (item.loose && item.mark && k.turned & (1 << k.sample)) line.push('这点伤算一块')
+    if (item.loose && item.mark && k.turned & (1 << k.sample))
+      line.push(item.mark === '冰水多' ? '这点冰水算一块' : '这点伤算一块')
     if (item.loose && item.late) line.push('赶收市再让一块')
     if (q.stock >= qty) line.push(qty + ' 份一捆，整捆再少一块')
     return line.length ? '“' + line.join('。') + '。”' : '“手上这几份刚好够卖。你翻翻背面。”'
@@ -36,7 +37,7 @@
   const short = () => innerHeight < 510
   const depth = () => (narrow() ? 4 : innerWidth < 930 ? 6 : 8)
   const wide = () => (innerWidth >= 870 ? 3 : innerWidth >= 550 ? 2 : 1)
-  let s, off, street, action, talk, spot, panel, aisle, offset, query, filter, sort, round, tried
+  let s, off, street, action, talk, spot, panel, aisle, offset, query, filter, sort, round, tried, lastBag
   function pause() {
     off?.()
     off = null
@@ -70,7 +71,7 @@
       ? 0
       : P.racks(s)[p.rack].some((id) => s.grocer?.day === W.day(s) && s.grocer?.sold[s.loc + '/' + id])
     const beat = W.forecast(s).storm
-      ? '雪堵在桥那头，车上抖下来的冰比鱼还重。'
+      ? '桥面打滑，车上抖下来的冰比鱼还重。'
       : P.closing(s)
         ? '要收市了，果蔬牌价刚描过。'
         : '开市拉的第一车，绳结还冻着呢。'
@@ -93,6 +94,7 @@
     action = a
     talk = ''
     tried = a === 'return'
+    if (a === 'neighbor') talk = neighbor()
     if (a === 'turn') {
       aisle = (+b + P.names.length) % P.names.length
     }
@@ -143,13 +145,14 @@
       talk = events.find((v) => v.title === '铁门落了')?.text || ''
       return
     }
-    if (a === 'lot') round = 0
+    if (a === 'lot' || a === 'stall') round = 0
     if (a === 'stall' && p.rack >= 0) {
       filter = sort = ''
       if (!P.racks(state)[p.rack].some((id) => matches(id, query))) query = ''
       offset = 0
     }
     if (a === 'pack') spot = 0
+    if (['bag', 'tie', 'undo'].includes(a)) lastBag = Number(args[2])
     if (a === 'bid' && p.beam) {
       const b = p.beam
       talk = b.cut
@@ -219,6 +222,35 @@
   const nav = (v) => btn(':back', sign('← ' + v), 'pm-prev')
   const seller = () =>
     btn('view:say', sign(stamp(s.produceShift) + ' · 问问', 'pm-dark'), 'pm-person', ink('vendor'))
+  function windowLot(id) {
+    const ids = P.racks(s)[id]
+    const featured = ids.filter((v) => matches(v, query))
+    const slot = WorldSeed.at(s.seed, W.day(s), 'produce.window', s.loc, id)
+    const best = featured.length ? featured[slot % featured.length] : ids[0]
+    return { q: P.goods(s, best), match: query && featured.length }
+  }
+  function neighbor() {
+    const { q } = windowLot(aisle)
+    const j = round++ % 3
+    if (!j) {
+      if (P.closing(s)) return '“再不进摊，卷闸门一落，整篮都得留下。”'
+      if (W.forecast(s).storm) return '“前头的货车还卡着呢。翻过来，当心霜斑。”'
+      if (!q.stock) return '“' + q.name + '卖完了。瞧瞧旁边那筐。”'
+      const size = P.bundleSize(s, q, s.t)
+      if (q.stock >= size) return '“' + q.name + '拿 ' + size + ' 份，试着叫' + P.sellers[aisle] + '少算一块。”'
+      return '“' + q.name + '就剩 ' + q.stock + ' 份，可别挑太久。”'
+    }
+    if (j === 1)
+      return [
+        '“我就要两根葱。上回老田抹零，给我抹掉两撮根。”',
+        '“别学我，鱼和米带一路，回家就有现成的鱼粥。”',
+        '“桃搁底下？我昨儿就是这么得了瓶桃酱。”',
+        '“大米先入袋，再把软货搁上头。”',
+        '“挑盒角，拎起来就漏的，别往兜里放。”',
+        '“瞧我这双湿袜子。跟鱼挤了一路。”',
+      ][aisle]
+    return W.day(s) % 2 ? '“蓝袋我专留给鱼。没空袋，就拿油纸隔一层。”' : '“要是赶车，巷口买颗茶叶蛋就好。”'
+  }
   function lane() {
     const shop = P.shop(s),
       open = shop.open
@@ -226,18 +258,12 @@
     let text = ''
     for (let i = 0; i < n; i++) {
       const id = (aisle + i) % 6
-      const ids = P.racks(s)[id]
-      const featured = ids.filter((v) => matches(v, query))
-      const best =
-        featured[WorldSeed.at(s.seed, W.day(s), 'produce.window', s.loc, id) % featured.length] ||
-        featured[0] ||
-        ids[0]
-      const q = P.goods(s, best)
+      const { q, match } = windowLot(id)
       const tag = q.stock ? q.name + ' ¥' + q.price : q.reason
       text += btn(
         ':stall:' + id,
         '<span class="pm-flag">' + P.names[id] + '</span>' + sign(open ? tag : '已收市'),
-        'pm-stand' + (query && featured.length ? ' pm-match' : ''),
+        'pm-stand' + (open && P.closing(s) && [0, 2].includes(id) ? ' pm-last' : '') + (match ? ' pm-match' : ''),
         ink('stand', id)
       )
     }
@@ -245,7 +271,7 @@
       ? P.closing(s)
         ? '收市价 · 菜果牌子已换'
         : narrow()
-          ? shop.hours + '　末点清筐'
+          ? shop.hours + '　临收市清筐'
           : '开市 ' + shop.hours + '　最后一小时，菜果清筐'
       : '铁门落了 · 开市 ' + shop.hours
     const seek =
@@ -258,6 +284,9 @@
       '<div class="pm-stands">' +
       text +
       '</div>' +
+      (open
+        ? btn('view:neighbor', sign('搭话', 'pm-dark'), 'pm-neighbor', ink('neighbor', (W.day(s) + s.loc) % 6))
+        : '') +
       say(tried ? '手里这篮还没付钱，交还整篮才能走。' : note) +
       '<div class="pm-road">' +
       btn('view:turn:' + (aisle - 1), '‹ ' + P.names[(aisle + 5) % 6], 'pm-board', ink('slat')) +
@@ -345,11 +374,20 @@
       basket()
     )
   }
+  const blemish = (mark) =>
+    '<i class="pm-bruise' + (mark === '霜斑' ? ' pm-frost' : mark === '冰水多' ? ' pm-wet' : '') + '"></i>'
+  const reveal = {
+    压伤: '背面有一块压伤。',
+    霜斑: '背面结了霜斑。',
+    冰水多: '翻过来，冰水直往下滴。',
+    盒角瘪: '底下的盒角瘪了。',
+    外皮皱: '封皮皱了。',
+  }
   function specimen(q, k, j) {
     const lot = P.bundle(s, q, j)
     const flipped = k.turned & (1 << j)
     const damaged = !!(flipped && lot.mark)
-    const qty = !lot.loose ? '封装' : lot.delta > 0 ? '大把' : '小把'
+    const qty = !lot.loose ? '封装' : lot.delta > 0 ? '大份' : '小份'
     const selected = k.sample === j
     const hidden = selected && k.pan
     const label = hidden
@@ -370,7 +408,7 @@
       (1 + lot.delta * 0.078) +
       '">' +
       art(q) +
-      (damaged ? '<i class="pm-bruise' + (lot.mark === '霜斑' ? ' pm-frost' : '') + '"></i>' : '') +
+      (damaged ? blemish(lot.mark) : '') +
       '</i>'
     return btn(
       hidden ? ':pan' : selected ? ':flip' : ':pick:' + j,
@@ -409,7 +447,12 @@
       '<div class="pm-order">' +
       btn(
         'view:facts',
-        '<b>' + q.name + '　¥' + q.price + '</b>' + small(q.grams + 'g / 份 · 余 ' + q.stock + '　看签'),
+        '<b>' +
+          q.name +
+          '　¥' +
+          q.price +
+          '</b>' +
+          small(q.grams + (short() ? 'g　余 ' : 'g / 份 · 余 ') + q.stock + '　看签'),
         'pm-label'
       ) +
       '<div class="pm-amount">' +
@@ -436,7 +479,7 @@
       const back = b.turned & (1 << b.sample)
       return back
         ? m.item.mark
-          ? '背面有' + m.item.mark + '。' + (m.item.loose ? '“这把不耐放，好商量。”' : '“封口还完整。”')
+          ? reveal[m.item.mark] + (m.item.loose ? '“这份搁不久，好商量。”' : '“封口还完整。”')
           : '背面平整，没摸到伤。'
         : (m.item.loose ? (m.item.delta > 0 ? '有点坠手。' : '比看着轻。') : '封口没破。') +
             '“再摸一下能翻面。' +
@@ -445,7 +488,7 @@
     }
     if (m.ready) return '“正好！盖个戳，给你放篮里。”'
     if (b.poise !== m.position) return '“挪秤砣，对准红线上的 ' + m.want + 'g。”'
-    return m.balance > 0 ? '“盘子沉了，拣点回筐里。”' : '“这头翘了，抓一小把添上。”'
+    return m.balance > 0 ? '“盘子沉了，拣点回筐里。”' : '“这头翘了，再添一点。”'
   }
   function scale() {
     const p = s.produceShift,
@@ -462,7 +505,7 @@
             (1 + (m.item.delta + b.trim) * 0.052) +
             '">' +
             art(q).repeat(Math.min(3, b.qty)) +
-            (b.turned & (1 << b.sample) && m.item.mark ? '<i class="pm-bruise"></i>' : '') +
+            (b.turned & (1 << b.sample) && m.item.mark ? blemish(m.item.mark) : '') +
             '</i>'
           : '') +
         '</div>' +
@@ -630,23 +673,33 @@
   function till(q) {
     const p = s.produceShift
     const cut = p.lines.reduce((n, l) => n + l.cut, 0)
+    const ticket =
+      !p.side && Grocer.coupon(s)
+        ? btn(':coupon', sign(p.coupon ? '撤券' : '满30抵6', 'pm-red'), 'pm-ticket')
+        : ''
     const label =
       (p.side ? (p.lines[0] ? P.goods(s, p.point).name : '巷口小菜') : q.count + ' 件') +
-      '　' +
+      (ticket ? ' ' : '　') +
       (p.lines.length ? '¥' + q.total : '即食')
     return (
-      '<div class="pm-price"><b>' +
+      '<div class="pm-price"><div class="pm-cost"><b>' +
       label +
       '</b>' +
-      small(
-        (cut ? '已让 ¥' + cut + '　' : '') +
-          (p.coupon ? '用券 ¥6　' : '') +
-          (p.lines.length ? '结账取货 ' + q.min + ' 分钟' : '茶叶蛋 · 拌菜 · 水果')
-      ) +
+      ticket +
       '</div>' +
-      (!p.side && Grocer.coupon(s)
-        ? btn(':coupon', sign(p.coupon ? '撤券' : '满30抵6', 'pm-red'), 'pm-ticket')
-        : '')
+      small(
+        [
+          cut ? '已让 ¥' + cut : '',
+          q.discount ? '用券 ¥' + q.discount : '',
+          p.lines.length
+            ? (narrow() && (cut || q.discount) ? '取货 ' : '结账取货 ') + q.min + ' 分钟'
+            : '茶叶蛋 · 拌菜 · 水果',
+        ]
+          .filter(Boolean)
+          .map((v) => '<span>' + v + '</span>')
+          .join(' ')
+      ) +
+      '</div>'
     )
   }
   function pack() {
@@ -667,7 +720,11 @@
       till(q) +
       (p.side ? exit() : nav('再挑挑')) +
       say(msg) +
-      (done ? invoice(q) : p.side ? side() : parcels()) +
+      (p.lines.length && p.lines.every((l, i) => P.packed(p, i) >= 0)
+        ? invoice(q)
+        : p.side
+          ? side()
+          : parcels()) +
       '<div class="pm-bags">' +
       parcel(0) +
       (p.side ? '' : parcel(1)) +
@@ -753,6 +810,7 @@
     let env,
       frame = 0,
       interval,
+      swing,
       drag,
       swallow = false
     const base = p.beam ? P.beam(state) : null
@@ -786,18 +844,25 @@
     if (same && ['stall', 'lot', 'back', 'pack', 'pay'].includes(action))
       pop(root, [{ opacity: 0.72 }, { opacity: 1 }], 165)
     if (['pan', 'more', 'less', 'zero', 'slide'].includes(action)) {
-      pop(root.querySelector('.pm-load'), [
-        { translate: '0 -5px' },
-        { translate: '0 7px' },
-        { translate: '0 -3px' },
-        { translate: '0' },
-      ])
-      pop(root.querySelector('.pm-dial canvas'), [
-        { rotate: '-7deg' },
-        { rotate: '3deg' },
-        { rotate: '-1deg' },
-        { rotate: '0deg' },
-      ])
+      if (!still && base) {
+        const force = action === 'less' || action === 'zero' || (action === 'pan' && !p.beam.pan) ? -1 : 1
+        const kick = force * (action === 'pan' ? 0.32 : action === 'slide' ? 0.11 : 0.17)
+        const at = performance.now()
+        const bounce = (now) => {
+          const t = Math.min(1, Math.max(0, (now - at) / 300))
+          const offset = kick * Math.sin(t * 13) * (1 - t) ** 2
+          ProduceArt.dial(root, env, base.balance / base.tick, offset)
+          if (t < 1) swing = requestAnimationFrame(bounce)
+        }
+        swing = requestAnimationFrame(bounce)
+        const load = root.querySelector('.pm-load')
+        pop(load, [
+          { translate: '0 ' + force * -4 + 'px' },
+          { translate: '0 ' + force * 6 + 'px' },
+          { translate: '0 ' + force * -2 + 'px' },
+          { translate: load.style.translate },
+        ])
+      }
       if (action === 'zero') pop(root.querySelector('.pm-zero'), [{ translate: '0 4px' }, { translate: '0 0' }])
       if (action === 'more' || action === 'less') {
         const r = root.querySelector('.pm-pan').getBoundingClientRect()
@@ -819,6 +884,8 @@
         )
       }
     }
+    if (action === 'say' || action === 'neighbor')
+      pop(root.querySelector('.pm-say'), [{ translate: '-50% 8px' }, { translate: '-50% 0' }], 150)
     if (action === 'pick')
       pop(root.querySelector('.pm-picked .pm-sample-pic'), [
         { translate: '0' },
@@ -834,8 +901,30 @@
       ])
     if (action === 'flip')
       pop(root.querySelector('.pm-picked .pm-sample-pic'), [{ scale: '-.8 1' }, { scale: '1 1' }])
-    if (action === 'tie' || action === 'bag')
-      pop(root.querySelector('.pm-bags'), [{ translate: '0 -7px' }, { translate: '0 4px' }, { translate: '0' }])
+    if (action === 'tie' || action === 'bag' || action === 'undo') {
+      const knot = action === 'tie'
+      const i = lastBag
+      const wrap = root.querySelector('.pm-bag[data-i="' + i + '"]')
+      pop(
+        wrap?.querySelector('.pm-lip'),
+        knot
+          ? [
+              { translate: '-42% -50%', scale: 1.4 },
+              { translate: '0 7px', scale: 0.9 },
+              { translate: '0', scale: 1 },
+            ]
+          : [
+              { translate: '0 -43%', rotate: '-11deg' },
+              { translate: '0 9px', rotate: '7deg' },
+              { translate: '0', rotate: '0deg' },
+            ]
+      )
+      pop(wrap?.closest('.pm-wrap')?.querySelector('.pm-cord'), [
+        { scale: '.3 1' },
+        { scale: '1.08 1' },
+        { scale: '1 1' },
+      ])
+    }
     if (action === 'pay')
       pop(root.querySelector('.pm-receipt'), [{ translate: '0 -32px' }, { translate: '0 0' }], 360)
     if (action === 'turn' || action === 'page') {
@@ -863,6 +952,7 @@
       stop()
       controller.abort()
       clearInterval(interval)
+      cancelAnimationFrame(swing)
     }
     const cancel = () => {
       if (drag) swallow = true
@@ -889,6 +979,7 @@
     )
     function slide(d, x) {
       const r = d.el.getBoundingClientRect()
+      x -= d.grip
       d.pos = Math.max(0, Math.min(20, Math.round((20 * (x - r.left)) / r.width)))
       const target = scales[0].position
       if (Math.abs((20 * (x - r.left)) / r.width - target) < 0.65) d.pos = target
@@ -901,8 +992,15 @@
       swallow = false
       const el = e.target.closest('[data-drag]')
       if (!el) return
+      if (base) {
+        cancelAnimationFrame(swing)
+        for (const animation of root.querySelector('.pm-load').getAnimations()) animation.cancel()
+        needle(p.beam.poise)
+      }
       drag = { id: e.pointerId, el, x: e.clientX, y: e.clientY, kind: el.dataset.drag }
       if (drag.kind === 'slide') {
+        const weight = el.querySelector('.pm-weight').getBoundingClientRect()
+        drag.grip = e.target.closest('.pm-weight') ? e.clientX - weight.left - weight.width / 2 : 0
         el.setPointerCapture(e.pointerId)
         swallow = true
         slide(drag, e.clientX)
@@ -981,6 +1079,7 @@
         return send('tie', b)
       if (d.kind === 'pay' && document.elementFromPoint(e.clientX, e.clientY)?.closest('.pm-person,.pm-price'))
         return send('pay', b)
+      if (d.kind === 'hold' && drop === 'drop' && Number(b) === p.held) return send('drop')
       if (d.kind === 'pick') {
         const i = Number(d.el.dataset.i)
         const k = p.beam
@@ -995,11 +1094,18 @@
         if (drop === 'tag') send('tag')
       } else if (['more', 'less'].includes(d.kind) && drop === 'pan') send(d.kind)
       else if (d.kind === 'liner' && drop === 'bag') send('line', dest.dataset.i)
+      else if (
+        d.kind === 'bag' &&
+        a === 'undo' &&
+        Math.abs(e.clientX - d.x) > rect.width * 0.28 &&
+        Math.abs(e.clientY - d.y) < rect.height * 0.52
+      )
+        send('undo', b)
       else if (d.kind === 'bag' && a === 'lift') {
         if (drop === 'bag' && dest.dataset.i !== b) {
           send('lift', b)
           if (s.produceShift?.held >= 0) send('bag', dest.dataset.i)
-        } else if (document.elementFromPoint(e.clientX, e.clientY)?.closest('.pm-side,.pm-waiting'))
+        } else if (document.elementFromPoint(e.clientX, e.clientY)?.closest('.pm-side,.pm-waiting,.pm-sum'))
           send('lift', b)
       } else if (d.kind === 'tag' && drop === 'pan') send('tag')
       else if (['side', 'hold'].includes(d.kind) && drop === 'bag') {
