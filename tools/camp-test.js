@@ -117,6 +117,11 @@ deny({ ...coins, l: { ...coins.l, notes: exact - 1 } }, 'camp', 'park', 480)
 const allowed = step(coins, 'camp', 'park', 480)
 assert.deepEqual(allowed.l, coins.l)
 assert.deepEqual(allowed.p, coins.p)
+const withUsage = structuredClone(base)
+assert(Power.spend(withUsage, 'wallet', 9, W.phoneTemp(withUsage)))
+const preview = step(withUsage, 'camp', 'park', 480)
+assert.deepEqual(preview.p, withUsage.p)
+assert.deepEqual(preview.phoneUse, withUsage.phoneUse)
 const gate = step(base, 'camp', 'park', 480)
 for (const cmd of [
   ['camp', 'choose', choice(gate, 'lock')],

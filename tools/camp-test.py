@@ -25,7 +25,14 @@ def load(game, large=False, drunk=False):
 def photo(game, name):
     game.layout()
     page = game.page
-    clip = page.locator(".sheet").bounding_box()
+    stage = page.locator("#panels > .stage.camp")
+    clip = stage.bounding_box()
+    assert clip == dict(x=0, y=0, **page.viewport_size)
+    assert not page.locator("#panels > .veil, #panels > [role=dialog]").count()
+    assert not page.locator("#world").is_visible()
+    assert stage.locator("canvas").evaluate(
+        "el => el.getContext('2d').getImageData(370,200,1,1).data[3]===255"
+    )
     page.wait_for_timeout(320)
     page.screenshot(path=web["root"] / "local" / ("camp-" + name + ".png"), clip=clip)
     assert page.evaluate("key => W.validSave(JSON.parse(localStorage.getItem(key)))", key)
@@ -70,6 +77,10 @@ def test_drive(browser, url, _):
     assert page.locator(".cp-scene").evaluate("x=>x.getAnimations({subtree:true}).length") > 0
     photo(game, "entry")
     before = data()
+    page.locator('[data-space="beam"]').hover()
+    assert "限高" in page.locator(".cp-message").inner_text()
+    page.mouse.move(5, 5)
+    assert "白线" in page.locator(".cp-message").inner_text()
     go("campview:kiosk")
     page.locator('[data-space="lock"]').click()
     assert data() == before
