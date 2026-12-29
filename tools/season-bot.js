@@ -199,6 +199,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     subscriptions = {},
     actions = {}
   let waterpostInputs = 0,
+    mobileInputs = 0,
     retailInputs = 0,
     roadInputs = 0,
     pedalStrokes = 0
@@ -321,9 +322,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     }
     if (args[0] === 'waterpost') waterpostInputs++
     if (args[0] === 'retail' && args[1] !== 'door') retailInputs++
+    if (args[0] === 'mobile' && args[1] !== 'door') mobileInputs++
     assert.ok(
-      ++calls - roadInputs - retailInputs - waterpostInputs < 7000 &&
+      ++calls - roadInputs - retailInputs - waterpostInputs - mobileInputs < 7000 &&
         waterpostInputs < 5400 &&
+        mobileInputs < 2100 &&
         retailInputs < 3600 &&
         roadInputs < 7200 &&
         pedalStrokes < 4800,
