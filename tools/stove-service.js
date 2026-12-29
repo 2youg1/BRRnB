@@ -1,9 +1,13 @@
 'use strict'
 const go = (a, b = '') => ['kitchen', a, String(b)]
 function handles(s, cmd, a) {
-  return (cmd === 'kitchen' && ['start', 'wash', 'reheat'].includes(a)) || (cmd === 'platform' && a === 'reheat')
+  return (
+    (cmd === 'kitchen' && ['start', 'wash', 'reheat', 'charge'].includes(a)) ||
+    (cmd === 'platform' && a === 'reheat')
+  )
 }
 function first(s, cmd, a, b) {
+  if (a === 'charge') return go('dock', Kitchen.charge(s).fee)
   if (a === 'wash') return go('soak', Kitchen.wash(s).fee)
   if (a === 'reheat') return go('steam', (cmd === 'platform' ? 'p' : 'k') + b)
   const [mode, ...ids] = b.split('-')
@@ -16,6 +20,7 @@ function command(s, ...args) {
   const q = s.cooking
   if (!q) return first(s, ...args)
   const p = Stove.replay(q)
+  if (p.cell) return p.fed ? go('seal', q.id) : p.plugged ? go('feed', q.id) : go('plug')
   if (p.wash) {
     if (!p.wet) return go('wet')
     for (let i = 0; i < 4; i++) if (!(p.brushed & (1 << i))) return go('rub', i)

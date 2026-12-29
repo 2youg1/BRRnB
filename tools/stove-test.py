@@ -52,6 +52,10 @@ def kitchen(browser,url,_work):
         g.go('nav:area:0','nav:pantry','nav:kitchen')
     first=g.data()
     shot(g,'门口')
+    touch(page,'person')
+    assert '借灶' in page.locator('.st-bottom').inner_text()
+    page.screenshot(path=folder/'灶边-阿玉.png')
+    touch(page,'cat')
     object_at(page,'lot1').drag_to(object_at(page,'tray'))
     assert object_at(page,'pick1').count()
     touch(page,'lot2')
@@ -59,6 +63,16 @@ def kitchen(browser,url,_work):
     assert first==g.data()
     touch(page,'hire')
     assert g.data()['l']['cash']==first['l']['cash']-900
+    food=object_at(page,'food1').bounding_box()
+    x,y=food['x']+food['width']*.5,food['y']+food['height']*.5
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x-8,y-22,steps=3)
+    assert page.locator('.st-ghost').is_visible()
+    web['freeze_and_return'](page)
+    page.mouse.up()
+    assert not page.locator('.st-ghost').count()
+    assert not g.data()['cooking']['turns']
     object_at(page,'food1').drag_to(object_at(page,'pot'))
     assert not g.data()['cooking']['turns']
     assert '冲洗' in page.locator('.st-bottom').inner_text()
@@ -70,6 +84,11 @@ def kitchen(browser,url,_work):
     touch(page,'jug','jug','pot','flame','flame','lid','timer')
     assert object_at(page,'lid').inner_text()=='揭盖'
     shot(g,'焖煮')
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    quiet=g.data()
+    page.wait_for_timeout(250)
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    assert quiet==g.data()
     g.go('escape')
     hold=g.data()
     assert page.locator('#panels.resting').count()
@@ -78,8 +97,12 @@ def kitchen(browser,url,_work):
     assert hold==g.data()
     g.go('close')
     assert object_at(page,'lid').inner_text()=='揭盖'
-    g.reload()
-    assert g.data()['cooking']['turns']==hold['cooking']['turns']
+    g.go('escape')
+    paused=g.data()
+    page.reload(wait_until="domcontentloaded")
+    assert g.data()==paused
+    g.go("continue")
+    assert object_at(page,'lid').inner_text()=='揭盖'
     touch(page,'timer','lid')
     object_at(page,'food1').drag_to(object_at(page,'sink'))
     board=object_at(page,'board').bounding_box()
@@ -101,6 +124,16 @@ def kitchen(browser,url,_work):
     shot(g,'带走')
     touch(page,'eat')
     assert not g.data()['kitchen']['boxes']
+    before=g.data()
+    touch(page,'charge')
+    object_at(page,'plug').drag_to(object_at(page,'inlet'))
+    assert before['l']['cash']==g.data()['l']['cash']
+    shot(g,'接电')
+    g.reload()
+    touch(page,'switch')
+    assert g.data()['provisions']['cells']==360
+    assert g.data()['l']['cash']==before['l']['cash']-900
+    touch(page,'inlet')
     g.go('close')
     assert not page.locator('.st-kitchen').count()
     g.close()
@@ -152,4 +185,4 @@ def reheating(browser,url,_work):
 
 
 if __name__=='__main__':
-    check(kitchen,compact,reheating)
+    check(kitchen,compact,reheating,history=True)

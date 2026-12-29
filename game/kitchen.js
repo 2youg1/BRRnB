@@ -435,7 +435,12 @@
       expires,
     })
     delete s.cooking
-    api.note(s, blend(q.ids, q.mode, q.score).name, Stove.taste(state))
+    const saved = Stove.saved(state)
+    api.note(
+      s,
+      blend(q.ids, q.mode, q.score).name,
+      Stove.taste(state) + (saved ? ' 趁焖煮腾出手，省了 ' + saved + ' 分钟。' : '')
+    )
   }
   function wash(s) {
     const soap = has(s, 'd35'),
@@ -469,7 +474,7 @@
   }
   function act(s, cmd, a, b, api) {
     if (cmd !== 'kitchen') return false
-    const { assert, note, advance, counter } = api
+    const { assert, note, advance } = api
     if (s.cooking) return Stove.work(s, a, b, api)
     if (a === 'eat' || a === 'discard') {
       const q = boxes(s).find((r) => String(r.id) === String(b))
@@ -493,15 +498,7 @@
       }
     } else {
       assert(!s.shift && !s.bench && !s.journey && !s.vendor?.shift, '交班后再开灶。')
-      if (a !== 'charge') return Stove.open(s, a, b, api)
-      {
-        const q = charge(s)
-        assert(!q.reason, q.reason)
-        counter(s, '独立储能箱 · 充电', q.fee)
-        advance(s, q.min)
-        Provisions.ensure(s).cells += q.qty
-        note(s, '储能箱', '补了 ' + q.qty + ' 格。与手机分开计电。')
-      }
+      return Stove.open(s, a, b, api)
     }
     return true
   }

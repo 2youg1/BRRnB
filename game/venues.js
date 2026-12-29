@@ -46,6 +46,7 @@
     return true
   }
   function clear(s) {
+    delete s.cooking
     for (const key of keys) delete s[key + 'Shift']
   }
   const locations = [
