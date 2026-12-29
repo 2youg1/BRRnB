@@ -1,0 +1,439 @@
+;(() => {
+  'use strict'
+  const notes = [10000, 5000, 2000, 1000]
+  const denominations = [20, 50, 100, 300]
+  const labels = {
+    loan: '周转借款',
+    pay: '提前结清',
+    bill: '补扣欠付',
+    civic: '专项扣除',
+    draw: '取现',
+    deposit: '存现',
+  }
+  const open = (s) => W.service(s, 3, 9, 17)
+  const machine = (p) => ['atm', 'draw', 'deposit'].includes(p?.kind)
+  const done = (p) => p && ['stub', 'card'].includes(p.stage)
+  const total = (counts) => counts.reduce((v, n, i) => v + n * notes[i], 0)
+  const blank = () => [0, 0, 0, 0]
+  const validCounts = (counts) =>
+    Array.isArray(counts) &&
+    counts.length === notes.length &&
+    counts.every((n) => Number.isSafeInteger(n) && n >= 0) &&
+    Number.isSafeInteger(total(counts))
+  function packet(cents) {
+    return notes.map((n) => {
+      const count = Math.floor(cents / n)
+      cents -= count * n
+      return count
+    })
+  }
+  function pocket(s) {
+    const last = s.l.entries.findLast((row) => row.notes)
+    return last?.packet &&
+      validCounts(last.packet) &&
+      total(last.packet) === Purse.notes(s) - (Purse.notes(s) % 1000)
+      ? last.packet.slice()
+      : packet(Purse.notes(s))
+  }
+  function number(s) {
+    const n = (WorldSeed.at(s.seed, s.t + s.loc + s.l.entries.length, 'teller') % 899) + 100
+    return { id: 'A' + n, window: 1 + (n % 2), n }
+  }
+  function issue(s, kind) {
+    if (kind === 'civic') return Benefits.status(s).balance ? '' : '专项扣除都齐了。'
+    if (['atm', 'draw', 'deposit'].includes(kind)) return s.loaded ? '先把货送完。' : ''
+    if (!open(s)) return '周转柜在新湾总行，早九点到下午五点。'
+    if (kind === 'loan')
+      return Garage.arrears(s)
+        ? '到期车款未缴清，周转额度暂停。'
+        : Solvency.freeze(s) || Ledger.quote(s.l, s.t).reason
+    if (kind === 'bill') return s.l.bill?.arrears ? '' : '这期没有欠付。'
+    if (kind === 'pay') return s.l.debt ? '' : '没有未结的周转款。'
+    return '没有这项业务。'
+  }
+  function cashIssue(s, kind, cents) {
+    const gate = Purse.cashpoint(s)
+    if (s.loaded) return '先把货送完。'
+    if (!denominations.includes(cents / 100)) return '只收 20、50、100 或 300 元整。'
+    if (kind === 'draw' && cents + gate.fee * 100 > Ledger.withdrawable(s.l))
+      return s.l.bill?.arrears ? '本期有欠付，暂停取现。' : '可取余额不足，未偿本金不能取现。'
+    if (kind === 'deposit' && cents > Purse.notes(s)) return '钱包里的现钞不够。'
+    return ''
+  }
+  function due(s, kind) {
+    if (kind === 'civic') return Benefits.monthly * 100
+    if (kind === 'pay') return s.l.debt
+    if (kind === 'bill') return s.l.bill.arrears
+    return 0
+  }
+  function term(s, p) {
+    const fee = p.kind === 'loan' ? Ledger.interest(p.amount, Ledger.quote(s.l, s.t).rate) : 0
+    const bill = Ledger.nextBill(s.l)
+    const [at, amount, label] =
+      p.kind === 'loan'
+        ? [Ledger.firstBill(s.t), Ledger.installment(p.amount + fee, s.t), '首期']
+        : p.kind === 'civic'
+          ? [Benefits.status(s).unpaid[0], p.amount, '账期']
+          : p.kind === 'bill'
+            ? [bill.due, bill.arrears, '补扣']
+            : [bill.due, bill.amount, '下期']
+    return { at, amount, fee, label }
+  }
+  function slips(s, p) {
+    const { at, amount } = term(s, p)
+    const n = number(s).n
+    const list = [
+      { at, amount },
+      { at: at + (p.kind === 'civic' ? 1 : 7) * W.D, amount },
+      { at, amount: amount + ((n % 9) + 1) * 100 },
+    ]
+    const k = n % 3
+    return list.slice(k).concat(list.slice(0, k))
+  }
+  function paper(s, p) {
+    if (p.kind === 'draw' || p.kind === 'deposit') return p.amount
+    if (p.kind === 'loan' || p.kind === 'bill') return 0
+    return Purse.paperPart({ ...s, tender: p.method }, p.amount)
+  }
+  function count(s, p) {
+    const cash = paper(s, p)
+    const usingCoins = cash > Math.floor(Purse.notes(s) / 1000) * 1000 && p.kind !== 'draw'
+    const picked = total(p.tray) + (p.coins ? Purse.notes(s) % 1000 : 0)
+    const target = usingCoins ? Purse.notes(s) : Math.ceil(cash / 1000) * 1000
+    const online = p.kind === 'loan' ? 0 : p.amount - cash
+    return { cash, target, usingCoins, picked, change: target - cash, online }
+  }
+  function authorize(s, p) {
+    if (p.kind === 'loan') return ''
+    if (s.l.cash < p.amount) return '余额不足，待结工钱还没到账。'
+    if (p.kind === 'bill') return Purse.digital(s) < p.amount ? '电子余额不足以补扣。' : ''
+    if (count(s, p).online && !Purse.chargeable(s)) return '付款码没亮，现金也不够。'
+    return ''
+  }
+  function reserve(s, p) {
+    return p.kind === 'draw' ? [3, 6, 15, 30] : p.pack
+  }
+  function resetTray(s, p) {
+    p.pack = p.kind === 'draw' ? blank() : pocket(s)
+    p.tray = blank()
+    p.coins = false
+    p.scanned = false
+  }
+  function move(s, p, a, b, api) {
+    const i = api.index(b)
+    api.assert(i >= 0 && i < notes.length)
+    const left = reserve(s, p)[i] - p.tray[i]
+    if (a === 'pull') {
+      api.assert(p.tray[i] > 0, '这一格没有钞票。')
+      p.tray[i]--
+    } else if (a === 'split') {
+      api.assert(p.kind !== 'draw' && i < 3 && left > 0, '没剩可以找开的整钞。')
+      p.pack[i]--
+      p.pack[i + 1] += 2
+      if (i === 1) p.pack[3]++
+    } else {
+      api.assert(left > 0, '这格空了，先换开大票。')
+      api.assert(total(p.tray) + notes[i] <= Math.max(40000, p.amount + 10000), '钞槽装满了。')
+      p.tray[i]++
+    }
+  }
+  const folded = (s, p) => p.kind === 'deposit' && (number(s).n % 3 !== 0 || W.weather(s).temp < 1)
+  function post(s, p, api) {
+    const entry = s.l.entries.length
+    const { kind, amount, at, zone } = p
+    const reason = issue(s, kind)
+    api.assert(!reason, reason)
+    if (machine(p)) {
+      const why = cashIssue(s, kind, amount)
+      api.assert(!why, why)
+      api.assert(total(p.tray) === amount)
+      const add = kind === 'draw' ? 1 : -1
+      const stack = (add === 1 ? pocket(s) : p.pack).map((n, i) => n + add * p.tray[i])
+      Purse.transfer(s, kind, amount / 100, api)
+      Object.assign(s.l.entries[entry], { packet: stack, pieces: p.tray.slice() })
+    } else {
+      const why = authorize(s, p)
+      api.assert(!why, why)
+      const method = s.tender
+      s.tender = p.method
+      if (kind === 'civic') Benefits.act(s, 'desk', api)
+      else if (kind === 'bill') Purse.retry(s, api)
+      else contract(s, kind === 'loan' ? 'borrow' : 'repay', false, amount / 100, api)
+      if (method === undefined) delete s.tender
+      else s.tender = method
+    }
+    s.tellerShift = { zone, at, stage: 'stub', kind, amount, entry }
+  }
+  function contract(s, cmd, remote, b, api) {
+    const { assert, note } = api
+    if (cmd === 'borrow') {
+      const why = Garage.arrears(s)
+        ? '到期车款未缴清，周转额度暂停。'
+        : Solvency.freeze(s) || Ledger.quote(s.l, s.t).reason
+      assert(!why, why)
+      const principal = b == null ? Ledger.quote(s.l, s.t).available : api.index(b) * 100
+      assert(Ledger.amounts(s.l, s.t).includes(principal), '本期没有这个档位。')
+      assert(Ledger.borrow(s.l, 'loan' + ++s.seq, principal, s.t), '本次未能放款。')
+    } else {
+      const { paper: paid, channel } = Purse.tender(s, s.l.debt, remote, true)
+      assert(Ledger.repay(s.l, 'paid' + ++s.seq, s.t, paid, channel), '余额不足，未能结清。')
+    }
+    note(s, '泽行回单', cmd === 'borrow' ? '周转款已入账。' : '本笔借款已结清。')
+  }
+  function terminal(s, p, a, b, api) {
+    const { assert } = api
+    if (p.stage === 'slot' && a === 'insert') p.stage = 'key'
+    else if (p.stage === 'key') {
+      if (a === 'mode') {
+        assert(['draw', 'deposit'].includes(b))
+        p.kind = b
+        p.digits = ''
+        resetTray(s, p)
+      } else {
+        assert(p.kind !== 'atm', '先选存现或取现。')
+        if (a === 'digit') {
+          assert(
+            typeof b === 'string' && /^[0-9]$/.test(b) && p.digits.length < 3 && (b !== '0' || p.digits),
+            '按退格改金额。'
+          )
+          p.digits += b
+        } else if (a === 'erase') p.digits = p.digits.slice(0, -1)
+        else {
+          assert(a === 'enter')
+          const amount = Number(p.digits) * 100
+          const why = cashIssue(s, p.kind, amount)
+          assert(!why, why)
+          p.amount = amount
+          p.stage = 'sort'
+        }
+      }
+    } else if (p.stage === 'sort') {
+      if (['push', 'pull', 'split'].includes(a)) move(s, p, a, b, api)
+      else if (a === 'edit') {
+        p.amount = 0
+        p.digits = ''
+        p.flat = false
+        resetTray(s, p)
+        p.stage = 'key'
+      } else {
+        assert(a === 'feed')
+        const delta = p.amount - total(p.tray)
+        assert(!delta, delta > 0 ? '还差 ¥' + delta / 100 + '。' : '多了 ¥' + -delta / 100 + '，点钞槽把票取回。')
+        p.stage = !p.flat && folded(s, p) ? 'crease' : 'verify'
+      }
+    } else if (p.stage === 'crease' && a === 'flatten') {
+      p.flat = true
+      p.stage = 'sort'
+    } else if (p.stage === 'verify' && a === 'edit') p.stage = 'sort'
+    else if (p.stage === 'verify' && a === 'release' && p.kind === 'draw') p.stage = 'cash'
+    else if (
+      (p.stage === 'cash' && a === 'cash') ||
+      (p.stage === 'verify' && p.kind === 'deposit' && a === 'book')
+    )
+      post(s, p, api)
+    else assert(false, '请核对机上的指示。')
+  }
+  function desk(s, p, a, b, api) {
+    const { assert } = api
+    if (p.stage === 'ticket') {
+      assert(a === 'window' && api.index(b) === number(s).window, '叫的不是这张号。看看另一扇窗。')
+      p.stage = 'desk'
+    } else if (p.stage === 'signed') {
+      if (a === 'amend') p.stage = 'desk'
+      else {
+        assert(a === 'lodge', '把签好的联单递进槽里。')
+        post(s, p, api)
+      }
+    } else if (p.kind === 'loan' && a === 'amount') {
+      const amount = api.index(b) * 100
+      assert(Ledger.amounts(s.l, s.t).includes(amount), '本期没有这个档位。')
+      p.amount = amount
+      p.matched = false
+    } else if (a === 'method' && ['pay', 'civic'].includes(p.kind)) {
+      p.method = p.method === 'paper' ? 'mobile' : 'paper'
+      resetTray(s, p)
+    } else {
+      assert(p.amount, '先把要借的金额圈上。')
+      if (a === 'match') {
+        const pick = slips(s, p)[api.index(b)]
+        const q = term(s, p)
+        assert(pick && pick.at === q.at, '这联的日期不对。对照存折上的' + q.label + '日。')
+        assert(pick.amount === q.amount, '对上了日期，金额没对上。')
+        p.matched = true
+        return
+      }
+      assert(p.matched, '先把日期和金额相符的账单联夹到存折上。')
+      const why = authorize(s, p)
+      assert(!why, why)
+      const c = count(s, p)
+      if (['push', 'pull', 'split', 'coins'].includes(a)) {
+        assert(c.cash, '不用交现金。')
+        if (a === 'coins') {
+          assert(c.usingCoins && Purse.notes(s) % 1000)
+          p.coins = !p.coins
+        } else move(s, p, a, b, api)
+      } else if (a === 'scan') {
+        assert(!p.scanned && c.online, '这张联不用再刷了。')
+        p.scanned = true
+      } else {
+        assert(a === 'sign')
+        assert(c.picked === c.target, c.picked < c.target ? '现金没点够。' : '多点了，取回一张。')
+        assert(!c.online || p.scanned, p.kind === 'bill' ? '先刷银行卡。' : '先亮付款码。')
+        p.stage = 'signed'
+      }
+    }
+  }
+  function act(s, a, b, api) {
+    const p = s.tellerShift
+    const { assert } = api
+    if (!p) {
+      assert(
+        a === 'number' && (b === 'atm' || ['loan', 'pay', 'bill', 'civic'].includes(b)),
+        '先去大厅取号，或到自助机插卡。'
+      )
+      const why = issue(s, b)
+      assert(!why, why)
+      const shift = {
+        zone: s.loc,
+        at: s.t,
+        kind: b,
+        stage: b === 'atm' ? 'slot' : 'ticket',
+        amount: due(s, b),
+        digits: '',
+        method: s.tender || 'mobile',
+        flat: false,
+        matched: false,
+      }
+      resetTray(s, shift)
+      s.tellerShift = shift
+      return
+    }
+    assert(p.zone === s.loc)
+    if (done(p)) {
+      if (p.stage === 'stub' && a === 'tear') {
+        if (machine(p)) p.stage = 'card'
+        else delete s.tellerShift
+      } else if (p.stage === 'card' && a === 'take') delete s.tellerShift
+      else assert(false, '别忘了拿回单和卡。')
+    } else if (a === 'leave' || a === 'cancel') delete s.tellerShift
+    else if (machine(p)) terminal(s, p, a, b, api)
+    else desk(s, p, a, b, api)
+  }
+  function receipt(s, p) {
+    const row = s.l.entries[p.entry]
+    if (
+      !row ||
+      row.at !== p.at ||
+      !Number.isSafeInteger(p.entry) ||
+      p.entry < 0 ||
+      (p.stage === 'card' && !machine(p))
+    )
+      return false
+    if (p.kind === 'draw' || p.kind === 'deposit')
+      return (
+        denominations.includes(p.amount / 100) &&
+        row.channel === 'card' &&
+        row.notes === (p.kind === 'draw' ? p.amount : -p.amount) &&
+        row.amount === -Purse.cashpoint(s).fee * 100 &&
+        validCounts(row.pieces) &&
+        total(row.pieces) === p.amount &&
+        validCounts(row.packet)
+      )
+    if (p.kind === 'civic')
+      return row.id.startsWith('city/') && -row.amount === p.amount && p.amount === Benefits.monthly * 100
+    if (s.loc !== 3 || p.at !== s.t || !open(s)) return false
+    if (p.kind === 'loan')
+      return row.label === '周转借款' && row.amount === p.amount && row.id === s.l.contract.id
+    if (p.kind === 'pay') return row.label === '结清借款' && !s.l.debt && -row.amount === p.amount
+    return p.kind === 'bill' && row.id.endsWith('/manual') && row.kind === 'deduction' && -row.amount === p.amount
+  }
+  function valid(s) {
+    const p = s.tellerShift
+    if (p === undefined) return true
+    if (
+      !p ||
+      s.mode !== 'city' ||
+      s.prologue ||
+      s.bench ||
+      s.shift ||
+      s.journey ||
+      s.vendor?.shift ||
+      s.inside ||
+      p.zone !== s.loc ||
+      !Number.isSafeInteger(p.at) ||
+      p.at < 0 ||
+      p.at > s.t ||
+      !Number.isSafeInteger(p.amount) ||
+      p.amount < 0
+    )
+      return false
+    if (done(p)) return receipt(s, p)
+    if (
+      p.at !== s.t ||
+      issue(s, p.kind) ||
+      !validCounts(p.pack) ||
+      !validCounts(p.tray) ||
+      !['paper', 'mobile'].includes(p.method) ||
+      typeof p.digits !== 'string' ||
+      !/^(?:[1-9]\d{0,2})?$/.test(p.digits) ||
+      ![p.coins, p.scanned, p.matched, p.flat].every((k) => typeof k === 'boolean') ||
+      total(p.pack) !== (p.kind === 'draw' ? 0 : Purse.notes(s) - (Purse.notes(s) % 1000)) ||
+      p.tray.some((n, i) => n > reserve(s, p)[i]) ||
+      total(p.tray) > Math.max(40000, p.amount + 10000)
+    )
+      return false
+    if (machine(p)) {
+      if (p.scanned || p.coins || p.matched || (p.flat && !folded(s, p))) return false
+      if (p.stage === 'slot' || p.stage === 'key')
+        return !p.amount && !p.flat && !total(p.tray) && (p.kind === 'atm' ? !p.digits : p.stage === 'key')
+      if (p.kind === 'atm' || p.amount !== +p.digits * 100 || cashIssue(s, p.kind, p.amount)) return false
+      if (p.stage === 'sort') return true
+      return (
+        total(p.tray) === p.amount &&
+        (p.stage === 'crease'
+          ? !p.flat && folded(s, p)
+          : (p.stage === 'verify' || (p.stage === 'cash' && p.kind === 'draw')) && (p.flat || !folded(s, p)))
+      )
+    }
+    if (
+      p.flat ||
+      p.digits ||
+      !['ticket', 'desk', 'signed'].includes(p.stage) ||
+      (p.kind === 'loan' ? p.amount && !Ledger.amounts(s.l, s.t).includes(p.amount) : due(s, p.kind) !== p.amount)
+    )
+      return false
+    if (p.stage === 'ticket' && (p.matched || (p.kind === 'loan' && p.amount))) return false
+    const c = count(s, p)
+    if (
+      (p.matched && !p.amount) ||
+      (!p.matched && (c.picked || p.scanned)) ||
+      (!c.cash && c.picked) ||
+      (p.coins && !c.usingCoins) ||
+      (p.scanned && !c.online)
+    )
+      return false
+    return (
+      p.stage !== 'signed' || (p.matched && !authorize(s, p) && c.picked === c.target && (!c.online || p.scanned))
+    )
+  }
+  globalThis.Teller = Object.freeze({
+    act,
+    valid,
+    open,
+    number,
+    term,
+    slips,
+    issue,
+    cashIssue,
+    notes,
+    denominations,
+    labels,
+    contract,
+    count,
+    authorize,
+    reserve,
+    total,
+    machine,
+    done,
+  })
+})()

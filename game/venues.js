@@ -18,7 +18,12 @@
   if (!globalThis.Mobile) require('./mobile.js')
   if (!globalThis.Bath) require('./bath.js')
   if (!globalThis.Waterpost) require('./waterpost.js')
+  if (!globalThis.Teller) require('./teller.js')
   const rooms = new Map([
+    [
+      'teller',
+      { rules: Teller, view: () => TellerRoom, skin: 'teller', stop: '还有东西在柜台上。请先带好卡和单据。' },
+    ],
     ['mobile', { rules: Mobile, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' }],
     ['bath', { rules: Bath, view: () => BathRoom, skin: 'bath', stop: '腕上还挂着柜牌，先穿鞋交牌。' }],
     [
@@ -66,6 +71,7 @@
     for (const key of keys) delete s[key + 'Shift']
   }
   const locations = [
+    { id: 'teller', zone: 3, site: 1, icon: 'wallet', desc: '周转柜 · 代收 · 全天自助', start: 9, finish: 17 },
     {
       id: 'workshop',
       zone: 0,

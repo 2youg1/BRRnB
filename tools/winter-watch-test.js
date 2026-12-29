@@ -1,5 +1,7 @@
 'use strict'
-const bay = require('./power-bay-service.js')
+const power = require('./power-bay-service.js')
+const teller = require('./teller-service.js')
+const bay = { play: (s, ...args) => (teller.handles(s, ...args) ? teller : power).play(s, ...args) }
 
 const assert = require('node:assert/strict')
 for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
