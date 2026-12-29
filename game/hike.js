@@ -92,12 +92,49 @@
       ['拱桥', '灯河桥拱', '一条街的灯映在水上，水里的倒影比招牌多亮了一秒。'],
     ],
   }
+  const twins = {
+    1: ['鱼旗遇上拖船', '船头一动，旗尾一摆。几十吨的船，倒像被一条布鱼牵回了家。'],
+    7: ['白塔下的航船', '按快门的时候，白塔在船头。等纸出来，船就开到塔的另一头去了。'],
+    9: ['吊厢过棋桌', '车到山前必有路。这边的棋桌上，只剩一辆车了。'],
+    11: ['指路牌与风机', '箭头动，叶子也动。两个指路的凑到一块儿，谁都没能站稳。'],
+    12: ['站钟与列车', '站钟上有两根指针。时刻表上只剩一班车。'],
+    15: ['楼钟和桥拱', '钟像一粒扣子，桥像扣眼，江水正好从中间穿过去。'],
+    16: ['手套送末班车', '失物栏里还有一只手，送走最后一班车。'],
+    19: ['藤椅守白塔', '椅子坐北朝南，灯塔不时回过头来，像在等谁开口。'],
+    21: ['索道运苹果', '一车果子上了秤。枝头上这一颗，等鸟来收。'],
+    23: ['翻牌与桥灯', '几个月前沿着箭头往里走。现在牌子转过身，催着人回家。'],
+  }
+  const references = (s, z = s.loc) => [1, 3].filter((n) => s.hikeAlbum?.some(([loc, i]) => loc === z && i === n))
+  function comparison(s, z, n) {
+    const entry = {
+      1.2: ['奚海月', '约球便签背面也画着这两件外套。', '登记桌的三圈还在。今晚两队凑齐了吗？'],
+      7.1: [
+        '常宝顺',
+        '对上了。雾照背面那枚章，盖的是这座白塔。',
+        '晴天图旁挂着我送到的雾景。白茫茫那格标着“你在这里”。',
+      ],
+      7.3: ['柯叶', '按旧价牌算，九十秒只够看它出半个港。', '价牌进了展览馆。这里还留着铝片压出的两道印。'],
+      9.1: ['樊长乐', '报纸边上那步棋，能从红方的帽子认出来。', '防波堤食堂收下了棋谱。亭里红方在等回信。'],
+      11.1: [
+        '田一棵',
+        '折纸的三角朝这边。背面那半张促销单还没褪色。',
+        '配重是半张停车票。风吹得动，牌子也回得来。',
+      ],
+      11.2: ['韦知秋', '拓片上少的那半个零，就磨在这道棱上。', '那张拓片到了海关栈桥。两头的零都还在。'],
+    }[[z, n].join('.')]
+    if (!entry) return ''
+    const owner = Faces.all.find((f) => f.kind === 'errand' && f.name === entry[0])
+    const status = s.faces?.[owner?.id]?.[0]?.status
+    const text = status === 'carrying' ? entry[1] : status === 'done' ? entry[2] : ''
+    return text ? entry[0] + ' · ' + text : ''
+  }
   const local = (s) => Object.hasOwn(sites, s.loc)
   const title = (z) => Shangnanze.streets[z][Shangnanze.roles[z].indexOf('walk')]
   const place = (z, n) => (n ? sites[z][n - 1] : '街口')
   const kind = (z) => sites[z][3]
   const night = (at) => at % 86400 < 6 * 3600 || at % 86400 >= 18 * 3600
   const subject = (z, n, at) => {
+    if (n === 4) return ['合影', ...twins[z]]
     const item = sites[z][3 + n]
     if (item[0] === '拖船' && !night(at) && z === 7)
       return ['拖船', '领航船的红烟囱', '白天进港的船全跟着它走。塔下的狗也跟着，走到水边才想起没船。']
@@ -118,7 +155,8 @@
     const phase = (minute + (W.seedAt(s.seed, 0, 'hike.tide', z) % 745)) % 745
     const high = tidal && phase >= 454 && phase < 649
     const rise = phase < 454 ? 454 - phase : 1199 - phase
-    const falling = phase >= 550
+    const ebb = 649 - phase,
+      falling = phase >= 550 || phase < 177
     const storm = w.gust >= 15 || w.storm
     const block = high ? '涨潮' : storm ? '封道' : ''
     const west = Math.sin((w.degrees * Math.PI) / 180) > 0
@@ -129,6 +167,7 @@
       rise,
       high,
       falling,
+      ebb,
       west,
       protectedHigh,
       block,
@@ -164,14 +203,16 @@
         : W.minute({ t: at }) < 470 || W.minute({ t: at }) > 975
           ? 1
           : -1
-    return { x, y, focus, light, subject: subject(z, node, at), ...a }
+    const slide = node === 4 ? (a.west ? -1 : 1) * (20 + (Math.floor(r / 100) % 16)) : 0
+    return { x, y, focus, light, slide, subject: subject(z, node, at), ...a }
   }
-  function inspect(q, [x, y, f, ev]) {
+  function inspect(q, [x, y, f, ev, track = 0]) {
     const dx = q.x - x,
       dy = q.y - y
     const frame = Math.abs(dx) <= 25 && Math.abs(dy) <= 18
     const sharp = Math.abs(f - q.focus) <= 5
     const lit = q.light === ev
+    const matched = !q.slide || Math.abs(q.slide - track) <= 5
     const cue = !frame
       ? Math.abs(dx) > 25
         ? dx > 0
@@ -180,16 +221,20 @@
         : dy > 0
           ? '镜头往下 ↓'
           : '镜头往上 ↑'
-      : !sharp
-        ? f > q.focus
-          ? '焦点落在后面，再近一点'
-          : '前面清楚，再往远处调'
-        : !lit
-          ? ev > q.light
-            ? '白花花的，减曝光'
-            : '影子太沉，加曝光'
-          : '合焦 · 按快门'
-    return { frame, sharp, lit, cue, ok: frame && sharp && lit }
+      : !matched
+        ? track < q.slide
+          ? '向右移脚架，让两景分开'
+          : '向左移脚架，把近景收回来'
+        : !sharp
+          ? f > q.focus
+            ? '焦点落在后面，再近一点'
+            : '前面清楚，再往远处调'
+          : !lit
+            ? ev > q.light
+              ? '白花花的，减曝光'
+              : '影子太沉，加曝光'
+            : '合焦 · 按快门'
+    return { frame, sharp, lit, matched, cue, ok: frame && sharp && lit && matched }
   }
   function begin(s, api, from = false) {
     api.assert(local(s) && !s.hikeShift, '先到有观景路的街口。')
@@ -220,9 +265,9 @@
     return s.mode === 'city'
   }
   const integer = (n, a, b) => Number.isSafeInteger(n) && n >= a && n <= b
-  const lensOk = (v) =>
+  const lensOk = (v, dual) =>
     Array.isArray(v) &&
-    v.length === 4 &&
+    (dual ? v.length === 5 && integer(v[4], -45, 45) : v.length === 4) &&
     integer(v[0], -160, 160) &&
     integer(v[1], -80, 80) &&
     integer(v[2], 0, 100) &&
@@ -260,7 +305,8 @@
   function shutter(s, u, api) {
     api.assert(u.lens && u.proof === undefined, '先把相机举起来。')
     const at = s.t,
-      q = viewfinder(s, u.node)
+      shot = u.lens.length === 5 ? 4 : u.node,
+      q = viewfinder(s, shot)
     const result = inspect(q, u.lens)
     if (!spend(s, 45, (u.node === 1 && q.protectedHigh) || (u.node === 2 && !q.protectedHigh), api)) return
     if (!result.ok) {
@@ -272,9 +318,9 @@
     delete u.miss
     s.hikeAlbum ??= []
     const slot = edition(s, s.loc, at)
-    const replace = s.hikeAlbum.findIndex(([z, n, t]) => z === s.loc && u.node === n && edition(s, z, t) === slot)
+    const replace = s.hikeAlbum.findIndex(([z, n, t]) => z === s.loc && shot === n && edition(s, z, t) === slot)
     if (replace !== -1) s.hikeAlbum.splice(replace, 1)
-    s.hikeAlbum.push([s.loc, u.node, at, ...u.lens])
+    s.hikeAlbum.push([s.loc, shot, at, ...u.lens])
     api.note(s, '留影 · ' + q.subject[1], q.subject[2])
   }
   function act(s, a, b, api) {
@@ -286,6 +332,7 @@
       seq === u.serial && b === [seq, ...fields].join('.') && fields.every(Number.isSafeInteger),
       '路牌换了，抬头再看看。'
     )
+    if (!['glass', 'move'].includes(a)) api.assert(fields.length === 0)
     if (a === 'leave') {
       api.assert((!u.node && !u.progress && !u.lens) || urgent(s), '沿路折返，先到街口。')
       delete s.hikeShift
@@ -303,6 +350,13 @@
     else if (a === 'raise') {
       api.assert(u.node && !u.progress && !u.lens, '还没走到脚架旁。')
       u.lens = [0, 0, 35, 0]
+    } else if (a === 'hood') {
+      api.assert(
+        u.lens && u.proof === undefined && u.node === 2 && references(s).length === 2,
+        '先拍到高处和尽头的两张参照图。'
+      )
+      u.lens = u.lens.length === 4 ? [0, 0, 35, 0, 0] : [0, 0, 35, 0]
+      delete u.miss
     } else if (a === 'lower') {
       api.assert(u.lens, '相机还在脚架上。')
       delete u.lens
@@ -310,7 +364,7 @@
       delete u.miss
     } else if (a === 'glass') {
       api.assert(
-        u.lens && u.proof === undefined && lensOk(fields) && fields.join() !== u.lens.join(),
+        u.lens && u.proof === undefined && lensOk(fields, u.lens.length === 5) && fields.join() !== u.lens.join(),
         '转环已经到头了。'
       )
       u.lens = fields
@@ -322,7 +376,7 @@
   function valid(s) {
     const book = s.hikeAlbum
     if (book !== undefined) {
-      if (!Array.isArray(book) || book.length > 120) return false
+      if (!Array.isArray(book) || book.length > 160) return false
       let last = -1
       const seen = new Set()
       for (const row of book) {
@@ -331,9 +385,10 @@
         if (
           !Number.isInteger(z) ||
           !Object.hasOwn(sites, z) ||
-          !integer(n, 1, 3) ||
+          !integer(n, 1, 4) ||
+          (n === 4 && references(s, z).length !== 2) ||
           !integer(t, last + 1, s.t - 45) ||
-          !lensOk(v)
+          !lensOk(v, n === 4)
         )
           return false
         const id = [z, n, edition(s, z, t)].join()
@@ -364,21 +419,27 @@
       typeof u.from !== 'boolean' ||
       (u.progress ? !edge(u.node, u.next) : u.node !== u.next) ||
       (u.node === 3 && !u.far) ||
-      (u.far && u.started + 990 > s.t) ||
+      u.started + (u.far ? [1980, 1620, 1500, 990] : [0, 720, 480])[u.node] > s.t ||
       (!u.serial && (u.node || u.progress || u.far || u.started !== s.t))
     )
       return false
     if (u.lens === undefined) return u.miss === undefined && u.proof === undefined
-    if (!u.node || u.progress || !lensOk(u.lens)) return false
+    const dual = u.lens?.length === 5,
+      shot = dual ? 4 : u.node
+    if (!u.node || u.progress || !lensOk(u.lens, dual) || (dual && (u.node !== 2 || references(s).length !== 2)))
+      return false
     if (u.proof !== undefined)
       return (
         u.miss === undefined &&
+        u.proof >= u.started &&
         u.proof === s.t - 45 &&
-        book?.at(-1)?.join() === [s.loc, u.node, u.proof, ...u.lens].join()
+        book?.at(-1)?.join() === [s.loc, shot, u.proof, ...u.lens].join()
       )
-    return u.miss === undefined || (u.miss === s.t - 45 && !inspect(viewfinder(s, u.node, u.miss), u.lens).ok)
+    return u.miss === undefined || (u.miss === s.t - 45 && !inspect(viewfinder(s, shot, u.miss), u.lens).ok)
   }
   globalThis.Hike = Object.freeze({
+    references,
+    comparison,
     local,
     title,
     place,
