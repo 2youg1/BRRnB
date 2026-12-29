@@ -8,6 +8,8 @@ Game, check = web["Game"], web["check"]
 
 def snap(g, name):
     p = g.page
+    if name in ("order", "tip", "wet"):
+        p.wait_for_timeout(640)
     g.layout()
     assert p.locator(".stage.tavern").bounding_box() == dict(x=0, y=0, **p.viewport_size)
     assert not p.locator("#world").is_visible()
@@ -57,7 +59,18 @@ def pier(browser, url, _):
     }""")
     p.mouse.up()
     assert not p.locator(".br-jet").count() and g.data() == before
-    go("barview:put")
+    p.locator(".br-hand").focus()
+    p.keyboard.down("Space")
+    p.wait_for_selector(".br-jet")
+    p.keyboard.up("Space")
+    assert g.data()["barShift"]["steps"][-1][0] == "gauge"
+    go("bar:adjust")
+    stocked = g.data()
+    p.mouse.move(*center(g.button("barview:pick:gin")))
+    p.mouse.down()
+    p.mouse.move(4, 5, steps=4)
+    p.mouse.up()
+    assert stocked == g.data() and not p.locator(".br-jet").count()
     p.mouse.move(*center(g.button("barview:pick:gin")))
     p.mouse.down()
     p.mouse.move(*center(p.locator(".br-jig")), steps=8)

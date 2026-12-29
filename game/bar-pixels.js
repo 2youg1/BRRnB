@@ -290,15 +290,33 @@
       for (let j = 5; j < w; j += 48) line(j, yy + 2, j, yy + 3, '#ffd894')
     }
   }
+  let scenery, plate
   function interior(el, s, work) {
     const roof = s.loc === 3
     const size = el.getBoundingClientRect()
     const px = Math.max(1.22, Math.min(size.height / 408, size.width / 668))
     const w = Math.round(size.width / px),
       h = Math.round(size.height / px)
-    const p = CampPixel.create(el, roof ? 2031 : 2030, w, h)
-    const { rect, pick, patch, line, shape, halo, fade } = p
+    if (!w || !h) return
     const y = Math.round((h * parseFloat(getComputedStyle(el).getPropertyValue('--sill'))) / 100)
+    const sky = W.weather(s)
+    const day = s.t % W.D >= 6 * W.H && s.t % W.D < 17 * W.H
+    const key = [s.loc, w, h, y, !!work, day, sky.precip, sky.temp > 0, CampPixel.image(s.loc).naturalWidth].join(
+      '/'
+    )
+    if (el.scenery === key) return
+    el.width = w
+    el.height = h
+    if (scenery !== key) {
+      plate ??= document.createElement('canvas')
+      paintRoom(CampPixel.create(plate, roof ? 2031 : 2030, w, h), s, work, roof, w, h, y)
+      scenery = key
+    }
+    el.getContext('2d').drawImage(plate, 0, 0)
+    el.scenery = key
+  }
+  function paintRoom(p, s, work, roof, w, h, y) {
+    const { rect, pick, patch, line, shape, halo, fade } = p
     const wide = w / h > 1.06
     rect(0, 0, w, h, dark)
     fade(0, 0, w, y, roof ? '#1b1734' : '#271624', roof ? '#623050' : '#6d342e')
@@ -763,6 +781,33 @@
         rect(0, y, 64, 1, ice)
         rect(15, y + high - 2, 39, 2, '#46213b3d')
       }
+      const prep = !gauge && model.q.recipe.prep && cup.phase !== 'prep' ? model.q.recipe.prep : {}
+      const pieces = [...layers, ...Object.entries(prep)]
+      for (const [k, n] of pieces) {
+        const ground = !gauge && (cup.power || prep[k])
+        if (k === 'cube' && !ground) {
+          for (let i = 0; i < Math.min(5, n); i++) {
+            const x = 18 + (i % 2) * 13,
+              z = 58 - Math.floor(i / 2) * 12
+            shape([x, z + 4, x + 4, z, x + 15, z, x + 15, z + 11, x + 11, z + 15, x, z + 15], '#84a5ca')
+            rect(x, z + 4, 11, 11, '#e7ebec')
+            shape([x, z + 4, x + 4, z, x + 15, z, x + 11, z + 4], '#fffccd')
+            patch(x, z + 5, 10, 8, ['#b4bfd6', '#f8ffff'], 7)
+          }
+        } else if (k === 'sugar' || k === 'cube') {
+          patch(16, Math.max(top + 3, y - 5), 31, 8, [ice, '#ddedf0', '#fff6cb'], 40, 3, 3)
+        } else if (k === 'mint') {
+          for (let i = 0; i < Math.min(30, n * (ground ? 4 : 2)); i++) {
+            const x = 16 + rand(28),
+              z = Math.min(69, Math.max(top + 5, y - 10 + rand(13)))
+            if (ground) rect(x, z, 3, 3, rand(2) ? '#78a450' : '#506332')
+            else {
+              shape([x - 3, z + 5, x - 5, z, x - 1, z - 5, x + 4, z - 6, x + 5, z - 1, x + 3, z + 2], '#649749')
+              line(x - 3, z + 4, x + 2, z - 4, '#bfef75')
+            }
+          }
+        }
+      }
       if (!gauge && cup.ice) {
         const chips = cup.ice === 'chips'
         const high = Math.max(top + 6, y - (chips ? 9 : 16))
@@ -780,16 +825,6 @@
             rect(x + 2, ly + 6, 2, 5, '#ffffff8a')
             rect(x + 10, ly + 4, 2, 7, '#5690ad92')
           }
-        }
-      }
-      if (!gauge && cup.power && !cup.ice) {
-        patch(14, Math.max(top + 4, y - 10), 35, 11, [ice, '#f4f4dd', '#fffdda99'], cup.power * 10, 2)
-        for (let i = 0; i < 6; i++) {
-          const x = 10 + rand(31),
-            ly = 33 + rand(29)
-          rect(x, ly, 10, 10, '#ffffff63')
-          rect(x, ly, 8, 2, '#fff9f2')
-          rect(x, ly, 2, 9, '#ffffff87')
         }
       }
       rect(left + 5, top + 3, 3, 65, '#edffffa8')
@@ -1058,7 +1093,7 @@
     }
     patch(13, 59, 37, 10, ['#cde9ee83', '#334c725a'], 17)
   }
-  function stream(root, canvas, key, tilt, t, foam, still) {
+  function stream(root, canvas, key, tilt, t, foam, still, ratio) {
     let el = root.querySelector('.br-jet')
     if (!el) {
       el = document.createElement('canvas')
@@ -1078,6 +1113,8 @@
     const c = Mixology.bottles[key][1]
     const size = Math.min(1.5, Math.max(0.64, h / (scale * 84)))
     const cy = y - 19 * size
+    const sink = y + (h / scale) * (0.81 - 0.76 * ratio)
+    const dir = x * scale < r.width * 0.42 ? -1 : 1
     const v = still ? 0 : Math.floor(t / 32)
     if (!el.flesh) {
       el.flesh = document.createElement('canvas')
@@ -1088,19 +1125,25 @@
       hand(f)
     }
     ctx.save()
-    ctx.translate(x - 2, cy)
+    ctx.translate(x - 2 * dir, cy)
+    ctx.scale(dir, 1)
     ctx.rotate(((101 + tilt * 12) * Math.PI) / 180)
     ctx.scale(size, size)
     ctx.drawImage(el.flesh, -32, solid ? -20 : -4)
     ctx.restore()
     if (solid) {
-      for (let i = 0; i < 5; i++) rect(x + (i % 3) - 1, cy + ((v + i * 5) % 21) * size, 2, 2, c)
+      for (let i = 0; i < 6; i++) rect(x + (i % 3) - 1, cy + (((v + i * 4) % 24) / 24) * (sink - cy), 2, 2, c)
     } else {
       const width = 1 + Math.round(tilt * 2)
-      line(x - 2, cy, x, y + 5, c, width)
-      line(x - 2, cy, x - 1, y + 4, '#ffffffa7')
+      line(x - 2 * dir, cy, x, y + 1, c, width)
+      line(x, y + 1, x, sink, c + 'a0', width)
+      line(x - 2 * dir, cy, x - dir, sink, '#ffffff9a')
       for (let j = 0; j < 3; j++) rect(x + 1, cy + ((v + j * 6) % 18) * size, 1, 2, ice)
-      ellipse(x, y + 4, 5, 1, '#ffffffac')
+      ellipse(x, sink, 5, 1, '#ffffffe0')
+      for (let j = 0; j < 3; j++) {
+        const k = (v + j * 4) % 12
+        rect(x + ((j === 1 ? -1 : 1) * (k + 1)) / 2, sink - Math.sin((k * Math.PI) / 12) * 3, 1, 1, ice)
+      }
     }
     if (foam) {
       for (let i = 0; i < 8; i++) {
@@ -1133,11 +1176,11 @@
         line(x - 4 * Math.cos(theta), y, x + 4 * Math.cos(theta), y - 4, ice, j % 5 ? 1 : 2)
       }
       if (!cup.prepared) {
-        rect(39, 20, 2, 39, dark)
-        rect(39, 20, 1, 39, ice)
+        rect(190, 23, 2, 49, dark)
+        rect(190, 23, 1, 49, ice)
         const d = q.drift < 0 ? -1 : 1
-        shape([40, 21, 40, 31, 40 + d * 22, 27], '#ff8384')
-        rect(39 + d * 6, 22, 3, 8, ice)
+        shape([191, 24, 191, 38, 191 + d * 30, 32], '#ff8384')
+        rect(190 + d * 6, 25, 3, 11, ice)
       }
     } else {
       shape([13, 64, 367, 64, 379, 115, 1, 115], dark)

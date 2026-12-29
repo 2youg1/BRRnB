@@ -58,7 +58,7 @@
       '</div></section>'
     )
   }
-  let page, index, chatter, served, motion, openedAt, flips, held, tool, detail, model, abort, resize
+  let page, index, chatter, served, motion, openedAt, flips, held, tool, detail, model, abort, resize, flight
   const art = (id) => '<canvas data-art="' + id + '" aria-hidden="true"></canvas>'
   const hours = (s) => s.t % W.D >= 18 * W.H || s.t % W.D < 2 * W.H
   const short = (k) =>
@@ -82,7 +82,7 @@
     openedAt = performance.now()
     page = 'menu'
     index = chatter = flips = 0
-    motion = served = null
+    motion = served = flight = null
     held = tool = ''
     detail = false
   }
@@ -370,13 +370,11 @@
     const k = dose?.key || held
     const occupied = Object.keys(cup.poured).length > 0
     const choose = (key) =>
-      metal(
-        act,
+      act(
         'barview:pick:' + key,
-        'bottle.' + key,
-        bottles[key][0],
-        'br-vial',
-        'data-lift="stock" data-key="' + key + '"'
+        art('bottle.' + key) + '<span><em>' + bottles[key][0] + '</em><i>' + short(key) + '</i></span>',
+        'br-metal br-vial',
+        'aria-label="' + bottles[key][0] + '" data-lift="stock" data-key="' + key + '"'
       )
     const bottlesOnShelf =
       '<div class="br-stock" style="--n:' + pick.length + '">' + pick.map(choose).join('') + '</div>'
@@ -417,10 +415,13 @@
       )
       const rest = act(dose ? 'bar:adjust' : 'barview:put', dose ? '倒空量杯' : '放回酒架', 'br-put')
       const notes = '<div class="br-scale"><span>刻度　' + unit + '</span><div>' + ticks + '</div></div>'
+      const more = q.recipe[cup.phase][k] - (cup.poured[k] || 0) > max
       const hint = n
-        ? '拖量杯至调杯，或点量杯倒入。刻度可微调。'
+        ? more
+          ? '拖量杯至调杯，剩下的分次量。'
+          : '拖量杯至调杯，或点量杯倒入。刻度可微调。'
         : unit === 'ml'
-          ? '按住瓶身倒酒，松手停。也可点量杯刻度。'
+          ? '按住瓶身，上抬快、下压慢。松手停或点刻度。'
           : '按住添料，松手停。也可点刻度。'
       return { html: '<div class="br-measuring">' + key + notes + rest + jigger + bowl + '</div>', hint }
     }
@@ -486,26 +487,22 @@
     )
     const control = stop ? '' : act('bar:turn:' + k + '.2', strong, 'br-strong')
     const meter = '<div class="br-needle">' + tools[k] + '　' + cup.power + ' / ' + goal + units[k] + '</div>'
+    const finish = k === 'build' ? '落冰' : k === 'crush' ? '起杵' : '滤出'
     const out = stop
-      ? act(
-          'bar:mix:' + k,
-          art('bowl') + '<span>' + (k === 'build' ? '落冰' : k === 'crush' ? '起杵' : '滤出') + '</span>',
-          'br-filter',
-          'data-lift="out"'
-        )
+      ? act('bar:mix:' + k, art('bowl') + '<span>' + finish + '</span>', 'br-filter', 'data-lift="out"')
       : '<div class="br-filter">' + art('bowl') + '</div>'
     const cancel = cup.tool
       ? cup.ice && !cup.power
-        ? act('bar:lift', '捞冰重选 · 1 分', 'br-put')
+        ? metal(act, 'bar:lift', 'stir', '捞冰 · 1 分', 'br-reset br-lift')
         : metal(act, 'bar:wash', 'wash', '洗杯', 'br-reset')
       : act('barview:put', '换一件工具', 'br-put')
     const read =
       cup.ice && cup.ice !== q.ice && cup.power === 0
         ? '客人摆了摆手。“' + q.chill + '” 还来得及换冰。'
         : cup.dull
-          ? '冰碎得太细了。'
+          ? '冰碎得太细了。' + (stop ? '点杯' + finish + '，或洗杯重调。' : '')
           : stop
-            ? '到火候了，收手。'
+            ? '到火候了。提起或点一下调杯' + finish + '。'
             : remaining === 1
               ? '还差一' + units[k].trim() + '，轻一点。'
               : gestures[k] + '，也可以点动。'
@@ -562,7 +559,7 @@
     const dr = cup.prepared ? 0 : q.drift
     const obj = roof ? 'screen' : 'towel'
     const move = roof ? '转到托架' : '滑到杯垫'
-    const action = metal(act, 'bar:prepare:' + obj, obj, roof ? '合风挡 · 1 分' : '擦台面 · 1 分', 'br-prep')
+    const action = metal(act, 'bar:prepare:' + obj, obj, roof ? '挡风 · 1 分' : '擦干 · 1 分', 'br-prep')
     const situation =
       dr === 0
         ? roof
@@ -628,7 +625,13 @@
     const slip = ticket(q, cup, act)
     let station
     if (cup.error) {
-      const lift = metal(act, 'bar:lift', 'stir', '滤冰补料 · 1 分')
+      const lift = metal(act, 'bar:lift', 'stir', cup.phase === 'parts' ? '滤冰补料 · 1 分' : '补料 · 1 分')
+      const advice =
+        cup.phase === 'parts'
+          ? '先滤出冰，缺什么补什么。'
+          : cup.phase === 'prep'
+            ? '补上漏放的料，再捣一下。'
+            : '补够份量才能夹装饰。'
       station = {
         html:
           '<div class="br-spill">' +
@@ -639,7 +642,7 @@
           (cup.strain ? lift : '') +
           metal(act, 'bar:wash', 'wash', '倒掉重调 · 3 分') +
           '</div>',
-        hint: cup.strain ? '先滤出冰，缺什么补什么。' : '洗干净重调，客人还在等。',
+        hint: cup.strain ? advice : '洗干净重调，客人还在等。',
       }
     } else if (cup.phase === 'serve' || cup.rim) station = service(q, cup, act)
     else if (cup.tool || tool) station = handwork(q, cup, act, cup.tool || tool)
@@ -704,10 +707,14 @@
     const face = work ? q.face : (served?.face ?? q?.face ?? (roof ? 7 : 0))
     const mood = cup?.stain
       ? 'spill'
-      : cup?.error || cup?.trim || cup?.miss != null
+      : cup?.error ||
+          cup?.trim ||
+          cup?.miss != null ||
+          (cup?.ice && cup.ice !== q.ice) ||
+          (cup?.hint && cup.phase === 'ask')
         ? 'oops'
         : served?.face !== undefined
-          ? 'cheer'
+          ? served.mood
           : ''
     model = { q, cup, s, work, mood, act }
     let content
@@ -911,14 +918,69 @@
       if (!['gauge', 'adjust'].includes(key) || (key === 'adjust' && !v)) held = ''
       if (key !== 'turn') tool = ''
       detail = false
+      if (key === 'finish') flight = trajectory(Number(v))
       if (!s.barShift) {
         const q = Mixology.ticket(old)
         const success = events.find((e) => e.title === '出杯 · ' + q.drink.name)
+        const cup = model.cup
+        const mood = cup?.stain ? 'spill' : cup?.dull || !cup?.exact ? 'oops' : 'cheer'
         served = success
-          ? { face: q.face, name: q.guest[0], text: success.text, recipe: { ...q.recipe, rim: q.rim } }
+          ? { face: q.face, name: q.guest[0], text: success.text, recipe: { ...q.recipe, rim: q.rim }, mood }
           : { name: '收工', text: events.find((e) => e.title === '交还围裙')?.text || '围裙已经挂好了。' }
       }
     }
+  }
+  function trajectory(from) {
+    const track = document.querySelector('.br-track')?.getBoundingClientRect()
+    const glass = document.querySelector('.br-transfer svg')?.getBoundingClientRect()
+    if (!track || !glass) return
+    const { q, cup } = model
+    const end = Mixology.landing(q, cup, from)
+    const point = (n) => {
+      const mark = BarPixels.point(q, n)
+      return {
+        x: track.left + (track.width * mark.x) / 100,
+        y: track.top + (track.height * mark.y) / 100,
+        size: Math.min(glass.width, glass.height),
+      }
+    }
+    return [point(from), point((from + end) / 2), point(end)]
+  }
+  function land(stage, signal) {
+    const glass = stage.querySelector('.br-souvenir svg,.br-transfer svg')
+    if (!glass || !flight) return
+    const r = glass.getBoundingClientRect()
+    const size = Math.min(r.width, r.height)
+    if (!size) return
+    const pose = ({ x, y, size: width }, tilt, offset) => ({
+      transform:
+        'translate(' +
+        (x - r.x - r.width / 2) +
+        'px,' +
+        (y - r.bottom) +
+        'px) scale(' +
+        width / size +
+        ') rotate(' +
+        tilt +
+        'deg)',
+      offset,
+    })
+    const [from, via, to] = flight
+    const dir = Math.sign(from.x - to.x)
+    const anim = glass.animate(
+      [
+        pose(from, 2 * dir, 0),
+        pose(via, -3 * dir, 0.17),
+        pose(to, 4 * dir, 0.31),
+        pose(to, 0, 0.47),
+        { transform: 'translateY(-10px) rotate(1deg)', offset: 0.91 },
+        { transform: 'none' },
+      ],
+      { duration: 540, easing: 'ease-in-out' }
+    )
+    const cancel = () => anim.cancel()
+    stage.addEventListener('pointerdown', cancel, { signal, once: true })
+    stage.addEventListener('keydown', cancel, { signal, once: true })
   }
   function gesturesOn(root, play, still, signal) {
     const active = model
@@ -1003,14 +1065,13 @@
       }
       drag.wet = !solid && drag.fill > 675 + 167 * ((60 - already) / 5 - 1)
       if (drag.wet) note('满了！酒从量杯沿溢出来了。')
-      BarPixels.stream(root, canvas, key, tilt, t, drag.wet, still)
+      BarPixels.stream(root, canvas, key, tilt, t, drag.wet, still, n / (solid ? 10 : 60))
       frame = requestAnimationFrame(flow)
     }
     function flowing() {
       if (drag.pour) return
       drag.pour = true
       drag.el.classList.add('br-pouring')
-      find('.br-jig').classList.add('br-streaming')
       frame = requestAnimationFrame(flow)
     }
     function restore() {
@@ -1019,7 +1080,6 @@
       drag.el.classList.remove('br-pouring', 'br-drag')
       drag.el.style.removeProperty('--dx')
       drag.el.style.removeProperty('--dy')
-      find('.br-jig')?.classList.remove('br-streaming')
       find('.br-jet')?.remove()
       if (drag.pour && canvas) BarPixels.beaker(CampPixel.create(canvas, 11, 64, 82), active, true)
       if (drag.type === 'send') position(0)
@@ -1082,7 +1142,7 @@
     }
     function stop(cancel) {
       if (!drag) return
-      const { el, type, x, y, dx, dy, path, n, key } = drag
+      const { el, type, x, y, dx, dy, path, key } = drag
       const endX = x + dx,
         endY = y + dy
       const shake = type === 'move'
@@ -1091,10 +1151,14 @@
       const empty = type === 'flow'
       let command
       if (!cancel) {
+        const prior = Mixology.dose(cup?.gauge || '')?.n || 0
+        const n =
+          drag.n || (empty || spill ? Math.min(bottles[key][2] ? 10 : 60, prior + (bottles[key][2] ? 1 : 5)) : 0)
         if (drag.wet) command = 'bar:spill:' + key + '.60'
-        else if ((empty || spill) && n && n !== (Mixology.dose(cup?.gauge || '')?.n || 0))
+        else if ((empty || spill) && n && n !== prior)
           command = 'bar:' + (cup.gauge ? 'adjust' : 'gauge') + ':' + key + '.' + n
         else if (moved && type === 'send' && over(track, endX, endY, 35)) command = send.dataset.go
+        else if (moved && type === 'out' && dy < -18) command = el.dataset.go
         else if (moved && type === 'ice' && over(find('.br-filter'), endX, endY, 36)) command = el.dataset.go
         else if (moved && type === 'jigger' && over(find('.br-beaker'), endX, endY, 28)) command = el.dataset.go
         else if (
@@ -1182,7 +1246,7 @@
     root.addEventListener(
       'pointerup',
       (e) => {
-        if (drag?.id === e.pointerId) stop(false)
+        if (drag?.id === e.pointerId) stop(!over(root, e.clientX, e.clientY, 0))
       },
       { signal }
     )
@@ -1281,13 +1345,14 @@
       if (!same) new Image().src = BarArt.film(m.s.loc === 3)
       if (motion) stage.classList.add('br-do-' + motion)
       if (motion === 'shake') BarArt.roll(stage)
+      if (motion === 'finish') land(stage, signal)
       if (same) {
         const elapsed = performance.now() - openedAt
         for (const a of stage.getAnimations({ subtree: true }))
           if (a.effect.getTiming().iterations === Infinity) a.currentTime = elapsed
       }
     }
-    motion = null
+    flight = motion = null
   }
   function request(s, args, { fee, confirm, show }) {
     const [, key, id] = args

@@ -510,7 +510,7 @@
       cup.strain = false
       cup.error = ''
       cup.tool = ''
-      cup.ice = ''
+      if (cup.phase !== 'top') cup.ice = ''
       cup.power = 0
       return 'lift'
     }
