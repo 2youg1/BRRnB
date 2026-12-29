@@ -34,69 +34,282 @@
     const paid = payout(cost, cached.leaves[n - 1])
     return { n, cost, paid, net: paid - cost }
   }
-  function available(s) {
+  const balance = (v) => (v === 0 ? '收支相抵' : (v > 0 ? '净收 ' : '净支 ') + '¥' + Math.abs(v))
+  const cost = (slot) => (slot < 3 ? 10 : 20)
+  const closed = (s) => W.minute(s) < 540 || W.minute(s) >= 1140
+  function blocked(s) {
     if (s.mode !== 'city' || s.loc !== zone) return '在东站广场，旧货市场旁。'
     if (s.journey || s.loaded || s.vendor?.shift || s.cooking || s.shift || s.bench) return '要先忙完手上的事。'
-    const now = W.minute(s)
-    if (now < 540 || now + duration > 1140 || s.t + duration * 60 > W.end)
+    return ''
+  }
+  function available(s) {
+    if (blocked(s)) return blocked(s)
+    if (s.lottery?.open) return '夹着一张没验的票。'
+    if (s.lottery?.tickets.length >= 6600) return '本季票册已封存。'
+    if (closed(s) || (s.t % W.D) + duration * 60 > 19 * W.H || s.t + duration * 60 > W.end)
       return '09:00–19:00 开窗，18:51 停止取票。'
     return ''
   }
-  function act(s, a, api) {
-    const { pay, assert, advance, note } = api
-    assert(['10', '20', 10, 20].includes(a), '窗口只撕一张。')
+  function code(s, slot, n = (s.lottery?.tickets.length || 0) + 1) {
+    return 10 + (((W.seedAt(s.seed, n, 'lottery.punch') % 90) + 17 * slot) % 90)
+  }
+  function book(s) {
+    const tickets = s.lottery?.tickets || ''
+    let spent = 0,
+      paid = 0
+    const rows = []
+    for (let i = 0; i < tickets.length; i++) {
+      const price = Number(tickets[i]) * 10
+      const q =
+        i === tickets.length - 1 && s.lottery.open
+          ? { n: i + 1, cost: price, paid: null }
+          : print(s, i + 1, price)
+      spent += price
+      paid += q.paid || 0
+      if (i >= tickets.length - 12) rows.unshift(q)
+    }
+    return { rows, count: tickets.length, spent, paid, net: balance(paid - spent) }
+  }
+  const size = 18
+  const blank = () => Array(size * 3).fill(0)
+  function readable(mask, cell) {
+    let scraped = 0
+    for (let y = 4; y < 14; y++) {
+      const line = mask[cell * size + y]
+      for (let x = 6; x < 26; x++) if (line & (1 << x)) scraped++
+    }
+    return scraped >= 140
+  }
+  function numbers(s) {
+    const { open: q, tickets } = s.lottery,
+      n = tickets.length
+    const target = code(s, q.slot, n)
+    const hit = print(s, n, cost(q.slot)).paid ? W.seedAt(s.seed, n, 'lottery.track') % 3 : 3
+    const offset = W.seedAt(s.seed, n, 'lottery.platform') % 17
+    const cells = [0, 1, 2].map((i) =>
+      !readable(q.mask, i) ? null : i === hit ? target : 10 + ((target + 5 + offset + i * 21) % 90)
+    )
+    return { target, cells, ready: cells.every((v) => v !== null) }
+  }
+  function scrape(mask, tool, points) {
+    const rx = tool === 'coin' ? 7 : 3
+    const ry = tool === 'coin' ? 4 : 7
+    const out = mask.slice()
+    let [a, b] = points[0]
+    for (const [x, y] of points) {
+      const length = Math.max(1, Math.abs(x - a), Math.abs(y - b))
+      for (let t = 0; t <= length; t++) {
+        const u = Math.round(a + ((x - a) * t) / length)
+        const v = Math.round(b + ((y - b) * t) / length)
+        for (let j = Math.max(0, v - ry); j <= Math.min(size - 1, v + ry); j++) {
+          const dx = Math.round(rx * Math.sqrt(1 - ((j - v) / ry) ** 2))
+          for (let i = Math.max(0, u - dx); i <= Math.min(95, u + dx); i++) {
+            const k = (i >> 5) * size + j
+            out[k] = (out[k] | (1 << (i % 32))) >>> 0
+          }
+        }
+      }
+      a = x
+      b = y
+    }
+    return out
+  }
+  const slotIndex = (v) => integer(v) && v >= 0 && v < 6
+  function method(s, price, kind) {
+    const amount = price * 100
+    const paper = Purse.paperPart({ ...s, tender: kind === 'twenty' ? 'paper' : kind }, amount)
+    return { paper, digital: amount - paper, change: kind === 'twenty' ? 10 : 0 }
+  }
+  function issue(s, v, kind, { pay, assert, advance, note }) {
     const reason = available(s)
     assert(!reason, reason)
+    assert(['mobile', 'paper', 'twenty'].includes(kind), '核对下交的钱。')
     const rows = s.lottery?.tickets || ''
-    const q = print(s, rows.length + 1, +a)
-    pay(s, costLabel(q.n), q.cost)
-    if (q.paid) pay(s, paidLabel(q.n), -q.paid)
-    s.lottery = { tickets: rows + q.cost / 10, at: s.t }
-    advance(s, duration)
+    const price = cost(v.slot)
+    if (kind === 'twenty') assert(price === 10 && Purse.notes(s) >= 2000, '找零槽只收二十换十。')
+    const tender = s.tender
+    s.tender = kind === 'mobile' ? 'mobile' : 'paper'
+    pay(s, costLabel(rows.length + 1), price)
+    if (tender === undefined) delete s.tender
+    else s.tender = tender
+    s.lottery = {
+      tickets: rows + price / 10,
+      at: s.t,
+      open: { slot: v.slot, change: kind === 'twenty' ? 10 : 0, mask: blank(), tool: '', mark: -1 },
+    }
+    s.lotteryShift = { stage: 'feed' }
+    note(s, '旧市取票', serial(rows.length + 1) + ' · ' + name(price) + '，票款 ¥' + price + '。')
+    advance(s, 5)
+  }
+  function finish(s, api) {
+    const left = s.lottery.at + duration * 60 - s.t
+    if (left > 0) api.advance(s, left / 60)
+  }
+  function act(s, a, b, api) {
+    const { assert, pay, note } = api
+    const v = s.lotteryShift
+    const p = s.lottery
+    const q = p?.open
+    const why = blocked(s)
+    assert(!why, why)
+    if (a === 'choose' && (!v || v.stage === 'choose')) {
+      const reason = available(s)
+      assert(!reason, reason)
+      assert(typeof b === 'string' && /^[0-5]$/.test(b), '拨到一枚号码。')
+      s.lotteryShift = { stage: 'choose', slot: +b }
+      return
+    }
+    if (a === 'unclip' && !v && q) {
+      assert(!closed(s), '验票窗 09:00–19:00 开。票还在夹里。')
+      s.lotteryShift = { stage: 'table' }
+      return
+    }
+    assert(v, '先到机子前挑票。')
+    if (a === 'leave') {
+      assert(!q?.change, '找零还在槽里。')
+      if (q) finish(s, api)
+      delete s.lotteryShift
+      return
+    }
+    if (a === 'pay' && v.stage === 'choose') return issue(s, v, b, api)
+    if (a === 'change' && q?.change) {
+      q.change = 0
+      return
+    }
+    if (a === 'spread' && v.stage === 'feed') {
+      assert(!q.change, '先收下退回的十元。')
+      v.stage = 'table'
+      return
+    }
+    assert(v.stage === 'table' && q, '先把票摊开。')
+    if (a === 'tool') {
+      assert(['coin', 'key'].includes(b), '拿枚硬币，或是旧钥匙。')
+      q.tool = b
+      return
+    }
+    if (a === 'rub') {
+      assert(q.tool, '拿枚硬币，或是旧钥匙。')
+      assert(
+        typeof b === 'string' && b.length <= 1200 && /^\d{1,2},\d{1,2}(;\d{1,2},\d{1,2})*$/.test(b),
+        '刮在银灰色的格子里。'
+      )
+      const points = b.split(';').map((pair) => pair.split(',').map(Number))
+      assert(points.length <= 192 && points.every(([x, y]) => x < 96 && y < size), '刮到票外了。')
+      const mask = scrape(q.mask, q.tool, points)
+      assert(
+        mask.some((row, i) => row !== q.mask[i]),
+        '这里已经刮干净了。'
+      )
+      q.mask = mask
+      return
+    }
+    const result = numbers(s)
+    assert(result.ready, '还有号码蒙着银粉。')
+    if (a === 'mark') {
+      assert(typeof b === 'string' && /^[0-3]$/.test(b), '同号圈起来。都不同，勾空票。')
+      q.mark = q.mark === +b ? -1 : +b
+      return
+    }
+    assert(a === 'claim' && q.mark >= 0, '请先在票上圈号或勾空票。')
+    assert(!closed(s), '窗帘放下了，先把票夹好。')
+    const match = result.cells.indexOf(result.target)
+    assert(q.mark === (match < 0 ? 3 : match), '林姨　圈错啦。跟上头票号对一遍，重新圈。')
+    const ticket = print(s, p.tickets.length, cost(q.slot))
+    if (ticket.paid) pay(s, paidLabel(ticket.n), -ticket.paid)
+    p.last = { slot: q.slot, at: s.t }
+    delete p.open
+    v.stage = 'stub'
+    finish(s, api)
     note(
       s,
-      serial(q.n) + ' · ' + name(q.cost),
-      '票款 ¥' + q.cost + '，柜台兑付 ¥' + q.paid + '。' + balance(q.net)
+      serial(ticket.n) + ' · ' + name(ticket.cost),
+      '票款 ¥' + ticket.cost + '，柜台兑付 ¥' + ticket.paid + '。' + balance(ticket.net)
     )
-    return true
   }
-  const balance = (v) => (v === 0 ? '收支相抵' : (v > 0 ? '净收 ' : '净支 ') + '¥' + Math.abs(v))
+  const fields = (v, keys) =>
+    !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k))
   function valid(s) {
-    const p = s.lottery
-    if (p === undefined) return !s.l?.entries?.some((row) => /^旧市(?:票款|兑付) · /.test(row.label))
+    const p = s.lottery,
+      v = s.lotteryShift
+    if (v !== undefined) {
+      if (!fields(v, ['stage', 'slot']) || blocked(s)) return false
+      if (v.stage === 'choose') {
+        if (!slotIndex(v.slot) || available(s)) return false
+      } else if (v.slot !== undefined) return false
+      else if (v.stage === 'stub') {
+        if (!p?.last || s.t !== Math.max(p.last.at, p.at + duration * 60)) return false
+      } else if (!['feed', 'table'].includes(v.stage) || !p?.open || closed(s)) return false
+    }
+    if (p === undefined) return !s.l?.entries?.some((row) => /^旧市(?:票款|兑付) · /.test(row?.label))
     if (
-      !p ||
+      !fields(p, ['tickets', 'at', 'open', 'last']) ||
       typeof p.tickets !== 'string' ||
       !/^[12]{1,6600}$/.test(p.tickets) ||
       !integer(p.at) ||
       p.at < 0 ||
-      p.at > s.t
+      p.at > s.t ||
+      !Array.isArray(s.l?.entries)
+    )
+      return false
+    const q = p.open
+    if (q !== undefined) {
+      if (
+        !fields(q, ['slot', 'change', 'mask', 'tool', 'mark']) ||
+        p.last !== undefined ||
+        !slotIndex(q.slot) ||
+        cost(q.slot) !== Number(p.tickets.at(-1)) * 10 ||
+        !['', 'coin', 'key'].includes(q.tool) ||
+        ![0, 10].includes(q.change) ||
+        (q.change && (cost(q.slot) !== 10 || (s.mode !== 'end' && v?.stage !== 'feed'))) ||
+        !integer(q.mark) ||
+        q.mark < -1 ||
+        q.mark > 3 ||
+        !Array.isArray(q.mask) ||
+        q.mask.length !== size * 3 ||
+        !q.mask.every((row) => integer(row) && row >= 0 && row <= 0xffffffff) ||
+        (!q.tool && q.mask.some(Boolean)) ||
+        (v?.stage === 'feed' && q.tool) ||
+        (q.mark >= 0 && ![0, 1, 2].every((i) => readable(q.mask, i))) ||
+        (s.mode !== 'end' && s.t < p.at + (v ? 5 : duration) * 60)
+      )
+        return false
+    }
+    if (
+      p.last !== undefined &&
+      (!fields(p.last, ['slot', 'at']) ||
+        !slotIndex(p.last.slot) ||
+        cost(p.last.slot) !== Number(p.tickets.at(-1)) * 10 ||
+        !integer(p.last.at) ||
+        p.last.at < p.at + 300 ||
+        p.last.at > s.t ||
+        closed({ t: p.last.at }))
     )
       return false
     let i = 0,
       owed = 0,
-      last = -duration * 60
-    if (!Array.isArray(s.l?.entries)) return false
+      last = -duration * 60,
+      verified = 0
     for (const row of s.l.entries) {
       if (typeof row?.label !== 'string') return false
       if (row.label.startsWith('旧市票款 · ')) {
-        if (owed || i >= p.tickets.length || row.at - last < duration * 60) return false
+        if (owed || i >= p.tickets.length || row.at - last < duration * 60 || row.at < verified) return false
         const min = (row.at % 86400) / 60
         if (min < 540 || min + duration > 1140) return false
         last = row.at
-        const cost = Number(p.tickets[i++]) * 10
-        const q = print(s, i, cost)
-        if (row.label !== costLabel(i) || row.amount !== -cost * 100 || row.kind !== 'cash') return false
-        owed = q.paid
+        const price = Number(p.tickets[i++]) * 10
+        if (row.label !== costLabel(i) || row.amount !== -price * 100 || row.kind !== 'cash') return false
+        owed = q && i === p.tickets.length ? 0 : print(s, i, price).paid
       } else if (row.label.startsWith('旧市兑付 · ')) {
         if (
           !owed ||
           row.label !== paidLabel(i) ||
-          row.at !== last ||
+          (row.at !== last && (row.at < last + 300 || closed({ t: row.at }))) ||
+          (i === p.tickets.length && p.last && p.last.at !== row.at) ||
           row.kind !== 'cash' ||
           row.amount !== owed * 100
         )
           return false
+        verified = row.at
         owed = 0
       }
     }
@@ -177,322 +390,25 @@
       '</div>'
     )
   }
-  const barcode = (n) =>
-    '<span class="lo-bar" aria-hidden="true">' +
-    pieces(29, (i) => '<i style="width:' + (1 + ((n + i * i + 3 * i) % 5)) + 'px"></i>') +
-    '</span>'
-  function printscape(cost) {
-    const c = cost === 10 ? '#883e2b' : '#2a5560',
-      h = cost === 10 ? '#ba7251' : '#6c9288'
-    const light = cost === 10 ? '#ecb875' : '#b9ccb0',
-      snow = '#fff0ce'
-    const houses = pieces(20, (i) => {
-      const height = 5 + ((i * 7 + 3) % 11)
-      return (
-        rect(i * 8, 23 - height, 9, height, h) +
-        rect(i * 8 + 1, 22 - height, 5, 1, h) +
-        rect(i * 8 + 1, 25 - height, 2, 1, snow) +
-        rect(i * 8 + 5, 25 - height, 1, 1, light)
-      )
-    })
-    const station =
-      rect(3, 12, 46, 17, c) +
-      rect(9, 10, 34, 7, c) +
-      rect(15, 7, 22, 6, c) +
-      rect(19, 4, 14, 6, c) +
-      rect(24, 1, 4, 4, c) +
-      rect(20, 10, 12, 6, snow) +
-      rect(22, 8, 8, 10, snow) +
-      rect(25, 9, 1, 5, c) +
-      rect(26, 13, 4, 1, c) +
-      pieces(8, (i) => rect(7 + i * 5, 21, 3, 8, light) + rect(7 + i * 5, 21, 3, 3, snow))
-    const train =
-      rect(51, 18, 109, 2, c) +
-      rect(53, 9, 78, 8, c) +
-      rect(57, 7, 70, 2, c) +
-      rect(131, 12, 4, 5, c) +
-      rect(135, 14, 6, 3, c) +
-      pieces(11, (i) => rect(56 + i * 7, 10, 5, 3, snow)) +
-      rect(54, 15, 80, 1, light) +
-      pieces(4, (i) => rect(57 + i * 30, 20, 3, 10, c) + rect(54 + i * 30, 20, 9, 2, c))
-    const river = rect(0, 26, 160, 4, c) + pieces(15, (i) => rect(i * 11, 27 + (i % 2), 5 + (i % 4), 1, h))
-    const bridge =
-      rect(0, 21, 160, 2, c) +
-      pieces(3, (i) => {
-        const x = i * 63 + 15
-        return (
-          rect(x, 3, 3, 26, c) +
-          rect(x + 4, 3, 2, 26, c) +
-          rect(x - 2, 6, 10, 1, c) +
-          pieces(9, (k) => rect(x + 6 + k * 3, 4 + k * 2, 3, 1, c) + rect(x - 2 - k * 3, 4 + k * 2, 3, 1, c))
-        )
-      })
-    return (
-      '<svg class="lo-print" viewBox="0 0 160 30" shape-rendering="crispEdges" aria-hidden="true">' +
-      rect(0, 0, 160, 30, light) +
-      rect(92, 3, 13, 10, snow) +
-      rect(94, 1, 9, 14, snow) +
-      houses +
-      (cost === 10 ? station + train : bridge) +
-      river +
-      '</svg>'
-    )
-  }
-  const face = (cost) =>
-    '<div class="lo-face"><span>' + name(cost) + '</span><b>¥' + cost + '</b></div>' + printscape(cost)
-  function product(cost, ui, disabled) {
-    return (
-      '<div class="lo-stock lo-' +
-      cost +
-      '">' +
-      face(cost) +
-      '<div class="lo-poster"><small>墙上广告</small><s>最高' +
-      (cost === 10 ? '1' : '5') +
-      '万</s></div>' +
-      '<p>平均兑付 ¥' +
-      mean[cost] +
-      ' · 净支 ¥' +
-      (cost - mean[cost]) +
-      '</p>' +
-      ui.act('scratch:' + cost, '买一张 ¥' + cost, 'lo-buy', disabled ? 'disabled' : '') +
-      '</div>'
-    )
-  }
-  function result(q) {
-    return (
-      '<section class="lo-ticket lo-' +
-      q.cost +
-      '" data-lo-ticket>' +
-      face(q.cost) +
-      '<div class="lo-stub">' +
-      serial(q.n) +
-      barcode(q.n) +
-      '</div>' +
-      '<div class="lo-field"><b aria-hidden="true">兑付 ¥' +
-      q.paid +
-      '</b><button type="button" class="lo-foil" aria-label="查看票面，横向刮开或按回车"><canvas width="480" height="144" aria-hidden="true"></canvas><span>刮开或轻点</span></button><i class="lo-debris" aria-hidden="true"></i></div>' +
-      '<div class="lo-status" tabindex="-1" role="status"><span>票根已存档</span><span hidden>兑付 ¥' +
-      q.paid +
-      '　' +
-      balance(q.net) +
-      '</span><b hidden>已核</b></div></section>'
-    )
-  }
-  function book(s) {
-    const tickets = s.lottery?.tickets
-    if (!tickets) return ''
-    let spent = 0,
-      paid = 0
-    const rows = []
-    for (let i = 0; i < tickets.length; i++) {
-      const q = print(s, i + 1, Number(tickets[i]) * 10)
-      spent += q.cost
-      paid += q.paid
-      if (i >= tickets.length - 12) rows.push(q)
-    }
-    return (
-      '<details class="lo-book"><summary>票根簿 · ' +
-      tickets.length +
-      ' 张</summary><p>合计支出 ¥' +
-      spent +
-      '，兑付 ¥' +
-      paid +
-      '。' +
-      balance(paid - spent) +
-      '。</p>' +
-      rows
-        .reverse()
-        .map((q) => '<div><span>' + serial(q.n) + '</span><b>¥' + q.cost + ' → ¥' + q.paid + '</b></div>')
-        .join('') +
-      (tickets.length > 12 ? '<p>列出最近十二张。更早的凭证可查钱包。</p>' : '') +
-      '</details>'
-    )
-  }
-  let issue = false,
-    feedback = null
-  function view(s, ui) {
-    feedback = ui.feedback
-    const reason = available(s)
-    const counter =
-      '<section class="lo-counter">' +
-      kiosk(!reason) +
-      '<div><b>东站旧市</b><span>09:00–19:00</span><span>室外排队与验票 ' +
-      duration +
-      ' 分</span></div></section>'
-    const note =
-      '<div class="lo-limit"><b>本柜最高兑付 ¥500</b><span>海报大奖不在册。空票不退，长期平均亏损。</span></div>'
-    const stock =
-      '<div class="lo-samples">' +
-      [10, 20].map((cost) => product(cost, ui, reason || s.l.cash < cost * 100)).join('') +
-      '</div>'
-    const receipts = book(s)
-    const tickets = s.lottery?.tickets
-    const fresh = issue && tickets && tickets.length === issue
-    const last = tickets ? result(print(s, tickets.length, Number(tickets.at(-1)) * 10)) : ''
-    const entry = fresh
-      ? last
-      : last
-        ? '<details class="lo-reopen"><summary>重看上一张 · 不再扣款</summary>' + last + '</details>'
-        : ''
-    const shop = reason
-      ? ui.note(reason) + (s.loc !== zone ? ui.travel(zone) : '')
-      : s.l.cash < 1000
-        ? ui.note('余额不够付票款。')
-        : ''
-    const menu = fresh ? ui.act('nav:area:' + zone, '回到东站广场', 'lo-exit') : stock
-    return (
-      '<div class="lo" data-lo-next="' +
-      ((tickets?.length || 0) + 1) +
-      '">' +
-      counter +
-      entry +
-      note +
-      shop +
-      menu +
-      receipts +
-      '</div>'
-    )
-  }
-  globalThis.Lottery = Object.freeze({ act, valid, view, link, payout, zone, site, sign })
-  const gestures = new WeakMap()
-  const reduced = () =>
-    globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches ||
-    document.body.classList.contains('still')
-  function foil(button) {
-    if (gestures.has(button)) return gestures.get(button)
-    const cover = button.querySelector('canvas').getContext('2d')
-    if (!cover) return null
-    const silver = cover.createLinearGradient(0, 0, 480, 90)
-    for (const [x, c] of [
-      [0, '#a8b2b6'],
-      [0.28, '#dce1e1'],
-      [0.31, '#bfc9cd'],
-      [0.62, '#a4b5be'],
-      [0.93, '#e3e6e1'],
-      [1, '#b1b7bb'],
-    ])
-      silver.addColorStop(x, c)
-    cover.fillStyle = silver
-    cover.fillRect(0, 0, 480, 144)
-    for (let y = 0; y < 144; y += 6)
-      for (let x = 0; x < 480; x += 6) {
-        cover.fillStyle = (x + y) % 4 ? '#43566a38' : '#fffa'
-        cover.fillRect(x, y, 2, 2)
-      }
-    cover.globalCompositeOperation = 'destination-out'
-    cover.lineCap = 'round'
-    cover.lineJoin = 'round'
-    const g = { cover, marked: new Set(), started: 0, travel: 0 }
-    gestures.set(button, g)
-    return g
-  }
-  function reveal(button) {
-    if (!button.isConnected || button.hidden) return
-    const ticket = button.closest('[data-lo-ticket]')
-    if (!ticket || ticket.closest('[inert]')) return
-    const status = ticket.querySelector('.lo-status')
-    const focused = document.activeElement === button
-    button.hidden = true
-    ticket.classList.add('opened')
-    status.children[0].hidden = true
-    status.children[1].hidden = false
-    status.children[2].hidden = false
-    if (focused) {
-      status.focus({ preventScroll: true })
-      status.scrollIntoView({ block: 'nearest' })
-    }
-    feedback?.('filter:reveal')
-  }
-  function scrape(button, g, x, y) {
-    const c = g.cover
-    const x0 = g.x ?? x,
-      y0 = g.y ?? y
-    const distance = Math.hypot(x - x0, y - y0)
-    c.beginPath()
-    c.lineWidth = 73
-    c.moveTo(x0, y0)
-    c.lineTo(x + 0.1, y + 0.1)
-    c.stroke()
-    if (!reduced() && g.travel + distance >= (g.next || 0)) {
-      g.next = g.travel + distance + 26
-      const flake = document.createElement('i')
-      const sign = Math.floor(g.travel / 26) % 2 ? 1 : -1
-      flake.style.left = Math.min(99, Math.max(0, x / 4.8)) + '%'
-      flake.style.top = Math.min(96, Math.max(0, (y + sign * 31) / 1.44)) + '%'
-      const tray = button.nextElementSibling
-      if (tray.childElementCount >= 16) tray.firstChild.remove()
-      tray.append(flake)
-      flake.addEventListener('animationend', () => flake.remove(), { once: true })
-    }
-    for (let i = 0; i <= distance; i += 6) {
-      const a = Math.floor((x0 + ((x - x0) * i) / Math.max(distance, 1)) / 24)
-      const b = Math.floor((y0 + ((y - y0) * i) / Math.max(distance, 1)) / 24)
-      for (let u = a - 1; u <= a + 1; u++)
-        for (let v = b - 1; v <= b + 1; v++) if (u >= 0 && u < 20 && v >= 0 && v < 6) g.marked.add(u * 6 + v)
-    }
-    g.x = x
-    g.y = y
-    g.travel += distance
-    if (g.marked.size >= 52) reveal(button)
-  }
-  function rub(event, down) {
-    const button = event.target.closest?.('.lo-foil')
-    if (!button || button.hidden || !event.isPrimary || button.closest('[inert]')) return
-    if (down && event.button !== 0) return
-    const g = foil(button)
-    if (!g || g.started) return
-    if (down) {
-      g.travel = 0
-      g.next = 0
-      g.x = g.y = null
-      button.setPointerCapture(event.pointerId)
-      button.classList.add('scraped')
-      feedback?.('filter:scrape')
-    } else if (!button.hasPointerCapture(event.pointerId)) return
-    const box = button.getBoundingClientRect()
-    scrape(button, g, ((event.clientX - box.x) * 480) / box.width, ((event.clientY - box.y) * 144) / box.height)
-  }
-  function flip(button) {
-    if (button.hidden || button.closest('[inert]')) return
-    const g = foil(button)
-    if (!g || reduced()) return reveal(button)
-    if (g.started) return
-    if (!button.classList.contains('scraped')) feedback?.('filter:scrape')
-    button.classList.add('scraped')
-    g.started = performance.now()
-    const frame = (now) => {
-      if (!button.isConnected || button.hidden || button.closest('[inert]')) return
-      const progress = Math.min(1, Math.max(0, (now - g.started) / 350))
-      const right = Math.floor(progress * 530)
-      g.cover.clearRect(0, 0, right - 24, 144)
-      for (let y = 0; y < 144; y += 6) g.cover.clearRect(0, y, Math.max(0, right - (((y + 3) * 13) % 44)), 6)
-      if (progress === 1 || reduced()) reveal(button)
-      else requestAnimationFrame(frame)
-    }
-    requestAnimationFrame(frame)
-  }
-  if (typeof document !== 'undefined') {
-    document.addEventListener('pointerdown', (e) => rub(e, true), true)
-    document.addEventListener('pointermove', (e) => rub(e, false), true)
-    document.addEventListener(
-      'click',
-      (e) => {
-        const buy = e.target.closest?.('.lo-buy')
-        if (buy && !buy.disabled && !buy.closest('[inert]')) {
-          issue = Number(buy.closest('.lo').dataset.loNext)
-          requestAnimationFrame(() => {
-            issue = false
-            const target = document.querySelector('.lo-foil')
-            if (!target || target.closest('[inert]')) return
-            target.focus({ preventScroll: true })
-            target.closest('.lo-ticket').scrollIntoView({ block: 'nearest' })
-          })
-          return
-        }
-        const button = e.target.closest?.('.lo-foil')
-        if (button && (e.detail === 0 || !(gestures.get(button)?.travel > 18))) flip(button)
-      },
-      true
-    )
-  }
+  globalThis.Lottery = Object.freeze({
+    zone,
+    site,
+    valid,
+    act,
+    available,
+    sign,
+    link,
+    payout,
+    closed,
+    cost,
+    name,
+    mean,
+    serial,
+    code,
+    book,
+    numbers,
+    scrape,
+    method,
+    balance,
+  })
 })()

@@ -21,7 +21,18 @@
   if (!globalThis.Teller) require('./teller.js')
   if (!globalThis.Outpatient) require('./outpatient.js')
   if (!globalThis.Salvage) require('./salvage.js')
+  if (!globalThis.Lottery) require('./lottery.js')
   const rooms = new Map([
+    [
+      'lottery',
+      {
+        rules: Lottery,
+        ownReceipt: true,
+        view: () => LotteryRoom,
+        skin: 'lottery',
+        stop: '手里还捏着票，先收好。',
+      },
+    ],
     [
       'salvage',
       {
