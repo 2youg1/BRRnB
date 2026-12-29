@@ -196,7 +196,10 @@
         return '门边夹了两张试纸。你指给我看，哪头蓝印浅？'
       case 'arrived':
         return kit ? call.tool : call.start + ' ' + call.inspect + '，我来测。'
+      case 'review':
+        return '尾门换垫、调合页和锁扣只收 ¥' + shop.price + '。哪行是复写纸蹭的？不放心我再核一遍。'
       case 'quote':
+        if (o.extra >= 0) return '刚才串了行。这张核过了，尾门工料 ¥' + shop.price + '。你看清了再签。'
         return owner ? '隔垫磨薄了。换垫、调合页、对锁扣，工料合计 ¥' + shop.price + '。' : call.quote
       case 'opened':
         return '我拆下来了。你对一下旧件钢印，指给我看用哪件。'
@@ -226,6 +229,7 @@
     const chosen = u?.passed ? q : M.ticket(s, picked)
     const m = {
       s,
+      own: A.fleet(s),
       p,
       q,
       u,
@@ -250,7 +254,7 @@
     const name = q
       ? u.passed
         ? q.guest
-        : q.car
+        : q.guest + ' · ' + q.car
       : order
         ? (call?.trade ?? shop.shop)
         : chosen
@@ -289,7 +293,7 @@
     const { road, shop, p, q, name, text, weather, order } = current
     const title = road ? W.zones[s.loc][0] + ' · 流动检修' : shop.name
     const time = W.clock(s.t)
-    const quit = q || ['quote', 'arrived', 'sight'].includes(p?.phase)
+    const quit = q || ['quote', 'review', 'arrived', 'sight'].includes(p?.phase)
     const sky = weather.sky + ' ' + Math.round(weather.temp) + '℃'
     const ticker =
       '<div class="wk-clock"><b>' +
@@ -330,25 +334,27 @@
     if (p.figure) {
       const { x, y, size } = p.figure
       const pose =
-        motion === 'tea'
-          ? 'tea'
-          : motion === 'bucket'
-            ? 'shock'
-            : motion === 'chess'
-              ? 'wink'
-              : motion === 'chat'
-                ? 'pitch'
-                : m.final
-                  ? 'sold'
-                  : m.chosen
-                    ? 'bid'
-                    : m.p?.phase === 'quote'
-                      ? 'firm'
-                      : m.p?.phase === 'checked'
-                        ? 'calm'
-                        : m.p
-                          ? 'inspect'
-                          : 'welcome'
+        m.p?.phase === 'review'
+          ? 'sweat'
+          : motion === 'tea'
+            ? 'tea'
+            : motion === 'bucket'
+              ? 'shock'
+              : motion === 'chess'
+                ? 'wink'
+                : motion === 'chat'
+                  ? 'pitch'
+                  : m.final
+                    ? 'sold'
+                    : m.chosen
+                      ? 'bid'
+                      : m.p?.phase === 'quote'
+                        ? 'firm'
+                        : m.p?.phase === 'checked'
+                          ? 'calm'
+                          : m.p
+                            ? 'inspect'
+                            : 'welcome'
       ctx.save()
       ctx.beginPath()
       const silhouette = [
@@ -387,7 +393,7 @@
       ]
       for (const [i, [u, v]] of silhouette.entries()) {
         const a = x + (u * size) / 362,
-          b = y + (v * size) / 359
+          b = y + (v * size) / 362
         if (!i) ctx.moveTo(a, b)
         else ctx.lineTo(a, b)
       }
@@ -403,6 +409,13 @@
       ctx.beginPath()
       ctx.rect(0, 0, w, p.ledge)
       ctx.clip()
+      const sleeve = (u, v) => {
+        ctx.save()
+        ctx.translate(u, v)
+        ctx.rotate(side === -1 ? -0.64 : 0.64)
+        A.arm(fx, 0, 0, side, kind, Math.max(k, (p.ledge - v) / 101))
+        ctx.restore()
+      }
       const work = m.p.phase === 'opened' || m.p.phase === 'installed'
       if (work) {
         const pulling = m.p.phase === 'opened' ? 1 : -1
@@ -412,8 +425,8 @@
           dy = y + offset * 26
         A.sheet(fx, dx - 13, dy - 9, 25, 14, pulling === 1 ? '#83624d' : '#b5bab6')
         A.bolt(fx, dx, dy - 1, 5)
-        A.arm(fx, dx + swing, dy - swing, side, kind, k)
-      } else A.arm(fx, x + swing, y - swing, side, kind, k)
+        sleeve(dx + swing, dy - swing)
+      } else sleeve(x + swing, y - swing)
       ctx.restore()
     }
     if (p.steam) {
@@ -577,6 +590,21 @@
       if (!v) return false
       const [act, b] = v.go.split(':')
       const req = m.q && v.object ? M.toolFor(m.q, act, Number(b)) : ''
+      if (m.order) {
+        const { slot, size, extra } = m.order
+        const checks = {
+          trace: [slot, '这头印得很实，看看另一头。'],
+          strike: [extra, '这项确实要用。对一对车型栏和复写印。'],
+          install: [size, '这件和旧件的尺寸不一样。比比钢印。'],
+          secure: [slot, '这边漆线已连上了，看看另一边。'],
+          correct: [1 - slot, '这边贴得紧，你再看看另一头。'],
+        }
+        const check = checks[act]
+        if (check && b !== 'shop' && Number(b) !== check[0]) {
+          say(check[1])
+          return false
+        }
+      }
       if (req && req !== chosen) {
         say((chosen ? M.tools[chosen] + '不合用。' : '手里没工具。') + m.text)
         if (!still)

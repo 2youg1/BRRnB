@@ -692,7 +692,7 @@
       if (!u.passed) u.seated = false
       return true
     }
-    if (a === 'dial') return move(q, u, a, b)
+    if (a === 'dial' && u.seated) return move(q, u, a, b)
     if (!u.seated && ['reset', 'chalk'].includes(a)) return move(q, u, a, b)
     if (u.seated ? a !== 'fit' : !['turn', 'press', 'nut', 'clip', 'pluck', 'rail'].includes(a)) return false
     return b === i + '.' + toolFor(q, a, i) && move(q, u, a, String(i))
@@ -771,6 +771,14 @@
     const slot = draw(2),
       size = draw(3)
     const snag = owner && (p.door >= 4 || draw(3) === 0)
+    const extra = owner && draw(3) === 0 ? draw(3) : -1
+    const invoice = owner
+      ? [
+          ['尾门隔垫', 18],
+          ['合页和锁扣工时', garage(s).price - 18],
+        ]
+      : []
+    if (extra >= 0) invoice.splice(extra, 0, s.loc === 6 ? ['船缆接环', 24] : ['车轮配重', 15])
     const kits = [
       ['短嘴', '长嘴', '弯嘴'],
       ['80 cm', '90 cm', '95 cm'],
@@ -785,8 +793,11 @@
       size,
       snag,
       parts: kits[kind],
+      extra,
+      invoice,
       marks: {
         ...(owner ? { sight: 2 } : { arrived: 5 }),
+        ...(extra >= 0 ? { review: 4 } : {}),
         quote: quoted,
         opened: quoted + Math.floor(minutes / 3),
         installed: quoted + Math.floor((2 * minutes) / 3),
@@ -965,9 +976,15 @@
   }
   function proceed(s, p, a, b, api) {
     if (a === 'quit' && !signed(p) && !b) return 1
-    const { owner, slot, size, snag, marks } = order(s, p)
+    const { owner, slot, size, snag, marks, extra } = order(s, p)
     const route = {
-      sight: ['trace', 'quote', String(slot), '这边纸条夹得紧。另一处的蓝印浅。'],
+      review: [
+        'strike',
+        'quote',
+        b === 'shop' ? 'shop' : String(extra),
+        '这项确实要用。门边换垫，还得调合页和锁扣。',
+      ],
+      sight: ['trace', extra >= 0 ? 'review' : 'quote', String(slot), '这边纸条夹得紧。另一处的蓝印浅。'],
       arrived: ['inspect', 'quote'],
       quote: ['authorize', 'opened'],
       opened: ['install', 'installed', String(size), '这件和旧件的尺寸不一样。比比钢印。'],
@@ -1005,7 +1022,7 @@
       return
     }
     if (a === 'inspect') api.note(s, '接车验门', shop + '塞了两张试纸，门边抹上蓝油。')
-    if (a === 'trace')
+    if ((a === 'trace' || a === 'strike') && p.phase === 'quote')
       api.note(
         s,
         '验车报价',

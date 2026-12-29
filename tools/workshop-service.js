@@ -6,6 +6,7 @@ module.exports = (s) => {
   return {
     arrived: ['inspect'],
     sight: ['trace', String(q.slot)],
+    review: ['strike', String(q.extra)],
     quote: ['authorize'],
     opened: ['install', String(q.size)],
     installed: ['secure', String(q.slot)],

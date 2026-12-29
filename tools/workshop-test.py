@@ -16,11 +16,24 @@ def picture(game,name):
         game.page.screenshot(path='local/'+name+'.png')
 
 
-def fixture(game,zone=0,door=0,motion=False,big=False,incident=-1):
+def fixture(game,zone=0,door=0,motion=False,big=False,incident=-1,model=''):
     p=game.page
     p.set_default_timeout(4500)
-    p.evaluate("""([key,loc,door,motion,big,variant])=>{
-        const s=W.step(W.create(2030),'leave').s
+    p.evaluate("""([key,loc,door,motion,big,variant,model])=>{
+        let s=W.step(W.create(2030),'leave').s
+        if(model){
+          const complete=(a,b)=>{
+            const r=W.step(s,'garage',a,b)
+            if(r.error)throw Error(r.error)
+            s=r.s
+          }
+          complete('contact',model)
+          s.loc=Garage.appointment(s).where
+          complete('check',model)
+          complete('review','buy-'+model)
+          complete('buy',model)
+          if(Motorpool.current(s)!==model)throw Error('车型不符')
+        }
         Object.assign(s,{loc,door})
         if(variant>=0){
           if(variant!==1)s.items.tool=true
@@ -29,7 +42,7 @@ def fixture(game,zone=0,door=0,motion=False,big=False,incident=-1):
         if(!W.validSave(s))throw Error('无效的工位存档')
         localStorage.setItem(key,JSON.stringify(s))
         localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({still:!motion,sound:false,big}))
-    }""",[key,zone,door,motion,big,incident])
+    }""",[key,zone,door,motion,big,incident,model])
     game.reload()
     if incident<0:
         game.go('nav:area:'+str(zone),'site:1','nav:workshop')
@@ -251,6 +264,59 @@ def small(browser,url,_):
     g.close()
 
 
+def livery(g,name):
+    data=g.page.evaluate("""key=>{
+      const s=JSON.parse(localStorage.getItem(key)),car=Motorpool.card(s,Motorpool.current(s))||Motorpool.batch(Garage.model(s))
+      const canvas=document.querySelector('.wk-view')
+      const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+      const pixels=new Map()
+      for(let i=0;i<rgba.length;i+=4){
+        const rgb=(rgba[i]<<16)+(rgba[i+1]<<8)+rgba[i+2]
+        pixels.set(rgb,1+(pixels.get(rgb)||0))
+      }
+      return ['cab','box','stripe'].map(k=>[k,car[k],pixels.get(parseInt(car[k],16))||0])
+    }""",key)
+    picture(g,name)
+    for k,colour,count in data:
+        assert count>=30,(name,k,colour,count)
+    return [c for _,c,_ in data]
+
+
+def ownership(browser,url,_):
+    g=Game(browser,url,1280,800)
+    palette=set()
+    for model,loc in [('',0),('m02',0),('m13',0),('m17',6)]:
+        fixture(g,loc,3,False,False,-1,model)
+        name='fleet-'+(model or 'default')
+        colours=livery(g,name)
+        palette.add(tuple(colours))
+        if not loc:
+            g.go('workshopview:ticket:wheel')
+            assert '拿钥匙开工' in g.button('workshop:take:wheel').get_attribute('aria-label')
+            g.go('workshopview:back')
+            assert livery(g,name+'-back')==colours
+        g.go('workshop:inspect','yes')
+        assert livery(g,name+'-tail')==colours
+        slot=g.page.evaluate("""key=>Workshop.order(JSON.parse(localStorage.getItem(key))).slot""",key)
+        g.go('workshop:trace:'+str(slot))
+        if not model:
+            assert g.data()['workshopShift']['phase']=='review'
+            assert livery(g,name+'-review')==colours
+            g.go('workshop:strike:shop')
+        elif g.data()['workshopShift']['phase']=='review':
+            g.go('workshop:strike:shop')
+        assert g.data()['workshopShift']['phase']=='quote'
+        assert livery(g,name+'-quote')==colours
+        g.go('workshop:authorize','yes')
+        paid=g.data()
+        assert livery(g,name+'-opening')==colours
+        g.reload()
+        assert g.data()==paid
+        assert livery(g,name+'-resume')==colours
+    assert len(palette)==4
+    g.close()
+
+
 def customer(browser,url,_):
     for z,w,h,cost in [(0,1280,800,95),(6,844,390,66)]:
         g=Game(browser,url,w,h,touch=z==6)
@@ -290,5 +356,5 @@ def roadside(browser,url,_):
 
 
 if __name__=='__main__':
-    suite['check'](desktop,small,customer,roadside)
+    suite['check'](ownership,desktop,small,customer,roadside)
     print('汽修实物拖放、键盘、试车返工，两店和三种流动检修，触屏大字、静音、减动和读档通过')
