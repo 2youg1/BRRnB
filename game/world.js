@@ -1627,6 +1627,7 @@
     Ledger.restore(s.l, s.t)
     Benefits.restore(s)
     Garage.restore(s)
+    Bench.restore(s)
     if (
       s.mode === 'office' &&
       s.started === 9.5 * H &&

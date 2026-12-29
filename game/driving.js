@@ -23,6 +23,7 @@
   const freightStep = (s) => (s.bench.step + 1 === s.bench.segments ? checkpoints(s.job.route) - 1 : 0)
   function freight(s, minutes) {
     const { blade, demist, warm } = s.bench.cab || panel()
+    s.bench.cabVersion = 1
     s.bench.cab = { ...panel(), blade, demist, warm, step: freightStep(s), done: !minutes }
   }
   const cab = (j) => j.cab ?? create(j, middle(j))
