@@ -434,17 +434,16 @@
     }, Provisions.payload(s))
     const bundles = p.store === 'depot'
     const gear = q.lines.find((l) => l.warning)
-    const extra = p.items.reduce(
-      (n, l) => n + (['d03', 'coldbag'].includes(l.id) ? 1200 : ['d04', 'drybox'].includes(l.id) ? 2400 : 0),
-      0
-    )
-    const capacity = Provisions.capacity(s) + extra
+    const capacity = R.capacity(s, p.items)
+    const extra = capacity - Provisions.capacity(s)
     const note =
       q.reason ||
       gear?.warning ||
       (bundles && !extra && !p.items.some((l) => l.id === 'meals')
         ? q.lines.some((l) => l.id === 'tool')
-          ? '工具箱收进车尾，装车前记得挪位。'
+          ? Garage.model(s) === 'none'
+            ? '工具箱先随身收着。'
+            : '工具箱收进车尾，装车前记得挪位。'
           : '门市提货按组计价。'
         : '食袋预计 ' +
           count(weight, 'kg') +
@@ -500,6 +499,7 @@
         .map((lane, i) => {
           const n = lane.customers.reduce((n, v) => n + v, 0)
           const busy = lane.customers.length ? lane.customers.length + '人 ' + n + '件' : '空台'
+          const label = slim() ? i + 1 + '号　' : (i ? '二号台' : '一号台') + ' · '
           const shoppers = lane.customers
             .map(
               (v, j) =>
@@ -519,7 +519,7 @@
               '">' +
               shoppers +
               '</i>' +
-              ticket((i ? '二号台' : '一号台') + ' · ' + busy, '预计 ' + (q.min + lane.delay) + ' 分钟取货'),
+              ticket(label + busy, '预计 ' + (q.min + lane.delay) + (slim() ? ' 分钟' : ' 分钟取货')),
             'rt-line'
           )
         })

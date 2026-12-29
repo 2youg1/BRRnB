@@ -154,6 +154,14 @@
     return { items, coupon: p.coupon, marked }
   }
   const credit = (p) => (p.handle ? 1 : 0) + (p.stage === 'till' ? 1 : 0)
+  function capacity(s, items) {
+    const pantry = { ...s.pantry }
+    for (const { id } of items) {
+      if (id === 'd03' || id === 'coldbag') pantry.bag = true
+      if (id === 'd04' || id === 'drybox') pantry.box = true
+    }
+    return Provisions.capacity({ ...s, pantry })
+  }
   function quote(s, p = s.retailShift) {
     const req = request(p)
     if (p.store !== 'depot') {
@@ -171,7 +179,7 @@
       if (q.reason || q.qty > q.stock) reason ||= q.reason || '柜台只剩 ' + q.stock + ' 件。'
       if (q.bed && ++beds > 1) reason ||= '车里只放得下一张床。'
       if (q.id === 'heat') reason ||= Provisions.canReceive(s, [{ id: 'd06', qty: q.qty * 3 }])
-      if (q.id === 'meals' && Provisions.payload(s) + q.grams * q.qty > Provisions.capacity(s))
+      if (q.id === 'meals' && Provisions.payload(s) + q.grams * q.qty > capacity(s, lines))
         reason ||= '食袋装不下了。'
     }
     if (!lines.length) reason = '购物篮还是空的。'
@@ -185,20 +193,22 @@
     api.counter(s, q.lines.length === 1 ? q.lines[0].name : store(s).name, q.total)
     for (const row of q.lines)
       if (['heat', 'meals'].includes(row.id)) Supply.remove(s, row.id, s.loc, row.qty, 'sold')
-    api.advance(s, q.min)
+    const hasCar = Garage.model(s) !== 'none'
+    if (hasCar && q.lines.some((l) => l.vehicle)) api.advance(s, q.min)
+    else api.indoors(s, q.min)
     if (s.failure) return
-    for (const { id, gear, field, qty, units, name } of q.lines) {
-      if (gear) Pantry.ensure(s)[gear] = true
-      else if (Object.hasOwn(Fabrics.catalog, id)) Fabrics.buy(s, id)
+    for (const { gear } of q.lines) if (gear) Pantry.ensure(s)[gear] = true
+    for (const { id, gear, field, qty, units, name, vehicle } of q.lines) {
+      if (Object.hasOwn(Fabrics.catalog, id)) Fabrics.buy(s, id)
       else if (id === 'liner') s.liner = true
       else if (field === 'meals') Pantry.add(s, qty * units, 'local')
       else if (field === 'heat') s.heat += qty * units
-      else s.items[field] = true
+      else if (!gear) s.items[field] = true
       if (id === 'tool') s.locker = 'rear'
       api.note(
         s,
         '取货单',
-        name + (qty > 1 ? ' × ' + qty : '') + (Garage.model(s) === 'none' ? '已收好。' : '已送到车上。')
+        name + (qty > 1 ? ' × ' + qty : '') + (hasCar && vehicle ? '已送到车上。' : '已收好。')
       )
     }
   }
@@ -479,6 +489,7 @@
     rackOf,
     markdown,
     cost,
+    capacity,
     quote,
     queues,
     fit,
