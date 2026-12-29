@@ -242,6 +242,28 @@ function payday() {
     ]
   )
 }
+function change() {
+  const loan = drive(branch(), 'borrow', 'local', 100)
+  loan.p.charge = 0
+  assert.ok(L.post(loan.l, 'refund-change', '找回零钱', 765, loan.t, 765, 'paper'))
+  let s = tap(loan, 'number', 'pay')
+  s = tap(s, 'window', R.number(s).window)
+  s = go(s, ...bank.command(s, 'repay', 'local'))
+  const change = R.count(s, s.tellerShift)
+  assert.equal(change.change, 240)
+  assert.ok(change.usingCoins)
+  s = tap(s, 'push', 0)
+  deny(s, 'sign')
+  deny(s, 'scan')
+  const withCoins = tap(s, 'coins')
+  assert.deepEqual(tap(withCoins, 'coins'), s)
+  assert.equal(R.count(withCoins, withCoins.tellerShift).picked, 10765)
+  const repaid = drive(withCoins, 'repay', 'desk')
+  assert.equal(repaid.l.notes, 240)
+  assert.equal(repaid.l.cash, loan.l.cash - 10525)
+  assert.equal(repaid.l.debt, 0)
+  assert.equal(repaid.p.charge, 0)
+}
 function channels() {
   const start = branch()
   const sub = go(start, 'subscribe', 'bank', 2)
@@ -287,5 +309,6 @@ counters()
 machines()
 fan()
 payday()
+change()
 channels()
 console.log('泽行 · 叫号、错联、点钞、签单、换钞、原路退钞、跨日、无电、到账、付清和续档通过')
