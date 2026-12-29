@@ -627,17 +627,26 @@
   }
   function tick(s, api) {
     const u = s.motorsShift
+    const endTrial =
+      u?.trial &&
+      (driveStop(s) ||
+        (s.shortSince !== undefined && s.t >= Solvency.deadline(s) ? '清算时间到了，先收回钥匙。' : ''))
     if (
       u &&
       (s.failure ||
         s.t >= 100 * 86400 ||
         !opens(s) ||
+        endTrial ||
         stop(s) ||
         (u.id && meeting(s) !== u.id) ||
         (u.kind === 'offer' && !Garage.quote(s, 'offer')) ||
         (u.kind === 'cancel' && !s.garage.ad))
     ) {
-      leave(s, api, '场里吹了收车哨。查过的票、记下的车况都收在夹子里。')
+      leave(
+        s,
+        api,
+        (endTrial || '场里吹了收车哨。') + (u.trial ? '押金已退。' : '') + '查过的票、记下的车况都收在夹子里。'
+      )
     }
     const fault = s.garage?.seep
     if (!fault || fault.at > s.t || s.parking?.hold || s.workshopShift || s.laundryShift) return
@@ -855,6 +864,7 @@
     link,
     stop,
     driveStop,
+    deposit,
     detail,
     vehicle,
     depot,

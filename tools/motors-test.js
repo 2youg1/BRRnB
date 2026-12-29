@@ -158,7 +158,7 @@ function drive(s, id) {
     back = go(back, 'gear', 'P')
     assert.equal(back.motorsShift.trial.road, 4)
     const near = copy(beforeParking)
-    near.t = 18 * W.H - 2
+    near.t = Math.floor(near.t / W.D) * W.D + 18 * W.H - 2
     near.lastMeal = near.t
     const expired = go(near, 'gear', 'P')
     assert(!expired.motorsShift)
@@ -196,6 +196,55 @@ block(perform(base, 'garage', 'review', 'sell'), 'garage', 'sell')
 const seen = visit('m14')
 for (const a of ['papers', 'check', 'buy', 'finance4']) block(seen, 'garage', a, 'm14')
 const start = beforeRoad(seen, 'm14')
+function shortTest(gap) {
+  const x = copy(start)
+  x.t = x.lastRest = x.lastMeal = start.t + 60 * W.D
+  x.garage.appointment.until += 60 * W.D
+  x.garage.appointment.at += 60 * W.D
+  x.motorsShift.at += 60 * W.D
+  const sum = Solvency.position(x).due
+  assert(sum >= 100000)
+  assert(L.post(x.l, 'due', '日用支出', sum - gap - x.l.cash, x.t, -x.l.notes))
+  if (gap >= 30000) x.shortSince = x.t - 31 * W.D + 180
+  return restored(x)
+}
+const closeToLimit = shortTest(29999)
+const withBond = go(closeToLimit, 'borrow')
+assert.equal(withBond.l.cash, closeToLimit.l.cash - 10000)
+assert.equal(Solvency.position(withBond).liquid, Solvency.position(closeToLimit).liquid)
+assert.equal(Solvency.position(withBond).gap, 29999)
+assert.equal(withBond.shortSince, undefined)
+const release = go(withBond, 'leave')
+assert.equal(release.l.cash, closeToLimit.l.cash)
+assert.equal(Solvency.position(release).gap, 29999)
+const tight = go(drive(closeToLimit, 'm14'), 'return')
+assert.equal(tight.l.cash, closeToLimit.l.cash - 2800)
+assert.equal(Solvency.position(tight).gap, 32799)
+assert(tight.shortSince !== undefined)
+const lastMoments = shortTest(30000)
+const beforeLoss = go(go(go(lastMoments, 'borrow'), 'brake'), 'turn', '1')
+const loss = go(beforeLoss, 'turn', '2')
+assert.equal(loss.mode, 'end')
+assert.equal(loss.ending, 'lost')
+assert(!loss.motorsShift)
+assert.equal(loss.l.cash, lastMoments.l.cash)
+assert.equal(loss.l.entries.filter((r) => r.id.startsWith('motors/return/')).length, 1)
+assert.equal(loss.l.entries.filter((r) => r.motorService).length, 0)
+assert.equal(Solvency.position(loss).gap, 30000)
+const early = shortTest(30000)
+early.shortSince -= 75
+const pressed = go(go(go(early, 'borrow'), 'brake'), 'turn', '1')
+const actionEnds = go(pressed, 'turn', '2')
+assert.equal(actionEnds.mode, 'end')
+assert.equal(actionEnds.t, early.t + 105)
+assert.equal(actionEnds.l.cash, early.l.cash)
+assert.equal(actionEnds.l.entries.filter((r) => r.id.startsWith('motors/return/')).length, 1)
+const storm = shortTest(10000)
+storm.frost = { ...storm.frost, at: storm.t, load: 59.99, numb: 79.99 }
+const stopped = go(go(go(go(restored(storm), 'borrow'), 'brake'), 'turn', '1'), 'turn', '2')
+assert(!stopped.motorsShift)
+assert.equal(stopped.l.cash, storm.l.cash)
+assert.match(stopped.history.findLast((e) => e.title === '寄售场 · 铁门边').text, /手冻得/)
 const waiting = copy(start)
 waiting.metabolism.dose = 1
 deny(waiting, 'borrow')

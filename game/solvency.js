@@ -29,7 +29,8 @@
     return { income, recent }
   }
   function position(s) {
-    const liquid = s.l.cash + W.bills(s)
+    const trialBond = s.motorsShift?.trial ? Motors.deposit : 0
+    const liquid = s.l.cash + W.bills(s) + trialBond
     const civic = Benefits.status(s).balance * 100
     const hire = Garage.debt(s)
     const overdue = Garage.arrears(s)
