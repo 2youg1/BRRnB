@@ -19,6 +19,8 @@
 ## 游戏素材
 
 - 游戏逻辑、SVG 地标、街景组件、车厢、界面与调频噪声在本项目中编写。游戏离线运行，地图、音乐与字体均随游戏提供。
+- 两间酒吧、酒保阿沫、酒瓶与杯具均用[原创 SVG 绘制代码](../game/bar-art.js)和[动画样式](../game/bar.css)实现。摇壶动作参考本次提供的连拍节奏。门响、冰块与器皿使用项目已有[拟音](../game/foley.js)，未加入外部图像或录音。
+- [吧台配方](../game/mixology.js)参考 [IBA 鸡尾酒的 2023 年配方整理](https://github.com/rasmusab/iba-cocktails/blob/main/iba-web/iba-cocktails-web.json)中十四款的用量与手法。金汤力采用店内 1 比 3 配比。莫吉托的苏打水、长岛冰茶的可乐等补足量，少量清水、苦精及装饰按门店做法固定，威士忌酸省去可选蛋白。游戏沿用原酒单标示的度数、营养估算与代谢规则，工时、容差、疲劳和工价均属游戏设定。
 - [主画面](../game/art/title.png)、[货棚结局](../game/art/last-air.png)等场景与人物由 OpenAI 图像生成工具为本项目绘制。[三号公寓](../game/art/home.png)借用下北泽建筑意象，门牌、地理与环境均为虚构。其他人物见[人物图集](../game/art/neighbors.png)。
 - [中心](../game/art/city.png)、[近郊](../game/art/outer.png)、[北线](../game/art/north.png)与[海湾](../game/art/coast.png)构成分区图。[街景组件](../game/avenue.js)从六幅街景图集选取画面，叠加行人、灯光、天气与点击位置。更换图片时同步热点和车流坐标。
 - [原声与片头](OST.md)由 Sound 按原创器乐要求生成。[曲目清单](../fixtures/score.json)与曲目 ID 对应，工程使用 MP3。替换时同步播放列表、标题和时长。

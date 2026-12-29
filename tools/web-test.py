@@ -551,5 +551,64 @@ def test_quick(browser, url, _work):
     print('Quick actions, mobile controls and saved directions passed',flush=True)
 
 
+def test_bar(browser, base, _work):
+    game = Game(browser, base, 320, 568)
+    page = game.page
+    go = game.go
+    game.fixture(18, 2)
+    go("nav:settings", "large", "close", "nav:area:2", "nav:bar")
+    before = game.data()
+    go("barview:chat", "barview:bell", "barview:page:14")
+    assert "长岛冰茶" in page.locator(".br-paper").inner_text()
+    game.layout()
+    go("barview:menu", "bar:take", "no")
+    assert game.data() == before
+    go("bar:take", "yes", "barview:measure:60")
+    game.button("bar:pour:gin.60").focus()
+    page.keyboard.press("Enter")
+    assert game.data()["barShift"]["steps"] == [["pour", "gin.60"]]
+    game.layout()
+    go("escape")
+    assert game.button("large").is_visible()
+    go("close")
+    game.reload()
+    assert "60 / 60 ml" in page.locator(".br-ticket").inner_text()
+    go("barview:measure:10", "bar:pour:dry.10", "bar:mix:stir", "bar:finish:olive")
+    game.layout()
+    assert "barShift" not in game.data()
+    assert game.data()["l"]["cash"] == before["l"]["cash"] + 1100
+    go("barview:book")
+    assert "1 / 15" in page.locator(".br-book").inner_text()
+    go("bar:take", "yes")
+    game.layout()
+    assert page.locator(".br-ask .br-item").count() == 3
+    go("bar:suggest:manhattan", "bar:pour:lime.30", "bar:mix:stir")
+    assert "多放" in page.locator(".br-spill").inner_text()
+    go("bar:wash", "yes", "bar:quit", "yes")
+    assert game.data()["l"]["cash"] == before["l"]["cash"] + 1100
+    assert not page.locator(".br-stage").evaluate("el=>el.getAnimations({subtree:true}).length")
+    game.close()
+
+    game = Game(browser, base, 1280, 850, True)
+    page = game.page
+    game.fixture(18, 3)
+    game.go("nav:settings", "still", "close", "nav:history", "nav:jobs", "nav:bar")
+    assert page.locator(".br-stage.br-arrive").count()
+    page.wait_for_function("document.querySelector('.br-door').getBoundingClientRect().width > 0 && getComputedStyle(document.querySelector('.br-door')).visibility === 'hidden'")
+    game.go("barview:demo")
+    assert page.locator(".br-stage.br-do-shake .br-shake").count()
+    assert game.button("barview:demo").evaluate("el=>getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
+    game.go("habit:bar:daiquiri", "yes")
+    assert game.data()["metabolism"]["dose"] > 0
+    assert game.button("bar:take").count() == 0
+    page.wait_for_function("getComputedStyle(document.querySelector('.br-serve')).opacity === '1' && getComputedStyle(document.querySelector('.br-shake')).opacity === '0'")
+    game.layout()
+    game.go("close")
+    assert not page.locator(".br-room").count()
+    game.close()
+    print("Bar entrance, recommendations, custom pours, keyboard, reload, closing and serving passed", flush=True)
+
+
+
 if __name__ == "__main__":
-    check(test_masthead, test_layover, test_payslip, run, test_city, test_quick)
+    check(test_masthead, test_layover, test_bar, test_payslip, run, test_city, test_quick)

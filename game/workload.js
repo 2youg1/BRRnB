@@ -43,6 +43,7 @@
     return [1.1 + 0.18 * n, 0.94 + 0.12 * n, 0.62]
   }
   function target(job) {
+    if (job === 'bar') return [0.82, 1.24, 1.08]
     if (job === 'academy' || job?.academy || job?.kind === 'academy') return night
     if (job === 'local' || job?.type === 'local' || job?.kind === 'local') return local
     if (job === 'drive' || job?.kind === 'drive' || job?.count) {
@@ -71,10 +72,10 @@
   function dominant(p) {
     return p.back >= p.hand && p.back >= p.focus ? 0 : p.hand >= p.focus ? 1 : 2
   }
-  function log(s, minutes, key = 'workMinutes') {
+  function log(s, minutes, key = 'workMinutes', load) {
     if (!(minutes > 0 && Number.isFinite(minutes))) return
     const p = (s.workload ??= create())
-    const task = motion(s, key)
+    const task = load || motion(s, key)
     const worked = key === 'workMinutes'
     const rush = s.bench?.command === 'clockout' && Number(s.bench.a) === 1
     const chill = cold(s),

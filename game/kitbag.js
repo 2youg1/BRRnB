@@ -6,7 +6,6 @@
     care: '补给与休息',
     quick: '随身',
     habits: '散心与烟酒',
-    bar: '酒吧 · 今晚的酒单',
     time: '等候',
     items: '随身物品',
     winter: '集体宿舍与急转床',
@@ -765,7 +764,7 @@
     const bars = Object.entries(Habits.bars)
       .map(([z, name]) =>
         +z === s.loc
-          ? row('nav:bar', name, '鸡尾酒 · 现场点单', '酒单', 'cup')
+          ? row('nav:bar', name, '鸡尾酒 · 吧台招工', '进店', 'cup')
           : row('nav:area:' + z, name, '查看去处和路费', '', 'pin')
       )
       .join('')
@@ -773,30 +772,6 @@
       dept(bar('心情', mood), note(Habits.symptom(s) || Repose.drive(s).feel) + pause) +
       dept(bar('口袋里的烟盒', '余 ' + stock + ' 支'), smoke) +
       dept(bar('酒吧', '18:00–02:00'), bars + row('nav:pantry', '翻翻食袋', '商超买的酒也放在这里。', '', 'cup'))
-    )
-  }
-  function drinks(s, { row, note, fee }) {
-    const place = Habits.bars[s.loc]
-    const reason = Habits.barIssue(s)
-    const drinks = Habits.cocktails
-      .map((v, i) => {
-        const liquid = ['#94ddbd', '#f3ce85', '#f59071', '#f6dfbe', '#dc6a61'][i % 5]
-        const glass = art(
-          22,
-          25,
-          block(1, 2, 20, 2, frost) +
-            block(10, 13, 2, 9, frost) +
-            block(5, 22, 12, 2, frost) +
-            repeat(5, (j) => block(2 + j * 2, 4 + j * 2, 18 - j * 4, 2, j === 0 ? frost : liquid)) +
-            block(15, 0, 4, 5, tan)
-        )
-        return row('habit:bar:' + v.id, glass + v.name, v.flavor, v.proof + '° · ' + fee(v.fee))
-      })
-      .join('')
-    return dept(
-      bar(place || '酒吧', '每杯 20 分钟'),
-      note(reason || '18:00–02:00 营业，01:40 停单。') +
-        (!place ? row('nav:habits', '查看酒吧位置') : reason ? '' : drinks)
     )
   }
   const senses = {
@@ -1278,14 +1253,9 @@
   }
   function view(s, type, a, b, ui) {
     if (type === 'quick') return quick(s, a, ui)
-    if (type === 'habits' || type === 'bar') {
-      const busy = !ready(s) || s.job || s.loaded
-      const panel = busy
-        ? ui.note('先交班，把手上的单子处理完。')
-        : type === 'bar'
-          ? drinks(s, ui)
-          : habits(s, ui)
-      return [titles[type], surface(type === 'bar' ? 'drinks' : type, panel)]
+    if (type === 'habits') {
+      const panel = !ready(s) || s.job || s.loaded ? ui.note('先交班，把手上的单子处理完。') : habits(s, ui)
+      return [titles[type], surface(type, panel)]
     }
     const title = type === 'items' && s.mode === 'office' ? '离职箱' : titles[type]
     const body =

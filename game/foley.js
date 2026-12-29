@@ -320,7 +320,9 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
-  else if (k === 'nav') tone = surfaces.get(a)
+  else if (k === 'barview')
+    tone = a === 'bell' ? 'pin' : a === 'demo' ? 'bench' : a === 'measure' ? 'tap' : 'page'
+  else if (k === 'nav') tone = a === 'bar' ? 'latch' : surfaces.get(a)
   else if (['site', 'local', 'visit', 'atlas', 'chooseFloor', 'ribbon'].includes(k)) tone = 'pencil'
   else if (k === 'filter') tone = a === 'scrape' ? 'pencil' : a === 'reveal' ? 'punch' : 'tap'
   else if (['still', 'neutral', 'large', 'full', 'export', 'import'].includes(k)) tone = 'tap'
@@ -402,6 +404,12 @@ function action(old, s, args, still = false) {
     gesture('bench', 0.03, 0.91, 0.78)
   } else if (cmd === 'energy' && key === 'prime') {
     gesture('tap', 0, 0.87, 0.81)
+  } else if (cmd === 'bar' || (cmd === 'habit' && key === 'bar')) {
+    const mix = cmd === 'habit' ? Mixology.recipes[args[2]].mix : key === 'mix' ? args[2] : ''
+    if (mix === 'shake') {
+      for (let i = 0; i < (still ? 1 : 5); i++) play('rattle', i * 0.17, 0.13, 1.5 + (i % 2) * 0.25, 0, 0.18)
+    } else if (key === 'pour') play('drop', 0, 0.12, 1.32)
+    else gesture(mix ? 'pin' : key === 'finish' ? 'clasp' : 'hand')
   } else if (cmd === 'kitchen' && key === 'start' && s.cooking) {
     play('drop', 0, 0.19, 1.18)
   } else if (cmd === 'travel' && s.journey && !s.journey.bus) {

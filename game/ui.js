@@ -686,7 +686,7 @@
       street +
       Parking.claim(s, ui) +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
-        ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒', '酒单', 'cup')
+        ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
       (!s.parking?.hold && Garage.appointment?.(s)?.where === s.loc ? Garage.visit(s, ui) : '') +
@@ -903,6 +903,8 @@
         heroPhoto,
       })
     switch (type) {
+      case 'bar':
+        return BarRoom.view(s, ui)
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
       case 'assistant':
@@ -1054,6 +1056,7 @@
   let beforePanel = null
   function drawPanel() {
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
+    if (s?.barShift && s.mode === 'city' && !['bar', 'settings', 'credits'].includes(get())) path = ['bar']
     if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
     if (s?.vendor?.shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
@@ -1096,6 +1099,7 @@
       (/^rest(:|$)/.test(key) && /^rest(:|$)/.test(priorPane))
     if (!priorPane && key) beforePanel = document.activeElement?.dataset?.go
     const prevFocus = document.activeElement?.dataset?.go
+    if (key === 'bar' && !same) BarRoom.enter()
     const [title, content] = key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
     const tools = sheetType === 'handset' ? handset().status(key) : ''
@@ -1107,7 +1111,8 @@
       '<h2>' +
       title +
       '</h2>' +
-      ((key === 'kitchen' && s.cooking) ||
+      ((key === 'bar' && s.barShift) ||
+      (key === 'kitchen' && s.cooking) ||
       key === 'ticket' ||
       key === 'journey' ||
       (key === 'vendor' && s.vendor?.shift)
@@ -1133,6 +1138,7 @@
       (key === 'weather:info' && W.instrument(s, 'info') === 3)
     const type =
       sheetType +
+      (key === 'bar' ? ' tavern' : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (key === 'phone' ? ' homephone' : '') +
@@ -1161,6 +1167,7 @@
     })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
+    if (key === 'bar') BarRoom.mount(same, cfg.still)
     if (key.startsWith('building:') && !same && !cfg.still)
       $('.site-grid + *')?.animate(
         [
@@ -1257,7 +1264,9 @@
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
     s = r.s
     Journey.prepare?.(old, s, args)
+    if (oldPanel === 'bar' && s.mode === 'city') BarRoom.after(old, s, args, r.events)
     if (s.mode === 'end' || args[0] === 'mark') path = []
+    else if (s.barShift) path = ['bar']
     else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
@@ -1370,6 +1379,7 @@
     }
     if (k === 'back' || k === 'close') {
       if (
+        (get() === 'bar' && s?.barShift) ||
         (get() === 'kitchen' && s?.cooking) ||
         get() === 'ticket' ||
         get() === 'journey' ||
@@ -1741,6 +1751,27 @@
           true
         )
         break
+      case 'barview':
+        BarRoom.select(s, a, b)
+        drawPanel()
+        break
+      case 'bar': {
+        if (a === 'take') {
+          const q = Mixology.ticket(s)
+          const issue = Mixology.issue(s)
+          if (issue) show(issue, true)
+          else
+            confirm(
+              q.number ? '接下一杯？' : '接一杯' + q.drink.name + '？',
+              q.guest[0] + '递来单子。备料 4 分钟，出杯结 ¥' + q.wage + '，小费另算。两点打烊，没出杯不结钱。',
+              '系上围裙',
+              [k, a]
+            )
+        } else if (a === 'quit') confirm('交还围裙？', '交接 1 分钟。这杯不结工钱。', '收工', [k, a])
+        else if (a === 'wash') confirm('倒掉这杯？', '洗杯 3 分钟，客人的单子还留着。', '重新调', [k, a])
+        else run([k, a, b], 'same', true)
+        break
+      }
       case 'habit':
         if (a === 'buy')
           confirm('买一盒烟？', Habits.pack + ' 支装，花 5 分钟。', '支付 ' + fee(Habits.price), [k, a])
@@ -2053,6 +2084,7 @@
     const now = performance.now()
     if (
       !value.startsWith('task:') &&
+      !value.startsWith('bar:pour:') &&
       now - lastPick < 280 &&
       recent === value &&
       value !== 'back' &&

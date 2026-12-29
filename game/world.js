@@ -14,6 +14,7 @@
   if (!globalThis.Vendor) require('./vendor.js')
   if (!globalThis.Clinic) require('./clinic.js')
   if (!globalThis.Rhinitis) require('./rhinitis.js')
+  if (!globalThis.Mixology) require('./mixology.js')
   if (!globalThis.Kitchen) require('./kitchen.js')
   if (!globalThis.Motorpool) require('./motorpool.js')
   if (!globalThis.Benefits) require('./benefits.js')
@@ -516,7 +517,7 @@
         })
     if (Garage.due(s) <= s.t) Garage.collect(s, physical)
   }
-  function advance(s, min, activity) {
+  function advance(s, min, activity, load) {
     const begin = s.t
     const closing = Streetside.closing(s)
     Streetside.leave(s, closing, note)
@@ -545,8 +546,9 @@
       s.t = boundary
       if (moneyDue <= s.t) settle(s)
       Metabolism.advance(s, elapsed, activity, physical)
-      Physiology.integrate(s, elapsed)
-      if (activity && activity !== 'exercise' && activity !== 'errand') Workload.log(s, elapsed / 60, activity)
+      Physiology.integrate(s, elapsed, load)
+      if (activity && activity !== 'exercise' && activity !== 'errand')
+        Workload.log(s, elapsed / 60, activity, load)
       CabinAir.advance(s, elapsed, physical)
       if (!s.failure) Exposure.integrate(s, physical, elapsed)
       LocalHeat.advance(s, elapsed, physical)
@@ -557,7 +559,7 @@
         Rhinitis.tick(s, physical)
         Conditioning.signs(s, physical)
         Habits.tick(s, physical)
-        Physiology.tick(s, physical)
+        Physiology.tick(s, physical, load)
         Workload.tick(s, physical)
         Moisture.tick(s, physical)
         Charging.check(s)
@@ -624,9 +626,9 @@
     }
     if (s.t >= end || s.failure) s.mode = 'end'
   }
-  function timed(s, key, min) {
+  function timed(s, key, min, load) {
     const start = s.t
-    advance(s, min, key)
+    advance(s, min, key, load)
     s[key] = (s[key] || 0) + (s.t - start) / 60
   }
   const fail = (msg) => {
@@ -1123,6 +1125,7 @@
       return
     }
     assert(!s.vendor?.shift || cmd === 'vendor', '还在跑平台单。')
+    assert(!s.barShift || cmd === 'bar', '先把围裙交回去。')
     assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
     Admission.prepare(s, cmd, a, b)
     const api = {
@@ -1175,6 +1178,7 @@
       !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
       '还没交班。打开当班工牌，做完手里的活。'
     )
+    if (cmd === 'bar') return Mixology.act(s, a, b, api)
     if (cmd === 'habit') return Habits.act(s, a, b, api)
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
@@ -1772,6 +1776,7 @@
         !Outfit.valid(state) ||
         !AIAccount.valid(state) ||
         !Habits.valid(state) ||
+        !Mixology.valid(state) ||
         !Metabolism.valid(state) ||
         !Grocer.valid(state) ||
         !Provisions.valid(state) ||
@@ -1891,7 +1896,7 @@
       if (args[0] === 'mark') {
         const id = args[1]
         assert(
-          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !s.vendor?.shift,
+          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !s.barShift && !s.vendor?.shift,
           '等回到街上再看地图。'
         )
         if (id === '' && s.waypoint) delete s.waypoint
@@ -1906,6 +1911,7 @@
       action(s, ...args)
       afterAction(s, minor)
       Solvency.assess(s, physical, s.t >= end)
+      if (s.mode === 'end') delete s.barShift
       if (s.garage?.review) Garage.restore(s)
       if (s.t > state.t) {
         const cmd = args[0]
