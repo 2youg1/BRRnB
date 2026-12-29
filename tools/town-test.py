@@ -143,8 +143,10 @@ def test(browser, url, work):
     if quote["noise"] and quote["noise"] != sound:
         assert quote["noise"] not in text, text
     layout()
+    spot = data()["campShift"]
+    bay = {key: spot[key] for key in ("zone", "site", "at", "lot", "spot")}
     click("no", "camp:leave")
-    assert data()==paid
+    assert data() == {**paid, "campBay": bay}
     web["park"](game, "sleep:park:360")
     click("yes")
     slept = data()
