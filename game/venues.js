@@ -22,7 +22,18 @@
   if (!globalThis.Outpatient) require('./outpatient.js')
   if (!globalThis.Salvage) require('./salvage.js')
   if (!globalThis.Lottery) require('./lottery.js')
+  if (!globalThis.Haven) require('./haven.js')
   const rooms = new Map([
+    [
+      'haven',
+      {
+        rules: Haven,
+        ownReceipt: true,
+        view: () => HavenRoom,
+        skin: 'haven',
+        stop: '还在避寒站。请带好回执再走。',
+      },
+    ],
     [
       'lottery',
       {

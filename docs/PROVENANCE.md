@@ -68,6 +68,8 @@
 
 - [东站旧市彩票站](LOTTERY.md)的林姨、小麻雀、双卷出票机、票面套色画、刮层、文具与手部动作用项目内[像素绘图](../game/lottery-art.js)和[现场交互](../game/lottery-room.js)原创。窗外沿用东站街景，声音复用[已有拟音](../game/foley.js)。
 
+- [避寒站](HAVEN.md)的秦姨、双表、红钉、暖具和窗边铺位由项目内[像素画](../game/haven-art.js)和[场景交互](../game/haven-room.js)绘制。纸图沿用街区坐标和河道，远景取自原有街景图集。复用项目的[像素画笔](../game/camp-pixel.js)、字体和[拟音](../game/foley.js)。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

@@ -6,7 +6,11 @@ const { H, D } = W
 const dates = [28, 59, 90].map((n) => n * D)
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const bills = (s) => s.l.entries.filter((r) => r.id.startsWith('city/'))
-const play = require('./teller-service.js').play
+const play = (s, ...args) =>
+  (require('./shelter-service.js').handles(s, ...args)
+    ? require('./shelter-service.js')
+    : require('./teller-service.js')
+  ).play(s, ...args)
 function step(s, ...cmd) {
   const old = clone(s),
     result = play(s, ...cmd)

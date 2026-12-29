@@ -228,7 +228,12 @@ for (const kind of ['hotel', 'berth']) {
   const a = ask(s, kind === 'hotel' ? '这边的公寓怎么收费？' : '集体宿舍怎么收费？').text
   assert.ok(a.includes(q.name) && a.includes('24 小时 ¥' + q.fee) && a.includes(W.when(q.until)), a)
   assert.doesNotMatch(a, /每晚|住一晚/)
-  const rent = require('./hotel-service.js').play(s, 'winter', 'rent', kind)
+  const rent = (kind === 'berth' ? require('./shelter-service.js') : require('./hotel-service.js')).play(
+    s,
+    'winter',
+    'rent',
+    kind
+  )
   assert.equal(rent.error, undefined)
   const paid = rent.s
   assert.equal(Winter.held(paid).until, q.until)

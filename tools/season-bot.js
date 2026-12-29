@@ -307,6 +307,17 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       if (s.bathShift) assert.ok(act('bath', 'leave', 'forfeit'))
       return !!done && !done.bathShift && done.mode === 'city'
     }
+    const haven = require('./shelter-service.js')
+    if (haven.handles(s, ...args)) {
+      const today = d()
+      const done = haven.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      if (done) {
+        increment(commands, args[0] + (args[0] === 'room' ? '' : ' ' + args[1]))
+        if (args[0] === 'sleep' && s.dream) increment(awakenings, s.dream.reason)
+        if (args[0] === 'winter' && args[1] === 'register') registered = today
+      }
+      return done
+    }
     const hotel = require('./hotel-service.js')
     if (hotel.handles(s, ...args)) {
       const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)

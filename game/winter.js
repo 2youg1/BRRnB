@@ -595,7 +595,7 @@
             : pending
               ? '限价登记 · ' + W.when(timing.deadline) + ' 前'
               : q.name || '需提前 ' + lead + ' 天登记'
-    return ui.row('nav:winter', '集体宿舍', detail, '', 'snow')
+    return ui.row('nav:winter', '避寒站 · 集体宿舍', detail, '进站', 'snow')
   }
   function board(s, ui) {
     const q = advisory(s)
@@ -744,6 +744,8 @@
     )
   }
   globalThis.Winter = Object.freeze({
+    districts: Object.freeze(Object.keys(dorms).map(Number)),
+    title,
     restore,
     advisory,
     utility,

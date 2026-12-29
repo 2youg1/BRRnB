@@ -1,6 +1,8 @@
 ;(() => {
   'use strict'
   const kinds = [
+    ['haven', /避寒站|避寒点|避寒亭/],
+    ['dorm', /集体宿舍|冬季宿舍|冬季床位/],
     ['vet', /宠物医院|动物医院|兽医|宠物诊所/],
     ['clinic', /医院|门诊|药房|诊所/],
     ['salvage', /旧货摊|回收站|旧货市场|寄卖摊/],
@@ -35,6 +37,8 @@
       if (Habits.bars[zone]) add('bar', Habits.bars[zone].split(' · ').at(-1), 'bar', 'nav:bar')
       if (!Shangnanze.roles[zone].includes('meal')) add('noodles', district + '汤面铺', 'meal', 'nav:galley')
       add('toilet', district + '公厕', 'toilet', 'care:toilet')
+      add('haven', district + '避寒站', 'haven', 'nav:winter')
+      if (Winter.title(zone)) add('dorm', Winter.title(zone), 'dorm', 'nav:winter')
       add('water', district + '公共饮水点', 'water', 'care:water')
       const clinic = Clinic.address(zone)
       if (clinic) add('clinic', clinic.name, 'clinic', 'nav:outpatient')

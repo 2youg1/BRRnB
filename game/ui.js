@@ -662,19 +662,23 @@
     if (place?.zone !== n) return ''
     const address = htmlText(place.name)
     const hours =
-      place.kind === 'vet'
-        ? StreetCat.clinics[n].hours
-        : place.kind === 'clinic'
-          ? Outpatient.hours(s, n)
-          : place.kind === 'bar'
-            ? '18:00–02:00'
-            : place.kind === 'toilet'
-              ? '全天开放 · ' + fee(Hydration.toilet.fee)
-              : place.kind === 'water'
-                ? '全天开放 · 免费接杯水'
-                : Grocer.channels({ ...s, loc: n }).find(
-                    (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
-                  )?.hours
+      place.kind === 'haven'
+        ? '值守员全天在岗'
+        : place.kind === 'dorm'
+          ? '登记 06:00—18:00'
+          : place.kind === 'vet'
+            ? StreetCat.clinics[n].hours
+            : place.kind === 'clinic'
+              ? Outpatient.hours(s, n)
+              : place.kind === 'bar'
+                ? '18:00–02:00'
+                : place.kind === 'toilet'
+                  ? '全天开放 · ' + fee(Hydration.toilet.fee)
+                  : place.kind === 'water'
+                    ? '全天开放 · 免费接杯水'
+                    : Grocer.channels({ ...s, loc: n }).find(
+                        (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+                      )?.hours
     const link =
       n !== s.loc
         ? line(address, hours) + travel(n)
@@ -739,6 +743,7 @@
       (car() && !s.parking?.hold
         ? row('nav:energy', '沿街补给站', '全天自助 · 92 号油与直流快充', '进站', 'truck')
         : '') +
+      (!['haven-' + n, 'dorm-' + n].includes(s.waypoint) ? Winter.link(s, ui) : '') +
       sites.map((_, i) => door(i)).join('') +
       (HousePower.shops.includes(n) && !s.parking?.hold ? Retrofit.link(s, ui) : '') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
@@ -756,7 +761,6 @@
       markets() +
       (car() ? Energy.link(s, ui) + row('nav:parking', '停车', Parking.summary(s), '', 'truck') : '') +
       jobBoard(n) +
-      Winter.link(s, ui) +
       label('附近') +
       ([0, 4].includes(n) ? dealer() : '') +
       (n === 14 ? Salvage.link(s, ui) : '') +
@@ -1324,6 +1328,7 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (k === 'winter' && Haven.street(s) && !Venues.active(s)) return run(['haven', 'enter'], '', true)
     if (k === 'stalls' || k === 'vendor:noodles') {
       HawkerRoom.door(k)
       k = 'hawker'
@@ -1444,7 +1449,17 @@
               : 'area:' + s.loc,
       ]
     else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
-    else if (old.waterpostShift) path = []
+    else if (old.havenShift) {
+      const dest = {
+        news: 'winter',
+        area: 'area:' + old.havenShift.focus,
+        mail: 'dispatch',
+        civic: 'benefits',
+        care: 'care',
+        inn: 'inn',
+      }[args[2]]
+      path = [dest || 'area:' + s.loc]
+    } else if (old.waterpostShift) path = []
     else if (old.lotteryShift) path = ['area:' + s.loc]
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
@@ -1711,6 +1726,10 @@
     if (!s) return
     if (k === 'pantry' && a === 'buy') return run(['produce', 'enter', b], '', true)
     if (k === 'pantry' && Object.hasOwn(Pantry.gear, a)) return nav('aisle:depot')
+    if (k === 'care' && ['shelter', 'clinic'].includes(a) && Haven.street(s) && !Venues.active(s))
+      return run(['haven', 'rescue', a], '', true)
+    if (k === 'sleep' && ['berth', 'quilt', 'refuge'].includes(a))
+      return run(['haven', 'arrive', a + '.' + (b || '0')], '', true)
     if (k === 'sleep' && a === 'hotel' && !s.innShift) return run(['inn', 'bell', b ?? ''])
     const bay = Camp.key(s, k, a)
     if (bay && !s.campShift) {
@@ -1935,39 +1954,9 @@
           )
         else run([k], 'parking')
         break
-      case 'winter': {
-        const q = W.winter(s)
-        if (a === 'rent') {
-          const lease = Winter.quote(s, b)
-          if (!lease.open || lease.covered) {
-            show(lease.reason, true)
-            break
-          }
-          confirm(
-            lease.name,
-            fee(lease.fee) + ' · 24 小时，' + when(lease.until) + ' 退房。含停车。',
-            '办理入住',
-            [k, a, b],
-            'rest'
-          )
-          break
-        }
-        if (a === 'release') confirm('注销回执', '登记费不退。重新登记需再等八天。', '确认注销', [k, a])
-        if (a === 'register')
-          confirm(
-            q.name,
-            '收取 ¥' +
-              q.price +
-              '，登记不退费。' +
-              when(q.ready) +
-              ' 起可入住。今日房价 ¥' +
-              q.night +
-              ' / 24 小时，另付。',
-            '签字登记',
-            [k, a]
-          )
+      case 'winter':
+        run(['haven', 'enter', a], '', true)
         break
-      }
       case 'dispatch': {
         if (a === 'call') {
           run([k, a, b], 'same')
@@ -2099,7 +2088,7 @@
         break
       }
       case 'room':
-        run([k, a], 'rest')
+        run(['haven', 'arrive', 'sit.' + a], '', true)
         break
       case 'walk':
         run([k, a], 'time:street')

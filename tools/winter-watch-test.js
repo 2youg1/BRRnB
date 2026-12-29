@@ -12,7 +12,8 @@ const ui = Object.fromEntries(
 )
 function act(s, ...args) {
   const before = copy(s)
-  const { play } = teller.handles(s, ...args) ? teller : power
+  const haven = require('./shelter-service.js')
+  const { play } = haven.handles(s, ...args) ? haven : teller.handles(s, ...args) ? teller : power
   const r = play(s, ...args)
   const msg = [W.when(s.t), s.loc, ...args, r.error || r.s.failure].join(' ')
   assert.equal(r.error, undefined, msg)

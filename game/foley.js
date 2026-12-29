@@ -406,6 +406,26 @@ function action(old, s, args, still = false) {
     if (!still) play('drop', 0.31, 0.13, 1.4)
   } else if (payment) {
     play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'haven') {
+    const cue = {
+      enter: 'step',
+      arrive: 'step',
+      page: 'slide',
+      pack: 'fold',
+      queue: 'paper',
+      lane: 'step',
+      stamp: 'punch',
+      pay: 'fold',
+      cut: 'stamp',
+      pin: 'pin',
+      alarm: 'dial',
+      timer: 'dial',
+      spread: 'canvas',
+      blind: 'slide',
+      lights: 'click',
+      leave: 'step',
+    }
+    gesture(cue[key] || 'hand')
   } else if (cmd === 'mobile') {
     const cue = {
       door: 'step',
