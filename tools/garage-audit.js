@@ -46,12 +46,12 @@ const api = {
   },
 }
 function runLot(s, op, id) {
-  G.act(s, 'garage', op, id, api)
+  require('./motors-service.js').unit(s, op, id, api)
   assert(G.valid(s) && E.valid(s))
   return s
 }
 const arrive = (s, z = 0) => (s.loc === z ? s : through(run, run(s, 'travel', z)))
-const visit = (s, ...args) => run(s, 'garage', ...args)
+const visit = (s, a, b) => require('./motors-service.js').transact(s, a, b, run)
 function trade(s, id, method, act = visit, inspect = true) {
   if (id) {
     s = act(s, 'contact', id)
@@ -209,6 +209,15 @@ function chain() {
     (s.l.cash / 100).toFixed(2)
   )
 }
+function parked(s, t) {
+  const at = clock(s, t - 300)
+  assert(L.post(at.l, 'day/' + t, '停车专项备用金', Parking.dayRate(at) * 100, at.t))
+  const r = require('./follow-route.js')(at, 'permit')
+  assert(!r.error, r.error)
+  assert.equal(r.s.t, t)
+  assert.equal(r.s.l.cash, s.l.cash)
+  return loaded(r.s)
+}
 function closing(id) {
   const buy = (d) => trade(clock(start(2030), (d - 1) * W.D + 8 * W.H), id, 'finance2')
   function spend(s) {
@@ -218,12 +227,12 @@ function closing(id) {
   const car = buy(70),
     due = G.due(car)
   assert(due >= 99 * W.D && due < W.end)
-  const pre = clock(car, due - 600)
+  const pre = parked(car, due - 600)
   for (const short of [false, true]) {
     const billed = run(short ? spend(pre) : pre, 'wait', 30)
     assert.equal(G.arrears(billed), short ? G.debt(car) : 0)
     assert.equal(Solvency.position(billed).hire, G.debt(billed))
-    const end = run(clock(billed, W.end - 600), 'wait', 30)
+    const end = run(parked(billed, W.end - 600), 'wait', 30)
     assert(end.t === W.end && end.mode === 'end')
     assert.equal(end.ending === 'lost', short)
     const moves = end.history.slice(car.history.length).filter((e) => e.text.includes('挪车 0.5 公里'))
@@ -241,7 +250,7 @@ function closing(id) {
   const first = G.due(late)
   for (let i = 0; i < 12; i++) {
     const at = first + i * W.D
-    late = clock(late, at - 600)
+    late = parked(late, at - 600)
     if (!i) spend(late)
     const income = i === 7 ? 8001 : 1917
     const together = i === 8
@@ -255,13 +264,18 @@ function closing(id) {
   }
   assert(G.arrears(late) > 0 && G.financing(late).limit === 0)
   assert(L.post(late.l, 'clear', '准备退车', G.debt(late), late.t))
+  if (Frost.impaired(late)) {
+    assert(L.post(late.l, 'warm', '看诊备用金', 18600, late.t))
+    late = run(late, 'care', 'clinic')
+    assert(!Frost.impaired(late))
+  }
   const resold = trade(late, null, 'sell')
   assert.equal(resold.shortSince, undefined)
   assert.equal(G.arrears(resold), 0)
   assert.equal(G.debt(resold), 0)
 }
 console.log(
-  '夹具 · 直接调用车行与能源，跳转至卖家和挂牌期限，不含路程或来电耗电。初始存款 ¥3,000，测试备用金 ¥94,000。'
+  '夹具 · 直接调用车行与能源，跳转至卖家和挂牌期限，不含路程或来电耗电。初始存款 ¥3,000，测试备用金 ¥94,000。跨月核款另给当次日票的等额备用金，登记后核对余额。'
 )
 for (const seed of seeds) matrix(seed)
 chain()

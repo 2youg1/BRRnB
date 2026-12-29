@@ -531,7 +531,8 @@
       )
     const reduction =
       stamp(s, id) === 2 && claim - actual >= 10 ? Math.min(9, Math.floor((claim - actual) / 4)) : 0
-    const concession = Math.min(asking - 500000, Math.round((asking * reduction) / 100000) * 1000)
+    const cap = Math.min(asking - 500000, Math.round((asking * reduction) / 100000) * 1000)
+    const concession = globalThis.Motors?.discount(s, id, cap) ?? cap
     return {
       id,
       i,
@@ -618,25 +619,27 @@
     p.checked === 2
       ? '复验 ' + p.actual + ' 分。动力余况 ' + rate(p.health) + '，磨耗 ' + rate(p.wear) + '。' + defects(p)
       : '最近一张保养联 ' + p.last.toLocaleString('zh-CN') + ' 公里。' + p.clue
-  const examination = { papers: [8, 9, '查旧票'], check: [36, 38, '试车复验'] }
   function inspect(s, a, id, api) {
     const p = card(s, id)
     api.assert(p && !p.sold, '这辆车已交割。')
     api.assert(Garage.here(s, id), Garage.reason(s, id))
     const level = a === 'papers' ? 1 : 2
+    const u = s.motorsShift
+    api.assert(
+      u?.id === id && u.key && (a === 'papers' || (a === 'check' && u.trial?.road === 4)),
+      '先在车场对好钥匙，试开一圈。'
+    )
     api.assert(p.checked < level, '这一项已经看过。')
-    const [price, min, title] = examination[a]
-    const paid = p.checked === 1 ? 8 : 0
-    const duration = min - (p.checked === 1 ? 9 : 0)
-    api.pay(s, title + ' · ' + p.name, price - paid)
+    const title = (a === 'papers' ? '查旧票' : '试车复验') + ' · ' + p.name
+    if (a === 'papers') api.pay(s, title, 8)
+    else Motors.service(s, title, api)
     const item = s.l.entries.at(-1)
     item.motorCheck = { id, level }
     ensure(s).checked[id] = level
-    api.advance(s, duration)
     const seen = card(s, id)
     api.note(
       s,
-      title + ' · ' + p.name,
+      title,
       report(seen) + (seen.concession ? ' 报价有出入，改价少收 ' + money(seen.concession) + '。' : '')
     )
   }
@@ -1064,11 +1067,10 @@
     return (
       lead +
       (Garage.here(s, p.id)
-        ? (!p.checked ? row('garage:papers:' + p.id, '找保养旧票', '调票 9 分，费用可抵试车。', '¥8') : '') +
-          row(
-            'garage:check:' + p.id,
-            '试车与复验',
-            '看动力衰减、门封和内饰 · ' + (p.checked ? 29 : 38) + ' 分',
+        ? row(
+            'nav:motors',
+            p.checked ? '试车与复验' : '找保养旧票 · 试车与复验',
+            '钥匙另押 ¥100 · 调票费可抵复验',
             p.checked ? '¥28' : '¥36'
           )
         : '') +
@@ -1129,7 +1131,7 @@
       (s.job || s.loaded
         ? note('先交当前工单。')
         : (Garage.here(s, p.id)
-            ? row('garage:review:buy-' + p.id, '核对现款交割单', cash.minutes + ' 分钟', priceText(cash.cash))
+            ? row('nav:motors', '核对现款交割单', cash.minutes + ' 分钟', priceText(cash.cash))
             : '') + Garage.plans(s, p.id, ui))
     )
   }
@@ -1358,6 +1360,7 @@
     current,
     identity,
     inspect,
+    batch,
     profile,
     banner,
     description,

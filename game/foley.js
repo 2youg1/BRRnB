@@ -524,6 +524,31 @@ function action(old, s, args, still = false) {
     else gesture('dial')
   } else if (cmd === 'travel' || cmd === 'drive') {
     gesture(cmd === 'travel' ? 'page' : 'latch')
+  } else if (cmd === 'motors') {
+    if (key === 'turn' && args[2] === '2') {
+      const detail = Motors.detail(s, old.motorsShift.id)
+      gesture(detail.p.drive === 'electric' ? 'pin' : 'motor')
+      if (detail.noise === 'knock') {
+        gesture('latch', 0.16, 0.84, 0.64)
+        gesture('latch', 0.31, 0.84, 0.64)
+      } else if (detail.noise === 'fan') {
+        gesture('motor', 0.12, 1.32, 0.58)
+        gesture('motor', 0.41, 0.71, 0.52)
+      }
+    } else if (key === 'clock') {
+      const before = old.motorsShift.trial,
+        now = s.motorsShift.trial
+      if (now.car.hit || now.car.spill === 1) gesture('bench', 0, 1.3, 0.75)
+      else if (now.road > before.road) gesture(now.road === 2 ? 'latch' : 'pin')
+      else if (now.car.foot !== before.car.foot && now.car.foot !== 'c')
+        gesture(now.car.foot === 'g' ? 'motor' : 'clasp', 0, 0.66, 0.89)
+    } else if (key === 'gear') gesture('latch')
+    else if (key === 'wipe') gesture('canvas')
+    else if (['sign', 'photo', 'post'].includes(key)) gesture('punch')
+    else if (['turn', 'light'].includes(key)) gesture('dial')
+    else if (['review', 'ticket', 'sort', 'peel', 'back'].includes(key)) gesture('page')
+    else if (['mark', 'listen', 'point', 'bid'].includes(key)) gesture('pencil')
+    else gesture('pin')
   } else if (cmd === 'garage' || cmd === 'resale') {
     if (key === 'contact') {
       gesture('dial')

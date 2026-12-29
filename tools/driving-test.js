@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
@@ -149,8 +150,8 @@ reserve.tank.raw = 0
 assert.equal(ride.through(step, reserve).loc, 1)
 const booked = step(base, 'garage', 'contact', 'm02')
 const there = ride.through(step, step(booked, 'travel', Garage.appointment(booked).where))
-const checked = step(there, 'garage', 'check', 'm02')
-const car = step(step(checked, 'garage', 'review', 'finance4-m02'), 'garage', 'finance4', 'm02')
+const checked = transact(there, 'check', 'm02', step)
+const car = transact(step(checked, 'garage', 'review', 'finance4-m02'), 'finance4', 'm02', step)
 assert.equal(Energy.status(car).ev, true)
 const ev = step(step(car, 'energy', 'fill', 'full'), 'travel', car.loc === 0 ? 1 : 0)
 const fan = Driving.observe(ev).fan

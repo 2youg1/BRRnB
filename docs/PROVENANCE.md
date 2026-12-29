@@ -42,6 +42,9 @@
 
 - [旅店绘图](../game/inn-art.js)和[动画](../game/inn.css)为项目内原创。前台、值夜员、走廊、房卡、寝具、浴室、电话、床头钟与手部动作用 Canvas 逐像素绘制。窗外复用项目内街景图集，标牌沿用[缝合像素](FONTS.md)，操作声沿用[拟音](../game/foley.js)。各店的班车、留言和故事为虚构。
 
+- [老板的表情图集](../game/art/foreman.png)由 OpenAI 图像生成工具于 2026 年 12 月 29 日依据项目方提供的参考图绘制。四列三行共十二格，原件未修改，供车行等场景按[人物动作](../game/foreman.js)取帧。可替换为同阵列图集，沿用上文的素材分发说明。
+- 北泽寄售棚、收车师傅、手电、铭牌、车体局部、驾驶仪表和路锥由项目内[绘图代码](../game/motors-art.js)、[车场与柜台](../game/motors-yard.js)、[试车道](../game/motors-road.js)与[样式](../game/motors.css)绘制。车身配色取自原有[车源目录](../game/motorpool.js)，冷启动等动作用已有[拟音](../game/foley.js)。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。
