@@ -1,4 +1,5 @@
 'use strict'
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
@@ -176,26 +177,26 @@ for (let d = freeze; d <= peak + 1; d++)
     assert.equal(hot.mode, 'city')
     assert.equal(hot.soupStubs[p.z], d)
     refuse(hot, 'stall', 'hot', p.id)
-    refuse(hot, 'eat', 'hot')
-    const soup = go(s, 'eat', 'hot')
+    refuse(hot, 'galley', 'order', 'soup')
+    const soup = dine(s)
     assert.equal(soup.mode, 'city')
     assert.equal(soup.t - s.t, (15 + W.delay(s, 'eat', 'hot') + W.extra(s, 'kitchen')) * 60)
     refuse(soup, 'stall', 'hot', p.id)
     const index = Shangnanze.roles[p.z].indexOf('meal')
     if (index >= 0 && W.visitPlan(s, p.z, index).open) {
-      const dinner = go(s, 'visit', p.z, index)
+      const dinner = dine(s, 'local')
       assert.equal(dinner.mode, 'city')
       assert.equal(dinner.t - s.t, 30 * 60)
       assert.equal(dinner.soupStubs[p.z], d)
       refuse(dinner, 'stall', 'hot', p.id)
-      refuse(hot, 'visit', p.z, index)
+      refuse(hot, 'galley', 'order', 'local')
       restaurants++
     }
     gates++
     if (stock(s, 'fruit') > 0) {
       s.flask.sips = 0
       const cider = go(s, 'stall', 'flask', p.id)
-      refuse(cider, 'eat', 'hot')
+      refuse(cider, 'galley', 'order', 'soup')
       receipts++
     }
   }

@@ -8,7 +8,7 @@
     ['shop', /便利店|小卖部|杂货店/],
     ['market', /菜市场?|早市/],
     ['hotel', /旅馆|酒店|旅店|招待所/],
-    ['meal', /食堂|饭馆|餐厅/],
+    ['meal', /食堂|饭馆|饭摊|餐厅|面馆|汤面铺/],
     ['wash', /洗衣店|洗衣房/],
     ['bath', /澡堂|浴场/],
     ['bank', /银行/],
@@ -29,6 +29,7 @@
       }
       for (const [kind, name] of Object.entries(Grocer.stores(zone))) add(kind, name, kind, 'nav:aisle:' + kind)
       if (Habits.bars[zone]) add('bar', Habits.bars[zone].split(' · ').at(-1), 'bar', 'nav:bar')
+      if (!Shangnanze.roles[zone].includes('meal')) add('noodles', district + '汤面铺', 'meal', 'nav:galley')
       add('toilet', district + '公厕', 'toilet', 'care:toilet')
       const vet = StreetCat.clinics[zone]
       if (vet) add('vet', vet.name, 'vet', 'nav:vet:' + zone)

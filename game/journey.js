@@ -426,7 +426,7 @@
       (!bus
         ? note(current) +
           (Winter.kitchen(s).open
-            ? row('eat:hot', '进店吃碗面', '含临停 · 15 分钟', fee(W.bowlPrice(s)), 'food')
+            ? row('nav:galley', Galley.shop(s), '汤面 ' + fee(W.bowlPrice(s)), '进店', 'food')
             : note(Winter.kitchen(s).reason)) +
           (Parking.canStealth(s) ? row('stealth', '找个空当停下', scout.text, '¥0') : '') +
           (Parking.canBuy(s)

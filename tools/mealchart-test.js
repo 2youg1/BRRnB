@@ -1,4 +1,5 @@
 'use strict'
+const { dine } = require('./play-service.js')
 const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers', 'aisle', 'mealchart'])
   require('../game/' + name + '.js')
@@ -38,7 +39,7 @@ for (let tier = 0; tier <= 3; tier++) {
     assert.ok(W.validSave(action.s))
     return action.s
   }
-  let pro = run(base(2), 'eat', 'hot')
+  let pro = dine(base(2))
   assert.equal(pro.readings.length, 0)
   assert.doesNotMatch(render(pro, 3), /热汤面/)
   assert.match(render(pro, 3), /手记/)

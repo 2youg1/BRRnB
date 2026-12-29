@@ -446,7 +446,7 @@ def test_city(browser, base, work):
     assert data()['loc']==8
     go('nav:area:8','site:1')
     snap('school')
-    go('visit:8:1','yes')
+    go('nav:galley','galley:order:local','yes','galley:cook','galley:collect','galley:eat','close')
     assert data()['eaten'][-1]['label']=='鸡蛋盖饭'
     go('nav:area:8','site:0','visit:8:0','yes')
     assert data()['breakDay']==1

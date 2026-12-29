@@ -2,9 +2,11 @@
   'use strict'
   if (!globalThis.Mixology) require('./mixology.js')
   if (!globalThis.Workshop) require('./workshop.js')
+  if (!globalThis.Galley) require('./galley.js')
   const rooms = new Map([
     ['bar', { rules: Mixology, view: () => BarRoom, skin: 'tavern', stop: '先把围裙交回去。' }],
     ['workshop', { rules: Workshop, view: () => WorkshopRoom, skin: 'workshop', stop: '手里的工具还没收。' }],
+    ['galley', { rules: Galley, view: () => GalleyRoom, skin: 'galley', stop: '先把灶上的活交了。' }],
   ])
   const keys = [...rooms.keys()]
   const get = (key) => rooms.get(key)
@@ -31,12 +33,21 @@
       start: 7,
       finish: 19,
     },
+    { id: 'galley', zone: 1, site: 1, icon: 'food', job: '煎鱼', desc: '双灶煎鱼 · 点饭或接单' },
     { id: 'workshop', zone: 6, site: 1, icon: 'tool', desc: '验车报价 · 尾门检修', start: 6, finish: 16 },
   ]
   function site(zone, i) {
+    if (Shangnanze.roles[zone]?.[i] === 'meal' && zone !== 1)
+      return { id: 'galley', zone, site: i, icon: 'food', desc: Shangnanze.stalls[zone][0] + ' · 汤面' }
     return locations.find((r) => r.zone === zone && r.site === i)
   }
   function hours(s, r) {
+    if (r.id === 'galley') {
+      const kitchen = Winter.kitchen(s, r.zone)
+      if (kitchen.locked) return kitchen.reason
+      const v = W.visitPlan(s, r.zone, r.site)
+      return (r.zone === 1 ? '铁板 ' : '招牌菜 ') + W.hm(v.start * 60) + '–' + W.hm(v.finish * 60)
+    }
     return W.hm(r.start * 60) + '–' + W.hm(r.finish * 60)
   }
   globalThis.Venues = Object.freeze({ get, active, valid, clear, site, locations, hours })

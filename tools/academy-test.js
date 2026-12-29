@@ -1,4 +1,5 @@
 'use strict'
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const moduleName of [
@@ -185,7 +186,7 @@ function daySleep() {
   denied(paid, 'sleep', 'doze')
   denied({ ...paid, loaded: true }, 'sleep', 'park', 360)
   denied({ ...paid, l: { ...paid.l, cash: 0, notes: 0 } }, 'sleep', 'park', 360)
-  const breakfast = act(act(restore(paid), 'travel', 2), 'eat', 'hot')
+  const breakfast = dine(act(restore(paid), 'travel', 2))
   const plan = W.sleepPlan(breakfast, 'park', 0, 360)
   assert.equal(plan.wish, 360)
   assert.ok(plan.fee > 0)

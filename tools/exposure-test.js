@@ -1,4 +1,5 @@
 'use strict'
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 const Exposure = require('../game/exposure.js')
@@ -228,7 +229,7 @@ function integrated() {
   assert.equal(snack.eaten.at(-1).label, '红豆面包')
   assert.ok(snack.thirst > elapsed.thirst - 4 && snack.thirst < elapsed.thirst)
   const thirsty = { ...city, thirst: 100 }
-  const ate = step(thirsty, 'eat', 'hot')
+  const ate = dine(thirsty)
   assert.ok(ate.thirst > 70 && ate.thirst < 90)
   const hungry = { ...clone(city), thirst: 99, chill: 100, lastMeal: city.t - 24 * H, lastRest: city.t - 30 * H }
   assert.ok(Ledger.post(hungry.l, 'empty-pocket', '日常开销', -hungry.l.cash, hungry.t, -hungry.l.notes, 'mix'))

@@ -13,3 +13,4 @@ function repair(s, call) {
   return s
 }
 exports.repair = repair
+exports.dine = (s, key = 'soup') => done(require('./galley-service.js')(s, key))

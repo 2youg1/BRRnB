@@ -1,5 +1,6 @@
 'use strict'
 const { repair } = require('./play-service.js')
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + part + '.js')
@@ -130,7 +131,7 @@ function deferredJob() {
   s = act(s, 'buy', 'heat')
   for (let d = 0; d < j.delay; d++) {
     while (W.minute(s) < 1080) s = act(s, 'wait', 180)
-    s = act(s, 'eat', 'hot')
+    s = dine(s)
     s = nextDay(s, s.heat ? 'heat' : 'park')
   }
   const previousCash = s.l.cash
@@ -172,7 +173,7 @@ function routingAndCleaning() {
     assert.equal(aired.odor, 0)
     assert.equal(aired.t, truck.t + 1800)
     truck = act(truck, 'travel', 2)
-    truck = act(truck, 'eat', 'hot')
+    truck = dine(truck)
     truck = act(truck, 'permit')
     truck = nextDay(truck, 'park')
     truck = act(truck, 'reserve', order(truck, 'clean').id)
@@ -191,7 +192,7 @@ function routingAndCleaning() {
 function restAndSupplies() {
   let late = act(W.create(), 'leave')
   for (const minutes of [360, 360, 360, 60, 30]) late = act(late, 'wait', minutes)
-  late = act(late, 'eat', 'hot')
+  late = dine(late)
   assert.equal(W.clock(late.t), '05:45')
   const short = act(late, 'sleep', 'park', 180)
   assert.ok(short.t - late.t >= W.H * 3)
@@ -263,7 +264,7 @@ function restAndSupplies() {
   sparse = act(sparse, 'move', 'bed')
   for (let i = 0; i < 30 && sparse.mode !== 'end'; i++) {
     if (W.power(sparse).usable < 465) sparse = act(sparse, 'charge', 100)
-    sparse = act(sparse, 'eat', 'hot')
+    sparse = dine(sparse)
     if (sparse.mode === 'city') sparse = nextDay(sparse, 'park')
   }
   assert.equal(sparse.mode, 'end')
@@ -298,11 +299,11 @@ function exertionAndRecovery() {
   assert.ok(W.haulMinutes(double, freight) > usualTrip)
   assert.ok(double.history.some((entry) => entry.title.startsWith('签收') && entry.text.includes('分钟')))
   s = act(double, 'move', 'bed')
-  s = act(s, 'eat', 'hot')
+  s = dine(s)
   s = nextDay(s, 'park')
   assert.ok(W.loadMin(s, freight) > usualLoad)
   const shorter = work(s, order(s, 'local'))
-  const recoveredSome = nextDay(act(shorter, 'eat', 'hot'), 'park')
+  const recoveredSome = nextDay(dine(shorter), 'park')
   assert.ok(recoveredSome.strain < s.strain)
   s = act(s, 'buy', 'meals')
   s = act(s, 'walk')
@@ -310,7 +311,7 @@ function exertionAndRecovery() {
   s = act(s, 'eat', 'meals')
   if (s.strain > 0) {
     assert.ok(s.strain < recoveredSome.strain)
-    s = act(s, 'eat', 'hot')
+    s = dine(s)
     s = nextDay(s, 'park')
   }
   assert.equal(s.strain, 0)
@@ -331,7 +332,7 @@ function dampAndRepeat() {
   const loaded = act(s, 'load')
   s = act(loaded, 'deliver')
   s = act(s, 'move', 'bed')
-  s = act(s, 'eat', 'hot')
+  s = dine(s)
   s = reach(s, 20 * W.H)
   const dry = act(act(s, 'air'), 'sleep', 'park', 480)
   const wet = act(act(s, 'wait', 30), 'sleep', 'park', 480)
@@ -392,7 +393,7 @@ function coldAndPhone() {
       const pack = !W.shelter(pending).safe && !LocalHeat.patchIssue(pending)
       pending = act(pending, 'shelter', pack ? 'heat' : 'plain')
     }
-    refused(pending, 'eat', 'hot')
+    refused(pending, 'galley', 'order', 'soup')
     pending = act(pending, 'eat', 'meals')
     if (W.power(pending).usable < 480) pending = act(pending, 'charge', 100)
     const day = W.day(pending)
@@ -451,7 +452,7 @@ function coldAndPhone() {
   for (let i = 0; i < 6 && s.mode !== 'end'; i++) s = act(s, 'wait', 360)
   assert.ok(s.failure)
   assert.equal(s.mode, 'end')
-  refused(s, 'eat', 'hot')
+  refused(s, 'galley', 'order', 'soup')
 }
 
 function seasonBoundary(s) {

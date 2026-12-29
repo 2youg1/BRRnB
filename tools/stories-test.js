@@ -1,5 +1,6 @@
 'use strict'
 const { repair } = require('./play-service.js')
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
@@ -58,7 +59,7 @@ function trigger(s, type) {
       return act(s, 'travel', 2)
     case 'water':
     case 'kitchen':
-      return act(s, 'eat', 'hot')
+      return dine(s)
     case 'pipes':
       return act({ ...s, loc: 2, odor: 2 }, 'wash')
     case 'grid':
@@ -150,11 +151,11 @@ const evening = {
     { key: 'w', type: 'water', major: false, variant: 3, at: 0, until: W.D },
   ],
 }
-const late = act(evening, 'eat', 'hot')
+const late = dine(evening)
 assert.equal(late.t, W.D + 22 * 60)
 assert.equal(late.l.cash, evening.l.cash - W.bowlPrice(evening) * 100)
 assert.deepEqual(late.cleared, ['w'])
-assert.equal(act(restore(late), 'eat', 'hot').t - late.t, (80 + 15) * 60)
+assert.equal(dine(restore(late)).t - late.t, (80 + 15) * 60)
 const totals = Object.values(count).flat()
 console.log(
   seeds +

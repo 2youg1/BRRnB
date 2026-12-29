@@ -30,6 +30,8 @@
 
 - 汽修车间、四种工位的车辆和仪表、流动维修车以及尾门试锁由项目内的[绘图代码](../game/workshop-art.js)和[样式](../game/workshop.css)绘制，操作声取自已有拟音。
 
+- 饭摊、双灶、鱼排受热过程、装盘和取餐小票由项目内的[绘图代码](../game/galley-art.js)和[样式](../game/galley.css)绘制，操作声取自已有拟音。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

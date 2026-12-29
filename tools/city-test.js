@@ -1,5 +1,6 @@
 'use strict'
 const { repair } = require('./play-service.js')
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'avenue', 'road-art'])
@@ -263,7 +264,12 @@ function visits() {
         denied({ ...open, t: t - 60 }, 'visit', n, i)
         denied({ ...open, t: W.D + plan.finish * W.H }, 'visit', n, i)
       }
-      const next = act(open, 'visit', String(n), String(i))
+      if (role === 'meal') {
+        denied(open, 'visit', n, i)
+        if (plan.start) denied({ ...open, t: t - 60 }, 'galley', 'order', 'local')
+        if (plan.finish < 24) denied({ ...open, t: W.D + plan.finish * W.H }, 'galley', 'order', 'local')
+      }
+      const next = role === 'meal' ? dine(open, 'local') : act(open, 'visit', String(n), String(i))
       assert.equal(next.l.cash, open.l.cash - plan.fee * 100)
       assert.equal(next.t, t + plan.min * 60)
       if (role === 'meal') {
@@ -271,7 +277,8 @@ function visits() {
         assert.deepEqual([plan.title, plan.fee], city.stalls[n])
         const dining = next.t - Math.min(15, plan.min) * 60
         assert.equal(next.lastMeal, dining)
-        assert.deepEqual(next.eaten.at(-1), { at: dining, label: plan.title })
+        assert.equal(next.eaten.at(-1).at, dining)
+        assert.equal(next.eaten.at(-1).label, plan.title)
         assert.equal(next.breakDay, undefined)
       } else {
         breaks++
@@ -284,7 +291,7 @@ function visits() {
     }
   }
   const read = act(drive(base, 8), 'visit', 8, 0)
-  const lunch = act(act(read, 'wait', 60), 'visit', 8, 1)
+  const lunch = dine(act(read, 'wait', 60), 'local')
   assert.ok(W.visitPlan(lunch, 8, 4).open)
   denied(lunch, 'visit', 8, 4)
   denied(base, 'visit', -1, 0)

@@ -262,6 +262,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'drive',
           'dispatch',
           'workshop',
+          'galley',
           'cabin',
           'eat',
           'pantry',
@@ -398,6 +399,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (pack && act('ration', pack.key, 'eat')) return true
     return !!s.meals && act('eat', 'meal')
   }
+  function dine(key) {
+    return (
+      act('galley', 'order', key) && act('galley', 'cook') && act('galley', 'collect') && act('galley', 'eat')
+    )
+  }
   function meal(type = 0) {
     if (!city()) return
     if (s.items.food) return act('eat', 'food')
@@ -415,10 +421,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         act('stall', 'hot', stand.id)
       )
         return true
-      if (site?.open && site.fee <= cash() && act('visit', s.loc, i)) return true
+      if (site?.open && site.fee <= cash() && dine('local')) return true
     }
     if (cheap && cash() >= 9) return act('care', 'snack')
-    if (kitchen.open && cash() >= W.bowlPrice(s) && act('eat', 'hot')) return true
+    if (kitchen.open && cash() >= W.bowlPrice(s) && dine('soup')) return true
     if (stock('meals')) return packedMeal()
     if (cash() >= 9) return act('care', 'snack')
     return care()
