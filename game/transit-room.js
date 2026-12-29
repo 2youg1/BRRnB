@@ -64,7 +64,7 @@
       '<strong>' +
         esc(q.stop) +
         '</strong>' +
-        line(number(q.number) + ' · ' + q.dir, timetable) +
+        line((q.special ? '早班' : number(q.number)) + ' › ' + q.dir, timetable) +
         '<em>展开线路图　↗</em>',
       'm'
     )
@@ -246,14 +246,12 @@
   }
   function payment(s, u, t) {
     const q = t.q
-    const issue =
-      q.fare * 100 > s.l.cash
-        ? '余额不足'
-        : q.fare * 100 > (s.l.notes || 0) && !Purse.chargeable(s)
-          ? '付款码没亮'
-          : ''
-    const notes = Purse.paperPart(s, 100 * q.fare)
+    const amount = 100 * q.fare
+    const notes = Math.min(s.l.notes || 0, Purse.paperPart(s, amount))
+    t.dark = notes < amount && !Purse.chargeable(s)
+    t.issue = amount > s.l.cash ? '余额不足' : t.dark ? '付款码没亮' : ''
     const token = !q.fare ? '换乘票' : notes === 100 * q.fare ? '现钞' : notes ? '现金和付款码' : '付款码'
+    const action = !q.fare ? '验票' : token === '现钞' ? '投钞' : '刷卡'
     t.token = token
     t.notes = notes
     return (
@@ -261,8 +259,8 @@
       hit(
         'pad',
         card ? 'transit:tap' : 'transitview:ready',
-        card ? '刷卡' + price(q.fare) : '取出' + token,
-        '<span>' + esc(issue || (card ? '贴近感应区' : q.fare ? '刷卡' : '验票')) + '</span>',
+        card ? action + price(q.fare) : '取出' + token,
+        '<span>' + esc(t.issue || (card ? (token === '现钞' ? '送进投钞口' : '贴近感应区') : action)) + '</span>',
         'enter'
       ) +
       hit('card', 'transitview:card', token, '<span>' + esc(token) + '</span>', 'a') +
@@ -325,7 +323,7 @@
     } else {
       t.q = Transit.service(s, u)
       const q = t.q
-      t.z = u.run === 'return' ? u.lostZone : u.run === 'home' ? u.homeZone : q.from
+      t.z = q.platformZone
       place = q.here
       goal = q.transfer && u.run === 'main' ? name(q.to) + ' 换乘' : u.run === 'home' ? name(u.from) : goal
       if (u.lost) goal = u.station

@@ -77,6 +77,8 @@ for (const v of [
   (u, s) => delete s.journey,
   (u, s) => delete s.transitShift,
   (u) => (u.phase = 'ride'),
+  (u) => (u.phase = 'reader'),
+  (u) => (u.reached = true),
   (u) => (u.phase = 'lost'),
 ])
   reject(sign, v)
@@ -105,7 +107,10 @@ assert.equal(early.transitShift.phase, 'doors')
 const earlyOut = act(early, 'out')
 assert.equal(earlyOut.loc, 0)
 assert.equal(earlyOut.l.cash, inBus.l.cash)
-const back = until(act(early, 'home'))
+const turnHome = act(early, 'home')
+reject(turnHome, (u) => (u.homeZone = 3))
+reject(turnHome, (u) => delete u.homeZone)
+const back = until(turnHome)
 assert.equal(back.loc, 0)
 assert.equal(back.l.cash, inBus.l.cash - 200)
 const continueRide = act(early, 'stay')
@@ -122,6 +127,12 @@ assert.ok(missed.transitShift.over)
 const lost = act(missed, 'out')
 assert.equal(lost.transitShift.lost, 'miss')
 deny(lost, 'transit', 'leave')
+reject(lost, (u) => {
+  u.lostZone = 3
+  u.station = T.zone(3)
+})
+const recall = until(act(lost, 'return'), 'reader')
+assert.equal(T.service(recall).platformZone, 2)
 const rescued = until(act(lost, 'foot'))
 assert.equal(rescued.t, dest.t + 18 * 60)
 assert.equal(rescued.loc, 2)
@@ -148,6 +159,7 @@ deny(dark, 'transit', 'tap')
 assert.ok(Ledger.post(dark.l, 'cash', '取钞', 0, dark.t, 300))
 const paper = act(dark, 'tap')
 assert.equal(paper.l.entries.at(-1).channel, 'paper')
+assert.match(paper.transitShift.hint, /投钞/)
 assert.equal(paper.l.notes, 0)
 const last = step(fixture(0, 1410), 'travel', 2)
 assert.equal(T.service(last).depart, T.service(last).last)
@@ -191,6 +203,10 @@ assert.equal(stopped.mode, 'end')
 assert.equal(stopped.t, W.end)
 assert.ok(!stopped.journey && !stopped.transitShift)
 const regular = step(fixture(2, 1080), 'travel', 23)
+const earlyHome = until(regular, 'ride')
+const earlyCross = act(roll(act(earlyHome, 'bell')), 'home')
+assert.equal(T.crossing(earlyCross).z, 8)
+assert.equal(T.service(until(earlyCross, 'reader')).platformZone, 8)
 assert.equal(T.options(regular).length, 2)
 for (const choice of [0, 1]) {
   const q = choice ? act(regular, 'line', choice) : regular
