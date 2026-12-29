@@ -5,7 +5,7 @@
     4: { name: '东站洗衣', keeper: '梁师傅', start: 6, finish: 21 },
   }
   const jobs = ['sock', 'iron', 'fold']
-  const labels = { sock: '牵绳配袜', iron: '沿格熨平', fold: '叠被对花' }
+  const labels = { sock: '牵绳配袜', iron: '绕扣熨平', fold: '叠被对花' }
   const patterns = ['樱桃', '银杏', '月牙', '爱心', '闪电', '小鱼', '雪花', '荷包蛋']
   const motifs = ['蓝鲸', '小橘', '汽水', '夜车', '海鸥', '热汤']
   const stories = {
@@ -86,17 +86,17 @@
       ],
       [
         '售票阿姨',
-        '换班方领巾',
+        '换班衬衫',
         '“一直熨到终点，中途停太久就晚点喽。”',
-        '她在玻璃前系上领巾，“今天这趟，正点。”',
+        '她在玻璃前扣好翻领，“今天这趟，正点。”',
         '半张车票',
         '乘车日期是十年前的今天。她把另一半从帽子里拿出来，拼成一趟回家的车。',
       ],
       [
         '宿舍长',
-        '合唱队方巾',
-        '“每人就分到一块，扣花别压坏，轮到独唱才翻出来。”',
-        '他把方巾塞进左胸袋，抬头朝衣架上清了清嗓子。',
+        '合唱队衬衫',
+        '“每人就分到一件，扣花别压坏，轮到独唱才翻出来。”',
+        '他把小花别在左胸袋，抬头朝衣架上清了清嗓子。',
         '一粒喉糖',
         '裹了三层纸。来认领的人排成两行，说要先把口型对好。',
       ],
@@ -441,6 +441,108 @@
         : '')
     )
   }
+  function equip(s, m) {
+    if (m.sleeve) return
+    const draw = WorldSeed.stream(s.seed, 'laundry.drum', s.loc, W.day(s), m.key)
+    const heavy = m.key === 'van'
+    const thick = m.key === 'bed' || heavy || (m.wash === 'fine' && m.fee >= 14)
+    const weather = W.weather(s)
+    const wet = thick || weather.precip ? 3 : 2
+    const shift = draw(2 * wet + 1) - wet
+    const labels = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], draw)
+      .slice(0, 3)
+      .map((i) => String(21 + i))
+    m.tags = labels
+    m.number = labels[draw(3)]
+    m.temp = heavy ? 40 : m.wash === 'plain' ? 35 : m.dry === 'flat' ? 25 : 30
+    m.kg = (heavy ? 5 : m.wash === 'plain' || thick ? 3 : 2) + draw(2)
+    m.cold = weather.temp < 0
+    m.spin = { heavy: draw(6), limit: heavy ? 1000 : m.dry === 'flat' ? 600 : 800, knock: false }
+    m.wet = [2 * wet + shift, 2 * wet - shift]
+    m.lint = thick ? (draw(2) ? 'l' : 'r') : ''
+    m.bursts = 0
+    m.grit = shuffle([0, 1, 2], draw).map((tool) => ({
+      tool,
+      left: tool === 2 ? (s.odor === 2 ? 3 : 2) : 1,
+      dir: draw(2) ? 'l' : 'r',
+    }))
+  }
+  const dose = (m, t) => 5 * Math.max(1, m.kg + Number(m.cold) - Number(m.manual) + (m.temp - t) / 5)
+  const drying = ([a, b]) => Math.max(Math.ceil((a + b) / 4), Math.ceil(Math.max(a, b) / 3))
+  function drum(m, b) {
+    m.warning = ''
+    if (m.stage === 'rub' && /^[0-2][0-2][lr]{1,3}$/.test(b)) {
+      const r = m.grit[+b[1]]
+      if (+b[0] !== r.tool || (r.tool && m.grit.some((k) => !k.tool && k.left))) return 0
+      for (const d of b.slice(2)) {
+        if (!r.left || r.dir !== d) return 0
+        r.left--
+        r.dir = d === 'l' ? 'r' : 'l'
+      }
+      if (!m.grit.some((k) => k.left)) m.stage = 'load'
+      return b.length - 2
+    }
+    if (m.stage === 'wash') {
+      const match = /^(fine|plain|heavy)\.(20|25|30|35|40|45)\.(5|[1-4][05])$/.exec(b)
+      if (!match || match[1] !== m.wash || Math.abs(+match[2] - m.temp) > 5) return 0
+      const expected = dose(m, +match[2])
+      const extra = +match[3] - expected
+      m.heat = +match[2]
+      m.soap = +match[3]
+      if (extra) {
+        m.min += 3
+        m.warning =
+          extra > 0
+            ? '沫子顶到玻璃了！退水，重配这锅。多用 3 分钟。'
+            : '水面只有浮灰。洗剂不够，重配这锅。多用 3 分钟。'
+        return 3
+      }
+      m.stage = 'spin'
+      return Math.floor((m.min - m.elapsed - 4) * 0.56)
+    }
+    if (m.stage === 'spin' && /^[0-5]\.(600|800|1000)$/.test(b)) {
+      const speed = +b.slice(2)
+      const spin = m.spin
+      if (speed > spin.limit) return 0
+      spin.speed = speed
+      if (+b[0] !== (spin.heavy + 3) % 6) {
+        spin.heavy = (spin.heavy + (+b[0] === spin.heavy ? 3 : 1)) % 6
+        spin.knock = true
+        m.min++
+        m.warning = '咚！布团又滑了。对着新的重边，往正对面压。多用 1 分钟。'
+        return 1
+      }
+      if (speed < spin.limit) {
+        m.wet = m.wet.map((v) => v + 2)
+        m.min += 2
+        m.warning = '转速低，摊开还在滴水。烘干多用 2 分钟。'
+      }
+      m.stage = 'dry'
+      return 2
+    }
+    if (m.stage === 'lint' && b === m.lint) {
+      m.stage = 'dry'
+      m.lint = ''
+      return 1
+    }
+    if (m.stage === 'dry' && /^(flat|low)\.[lmr]$/.test(b) && b.split('.')[0] === m.dry) {
+      const prior = drying(m.wet)
+      const air = { l: 1, m: 0, r: -1 }[b.at(-1)]
+      m.wet = m.wet.map((v, i) => Math.max(0, v - 2 + (i ? air : -air)))
+      m.bursts++
+      const left = drying(m.wet)
+      if (!left) m.stage = 'collect'
+      else if (m.lint) m.stage = 'lint'
+      if (left === prior) {
+        m.min += 2
+        m.warning = '干的这头发烫，温控跳了。散热多用 2 分钟。'
+        return 2
+      }
+      return Math.floor((m.min - m.elapsed - 2 - Number(!!m.lint)) / prior)
+    }
+    if (m.stage === 'collect' && b === m.number) return 2
+    return 0
+  }
   function machine(s, order) {
     const first = { ...s, t: order.at }
     const item = services(first, true).find((r) => r.key === order.key)
@@ -450,7 +552,10 @@
       machine.stage = 'probe'
       machine.sleeve = cuff(first)
     }
-    for (const step of order.steps) {
+    const start = order.drum === undefined ? order.steps.length : order.drum
+    if (!Number.isSafeInteger(start) || start < 0 || start > order.steps.length) return null
+    for (const [i, step] of order.steps.entries()) {
+      if (i === start) equip(first, machine)
       if (!Array.isArray(step) || step.length !== 2 || !step.every((v) => typeof v === 'string')) return null
       const [a, b] = step
       if (a !== machine.stage || a === 'collect' || a === 'stamp') return null
@@ -470,6 +575,7 @@
         return null
       machine.elapsed += span
     }
+    if (start === order.steps.length) equip(first, machine)
     return machine
   }
   function cleanCuff(m, value) {
@@ -507,7 +613,7 @@
   function process(s, m, b) {
     if (m.sleeve) return cleanCuff(m, b)
     if (m.stage === 'bag' && b === dark(s, m.key)) {
-      m.stage = 'load'
+      m.stage = m.tags && m.key === 'van' ? 'rub' : 'load'
       return 2
     }
     if (m.stage === 'load') {
@@ -531,6 +637,7 @@
       m.paid = true
       return 1 + m.queue
     }
+    if (m.tags) return drum(m, b)
     if (m.stage === 'wash' && b === m.wash) {
       m.stage = 'dry'
       return Math.floor((m.min - m.elapsed - 2) * 0.56)
@@ -548,6 +655,14 @@
       return !m.sleeve.wiped.length ? '先用胶辊粘走纸屑。沾了水，纸可就烂了。' : '污印还在，换件工具试试。'
     if (m.stage === 'hang') return '袖口没抻开。避开占位的袜子，照尺上宽度挂。'
     if (m.stage === 'stamp') return '号码不符。这张是别人的。'
+    if (m.stage === 'rub')
+      return m.grit.some((r) => !r.tool && r.left)
+        ? '先拿胶辊干粘，跟着箭头走。'
+        : '盐霜要清水，油泥用皂刷。逆着纹路搓不动。'
+    if (m.stage === 'wash') return '温控和程序锁上了。看洗护签，再拧水温和程序盘。'
+    if (m.stage === 'spin') return '转速过高。看衣物的限速。'
+    if (m.stage === 'lint') return '挂钩卡着。往红把手那头拉出毛絮网。'
+    if (m.stage === 'collect') return '拿错了。看看手里那联的号码。'
     if (m.stage === 'bag') return '深浅护布混在一起了。'
     if (m.stage === 'load') {
       if (m.key === 'uniform') return '衣长对不上，换个夹子的位置。'
@@ -562,17 +677,25 @@
       const q = services(s).find((r) => r.key === value)
       const why = serviceIssue(s, q)
       api.assert(!why, why)
-      s.laundryShift = { at: s.t, zone: s.loc, job: 'self', key: q.key, steps: [] }
+      s.laundryShift = { at: s.t, zone: s.loc, job: 'self', key: q.key, steps: [], drum: 0 }
       span = 1
     } else {
       api.assert(order && valid(s), '取件条不在这里。')
       m = machine(s, order)
       if (action === 'quit' && !value) span = 1
       else {
+        order.drum ??= order.steps.length
         api.assert(m.stage === action, '先看看机门上的指示灯。')
         span = process({ ...s, t: order.at }, m, value)
         api.assert(span, jammed(m))
-        api.assert(order.at + m.min * 60 <= closing(s), '预洗台来不及了，直接入筒吧。')
+        api.assert(
+          order.at + m.min * 60 <= closing(s),
+          action === 'load' ? '预洗台来不及了，直接入筒吧。' : '快打烊了。这个调法还得加工时，再看看表盘。'
+        )
+        api.assert(
+          order.steps.length < 890 || !['wash', 'spin'].includes(action) || m.stage !== action,
+          '电机过热。校准后才能再启动。'
+        )
         if (action === 'load' && m.wash === 'fine' && !m.manual)
           api.assert(s.l.cash >= m.fee * 100, '直接装筒的钱不够，可以在预洗台自己喷净。')
         if (action === 'coin') {
@@ -738,7 +861,7 @@
     if (order === undefined) return true
     if (
       !order ||
-      Object.keys(order).length !== 5 ||
+      Object.keys(order).length !== (order.job === 'self' && Object.hasOwn(order, 'drum') ? 6 : 5) ||
       !Number.isSafeInteger(order.at) ||
       order.at < 0 ||
       order.at > s.t ||
@@ -838,6 +961,8 @@
     length,
     dark,
     machine,
+    dose,
+    drying,
     programs,
     serviceIssue,
     quilt,

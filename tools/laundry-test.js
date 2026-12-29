@@ -227,6 +227,9 @@ function wash(s, key, manual = false) {
   reject(s, 'coin')
   reject(s, 'collect')
   s = step(s, 'bag', dark)
+  const next = require('./laundry-service.js').next
+  const stage = () => L.machine(s, s.laundryShift).stage
+  while (stage() === 'rub') s = step(s, ...next(s))
   reject(s, 'load', '000')
   if (q.balance) reject(s, 'load')
   s = step(
@@ -259,11 +262,16 @@ function wash(s, key, manual = false) {
   s = coin
   if (q.wash) {
     reject(s, 'dry', q.dry)
-    s = step(s, 'wash', q.wash)
+    reject(s, 'wash', q.wash)
+    s = step(s, ...next(s))
+    assert.equal(stage(), 'spin')
+    s = step(s, ...next(s))
   }
   reject(s, 'collect')
-  s = step(s, 'dry', q.dry)
-  s = step(s, 'collect')
+  reject(s, 'dry', q.dry)
+  while (stage() !== 'collect') s = step(s, ...next(s))
+  reject(s, 'collect')
+  s = step(s, ...next(s))
   assert.equal(s.t, start.t + 60 * (q.min + (manual ? 4 : 0)))
   assert.equal(s.laundryShift, undefined)
   reject(s, 'collect')

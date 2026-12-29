@@ -330,7 +330,17 @@ function touch(value, s, still = false) {
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
-  else if (k === 'galleyview') tone = a === 'say' ? 'pocket' : a === 'hold' ? 'pin' : 'page'
+  else if (k === 'laundryview') {
+    tone = ['brush', 'spray', 'wring'].includes(a)
+      ? 'mist'
+      : ['dial', 'heat', 'soap', 'dryer', 'speed', 'duck'].includes(a)
+        ? 'dial'
+        : ['peg', 'span', 'grab', 'tape', 'number'].includes(a)
+          ? 'clasp'
+          : ['sort', 'slot', 'move', 'lift'].includes(a)
+            ? 'canvas'
+            : 'page'
+  } else if (k === 'galleyview') tone = a === 'say' ? 'pocket' : a === 'hold' ? 'pin' : 'page'
   else if (k === 'barview')
     tone = a === 'bell' ? 'pin' : a === 'demo' ? 'bench' : a === 'measure' ? 'tap' : 'page'
   else if (k === 'nav') tone = a === 'bar' ? 'latch' : surfaces.get(a)
@@ -524,7 +534,17 @@ function action(old, s, args, still = false) {
   } else if (cmd === 'laundry') {
     if (key === 'load') gesture('latch')
     else if (key === 'coin') gesture('pin')
-    else if (key === 'wash' || key === 'dry') gesture('motor')
+    else if (key === 'spin') {
+      const m = s.laundryShift && Laundry.machine(s, s.laundryShift)
+      if (m?.stage === 'spin') {
+        gesture('bench', 0, 1.2, 0.77)
+        if (!still) gesture('latch', 0.167, 0.82, 0.83)
+      } else gesture('motor')
+    } else if (key === 'rub' || key === 'scrub') {
+      if (args[2]?.[0] === '1') play('drop', 0, 0.146, 1.17)
+      else gesture(args[2]?.[0] === '2' ? 'mist' : 'canvas')
+    } else if (key === 'lint') gesture('clasp')
+    else if (key === 'wash' || key === 'dry') gesture('motor', 0, 0.85, s.loc === 4 ? 1.165 : 0.86)
     else if (key === 'press') gesture('mist')
     else if (key === 'clip' || key === 'hang') gesture('clasp')
     else if (key === 'probe') gesture('dial')
