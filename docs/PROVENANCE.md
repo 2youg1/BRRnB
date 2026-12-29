@@ -54,6 +54,8 @@
 - [暖风工坊和技师阿岚](../game/power-bay-art.js)、[电源接点与试机仪表](../game/power-bay-bench.js)、[卷尺、升降机与手工具](../game/power-bay-tools.js)由项目内原创像素代码绘制。车身、涂装和窗外街景沿用项目的修车铺绘图、车源目录和街景图集，按当前车辆和实际街区取用。操作声音沿用[拟音](../game/foley.js)。
 - [门市和卖场](RETAIL.md)的店员、顾客、店内光影、货架、推车、门市样品与收银设备由项目内[像素绘图](../game/retail-art.js)和[样式](../game/retail.css)绘制。窗外沿用本区街景图集，商品采用已有[包装像素画](../game/aisle.js)，取货和结账使用原有[拟音](../game/foley.js)。
 
+- [早市和巷口配菜摊](PRODUCE.md)的摊主、街坊、雨棚、部分鲜蔬、游砣秤和装袋用具由项目内[像素绘图](../game/produce-art.js)和[样式](../game/produce.css)绘制。远景取自当前街区的街景图集，其他商品沿用[包装像素画](../game/aisle.js)，拿放、称量、扎口和付款使用已有[拟音](../game/foley.js)。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

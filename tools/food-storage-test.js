@@ -17,13 +17,13 @@ const at = (d = 1, h = 10) => {
 }
 function act(s, ...op) {
   const prev = clone(s)
-  const q = W.step(s, ...op)
+  const q = require('./produce-service.js').play(s, ...op)
   assert.deepEqual(clone(s), prev)
   assert.equal(q.error, undefined, op.join(' ') + ' ' + q.error)
   assert.equal(q.s.failure, '')
   assert.ok(W.validSave(clone(q.s)), op.join(' '))
   const restored = W.restore(clone(prev))
-  assert.deepEqual(clone(W.step(restored, ...op).s), clone(q.s))
+  assert.deepEqual(clone(require('./produce-service.js').play(restored, ...op).s), clone(q.s))
   return W.restore(clone(q.s))
 }
 function blocked(s, ...op) {

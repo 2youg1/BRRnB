@@ -254,6 +254,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       increment(commands, args.join(' '))
       return true
     }
+    const market = require('./produce-service.js')
+    if (market.handles(s, ...args)) {
+      const done = market.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      if (s.produceShift) assert.ok(act('produce', 'leave', 'return'))
+      return !!done && !done.produceShift && done.mode === 'city'
+    }
     const retail = require('./retail-service.js')
     if (retail.handles(s, ...args)) {
       const done = retail.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
@@ -329,6 +335,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'stall',
           'grocer',
           'retail',
+          'produce',
           'platform',
           'ration',
           'rhinitis',
@@ -349,6 +356,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (args[0] === 'winter' && args[1] === 'register') registered = d()
     if (args[0] === 'retail' && args[1] === 'pay')
       for (const { id, qty } of s.retailShift.items) sales[id] = (sales[id] || 0) + qty
+    if (args[0] === 'produce' && args[1] === 'pay')
+      for (const { id, qty } of s.produceShift.lines) sales[id] = (sales[id] || 0) + qty
     if (args[0] === 'grocer')
       for (const [id, n] of Object.entries(args[2].items)) sales[id] = (sales[id] || 0) + n
     if (args[0] === 'pantry' && args[1] === 'buy') increment(sales, args[2])

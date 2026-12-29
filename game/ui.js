@@ -1325,6 +1325,7 @@
     priorPane = key
   }
   const nav = (k) => {
+    if (k === 'aisle:market') return run(['produce', 'enter', 'market'], '', true)
     if (k === 'aisle:shop' || k === 'aisle:mart' || k === 'aisle:depot')
       return run(['retail', 'door', k.slice(6)], '', true)
     if (get().startsWith('battery:') && k.startsWith('battery:')) path.pop()
@@ -1387,7 +1388,10 @@
       )
       return
     }
-    if (['drive', 'inn', 'transit', 'retail'].includes(args[0]) && $('#notice').classList.contains('rejected'))
+    if (
+      ['drive', 'inn', 'transit', 'retail', 'produce'].includes(args[0]) &&
+      $('#notice').classList.contains('rejected')
+    )
       $('#notice').className = ''
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
@@ -1413,6 +1417,7 @@
     else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
     else if (old.transitShift?.kind === 'stroll') path = ['time:street']
     else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
+    else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
     else if (old.retailShift)
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
     else if (old.innShift) path = ['area:' + s.loc]
@@ -1676,6 +1681,7 @@
       return
     }
     if (!s) return
+    if (k === 'pantry' && a === 'buy') return run(['produce', 'enter', b], '', true)
     if (k === 'pantry' && Object.hasOwn(Pantry.gear, a)) return nav('aisle:depot')
     if (k === 'sleep' && a === 'hotel' && !s.innShift) return run(['inn', 'bell', b ?? ''])
     const bay = Camp.key(s, k, a)

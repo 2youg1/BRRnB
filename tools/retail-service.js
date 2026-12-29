@@ -53,6 +53,8 @@ function visit(s, step, ...args) {
   throw Error('门店购物未能收尾')
 }
 function play(s, ...args) {
+  const produce = require('./produce-service.js')
+  if (produce.handles(s, ...args)) return produce.play(s, ...args)
   if (!handles(s, ...args) || s.retailShift) return W.step(s, ...args)
   const events = []
   let result
