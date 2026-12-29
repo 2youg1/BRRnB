@@ -3,7 +3,6 @@
   let s,
     clear,
     held = false,
-    report = 0,
     story = 0,
     text = '',
     motion = '',
@@ -18,7 +17,7 @@
   function enter() {
     pause()
     held = false
-    report = story = bus = 0
+    story = bus = 0
     text = motion = focus = ''
   }
   function view(state) {
@@ -102,7 +101,7 @@
     if (p.stage === 'closed') return '错印要重排。今天收号了，没签收也没收费。'
     if (p.stage === 'signed') {
       const fee = payment(q)
-      return (q.kind === 'book' ? '明日只派这一班。' : fee) + '沿虚线往下撕，签收留底。'
+      return (q.kind === 'book' ? '明日只派这一班。' : fee) + '从红箭头往下撕，签收留底。'
     }
     if (held) return '把章压在两联之间的红圈上。'
     if (q.kind === 'mail' && !p.lift) return '掀开信封左角，揭掉旧签。'
@@ -153,6 +152,15 @@
     focus = ''
     held = a === 'stamp' && !held
     if (a === 'talk') text = sayings[s.loc][story++ % 2]
+    else if (a === 'line')
+      text = [
+        '我来查一张退件。包裹倒是回家了，我还没有。',
+        '别学我扣两张工牌。一个人只能拿一张。',
+        '这边只收工资信。手套落在厂里，得自己回去拿。',
+      ][story++ % 3]
+    else if (a === 'pins') text = '六张旧工牌。第六张底下垫的是你上周的照片。'
+    else if (a === 'tree') text = '冻得太久，橘子都变成了硬糖。'
+    else if (a === 'cup') text = '搪瓷杯里先泡过红茶，后来洗过红笔。'
     else if (a === 'bus') {
       bus++
       text = busLine() + '，按站牌时刻。'
@@ -174,6 +182,8 @@
     motion = a
     const p = now.postShift
     if (a === 'pick') focus = 'post:queue'
+    if (a === 'queue') focus = p?.key === 'mail' ? 'post:lift' : 'post:piece:0'
+    if (a === 'lift') focus = 'post:piece:0'
     if (a === 'piece' || a === 'wheel') focus = 'post:' + a + ':' + b
     if (a === 'stamp' && p?.stage === 'bench') {
       const q = Post.form(now)
@@ -189,6 +199,7 @@
             : '没压在骑缝上。') + '重排花了 4 分钟。'
     }
     if (a === 'back' && old.postShift?.stage === 'stub') text = '存根收进随身夹了。'
+    if (a === 'back' && old.postShift?.stage === 'signed') text = '签收联退回了，没有办成。'
   }
   function reject(error) {
     const node = document.querySelector('.pt-voice')
@@ -213,6 +224,8 @@
       head = root.querySelector('.pt-head')
     const art = CampPixel.image(s.loc)
     const start = performance.now()
+    const weather = W.weather(s)
+    const maxMove = (type) => (type === 'touch' ? 9 : 4)
     const action = motion
     motion = ''
     let g,
@@ -305,6 +318,8 @@
         s,
         p,
         q,
+        snow: weather.sky.includes('雪'),
+        storm: weather.storm,
         active,
         action,
         w,
@@ -317,7 +332,6 @@
         print,
         hit,
         held,
-        report,
         waiting,
         shut,
         pal: PostArt.palettes[s.loc],
@@ -340,6 +354,18 @@
           107 * scale,
           '问问柜员'
         )
+      if (!small) {
+        hit(
+          waiting ? 'postview:line' : 'postview:tree',
+          w * 0.095,
+          d - 75 * scale * 0.85,
+          w * 0.103,
+          60 * scale * 0.85,
+          waiting ? '问问前面的工友' : '看看橘子'
+        )
+        hit('postview:cup', w * 0.716 - 11, d - 57, 22, 23, '搪瓷杯')
+        if (s.loc === 0 && !waiting) hit('postview:pins', w * 0.025 - 4, d - 77, 49, 29, '墙上的旧工牌')
+      }
       if (active) PostArt.bench(work, g)
       else PostArt.hall(work, g)
       const all = Post.reports(s)
@@ -364,7 +390,6 @@
       }
       objects.innerHTML = nodes.join('')
       root.classList.toggle('pt-small', small)
-      const weather = W.weather(s)
       const leave = p ? '<button data-go="post:leave">出门</button>' : ''
       const back =
         p && p.stage !== 'stub' ? '<button data-go="post:back">' + (!active ? '放回' : '退号') + '</button>' : ''
@@ -398,6 +423,7 @@
       forget = false
       const t = target(e)
       if (!t) return
+      if (e.pointerType === 'touch') e.preventDefault()
       const pt = locate(e)
       grab = { ...pt, start: pt, target: t, id: e.pointerId, el: e.target }
       e.target.setPointerCapture(e.pointerId)
@@ -405,7 +431,7 @@
     function move(e) {
       if (e.pointerId !== grab?.id) return
       const pt = locate(e)
-      if (!grab.moving && Math.hypot(pt.x - grab.start.x, pt.y - grab.start.y) < 4) return
+      if (!grab.moving && Math.hypot(pt.x - grab.start.x, pt.y - grab.start.y) < maxMove(e.pointerType)) return
       Object.assign(grab, pt, { moving: true })
       const to = over(pt)
       clearDrag()
@@ -423,12 +449,26 @@
       clearDrag()
       paint()
       forget = moving || to !== t
+      if (!moving && to === t && e.pointerType === 'touch') {
+        forget = true
+        e.preventDefault()
+        return send(t.go)
+      }
       if (!moving || x < 0 || y < 0 || x > g.w || y > g.h) return
       const k = t.drag
       if (k === 'turn') return send(t.go)
       if (k === 'slip' && to?.drop === 'slot') return send('post:queue')
       if (k === 'peel' && Math.hypot(x - point.x, y - point.y) > 14) return send('post:lift')
       if (k === 'label' && to?.drop === 'address') return send(t.go)
+      if (
+        k === 'piece' &&
+        q.kind === 'book' &&
+        x >= g.sheet.x &&
+        x <= g.sheet.x + g.sheet.w * 0.55 &&
+        y >= g.sheet.y &&
+        y < g.sheet.y + g.sheet.h
+      )
+        return send(t.go)
       if (['piece', 'wheel'].includes(k) && to?.drag === k) return send(to.go)
       if (k === 'stamp') {
         const r = g.sheet
@@ -452,7 +492,7 @@
       paint()
     }
     function click(e) {
-      if (e.detail && forget) {
+      if (e.detail && (forget || (e.pointerType === 'touch' && target(e)))) {
         e.preventDefault()
         e.stopPropagation()
         forget = false
@@ -509,6 +549,13 @@
       keydown: key,
     }))
       root.addEventListener(event, fn, config)
+    root.addEventListener(
+      'touchstart',
+      (e) => {
+        if (target(e)) e.preventDefault()
+      },
+      { ...config, passive: false }
+    )
     root.addEventListener('click', click, { ...config, capture: true })
     for (const event of ['pagehide', 'blur']) window.addEventListener(event, cancel, config)
     for (const event of ['freeze', 'visibilitychange']) document.addEventListener(event, cancel, config)

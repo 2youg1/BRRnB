@@ -92,7 +92,7 @@ def desktop(browser, url, _):
     box = g.button('post:tear').bounding_box()
     p.mouse.move(box['x'] + 39, box['y'] + 16)
     p.mouse.down()
-    p.mouse.move(box['x'] + 36, box['y'] + box['height'] * .85, steps=8)
+    p.mouse.move(box['x'] + 36, box['y'] + 270, steps=8)
     p.mouse.up()
     shot(g, 'stub')
     result = g.data()
@@ -142,7 +142,9 @@ def mobile(browser, url, _):
     for name, xy in [('Start', a), ('Move', b), ('End', None)]:
         client.send('Input.dispatchTouchEvent', dict(type='touch'+name,
                     touchPoints=[dict(x=xy[0], y=xy[1], id=3)] if xy else []))
+    assert g.data()['postShift']['choice'] >= 0
     point(g, '调日期轮 ' + date).tap()
+    assert g.data()['postShift']['day'] >= 0
     g.button('postview:stamp').tap()
     p.locator('.pt-hit[data-go^="post:stamp:"]').tap()
     assert g.data()['postShift']['stage'] == 'signed'
