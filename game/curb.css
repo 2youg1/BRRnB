@@ -204,6 +204,9 @@
   height: auto;
   margin: 0;
 }
+.curbside [data-ra-shot='1'] .ra-chart.cb-portrait {
+  width: min(94vw, calc((100dvh - 11em) * 0.83));
+}
 .curbside .ra-film .ra-cut .cargo-cutaway {
   width: 100%;
   max-height: calc(100dvh - 9em);
