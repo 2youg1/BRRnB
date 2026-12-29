@@ -58,7 +58,7 @@
     if (!o || o.loc !== s.loc || !options(s).includes(k)) return ''
     if (k === 'lab') return 'request'
     if (k === 'review' && report(s)) return 'report'
-    if (k === 'fill') return 'script'
+    if (k === 'fill' && o.drugs.length) return 'script'
     return ''
   }
   function referral(s, p = F(s)) {
@@ -82,6 +82,7 @@
       !!o &&
       o.loc === s.loc &&
       ['request', 'fill'].includes(o.stage) &&
+      (o.stage !== 'fill' || o.drugs.length > 0 || F(s)?.stage === 'counter') &&
       ['fill', 'lab', 'review'].includes(k) &&
       Clinic.counterOpen(s)
     )
