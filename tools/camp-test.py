@@ -92,6 +92,12 @@ def test_drive(browser, url, _):
     go("camp:leave")
     assert data()["campBay"]["spot"] == parked["campShift"]["spot"]
     game.reload()
+    at_rest = data()
+    go("nav:rest", "nav:rest:480", "sleep:rough:480")
+    assert "车还在另一边" in page.locator(".cp-controls").inner_text()
+    go("camp:leave")
+    assert data() == at_rest
+    game.reload()
     go("nav:rest", "nav:rest:480", "sleep:park:480")
     assert not page.locator(".cp-bayrow").count()
     go("camp:stay")

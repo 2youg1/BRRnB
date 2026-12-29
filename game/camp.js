@@ -204,12 +204,11 @@
     if (Energy.relocation(s).blocked) return '车挪不动，值守员拿来了移车板。'
     return ''
   }
-  function current(s, c = s.campShift) {
+  function previous(s) {
     const q = s.campBay
     return q &&
       q.zone === s.loc &&
       q.lot === serial(s) &&
-      !!q.curb === curb(c.kind) &&
       !Parking.impounded(s) &&
       q.at + 12 * H > s.t &&
       q.site + 24 * H > s.t &&
@@ -217,6 +216,18 @@
       q.site <= s.t
       ? q
       : null
+  }
+  function current(s, c = s.campShift) {
+    const q = previous(s)
+    return q && !!q.curb === curb(c.kind) ? q : null
+  }
+  function relocate(s, api) {
+    const movement = Energy.relocation(s)
+    api.assert(!movement.blocked, movement.text)
+    Energy.reposition(s, movement)
+    delete s.campBay
+    api.note(s, '换一排车位', movement.text)
+    api.advance(s, 5)
   }
   function guard(s, cmd, kind, minutes, assert) {
     const c = s.campShift
@@ -323,23 +334,24 @@
       const { issue: why } = bay(s)
       check(!why, why)
       c.stage = 'drive'
+      if (previous(s)) {
+        relocate(s, api)
+        if (s.mode === 'city' && !s.failure && curb(c.kind)) {
+          const blocked = issue(s, c.kind)
+          check(!blocked, blocked)
+        }
+      }
       return
     }
     if (action === 'again') {
       check(['drive', 'slip', 'cabin'].includes(c.stage), '车还在入口。')
       check(!reason(s), reason(s))
       const switched = c.stage !== 'drive'
-      if (switched) {
-        const movement = Energy.relocation(s)
-        check(!movement.blocked, movement.text)
-        Energy.reposition(s, movement)
-        delete s.campBay
-        api.note(s, '换一排车位', movement.text)
-      }
+      const driven = c.moves.length > 0
       delete c.stationary
-      const spent = switched || c.moves.length > 0
       clear(c)
-      if (spent) api.advance(s, switched ? 5 : 2)
+      if (switched) relocate(s, api)
+      else if (driven) api.advance(s, 2)
       c.site = s.t
       return
     }
@@ -544,6 +556,7 @@
     vehicle,
     reason,
     current,
+    previous,
     track,
     corners,
     effect,

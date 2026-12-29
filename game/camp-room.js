@@ -207,7 +207,8 @@
           ? speech(blocked) + '<p>值守员把单夹到了雨刷下。</p>'
           : q
             ? '<p>还在上一排。上车后可以换位。</p>'
-            : box('bays', signs)) +
+            : (Camp.previous(s) ? '<p>车还在另一边。选好位再开过去，要 5 分钟和半公里油电。</p>' : '') +
+              box('bays', signs)) +
         box('row cp-fare', '<span>' + places[c.kind] + '</span><b>' + fee + '</b>'),
       notice ||
         CabinAir.warning(s) ||
