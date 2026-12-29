@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from workshop_play import service as workshop_service
 from drive_play import road_action, finish_driving
 
 root = Path(__file__).resolve().parents[1]
@@ -460,8 +461,9 @@ def run(browser, base, work):
     assert_page()
     snap('incidents')
     if event['type']=='tire':
-        go('workshop:call:'+event['key'],'yes','workshop:inspect','workshop:authorize','yes')
-        go('workshop:verify','workshop:collect','close')
+        go('workshop:call:'+event['key'],'yes')
+        workshop_service(game)
+        go('close')
     else:
         go('resolve:'+event['key']+':cash','yes')
     assert event['key'] in data()['cleared']
