@@ -29,6 +29,12 @@ def finish(game, until=None):
         shift = game.data().get('mobileShift')
         if not shift or shift['phase'] == until:
             return
-        game.go(command(game))
+        action = command(game)
+        if shift['phase'] == 'timing':
+            button = game.button(action)
+            size = button.bounding_box()
+            button.click(position={'x': size['width'] - 7, 'y': size['height'] * 0.5})
+        else:
+            game.go(action)
         game.layout()
     raise AssertionError(game.data().get('mobileShift'))

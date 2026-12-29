@@ -114,6 +114,7 @@
     if (p.plan === 'boost') Purse.card(s, api)
     else api.pay(s, '共享充电宝 · 原地租用', q.fee)
     const setup = p.plan === 'boost' ? 0 : q.delay + Charging.first
+    if (stay(p)) s.l.entries.at(-1).topUp = { plan: p.plan, extra: q.extra, minutes: q.minutes, setup }
     mark(s, p, q.minutes, setup)
     if (setup) api.advance(s, setup)
     p.bill.dry = Moisture.canCharge(s)
@@ -197,12 +198,18 @@
     if (!p.bill && a === 'warm') {
       assert(!s.bench && !s.shift && !Charging.connected(s) && !s.borrowedPower, '先收好手里的东西。')
       api.warm(s)
-      if (s.mode === 'city') begin(s, service(p) ? 'shop' : 'street', api)
+      if (s.mode === 'city') {
+        if (service(p) && !W.service(s, 3, 9, 20)) delete s.mobileShift
+        else begin(s, service(p) ? 'shop' : 'street', api)
+      }
       return
     }
     if (a === 'unplug' && p.phase === 'intake') {
       Charging.plug(s, 'off', api)
-      if (s.mode === 'city') begin(s, 'shop', api)
+      if (s.mode === 'city') {
+        if (W.service(s, 3, 9, 20)) begin(s, 'shop', api)
+        else delete s.mobileShift
+      }
       return
     }
     if (service(p)) return shop(s, p, a, b, api)
@@ -236,6 +243,10 @@
       p.phase = 'offer'
       return
     }
+    if (p.phase === 'offer' && a === 'loosen') {
+      p.phase = 'wire'
+      return
+    }
     if (p.phase === 'offer' && a === 'pay') return payment(s, p, b, api)
     if (p.phase === 'timing' && a === 'stop') {
       const n = index(b)
@@ -245,7 +256,8 @@
         Purse.supply(s, false, n, api)
         p.phase = 'done'
       } else {
-        Charging.finish(s, n, p.plan === '80' ? 80 : 100, -entry(s, p).amount / 100, p.bill.dry, api)
+        api.advance(s, n)
+        p.bill.dry = p.bill.dry && Moisture.canCharge(s)
         p.phase = 'guide'
       }
       return
@@ -274,7 +286,8 @@
         const id = 'return/' + s.borrowedPower.source
         Charging.act(s, 'return', api)
         p.bill = { id, minutes: 0, setup: 0, dry: Moisture.canCharge(s) }
-      }
+      } else
+        Charging.finish(s, p.bill.minutes, p.plan === '80' ? 80 : 100, -entry(s, p).amount / 100, p.bill.dry, api)
       p.phase = 'done'
       return
     }
@@ -293,6 +306,8 @@
       !Number.isSafeInteger(p.at) ||
       p.at < 0 ||
       p.at > s.t ||
+      s.prologue ||
+      Driving.active(s) ||
       ((s.shift || s.bench) && p.plan !== 'boost')
     )
       return false
@@ -335,7 +350,14 @@
       ['done', 'open', 'fit', 'verify', 'timing'].includes(phase) ||
       (stay(p) && ['guide', 'seat'].includes(phase))
     if (Object.keys(p).length !== (paid ? 6 : 5)) return false
-    if (!paid) return bill === undefined && s.t === at
+    if (!paid)
+      return (
+        bill === undefined &&
+        s.t === at &&
+        (!shop || phase === 'intake' || !Charging.connected(s)) &&
+        (phase !== 'offer' || Moisture.canCharge(s)) &&
+        (plan !== 'boost' || !Charging.connected(s))
+      )
     if (
       !bill ||
       Object.keys(bill).length !== 4 ||
@@ -350,20 +372,33 @@
     if (!e || e.at !== at) return false
     const elapsed = (s.t - at) / 60
     const n = bill.minutes
-    if (stay(p))
+    if (stay(p)) {
+      const q = e.topUp
       return (
         e.label === '共享充电宝 · 原地租用' &&
-        e.amount <= -200 &&
-        e.amount >= -6600 &&
+        !!q &&
+        q.plan === plan &&
+        q.setup === bill.setup &&
+        Number.isSafeInteger(q.minutes) &&
+        q.minutes > 0 &&
+        q.minutes <= 306 &&
+        Number.isSafeInteger(q.extra) &&
+        q.extra >= 0 &&
+        q.extra <= 6 &&
+        e.amount === -(Charging.rent(q.minutes * 60, Charging.rate(s)) + q.extra) * 100 &&
         bill.setup >= Charging.first &&
-        n <= 306 &&
-        (plan !== '10' || n <= 10) &&
-        elapsed === bill.setup + (phase === 'timing' ? 0 : n + Charging.last)
+        (phase === 'timing' ? n === q.minutes : n <= q.minutes) &&
+        (plan !== '10' || q.minutes <= 10) &&
+        elapsed === bill.setup + (phase === 'timing' ? 0 : n) + (phase === 'done' ? Charging.last : 0)
       )
+    }
     if (bill.setup !== 0) return false
     if (plan === 'boost')
       return (
-        e.label === '应急充电 · 插卡' && e.amount === -300 && n <= 15 && elapsed === (phase === 'timing' ? 0 : n)
+        e.label === '应急充电 · 插卡' &&
+        e.amount === -300 &&
+        (phase === 'timing' ? n === 15 : n <= 15) &&
+        elapsed === (phase === 'timing' ? 0 : n)
       )
     if (n) return false
     if (plan === 'return') return Charging.refunded(e) && elapsed === Charging.last

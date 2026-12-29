@@ -78,7 +78,16 @@
     const added = Power.transfer(s.p, bank ? 10 : 1, elapsed, bank ? 280 : 45)
     if (bank && added > 0) delete s.items.bank
     const text = bank ? '扶住松动的插头，最后一格灯灭了。' : '卡退了出来，短线断电。'
-    note(s, title, text + (chargeable(s) ? '付款码能亮了。' : '机身冰凉，试试先捂热手机。'))
+    const result = !added
+      ? '没充进去。'
+      : s.phoneOff
+        ? '手机还关着机。'
+        : chargeable(s)
+          ? '付款码能亮了。'
+          : W.power(s).locked
+            ? '机身冰凉，试试先捂热手机。'
+            : '电量还不够亮码。'
+    note(s, title, text + result)
   }
   function act(s, a, b, api) {
     const { assert, note, advance } = api
