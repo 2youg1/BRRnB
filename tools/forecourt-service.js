@@ -55,6 +55,8 @@ function finish(s, next) {
   return s
 }
 function step(s, ...args) {
+  const bay = require('./power-bay-service.js')
+  if (bay.handles(s, ...args)) return bay.play(s, ...args)
   let r = W.step(s, ...args)
   if (r.error || !r.s.forecourtShift || args[0] === 'forecourt') return r
   const events = [...r.events]

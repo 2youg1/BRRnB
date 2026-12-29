@@ -33,7 +33,8 @@ function installed(seed) {
   reject(s, 'retrofit', 'not-a-part')
   reject({ ...s, loc: 3 }, 'retrofit', 'floor')
   reject({ ...s, t: 19 * H }, 'retrofit', 'cell')
-  assert.ok(Retrofit.view(s, ui).includes('retrofit:floor'))
+  require('../game/power-bay-room.js')
+  assert.ok(PowerBayRoom.menu(s, 'trim').some((item) => item.go === 'retrofit:pick:floor'))
   s.door = 4
   for (const k of pieces) {
     const q = Retrofit.offer(s, k)
@@ -64,7 +65,7 @@ function installed(seed) {
   assert.equal(s.retrofit.power, 1800)
   assert.equal(s.retrofit.mode, 'night')
   assert.equal(Retrofit.plan(s, 'day', 180).draw, 0)
-  assert.ok(Retrofit.view(s, ui).includes('retrofit:auto'))
+  assert.ok(PowerBayRoom.menu(s, 'state').some((item) => item.go === 'retrofit:auto'))
   assert.ok(Retrofit.link(s, ui).includes('nav:retrofit'))
   reject(s, 'retrofit', 'charge')
   reject(s, 'retrofit', 'service')

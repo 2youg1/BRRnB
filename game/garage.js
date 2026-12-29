@@ -813,7 +813,11 @@
         type ? '随车物品移交，铺盖和窗帘收起。' : storage(s) + '交车后不能在车里睡或接货运单，旅馆可能客满。'
       )
     if (!repay && q.gross && !lot) html += note('余油或余电随车交割，不另折现。')
-    if (!repay && s.retrofit) html += note('改造件和驻车余电随旧车交割，收车价不另加。')
+    if (!repay && s.retrofit)
+      html += note(
+        '改造件和驻车余电随旧车交割，收车价不另加。' +
+          (s.retrofit.rail === 'tail' ? '尾架留在旧车，新车货位按空架计算。' : '')
+      )
     const left = s.l.cash + cash
     return (
       html +
