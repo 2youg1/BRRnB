@@ -714,10 +714,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   }
   function launder(key) {
     const q = Laundry.services(s).find((item) => item.key === key)
-    if (!q || Laundry.serviceIssue(s, q) || !act('laundry', 'use', key)) return false
+    if (!q || Laundry.serviceIssue(s, q)) return false
+    const bag = Laundry.dark(s, key)
     const load = key === 'uniform' ? Laundry.length(s) : Laundry.balance(s, key).fits[0]
+    if (!act('laundry', 'use', key)) return false
     const ok =
-      act('laundry', 'bag', Laundry.dark(s, key)) &&
+      act('laundry', 'bag', bag) &&
       act('laundry', 'load', load) &&
       act('laundry', 'coin') &&
       (!q.wash || act('laundry', 'wash', q.wash)) &&
