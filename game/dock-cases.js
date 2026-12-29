@@ -215,8 +215,60 @@
       rect(k, y + h - 4, 3, 3, base)
     }
   }
+  function tarp(p, x, y, w, h, i, folded) {
+    const { rect, shape, line } = p
+    const edge = i % 2 ? '#27516c' : '#225763'
+    const base = i % 2 ? '#427c95' : '#367e84'
+    const lip = i % 2 ? '#86b1c3' : '#7eb9ae'
+    if (w < 14 || h < 12) {
+      rect(x, y, w, h, base)
+      return
+    }
+    const tail = x + w - 1,
+      bottom = y + h - 1
+    if (folded) {
+      bevel(p, x + 1, y + 5, w - 2, h - 5, edge, 1)
+      rect(x + 4, bottom - 4, w - 8, 1, lip)
+      rect(x + 5, bottom - 2, w - 10, 1, '#478999')
+    }
+    const rim = bottom - (folded ? 6 : 1)
+    shape([x + 2, y + 1, tail - 4, y, tail - 1, y + 3, tail, rim - 1, x + 1, rim, x, y + 6], ink)
+    shape([x + 4, y + 2, tail - 4, y + 1, tail - 2, y + 4, tail - 1, rim - 3, x + 2, rim - 1, x + 1, y + 6], base)
+    rect(x + 3, y + 2, w - 8, 1, lip)
+    for (let j = 0; j < 5; j++) {
+      const a = x + 3 + (w - 6) * ((j + 0.5) / 5)
+      const t = (((j + i) % 3) - 1) * w * 0.08
+      const b = y + (rim - y) * (0.24 + ((i + 2 * j) % 4) * 0.12)
+      shape([a - 2, rim - 4, a + t, b, a + 3, rim - 4], edge)
+      line(a - 2, rim - 4, a + t, b, lip)
+      line(a - 7, rim - 4, a + t - 6, b + 5, '#95d9d560')
+    }
+    rect(x + 2, rim - 4, w - 5, 3, edge)
+    for (let a = x + 5; a < tail - 4; a += 6) rect(a, rim - 3, 2, 1, lip)
+    for (const u of [x + 4, tail - 4]) bolt(p, u, rim - 3)
+    if (!folded && w > 38 && h > 21) {
+      const a = x + w * (i % 2 ? 0.82 : 0.17)
+      const b = y + 6 + h * 0.13
+      rect(a - 1, b - 1, 12, 11, edge)
+      rect(a, b, 10, 9, paper)
+      rect(a + 2, b + 3, 6, 2, edge)
+      rect(a + 3, b + 2, 4, 1, edge)
+      rect(a + 5, b + 1, 1, 7, edge)
+      rect(a + 4, b + 7, 1, 1, edge)
+    }
+    if (folded && w > 38 && h > 15) {
+      const a = x + w * (i % 2 ? 0.28 : 0.7)
+      rect(a - 6, y + 2, 12, rim - y - 4, ink)
+      rect(a - 5, y + 2, 10, rim - y - 5, '#d7812a')
+      rect(a - 4, y + 2, 6, rim - y - 6, gold)
+      rect(a - 1, y + 2, 1, rim - y - 5, light)
+      bevel(p, a - 5, y + (rim - y) * 0.5 - 2, 10, 6, steel, 1)
+      rect(a - 3, y + (rim - y) * 0.5, 6, 2, chrome)
+    }
+  }
   function crate(p, m, x, y, w, h, i, closed = false, dolly = false) {
-    const kind = m.q.kit[2]
+    const cover = m.q.kit[2] === 'cover'
+    const kind = cover ? 'box' : m.q.kit[2]
     const [shade, base, mid, hi] = palettes[kind]
     const { rect, ellipse } = p
     const r = dolly ? 9 : 1
@@ -263,6 +315,7 @@
       rect(x + w * 0.37, face + 9, w * 0.26, 1, hi)
     }
     top(p, kind, x, y, w, h - wall - r, i, closed)
+    if (cover && closed) tarp(p, x, y, w, h - wall - r + Math.min(5, wall * 0.33), i, false)
   }
   function topper(p, m, i, x, y, w, h) {
     const kind = m.q.kit[2],
@@ -294,7 +347,8 @@
     } else if (kind === 'fish') {
       top(p, kind, x, y, w, h, m.q.load[i].lid, true)
       fish(p, x + w * 0.5, y + h * 0.51, 1, !!(i % 2))
-    } else top(p, kind, x, y, w, h, i, kind !== 'box')
+    } else if (kind === 'cover') tarp(p, x, y, w, h, m.q.load[i].lid, true)
+    else top(p, kind, x, y, w, h, i, m.s.job.type !== 'supply')
   }
   function drawBand(p, x, y, a, b, n = 5) {
     p.line(x, y, a, b, ink, n + 2)

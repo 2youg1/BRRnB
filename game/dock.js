@@ -45,7 +45,7 @@
   }
   function kit(j) {
     if (j.type === 'icebox') return kits.fish
-    if (j.type === 'move' && j.from === 3) return ['纸箱', '防雨套', 'box', '纸箱一碰水就塌。雨套的口得朝下。']
+    if (j.type === 'move' && j.from === 3) return ['纸箱', '防雨套', 'cover', '纸箱一碰水就塌。雨套的口得朝下。']
     if (j.type === 'outer') {
       const name = kinds[j.from]
       const bag = [2, 4, 10, 12].includes(j.from)
@@ -59,7 +59,7 @@
       return [
         name,
         j.from === 13 ? '篷布' : '箱盖',
-        j.from === 21 ? 'apple' : 'box',
+        j.from === 21 ? 'apple' : j.from === 13 ? 'cover' : 'box',
         '盖严了再上车，风口的雪往里灌。',
       ]
     }

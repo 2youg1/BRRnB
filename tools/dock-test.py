@@ -231,6 +231,16 @@ def touch(browser, url, _work):
     game.button("deliver").click()
     game.finish()
     inspect(game, "drop-320")
+    game.button("dock:open").tap()
+    loaded = dock_board(page)
+    for item in sorted(range(3), key=lambda i: -loaded["boxes"][i]["x"]):
+        game.button(f"dockview:select:{item}").tap()
+        game.button(f"dock:free:{item}").tap()
+        game.button("dock:park").tap()
+    assert not any(dock_board(page)["boxes"])
+    inspect(game, "park-three")
+    assert not game.button("dock:park").count()
+    game.reload()
     finish_dock(page, keyboard=True)
     state = game.data()
     assert not state["loaded"] and len(state["punches"]) == 1
@@ -314,6 +324,40 @@ def fleet(browser, url, work):
     game.close()
 
 
+def night(browser, url, _work):
+    game = Game(browser, url, 1024, 672)
+    go, hit, page = game.go, game.button, game.page
+    game.fixture(20, 3)
+    go("nav:area:3", "nav:order:1-move-3:local", "reserve:1-move-3:local", "nav:dock")
+    inspect(game, "night")
+    go("load", "yes", "dock:open", "dock:mat")
+    inspect(game, "tarps")
+    load = dock_board(page)["plan"]["load"]
+    for i, row in enumerate(load):
+        mouse(page, hit(f"dockview:lid:{i}"), point(hit(f"dock:stack:" + str(row["lid"]))))
+        if not i:
+            inspect(game, "covered")
+    for k, item in enumerate(sorted(range(len(load)), key=lambda i: -load[i]["rank"])):
+        mouse(page, hit(f"dockview:select:{item}"), point(page.locator(".dk-deck"), (3+6*k)/13,.25))
+    inspect(game, "night-pack")
+    best = load[0]["ring"]
+    other = (best + 1) % 3
+    mouse(page, hit("dockview:belt"), point(hit("dock:tie:0." + str(other))))
+    mouse(page, hit("dock:tie:0." + str(other)), point(hit("dock:tie:0." + str(best))))
+    assert dock_board(page)["bands"][0] == best and dock_board(page)["teeth"][0] == -1
+    finish_dock(page)
+    assert game.data()["job"]["loadSpent"] == 37
+    hit("deliver").click()
+    game.finish()
+    arrival = game.data()
+    game.reload()
+    assert arrival == game.data()
+    inspect(game, "night-arrival")
+    finish_dock(page)
+    assert game.data()["punches"][-1]["day"] == 2
+    game.close()
+
+
 def handover(browser, url, _work):
     game = Game(browser, url, 320, 568)
     game.fixture(10, 0)
@@ -341,5 +385,5 @@ def handover(browser, url, _work):
 
 
 if __name__ == "__main__":
-    check(freight, touch, handover, fleet, history=True)
+    check(freight, touch, handover, fleet, night, history=True)
     print("货场完成指针装卸、卡门与暂放恢复、键盘、触摸取消、大字与静音减动复核。")

@@ -407,6 +407,11 @@ body.large .dk-room {
 .dk-room.dk-close .dk-handle span {
   top: 194%;
 }
+.dk-room.dk-shut .dk-handle::before {
+  content: '';
+  position: absolute;
+  inset: -50% 0 0;
+}
 .dk-room.dk-shut .dk-handle span {
   top: -41%;
 }
