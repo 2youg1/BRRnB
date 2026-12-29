@@ -115,6 +115,11 @@ def test_drive(browser, url, _):
     assert len([e for e in wake["l"]["entries"] if "restBay" in e]) == 1
     game.reload()
     assert data() == wake
+    go("nav:rest", "sleep:park", "camp:stay", "campview:tab")
+    assert "已经开走" in page.locator(".cp-controls").inner_text()
+    photo(game, "dawn")
+    go("camp:leave")
+    assert data() == wake
     game.close()
     print("倒车手势、键盘修正、存读档、挂帘擦窗与班车叫醒通过", flush=True)
 
@@ -135,6 +140,16 @@ def test_touch(browser, url, _):
     assert page.locator("body.large.still").count()
     assert not page.locator(".cp-live").count()
     photo(game, "small-entry")
+    page.locator('[data-space="wall"]').tap()
+    assert "青线" in page.locator(".cp-message").inner_text()
+    photo(game, "small-wall")
+    for _ in range(2):
+        game.button("camp:roll:back").tap()
+        if "齐线" in page.locator(".cp-message").inner_text():
+            break
+    assert "齐线" in page.locator(".cp-message").inner_text()
+    photo(game, "small-edge")
+    go("camp:again")
     page.locator('[data-space="open"]').tap()
     photo(game, "small-turn")
     reverse(game, touch=True)

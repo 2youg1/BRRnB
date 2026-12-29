@@ -10,6 +10,7 @@
 }
 #panels .sheet.camp[role='dialog'] > .fragment > header {
   min-height: 44px;
+  flex-shrink: 0;
   padding: 4px 14px;
   border-bottom: 1px solid #54778f;
   background: linear-gradient(90deg, #254762, #1c3248);
@@ -516,6 +517,11 @@
   }
   .cp-room .cp-bayrow {
     gap: 6px;
+  }
+  .cp-room .cp-quiet button {
+    padding-inline: 0.34em;
+    max-width: 74%;
+    text-wrap: balance;
   }
   .cp-room .cp-angle {
     font-size: 0.9em;

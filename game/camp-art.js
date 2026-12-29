@@ -251,7 +251,9 @@
               (b.type === 'lock'
                 ? lock((x + a) / 2, 257)
                 : b.type === 'bus'
-                  ? coach(x - 46, 102, 0.55, W.clock(l.depart), true) + breath(x + 22, 189)
+                  ? l.gone
+                    ? at(x, 170, line('M-28 -47V-11L-36 45M18 -45L19 -5L12 48', '#27384c', 6, '5 3'))
+                    : coach(x - 46, 102, 0.55, W.clock(l.depart), true) + breath(x + 22, 189)
                   : b.type === 'wall'
                     ? at(
                         x - 45,
@@ -414,6 +416,50 @@
     }
     return parkedVan(x + sign * 155, base, i)
   }
+  function rearView(q, i, side) {
+    const gap = i ? q.right : q.left
+    const offset = i ? q.car.x : -q.car.x
+    const far = Math.min(54, Math.max(25, 45 - offset / 5))
+    const near = Math.min(67, Math.max(26, 64 - gap / 2.75))
+    const sign = i ? 1 : -1
+    const color =
+      side === sign && q.slot.type === 'wall'
+        ? '#bf7361'
+        : side === sign && q.slot.type === 'bus'
+          ? '#f7ba5b'
+          : i
+            ? '#8eb4d3'
+            : '#53bdb1'
+    const glass = g(
+      shape(`M5 9H44L${near - 10} 95H5Z`, color) +
+        shape(`M10 29H32L${near - 15} 74H10Z`, '#1e4256') +
+        line(`M${far} 6L${near} 94`, gap < 16 ? red : cream, 4) +
+        shape('M74 94L83 38L99 30V94Z', '#ffd183') +
+        shape('M78 75L86 45H99V75Z', '#326681') +
+        rect(85, 82, 14, 8, red),
+      i ? 'transform="translate(104 0) scale(-1 1)"' : ''
+    )
+    return at(
+      i ? 480 : 16,
+      16,
+      rect(0, 0, 104, 100, ink, 11) +
+        rect(5, 5, 94, 90, '#506f83', 7) +
+        glass +
+        rect(10, 8, 84, 22, ink, 3) +
+        label(52, 24, 14, cream, (i ? '右' : '左') + ' 后视镜')
+    )
+  }
+  function leadLine(q) {
+    if (!q.line || q.mark < -45) return ''
+    const paint = Math.abs(q.mark) <= 16 ? '#ffe481' : '#8fe7db'
+    return at(
+      0,
+      q.line,
+      line('M-335 0H335', '#0c293d', 14) +
+        line('M-335 0H335', paint, 9, '26 19') +
+        shape('M-355 -26L-303 0L-355 26ZM355 -26L303 0L355 26Z', paint)
+    )
+  }
   function drive(s, q) {
     const k = 380 / q.rearLine
     const half = q.slot.width / 2
@@ -427,12 +473,15 @@
           return (j ? 'L' : 'M') + point.x + ' ' + point.y
         })
         .join('')
-    const edge = Camp.layout(s).side
+    const layout = Camp.layout(s)
+    const edge = layout.gone && q.slot.type === 'bus' ? 0 : layout.side
     const parked = rep(2, (i) => {
       const sign = i === 0 ? -1 : 1
       const x = sign * half
       return (
-        neighbor(q, x, sign, i, sign === edge) +
+        (!edge && sign === layout.side
+          ? line('M' + (x + sign * 130) + ' ' + q.lip + 'V' + y, '#2d4057', 34, '19 9')
+          : neighbor(q, x, sign, i, sign === edge)) +
         line(`M${x} ${y}V${q.lip}h${sign * 42}`, '#dee8d5', 9) +
         rect(x - 10, q.lip - 8, 20, 48, ink) +
         rect(x - 6, q.lip - 3, 12, 32, red) +
@@ -448,6 +497,7 @@
           300,
           13,
           parked +
+            leadLine(q) +
             rect(-half, y - 27, 2 * half, 28, ink) +
             line(`M${-half} ${y - 16}H${half}`, '#ecb660', 18, '32 17') +
             line(`M0 ${q.lip - 90}V${y - 38}`, '#ceeddc88', 5, '24 14') +
@@ -475,22 +525,7 @@
             ),
           k
         ) +
-        rep(2, (i) =>
-          at(
-            i ? 480 : 16,
-            16,
-            rect(0, 0, 104, 100, ink, 11) +
-              rect(5, 5, 94, 90, '#506f83', 7) +
-              line(`M${i ? 28 : 76} 93L${i ? 42 : 62} 2`, cream, 4) +
-              shape(i ? 'M2 14L20 21L30 98H2Z' : 'M102 14L84 21L74 98H102Z', '#839dac') +
-              g(
-                shape(i ? 'M81 20L64 44L57 92H99V12Z' : 'M23 20L40 44L47 92H5V12Z', '#ffc16f'),
-                'transform="translate(' + Math.max(-15, Math.min(15, (-p.x / 5 + p.a * 54) * -1)) + ' 0)"'
-              ) +
-              rect(10, 8, 84, 22, ink, 3) +
-              label(52, 24, 14, cream, (i ? '右' : '左') + ' 后视镜')
-          )
-        ) +
+        rep(2, (i) => rearView(q, i, edge)) +
         g(rect(0, 0, 600, 420, fill('dim')), 'opacity=".25"') +
         rect(0, 394, 600, 26, '#081d2f') +
         label(300, 413, 16, amber, '挡 车 器') +
@@ -524,10 +559,13 @@
             line('M0 50H600', '#76525c', 38) +
             line('M0 68H600', amber, 6, '18 9')
           : booth(400, 109, 1.09) + lamp(379, 60, 1.23)) +
-      (q.type === 'bus'
-        ? coach(81, 62, 1.57, !(s.campShift.wiped & 1) && s.cabin?.water >= 20 ? '••:••' : W.clock(l.depart))
-        : coach(132, 125, 0.74, W.clock(l.depart), true)) +
-      (q.type === 'bus' ? breath(273, 189) : '') +
+      (l.gone
+        ? oval(215, 202, 84, 13, '#2c465f') +
+          line('M120 242Q175 175 255 191M207 239Q256 193 318 193', '#243852', 8, '4 3')
+        : q.type === 'bus'
+          ? coach(81, 62, 1.57, !(s.campShift.wiped & 1) && s.cabin?.water >= 20 ? '••:••' : W.clock(l.depart))
+          : coach(132, 125, 0.74, W.clock(l.depart), true)) +
+      (q.type === 'bus' && !l.gone ? breath(273, 189) : '') +
       lamp(67, 37, 1.21) +
       cones(397, 232, 0.8) +
       cones(362, 224, 0.7) +
@@ -735,9 +773,16 @@
           ? at(
               290,
               261,
-              shape('M-82 4H82L172 144H-173Z', '#a36f54') +
-                shape('M-65 18H65L137 140H-137Z', '#bc8761') +
-                rep(6, (i) => line(`M${-60 - i * 12} ${34 + i * 18}h${120 + i * 24}`, '#885243', 4))
+              shape('M-85 -4H87L183 147H-185Z', ink) +
+                shape('M-77 -8H78L171 138H-172Z', '#996349') +
+                shape('M-66 4H67L138 133H-138Z', '#d09868') +
+                shape('M-83 4L-64 3L-124 134H-165ZM83 4L64 3L124 134H165Z', '#435265') +
+                line('M-75 6L-148 133M75 6L148 133', '#8392a0', 3, '7 5') +
+                rep(6, (i) => line(`M${-63 - i * 10} ${17 + i * 18}h${126 + i * 20}`, '#885243', 4)) +
+                rect(118, 51, 30, 58, ink, 6) +
+                rect(122, 51, 22, 24, red, 5) +
+                rect(127, 57, 12, 6, '#ffae84', 2) +
+                line('M-65 -5H68', '#f6c893', 4)
             )
           : '')
       )

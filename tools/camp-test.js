@@ -70,11 +70,12 @@ function envelope() {
         const first = Camp.track(s, c)
         assert.ok(first.issue)
         assert.ok(Math.min(first.left, first.right) > 4)
-        for (let j = 0; j < b.ticks; j++) {
-          c.moves.push(j < b.turn ? 3 - b.sign * 2 : 3)
+        if (b.type === 'wall') assert.ok(first.mark > 16)
+        for (let j = 0; j < b.ticks + b.lead; j++) {
+          c.moves.push(j >= b.lead && j < b.lead + b.turn ? 3 - b.sign * 2 : 3)
           const q = Camp.track(s, c)
           assert.ok(!q.bump, [type, i, b.type, j, b.width, q.bump].join(' '))
-          if (j === b.ticks - 1) {
+          if (j === b.ticks + b.lead - 1) {
             assert.equal(q.issue, '')
             assert.equal(Math.round(q.back), 37)
             assert.ok(Math.abs(q.car.a) < 1e-6)
@@ -100,6 +101,8 @@ for (const cmd of [
   ['stealth'],
   ['shelter', 'plain'],
   ['camp', 'brake'],
+  ['camp', 'stranded'],
+  ['camp', 'lot'],
 ])
   deny(base, ...cmd)
 const gate = step(base, 'camp', 'park', 480)
@@ -239,6 +242,13 @@ const bus = step(rear, 'sleep', 'park', 480)
 assert.equal(bus.dream.reason, 'noise')
 assert.equal(bus.t, l.depart)
 assert.ok(bus.history.some((r) => r.text.includes(l.bus[2])))
+const dawn = night(2030, 2, 2, 5.25)
+const window = finish(steer(dawn, 'park', 'bus'))
+assert.equal(Camp.layout(window).gone, false)
+const empty = step(window, 'camp', 'vent')
+assert.ok(Camp.layout(empty).gone)
+assert.ok(empty.history.some((e) => e.title === '班车出发'))
+assert.equal(Camp.effect(empty, empty.t).noise, 1)
 const wall = finish(steer(base, 'park', 'wall'))
 assert.ok(Camp.effect(wall, wall.t).warmth > 0)
 assert.ok(Camp.effect(wall, wall.t).noise < Camp.effect(cabin, cabin.t).noise)
