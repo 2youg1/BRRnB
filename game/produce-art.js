@@ -329,7 +329,82 @@
       }
       g.restore()
     }
-    function stand(x, y, a, b, v, closed) {
+    function neighbor(x, y, a, b, i, frame) {
+      const d = Math.min(a / 40, b / 69)
+      const rise = Math.sin(frame * 0.29) > 0 ? 1 : 0
+      const [trim, base, coat, bright] = colors[i]
+      const [edge, thread, hat, glow] = colors[(i + 3) % 6]
+      const scarf = colors[(i + 2) % 6]
+      const m = x + a * 0.48
+      const t = y + b * 0.51 - d * 34
+      const r = (u, v, w, h, c) => R(m + u * d, t + v * d, w * d, h * d, c)
+      const e = (u, v, w, h, c) => E(m + u * d, t + v * d, w * d, h * d, c)
+      const l = (u, v, w, h, c, n = 1) => L(m + u * d, t + v * d, m + w * d, t + h * d, c, Math.max(1, n * d))
+      const pot = m + 14 * d
+      e(2, 66, 18, 3, shadow)
+      r(-8, 48, 16, 12, ink)
+      for (const k of [-8, 2]) {
+        r(k, 56, 6, 9, ink)
+        r(k + 1, 55, 3, 7, '#45384d')
+        r(k, 63, 10, 4, ink)
+        r(k + 1, 63, 7, 2, '#8b5347')
+      }
+      e(-1, 42, 12, 15, ink)
+      e(-1, 42, 11, 14, base)
+      e(0, 39, 10, 12, coat)
+      r(-12, 43, 24, 10, ink)
+      r(-11, 43, 22, 9, base)
+      r(-10, 43, 18, 7, coat)
+      for (let j = 34; j < 52; j += 5) r(-10, j, 19, 1, trim)
+      r(4, 31, 2, 21, trim)
+      r(5, 34, 1, 14, bright)
+      e(-3, 37, 6, 9, trim)
+      e(-4, 36, 4, 8, base)
+      e(-4, 34, 4, 6, coat)
+      l(-7, 35, -4, 31, bright)
+      e(5, 44 - rise, 6, 4, trim)
+      e(6, 44 - rise, 5, 3, base)
+      e(-1, 20 + rise, 11.5, 12, ink)
+      e(-1, 20 + rise, 10, 10.5, '#442c38')
+      e(3, 22 + rise, 7, 8, '#d27b57')
+      e(4, 21 + rise, 6, 7, '#ffb676')
+      r(9, 21 + rise, 3, 3, '#bb6e51')
+      r(9, 21 + rise, 2, 2, '#ffd390')
+      r(5, 18 + rise, 3, 1, ink)
+      r(6, 20 + rise, 2, frame % 29 ? 3 : 1, ink)
+      r(3, 24 + rise, 4, 1, '#d87558')
+      r(7, 26 + rise, 2, 1, '#7c433a')
+      e(-2, 21 + rise, 3, 3, '#b55f43')
+      e(-1, 21 + rise, 2, 2, '#ed9460')
+      e(-2, 12 + rise, 12, 9, ink)
+      e(-2, 12 + rise, 11, 8, thread)
+      e(-2, 11 + rise, 10, 6, hat)
+      for (let j = -10; j < 8; j += 4) l(j, 13 + rise, j * 0.65, 6 + rise, thread)
+      r(-14, 11 + rise, 26, 6, ink)
+      r(-13, 12 + rise, 24, 4, hat)
+      r(-12, 12 + rise, 21, 1, glow)
+      for (let j = -11; j < 8; j += 3) r(j, 14 + rise, 1, 2, thread)
+      e(-6, 4 + rise, 4, 4, edge)
+      e(-6, 4 + rise, 3, 3, glow)
+      r(-12, 27, 22, 6, scarf[0])
+      r(-11, 28, 21, 4, scarf[2])
+      r(-10, 28, 14, 1, scarf[3])
+      const puff = Math.round(Math.sin(frame * 0.4) * 1.6)
+      l(-10, 29, -15, 35 + puff, scarf[0], 4)
+      l(-10, 29, -15, 35 + puff, scarf[2], 3)
+      r(-16, 35 + puff, 5, 2, scarf[3])
+      l(4, 42 - rise, 12, 52 - rise, cream)
+      l(4, 42 - rise, 20, 50 - rise, gold)
+      if (i % 2) leaf(pot, t + (49 - rise) * d, 0.58 * d)
+      else fish(pot, t + (50 - rise) * d, 0.4 * d)
+      T(pot, t + (49 - rise) * d, 15 * d, 11 * d, 10 * d, ink)
+      T(pot, t + (50 - rise) * d, 12 * d, 10 * d, 8 * d, '#ca7d40')
+      for (let j = 0; j < 3; j++) r(9, 51 + j * 2 - rise, 10, 1, j % 2 ? '#854138' : gold)
+      e(2, 42 - rise, 4, 3, ink)
+      e(2, 42 - rise, 3, 2, scarf[2])
+      r(0, 41 - rise, 4, 1, scarf[3])
+    }
+    function stand(x, y, a, b, v, closed, late, frost) {
       const [low, base, mid, hi] = colors[v]
       const m = x + a / 2
       const stage = y + b * 0.72
@@ -340,8 +415,8 @@
       }
       fade(x + 8, y + b * 0.14, a - 16, b * 0.57, '#140e26dd', '#48323a55')
       for (let row = 0; row < 2; row++) {
-        crate(x + 7, y + b * (0.49 + row * 0.12), a * 0.24, b * 0.13, v)
-        crate(x + a * 0.7, y + b * (0.47 + row * 0.12), a * 0.24, b * 0.13, v)
+        crate(x + 7, y + b * (0.49 + row * 0.12), a * 0.24, b * 0.13, v, !late || row === 1)
+        crate(x + a * 0.7, y + b * (0.47 + row * 0.12), a * 0.24, b * 0.13, v, !late || row === 1)
       }
       for (let j = 0; j < 2; j++) {
         const xx = x + (j ? 0.85 : 0.14) * a
@@ -388,13 +463,31 @@
       }
       grit(x, y, a, b * 0.14, a * 0.55)
       for (const k of [0.145, 0.855]) lamp(x + a * k, y + b * 0.29, Math.min(1.3, a / 146), y + b * 0.2)
+      if (frost) {
+        for (let j = 1; j < a - 1; j++) {
+          const ice = Math.round(4 + Math.sin(j * 0.31) * 2)
+          R(x + j, y - ice, 1, ice + 3, '#d5e8ef')
+          R(x + j, y - ice, 1, 1, '#f1fffa')
+          if (j % 13 === 0) T(x + j, y, 4, 0.4, 5 + rand(8), '#adc7d8')
+        }
+      }
       if (!closed) {
         for (let j = 0; j < 3; j++) {
           const xx = x + 4 + (j * (a - 8)) / 3
           crate(xx, stage + b * 0.013, (a - 8) / 3, b * 0.16, v)
         }
-        crate(x - 7, stage + b * 0.156, a * 0.31, b * 0.13, v)
-        crate(x + a * 0.773, stage + b * 0.138, a * 0.28, b * 0.15, v)
+        crate(x - 7, stage + b * 0.156, a * 0.31, b * 0.13, v, !late)
+        crate(x + a * 0.773, stage + b * 0.138, a * 0.28, b * 0.15, v, !late)
+        if (late) {
+          const xx = x + a * 0.918
+          const yy = stage + b * 0.19
+          L(xx - a * 0.09, stage - b * 0.17, xx, yy, ink, 3)
+          L(xx - a * 0.09, stage - b * 0.17, xx, yy, '#d9ac76', 2)
+          T(xx, yy - b * 0.041, 6, a * 0.138, b * 0.115, '#412635')
+          T(xx, yy - b * 0.037, 4, a * 0.122, b * 0.102, '#e0a654')
+          for (let j = -3; j <= 3; j++) L(xx + j * 0.6, yy, xx + j * a * 0.017, yy + b * 0.056, '#8c5033')
+          R(xx - 4, yy - 3, 8, 3, '#b33e2d')
+        }
         light(x + a * 0.51, stage - 13, a * 0.47, '#ff8e3e', 0.2)
       }
     }
@@ -421,32 +514,40 @@
     function sack(x, y, a, b, i, filled, tied, lined) {
       const m = x + a / 2,
         c = i ? colors[1] : colors[3]
-      E(m, y + b - 5, a * 0.48, 6, shadow)
-      T(m, y + b * 0.27, a * 0.65, a * 0.93, b * 0.51, c[0])
-      T(m, y + b * 0.78, a * 0.93, a * 0.74, b * 0.18, c[0])
-      T(m, y + b * 0.29, a * 0.64, a * 0.88, b * 0.5, c[2])
-      T(m, y + b * 0.79, a * 0.88, a * 0.73, b * 0.145, c[1])
-      for (let j = -3; j <= 3; j++) {
-        L(
-          m + j * a * 0.093,
-          y + b * 0.31,
-          m + j * a * 0.139,
-          y + b * 0.77,
-          j % 2 ? '#f9e9ad66' : '#301b4188',
-          Math.max(1, a / 50)
-        )
-        L(m + j * a * 0.139, y + b * 0.77, m + j * a * 0.11, y + b * 0.89, c[0])
+      E(m, y + b - 5, a * (filled ? 0.49 : 0.42), 6, shadow)
+      const start = tied ? 0.195 : 0.265
+      const rise = Math.round((0.952 - start) * b)
+      for (let j = 0; j < rise; j++) {
+        const r = j / rise
+        const bottom = Math.max(0, (r - 0.8) * 5)
+        const off = Math.sin(r * 6 + i) * a * 0.018
+        const throat = tied ? 0.12 + 0.24 * Math.sin(Math.min(1, r * 2.7) * 1.57) : 0.354
+        const curve = (filled ? 0.096 : 0.044) * Math.sin(r * 2.38)
+        const half = a * (throat + curve - 0.119 * bottom * bottom)
+        const x1 = m - half + off
+        const x2 = m + half + off
+        const yy = y + b * start + j
+        R(x1, yy, 2 * half, 1, c[0])
+        if (j > rise - 4) continue
+        const s = bottom > 0.21
+        R(x1 + 2, yy, 2 * half - 5, 1, c[1])
+        R(x1 + half * 0.11, yy, half * 1.5, 1, s ? c[1] : c[2])
+        R(x1 + half * 0.11, yy, half * 0.12, 1, s ? c[2] : c[3])
+        R(x2 - half * 0.21, yy, half * 0.12, 1, j % 6 ? c[2] : c[3])
+        for (let k = -2; k < 3; k++) {
+          const f = m + off + half * 0.322 * k + Math.round(1.4 * Math.sin(r * 8 + k))
+          const shadow = (1.1 + Math.cos(k * 6.2 + r * 9)) * (tied ? (1 - r) * 0.07 : 0.023) + 0.02
+          R(f, yy, half * shadow, 1, '#341b3c5c')
+          if ((j + k * 3) % 17 < 11) R(f + half * shadow, yy, half * 0.046, 1, '#ffeeb369')
+        }
+        if (j % 4 === 1) for (let k = 3; k < 2 * half - 4; k += 7) R(x1 + k, yy, rand(3) + 1, 1, '#ffefa13d')
       }
-      grit(m - a * 0.33, y + b * 0.36, a * 0.65, b * 0.47, a * 0.65)
+      grit(m - a * 0.3, y + b * 0.42, a * 0.6, b * 0.35, a * 0.62)
       for (let j = 0; j < 13; j++) {
-        const l = m - a * 0.39 + j * a * 0.064
-        R(l, y + b * 0.81, Math.max(1, a * 0.03), 1, '#e8daba')
-        if (j % 2) R(l, y + b * 0.83, Math.max(1, a * 0.03), 1, c[0])
-      }
-      for (let j = 0; j < 7; j++) {
-        const xx = m + (a * (rand(66) - 33)) / 100,
-          yy = y + b * 0.43 + rand(0.29 * b)
-        L(xx, yy, xx + rand(a * 0.038), yy + rand(b * 0.1), c[1])
+        const l = m - a * 0.33 + j * a * 0.054
+        const ty = y + b * (0.81 + 0.016 * Math.sin(j * 0.25))
+        R(l, ty, Math.max(1, a * 0.026), 1, cream)
+        if (j % 2) R(l, ty + 2, Math.max(1, a * 0.026), 1, c[0])
       }
       E(m, y + b * 0.57, a * 0.16, b * 0.127, c[0] + '66')
       E(m, y + b * 0.565, a * 0.143, b * 0.11, c[2])
@@ -460,7 +561,7 @@
           L(m + j * a * 0.084, y + b * 0.03, m + j * a * 0.035, y + b * 0.18, c[2], 2)
           L(m + j * a * 0.084 - 1, y + b * 0.03, m + j * a * 0.035 - 1, y + b * 0.18, c[3])
         }
-        T(m, y + b * 0.19, a * 0.2, a * 0.7, b * 0.19, c[2])
+
         R(m - a * 0.16, y + b * 0.18, a * 0.32, 5, ink)
         R(m - a * 0.16, y + b * 0.18 + 1, a * 0.32, 2, cream)
         for (const dir of [-1, 1]) {
@@ -474,7 +575,21 @@
         E(m, y + b * 0.28, a * 0.4, b * 0.13, lined ? '#f8eac4' : c[3])
         E(m, y + b * 0.28, a * 0.36, b * 0.108, c[0])
         if (filled) E(m, y + b * 0.31, a * 0.32, b * 0.083, c[1])
-        R(m - a * 0.35, y + b * 0.37, a * 0.7, 2, c[3])
+        for (let k = 0; k < 21; k++) {
+          const w = (k - 10) / 10
+          const xx = m + w * a * 0.38
+          const yy = y + b * (0.28 + 0.116 * Math.sqrt(1 - w * w))
+          R(xx - 1, yy, 2, 1, cream)
+          R(xx, yy + 2, 2, 1, c[1])
+        }
+        for (const dir of [-1, 1]) {
+          const x = m + dir * a * 0.35
+          L(x, y + b * 0.32, x + dir * a * 0.055, y + b * 0.42, ink, 2)
+          L(x + dir * a * 0.055, y + b * 0.42, x + dir * a * 0.042, y + b * 0.59, ink, 2)
+          L(x + dir * a * 0.042, y + b * 0.59, x + dir * a * 0.065, y + b * 0.58, cream, 2)
+          L(x, y + b * 0.32, x + dir * a * 0.055, y + b * 0.42, cream)
+          L(x + dir * a * 0.055, y + b * 0.42, x + dir * a * 0.042, y + b * 0.59, cream)
+        }
       }
     }
     function pan(x, y, a, b) {
@@ -494,7 +609,7 @@
       R(m - a * 0.31, y + b * 0.52, a * 0.62, 1, steel)
       R(m - a * 0.27, y + b * 0.61, a * 0.54, 1, coal)
     }
-    function loom(x, y, a, b, dial) {
+    function loom(x, y, a, b, dial, recoil) {
       const m = x + a / 2
       const d = Math.min(b * 0.47, a * 0.46)
       E(m, y + b / 2, d, d, ink)
@@ -512,7 +627,7 @@
           j % 3 === 0 ? 2 : 1
         )
       }
-      const rad = Math.atan(dial * 0.22) * 0.76
+      const rad = Math.atan(dial * 0.22) * 0.76 + recoil
       L(m, y + b * 0.59, m + Math.sin(rad) * d * 0.71, y + b * 0.54 - Math.cos(rad) * d * 0.74, '#a12d2c', 2)
       E(m, y + b * 0.59, d * 0.1, d * 0.1, ink)
       R(m - 1, y + b * 0.59 - 2, 2, 2, gold)
@@ -549,11 +664,145 @@
       sack,
       pan,
       loom,
+      neighbor,
       purse,
       fish,
       fruit,
       leaf,
     }
+  }
+  const harvest = new Map()
+  function garden(q) {
+    if (!['f08', 'f17', 'f18', 'f19', 'f38', 'f42', 'f53'].includes(q.id)) return ''
+    if (harvest.has(q.id)) return harvest.get(q.id)
+    const canvas = document.createElement('canvas')
+    const { R, L, E, rand } = brush(canvas, 68, 58, 271 + Number(q.id.slice(1)) * 317)
+    const root = q.id === 'f17'
+    if (root || q.id === 'f18') {
+      if (root) {
+        for (const [x, y] of [
+          [41, 6],
+          [51, 3],
+          [54, 12],
+          [61, 9],
+          [57, 5],
+        ]) {
+          L(43, 18, x, y, ink, 4)
+          L(44, 18, x + 1, y, '#468045', 2)
+          L(45, 18, x + 1, y + 1, '#aaba3b')
+          E(x, y + 1, 4, 3, ink)
+          E(x, y + 1, 3, 2, '#2e7640')
+          R(x - 1, y - 1, 3, 2, '#a4cb46')
+        }
+      }
+      const body = root
+        ? ['#632a30', '#a3462c', '#da5524', '#fc852c', '#ffb746', '#ffe780']
+        : ['#123039', '#145242', '#25734a', '#64a842', '#88c44b', '#c2df57']
+      for (let y = 0; y < 58; y++) {
+        for (let x = 0; x < 68; x++) {
+          const a = (42 - x) * 0.69 + (y - 19) * 0.72
+          const z = (x - 42) * 0.72 + (y - 19) * 0.69 - Math.sin(a * 0.16) * 1.1
+          const w = root ? Math.min(10.3, 11 - a * 0.217, Math.sqrt(Math.max(0, 101 - (a < 0 ? a * a : 0)))) : 8.3
+          const edge = Math.max(Math.abs(z) - w, -a - 7.7, a - (root ? 44 : 42))
+          if (edge > 1.3) continue
+          const k = z / w
+          const band = k < -0.88 ? 1 : k < -0.6 ? 4 : k < -0.21 ? 3 : k < 0.35 ? 3 : k < 0.75 ? 2 : 1
+          const c = rand(19) ? band : Math.min(5, band + 1)
+          R(x, y, 1, 1, edge > 0 ? ink : edge > -0.8 ? body[0] : body[c])
+        }
+      }
+      if (root) {
+        for (const [x, y, n] of [
+          [35, 14, 5],
+          [31, 18, 6],
+          [28, 20, 5],
+          [26, 25, 6],
+          [20, 33, 4],
+          [16, 41, 4],
+        ]) {
+          L(x, y, x + n, y + Math.ceil(n * 0.6), '#bc4b28')
+          L(x, y - 1, x + n - 1, y + Math.ceil(n * 0.6) - 2, '#ffdf76')
+        }
+        for (const [x, y, n] of [
+          [41, 21, 4],
+          [37, 26, 6],
+          [32, 32, 2],
+          [25, 36, 3],
+          [20, 42, 4],
+        ]) {
+          L(x, y, x + n, y + Math.ceil(n * 0.6), '#793037')
+          R(x + 1, y - 1, 2, 1, '#ff9539')
+        }
+        L(33, 14, 40, 11, '#ffd781', 2)
+        R(32, 15, 3, 2, '#ffe995')
+        L(12, 51, 10, 55, '#722e30')
+        L(15, 50, 14, 54, '#d76b2f')
+      } else {
+        L(32, 16, 14, 35, '#ccf772')
+        L(42, 22, 22, 43, '#245d43', 2)
+        for (let j = 0; j < 21; j++) {
+          const y = 14 + rand(29)
+          R(53 - y + rand(12), y, 2, 1, rand(2) ? '#c3de6b' : '#184336')
+        }
+      }
+    } else if (q.id === 'f08') {
+      for (const [x, y, d] of [
+        [24, 26, 16],
+        [41, 34, 18],
+      ]) {
+        E(x, y, d + 1, d * 0.84, ink)
+        E(x, y, d, d * 0.77, '#7e4332')
+        E(x - 1, y - 2, d - 1, d * 0.68, '#b7713a')
+        E(x - 3, y - 3, d - 4, d * 0.58, '#db994c')
+        E(x - 5, y - 5, d - 8, d * 0.4, '#efbf66')
+        L(x - 11, y - 5, x - 6, y - 9, '#f7d786', 2)
+        for (let j = 0; j < 13; j++) {
+          const u = x - 10 + rand(21),
+            v = y - 9 + rand(18)
+          R(u, v, 2, 1, '#8e4c34')
+          R(u + 1, v + 1, 1, 1, '#ffe28d')
+        }
+      }
+    } else if (q.id === 'f19' || q.id === 'f42') {
+      for (const [x, y, d] of q.id === 'f19'
+        ? [
+            [30, 17, 11],
+            [44, 25, 13],
+            [19, 33, 11],
+            [37, 40, 12],
+          ]
+        : [[34, 32, 23]]) {
+        E(x, y, d + 1, d * 0.88, ink)
+        E(x, y, d, d * 0.81, '#a23333')
+        E(x - 1, y - 2, d - 2, d * 0.67, '#ea4a29')
+        E(x - d * 0.18, y - d * 0.19, d * 0.64, d * 0.49, '#ff7535')
+        L(x - d * 0.7, y - d * 0.21, x - d * 0.44, y - d * 0.47, '#ffd17b', 2)
+        for (let j = -1; j <= 1; j++) L(x, y - d * 0.66, x + d * 0.47 * j, y - d * (j ? 0.4 : 1.06), '#476c33', 2)
+        L(x - d * 0.26, y - d * 0.65, x, y - d * 0.67, '#a8cd47', 2)
+      }
+    } else {
+      for (const [x, y] of [
+        [17, 39],
+        [20, 44],
+        [22, 47],
+      ]) {
+        for (let j = 0; j < 3; j++) {
+          const v = 32 + j * 5 - rand(6)
+          L(x, y, x + v, y - v, ink, 6)
+          L(x + 1, y + 1, x + v + 1, y - v + 1, '#238858', 4)
+          L(x + 1, y + 1, x + v, y - v + 1, '#9dc64b', 2)
+        }
+        L(x - 4, y + 5, x + 16, y - 14, '#e0e3a4', 5)
+        L(x - 4, y + 5, x + 8, y - 8, '#fff6d0', 3)
+        for (let j = 0; j < 3; j++) L(x - 4, y + 5, x - 10 + j * 3, y + 7, '#ad7b47')
+      }
+      L(27, 28, 40, 44, '#67252e', 4)
+      L(26, 29, 39, 45, '#ce4a34', 2)
+      R(31, 34, 3, 3, '#ffbc57')
+    }
+    const icon = '<img alt="" aria-hidden="true" class="al-print" src="' + canvas.toDataURL() + '">'
+    harvest.set(q.id, icon)
+    return icon
   }
   function paint(root, s, street) {
     const p = s.produceShift
@@ -733,7 +982,7 @@
         z = (b.height * h) / r.height
       const k = el.dataset.ink
       const i = +el.dataset.i || 0
-      if (k === 'stand') stand(x, y, a, z, i, closed)
+      if (k === 'stand') stand(x, y, a, z, i, closed, Produce.closing(s), sky.storm)
       if (k === 'vendor') {
         const d = Math.min(a / 68, z / 75)
         const top = horizon - 7
@@ -802,9 +1051,20 @@
         E(m, y + z * 0.76, a * 0.44, z * 0.105, shadow)
         T(m, y + z * 0.38, a * 0.36, a * 0.72, z * 0.16, ink)
         box(x + a * 0.11, y + z * 0.51, a * 0.78, z * 0.2, '#b04a2d')
+        R(m - a * 0.35, y + z * 0.56, a * 0.7, z * 0.1, '#7d2e2b')
+        for (let n = -3; n <= 3; n++) {
+          R(m + n * a * 0.087 - 1, y + z * (n % 2 ? 0.59 : 0.57), 2, z * 0.05, '#dd8d53')
+          if (n % 2) R(m + n * a * 0.087 - 3, y + z * 0.6, 5, 1, '#f4c477')
+        }
+        R(m - a * 0.34, y + z * 0.69, a * 0.68, 3, ink)
+        R(m - a * 0.34, y + z * 0.7, a * 0.68, 2, '#c7332e')
         E(m, y + z * 0.29, a * 0.15, z * 0.23, ink)
         E(m, y + z * 0.26, a * 0.126, z * 0.18, '#df6742')
+        E(m + a * 0.015, y + z * 0.325, a * 0.11, z * 0.125, '#9f352c')
+        E(m - a * 0.018, y + z * 0.23, a * 0.102, z * 0.134, '#dc5a37')
+        E(m - a * 0.046, y + z * 0.185, a * 0.05, z * 0.055, '#fa9c56')
         R(m - a * 0.075, y + z * 0.19, 2, 3, cream)
+        R(m - a * 0.12, y + z * 0.427, a * 0.24, 2, gold)
       }
       if (k === 'chute') {
         const add = i === 1
@@ -815,7 +1075,7 @@
         L(x + a * 0.53, y + 0.53 * z, x + a * 0.73, y + 0.21 * z, ink, 5)
         L(x + a * 0.53, y + 0.53 * z, x + a * 0.73, y + 0.21 * z, add ? '#5ba980' : '#c86038', 4)
         L(x + a * 0.56, y + 0.52 * z, x + a * 0.74, y + 0.23 * z, cream)
-        const count = add ? 4 - p.beam.trim : 4 + p.beam.trim
+        const count = add ? 4 - Math.max(0, p.beam.trim) : 2 - Math.min(0, p.beam.trim)
         for (let j = 0; j < count; j++) {
           const xx = x + a * (0.28 + 0.13 * (j % 4)),
             yy = y + z * (0.49 + 0.11 * Math.floor(j / 4))
@@ -842,21 +1102,42 @@
       fruit(w - 2, h - 9, 2, 0)
     }
     if (closed && p.stage === 'lane') R(0, 0, w, h, '#10173151')
-    return { step, storm: sky.storm || /雪|雨/.test(sky.sky) }
+    const foreground = root.querySelector('.pm-neighbor')
+    const person = foreground?.getBoundingClientRect()
+    return {
+      step,
+      closed,
+      rain: sky.sky.includes('雨'),
+      storm: sky.storm || /雪|雨/.test(sky.sky),
+      visitor: person
+        ? [
+            person.x / step,
+            person.y / step,
+            person.width / step,
+            person.height / step,
+            Number(foreground.dataset.i),
+          ]
+        : null,
+    }
   }
   function weather(root, frame, env) {
     const canvas = root.querySelector('.pm-air')
     const w = Math.round(root.clientWidth / env.step)
     const h = Math.round(root.clientHeight / env.step)
-    const { E, R, rand } = brush(canvas, w, h, 273)
+    const { E, R, L, rand, neighbor } = brush(canvas, w, h, 273)
     const lane = root.classList.contains('pm-lane')
-    if (lane || env.storm) {
-      for (let i = 0; i < w * (env.storm ? 0.58 : 0.09); i++) {
-        const y = (rand(h) + frame * (env.storm ? 2 : 1)) % h
+    if (env.visitor) neighbor(...env.visitor, frame)
+    if (env.storm) {
+      for (let i = 0; i < w * 0.58; i++) {
+        const y = (rand(h) + frame * 2) % h
         const x = (rand(w) + Math.floor(Math.sin(frame * 0.17 + i) * 3) + w) % w
-        if (lane || y < h * 0.35) R(x, y, 1 + rand(2), 1 + rand(2), '#e6f5ff87')
+        if (lane || y < h * 0.35) {
+          if (env.rain) L(x, y, x - 2, y + 5, '#ccd8f26e')
+          else R(x, y, 1 + rand(2), 1 + rand(2), '#e6f5ff87')
+        }
       }
     }
+    if (lane && env.closed) return
     for (const el of root.querySelectorAll('[data-ink="vendor"],[data-ink="stand"]')) {
       const r = el.getBoundingClientRect()
       const x = (r.x + r.width * 0.54) / env.step
@@ -868,11 +1149,11 @@
       }
     }
   }
-  function dial(root, env, diff) {
+  function dial(root, env, diff, recoil = 0) {
     const canvas = root.querySelector('.pm-dial canvas')
     const a = canvas.offsetWidth / env.step,
       b = canvas.offsetHeight / env.step
-    brush(canvas, a, b, 11).loom(0, 0, a, b, diff)
+    brush(canvas, a, b, 11).loom(0, 0, a, b, diff, recoil)
   }
-  globalThis.ProduceArt = Object.freeze({ paint, weather, dial })
+  globalThis.ProduceArt = Object.freeze({ paint, weather, dial, garden })
 })()

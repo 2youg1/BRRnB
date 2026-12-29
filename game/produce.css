@@ -170,8 +170,7 @@
   background: #6d2932fa;
   border-left-color: #ff7e54;
 }
-.pm-room
-  :is(.pm-exit, .pm-prev, .pm-cart, .pm-person, .pm-mark, .pm-drop, .pm-pay, .pm-ticket, .pm-take, .pm-home) {
+.pm-room :is(.pm-exit, .pm-prev, .pm-cart, .pm-person, .pm-mark, .pm-drop, .pm-pay, .pm-take, .pm-home) {
   position: absolute;
 }
 .pm-room .pm-prev,
@@ -712,6 +711,18 @@
     0.14em -0.2em #d4f0e7,
     -0.2em 0.38em #98baa9;
 }
+.pm-bruise.pm-wet {
+  width: 0.28em;
+  height: 0.48em;
+  background: #d8f9fd;
+  box-shadow:
+    0.22em 0.14em #82bfd9,
+    -0.32em 0.22em #6199bc,
+    0.56em 0.3em #c1e2f1,
+    -0.45em -0.21em #f4fcfc,
+    -0.16em 0.63em #3f88bc,
+    0.1em 0.76em #b3f7ff;
+}
 .pm-speck {
   position: absolute;
   width: 0.52em;
@@ -764,9 +775,23 @@
   left: 43%;
   width: 36%;
 }
-.pm-ticket {
-  right: 4%;
-  top: 16%;
+.pm-price small {
+  text-align: center;
+}
+.pm-price small span {
+  display: inline-block;
+  white-space: nowrap;
+}
+.pm-cost {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  justify-content: center;
+}
+.pm-room .pm-cost .pm-ticket {
+  font-size: var(--pm-mini);
+  white-space: nowrap;
+  rotate: -3deg;
 }
 .pm-bags {
   position: absolute;
@@ -1052,10 +1077,6 @@
   .pm-order .pm-amount {
     gap: 0.2em;
   }
-  .pm-ticket {
-    right: 1%;
-    top: 17%;
-  }
   .pm-work {
     padding-right: 12%;
     left: 1.7%;
@@ -1300,9 +1321,7 @@
   .pm-mark .pm-tag {
     bottom: -3%;
   }
-  .pm-room .pm-ticket {
-    right: 6%;
-    top: 8.5%;
+  .pm-room .pm-cost b {
     font-size: var(--pm-mini);
   }
   .pm-sum {
@@ -1595,5 +1614,50 @@
   }
   .pm-sum small {
     font-size: 13px;
+  }
+}
+
+.pm-room .pm-neighbor {
+  position: absolute;
+  height: 26%;
+  width: min(15%, 22dvh);
+  left: 1.7%;
+  bottom: 12%;
+  align-items: end;
+  z-index: 1;
+}
+.pm-neighbor .pm-tag {
+  padding: 0.13em 0.32em;
+  font-size: var(--pm-mini);
+}
+.pm-stand.pm-last .pm-tag {
+  color: #fff4bf;
+  background: #a32831;
+  box-shadow:
+    0 0 0 2px #ffd682,
+    0 4px #342135;
+}
+@media (max-width: 689px) and (min-height: 510px), (max-width: 549px) {
+  .pm-room .pm-neighbor {
+    height: 23%;
+    width: 22%;
+    left: 0;
+    bottom: 28%;
+  }
+  .pm-room .pm-neighbor .pm-tag {
+    top: 6%;
+    left: 4%;
+    position: absolute;
+  }
+  .pm-lane .pm-say {
+    max-width: 97%;
+  }
+}
+@media (max-height: 509px) and (min-width: 550px) {
+  .pm-room .pm-neighbor {
+    bottom: 17%;
+    left: 0.1%;
+    height: 29%;
+    width: 12%;
   }
 }

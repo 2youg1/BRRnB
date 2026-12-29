@@ -184,6 +184,23 @@ const right = run(squash, 'hold:1', 'lift:0', 'hold:0', 'hold:1', 'bag:0', 'hold
 assert(P.done(right.produceShift))
 const back = run(right, 'undo:0', 'lift:0', 'drop')
 assert.deepEqual(back.produceShift.bags, [[0], []])
+const rain = run(at(0, 28 * D + 8 * H), 'enter:market', 'stall:0', 'lot:f17')
+const chilly = P.beam(rain).q
+assert(W.forecast(rain).storm)
+assert.equal(P.bundleSize(rain, chilly, rain.t), 4)
+const spots = [0, 1, 2].map((i) => P.bundle(rain, chilly, i).mark)
+assert(spots.includes('霜斑'))
+assert(spots.includes(''))
+const iced = run(rain, 'pick:' + spots.indexOf('霜斑'), 'flip', 'bid:1', 'zero', 'pan')
+const m = P.beam(iced)
+const adjusted = run(
+  iced,
+  'slide:' + m.position,
+  ...Array(Math.abs(m.item.delta)).fill(m.item.delta < 0 ? 'more' : 'less')
+)
+const ready = run(adjusted, 'tag', 'pack', 'hold:0', 'bag:0', 'tie:0')
+const house = run(ready, 'pay:' + P.quote(ready).total, 'leave')
+assert(house.pantry.lots.some((v) => v.key === 'f17' && v.blemish === '霜斑' && v.frost >= H))
 const day = at(0, 13 * H)
 assert(P.closing(day))
 assert(!P.closing(at(1, 13 * H)))
@@ -204,6 +221,11 @@ for (const [zone, close] of [
   assert(!gone.produceShift)
   assert.equal(gone.l.cash, base.l.cash)
 }
+const lastOrder = helper.play(at(0, 14 * H - 900), 'grocer', 'market', { items: { f17: 1 } })
+assert(!lastOrder.error)
+assert.equal(lastOrder.s.t, 14 * H)
+assert.equal(I.qty(lastOrder.s, 'f17'), 1)
+assert(!lastOrder.s.produceShift)
 for (const over of [0, 1]) {
   const edge = run(until(at(0, 14 * H - 900 + over), { f17: 1 }, 'pack'), 'hold:0', 'bag:0', 'tie:0')
   const cost = P.quote(edge).total
