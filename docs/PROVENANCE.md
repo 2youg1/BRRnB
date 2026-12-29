@@ -39,7 +39,7 @@
 
 - 两家洗衣店和劳务合作点由项目内的[像素绘图](../game/laundry-art.js)和[操作台](../game/laundry-bench.js)绘制。洗护员、顾客、机具、工具、窗外列车、刺绣和布艺均为本项目原创。窗景沿用对应的街区像素画，声音沿用项目拟音。
 
-- 货运交接台、装卸工、码头猫、车门、垫布、货笼与绑带由项目内的[绘图代码](../game/dock-art.js)和[动画样式](../game/dock.css)绘制。俯视图沿用[货厢](../game/cargo.js)的床铺、工具箱和地板，动作声使用已有[拟音](../game/foley.js)。
+- [货棚、装卸工、猫和货车](../game/dock-yard.js)、[货物、推车、织带与棘轮](../game/dock-cases.js)以及[装卸现场](../game/dock-art.js)都由项目内原创像素绘图代码生成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../game/cargo.js)和已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车和寝具。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
 - [旅店绘图](../game/inn-art.js)和[动画](../game/inn.css)为项目内原创。前台、值夜员、走廊、房卡、寝具、浴室、电话、床头钟与手部动作用 Canvas 逐像素绘制。窗外复用项目内街景图集，标牌沿用[缝合像素](FONTS.md)，操作声沿用[拟音](../game/foley.js)。各店的班车、留言和故事为虚构。

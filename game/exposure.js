@@ -10,7 +10,9 @@
   const drinkGate = (s, a) =>
     a === 'water' ? Hydration.gate(s, cup) : a === 'sip' ? Hydration.gate(s, Metabolism.flaskWater) : ''
   const utility = (s) =>
-    globalThis.Winter && Number.isInteger(s.loc) ? Winter.utility(s) : { delay: 0, cold: 0, tap: '', lobby: '' }
+    globalThis.Winter && Number.isInteger(s.loc)
+      ? Winter.utility(s, s.workZone ?? s.loc)
+      : { delay: 0, cold: 0, tap: '', lobby: '' }
   const clamp = (n) => Math.min(100, Math.max(0, n))
   const hungry = (s) => s.t - (s.lastMeal ?? s.t) >= 24 * hour
   const weary = (s) =>
