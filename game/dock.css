@@ -1,6 +1,6 @@
 .sheet.loadingbay {
-  width: min(838px, calc(100vw - 22px));
-  max-height: 95dvh;
+  width: min(838px, calc(100vw - 24px));
+  max-height: min(95dvh, calc(100dvh - 24px));
   border: 2px solid #cb9664;
   color: #fff2d8;
   background: #14263a;
@@ -547,9 +547,12 @@
   }
 }
 @media (max-width: 440px) {
+  #panels:has(.sheet.loadingbay) {
+    padding: 6px;
+  }
   .sheet.loadingbay {
-    width: calc(100vw - 10px);
-    max-height: 98dvh;
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
   }
   .dk-room {
     --dk-pad: 8px;
@@ -643,4 +646,34 @@
 .dk-live.dk-do-open .dk-van,
 .dk-live.dk-do-mat .dk-tray {
   animation: dk-hit 0.26s ease-out;
+}
+
+.dk-room .dk-handle.dk-jam {
+  top: 26%;
+}
+.dk-cloth {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 100%);
+  pointer-events: none;
+}
+.dk-webbing {
+  position: absolute;
+  height: 9px;
+  transform-origin: 0 50%;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, #d47a38 0 2px, #f8bb63 2px 4px);
+  border-block: 1px solid #662e24;
+  box-shadow: 0 2px #16182e88;
+}
+@keyframes dk-away {
+  to {
+    transform: translateX(110px);
+  }
+}
+.dk-live .dk-train {
+  animation: dk-away 12s 2s linear infinite;
+}
+.dk-live .dk-flight {
+  animation: dk-away 6s 2s linear infinite;
 }
