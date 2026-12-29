@@ -335,9 +335,9 @@ function touch(value, s, still = false) {
       ? 'mist'
       : ['dial', 'heat', 'soap', 'dryer', 'speed', 'duck'].includes(a)
         ? 'dial'
-        : ['peg', 'tape', 'number'].includes(a)
+        : ['peg', 'span', 'grab', 'tape', 'number'].includes(a)
           ? 'clasp'
-          : ['sort', 'slot', 'lift'].includes(a)
+          : ['sort', 'slot', 'move', 'lift'].includes(a)
             ? 'canvas'
             : 'page'
   } else if (k === 'galleyview') tone = a === 'say' ? 'pocket' : a === 'hold' ? 'pin' : 'page'
@@ -495,9 +495,9 @@ function action(old, s, args, still = false) {
       }
     }
   } else if (cmd === 'dock') {
-    if (key === 'open' || key === 'close') gesture('latch')
-    else if (key === 'mat' || key === 'roll') gesture('canvas')
-    else if (key === 'free' || key === 'tie') gesture('clasp')
+    if (['open', 'shut', 'reopen', 'close'].includes(key)) gesture('latch')
+    else if (['mat', 'roll', 'wipe', 'scrape'].includes(key)) gesture('canvas')
+    else if (['free', 'tie', 'cinch'].includes(key)) gesture('clasp')
     else if (key === 'water') gesture('sip')
     else if (key === 'stack') gesture('bench')
     else gesture('hand')

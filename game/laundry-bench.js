@@ -73,9 +73,10 @@
     const x = c ? w * 0.5 : w * 0.62
     const span = w * (c ? 0.974 : 0.694)
     const width = Math.min(span / count, c ? span * 0.3 : dh * 0.39)
-    const size = Math.min(width * 0.79, dh * 0.227)
+    const shallow = !c && dh < pad * 5.8
+    const size = Math.min(width * 0.79, dh * (shallow ? 0.182 : 0.227))
     const y1 = top + dh * 0.095,
-      y2 = top + dh * 0.54
+      y2 = top + dh * (shallow ? 0.493 : 0.54)
     const left = x - width * count * 0.5
     const rope = (y, low) => {
       p.line(x - span / 2, y + 1, x + span / 2, y + 1, ink, 4)
@@ -172,11 +173,12 @@
   }
   function table(v, fold = false, clean = false) {
     const { p, w, top, dh, compact: c, pad, base, hot, job: f } = v
-    const b = fold ? pad * 0.93 : 0
+    const b = fold ? pad * (!c && dh < pad * 5.8 ? 0.546 : 0.93) : 0
     const max = c
       ? Math.min(w * 0.904 - b * 2, dh - pad * 1.24 - b * 2)
       : Math.min(w * 0.415, dh * (clean ? 0.92 : 0.857) - b * 2)
-    const size = Math.floor(max / 4) * 4
+    const shirt = !fold && !clean && (v.q.number === 3 || v.q.number === 4)
+    const size = Math.floor((max * (shirt ? (c ? 0.854 : 0.893) : 1)) / 4) * 4
     const x = Math.round((c ? 0.5 : clean ? 0.36 : 0.511) * w - size / 2)
     const y = Math.round(top + (dh - size - (c ? pad * 1.14 : 0)) * 0.5)
     const cell = size / 4
@@ -233,7 +235,7 @@
           c ? pad * 1.168 : k * 1.441,
           text,
           '',
-          'lw-anchor lw-repair',
+          'lw-anchor lw-repair' + (i === 0 && !fold ? ' lw-mist' : ''),
           !!off
         )
       }
@@ -249,108 +251,219 @@
     v.grid = { x, y, size, cell, mid, cy }
     return v.grid
   }
-  function wrinkles(p, x, y, w, c) {
-    const { line, path, shape, rand } = p
-    const flip = rand(2) ? 1 : -1
-    const at = (a, b) => [x + a * w, y + b * w * flip]
-    const z = 0.03 + rand(14) * 0.01
+  function wrinkles(p, x, y, w, c, i) {
+    const { line, shape, path } = p
+    const flip = (i * 379) % 11 > 5 ? -1 : 1
+    const angle = [0.41, -0.63, 1.31, -0.06, -1.01, 0.155][(i * 233) % 6]
+    const u = w * Math.cos(angle),
+      v = w * Math.sin(angle)
+    const at = (a, b) => [x + u * a - v * b * flip, y + v * a + u * b * flip]
+    const z = 0.076 + 0.011 * ((i * 7) % 12)
     shape(
       [
-        ...at(-0.46, -0.156),
-        ...at(-0.17, -0.31),
-        ...at(0.17, 0.06),
-        ...at(0.46, -z),
-        ...at(0.23, 0.187),
-        ...at(-0.123, -0.058),
+        ...at(-0.415, 0.05),
+        ...at(-0.215, -0.228),
+        ...at(0.027, -z),
+        ...at(0.407, -0.125),
+        ...at(0.043, 0.014),
+        ...at(-0.168, -0.054),
       ],
+      '#11233987'
+    )
+    path([...at(-0.414, 0.076), ...at(-0.207, -0.208), ...at(0.01, -z + 0.012), ...at(0.397, -0.13)], c[1], 2)
+    path([...at(-0.411, 0.039), ...at(-0.22, -0.247), ...at(0.03, -z - 0.017), ...at(0.426, -0.176)], c[3], 2)
+    line(...at(-0.212, -0.231), ...at(-0.02, -z), c[4])
+    path([...at(-0.315, 0.201), ...at(-0.129, 0.008), ...at(0.029, 0.065), ...at(0.312, 0.034)], c[3], 2)
+    line(...at(-0.126, 0.027), ...at(0.086, 0.08), c[4])
+    shape(
+      [...at(-0.37, 0.269), ...at(-0.09, 0.048), ...at(0.234, 0.079), ...at(0.096, 0.183), ...at(-0.066, 0.114)],
       c[1]
     )
-    path([...at(-0.45, -0.18), ...at(-z, -0.31), ...at(0.18, 0.053), ...at(0.41, -z)], c[3], 2)
-    path([...at(-0.34, -0.26), ...at(-z, -0.27), ...at(0.02, -0.14)], '#ffffc57b')
-    shape(
-      [...at(-0.334, 0.391), ...at(-0.13, 0.13), ...at(0.246, 0.18), ...at(0.384, 0.294), ...at(0.03, 0.222)],
-      '#15133172'
-    )
-    path([...at(-0.354, 0.345), ...at(-0.143, 0.113), ...at(0.16, 0.149)], c[3], 2)
-    line(...at(-0.31, 0.346), ...at(-0.08, 0.187), c[4])
-    line(...at(0.079, -0.335), ...at(0.263, -0.194), c[3], 2)
-    line(...at(0.273, -0.136), ...at(0.458, -0.35), c[3], 2)
+    shape([...at(0.026, 0.324), ...at(0.144, 0.167), ...at(0.344, 0.118), ...at(0.076, 0.26)], '#0e173c6b')
+    line(...at(0.058, 0.264), ...at(0.336, 0.093), c[3], 2)
+    path([...at(-0.082, -0.366), ...at(0.068, -0.273), ...at(0.242, -0.294)], c[3])
   }
-  function pressedEdge(p, g, c, shirt) {
+  function pressedEdge(p, g, c, n) {
     const { x, y, size: k, mid } = g
-    const { line, shape, path } = p
+    const { line, shape, path, rect } = p
     const a = x + k,
       b = y + k
-    for (const j of [2, 5]) {
-      const edge = j === 2 ? c[1] : c[4]
-      line(x + j, y + j, x + j, b - j, edge, 1, 2)
-      line(a - j, y + j, a - j, b - j, edge, 1, 2)
-      line(x + j, y + j, a - j, y + j, edge, 1, 2)
-      line(x + j, b - j, a - j, b - j, edge, 1, 2)
+    const shirt = n === 3 || n === 4
+    if (!shirt) {
+      for (const j of [2, 4, 7]) {
+        const edge = j === 2 ? c[1] : j === 7 ? c[4] : '#fff1cc99'
+        const gap = j === 7 ? 2 : 0
+        line(x + j, y + j, x + j, b - j, edge, 1, gap)
+        line(a - j, y + j, a - j, b - j, edge, 1, gap)
+        line(x + j, y + j, a - j, y + j, edge, 1, gap)
+        line(x + j, b - j, a - j, b - j, edge, 1, gap)
+      }
+      if (n === 2)
+        for (let i = x + 5; i < a - 4; i += 7) {
+          p.ellipse(i, b + 1, 4, 5, '#bcab88')
+          p.ellipse(i, b + 1, 4, 3, '#fff4cd')
+          p.ellipse(i, b + 1, 1, 1, '#764d41')
+          p.ellipse(i, y + 1, 4, 3, '#f5e7bf')
+          p.ellipse(i, y + 1, 1, 1, '#635942')
+        }
+      return
     }
-    if (!shirt) return
+    rect(mid - 3, y, k * 0.024, k, c[2])
+    line(mid - 4, y, mid - 4, b - 1, c[1], 2)
+    line(mid + 3, y, mid + 3, b - 1, c[4], 1, 2)
+    rect(mid - k * 0.104, y - k * 0.048, k * 0.208, k * 0.091, c[1])
     for (const d of [-1, 1]) {
-      const x0 = d < 0 ? x : a
       const amp = d * k
+      const x0 = d < 0 ? x : a
+      const pt = (u, v) => [x0 + amp * u, y + k * v]
+      const collar = (u, v) => [mid + amp * u, y + k * v]
+      const sleeve = [
+        ...pt(-0.156, 0),
+        ...pt(0.034, 0.026),
+        ...pt(0.099, 0.126),
+        ...pt(0.126, 0.326),
+        ...pt(0.041, 0.391),
+        ...pt(-0.02, 0.356),
+        ...pt(-0.041, 0.08),
+      ]
+      shape(sleeve, c[2])
+      path(sleeve.slice(0, 12), c[0], 2)
       shape(
         [
-          x0 - amp * 0.11,
-          y,
-          x0 + amp * 0.046,
-          y + k * 0.042,
-          x0 + amp * 0.058,
-          y + k * 0.318,
-          x0 - amp * 0.025,
-          y + k * 0.347,
-          x0 - amp * 0.06,
-          y + k * 0.102,
+          ...pt(0.033, 0.314),
+          ...pt(0.081, 0.191),
+          ...pt(0.008, 0.15),
+          ...pt(-0.02, 0.368),
+          ...pt(0.046, 0.39),
+          ...pt(0.121, 0.331),
         ],
         c[1]
       )
-      path([x0 - amp * 0.113, y, x0 - amp * 0.028, y + k * 0.133, x0 - amp * 0.025, y + k * 0.347], c[3], 3)
-      line(x0 + amp * 0.04, y + k * 0.044, x0 + amp * 0.05, y + k * 0.311, c[4], 1, 2)
+      path([...pt(0.037, 0.063), ...pt(0.063, 0.137), ...pt(0.099, 0.15)], c[3], 3)
+      line(...pt(0.075, 0.168), ...pt(0.081, 0.223), c[4])
+      line(...pt(0.027, 0.362), ...pt(0.121, 0.301), c[4], 2)
+      line(...pt(0.024, 0.348), ...pt(0.119, 0.288), c[3], 1, 2)
+      path([...pt(-0.134, 0), ...pt(-0.061, 0.062), ...pt(-0.028, 0.247), ...pt(0, 0.353)], c[1], 2)
+      line(...pt(-0.055, 0.068), ...pt(-0.02, 0.251), c[4], 1, 2)
+      line(...pt(-0.025, 0.326), ...pt(-0.014, 0.982), c[1], 2)
+      line(...pt(-0.036, 0.338), ...pt(-0.024, 0.981), c[4], 1, 2)
       shape(
-        [
-          mid,
-          y + k * 0.037,
-          mid + amp * 0.083,
-          y - k * 0.063,
-          mid + amp * 0.174,
-          y + k * 0.014,
-          mid + amp * 0.071,
-          y + k * 0.116,
-        ],
-        c[1]
+        [...collar(0, 0.066), ...collar(0.088, -0.075), ...collar(0.187, 0.023), ...collar(0.085, 0.132)],
+        c[0]
       )
       shape(
-        [
-          mid,
-          y + k * 0.027,
-          mid + amp * 0.078,
-          y - k * 0.057,
-          mid + amp * 0.167,
-          y + k * 0.012,
-          mid + amp * 0.067,
-          y + k * 0.093,
-        ],
+        [...collar(0, 0.047), ...collar(0.088, -0.064), ...collar(0.171, 0.018), ...collar(0.079, 0.109)],
+        c[4]
+      )
+      shape(
+        [...collar(0.013, 0.045), ...collar(0.068, -0.037), ...collar(0.148, 0.018), ...collar(0.077, 0.093)],
         c[3]
       )
-      line(mid + amp * 0.162, y + k * 0.017, mid + amp * 0.071, y + k * 0.084, c[4], 1, 2)
+      line(...collar(0.169, 0.019), ...collar(0.08, 0.108), white, 1, 2)
     }
-    line(mid, y + k * 0.064, mid, b - 2, c[1], 2)
-    line(mid + 3, y + k * 0.09, mid + 3, b - 3, c[4], 1, 2)
+    line(x + 3, b - 5, a - 3, b - 5, c[1])
+    line(x + 3, b - 8, a - 3, b - 8, c[4], 1, 2)
+    for (let j = 1; j <= 4; j++) line(mid - 2, y + j * k * 0.213, mid + 1, y + j * k * 0.213, ink, 2)
+  }
+  function foliage(p, x, y, w, i) {
+    const { line, shape } = p
+    const flip = i % 2 ? -1 : 1
+    const at = (a, b) => [x + w * a * flip, y + w * b]
+    const leaf = (u, v) => {
+      const pt = (a, b) => at(a * u - b * v, b * u + a * v)
+      shape(
+        [
+          ...pt(0, 0),
+          ...pt(0.29, -0.33),
+          ...pt(0.39, -0.14),
+          ...pt(0.71, -0.27),
+          ...pt(0.73, -0.117),
+          ...pt(1, 0),
+          ...pt(0.57, 0.139),
+          ...pt(0.49, 0.07),
+          ...pt(0.25, 0.31),
+        ],
+        '#203c3e'
+      )
+      line(...pt(0.074, 0), ...pt(0.84, 0), '#bbcd73')
+      line(...pt(0.33, 0), ...pt(0.511, -0.116), '#829355')
+    }
+    leaf(0.311, -0.1)
+    leaf(0.18, 0.238)
+    leaf(-0.082, 0.282)
+    const r = Math.max(2, Math.floor(w * 0.041))
+    for (const [dx, dy] of [
+      [-0.038, 0.005],
+      [0.018, -0.061],
+      [0.059, 0.041],
+    ]) {
+      const [u, v] = at(dx, dy)
+      circle(p, u + 1, v + 1, r + 1, '#512235')
+      circle(p, u, v, r, '#ce5945')
+      p.rect(u - 1, v - 1, 1, 1, '#f9b278')
+    }
+  }
+  function printed(p, x, y, w, c, n, i, pressed) {
+    const { rect, line } = p
+    const x0 = x - w / 2,
+      y0 = y - w / 2
+    if (n === 1) {
+      for (const j of [0.045, 0.827]) {
+        rect(x0 + j * w, y0, w * 0.08, w, '#061b384d')
+        rect(x0, y0 + j * w, w, w * 0.08, '#f6bb6a59')
+        line(x0 + j * w - 2, y0, x0 + j * w - 2, y0 + w - 1, '#d4d59273')
+        line(x0, y0 + j * w + 1, x0 + w - 1, y0 + j * w + 1, c[1])
+      }
+    }
+    if (n === 2) {
+      if (i < 4 || i > 11 || i % 4 === 0 || i % 4 === 3)
+        foliage(p, x + (i % 2 ? 1 : -1) * w * 0.338, y - w * 0.274, w, i)
+      else if (pressed) foliage(p, x - w * 0.067, y - w * 0.071, w * 1.2, i)
+    }
+    if (n === 5) {
+      for (let j = 1; j < 5; j++) {
+        const k = 0.103 + ((i * 53 + 93 * j) % 12) * 0.026
+        rect(x0 + w * 0.174 * j, y0 + w * (0.94 - k), w * 0.158, w * k, '#633b467a')
+        rect(x0 + w * 0.174 * j + 1, y0 + w * (0.94 - k) + 3, 2, 3, '#e2bc7e93')
+      }
+    }
+    if (pressed) {
+      for (let j = 1; j < w; j += 4) {
+        const sweep = Math.cos((y + x * 0.41 + j) * 0.086)
+        if (sweep > 0.37) rect(x0 + 2, y0 + j, w - 4, 1, '#f9ffda23')
+      }
+    }
   }
   function stud(p, x, y, w) {
-    const r = Math.round(w * 0.276)
-    circle(p, x + 1, y + 2, r + 2, '#09122b70')
-    circle(p, x, y, r, ink)
-    circle(p, x, y, r - 1, '#b4773b')
-    circle(p, x, y - 1, r - 2, '#e9bc65')
-    circle(p, x, y, r - 4, '#a45237')
-    circle(p, x, y, r - 5, '#e7a048')
-    for (const i of [-1, 1]) for (const j of [-1, 1]) circle(p, x + i * r * 0.3, y + j * r * 0.3, 2, ink)
-    p.line(x - r * 0.34, y - r * 0.35, x + r * 0.34, y + r * 0.35, white, 2)
-    p.line(x - r * 0.34, y + r * 0.35, x + r * 0.34, y - r * 0.35, white)
+    const r = Math.max(6, Math.round(w * 0.234))
+    circle(p, x + 2, y + 3, r + 1, '#11122d8b')
+    circle(p, x, y + 1, r + 1, '#112031')
+    circle(p, x, y + 1, r, '#716b76')
+    circle(p, x, y - 1, r, '#d9eadb')
+    circle(p, x, y - 1, r - 2, '#839495')
+    circle(p, x, y, r - 3, '#c8d2b9')
+    p.line(x - r * 0.61, y - r * 0.65, x + r * 0.14, y - r * 0.812, white, 2)
+    const length = Math.round(r * 0.336),
+      hole = Math.max(2, Math.round(r * 0.214))
+    for (const i of [-1, 1]) for (const j of [-1, 1]) circle(p, x + i * length, y + j * length, hole, ink)
+    for (const j of [-1, 1]) {
+      p.line(x - length, y + j * length, x + length, y + j * length, '#96344a', 2)
+      p.line(x - length + 1, y + j * length - 1, x + length - 1, y + j * length - 1, '#ed7657')
+    }
+    p.path(
+      [
+        x - length,
+        y + length,
+        x - r * 0.679,
+        y + r * 0.67,
+        x - r * 1.16,
+        y + r * 0.82,
+        x - r * 1.29,
+        y + r * 0.51,
+      ],
+      '#bb4b41'
+    )
+    p.line(x - r * 1.18, y + r * 0.81, x - r * 0.661, y + r * 0.67, '#f99370')
   }
   function iron(v) {
     const { p, w, job: f, q, live, note, hot, tools } = v
@@ -371,12 +484,12 @@
         p.line(x0 + j, y0, x0 + j, y0 + len - 1, '#18204017')
         p.line(x0, y0 + j, x0 + len - 1, y0 + j, '#fef7cf17')
       }
-      if (pressed) p.line(x0 + len * 0.15, y0 + len * 0.821, x0 + len * 0.821, y0 + len * 0.132, '#fff4cb56', 2)
+      printed(p, x, y, len, c, q.number, i, pressed)
       p.patch(x0, y0, len, len, A.scratches, (len * len) / 10, 3)
-      if (!pressed && !studded) wrinkles(p, x, y, len, c)
+      if (!pressed && !studded) wrinkles(p, x, y, len, c, i)
       if (studded) stud(p, x, y, len)
-      p.line(x0, y0, x0 + len - 1, y0, '#18253e42', 1, 2)
-      p.line(x0, y0, x0, y0 + len - 1, '#fff9df46', 1, 2)
+      p.line(x0, y0, x0 + len - 1, y0, '#18253e24', 1, 2)
+      p.line(x0, y0, x0, y0 + len - 1, '#fff9df35', 1, 2)
       const mark = i === origin ? '熨斗' : studded ? '绣扣' : pressed ? '已熨' : i === q.end ? '尾签' : '褶子'
       if (i === q.end) note(x, y, len * 0.78, '尾', 'lw-tag')
       hot(
@@ -392,7 +505,7 @@
         'data-tile="' + i + '"'
       )
     }
-    pressedEdge(p, g, c, [0, 3, 4].includes(q.number))
+    pressedEdge(p, g, c, q.number)
     v.origin = origin
     live((a, t, dt) => {
       const hover = v.over?.dataset.tile
@@ -435,6 +548,19 @@
         y += (ay - y) * Math.max(0, 1 - dt * 4) ** 2
       }
       if (f.error && dt < 0.4) x += Math.sin(dt * 46) * 3
+      if (v.last?.action === 'undo' && dt < 0.55 && v.last.job?.runs) {
+        for (const i of v.last.job.runs.at(-1)) {
+          const [xx, yy] = pos(g, i)
+          for (let j = 0; j < 16; j++)
+            a.rect(
+              xx + Math.cos(j * 711) * len * 0.337,
+              yy + Math.sin(j * 43) * len * 0.346 + dt * 7,
+              2,
+              2,
+              '#b2f5ebae'
+            )
+        }
+      }
       a.path([Math.min(w - 1, g.x + g.size + 7), g.y - 7, x + len * 0.49, y - len * 0.28], ink, 2)
       if (!tools.lift) A.iron(a, x, y, len * 0.997, t)
       else circle(a, x, y, 4, white)
@@ -445,6 +571,10 @@
     const { p, job: f, q, hot, note, tools, pad, live } = v
     slip(v)
     const g = table(v, true)
+    const wood = document.createElement('canvas')
+    wood.width = g.size + 8
+    wood.height = g.size + 8
+    wood.getContext('2d').drawImage(p.ctx.canvas, -g.x + 4, -g.y + 4)
     const cloth = L.quilt(f.folds),
       len = g.cell
     const n = tools.lift ? ' lw-through' : ''
@@ -475,7 +605,7 @@
       p.rect(a, b + len - 2, len, 2, '#23122239')
       if (j >= 0) {
         A.quilt(p, x, y, len - 2, len - 2, q.number, j, flip)
-        note(a + 9, b + 9, 16, j + 1, 'lw-tiny')
+        note(a + 9, b + 9, 16, j + 1, 'lw-tiny lw-corner')
       } else {
         for (const j of [-1, 1]) {
           p.line(x + j * len * 0.079, b, x + j * len * 0.079, b + len - 1, '#ffe5bb35', 3)
@@ -484,7 +614,7 @@
         const v0 = len * 0.29
         p.path([x - v0, y, x, y - v0, x + v0, y, x, y + v0, x - v0, y], '#fff1ca63', 1)
       }
-      if (hidden.length) note(x, y + len * 0.289, len * 0.963, '夹' + hidden.join('·'), 'lw-tiny')
+      if (hidden.length) note(x, y + len * 0.289, len * 0.963, '夹' + hidden.join('·'), 'lw-tiny lw-corner')
       const left = i % 4 === 0 || !cloth.layers[i - 1].length
       const right = i % 4 === 3 || !cloth.layers[i + 1]?.length
       const above = !cloth.layers[i - 4]?.length
@@ -521,35 +651,60 @@
     const previous = v.motion === 'fold' && v.last?.job?.folds && L.quilt(v.last.job.folds)
     live((a, t, dt) => {
       const d = v.drag
-      if (d?.moved && d.el.classList.contains('lw-fabric') && !tools.lift) {
-        const key = direction(d.dx, d.dy)
-        if (key === 'l' || key === 'r' ? cloth.across : cloth.down) {
-          const h = key === 'l' || key === 'r'
-          const sign = key === 'l' || key === 'u' ? 1 : -1
-          const indices = L.cells.filter((i) => cloth.layers[i].length)
-          const bound = (sign > 0 ? Math.min : Math.max)(...indices.map((i) => (h ? i % 4 : Math.floor(i / 4))))
-          for (const i of indices.filter((n) => (h ? n % 4 : Math.floor(n / 4)) === bound)) {
-            const [x, y] = pos(g, i)
-            a.rect(x - len / 2, y - len / 2, len, len, '#f9e4a973')
-            a.line(x, y, x + (h ? sign : 0) * len * 0.88, y + (h ? 0 : sign) * len * 0.88, white, 3)
-          }
-        }
-      } else if (previous && dt < 0.38) {
-        for (const i of L.cells)
-          if (previous.layers[i].length > cloth.layers[i].length) {
-            const [x, y] = pos(g, i)
-            const k = v.last.value,
-              h = k === 'l' || k === 'r',
-              dir = k === 'l' || k === 'u' ? 1 : -1
-            const t0 = dt / 0.38
-            const w0 = h ? Math.abs(1 - 2 * t0) : 1,
-              h0 = h ? 1 : Math.abs(1 - 2 * t0)
-            if (w0 * h0 > 0.08) {
-              const x0 = x + (h ? 1 : 0) * len * t0 * dir,
-                y0 = y + (h ? 0 : 1) * len * t0 * dir - 4 * Math.sin(t0 * Math.PI)
-              A.fabric(a, x0 - (len * w0) / 2, y0 - (len * h0) / 2, len * w0, len * h0, 2)
-            }
-          }
+      const drag = d?.moved && d.el.classList.contains('lw-fabric') && !tools.lift
+      if (!drag && (!previous || dt >= 0.37)) return
+      const key = drag ? direction(d.dx, d.dy) : v.last.value
+      const src = drag ? cloth : previous
+      const h = key === 'l' || key === 'r'
+      if (h ? !src.across : !src.down) return
+      const sign = key === 'l' || key === 'u' ? 1 : -1
+      const pick = (i) => (h ? i % 4 : Math.floor(i / 4))
+      const indices = L.cells.filter((i) => src.layers[i].length)
+      const edge = (sign > 0 ? Math.min : Math.max)(...indices.map(pick))
+      const phase = drag ? ratio(Math.abs(h ? d.dx : d.dy) / (len * 1.29), 0.035, 0.93) : dt / 0.37
+      const rise = Math.sin(phase * Math.PI)
+      const amount = (1 - Math.cos(phase * Math.PI)) * 0.5
+      const shrink = Math.max(0.071, Math.abs(1 - 2 * amount))
+      const width = h ? len * shrink : len,
+        height = h ? len : len * shrink
+      const dye = [6, 2, 1, 0, 6, 2][q.number]
+      for (const i of indices.filter((i) => pick(i) === edge)) {
+        const [x, y] = pos(g, i)
+        const left = x - len / 2 - 2,
+          top = y - len / 2 - 2
+        if (drag)
+          a.ctx.drawImage(wood, left - g.x + 4, top - g.y + 4, len + 4, len + 4, left, top, len + 4, len + 4)
+        const ax = x + (h ? 1 : 0) * amount * len * sign
+        const ay = y + (h ? 0 : 1) * amount * len * sign
+        const yy = ay - rise * len * 0.138
+        const layers = src.layers[i]
+        const code = phase > 0.5 ? layers[0] ^ (h ? 16 : 32) : layers.at(-1)
+        const j = q.print.findIndex((k) => k % 16 === code % 16)
+        a.rect(ax - width * 0.5 + rise * 9, ay - height * 0.5 + rise * 5, width + 3, height + 3, '#1011208d')
+        A.fabric(a, ax - width * 0.5, yy - height * 0.5, width, height, dye, false)
+        if (j >= 0) A.quilt(a, ax, yy, width, height, q.number, j, q.print[j] ^ code)
+        const bevel = Math.min(Math.ceil(rise * 8), Math.floor((h ? width : height) * 0.45))
+        if (h) a.rect(ax + width * 0.5 - bevel, yy - height * 0.5, bevel, height, '#381c338c')
+        else a.rect(ax - width * 0.5, yy + height * 0.5 - bevel, width, bevel, '#381c338c')
+        const offset = sign * (phase > 0.5 ? 1 : -1)
+        if (h)
+          a.line(
+            ax + offset * width * 0.5,
+            yy - height * 0.5,
+            ax + offset * width * 0.5,
+            yy + height * 0.5,
+            white,
+            2
+          )
+        else
+          a.line(
+            ax - width * 0.5,
+            yy + offset * height * 0.5,
+            ax + width * 0.5,
+            yy + offset * height * 0.5,
+            white,
+            2
+          )
       }
     })
     tip(v, tools.lift ? '透光看底层。放回桌上才能折。' : '从布边往里划或点箭头。叠成两行两列，对齐样张。')
@@ -705,7 +860,7 @@
         circle(p, xx, yy, 3, navy)
       }
     tray(v)
-    const names = ['鳞片', '盐霜', '油泥']
+    const names = [v.s.odor === 1 ? '纸屑' : '鳞片', '盐霜', '油泥']
     v.mat = { x, y, rw, rh }
     for (const [j, r] of m.grit.entries()) {
       const yy = y + (j - 1) * rh * 0.299
@@ -715,8 +870,8 @@
       if (r.left) {
         stain(p, x, yy, amount, r.tool)
         note(tx, yy, rw * 0.225, names[r.tool], 'lw-tag')
-        const path = dx < 0 ? '←' : '→'
-        note(x + rw * 0.35, yy, rw * 0.216, path.repeat(r.left), 'lw-tag')
+        const path = dx < 0 ? '←→←' : '→←→'
+        note(x + rw * 0.35, yy, rw * 0.216, path.slice(0, r.left), 'lw-tag')
         const action = tools.brush < 0 ? local + 'touch:' + j : cmd + 'rub:' + tools.brush + j + r.dir
         hot(
           action,
@@ -764,7 +919,7 @@
       tools.touch !== undefined
         ? names[m.grit[tools.touch].tool] + '　' + L.tools[m.grit[tools.touch].tool][1] + '顺纹来回搓。'
         : m.grit.some((k) => k.tool === 0 && k.left)
-          ? '先用胶辊干粘鳞片。取工具，顺箭头划过污迹。'
+          ? '先用胶辊干粘' + names[0] + '。取工具，顺箭头划过污迹。'
           : '清水化盐霜，皂刷搓油泥。箭头几支就来回几趟。'
     tip(v, explanation)
   }
@@ -777,12 +932,30 @@
     const h = Math.min(dh * 0.484, span * 0.44)
     const at = (i) => x + span * (i / 12 - 0.417)
     const edge = at(cm - 64)
-    A.fabric(p, x - span * 0.482, y - h, edge - x + span * 0.498, h, 6)
+    const left = x - span * 0.591
+    const extent = edge - left
+    const seam = y - h * 0.245
+    A.fabric(p, left, y - h, extent, h, 6)
     p.rect(edge - 9, y - h, 9, h, '#192d46')
     for (let i = 0; i < 4; i++)
-      p.line(x - span * 0.474, y - h * (0.177 + i * 0.21), edge - 6, y - h * (0.177 + i * 0.21), metal[3], 1, 2)
-    p.rect(x - span * 0.488, y - h * 0.7, edge - x + span * 0.49, 7, '#edc979')
+      p.line(left + 3, y - h * (0.177 + i * 0.21), edge - 6, y - h * (0.177 + i * 0.21), metal[3], 1, 2)
+    p.rect(left, y - h * 0.7, extent, 7, '#edc979')
     p.line(edge - 4, y - h * 0.9, edge - 4, y, white, 1, 2)
+    p.line(left, seam, edge - 11, seam, ink, 3)
+    p.line(left, seam + 2, edge - 11, seam + 2, metal[4])
+    for (let i = 0; i < extent - 22; i += 37) {
+      const back = left + i + 8
+      p.rect(back - 2, seam - 6, 10, 16, ink)
+      p.rect(back - 1, seam - 7, 8, 15, metal[2])
+      p.line(back, seam - 6, back, seam + 4, white, 1, 2)
+    }
+    if (!tools.measure) {
+      const clipX = edge + span * (cm > 70 ? -0.121 : 0.124)
+      const clipY = y - h * 0.419
+      p.ellipse(clipX + 3, clipY + 13, 17, 7, '#0a132645')
+      clip(p, clipX, clipY, 2.18, true)
+      hot(local + 'grab', clipX, clipY, pad, pad, '', '沿软尺拖动取件夹', 'lw-tape')
+    }
     A.board(p, x - span * 0.5, y + 4, span, dh * 0.134, '#e1bb76')
     for (let i = 0; i <= 10; i++) {
       const xx = at(i)
@@ -967,6 +1140,10 @@
     const radius = r * 0.643,
       sz = Math.floor(r * 0.428)
     const shake = hit || (spinning && knock)
+    const vector = spinning ? A.xy(0, 0, 4, heavy) : [test.dx * 1.732, test.dy]
+    const mag = Math.hypot(...vector) || 1
+    const vx = vector[0] / mag,
+      vy = vector[1] / mag
     v.drum = { cx, cy, r, hole }
     for (let i = 0; i < 6; i++) {
       const [a, b] = A.xy(cx, cy, radius, i)
@@ -987,14 +1164,16 @@
     }
     live((a, t, dt) => {
       const wobble = shake ? (dt < 0.72 ? Math.cos(dt * 40) * 5 : Math.sin(t * 11) * 2) : 0
-      const px = cx + wobble
-      A.ring(a, px, cy, r)
+      const px = cx + vx * wobble,
+        py = cy + vy * wobble
+      A.ring(a, px, py, r)
       for (let i = 0; i < 6; i++) {
-        const [xx, yy] = A.xy(px, cy, radius, i)
-        const chosen = spinning ? i === heavy : picks.includes(i)
+        const [xx, yy] = A.xy(px, py, radius, i)
+        const dragging = v.drag?.moved && v.drag.el.dataset.slot === String(i)
+        const chosen = spinning ? i === heavy : picks.includes(i) && !dragging
         const thick = i === hole
         for (const j of [-1, 1])
-          a.line(...A.xy(px, cy, r * 0.35, i + j * 0.415), ...A.xy(px, cy, r - 15, i + j * 0.415), metal[1])
+          a.line(...A.xy(px, py, r * 0.35, i + j * 0.415), ...A.xy(px, py, r - 15, i + j * 0.415), metal[1])
         if (chosen || thick) {
           const width = sz * (thick ? 1.01 : 0.9)
           for (let k = thick ? weight - 1 : 0; k >= 0; k--) {
@@ -1011,12 +1190,13 @@
           a.line(xx, yy - 4, xx, yy + 4, metal[3])
         }
       }
-      const vector = spinning ? A.xy(0, 0, 4, heavy) : [test.dx * 1.732, test.dy]
-      gauge(a, px, cy, Math.floor(r * 0.26), ...vector)
+      gauge(a, px, py, Math.floor(r * 0.26), ...vector)
       if (shake) {
-        const side = vector[0] >= 0 ? 1 : -1
-        for (let j = -1; j <= 1; j++)
-          a.line(px + side * (r - 7), cy + j * 10, px + side * (r + 7), cy + j * 18, '#ffb846', 3)
+        for (let j = -1; j <= 1; j++) {
+          const on = (k, d) => [px + vx * k - vy * d * j, py + vy * k + vx * d * j]
+          a.line(...on(r - 8, 13), ...on(r + 7, 19), ink, 5)
+          a.line(...on(r - 8, 13), ...on(r + 7, 19), j ? sun : white, 3)
+        }
       }
     })
     if (spinning) {
@@ -1045,9 +1225,40 @@
       return
     }
     if (!c) {
-      for (let j = picks.length; j < test.count; j++)
-        A.linen(p, x + (j - test.count / 2 + 0.5) * width * 0.251, y - h * 0.108, width * 0.213, 0, 2)
-      hot(local + 'held', x, y - h * 0.24, width * 0.763, h * 0.29, '', '拿湿布', 'lw-hold')
+      const r0 = width * 0.396,
+        yy = y - h * 0.137
+      const lo = x - r0
+      A.board(p, lo, yy - h * 0.255, 2 * r0, h * 0.254, metal[1])
+      p.fade(lo + 4, yy - h * 0.241, r0 * 2 - 8, h * 0.224, '#101729', '#34495c')
+      for (let j = 0; j < test.count; j++) {
+        const step = (r0 * 1.78) / test.count
+        const xx = x + (j - test.count * 0.5 + 0.5) * step
+        p.rect(xx - step * 0.44, yy - h * 0.232, step * 0.88, h * 0.23, ink)
+        for (let i = 0; i < 6; i++)
+          p.rect(xx - step * 0.4, yy - h * 0.208 + i * h * 0.031, step * 0.8, 2, metal[0])
+        p.rect(xx - step * 0.417, yy - h * 0.056, step * 0.833, h * 0.041, metal[2])
+        if (j >= picks.length) {
+          A.linen(p, xx, yy - h * 0.02, Math.min(step * 0.721, h * 0.331), 0, 2)
+        } else {
+          p.line(xx - step * 0.254, yy - h * 0.171, xx + step * 0.247, yy - h * 0.171, metal[1], 4)
+          p.line(xx - step * 0.254, yy - h * 0.142, xx + step * 0.247, yy - h * 0.142, metal[1], 4)
+        }
+        const led = j >= picks.length ? sun : mint
+        p.rect(xx - 6, yy + 4, 12, 3, led)
+        p.halo(xx, yy + 5, 17, j >= picks.length ? '#febe545a' : '#61f2c459')
+      }
+      p.rect(lo - 4, yy - 2, r0 * 2 + 8, 4, metal[3])
+      for (const j of [-1, 1]) A.bolt(p, x + j * (r0 - 5), yy + 4)
+      const gy = y + h * 0.119
+      for (let j = -9; j <= 9; j++) {
+        const xx = x + j * r0 * 0.093
+        const color = Math.abs(j) < 2 ? mint : Math.abs(j) > 6 ? '#c35332' : sun
+        p.rect(xx - 2, gy - 3, 5, 6, color)
+        p.rect(xx - 1, gy - 3, 3, 1, white)
+      }
+      const pos = x + r0 * Math.min(0.84, Math.hypot(...vector) * 0.213) * (vx < 0 ? -1 : 1)
+      p.shape([pos - 4, gy + 10, pos, gy + 2, pos + 4, gy + 10], white)
+      if (!all) hot(local + 'held', x, y - h * 0.24, width * 0.763, h * 0.29, '', '拿湿布', 'lw-hold')
     }
     note(
       x,
@@ -1184,7 +1395,7 @@
       const val = v.drag?.el.dataset.slide === key && v.drag.moved ? set(v.drag.x) : tools[key]
       const xx = get(val)
       const heat = v.drag?.el.dataset.slide === 'heat' && v.drag.moved ? v.heat(v.drag.x) : tools.heat
-      const target = degree ? v.m.temp : L.dose(v.m, heat)
+      const target = degree ? v.m.temp : L.dose(v.m, ratio(heat, v.m.temp - 5, v.m.temp + 5))
       const b = get(degree ? target - 5 : target),
         e = get(degree ? target + 5 : target)
       a.rect(x - w * 0.5, y - 3, xx - x + w * 0.5, 8, degree ? '#ce6946' : '#308f9c')
@@ -1222,7 +1433,7 @@
       if (v.motion === 'coin' && dt < 0.6)
         for (let j = -3; j <= 3; j++) a.rect(cx + j * 2, cy - r * 0.71, 1, r * 0.73, '#a4e6efaa')
     })
-    const target = L.dose(m, tools.heat)
+    const target = L.dose(m, ratio(tools.heat, m.temp - 5, m.temp + 5))
     if (!c) {
       note(cx, cy - r * 0.323, r * 1.34, L.programs[m.wash] + '　' + m.kg + ' kg')
       note(cx, cy + r * 0.36, r * 1.33, m.temp - 5 + '–' + (m.temp + 5) + '°C　' + target + ' ml')
@@ -1307,8 +1518,7 @@
       const index = drag
         ? ratio(Math.round((v.drag.x - x) / (w * 0.306)), -1, 1)
         : ['l', 'm', 'r'].indexOf(v.last?.value?.at(-1)) - 1
-      if (!blowing && !drag && index === -2 && m.dry === 'low')
-        A.tumble(a, cx, cy, r - 12, t * 0.434, false, true, m.key)
+      if (!blowing && !drag && m.dry === 'low') A.tumble(a, cx, cy, r - 12, t * 0.434, false, true, m.key)
       for (let j = 0; j < 2; j++) {
         const xx = cx + r * (j ? 1 : -1) * 0.387
         const yy = cy + r * 0.071 + (blowing ? Math.sin(dt * 27 + j * 3) * 3 : 0)
@@ -1316,8 +1526,9 @@
         A.fabric(a, xx - r * 0.37, yy - r * 0.364, r * 0.723, r * 0.622, count ? 6 : 2)
         if (!count) a.halo(xx, yy, r * 0.38, '#ffbf526a')
         for (let i = 0; i < count; i++) {
-          const X = xx + r * ((i % 3) - 1) * 0.211,
-            Y = yy + r * (Math.floor(i / 3) - 1) * 0.196
+          const cols = count > 9 ? 4 : 3
+          const X = xx + r * ((i % cols) - (cols - 1) / 2) * (cols === 3 ? 0.211 : 0.161),
+            Y = yy + r * (Math.floor(i / cols) - 1) * 0.196
           const k = Math.round(r * 0.054)
           a.ellipse(X, Y, k, k + 1, ink)
           a.ellipse(X, Y, k - 1, k, '#62dfed')
@@ -1496,15 +1707,40 @@
     const cy = top + dh * 0.287
     const clips = tools.picks
     const k = clips.length === 2 ? clips[1] - clips[0] : 0
-    const left = at(clips[0] ?? 0)
+    const origin = clips[0] ?? 0
+    const left = at(k || origin + width <= 4 ? origin : Math.max(0, origin - width))
     p.line(w * 0.037, cy, w * 0.962, cy, ink, 4)
     p.line(w * 0.037, cy, w * 0.962, cy, metal[3], 2)
-    A.fabric(p, left, cy + 6, w * 0.175 * (k || width), dh * 0.4, 6)
+    v.live((a, t) => {
+      const d = v.drag
+      const drag = d?.moved && d.el.classList.contains('lw-peg')
+      const cx = drag ? at(+d.el.dataset.go.at(-1)) : left
+      const end = drag ? ratio(d.x, at(0), at(4)) : cx + w * 0.175 * (k || width)
+      const x0 = Math.min(cx, end)
+      const span = Math.max(27, Math.abs(cx - end))
+      const h = dh * 0.372
+      A.fabric(a, x0, cy + 6, span, h, 6)
+      const thread = cy + h * 0.684
+      a.line(x0 + 3, thread, x0 + span - 3, thread, metal[3], 1, 2)
+      A.fabric(a, x0 - 3, thread + 3, span + 6, h * 0.335, 0)
+      const r = Math.min(span * 0.115, h * 0.112)
+      stud(a, x0 + span * 0.78, thread + h * 0.19, r * 2.71)
+      for (let i = 1; i <= 3; i++) {
+        const progress = (t * 0.87 + 0.283 * i) % 1
+        const xx = x0 + span * (0.188 * i + 0.064)
+        const yy = cy + h + 6 + h * 0.151 * progress
+        a.ellipse(xx, yy, 1, 2, '#7bd6dd')
+        a.rect(xx, yy - 2, 1, 2, white)
+      }
+      for (let i = 0; i < 5; i++) {
+        if (m.sleeve.blocked === i) A.sock(a, at(i), cy + w * 0.073, w * 0.121, 3)
+        const on = drag ? at(i) === cx || Math.abs(end - at(i)) < w * 0.071 : clips.includes(i)
+        clip(a, at(i), cy, 1.6, on)
+      }
+    })
     for (let i = 0; i < 5; i++) {
       const x = at(i)
       const blocked = m.sleeve.blocked === i
-      if (blocked) A.sock(p, x, cy + w * 0.073, w * 0.121, 3)
-      clip(p, x, cy, 1.6, clips.includes(i))
       hot(
         local + 'peg:' + i,
         x,
@@ -1544,6 +1780,14 @@
       } else u.picks.splice(ix, 1)
       if (key !== 'spray') u.picks.sort()
     }
+    if (key === 'move' && /^[0-5]{2}$/.test(value)) {
+      const from = u.picks.indexOf(+value[0])
+      const to = +value[1]
+      if (from >= 0 && !u.picks.includes(to) && to !== L.balance(first(v), m.key).fixed) {
+        u.picks[from] = to
+        u.picks.sort()
+      }
+    }
     if (key === 'brush') {
       u.brush = +value
       delete u.touch
@@ -1551,7 +1795,9 @@
     if (key === 'ask') u.ask = value || ''
     if (key === 'touch') u.touch = +value
     if (key === 'lift') u.lift = !u.lift
+    if (key === 'grab') u.measure = '64'
     if (key === 'tape') u.measure = value
+    if (key === 'span') u.picks = [+value[0], +value[1]].sort()
     if (key === 'pay') u.held = !u.held
     if (key === 'dial') u.dial = (u.dial + (value === 'l' ? 2 : 1)) % 3
     if (key === 'speed') u.speed = rpm[(rpm.indexOf(u.speed) + (value === 'l' ? 2 : 1)) % 3]
@@ -1593,16 +1839,19 @@
     if (cls('lower')) {
       const { width, count } = v.socks
       const steps = ratio(Math.round(Math.abs(d.dx) / width), 1, count - 1)
-      if (Math.abs(d.dx) > Math.max(Math.abs(d.dy), width * 0.21) && steps > 0)
+      if (count > 1 && Math.abs(d.dx) > Math.max(Math.abs(d.dy), width * 0.21) && steps > 0)
         return cmd + 'turn:' + (d.dx > 0 ? 'r' : 'l') + (steps > 1 ? steps : '')
     }
     if (cls('here') && to?.startsWith(cmd + 'press:')) return to
+    if (cls('mist') && target?.dataset.tile !== undefined) return cmd + 'undo'
     if (cls('fabric') && !v.tools.lift && Math.max(Math.abs(d.dx), Math.abs(d.dy)) > v.grid.cell * 0.243) {
       const edge = direction(d.dx, d.dy)
       if ('lr'.includes(edge) ? L.quilt(v.job.folds).across : L.quilt(v.job.folds).down)
         return cmd + 'fold:' + edge
     }
     if (cls('tape') && to?.startsWith(local + 'tape:')) return to
+    if (cls('peg') && to?.startsWith(local + 'peg:') && to !== d.key)
+      return local + 'span:' + d.key.at(-1) + to.at(-1)
     if (cls('coin') && target?.classList.contains('lw-chute')) return cmd + 'coin'
     if (cls('brush')) {
       const n = d.key.at(-1)
@@ -1614,8 +1863,11 @@
     }
     if (cls('streak') && d.rubs) return cmd + 'rub:' + v.tools.brush + d.el.dataset.streak + d.rubs
     if ((cls('slot') || cls('hold')) && slot !== undefined && +slot !== v.drum.hole) {
-      if (v.m.stage === 'spin') return to
-      if (!v.tools.picks.includes(+slot)) return local + 'slot:' + slot
+      if (v.m.stage === 'spin') return +d.el.dataset.slot === v.m.spin.heavy ? to : null
+      if (v.tools.picks.includes(+slot)) return null
+      if (cls('hold')) return local + 'slot:' + slot
+      const from = d.el.dataset.slot
+      if (v.tools.picks.includes(+from)) return local + 'move:' + from + slot
     }
     if (cls('filter') && Math.abs(d.dx) > v.w * 0.067) return cmd + 'lint:' + (d.dx < 0 ? 'l' : 'r')
     if (cls('air') && to?.startsWith(cmd + 'dry:')) return to
@@ -1629,14 +1881,21 @@
     if (!d?.moved) return
     const cls = (name) => d.el.classList.contains('lw-' + name)
     if (cls('brush')) A.brush(p, d.x, d.y, 54, +d.key.at(-1))
-    else if (cls('slot') || cls('hold')) A.fabric(p, d.x - 22, d.y - 14, 43, 28, 0)
-    else if (cls('filter') || cls('streak')) return
-    else if (cls('bundle') || cls('tagged')) A.parcel(p, d.x, d.y + 18, 75, 2)
-    else if (cls('tape')) clip(p, d.x, d.y, 1.86, true)
-    else return
-    p.rect(d.x + 8, d.y + 11, 10, 8, '#bc7359')
-    p.line(d.x + 7, d.y + 7, d.x + 18, d.y + 17, ink, 8)
-    p.line(d.x + 7, d.y + 7, d.x + 18, d.y + 17, '#f6b481', 5)
+    else if (cls('slot') || cls('hold')) {
+      const from = +d.el.dataset.slot
+      if (v.m.stage === 'spin') {
+        if (from !== v.m.spin.heavy) return
+        A.fabric(p, d.x - 22, d.y - 14, 43, 28, 1)
+      } else if (cls('hold') || v.tools.picks.includes(from)) A.fabric(p, d.x - 22, d.y - 14, 43, 28, 0)
+      else return
+    } else if (cls('mist')) {
+      A.brush(p, d.x, d.y, 52, 1)
+      for (let j = 0; j < 14; j++) p.rect(d.x - 17 - j * 1.8, d.y - 14 + Math.sin(j * 117) * j, 2, 2, '#b6fff5ad')
+    } else if (cls('bundle') || cls('tagged')) A.parcel(p, d.x, d.y + 18, 75, 2)
+    else if (cls('tape') || cls('peg')) clip(p, d.x, d.y, 1.86, true)
+    else if (!['filter', 'streak', 'here', 'coin', 'fabric', 'swatch', 'lower', 'slider', 'knob'].some(cls))
+      return
+    A.hand(p, d.x, d.y, v.compact ? 0.927 : 1.2)
   }
   function keys(v, el, x, y) {
     if ((el.classList.contains('lw-pair') || el.classList.contains('lw-lower')) && x && v.socks.count > 1)
@@ -1651,6 +1910,7 @@
   }
   function focus(v) {
     if (v.motion === 'press') return '.lw-here'
+    if (v.motion === 'grab') return '.lw-tape'
     if (v.motion === 'brush') return '.lw-patch,.lw-streak'
     if (v.motion === 'scrub') return '.lw-brush,.lw-peg:not(:disabled)'
     if (['heat', 'soap'].includes(v.motion)) return '[data-slide="' + v.motion + '"]'

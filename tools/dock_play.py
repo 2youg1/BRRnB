@@ -3,7 +3,7 @@ def dock_board(page):
         const s=JSON.parse(localStorage.getItem('shangnanze.2030.game.2'))
         if(!s.dockShift)return null
         const p=Dock.board(s)
-        return {...p,stage:Dock.stage(p)}
+        return {...p,stage:Dock.stage(p),teethMark:p.boxes.map((r,i)=>r?Dock.tension(p,i):null)}
     }""")
 
 
@@ -24,6 +24,10 @@ def finish_dock(page, keyboard=False):
         load = plan["load"]
         if phase == "gate":
             hit("dock:open")
+        elif phase == "mat" and p["damp"]:
+            hit("dock:wipe:"+str(plan["stain"]))
+        elif phase == "scrape":
+            hit("dock:scrape:"+str(plan["stain"]))
         elif phase == "stack":
             i = p["tops"].index(False)
             lid = next(k for k, item in enumerate(load) if item["lid"] == i)
@@ -44,6 +48,11 @@ def finish_dock(page, keyboard=False):
                     page.keyboard.press("Arrow" + arrow)
             page.keyboard.press("Enter")
         elif phase == "tie":
+            pending = next((i for i,k in enumerate(p["bands"]) if k >= 0 and p["teeth"][i] == -1), None)
+            if p["ratchet"] and pending is not None:
+                hit(f"dockview:select:{pending}")
+                hit(f"dock:cinch:{pending}."+str(p["teethMark"][pending]))
+                continue
             i = p["bands"].index(-1)
             hit(f"dockview:select:{i}")
             hit(f"dock:tie:{i}."+str(load[i]["ring"]))

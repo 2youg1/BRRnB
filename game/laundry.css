@@ -236,7 +236,7 @@
     display: none;
   }
 }
-@media (max-width: 619px), (max-aspect-ratio: 109/100) {
+@media (max-width: 473px), (max-aspect-ratio: 109/100) {
   .lw-room {
     font-size: 0.9rem;
   }
@@ -362,6 +362,7 @@
 }
 .lw-lower,
 .lw-here,
+.lw-mist,
 .lw-filter,
 .lw-coin,
 .lw-swatch,
@@ -384,7 +385,7 @@
 .lw-objects:has(.lw-question) .lw-hot:not(.lw-key.lw-warning, [data-go='laundryview:ask:']) {
   pointer-events: none;
 }
-@media (max-width: 619px), (max-aspect-ratio: 109/100) {
+@media (max-width: 473px), (max-aspect-ratio: 109/100) {
   .lw-slot,
   .lw-tiny,
   .lw-wet,
@@ -395,5 +396,43 @@
   .lw-anchor.lw-swatch span {
     padding: 2px;
     font-size: 0.79rem;
+  }
+}
+
+.lw-objects:has(.lw-fabric.lw-grabbed) .lw-corner {
+  opacity: 0;
+}
+
+@media (min-width: 474px) and (max-width: 680px) and (min-aspect-ratio: 109/100) {
+  .lw-anchor span,
+  .lw-copy,
+  .lw-hot,
+  .lw-plain,
+  .lw-tiny,
+  .lw-tag,
+  .lw-led,
+  .lw-wet,
+  .lw-slot span {
+    font-size: 0.8rem;
+    padding: 2px 4px;
+  }
+  .lw-copy b,
+  .lw-clock {
+    font-size: 0.87rem;
+  }
+  .lw-talk {
+    font-size: 0.83rem;
+    bottom: 6px;
+    max-width: 96%;
+  }
+  .lw-copy {
+    gap: 3px;
+  }
+}
+
+@media (max-height: 410px) and (min-width: 474px) {
+  .lw-corner {
+    font-size: 0.66rem;
+    padding: 1px;
   }
 }

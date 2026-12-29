@@ -1174,7 +1174,7 @@
     timed(s, 'workMinutes', j.loadSpent - (j.count ? Dock.handling(j.count) : 0))
     delete s.labor
     if (j.count && s.mode === 'city') Dock.start(s)
-    note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼已点清，车尾对上装货台。' : '领了工牌和手推车。')
+    note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼等着点数，车尾对上装货台。' : '领了工牌和手推车。')
   }
   function action(s, cmd, a, b) {
     assert(s.mode !== 'end')
@@ -1510,6 +1510,7 @@
     } else if (cmd === 'deliver') {
       assert(s.loaded && s.job)
       const j = s.job
+      Dock.dispatch(s)
       const trip = haulMinutes(s, j)
       Bench.start(s, cmd, a, trip, { kind: j.count ? 'drive' : 'local', name: j.name, zone: j.from, to: j.to })
     } else if (cmd === 'shelter') {
