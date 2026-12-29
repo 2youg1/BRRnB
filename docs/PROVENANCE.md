@@ -66,6 +66,8 @@
 
 - [早市和巷口配菜摊](PRODUCE.md)的摊主、街坊、雨棚、部分鲜蔬、游砣秤和装袋用具由项目内[像素绘图](../game/produce-art.js)和[样式](../game/produce.css)绘制。远景取自当前街区的街景图集，其他商品沿用[包装像素画](../game/aisle.js)，拿放、称量、扎口和付款使用已有[拟音](../game/foley.js)。
 
+- [东站旧市彩票站](LOTTERY.md)的林姨、小麻雀、双卷出票机、票面套色画、刮层、文具与手部动作用项目内[像素绘图](../game/lottery-art.js)和[现场交互](../game/lottery-room.js)原创。窗外沿用东站街景，声音复用[已有拟音](../game/foley.js)。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

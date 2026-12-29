@@ -20,7 +20,6 @@
   if (!globalThis.Motorpool) require('./motorpool.js')
   if (!globalThis.Benefits) require('./benefits.js')
   if (!globalThis.Answers) require('./answers.js')
-  if (!globalThis.Lottery) require('./lottery.js')
   if (!globalThis.Energy) require('./energy.js')
   if (!globalThis.AskDesk) require('./assistant.js')
   if (!globalThis.Complications) require('./complications.js')
@@ -1313,7 +1312,7 @@
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
-    if (cmd === 'scratch') return Lottery.act(s, a, api)
+    if (cmd === 'scratch') fail('先到旧市的出票机前挑票。')
     if (cmd === 'energy') return Energy.act(s, a, b, api)
     if (cmd === 'garage') {
       const prior = Garage.model(s),
@@ -1879,7 +1878,6 @@
         !AskDesk.valid(state) ||
         !Energy.valid(state) ||
         !Exposure.valid(state) ||
-        !Lottery.valid(state) ||
         !Benefits.valid(state) ||
         !Kitchen.valid(state) ||
         !Rhinitis.valid(state) ||
