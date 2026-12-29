@@ -505,7 +505,9 @@
       const red = retail?.marked[key]
       const special = red ? Retail.markdown(s, q) : 0
       if (red && !special) cart.reason ||= q.name + '的红签已过，请放回原架。'
-      const amount = q.price * qty - (special ? q.price - special : 0)
+      const cut = id === 'market' ? retail?.cuts?.[key] || 0 : 0
+      if (cut >= q.price * qty) cart.reason ||= '这批调过价，拿回来重新称吧。'
+      const amount = q.price * qty - (special ? q.price - special : 0) - cut
       cart.count += qty
       cart.subtotal += amount
       cart.lines.push({ ...q, qty, amount })

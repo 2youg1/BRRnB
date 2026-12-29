@@ -165,6 +165,7 @@
 
   function condition(row) {
     return [
+      row?.blemish,
       row?.frost >= 900 ? '像在冷处放过' : null,
       row?.warm >= 900 ? '像在暖处放过' : null,
       row?.reheated != null ? '已回热' : null,
@@ -173,7 +174,7 @@
       .join(' · ')
   }
   function season(entry, row) {
-    const n = change(row)
+    const n = change(row) + (row?.blemish ? 5 : 0)
     return n && entry.taste ? { ...entry, taste: Math.max(1, entry.taste - n) } : entry
   }
 
@@ -355,7 +356,7 @@
     }
   }
 
-  function sell(s, cmd, a, b, api) {
+  function sell(s, cmd, a, b, api, spent = 0) {
     api.assert(cmd === 'pantry', '没找到这个摊位。')
     const p = ensure(s)
     expire(s, api)
@@ -375,7 +376,8 @@
     if (a === 'buy') {
       checkMass(s, b, 1)
       api.purchase(s, b, 1, item.name, item.price)
-      api.advance(s, 10)
+      api.advance(s, 10 - spent)
+      if (s.failure) return
       const lot = receive(p, s.t, b, 1, item.days)
       api.note(s, '打包 · ' + item.name, '第 ' + lot.id + ' 批，印着 ' + expiry(lot) + '。')
       return
@@ -532,6 +534,7 @@
       )
         return false
       if (!validTrace(lot)) return false
+      if (lot.blemish !== undefined && !['压伤', '霜斑', '冰水多'].includes(lot.blemish)) return false
       if (lot.arrived !== undefined && (!whole(lot.arrived) || lot.arrived < lot.born || lot.arrived > s.t))
         return false
       if (

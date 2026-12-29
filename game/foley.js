@@ -404,6 +404,23 @@ function action(old, s, args, still = false) {
     if (!still) play('drop', 0.31, 0.13, 1.4)
   } else if (payment) {
     play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'produce') {
+    const cues = {
+      enter: 'step',
+      stall: 'step',
+      slide: 'dial',
+      zero: 'pin',
+      pan: 'bench',
+      flip: 'page',
+      tie: 'canvas',
+      bag: 'hand',
+      bid: 'pencil',
+      pay: 'fold',
+      tag: 'punch',
+      undo: 'latch',
+    }
+    gesture(cues[key] || 'pocket')
+    if (key === 'tag' && !still) gesture('pin', 0.08, 0.7, 1.35)
   } else if (cmd === 'transit') {
     const cues = {
       step: 'step',

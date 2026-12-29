@@ -12,7 +12,9 @@
   if (!globalThis.PowerBay) require('./power-bay.js')
   if (!globalThis.Transit) require('./transit.js')
   if (!globalThis.Retail) require('./retail.js')
+  if (!globalThis.Produce) require('./produce.js')
   const rooms = new Map([
+    ['produce', { rules: Produce, view: () => ProduceRoom, skin: 'produce', stop: '手里有菜，先回到市场口。' }],
     [
       'retrofit',
       { rules: PowerBay, view: () => PowerBayRoom, skin: 'powerbay', stop: '电源工单还在台上，先收好线。' },
