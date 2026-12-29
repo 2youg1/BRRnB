@@ -67,7 +67,13 @@
     const item = q.load[chosen]
     const band = p.bands[chosen]
     if (what === 'land') {
-      const i = p.boxes[chosen] ? Dock.blocked(p, chosen) : -1
+      if (!p.boxes[chosen]) {
+        const due = q.load.find((b) => b.rank === p.landed)
+        return item === due
+          ? '轮到 ' + item.number + ' 号了。从黄线拉上滚筒。'
+          : '这笼先放着。师傅还等着 ' + due.number + ' 号。'
+      }
+      const i = Dock.blocked(p, chosen)
       if (i >= 0) return q.load[i].number + ' 号挡在门口，能先挪到黄线里。'
       if (band !== -1) return item.number + ' 号带子还在。拉下收货台前的棘轮。'
       return '整笼拉上滚筒。还没叫到号，先搁黄线里。'
@@ -297,7 +303,8 @@
     if (['open', 'shut', 'close', 'reopen', 'mat', 'roll', 'nudge', 'free'].includes(key)) return 'swipe'
     if (key === 'lid') return 'lid'
     if (key === 'blade') return 'blade'
-    if (key === 'belt') return 'hook'
+    if (key === 'belt' || (key === 'tie' && code === 'dock:tie:' + m.chosen + '.' + m.p.bands[m.chosen]))
+      return 'hook'
     if (key === 'handle' || key === 'cinch') return 'lever'
     if (key === 'push') return 'fork'
     if (key === 'select' && m.what === 'land') return 'box'

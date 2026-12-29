@@ -52,7 +52,9 @@
     const { portrait, front } = m
     const deskY = front ? Math.floor(h * (portrait ? 0.535 : 0.632)) : m.floor - 1
     const x = front ? w * 0.868 : w * 0.885
-    const k = front ? Math.min(1.58, (w * 0.228) / 48) : Math.min(1.03, (w * 0.16) / 48, (m.floor * 0.66) / 54)
+    const k = front
+      ? Math.min(1.58, (w * 0.228) / 48)
+      : Math.min(1.03, (w * 0.16) / 48, Math.max(0.64, (deskY - 50 / m.unit) / 54))
     const table = front ? round(w * 0.25) : round(w * 0.24)
     const u = w - table
     const waterX = u + (front ? table * 0.17 : table * 0.16)
@@ -70,7 +72,7 @@
         Math.max(31, 25 * waterScale),
         Math.max(35, 31 * waterScale),
         'dk-spot',
-        '接水'
+        '接水 ' + m.water + ' 分'
       )
     if (front) {
       bevel(p, u, deskY, table, end - deskY, '#38656a')
@@ -598,7 +600,8 @@
           b ? '← 铺开' : '卷起 →'
         )
       if (m.p.damp) {
-        m.stain = rect(x + dx * 0.65 - 23, y + dy * (q.stain ? 0.68 : 0.35) - 18, 46, 36)
+        const edge = (q.bed?.h ?? 0) * cell
+        m.stain = rect(x + dx * 0.65 - 23, y + edge + (dy - edge) * (q.stain ? 0.68 : 0.35) - 18, 46, 36)
         const u = mid(m.stain)
         const key = what === 'scrape' ? 'scrape' : 'wipe'
         const v = boundary + (portrait ? 56 : 10)
@@ -835,22 +838,22 @@
     const parked = q.load.flatMap((a, i) => (!m.p.boxes[i] && a.rank >= m.p.landed ? [i] : []))
     for (const [n, i] of parked.entries()) {
       const size = Math.min(h * 0.29, w * 0.23)
-      const a = x + w * (0.135 + n * 0.24)
+      const a = x + w * (parked.length === q.load.length ? (n + 0.5) / parked.length : 0.135 + n * 0.24)
       m.carts[i] = rect(a - size * 0.5, bottom - size * 0.5, size, size * 0.91)
       zone(m, 'dockview:select:' + i, name(q.load[i]) + ' · 暂放', a, bottom, size, size + 4, 'dk-fork')
     }
-    const enough = parked.length < q.load.length - 1
-    zone(
-      m,
-      'dock:park',
-      '黄线暂放',
-      x + w * 0.718,
-      bottom,
-      w * 0.47,
-      park.h,
-      'dk-park',
-      enough ? '黄线暂放' : '暂放'
-    )
+    if (parked.length < q.load.length)
+      zone(
+        m,
+        'dock:park',
+        '黄线暂放',
+        x + w * 0.718,
+        bottom,
+        w * 0.47,
+        park.h,
+        'dk-park',
+        parked.length < q.load.length - 1 ? '黄线暂放' : '暂放'
+      )
     m.park = park
     m.land = pad
   }
