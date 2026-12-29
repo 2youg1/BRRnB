@@ -434,11 +434,8 @@
     }, Provisions.payload(s))
     const bundles = p.store === 'depot'
     const gear = q.lines.find((l) => l.warning)
-    const extra = p.items.reduce(
-      (n, l) => n + (['d03', 'coldbag'].includes(l.id) ? 1200 : ['d04', 'drybox'].includes(l.id) ? 2400 : 0),
-      0
-    )
-    const capacity = Provisions.capacity(s) + extra
+    const capacity = R.capacity(s, p.items)
+    const extra = capacity - Provisions.capacity(s)
     const note =
       q.reason ||
       gear?.warning ||

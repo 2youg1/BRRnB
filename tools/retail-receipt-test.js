@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict')
 for (const file of ['incidents', 'power', 'ledger', 'cargo', 'world', 'slot']) require('../game/' + file + '.js')
 const { command } = require('./retail-service.js')
-const { W, Retail, Slot, Supply } = globalThis
+const { W, Retail, Slot, Supply, Provisions, Pantry } = globalThis
 const home = W.step(W.create(2030), 'leave').s
-function till(loc, items) {
+function till(loc, items, full = false) {
   const t = 18 * W.H
   let s = {
     ...structuredClone(home),
@@ -17,6 +17,11 @@ function till(loc, items) {
     pressureTable: [],
   }
   Supply.tick(s)
+  if (full) {
+    const room = Provisions.capacity(s) - Provisions.payload(s)
+    Pantry.add(s, Math.floor(room / Provisions.mass('meal')))
+    assert(W.validSave(s))
+  }
   const before = structuredClone(s)
   const lines = Object.entries(items).map(([id, qty]) => {
     const q = Retail.product(before, id, 'depot')
@@ -27,6 +32,18 @@ function till(loc, items) {
   for (let i = 0; i < 80; i++) {
     const args = command(s, { store: 'depot', items })
     const result = W.step(s, ...args)
+    if (full && args[1] === 'pay') {
+      const capacity = Retail.capacity(s, s.retailShift.items)
+      if (!items.coldbag && !items.drybox) {
+        assert.match(result.error, /食袋装不下/)
+        assert.strictEqual(result.s, s)
+        assert.deepEqual(s.l, before.l)
+        assert.deepEqual(s.pantry, before.pantry)
+        return
+      }
+      assert.ifError(result.error)
+      assert.equal(Provisions.capacity(result.s), capacity)
+    }
     assert.ifError(result.error)
     s = result.s
     if (s.retailShift.stage === 'receipt') break
@@ -62,4 +79,20 @@ assert.equal(supplies.s.meals, supplies.before.meals + 4)
 assert.equal(supplies.s.heat, supplies.before.heat + 3)
 assert(till(2, { bag: 1 }).s.bedding)
 assert(till(0, { coldbag: 1, drybox: 1 }).s.pantry.box)
+for (const [gear, extra] of [
+  ['coldbag', 1200],
+  ['drybox', 2400],
+]) {
+  for (const items of [
+    { meals: 1, [gear]: 1 },
+    { [gear]: 1, meals: 1 },
+  ]) {
+    const { s, before } = till(4, items, true)
+    assert.equal(s.meals, before.meals + 2)
+    assert.equal(Provisions.capacity(s), Provisions.capacity(before) + extra)
+    assert(Provisions.payload(s) > Provisions.capacity(before))
+    assert(Provisions.payload(s) <= Provisions.capacity(s))
+  }
+}
+assert.equal(till(4, { meals: 1 }, true), undefined)
 console.log('门市收银联、工具箱、两组便当与取暖包、寝具和食袋器具的付款后重载通过。')
