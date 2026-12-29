@@ -5,6 +5,7 @@
   if (!globalThis.Galley) require('./galley.js')
   if (!globalThis.Laundry) require('./laundry.js')
   if (!globalThis.Dock) require('./dock.js')
+  if (!globalThis.Airwave) require('./airwave.js')
   if (!globalThis.Camp) require('./camp.js')
   if (!globalThis.Inn) require('./inn.js')
   if (!globalThis.Forecourt) require('./forecourt.js')
@@ -122,6 +123,10 @@
     ['retail', { rules: Retail, view: () => RetailRoom, skin: 'retail', stop: '还在店里，先送回购物篮。' }],
     ['inn', { rules: Inn, view: () => InnRoom, skin: 'inn', stop: '还在旅店。先从前台出去。' }],
     ['motors', { rules: Motors, view: () => MotorsRoom, skin: 'motors', stop: '先把车场钥匙放回去。' }],
+    [
+      'airwave',
+      { rules: Airwave, ownReceipt: true, view: () => AirwaveRoom, skin: 'airwave', stop: '先把旧票夹好。' },
+    ],
     ['camp', { rules: Camp, view: () => CampRoom, skin: 'camp', stop: '先把车停稳。' }],
     [
       'forecourt',

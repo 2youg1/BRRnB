@@ -367,7 +367,13 @@
   }
   function updateRadio() {
     const target = $('#playing')
-    if (target) target.textContent = Radio.status().playing ? Radio.status().title : '车载电台'
+    if (target)
+      target.textContent =
+        Airwave.waiting(s) && Airwave.parked(s)
+          ? '夜泊 · 有回信'
+          : Radio.status().playing
+            ? Radio.status().title
+            : '车载电台'
   }
   setInterval(updateRadio, 1000)
   function transition(text) {
@@ -1120,7 +1126,7 @@
       case 'job':
         return ['手上这单', job(s.job, true)]
       case 'radio':
-        return ['车载电台', Radio.render()]
+        return ['车载电台', (!onStreet && Airwave.parked(s) ? AirwaveRoom.link(s) : '') + Radio.render()]
     }
     return ['', '']
   }
@@ -1476,6 +1482,7 @@
       path = [dest || 'area:' + s.loc]
     } else if (old.waterpostShift) path = []
     else if (old.lotteryShift) path = ['area:' + s.loc]
+    else if (old.airwaveShift) path = [old.airwaveShift.from]
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
@@ -1762,6 +1769,7 @@
     if (k === 'wallet' && a === 'boost') return run(['mobile', 'door', 'boost'], '', true)
     if (k === 'cabin' && a === 'repair') return run(['mobile', 'door', 'port'], '', true)
     if (k === 'mobile') return run([k, a, b], '', true)
+    if (k === 'airwave' && a === 'enter') return run([k, a, b], '', true)
     const room = Venues.get(get())?.view()
     if (get() === 'energy' && k === 'forecourtview') {
       ForecourtRoom.select(s, a, b)

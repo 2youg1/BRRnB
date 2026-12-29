@@ -925,5 +925,22 @@
     s.story = (Number.isSafeInteger(s.story) ? s.story : 0) + 1
     return show.text
   }
-  globalThis.Nightmail = Object.freeze({ total, edition, preview, play })
+  function reply(s, q, report) {
+    const rows = [
+      ['早班司机', '你写的这个路名，我练车时默了三回。今晚头一回，一个人开到了。'],
+      ['收车的师傅', '你报路名的时候，我听见暖壶盖子跳。开水烧好了。'],
+      ['换灯的人', '刚换完最后一盏灯。路上空，我站在梯子顶上，冲你那一头招了招手。'],
+      ['凌晨送报的', '我也拿废票记事。昨晚那张，被儿子折了只船，停在洗脸盆里。'],
+      ['白手套', '铅笔冻得写不出字，你那个路名我描了好几遍。后来才发现，笔拿反了。'],
+      ['末班车售票员', '这一路只剩下我和一把伞。到站报了两遍，伞也没下车。'],
+      ['小修理铺', '收音机又修好了。谁也没讲话，第一声就听到你的路报。'],
+      ['等交班的', '前车的尾灯一闪一闪，我隔着一条街跟它对了半天暗号。它在等左转。'],
+    ]
+    const draw = WorldSeed.stream(s.seed, 'airwave.reply', q.zone, Math.floor(q.at / W.D))
+    const [who, line] = rows[draw(rows.length)]
+    return (
+      '“往' + report.target + '，' + report.road + '。' + report.condition + '，收到。' + line + '”　——' + who
+    )
+  }
+  globalThis.Nightmail = Object.freeze({ total, edition, preview, play, reply })
 })()
