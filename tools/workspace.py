@@ -65,7 +65,7 @@ def source_files(root=ROOT):
     for path in files:
         rel = path.relative_to(root)
         if ignored(rel, root):
-            raise ValueError(f"tracked local artifact {rel}")
+            raise ValueError(f"tracked local artifact {rel.as_posix()}")
         if path.is_symlink() or not path.resolve().is_relative_to(root):
             raise ValueError(f"linked source file {rel}")
     return sorted(set(files))
