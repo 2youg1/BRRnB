@@ -230,6 +230,7 @@
   function error(text) {
     const box = document.querySelector('.mb-say')
     if (!box) return false
+    if (box.dataset.help && /余额不足|付款码没亮|现金也不够/.test(text)) text = '没扣款。' + box.dataset.help
     message = text
     box.textContent = text
     box.classList.add('mb-error')
@@ -254,7 +255,16 @@
     const overlay = root.querySelector('.mb-controls')
     const hand = CampPixel.create(root.querySelector('.mb-hand'), 612, w, h)
     const layer = CampPixel.create(root.querySelector('.mb-layer'), 912, w, h)
-    const fx = { hand, layer, px, w, h, from: from && { x: from.x * w, y: from.y * h, index: from.index } }
+    const fx = {
+      hand,
+      layer,
+      objects: new Map(),
+      tips: new Map(),
+      px,
+      w,
+      h,
+      from: from && { x: from.x * w, y: from.y * h, index: from.index },
+    }
     let html = ''
     const split = round(h * (shop ? (portrait ? 0.415 : 0.49) : portrait ? 0.567 : 0.555))
     const cc = (x, y, bw, bh) => [x - bw / 2, y - bh / 2, bw, bh]
@@ -304,8 +314,8 @@
         style(rect) +
         '"></button>'
     }
-    function tag(x, y, bw, text, col = cream) {
-      txt(x, y, bw, Math.max(15, 20 / px), text, col, 'mb-tag', 0.94)
+    function tag(x, y, bw, text, col = cream, attached = '') {
+      txt(x, y, bw, Math.max(15, 20 / px), text, col, 'mb-tag' + (attached ? ' mb-on-' + attached : ''), 0.94)
     }
     function lines(rect, rows, pad = 6) {
       const [x, y, bw, bh] = rect
@@ -316,10 +326,22 @@
     function telephone(x, y, hh, st = '', go = '@phone', drag = '', target = '') {
       const ww = hh * 0.58,
         wet = !Moisture.canCharge(s)
-      const status = st || (wet ? 'wet' : W.power(s).usable ? 'on' : 'off')
-      A.phone(v, x, y, ww, hh, status, W.power(s).percent)
+      const status = st || (wet ? (W.power(s).usable ? 'wet' : 'wetOff') : W.power(s).usable ? 'on' : 'off')
+      const draw = (a, u = x, d = y) => A.phone(a, u, d, ww, hh, status, W.power(s).percent)
+      if (drag) fx.objects.set('phone', draw)
+      else draw(v)
+      fx.port = { x, y: y + hh * 0.46 }
       if (!st)
-        txt(x, y - hh * 0.137, ww * 0.67, hh * 0.2, phone(s), W.power(s).usable ? cream : '#b2bdd5', '', 1.16)
+        txt(
+          x,
+          y - hh * 0.137,
+          ww * 0.67,
+          hh * 0.2,
+          phone(s),
+          W.power(s).usable ? cream : '#b2bdd5',
+          'mb-on-phone',
+          1.16
+        )
       hit(
         'phone',
         go,
@@ -328,16 +350,21 @@
         drag,
         target
       )
-      return { x, y: y + hh * 0.46 }
+      return fx.port
     }
     function warmer(x, y, ww, hh) {
       A.item(v, x, y, ww, hh, 'pocket')
       tag(x, y + hh * 0.4, ww + 20, '捂 20 分', amber)
       hit('warm', 'warm', '内袋捂热 20 分钟', cc(x, y, ww + 8, hh + 8))
     }
-    function connector(i, x, y, hh, tip, command) {
+    function connector(i, x, y, hh, tip, command, origin) {
       const ww = hh * 0.67
-      A.tip(v, x, y, ww, hh, tip)
+      const key = 'lead' + i
+      fx.tips.set(key, { origin, tip, hh })
+      fx.objects.set(key, (a) => {
+        A.wire(a, origin.x, origin.y, x, y + hh * 0.44, origin.color, 3, origin.bend)
+        A.tip(a, x, y, ww, hh, tip)
+      })
       const label = tip === '断线' ? '裂口' : tip
       tag(
         x,
@@ -397,7 +424,15 @@
     if (shop) bench(bundle)
     else station(bundle)
     overlay.innerHTML = html
-    root.querySelector('.mb-say').textContent = message || talk(s)
+    const say = root.querySelector('.mb-say')
+    say.textContent = message || talk(s)
+    if (
+      p.phase === 'offer' &&
+      p.plan !== 'boost' &&
+      !Purse.chargeable(s) &&
+      Purse.notes(s) < Mobile.quote(s).fee * 100
+    )
+      say.dataset.help = rescue(s)
     root.style.setProperty('--mb-size', textSize + 'px')
     return fx
   }
@@ -542,13 +577,18 @@
       return
     }
     const port = telephone(x, y, phoneH, st, done ? 'leave' : '@phone')
-    if ((opened || fit || phase === 'verify') && (cell || !opened)) {
-      if (!fit || !cell) A.cell(v, x, y, bw, bh, f.side, phase === 'verify')
+    const pieceY = y + (cell ? 0 : phoneH * 0.319)
+    const pieceH = cell ? bh : phoneH * 0.184
+    b.fx.bench.component = { y: pieceY, h: pieceH }
+    if (st && !cell) A.cell(v, x, y - bh * 0.056, bw, bh * 0.918, f.side, false)
+    if (fit || phase === 'verify') {
+      if (phase === 'verify')
+        b.fx.objects.set('installed', (a) => A.cell(a, x, pieceY, bw, pieceH, f.side, true, !cell))
       else {
         for (let i = 0; i < 3; i++)
           v.rect(
             x + bw * (f.side === '左' ? -0.32 : 0.123) + i * bw * 0.134,
-            y - bh * 0.43,
+            pieceY - pieceH * 0.43,
             Math.max(2, bw * 0.077),
             7,
             amber
@@ -564,18 +604,12 @@
         const confirm = phase === 'verify'
         const tx = confirm ? w * 0.23 : w * (x0 + (portrait ? 0 : i * step)),
           ty = center + (portrait && !confirm ? (i - 1) * span * 0.288 : 0)
-        const dy = ty + nh * 0.44
-        A.wire(
-          v,
-          portrait && !confirm ? tx - 27 : tx - 15,
-          portrait && !confirm ? ty - nh * 0.28 : split - 3,
-          tx,
-          dy,
-          ['#dfaf78', '#6ec4b7', '#c06149'][i],
-          3,
-          8 + i * 3
-        )
-        connector(i, tx, ty, nh, f.leads[i], 'probe')
+        connector(i, tx, ty, nh, f.leads[i], 'probe', {
+          x: portrait && !confirm ? tx - 27 : tx - 15,
+          y: portrait && !confirm ? ty - nh * 0.28 : split - 3,
+          color: ['#dfaf78', '#6ec4b7', '#c06149'][i],
+          bend: 8 + i * 3,
+        })
         if (lead && i === trial) A.bulb(v, tx + nh * 0.35, ty - nh * 0.24, lead === '断线' ? '#eb6842' : mint, 6)
       }
       tag(x, port.y + 7, w * 0.19, '圆口', mint)
@@ -600,10 +634,16 @@
       const rx = w * (portrait ? 0.835 : 0.775)
       A.item(v, rx, center, w * 0.234, Math.min(w * 0.18, span * 0.79), 'bin')
       tag(rx, center + Math.min(w * 0.054, span * 0.19), w * 0.18, cell ? '回收' : '废料', amber)
-      const oh = cell ? bh : bh * 0.59
-      A.cell(v, x, y, bw, oh, f.side, false, !cell)
-      tag(x, y + oh * 0.26, bw + 8, cell ? '旧芯' : '旧贴')
-      hit('used', 'recover', '移到回收口', cc(x, y, bw + 8, oh + 6), 'slide', 'bin')
+      b.fx.objects.set('used', (a, u = x, d = pieceY) => A.cell(a, u, d, bw, pieceH, f.side, false, !cell))
+      tag(x, pieceY + pieceH * 0.26, bw + 8, cell ? '旧芯' : '旧贴', cream, 'used')
+      hit(
+        'used',
+        'recover',
+        '移到回收口',
+        cc(x, pieceY, bw + 8, Math.max(pieceH + 6, 38 / b.fx.px)),
+        'slide',
+        'bin'
+      )
       hit('bin', 'recover', '回收旧件', cc(rx, center, w * 0.23, span * 0.62))
       A.item(
         v,
@@ -620,7 +660,9 @@
         const cx = w * (portrait ? [0.158, 0.835, 0.835] : [0.188, 0.735, 0.852])[i]
         const cy = center + (portrait ? [0, -0.24, 0.24] : [0, 0, 0])[i] * span
         const ph = Math.min(span * (portrait ? 0.369 : 0.56), w * (portrait ? 0.206 : 0.131))
-        A.cell(v, cx, cy, ph * 0.73, ph, item.notch, true, !cell)
+        b.fx.objects.set('part' + i, (a, u = cx, d = cy) =>
+          A.cell(a, u, d, ph * 0.73, ph, item.notch, true, !cell)
+        )
         txt(
           cx,
           cy - ph * 0.042,
@@ -628,7 +670,7 @@
           Math.max(13 / b.fx.px, ph * 0.188),
           item.size,
           ink,
-          '',
+          'mb-on-part' + i,
           0.97
         )
         hit(
@@ -661,7 +703,9 @@
       )
       const penX = w * (portrait ? 0.167 : 0.215),
         penY = center - span * 0.16
-      A.item(v, penX, penY, w * 0.154, Math.min(span * 0.39, w * 0.122), 'pen')
+      b.fx.objects.set('pen', (a, u = penX, d = penY) =>
+        A.item(a, u, d, w * 0.154, Math.min(span * 0.39, w * 0.122), 'pen')
+      )
       tag(penX, penY + span * 0.186, w * 0.194, '签单', amber)
       hit(
         'pen',
@@ -926,17 +970,21 @@
     const connectorTime = phase === 'timing'
     const plugged = offer || connectorTime || phase === 'reel'
     if (plugged) {
-      A.wire(
-        v,
-        bx + 3,
-        by + bh * 0.353,
-        port.x,
-        port.y + 7,
-        '#e9b66a',
-        portrait ? 3 : 4,
-        Math.max(6, span * 0.098)
-      )
-      A.tip(v, port.x, port.y + 6, 12, 17, '圆口')
+      const origin = { x: bx + 3, y: by + bh * 0.353, color: '#e9b66a' }
+      fx.tips.set('reel', { origin, tip: '圆口', hh: 17 })
+      fx.objects.set('reel', (a) => {
+        A.wire(
+          a,
+          origin.x,
+          origin.y,
+          port.x,
+          port.y + 7,
+          origin.color,
+          portrait ? 3 : 4,
+          Math.max(6, span * 0.098)
+        )
+        A.tip(a, port.x, port.y + 6, 12, 17, '圆口')
+      })
       if (offer) {
         tag(port.x, port.y + 11, 70, '拔线', amber)
         hit('reel', 'loosen', '收回线头重新试', cc(port.x, port.y, 56, 42), 'unwire', 'bank')
@@ -953,9 +1001,10 @@
         v.rect(bx - bw * 0.34, by - 3, bw * 0.68, 6, '#1f1830')
         txt(bx, by - bh * 0.183, bw, 17, '应急', cream)
         A.bulb(v, bx - 4, by + bh * 0.153, plugged ? mint : amber, 8)
+        if (offer) hit('bank', '@reader', '应急线盒', cc(bx, by, bw * 1.3, bh))
       } else {
-        A.bank(v, bx, by, bw, bh, level)
-        txt(bx, by - bh * 0.14, bw * 0.52, bh * 0.133, id, ink)
+        fx.objects.set('bank', (a, u = bx, d = by) => A.bank(a, u, d, bw, bh, level))
+        txt(bx, by - bh * 0.14, bw * 0.52, bh * 0.133, id, ink, 'mb-on-bank')
         hit('bank', '@bank', '尾号 ' + id, cc(bx, by, bw, bh), phase === 'guide' ? 'bank' : '')
         if (phase === 'guide') tag(bx, by + bh * 0.584, w * 0.215, '还 ↑', mint)
       }
@@ -967,8 +1016,12 @@
       for (let i = 0; i < 2; i++) {
         const tx = rx + (i - 0.5) * wide,
           ty = center - span * 0.086
-        A.wire(v, bx, by + bh * 0.388, tx, ty + nh * 0.4, i ? '#be6447' : '#a7bbaf', 3, span * (0.29 + i * 0.076))
-        connector(i, tx, ty, nh, f.leads[i], 'wire')
+        connector(i, tx, ty, nh, f.leads[i], 'wire', {
+          x: bx,
+          y: by + bh * 0.388,
+          color: i ? '#be6447' : '#a7bbaf',
+          bend: span * (0.29 + i * 0.076),
+        })
       }
       tag(port.x, port.y + 10, 66, '圆口', mint)
     } else if (offer) {
@@ -979,13 +1032,12 @@
         : !Purse.chargeable(s) || Purse.paperPart(s, required) >= required
           ? 'cash'
           : 'code'
-      fx.payment = type
       const name = card ? '插卡' : type === 'cash' ? '现金' : Purse.paperPart(s, required) > 0 ? '合付' : '扫码'
       const shortfall =
         type === 'cash' ? Math.max(0, required - Purse.notes(s)) : Math.max(0, required - s.l.cash)
       const ww = Math.min(w * 0.229, span * 0.57)
       const hh = ww * 0.78
-      A.item(v, rx, center, ww, hh, type)
+      fx.objects.set('pay', (a, u = rx, d = center) => A.item(a, u, d, ww, hh, type))
       if (shortfall) tag(rx, center - hh * 0.58, w * 0.285, '差 ' + price(shortfall), amber)
       tag(rx, center + hh * 0.51, w * 0.283, name + ' ¥' + q.fee, amber)
       hit('pay', 'pay:' + q.fee, name + ' ¥' + q.fee, cc(rx, center + 5, ww + 10, hh + 15), 'slide', 'reader')
@@ -1028,12 +1080,13 @@
   function pause() {
     release?.()
     release = null
+    current = null
   }
   function mount(_same, still, _clock, play) {
+    const s = current
     pause()
     const root = document.querySelector('.mb-room')
     if (!root) return
-    const s = current
     const signal = new AbortController()
     const listen = (el, key, fn, capture = false) =>
       el.addEventListener(key, fn, { signal: signal.signal, capture })
@@ -1047,6 +1100,8 @@
     const stop = () => {
       if (!drag) return
       drag.el.classList.remove('mb-picked')
+      if (drag.label) drag.label.style.visibility = ''
+      finishEffect?.()
       drag = null
       root.querySelector('.mb-target')?.classList.remove('mb-target')
       fx.hand.ctx.clearRect(0, 0, fx.w, fx.h)
@@ -1081,8 +1136,21 @@
         dy = e.clientY - point[1]
       if (!drag.moved && Math.hypot(dx, dy) < 5 && type !== 'meter') return
       e.preventDefault()
-      drag.moved = true
-      el.classList.add('mb-picked')
+      if (!drag.moved) {
+        drag.moved = true
+        el.classList.add('mb-picked')
+        const say = root.querySelector('.mb-say')
+        if (say.classList.contains('mb-error')) {
+          say.classList.remove('mb-error')
+          message = ''
+          say.textContent = talk(s)
+        }
+        if (fx.objects.has(el.dataset.id)) {
+          finishEffect?.(el.dataset.id)
+          drag.label = overlay.querySelector('.mb-on-' + el.dataset.id)
+          if (drag.label) drag.label.style.visibility = 'hidden'
+        }
+      }
       const box = root.getBoundingClientRect()
       const scale = w / box.width
       x = round((e.clientX - box.left) * scale)
@@ -1140,13 +1208,7 @@
               : type === 'bank' || type === 'dial'
                 ? dest.dataset.go
                 : el.dataset.go
-        if (type !== 'dial') {
-          const cx = round((rect.left + rect.width / 2 - box.left) * scale),
-            cy = round((rect.top + rect.height / 2 - box.top) * scale)
-          const width = round(rect.width * scale),
-            height = round(rect.height * scale)
-          MobileMotion.carry(fx, s, type, el.dataset.id, x, y, cx, cy, width, height, !!dest)
-        }
+        if (type !== 'dial') MobileMotion.carry(fx, el.dataset.id, x, y, dest?.dataset.id)
       }
       root.querySelector('.mb-target')?.classList.remove('mb-target')
       dest?.classList.add('mb-target')

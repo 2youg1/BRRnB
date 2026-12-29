@@ -127,21 +127,30 @@
         const fx0 = fx.from
         const f = Mobile.fixture(s)
         const cx = mix(fx0?.x ?? x - width, x, t)
-        const cy = mix(fx0?.y ?? y, y, t) - arc * H * 0.133
-        A.cell(p, cx, cy, width * 0.57, H * 0.49, f.side, true, s.mobileShift.plan === 'port')
+        const cy = mix(fx0?.y ?? y, fx.bench.component.y, t) - arc * H * 0.133
+        A.cell(
+          p,
+          cx,
+          cy,
+          width * 0.57,
+          mix(H * 0.49, fx.bench.component.h, t),
+          f.side,
+          true,
+          s.mobileShift.plan === 'port'
+        )
         leftX = cx - width * 0.19
         leftY = cy - H * 0.26
       }
       if (stage === 'fit' && action === 'recover' && t < 0.68) {
         const u = t / 0.68
         const cx = mix(x, p.w * 0.77, u)
-        const cy = y - Math.sin(u * Math.PI) * H * 0.16
+        const cy = mix(fx.bench.component.y, y, u) - Math.sin(u * Math.PI) * H * 0.16
         A.cell(
           p,
           cx,
           cy,
           width * 0.55,
-          H * (0.48 - 0.35 * u),
+          mix(fx.bench.component.h, H * 0.13, u),
           Mobile.fixture(s).side,
           false,
           s.mobileShift.plan === 'port'
@@ -229,10 +238,19 @@
             pay: 396,
           }[action] || 0
     const p = fx.layer
-    let running = 0
+    let running = 0,
+      picked = ''
     const start = performance.now()
     function frame(t) {
       p.ctx.clearRect(0, 0, p.w, p.h)
+      for (const [key, draw] of fx.objects) {
+        if (
+          key === picked ||
+          (t < 1 && ((action === 'pull' && key === 'bank') || (action === 'part' && key === 'installed')))
+        )
+          continue
+        draw(p)
+      }
       if (fx.bench) work(p, fx, s, action, t)
       else if (fx.cabinet) current(p, fx, s, action, t)
     }
@@ -244,8 +262,9 @@
     }
     frame(length ? 0 : 1)
     if (length) running = requestAnimationFrame(move)
-    return () => {
-      if (!running) return
+    return (hold = '') => {
+      if (!running && hold === picked) return
+      picked = hold
       cancelAnimationFrame(running)
       running = 0
       frame(1)
@@ -283,65 +302,41 @@
     p.halo(cx, top + h * 0.23, w * 0.7, color + '45')
     return step
   }
-  function carry(fx, s, type, id, x, y, cx, cy, w, h, target) {
+  function carry(fx, id, x, y, target) {
     const p = fx.hand
-    const i = Number(id.at(-1))
-    if (type === 'wire' || type === 'unwire') {
-      const lead = type === 'wire'
-      const tip = lead ? Mobile.fixture(s).leads[i] : '圆口'
-      const c = fx.cabinet
-      const color = !lead ? yellow : c ? (i ? '#be6447' : '#a7bbaf') : ['#dfaf78', '#6ec4b7', '#c06149'][i]
-      const fromX = lead ? cx : c.bx,
-        fromY = lead ? cy + h * 0.27 : c.by + c.bh * 0.39
-      const length = Math.hypot(fromX - x, fromY - y)
-      const hh = lead ? h - 20 : 18
-      A.wire(p, fromX, fromY, x, y + hh * 0.36, color, 3, Math.min(34, 6 + length * 0.093))
-      if (target) p.halo(x, y - 6, 19, tip === '圆口' ? mint + '96' : red + '77')
+    const wire = fx.tips.get(id)
+    if (wire) {
+      const { origin, tip } = wire
+      const hh = target === 'phone' ? Math.min(21, wire.hh) : wire.hh
+      if (target === 'phone') {
+        x = fx.port.x
+        y = fx.port.y + hh * 0.29
+      }
+      const length = Math.hypot(origin.x - x, origin.y - y)
+      const bend = target === 'phone' ? 6 : Math.min(34, 6 + length * 0.093)
+      A.wire(p, origin.x, origin.y, x, y + hh * 0.36, origin.color, 3, bend)
+      if (target) p.halo(x, y - hh * 0.36, 19, tip === '圆口' ? mint + '96' : red + '77')
       A.tip(p, x, y, Math.max(12, hh * 0.67), hh, tip)
-    } else if (type === 'bank') {
-      const { bw, bh } = fx.cabinet
-      A.bank(p, x, y, bw, bh)
-    } else if (id === 'phone') {
-      A.phone(
-        p,
-        x,
-        y,
-        w,
-        h,
-        !Moisture.canCharge(s) ? 'wet' : W.power(s).usable ? 'on' : 'off',
-        W.power(s).percent
-      )
-    } else if (id === 'used' || id.startsWith('part')) {
-      const f = Mobile.fixture(s)
-      const used = id === 'used'
-      A.cell(
-        p,
-        x,
-        y,
-        used ? w - 8 : w * 0.83,
-        used ? h - 6 : h * 0.93,
-        used ? f.side : f.pieces[i].notch,
-        !used,
-        s.mobileShift.plan === 'port'
-      )
-    } else if (id === 'pen') {
-      A.item(p, x, y, w * 0.787, Math.min(h, w * 0.64), 'pen')
-      if (target)
+    } else {
+      fx.objects.get(id)?.(p, x, y)
+      if (id === 'pen' && target) {
+        const w = fx.w * 0.154
         p.path(
           [
             x - w * 0.42,
-            y + h * 0.43,
+            y + w * 0.24,
             x - w * 0.29,
-            y + h * 0.24,
+            y + w * 0.13,
             x - w * 0.27,
-            y + h * 0.39,
+            y + w * 0.23,
             x - w * 0.11,
-            y + h * 0.32,
+            y + w * 0.194,
           ],
           '#923829',
           2
         )
-    } else if (id === 'pay') A.item(p, x, y, w - 10, h - 15, fx.payment)
+      }
+    }
   }
   globalThis.MobileMotion = Object.freeze({ render, thumb, push, carry })
 })()
