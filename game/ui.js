@@ -1045,6 +1045,7 @@
         return ['A·1 学院', Workdesk.academy(s, ui)]
       case 'shift':
         if (Driving.active(s)) return ['货运驾驶室', Bench.view(s, ui)]
+        if (Bench.handoff(s)) return ['货运交接', Bench.view(s, ui, card())]
         return [
           '当班工牌',
           Workdesk.shift(
@@ -1171,7 +1172,9 @@
     const prevFocus = document.activeElement?.dataset?.go
     const venue = Venues.get(key)
     const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
-    const stage = !!venue || driving || key === 'energy' || key === 'curb'
+    const handoff = key === 'shift' && Bench.handoff(s)
+    const newLeg = handoff && oldEl?.querySelector('.wd-haul')?.dataset.leg !== String(s.bench.step)
+    const stage = !!venue || driving || handoff || key === 'energy' || key === 'curb'
     const resting =
       ['settings', 'credits'].includes(key) &&
       path.some(
@@ -1230,6 +1233,7 @@
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (driving ? ' driving' : '') +
+      (handoff ? ' waybill' : '') +
       (driving && key === 'shift' ? ' onroad' : '') +
       (key === 'phone' ? ' homephone' : '') +
       (same ||
@@ -1260,7 +1264,7 @@
     if (wasPlaying && !stage && !resting && !key && !cfg.still)
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
-    if (same && $('.scroll')) $('.scroll').scrollTop = scroll
+    if (same && $('.scroll')) $('.scroll').scrollTop = newLeg ? 0 : scroll
     if (driving && !pending) Cockpit.mount(s, cfg.still, Journey.motion(s))
     else Cockpit.pause()
     if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
@@ -1470,7 +1474,15 @@
     else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
     if (s.mode === 'office' && args[0] === 'take') path = oldPanel.startsWith('drawer:') ? [oldPanel] : []
     persist()
-    render()
+    const steering =
+      args[0] === 'drive' &&
+      s.mode === 'city' &&
+      s.t === old.t &&
+      get() === oldPanel &&
+      !!panels.querySelector(':scope > .stage.driving') &&
+      (Driving.active(s) || (s.journey && !s.journey.bus))
+    if (steering) drawPanel()
+    else render()
     if ((args[0] === 'cat' || (args[0] === 'grocer' && oldPanel === 'cat:food')) && $('.scroll'))
       $('.scroll').scrollTop = 0
     if (args[0] === 'subscribe') Handset.seal(args[1], cfg.still)
