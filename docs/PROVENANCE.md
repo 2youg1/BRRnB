@@ -71,6 +71,7 @@
 - [东站旧市彩票站](LOTTERY.md)的林姨、小麻雀、双卷出票机、票面套色画、刮层、文具与手部动作用项目内[像素绘图](../game/lottery-art.js)和[现场交互](../game/lottery-room.js)原创。窗外沿用东站街景，声音复用[已有拟音](../game/foley.js)。
 
 - [步道留影](HIKE.md)中的冬季海堤、松林、天桥、渡船、灯塔、路人、相机和照片由项目内[像素绘图](../game/hike-art.js)与[现场操作](../game/hike-room.js)原创。沿用游戏[字体](FONTS.md)和[拟音](../game/foley.js)。
+- [避寒站](HAVEN.md)的秦姨、双表、红钉、暖具和窗边铺位由项目内[像素画](../game/haven-art.js)和[场景交互](../game/haven-room.js)绘制。纸图沿用街区坐标和河道，远景取自原有街景图集。复用项目的[像素画笔](../game/camp-pixel.js)、字体和[拟音](../game/foley.js)。
 
 ## 运行依赖
 

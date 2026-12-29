@@ -160,7 +160,11 @@
       if (a === 'walk') {
         assert(b !== p.kind && b !== 'paper', '已经在这里了。')
         start(s, b, api)
-      } else delete s.waterpostShift
+        if (p.fromHaven) s.waterpostShift.fromHaven = true
+      } else {
+        delete s.waterpostShift
+        if (p.fromHaven) Haven.start(s, 'pack')
+      }
     } else if (p.stage === 'gate') {
       if (a === 'hook') {
         assert(free(s, p, b), '门闩横着，还在用。看旁边的空位灯。')
@@ -211,6 +215,7 @@
       !p ||
       Array.isArray(p) ||
       typeof p !== 'object' ||
+      (p.fromHaven !== undefined && p.fromHaven !== true) ||
       !onStreet(s) ||
       s.inside ||
       s.mode !== 'city' ||

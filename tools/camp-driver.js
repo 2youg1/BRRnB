@@ -21,6 +21,8 @@ function gesture(s, kind, minutes) {
   return null
 }
 function play(s, ...args) {
+  const haven = require('./shelter-service.js')
+  if (haven.handles(s, ...args)) return haven.play(s, ...args)
   if (args[0] === 'care') return require('./waterpost-service.js').play(s, ...args)
   const mobile = require('./mobile-service.js')
   if (mobile.handles(s, ...args)) return mobile.play(s, ...args)

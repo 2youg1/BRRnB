@@ -24,7 +24,18 @@
   if (!globalThis.Lottery) require('./lottery.js')
   if (!globalThis.Hike) require('./hike.js')
   if (!globalThis.Post) require('./post.js')
+  if (!globalThis.Haven) require('./haven.js')
   const rooms = new Map([
+    [
+      'haven',
+      {
+        rules: Haven,
+        ownReceipt: true,
+        view: () => HavenRoom,
+        skin: 'haven',
+        stop: '还在避寒站。请带好回执再走。',
+      },
+    ],
     [
       'post',
       { rules: Post, ownReceipt: true, view: () => PostRoom, skin: 'post', stop: '先收好联单再离开窗口。' },
