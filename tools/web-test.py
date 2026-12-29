@@ -11,6 +11,7 @@ from retail_play import shop_one
 from laundry_play import wash_mat
 from workshop_play import service as workshop_service
 from drive_play import road_action, finish_driving
+from pickup_play import finish_pickup
 
 root = Path(__file__).resolve().parents[1]
 save_key = "shangnanze.2030.game.2"
@@ -819,7 +820,7 @@ def test_phone(browser, base, _work):
             play('subscribe','shop',1)
             s.t=18*W.H
             play('open','shop')
-            play('platform','takeout',{items:{t01:1}})
+            play('platform','takeout',Platform.ticket(s,Platform.basket(s,{t01:1}),Pickup.plate(s.loc)))
             s.p.charge=732
           }
           if(!W.validSave(s))throw Error('手机测试存档无效')
@@ -844,7 +845,9 @@ def test_phone(browser, base, _work):
     go('stream:due:1','yes')
     assert data()['t'] == data()['platform']['orders'][0]['due']
     assert data()['p']['charge'] == 350
-    go('nav:aisle:orders','platform:collect:1','close','nav:phone','nav:battery','nav:battery:today')
+    go('nav:aisle:orders','nav:pickup:1')
+    finish_pickup(go,data()['platform']['orders'][0])
+    go('close','nav:phone','nav:battery','nav:battery:today')
     assert '电池健康度' in page.locator('.hs-life').inner_text()
     assert '林檎短剧' in page.locator('.hs-usage-row').all_inner_texts()[0]
     assert not page.locator('.hs-usage-tabs, .hs-usage-plot, .hs-usage-row small').count()

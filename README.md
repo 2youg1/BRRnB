@@ -32,7 +32,7 @@
 
 **想玩最新版，先[下载试玩包](https://github.com/2youg1/BRRnB/releases/latest)。** 在 Assets 中选 `BRRnB-版本号.zip`，完整解压后双击「开始游戏.html」。Linux x64 也可以运行 `./BRRnB`，保留旁边的 `web/` 目录。操作和存档见[享平的第一夜](docs/PLAY.md)。
 
-手机订阅、配送和问答都在本机模拟，只花游戏里的钱。
+手机订阅、配送和问答都在本机模拟，只花游戏里的钱。下单后记好[街角自提柜](docs/PICKUP.md)的门牌，挪了车也得回原街区取货。
 
 <details>
 <summary><b>用 Bun 启动</b></summary>

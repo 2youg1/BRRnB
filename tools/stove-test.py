@@ -1,6 +1,7 @@
 from pathlib import Path
 import runpy
 from stove_play import object_at, touch, steam
+from pickup_play import finish_pickup
 
 web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
 Game, check, key = web["Game"], web["check"], web["save_key"]
@@ -15,7 +16,8 @@ def fixture(game, ids, zone=0, hour=12, delivery=False):
         schedule:[],pressureTable:[],subs:{shop:{tier:2,until:W.D}}})
       for(const id of ids) Provisions.receive(s,Provisions.item(id),1)
       if (delivery) {
-        for(const op of [['platform','takeout',{items:{t01:2}}],['platform','wait',1],['wait',60],['platform','collect',1]]) {
+        const slip=Platform.ticket(s,Platform.basket(s,{t01:2}),Pickup.plate(s.loc))
+        for(const op of [['platform','takeout',slip],['platform','wait',1],['wait',60]]) {
           const r=W.step(s,...op)
           if(r.error)throw Error(r.error)
           s=r.s
@@ -25,9 +27,12 @@ def fixture(game, ids, zone=0, hour=12, delivery=False):
       localStorage[key]=JSON.stringify(s)
     }""", [key,ids,zone,hour,delivery])
     game.reload()
-    game.go('nav:area:'+str(zone),'nav:pantry')
-    if not delivery:
-        game.go('nav:kitchen')
+    game.go('nav:area:'+str(zone))
+    if delivery:
+        game.go('nav:pickup')
+        finish_pickup(game.go,game.data()['platform']['orders'][0])
+    else:
+        game.go('nav:pantry','nav:kitchen')
 
 
 def shot(game,name):

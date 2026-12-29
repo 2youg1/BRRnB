@@ -2789,6 +2789,8 @@
       Icon('pin') +
       '<span><b>' +
       q.address +
+      Pickup.plate(q.zone) +
+      ' 号自提柜' +
       '</b><small>' +
       orderTimes(s, q.due) +
       (current ? ' 已送达' : ' 送达') +
@@ -2814,16 +2816,18 @@
           q.zone === s.loc
             ? ''
             : nav('nav:area:' + q.zone, '前往' + zoneName(q.zone) + Icon('arrow'), 'al-direction')
-        const ctl = nav(
-          q.action === 'wait' ? 'nav:time' : 'platform:collect:' + q.id,
-          '<b>' + q.label + '</b>' + Icon('arrow'),
-          'al-collect',
-          !!q.reason
-        )
         const ready = q.action === 'collect'
-        const meta = [q.express ? '专送' : '普通', capacityLabel(q), q.kind === 'meal' ? '封签打包' : '']
-          .filter(Boolean)
-          .join(' · ')
+        const ctl =
+          '<div class="al-station">' +
+          nav('platform:drop:' + q.id, '弃取', 'al-drop') +
+          (destination ||
+            nav(
+              ready ? 'nav:pickup:' + q.id : 'nav:time',
+              '<b>' + q.label + '</b>' + Icon('arrow'),
+              'al-collect'
+            )) +
+          '</div>'
+        const meta = [q.express ? '专送' : '普通', capacityLabel(q), q.heat].filter(Boolean).join(' · ')
         return (
           '<article class="al-order-card' +
           (ready ? ' al-pick-ready' : '') +
@@ -2831,6 +2835,7 @@
           (q.store || q.name) +
           '</b><span>' +
           q.status +
+          (ready ? ' · ' + Pickup.label(q.slot) + ' 柜' : '') +
           '</span></div>' +
           '<small>' +
           meta +
@@ -2839,7 +2844,7 @@
           '<div class="al-countdown"><span>' +
           (ready ? '余 ' + hours(s, q.expires) + ' 取件' : '约 ' + hours(s, q.due) + ' 送达') +
           '</span><small>取件 ' +
-          q.handling +
+          Math.ceil(q.seconds / 60) +
           ' 分钟</small></div>' +
           '<div class="al-paper">' +
           numbers(q, s) +
@@ -2847,14 +2852,13 @@
           items +
           '</div></div>' +
           (q.reason ? '<p class="al-hold">' + q.reason + '</p>' : '') +
-          destination +
           ctl +
           '</article>'
         )
       })
       .join('')
     const blank =
-      '<div class="al-no-orders">' + truck + '<b>街角取件架还是空的</b><small>新订单会出现在这里。</small></div>'
+      '<div class="al-no-orders">' + truck + '<b>街角自提柜还是空的</b><small>新订单会出现在这里。</small></div>'
     const links =
       nav('nav:aisle:takeout', '叫外卖' + Icon('food'), '') +
       nav('nav:aisle:online', '逛超市' + trolley, '') +
@@ -2911,7 +2915,7 @@
       })
       .join('')
     const pending =
-      !s.phoneOff && orders.length
+      W.power(s).usable && orders.length
         ? nav(
             'nav:aisle:orders',
             truck +
@@ -2929,6 +2933,10 @@
   const expressOffer = (store, express) => {
     const alt = store.express === express ? store.cart : quote(store, express)
     const d = alt.delivery || alt
+    const range = (express ? 2 : 5) * 60
+    const start = d.due - range
+    const end = Math.min(d.due + range, W.end)
+    const prefix = (t) => (Math.floor(store.s.t / W.D) < Math.floor(t / W.D) ? '次日' : '')
     return button(
       'send:' + (express ? '1' : '0'),
       '<b>' +
@@ -2936,23 +2944,37 @@
         ' · ' +
         priceLabel(d.fee) +
         '</b><small>' +
-        d.min +
-        ' 分钟</small>' +
-        (d.kind === 'meal' ? '<small>' + (express ? '单独保温袋' : '拼单配送') + '</small>' : ''),
+        prefix(start) +
+        W.clock(start) +
+        '–' +
+        (prefix(start) ? '' : prefix(end)) +
+        W.clock(end) +
+        '</small>' +
+        (d.kind === 'meal' ? '<small>' + d.heat + '</small>' : ''),
       'al-speed',
       'aria-pressed="' + (store.express === express) + '"'
+    )
+  }
+  function destination(store) {
+    const q = store.cart.delivery
+    if (!q || store.panel !== 'cart') return ''
+    const plate = Pickup.plate(q.zone)
+    return (
+      '<label class="al-plate"><span><small>' +
+      q.address +
+      '</small>' +
+      '<b>自提柜　' +
+      plate +
+      ' 号</b></span><span>填门牌<input inputmode="numeric" aria-label="自提柜门牌" maxlength="2" autocomplete="off" placeholder="__" value="' +
+      store.plate +
+      '"></span></label>'
     )
   }
   function postage(store) {
     const q = store.cart.delivery
     if (!q) return ''
     const mode = '<div class="al-speeds">' + expressOffer(store, false) + expressOffer(store, true) + '</div>'
-    const info =
-      capacityLabel(q) +
-      ' · 取件 ' +
-      q.handling +
-      ' 分钟' +
-      (q.kind === 'meal' ? ' · 送到取餐架' : q.large ? ' · 大件送货' : '')
+    const info = capacityLabel(q) + ' · 取件 ' + q.handling + ' 分钟' + (q.large ? ' · 大件柜' : ' · 街角自提柜')
     return (
       mode +
       '<small class="al-mass">' +
@@ -3024,10 +3046,26 @@
   }
   function basket() {
     const items = { ...current?.items }
-    if (current?.takeout) return { items, express: current.express }
-    return current?.channel === 'online'
-      ? { items, coupon: current.coupon, express: current.express }
-      : { items, coupon: !!current?.coupon }
+    if (current?.cart?.delivery) return Platform.ticket(current.s, current.cart, current.plate)
+    return { items, coupon: !!current?.coupon }
+  }
+  function approval() {
+    const { cart: q, plate, s } = current
+    return [
+      (q.kind === 'meal' ? q.store : '城南仓') + ' · ' + q.count + ' 件',
+      q.address +
+        plate +
+        ' 号自提柜，预计 ' +
+        orderTimes(s, q.due) +
+        ' 送达。' +
+        (q.express ? '专送' : '配送') +
+        ' ¥' +
+        q.fee +
+        '，' +
+        orderTimes(s, q.expires) +
+        ' 前取，逾期或弃取不退款。',
+      '电子支付 ¥' + q.total,
+    ]
   }
   const quote = (store, express = store.express) =>
     store.takeout
@@ -3066,6 +3104,7 @@
       items: {},
       coupon: false,
       express: false,
+      plate: '',
       panel: '',
       sort: 'shelf',
       scroll: 0,
@@ -3615,20 +3654,23 @@
         : ''
     if (store.takeout)
       return (
+        destination(store) +
+        total +
         '<div class="al-lines">' +
         (rows ||
           '<div class="al-empty">' + truck + '<b>从一份主食开始</b><small>同一家店最多打包八份。</small></div>') +
-        '</div>' +
-        total
+        '</div>'
       )
     const description = shop.open ? shop.text : shop.reason
     const bill = '<p class="al-policy">' + Grocer.voucherText + '</p>'
     return (
+      destination(store) +
+      (cart.delivery ? total : '') +
       '<div class="al-lines">' +
       (rows || empty) +
       '</div>' +
       offer +
-      total +
+      (cart.delivery ? '' : total) +
       bill +
       '<p class="al-policy">' +
       description +
@@ -3666,7 +3708,10 @@
         : online(store)
           ? '¥100 起送'
           : '结账约 ' + shop.min + ' 分钟'
-    const message = cart.count ? cart.reason : shop.reason
+    const wrong = cart.delivery && store.panel === 'cart' && store.plate !== Pickup.plate(store.s.loc)
+    const message =
+      (cart.count ? cart.reason : shop.reason) ||
+      (wrong && store.plate.length === 2 ? '门牌对不上，请照蓝牌填。' : '')
     const alert = message ? '<small class="al-warning" role="status">' + message + '</small>' : ''
     const preview = button(
       store.panel === 'cart' ? 'return' : 'cart',
@@ -3678,9 +3723,9 @@
       ? button('cart', '看配送' + Icon('arrow'), 'al-pay', cart.count ? '' : 'disabled')
       : nav(
           store.takeout ? 'platform:takeout' : 'grocer:' + channel,
-          (online(store) ? '确认下单' : '去结账') + Icon('arrow'),
+          (wrong ? '先填门牌' : online(store) ? '确认下单' : '去结账') + Icon('arrow'),
           'al-pay',
-          !!cart.reason
+          !!cart.reason || !!wrong
         )
     return alert + preview + pay
   }
@@ -3995,6 +4040,14 @@
     document.addEventListener('input', (event) => {
       const field = event.target
       const root = field.closest('.al-store')
+      if (current && root && !root.closest('[inert]') && field.matches('.al-plate input') && !event.isComposing) {
+        current.plate = field.value = field.value
+          .normalize('NFKC')
+          .replace(/[^0-9]/g, '')
+          .slice(0, 2)
+        root.querySelector('.al-counter').innerHTML = counter(current)
+        return
+      }
       if (
         !current ||
         !root ||
@@ -4028,7 +4081,7 @@
       }
     })
     document.addEventListener('compositionend', (event) => {
-      if (event.target.matches('.al-search input'))
+      if (event.target.matches('.al-search input,.al-plate input'))
         event.target.dispatchEvent(new Event('input', { bubbles: true }))
     })
     document.addEventListener('click', (event) => {
@@ -4044,6 +4097,13 @@
         if (!root || root.closest('[inert]')) return
         if (event.isComposing || event.keyCode === 229) {
           event.stopImmediatePropagation()
+          return
+        }
+        if (event.target.matches('.al-plate input')) {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            root.querySelector('.al-pay:not(:disabled)')?.focus()
+          }
           return
         }
         if (event.target.matches('.al-search input')) {
@@ -4106,5 +4166,5 @@
   const view = (s, ui, channel = 'shop') => (channel === 'orders' ? deliveries(s) : render(market(s, channel)))
   const bag = (s) => boxes(s) + render(market(s, 'bag'))
   const facts = (s, item) => calories({ s, tier: W.instrument(s, 'body') }, item)
-  globalThis.Aisle = Object.freeze({ art, view, bag, basket, clear, dish: mealIcon, links, facts })
+  globalThis.Aisle = Object.freeze({ art, view, bag, basket, approval, clear, dish: mealIcon, links, facts })
 })()

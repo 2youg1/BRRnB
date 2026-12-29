@@ -576,7 +576,7 @@
       for (const line of q.lines)
         if (line.category !== 'bedding') p.used[line.category] = (p.used[line.category] || 0) + line.qty
     if (online ? q.voucher : q.discount) p.coupon = null
-    if (online) Platform.book(s, q, api)
+    if (online) Platform.book(s, q, api, request)
     else {
       const warm = s.warming
       s.warming = true

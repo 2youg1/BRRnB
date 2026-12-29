@@ -743,6 +743,7 @@
     return (
       marked +
       street +
+      Pickup.link(s, ui) +
       (s.waypoint !== 'post-' + n ? Post.link(s, ui) : '') +
       CatView.link(s, ui, true) +
       CatView.vetLink(s, ui, n) +
@@ -1346,6 +1347,10 @@
     }
     if (k === 'post' && !Dispatch.desk(s)) k = 'dispatch'
     if (k === 'aisle:market') return run(['produce', 'enter', 'market'], '', true)
+    if (k.startsWith('pickup:')) {
+      PickupRoom.route(+k.slice(7))
+      k = 'pickup'
+    }
     if (k === 'aisle:shop' || k === 'aisle:mart' || k === 'aisle:depot')
       return run(['retail', 'door', k.slice(6)], '', true)
     if (get().startsWith('battery:') && k.startsWith('battery:')) path.pop()
@@ -1447,6 +1452,7 @@
     else if (old.transitShift?.kind === 'stroll') path = ['time:street']
     else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
     else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
+    else if (old.pickupShift) path = [args[1] === 'sign' ? 'pantry' : 'area:' + s.loc]
     else if (old.retailShift)
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
     else if (old.mobileShift && !s.bench && !s.shift)
@@ -1548,6 +1554,7 @@
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
     const echo = r.events.find((e) => e.title === '走神')
+    const packageReady = Platform.arrival(old, s)
     const reel = r.events.find((e) => e.title === '林檎短剧')
     const call = r.events.find((e) => e.title === '跑一趟 · 未接来电' || e.title === '已回电')
     const setback = r.events.find((e) => /· (退件记录|空班记录)/.test(e.title))
@@ -1578,6 +1585,7 @@
       show('喝得太少，舌头干得发涩，站起来有点晕。', true)
     else if (setback && s.mode === 'city') show(setback.title + '　暂停派工', true)
     else if (call && s.mode === 'city') show(call.text)
+    else if (packageReady && s.mode === 'city') show('取件通知 · ' + Platform.notice(s, packageReady))
     else if (sensation) show(sensation)
     else if (echo && s.mode === 'city') show(echo.text)
     else if (reel && s.mode === 'city' && (args[1] !== 'next' || !power(s).usable || !level(s, 'fun')))
@@ -1662,7 +1670,7 @@
       return
     }
     if (
-      s?.phoneOff &&
+      (s?.phoneOff || (s && k === 'nav' && a === 'aisle' && !power(s).usable)) &&
       (k === 'app' ||
         (k === 'nav' &&
           (['plan', 'plans', 'assistant', 'app'].includes(a) ||
@@ -1747,6 +1755,8 @@
       return
     }
     if (!s) return
+    if ((k === 'grocer' && a === 'online') || (k === 'platform' && a === 'takeout'))
+      return confirm(...Aisle.approval(), [k, a, Aisle.basket()], 'aisle:orders')
     if (k === 'pantry' && a === 'buy') return run(['produce', 'enter', b], '', true)
     if (k === 'pantry' && Object.hasOwn(Pantry.gear, a)) return nav('aisle:depot')
     if (k === 'care' && ['shelter', 'clinic'].includes(a) && Haven.street(s) && !Venues.active(s))
@@ -2009,15 +2019,12 @@
         break
       }
       case 'grocer':
-        run([k, a, Aisle.basket()], a === 'online' ? 'aisle:orders' : 'pantry', true)
+        run([k, a, Aisle.basket()], 'pantry', true)
         break
       case 'platform':
         if (a === 'wait') return nav('time')
-        run(
-          [k, a, a === 'takeout' ? Aisle.basket() : Number(b)],
-          ['collect', 'eat', 'reheat'].includes(a) ? 'pantry' : 'aisle:orders',
-          true
-        )
+        if (a === 'drop') return confirm(...PickupRoom.confirm(s, a, b), [k, a, Number(b)], 'aisle:orders')
+        run([k, a, Number(b)], ['eat', 'reheat'].includes(a) ? 'pantry' : 'aisle:orders', true)
         break
       case 'bar': {
         if (['soft', 'return', 'sip', 'savor'].includes(a)) BarRoom.request(s, [k, a], { fee, confirm, show })

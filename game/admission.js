@@ -41,7 +41,7 @@
     phoneActions.has(cmd) ||
     (cmd === 'wallet' && ['mobile', 'paper', 'bill'].includes(a)) ||
     (['borrow', 'repay'].includes(cmd) && a === 'app') ||
-    (cmd === 'platform' && ['takeout', 'wait'].includes(a)) ||
+    (cmd === 'platform' && ['takeout', 'wait', 'drop'].includes(a)) ||
     (cmd === 'grocer' && a === 'online') ||
     (cmd === 'civic' && ['auto', 'manual', 'online', 'call'].includes(a)) ||
     (cmd === 'resale' && a === 'contact')

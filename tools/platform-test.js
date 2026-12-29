@@ -33,11 +33,12 @@ function refuse(s, ...args) {
   assert.deepEqual(roundtrip(r.s), old)
   assert.deepEqual(r.events, [])
 }
-const next = (s, cmd, id = 1) => apply(s, 'platform', cmd, id)
+const station = require('./pickup-service.js')
+const next = (s, cmd, id = 1) => (cmd === 'collect' ? station.visit(s, apply, id) : apply(s, 'platform', cmd, id))
 const pickup = (s, id) => next(next(s, 'wait', id), 'collect', id)
-const send = (s, items, express = false) => apply(s, 'platform', 'takeout', { items, express })
+const send = (s, items, express = false) => apply(s, 'platform', 'takeout', station.meal(s, items, express))
 const mart = (s, items, express = false, coupon = false) =>
-  apply(s, 'grocer', 'online', { items, coupon, express })
+  apply(s, 'grocer', 'online', station.mart(s, items, express, coupon))
 const checks = () => {
   const v = P.split({ kind: 'meal', minutes: 24, subtotal: 20 })
   assert.deepEqual([v.total, v.merchant, v.fee, v.commission, v.rider, v.platform], [28, 13, 8, 7, 4, 11])

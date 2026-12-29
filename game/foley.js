@@ -398,6 +398,10 @@ const marks = new Map(Object.entries(actions).flatMap(([tone, names]) => names.s
 function action(old, s, args, still = false) {
   if (!enabled || paused || playing !== 'street' || s?.mode !== 'city' || !context || volumePref <= 0) return
   const [cmd, key] = args
+  if (Platform.arrival(old, s)) {
+    gesture('pin', 0.04, 1.3)
+    gesture('pin', 0.21, 1.2, 1.32)
+  }
   const pocket = cmd === 'rhinitis' && key === 'pocket'
   const now = context.currentTime
   const payment = cmd === 'aiPlan' || cmd === 'subscribe'
@@ -510,6 +514,12 @@ function action(old, s, args, still = false) {
         feed: 'mist',
         leave: 'fold',
       }[key] || 'tap'
+    )
+  } else if (cmd === 'pickup') {
+    gesture(
+      { open: 'latch', pull: 'bench', tear: 'fold', lift: 'page', pack: 'pocket', sign: 'punch', leave: 'step' }[
+        key
+      ] || 'dial'
     )
   } else if (cmd === 'retail') {
     const sound = {

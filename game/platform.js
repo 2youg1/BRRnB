@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Pickup) require('./pickup.js')
   const plain = (v) =>
     v !== null &&
     typeof v === 'object' &&
@@ -12,6 +13,8 @@
   const bulky = (id) => Object.hasOwn(beds, id)
   const state = (s) => (s.platform ??= { serial: 0, orders: [], food: [] })
   const pending = (s) => s.platform?.orders || []
+  const receipt = (v) => '邻里购 #' + v.id + ' · ' + v.store
+  const record = (v, status) => '第 ' + v.id + ' 单' + status
   const stored = (s) => s.platform?.food || []
   const position = (z) =>
     W.zones[z][0] + ' · ' + (globalThis.Blocks?.hubs[z]?.name || Shangnanze.streets[z][0]) + '门外'
@@ -136,7 +139,7 @@
         key: '5/' + id,
         stock: reason ? 0 : 1,
         reason,
-        detail: '车边交接，签收后替换当前铺盖。',
+        detail: '自提柜取件，签收后替换当前铺盖。',
         origin: W.zones[5][0],
         hint: '每单一件，旧铺盖不退钱。',
       }
@@ -188,7 +191,7 @@
     const bed = lines.find((row) => bulky(row.id))
     if (bed) {
       if (s.loaded) return '先卸货再收寝具。'
-      if (Garage.model(s) === 'none') return '车不在身边，寝具放不下。'
+      if (Garage.model(s) === 'none' || s.parking?.hold) return '车不在身边，寝具放不下。'
       if (Fabrics.owns(s, bed.id)) return '已有这件寝具。'
     }
     return Provisions.canReceive(
@@ -288,6 +291,7 @@
         reason = '加上待取餐食，食袋位置不够。'
     }
     if (!reason && s.t + (min + handling) * 60 > W.end) reason = '赶不上冬季结束前签收。'
+    if (!reason && due + handling * 60 >= expires) reason = '路上太久，站点清退前赶不上取件。'
     if (!reason && money.total * 100 > network.limit)
       reason = '本区信号弱，线上单笔限 ¥' + network.limit / 100 + '。换个街区再试。'
     if (!reason && money.total * 100 > W.digital(s)) reason = '电子余额不足。'
@@ -343,15 +347,37 @@
     const delivery = parcel(s, 'meal', cart, express)
     return { ...cart, ...delivery, delivery }
   }
-  function book(s, q, api) {
+  function stamp(s, q) {
+    return JSON.stringify([
+      s.t,
+      s.loc,
+      s.platform?.serial || 0,
+      q.kind,
+      q.express,
+      q.due,
+      q.total,
+      q.voucher,
+      q.lines.map((v) => [v.id, v.qty, v.price]),
+    ])
+  }
+  function ticket(s, q, plate) {
+    const items = Object.fromEntries(q.lines.map((l) => [l.id, l.qty]))
+    return { items, express: q.express, coupon: !!q.voucher, plate, stamp: stamp(s, q) }
+  }
+  function book(s, q, api, request) {
+    api.assert(request.plate === Pickup.plate(s.loc), '门牌不对。请照蓝牌填两位号码。')
+    api.assert(request.stamp === stamp(s, q), '这张报价已过，请重新核对配送单。')
     const p = state(s)
     const lines = q.lines.map(({ id, price, qty }) => ({ id, price, qty }))
     const v = q.delivery
     const id = ++p.serial
     const name = v.kind === 'meal' ? store(v.from) : '城南仓'
-    const order = { id, placed: s.t, lines, ...v }
+    const order = { id, placed: s.t, lines, ...v, plate: request.plate }
+    const assigned = Pickup.slots(s, [...p.orders, order])
+    for (const previous of p.orders) previous.slot ??= assigned.get(previous.id)
+    order.slot = assigned.get(id)
     api.energy(s, 28, 'shop')
-    api.pay(s, '邻里购 #' + id + ' · ' + name, v.total, true)
+    api.pay(s, receipt(order), v.total, true)
     p.orders.push(order)
     api.advance(s, 2)
     api.note(
@@ -369,10 +395,12 @@
         W.when(v.due) +
         ' 到' +
         v.address +
-        '。'
+        order.plate +
+        ' 号自提柜。'
     )
   }
   function orders(s) {
+    const assigned = Pickup.slots(s, pending(s))
     return pending(s).map((v) => {
       const lines = v.lines.map((q) => ({ ...item(v.kind, q.id), ...q, amount: q.qty * q.price }))
       const items = Object.fromEntries(lines.map((l) => [l.id, l.qty]))
@@ -380,20 +408,26 @@
       const meal = v.kind === 'meal'
       const status = ready ? '已到站' : '配送中'
       const action = ready ? 'collect' : 'wait'
-      const hot = meal && Math.max(s.t, v.due) + v.handling * 60 < v.hotUntil
+      const seconds = Pickup.remaining(v)
+      const hot = meal && Math.max(s.t, v.due) + seconds < v.hotUntil
       const heat = meal ? (v.express ? '单独保温袋' : '拼单配送') : ''
-      const label = ready ? (meal ? '取餐' : '搬回包裹') : '打发时间'
+      const label = ready ? '去自提柜' : '打发时间'
       const wait = Math.max(0, Math.ceil((v.due - s.t) / 60))
       const reason =
         s.loc !== v.zone
           ? '要回到' + v.address + '签收。'
           : !ready
             ? ''
-            : s.t + v.handling * 60 >= v.expires
-              ? '来不及签收，站点即将清退。'
-              : receiveIssue(s, v.kind, lines)
+            : s.t + seconds > W.end
+              ? '来不及在冬季结束前搬走。'
+              : s.t + seconds >= v.expires
+                ? '来不及签收，站点即将清退。'
+                : receiveIssue(s, v.kind, lines)
       return {
         ...v,
+        plate: Pickup.plate(v.zone),
+        slot: assigned.get(v.id),
+        seconds,
         status,
         action,
         hot,
@@ -444,15 +478,31 @@
         }
       })
   }
+  function arrival(old, s) {
+    return pending(s).find((q) => q.arrived && !pending(old).some((v) => v.id === q.id && v.arrived))
+  }
+  function notice(s, q) {
+    const slot = q.slot ?? Pickup.slots(s, pending(s)).get(q.id)
+    return (
+      q.address + Pickup.plate(q.zone) + ' 号 · ' + Pickup.label(slot) + ' 柜，' + W.when(q.expires) + ' 前取。'
+    )
+  }
+  function reserveSlots(s) {
+    const orders = pending(s)
+    if (!orders.some((q) => q.slot === undefined)) return
+    const assigned = Pickup.slots(s, orders)
+    for (const q of orders) q.slot = assigned.get(q.id)
+  }
   function tick(s, api) {
     const p = s.platform
     if (!p) return
+    reserveSlots(s)
     for (const order of p.orders) {
       if (s.t >= order.expires) {
         if (!s.phoneOff) api.note(s, '取件逾时', '第 ' + order.id + ' 单已清退，小票过期，不退款。')
       } else if (s.t >= order.due && !order.arrived && W.power(s).usable) {
         order.arrived = true
-        api.note(s, '第 ' + order.id + ' 单到了', order.address + '，请在 ' + W.when(order.expires) + ' 前取走。')
+        api.note(s, '第 ' + order.id + ' 单到了', notice(s, order))
       }
     }
     p.orders = p.orders.filter((v) => s.t < v.expires)
@@ -461,11 +511,21 @@
       api.note(s, '餐盒过期', old.map((r) => mealInfo(r.sku).name + ' × ' + r.qty).join('、') + '。')
     p.food = p.food.filter((v) => s.t < v.expires)
   }
+  function drop(s, v, api) {
+    reserveSlots(s)
+    s.platform.orders = pending(s).filter((q) => q.id !== v.id)
+    api.note(s, record(v, '弃取'), v.store + ' · ' + v.name + '，实付 ¥' + v.total + '，不退款。')
+  }
   function collect(s, v, api) {
     const p = s.platform
-    p.orders = p.orders.filter((q) => q.id !== v.id)
-    api.advance(s, v.handling, 'handling')
+    api.advance(s, v.seconds / 60, 'handling')
     if (s.failure) return
+    const issue = receiveIssue(s, v.kind, v.lines)
+    if (issue) {
+      api.note(s, record(v, '放回柜中'), issue)
+      return
+    }
+    p.orders = p.orders.filter((q) => q.id !== v.id)
     for (const line of v.lines) {
       if (v.kind === 'meal') {
         const row = {
@@ -487,10 +547,11 @@
     }
     api.note(
       s,
-      '第 ' + v.id + ' 单签收',
+      record(v, '签收'),
       v.lines.map((l) => l.name + ' × ' + l.qty).join('、') +
         (v.kind === 'meal' ? (v.hotUntil > s.t ? '。盒底还热着。' : '。隔着袋子摸了摸，已经凉了。') : '。')
     )
+    return true
   }
   function act(s, cmd, a, b, api) {
     if (cmd !== 'platform') return false
@@ -510,7 +571,7 @@
       if (need % 2) halves[z] = W.day(s)
       else delete halves[z]
       for (const line of q.lines) if (line.supply) Supply.remove(s, line.supply, z, line.qty, 'sold')
-      book(s, q, api)
+      book(s, q, api, b)
     } else if (a === 'reheat') {
       const row = stored(s).find((v) => String(v.id) === String(b))
       api.assert(row && variant(row.sku) < 2, '这里只能回热外卖主食。')
@@ -538,10 +599,15 @@
     } else {
       const v = orders(s).find((v) => v.id === +b)
       api.assert(v, '这张小票已经结清了。')
-      api.assert(v.action === a, a === 'wait' ? '已经到了。' : '还在路上。')
+      if (a === 'drop') {
+        api.assert(W.power(s).usable, '手机没亮。可以去街边自提柜办弃取。')
+        drop(s, v, api)
+        return true
+      }
+      api.assert(a === 'wait', '到自提柜开门，点清实物再签收。')
+      api.assert(v.action === 'wait', '已经到了。')
       api.assert(!v.reason, v.reason)
-      if (a === 'wait') api.advance(s, v.wait)
-      else collect(s, v, api)
+      api.advance(s, v.wait)
     }
     return true
   }
@@ -550,7 +616,7 @@
     if (p === undefined) return true
     if (
       !plain(p) ||
-      !int(p.serial) ||
+      !int(p.serial, 0, W.end) ||
       !Array.isArray(p.orders) ||
       p.orders.length > 3 ||
       !Array.isArray(p.food) ||
@@ -564,6 +630,7 @@
     )
       return false
     const ids = new Set()
+    const slots = new Set()
     const uid = (v) => plain(v) && int(v.id, 1, p.serial) && !ids.has(v.id) && !!ids.add(v.id)
     for (const r of p.food) {
       if (!plain(r) || !Pantry.validBox(r, s.t)) return false
@@ -602,16 +669,35 @@
       )
         return false
       const meal = r.kind === 'meal'
+      if (r.plate !== undefined && (r.plate !== Pickup.plate(r.zone) || r.slot === undefined)) return false
+      if (
+        r.slot !== undefined &&
+        (!int(r.slot, r.large ? 7 : 1, r.large ? 9 : 6) || slots.has(r.slot) || !slots.add(r.slot))
+      )
+        return false
+      if (r.checked !== undefined && !int(r.checked, 0, r.lines.length)) return false
+      if (r.lifted !== undefined && (r.lifted !== true || r.lines.length < 2 || r.checked !== r.lines.length - 1))
+        return false
       if (
         !int(r.handling, 1, 100) ||
         !int(r.minutes, 0, 600) ||
         !int(r.min, 2, 700) ||
         r.due !== r.placed + r.min * 60 ||
-        !int(r.hotUntil, 0, r.due + W.H)
+        !int(r.hotUntil, 0, r.due + W.H) ||
+        (r.arrived && s.t < r.due) ||
+        (r.checked !== undefined && s.t < r.due + Pickup.spent(r))
       )
         return false
       if (r.address !== position(r.zone) || r.store !== (meal ? store(r.from) : '城南仓') || r.reason !== '')
         return false
+      if (
+        !s.l.entries.some(
+          (e) =>
+            e.label === receipt(r) && e.amount === -r.total * 100 && e.at === r.placed && e.channel === 'mobile'
+        )
+      )
+        return false
+      if (s.history.some((e) => e.title === record(r, '签收') || e.title === record(r, '弃取'))) return false
       let subtotal = 0,
         count = 0,
         grams = 0,
@@ -645,7 +731,13 @@
         bed > 1 ||
         (meal && !main) ||
         r.grams !== grams ||
-        r.litres !== decimal(litres)
+        r.litres !== decimal(litres) ||
+        r.large !== (r.litres > 34 || grams > 9000) ||
+        r.handling !== (meal ? 3 : 5) + Math.floor(grams / 2800) + Math.floor(r.litres / 14) ||
+        r.expires !==
+          (meal
+            ? r.placed + 6 * W.H
+            : r.due + (r.lines.some((l) => item('mart', l.id).days === 1) ? 8 : 16) * W.H)
       )
         return false
       if (!int(r.pack, 0, 1000) || !int(r.discount, 0, subtotal) || r.subtotal !== subtotal) return false
@@ -654,6 +746,12 @@
     return true
   }
   globalThis.Platform = Object.freeze({
+    ticket,
+    position,
+    notice,
+    arrival,
+    collect,
+    drop,
     split,
     home,
     meals,
