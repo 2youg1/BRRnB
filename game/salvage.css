@@ -1,0 +1,136 @@
+.sheet.salvage {
+  background: #111320;
+}
+.sl-room {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  color: #ffefcf;
+  font:
+    var(--sl-text, 17px)/1.2 'Fusion Pixel SC',
+    'Beicang Sans',
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.sl-room canvas,
+.sl-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.sl-room canvas,
+.sl-word {
+  pointer-events: none;
+}
+.sl-field .sl-word {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  text-shadow: none;
+  font-weight: normal;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.sl-room button.sl-object {
+  min-width: 0;
+  min-height: 0;
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.sl-room .sl-object[data-drag] {
+  cursor: grab;
+}
+.sl-room .sl-object[data-drag='rail'] {
+  cursor: ew-resize;
+}
+.sl-room button.sl-object:is(:hover, :focus-visible) {
+  outline: 2px dashed #ffda88;
+  outline-offset: 1px;
+  background: #cf7f1a17;
+}
+.sl-room .sl-object:is(:active, .sl-drag) {
+  box-shadow: inset 0 0 18px #110c2380;
+  cursor: grabbing;
+}
+.sl-room button.sl-object.sl-aim {
+  background: #84ffd52f;
+  outline: 2px solid #9dffdd;
+}
+.sl-room .sl-head,
+.sl-room .sl-say,
+.sl-room button.sl-away {
+  position: absolute;
+  z-index: 1;
+  background: #0d192bed;
+  box-shadow: 0 2px #0d0d24ad;
+  border: 0;
+  border-left: 3px solid #efaa60;
+  margin: 0;
+  padding: 5px 9px;
+  text-align: center;
+  color: #ffefcf;
+  line-height: 1.18;
+}
+.sl-room .sl-head {
+  top: var(--stage-top);
+  left: 12px;
+  max-width: calc(100% - 194px);
+  font-size: 0.935em;
+  text-align: left;
+  pointer-events: none;
+}
+.sl-head b {
+  font-weight: normal;
+  color: #ffcf78;
+}
+.sl-room button.sl-away {
+  right: calc(var(--stage-right) + 52px);
+  top: var(--stage-top);
+  min-height: 44px;
+  font: inherit;
+  border-radius: 0;
+  border: 1px solid #ffeece8f;
+}
+.sl-room button.sl-away:is(:hover, :focus-visible) {
+  outline: 2px solid #ffd47d;
+}
+.sl-room .sl-say {
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 15px);
+  text-wrap: balance;
+  pointer-events: none;
+}
+.sl-room .sl-error {
+  background: #421d2af5;
+  color: #ffcf96;
+  border-color: #e95138;
+}
+@media (max-width: 580px) {
+  .sl-room .sl-head {
+    max-width: calc(100% - 159px);
+    padding: 4px;
+    left: 6px;
+  }
+  .sl-room button.sl-away {
+    padding: 4px;
+  }
+}

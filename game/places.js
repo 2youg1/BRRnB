@@ -3,6 +3,7 @@
   const kinds = [
     ['vet', /宠物医院|动物医院|兽医|宠物诊所/],
     ['clinic', /医院|门诊|药房|诊所/],
+    ['salvage', /旧货摊|回收站|旧货市场|寄卖摊/],
     ['mart', /超市|大卖场|商超/],
     ['bar', /酒吧|鸡尾酒吧/],
     ['toilet', /公厕|厕所|卫生间|洗手间/],
@@ -30,6 +31,7 @@
         index.set(id, Object.freeze({ id, zone, district, name, kind, go }))
       }
       for (const [kind, name] of Object.entries(Grocer.stores(zone))) add(kind, name, kind, 'nav:aisle:' + kind)
+      if (Salvage.local(zone)) add('salvage', Salvage.title(zone), 'salvage', 'nav:salvage')
       if (Habits.bars[zone]) add('bar', Habits.bars[zone].split(' · ').at(-1), 'bar', 'nav:bar')
       if (!Shangnanze.roles[zone].includes('meal')) add('noodles', district + '汤面铺', 'meal', 'nav:galley')
       add('toilet', district + '公厕', 'toilet', 'care:toilet')

@@ -648,9 +648,7 @@
       case 'hotel':
         return lodging(n)
       case 'sell':
-        return s.items.tool
-          ? row('sell', '卖掉工具箱', '站前旧货摊', '+¥90', 'tool')
-          : note('旧货摊回收工具箱。你手上没有。')
+        return Salvage.link(s, ui)
       case 'battery':
         return row('replace', '新湾数码 · 交机检测', '换电池 ¥499 · 接口检修 ¥28', '进店', 'battery')
       case 'charge':
@@ -761,6 +759,7 @@
       Winter.link(s, ui) +
       label('附近') +
       ([0, 4].includes(n) ? dealer() : '') +
+      (n === 14 ? Salvage.link(s, ui) : '') +
       ([4, 14].includes(n) ? secondhand() : '') +
       (n === 4 ? Lottery.link(s, ui) : '') +
       specific +
@@ -1336,6 +1335,10 @@
       return run(['retail', 'door', k.slice(6)], '', true)
     if (get().startsWith('battery:') && k.startsWith('battery:')) path.pop()
     if (get().startsWith('quick:') && k.startsWith('quick:')) path.pop()
+    if (k.startsWith('salvage:')) {
+      SalvageRoom.route(k.slice(8))
+      k = 'salvage'
+    }
     if (k.startsWith('kitchen:')) {
       StoveRoom.route(k.slice(8))
       k = 'kitchen'
@@ -1442,6 +1445,7 @@
               ? 'outpatient'
               : 'area:' + s.loc,
       ]
+    else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
     else if (old.waterpostShift) path = []
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
@@ -2226,9 +2230,6 @@
         return run(['mobile', 'door', a], '', true)
       case 'replace':
         return run(['mobile', 'door', 'shop'], '', true)
-      case 'sell':
-        confirm('卖掉工具箱', '旧货摊出价 ¥90。工具一起交出，交易后无法取回。', '成交', ['sell'])
-        break
       case 'loan': {
         const q = Ledger.quote(s.l, s.t)
         const amount = b ? Number(b) * 100 : q.available

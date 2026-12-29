@@ -772,6 +772,14 @@ function action(old, s, args, still = false) {
     else if (['review', 'ticket', 'sort', 'peel', 'back'].includes(key)) gesture('page')
     else if (['mark', 'listen', 'point', 'bid'].includes(key)) gesture('pencil')
     else gesture('pin')
+  } else if (cmd === 'salvage') {
+    if (key === 'wipe') gesture('canvas')
+    else if (key === 'slide') gesture('dial')
+    else if (key === 'pin' || key === 'seal') gesture('punch')
+    else if (key === 'money' || key === 'ticket' || key === 'bid') gesture('page')
+    else if (key === 'part' || key === 'mend') gesture('pin')
+    else if (key === 'give' || key === 'unpack') gesture('clasp')
+    else gesture('fold')
   } else if (cmd === 'garage' || cmd === 'resale') {
     if (key === 'contact') {
       gesture('dial')
