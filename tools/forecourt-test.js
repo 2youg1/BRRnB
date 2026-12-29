@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 for (const f of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f)
-const { W, Energy: E, Forecourt: F, Ledger, Garage, Vendor, Power, Slot } = globalThis
+const { W, Energy: E, Forecourt: F, Ledger, Vendor, Power, Slot } = globalThis
 const { command, finish } = require('./forecourt-service.js')
 const { through } = require('./follow-route.js')
 const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -57,14 +57,6 @@ function reach(s, phase) {
     s = advance(s)
   }
   throw Error(phase)
-}
-function electric() {
-  const s = boot()
-  assert(Ledger.post(s.l, 'audit', '验车备用金', 1000000, s.t))
-  const signed = next(s, 'garage', 'contact', 'm02')
-  signed.loc = Garage.appointment(signed).where
-  const checked = next(signed, 'garage', 'check', 'm02')
-  return next(next(checked, 'garage', 'review', 'buy-m02'), 'garage', 'buy', 'm02')
 }
 const fill = (s, mode = 'small') => next(s, 'energy', 'fill', mode)
 const start = boot(),
@@ -374,7 +366,7 @@ for (let i = 0; i < 3; i++) van = next(van, 'vendor', 'choose', String(Vendor.ch
 assert.equal(van.loc, q.to)
 assert.equal(van.tank.raw, pickedUp.tank.raw)
 assert.equal(van.t - licensed.t, 60 * q.stages.reduce((a, b) => a + b))
-const ev = electric()
+const ev = require('./electric-fixture.js')(boot(), next)
 const outlet = clone(ev)
 outlet.tender = 'paper'
 outlet.retrofit = {

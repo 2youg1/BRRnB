@@ -1,4 +1,7 @@
 from pathlib import Path
+from functools import lru_cache
+import subprocess
+import json
 import runpy
 import re
 
@@ -9,21 +12,20 @@ shots = Path(__file__).resolve().parents[1] / "local"
 shots.mkdir(exist_ok=True)
 
 
+@lru_cache(maxsize=1)
+def charged_car():
+    run = subprocess.run(
+        ["node", str(Path(__file__).with_name("electric-fixture.js"))],
+        capture_output=True, text=True, check=True
+    )
+    return json.loads(run.stdout)
+
+
 def fixture(game, kind="gas", big=False, motion=True):
-    game.page.evaluate("""([key,kind,big,motion])=>{
-        let s=W.step(W.create(2030,'start',false,{savings:3000,months:0}),'leave').s
-        const act=(...a)=>{
-            const r=W.step(s,...a)
-            if(r.error)throw Error(r.error)
-            s=r.s
-        }
-        if(kind==='electric'||kind==='outlet'){
-            Ledger.post(s.l,'test','验车备用金',1000000,s.t)
-            act('garage','contact','m02')
-            s.loc=Garage.appointment(s).where
-            act('garage','check','m02')
-            act('garage','review','buy-m02')
-            act('garage','buy','m02')
+    car=charged_car() if kind in ("electric", "outlet") else None
+    game.page.evaluate("""([key,kind,big,motion,car])=>{
+        const s=car||W.step(W.create(2030,'start',false,{savings:3000,months:0}),'leave').s
+        if(car){
             s.tender='paper'
             if(kind==='outlet'){
                 s.retrofit={lot:s.garage.lot,installed:{cell:true},power:1700,mode:'off',ice:0,lint:0,at:-1}
@@ -48,7 +50,7 @@ def fixture(game, kind="gas", big=False, motion=True):
         if(!W.validSave(s))throw Error('起点存档失效')
         localStorage.setItem(key,JSON.stringify(s))
         localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({big,still:!motion,sound:false}))
-    }""", [save_key,kind,big,motion])
+    }""", [save_key,kind,big,motion,car])
     game.reload()
 
 
