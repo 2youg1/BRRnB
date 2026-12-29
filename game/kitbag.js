@@ -883,7 +883,7 @@
     )
   }
   function feedback(old, s, [cmd, id, action]) {
-    if (s.mode !== 'city' || s.failure) return ''
+    if (s.mode !== 'city' || s.failure || s.waterpostShift) return ''
     if ((cmd === 'care' && id === 'toilet') || (cmd === 'ration' && id === 'd21')) return '小腹轻松了。'
     const item = cmd === 'ration' && action === 'eat' ? Provisions.item(id) : null
     if (item && (item.alcohol || Provisions.powderWater(item))) return ''
@@ -894,7 +894,7 @@
           ? Exposure.cup
           : Metabolism.flaskWater
         : Provisions.plainWater(item)
-          ? Provisions.portion(old, item).nutrients.water
+          ? Metabolism.milliliters(Provisions.portion(old, item))
           : 0
       const thirst = W.condition(s).find((r) => r.name === '口渴')
       const feeling = thirst.level >= 2 ? '还是有点渴。' : thirst.level ? '嗓子润了些。' : '嘴里润了，不渴了。'

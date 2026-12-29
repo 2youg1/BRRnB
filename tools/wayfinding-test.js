@@ -4,7 +4,7 @@ for (const n of ['power', 'cargo', 'ledger', 'incidents', 'world', 'kitbag']) re
 const { W, Places, Answers, AskDesk, Kitbag, Provisions, Metabolism } = globalThis
 function step(s, ...args) {
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
+  const r = require('./waterpost-service.js').play(s, ...args)
   assert.ifError(r.error)
   assert.deepEqual(s, before)
   assert.ok(W.validSave(r.s))

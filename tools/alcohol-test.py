@@ -1,3 +1,4 @@
+from waterpost_play import visit
 from pathlib import Path
 from runpy import run_path
 
@@ -38,6 +39,7 @@ def test_street(browser, base, _work):
     assert '尿' in page.locator('.sheet').inner_text()
     assert '¥2' in game.button('care:toilet').inner_text()
     enter(game, 'care:toilet')
+    visit(game,enter)
     after = game.data()
     assert after['t'] - before['t'] == 300
     assert before['l']['cash'] - after['l']['cash'] == 200
@@ -46,6 +48,7 @@ def test_street(browser, base, _work):
     assert game.data() == after
     page.locator('.feel-summary').click()
     go('nav:quick:water', 'care:water')
+    visit(game,enter)
     page.locator('.feel-summary').click()
     go('nav:quick:water')
     ml = game.data()['hydration']['drinks']['ml']
@@ -83,7 +86,9 @@ def test_street(browser, base, _work):
             assert game.data()['loc'] == 3
     load(game, 31, 22, 85, 100)
     page.locator('.feel-summary').click()
-    go('nav:quick:water', 'care:water', 'nav:rest', 'nav:rest:480')
+    go('nav:quick:water', 'care:water')
+    visit(game,enter)
+    go('nav:rest', 'nav:rest:480')
     web['park'](game, 'sleep:park:480')
     go('yes')
     woke = game.data()
@@ -93,6 +98,7 @@ def test_street(browser, base, _work):
     go('nav:rest')
     assert '被尿憋醒' in page.locator('.sheet').inner_text()
     enter(game, 'care:toilet')
+    visit(game,enter)
     assert game.data()['hydration']['urge'] == 0
     game.close()
     print('公厕计费与余额不足、键盘饮水、五种酒驾结果与夜醒读档通过')

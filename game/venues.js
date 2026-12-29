@@ -16,8 +16,13 @@
   if (!globalThis.Stove) require('./stove.js')
   if (!globalThis.Hawker) require('./hawker.js')
   if (!globalThis.Bath) require('./bath.js')
+  if (!globalThis.Waterpost) require('./waterpost.js')
   const rooms = new Map([
     ['bath', { rules: Bath, view: () => BathRoom, skin: 'bath', stop: '腕上还挂着柜牌，先穿鞋交牌。' }],
+    [
+      'waterpost',
+      { rules: Waterpost, view: () => WaterpostRoom, skin: 'waterpost', stop: '先带好东西，从亭子出去。' },
+    ],
     [
       'hawker',
       { rules: Hawker, view: () => HawkerRoom, skin: 'hawker', stop: '摊上还有热食，先把手上的活交了。' },

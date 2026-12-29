@@ -161,6 +161,7 @@ for (const seed of [31, 2030]) {
   } else {
     assert.equal(slept.metabolism.dose, 0)
     assert.equal(slept.metabolism.waterAt, undefined)
+    assert.equal(slept.metabolism.waterMl, undefined)
   }
 }
 const before = step(base(), 'care', 'water')
@@ -168,7 +169,49 @@ const drank = cocktail(before, 'mojito')
 assert.equal(drank.metabolism.waterAt, undefined)
 const water = step(drank, 'care', 'water')
 assert.ok(water.metabolism.waterAt > drank.metabolism.drinkAt)
-assert.equal(cocktail(water, 'mojito').metabolism.waterAt, undefined)
+const again = cocktail(water, 'mojito')
+assert.equal(again.metabolism.waterAt, undefined)
+assert.equal(again.metabolism.waterMl, undefined)
+function shortCup(s, ml) {
+  const r = W.step(s, 'care', 'water')
+  assert.ifError(r.error)
+  const cup = step(saved(r.s), 'waterpost', 'place', 'warm')
+  const filled = step(cup, 'waterpost', 'pour', String(ml))
+  assert.equal(filled.metabolism.waterAt, s.metabolism.waterAt)
+  const drank = step(saved(filled), 'waterpost', 'serve')
+  return step(saved(drank), 'waterpost', 'leave')
+}
+for (const [cups, rate] of [
+  [[5], 1],
+  [[55], 2],
+  [[110], 4],
+  [[110, 55], 7],
+  [[220], 12],
+  [[250], 15],
+  [[95, 155], 15],
+  [[110, 55, 110], 15],
+  [[330], 15],
+]) {
+  const s = night(2030, 0)
+  const wet = cups.reduce(shortCup, s)
+  const ml = cups.reduce((a, b) => a + b)
+  assert.equal(Hydration.intake(wet), ml)
+  assert.equal(wet.metabolism.waterMl, Math.min(250, ml))
+  assert.equal(wet.metabolism.dose, (85 * H - (wet.t - s.t)) / H)
+  const slept = step(saved(wet), 'sleep', 'park', 90)
+  assert.equal(slept.dream.minutes, 90)
+  assert.equal(slept.metabolism.dose, (85 * H - (slept.t - s.t) - (rate - 1) * 60 * slept.dream.minutes) / H)
+  if (ml === 330) {
+    const older = structuredClone(wet)
+    delete older.metabolism.waterMl
+    assert.equal(step(saved(older), 'sleep', 'park', 90).metabolism.dose, slept.metabolism.dose)
+    assert.equal(shortCup(saved(older), 5).metabolism.waterMl, 250)
+  }
+}
+for (const waterMl of [0, -20, 12.5, 251, '5', null]) {
+  assert.equal(saved({ ...water, metabolism: { ...water.metabolism, waterMl } }), null)
+}
+assert.equal(saved({ ...drank, metabolism: { ...drank.metabolism, waterMl: 50 } }), null)
 for (const id of ['v03', 's18', 'v05', 'd41']) {
   const s = tipsy(40)
   Provisions.receive(s, Provisions.item(id), 1)

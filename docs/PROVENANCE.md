@@ -18,6 +18,8 @@
 
 ## 游戏素材
 
+- [街边公厕与公共饮水点](WATERPOST.md)的亭子、闸杆、水台、挎包、双手、老冯和麻雀由项目内[场景画笔](../game/waterpost-art.js)和[交互代码](../game/waterpost-room.js)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图、缝合像素字体和[拟音](../game/foley.js)。
+
 - [交班小摊](HAWKER.md)的摊车、摊主、候餐人、灯笼、轮轴、饮水机、锅火与盒饭由项目内[像素绘图代码](../game/hawker-art.js)和[实物交互](../game/hawker-room.js)绘制，沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图和[拟音](../game/foley.js)。
 
 - [站棚、两侧公交、车厢、读卡机、旅客和过街路口](../game/transit-art.js)由项目内[像素画笔](../game/camp-pixel.js)绘制。车窗与街口远景取自本作各街区的街景图。车号和时刻表依照游戏路网生成。脚步、刷卡、车门和停车铃复用项目已有[拟音](../game/foley.js)。

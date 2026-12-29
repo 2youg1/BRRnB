@@ -675,15 +675,19 @@
           ? '18:00–02:00'
           : place.kind === 'toilet'
             ? '全天开放 · ' + fee(Hydration.toilet.fee)
-            : Grocer.channels({ ...s, loc: n }).find(
-                (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
-              )?.hours
+            : place.kind === 'water'
+              ? '全天开放 · 免费接杯水'
+              : Grocer.channels({ ...s, loc: n }).find(
+                  (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+                )?.hours
     const link =
       n !== s.loc
         ? line(address, hours) + travel(n)
         : place.kind === 'toilet'
           ? Exposure.toiletLink(s, ui) || line(address, hours)
-          : row(place.go, address, hours, '前往', 'pin')
+          : place.kind === 'water'
+            ? Exposure.waterLink(s, ui) || line(address, hours)
+            : row(place.go, address, hours, '前往', 'pin')
     return '<div class="am-address">' + link + act('unmark', '移除标记') + '</div>'
   }
   function area(n, selected = -1) {
@@ -745,6 +749,7 @@
         ? row('nav:bar', Habits.bars[n], '18:00–02:00 · 鸡尾酒与吧台招工', '进店', 'cup')
         : '') +
       (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
+      (s.waypoint === 'water-' + n ? '' : Exposure.waterLink(s, ui)) +
       (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
       Motors.link(s, ui) +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
@@ -1425,6 +1430,7 @@
     else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
     else if (old.retailShift)
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
+    else if (old.waterpostShift) path = []
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =
@@ -1456,7 +1462,8 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && args[0] !== 'scratch' && !s.transitShift) Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && args[0] !== 'scratch' && !s.transitShift && !s.waterpostShift)
+      Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
       const item = $('.cargo-cutaway .' + moving)

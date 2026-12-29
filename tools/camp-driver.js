@@ -21,6 +21,7 @@ function gesture(s, kind, minutes) {
   return null
 }
 function play(s, ...args) {
+  if (args[0] === 'care') return require('./waterpost-service.js').play(s, ...args)
   const bay = require('./power-bay-service.js')
   if (bay.handles(s, ...args)) return bay.play(s, ...args)
   const kind = Camp.key(s, ...args)

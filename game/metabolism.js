@@ -5,6 +5,7 @@
   if (!globalThis.Palate) require('./palate.js')
   const H = 3600,
     flaskWater = 275,
+    waterCup = 250,
     maxDose = 120
   const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
   const pack = (
@@ -338,14 +339,27 @@
             5
         ) * 5
       : 0
+  const waterSinceDrink = (p) => (p.waterAt === undefined ? 0 : (p.waterMl ?? waterCup))
+  function clearWater(p) {
+    delete p.waterAt
+    delete p.waterMl
+  }
+  function plainWater(s, ml) {
+    const p = s.metabolism
+    if (!p.dose || !ml) return
+    p.waterMl = Math.min(waterCup, waterSinceDrink(p) + ml)
+    p.waterAt = s.t
+  }
   function sip(s, ml) {
     const stop = Hydration.gate(s, ml)
     if (stop) throw Error(stop)
     ledger(ensure(s), s.t).water += ml
     Hydration.take(s, ml)
-    if (intoxicated(s)) s.metabolism.waterAt = s.t
+    plainWater(s, ml)
   }
   const liquid = (entry) => entry.kind === 'drink' || entry.group === '饮料' || entry.group === '冲泡'
+  const milliliters = (entry) =>
+    entry.group === '冲泡' ? entry.water || 0 : (entry.grams ?? entry.nutrients?.water ?? 0)
   const dairy = (entry) =>
     [
       'v27',
@@ -376,7 +390,7 @@
     const p = s.metabolism
     if (!entry) return ''
     const volume = liquid(entry)
-      ? (entry.water || 0) + (entry.nutrients?.water || 0)
+      ? milliliters(entry)
       : supplement(entry)
         ? entry.water || globalThis.Provisions?.powderWater(entry) || 0
         : 0
@@ -454,9 +468,9 @@
     p.spiceHeat *= Math.exp(-h / 0.72)
     p.mild *= Math.exp(-h / 0.26)
     if (p.dose > 0) {
-      const rate = s.asleep && p.waterAt !== undefined ? 15 : 1
+      const rate = s.asleep ? 1 + Math.round(14 * (waterSinceDrink(p) / waterCup) ** 2) : 1
       p.dose = Math.max(0, Math.round(p.dose * H) - (next - start) * rate) / H
-      if (!p.dose) delete p.waterAt
+      if (!p.dose) clearWater(p)
     }
     p.coffee *= Math.exp(-h / 6.2)
     for (const key of track) p[key] *= Math.exp(-h / 60)
@@ -629,9 +643,9 @@
       p.dose = Math.min(maxDose, p.dose + alcohol)
       p.drinkAt = s.t
       p.ban = s.t + 24 * H
-      delete p.waterAt
+      clearWater(p)
       Hydration.fill(s, alcohol * 0.8)
-    } else if (p.dose && entry && water && Provisions.plainWater(entry)) p.waterAt = s.t
+    } else if (entry && water && Provisions.plainWater(entry)) plainWater(s, milliliters(entry))
     if (dairy(entry || {})) {
       p.mild = 1
       p.spice *= 0.16
@@ -668,7 +682,12 @@
       s.blue = Math.max(0, (s.blue || 0) - 1)
       p.pleasantAt = s.t
     }
-    Hydration.take(s, water, !!alcohol, beverage ? water : additive ? entry?.water || 0 : 0)
+    Hydration.take(
+      s,
+      water,
+      !!alcohol,
+      beverage ? (entry ? milliliters(entry) : water) : additive ? entry?.water || 0 : 0
+    )
     if (side) return false
     if (s.t - p.since > 2.5 * H || !p.portion) {
       p.since = s.t
@@ -911,6 +930,7 @@
     if (
       !['since', 'pleasantAt', 'drinkAt'].every((k) => integer(p[k], 0, s.t)) ||
       (p.waterAt !== undefined && (!p.dose || !integer(p.waterAt, p.drinkAt, s.t))) ||
+      (p.waterMl !== undefined && (p.waterAt === undefined || !integer(p.waterMl, 1, waterCup))) ||
       !integer(p.ban, 0, s.t + D) ||
       !integer(p.crampAt, 0, s.t + 2 * H) ||
       !integer(p.crampEnd, p.crampAt, s.t + 6 * H)
@@ -947,6 +967,7 @@
     satiety,
     fullness,
     liquid,
+    milliliters,
     appetite,
     pack,
     filling,
