@@ -20,24 +20,6 @@
     shine = '#ffedb0',
     ice = '#e2ffff',
     bronze = '#d48343'
-  const grad = (id, colors, radial = false) => {
-    const tag = radial ? 'radialGradient' : 'linearGradient'
-    return (
-      '<' +
-      tag +
-      ' id="br-' +
-      id +
-      '"' +
-      (radial ? '' : ' x2="0" y2="1"') +
-      '>' +
-      colors.map((c, i) => '<stop offset="' + i / (colors.length - 1) + '" stop-color="' + c + '"/>').join('') +
-      '</' +
-      tag +
-      '>'
-    )
-  }
-  const paint = (id) => 'url(#br-' + id + ')'
-  const pip = (x, y, color) => rect(x - 1, y, 3, 1, color) + rect(x, y - 2, 1, 5, color)
   function glass(r) {
     const c = r.color
     const less = r.tasted
@@ -106,7 +88,7 @@
       )
     } else if (r.rim === 'salt') {
       body += repeat(8, (i) => rect(3 + i, 8 - (i % 2), 1, 2, '#fffede'))
-    } else {
+    } else if (r.rim && r.rim !== 'none') {
       body += g(
         21,
         y,
@@ -135,200 +117,6 @@
       rect(4, 11, 4, 1, i % 2 ? '#9a4140' : '#ffc577') +
       rect(3, 7, 1, h, '#ffffff80') +
       rect(3, h + 7, 7, 1, '#fff2ba66')
-    )
-  }
-  const vial = (key, i) => sprite(13, 22, g(0, [3, 5, 0, 2][i % 4], bottle(Mixology.bottles[key][1], i)))
-  const colors = ['#af4943', '#4f9390', '#e29841', '#826bb0', '#67b297', '#ca6249', '#ae762e', '#8e3852']
-  function shelf(x, y, n, k) {
-    return g(
-      x,
-      y,
-      rect(0, -25, n * 13, 25, paint('shelf')) +
-        repeat(n, (i) => '<use href="#br-b' + ((i * 3 + k) % 8) + '" x="' + i * 13 + '"/>') +
-        rect(-2, 0, n * 13 + 4, 6, '#301829') +
-        rect(-2, 0, n * 13 + 4, 2, '#b76343') +
-        rect(0, 0, n * 13, 1, '#ffbd73') +
-        rect(2, 5, n * 13 - 4, 1, '#814133')
-    )
-  }
-  function lamp(x, y) {
-    return g(
-      x,
-      y,
-      rect(-2, -41, 4, 41, ink) +
-        rect(0, -41, 1, 40, '#9d5140') +
-        dot(0, 15, 34, paint('light')) +
-        path('M-12 10L-32 92H32L12 10Z', paint('beam')) +
-        dot(0, 12, 6, shine) +
-        rect(-4, -3, 8, 8, '#bb6841') +
-        path('M-16 13V9H-12V6H-9V3H-5V0H5V3H9V6H12V9H16V13Z', '#321e30') +
-        path('M-13 10H-10V7H-7V5H-4V3H2V5H-1V7H-4V10Z', '#754039') +
-        rect(-16, 12, 32, 2, '#ffc467') +
-        rect(-11, 13, 22, 2, '#fff4b6')
-    )
-  }
-  function fern(x, y, mirror) {
-    const strand = repeat(9, (i) => {
-      const a = i * 5
-      const n = 3 + ((i * 7) % 6)
-      return g(
-        a,
-        -1,
-        rect(0, 0, 1, n * 4, '#28413c') +
-          repeat(n, (j) =>
-            g(
-              j % 2 ? 0 : -3,
-              j * 4,
-              path('M0 0H4V3H2V5H0Z', ['#234142', '#2c5850', '#498769', '#8f9f61'][(j * 7 + i) % 4]) +
-                rect(1, 0, 2, 1, '#f1db8136')
-            )
-          )
-      )
-    })
-    return g(x, y, mirror ? '<g transform="scale(-1 1)">' + strand + '</g>' : strand)
-  }
-  function skyline(roof, snow) {
-    const buildings = repeat(19, (i) => {
-      const h = 9 + ((i * 43) % 32) + (roof ? (i % 3) * 11 : 0)
-      const lit = ['#ffa26b', '#4eaec6', '#e885a3', '#fff1b7', '#9579ec']
-      return g(
-        i * 9,
-        94 - h,
-        rect(0, 0, 10, h, i % 2 ? '#191a39' : '#222141') +
-          rect(1, -2, 6, 2, '#2c305a') +
-          repeat(Math.floor(h / 4), (j) =>
-            rect(
-              1 + (j % 2) * 3,
-              2 + j * 4,
-              (j + i) % 3 ? 2 : 5,
-              1,
-              (i * 7 + j) % 4 ? '#3c4771' : lit[(i + j * 3) % 5]
-            )
-          )
-      )
-    })
-    const train = repeat(5, (i) =>
-      g(
-        i * 28,
-        0,
-        rect(0, 0, 27, 8, '#7271a3') +
-          rect(0, 6, 27, 2, '#d87a77') +
-          repeat(6, (j) => rect(j * 4 + 2, 2, 3, 3, shine))
-      )
-    )
-    const river =
-      rect(0, 94, 160, 36, paint('water')) +
-      repeat(62, (i) =>
-        rect(
-          (i * 97) % 154,
-          94 + ((i * 73) % 30),
-          2 + ((i * 7) % 9),
-          1,
-          ['#639fae', '#e68e70', '#9d6089', '#ffcc90', '#3c6284'][i % 5]
-        )
-      )
-    const bridge =
-      rect(0, 77, 166, 6, '#161832') +
-      rect(0, 77, 166, 1, '#e68460') +
-      rect(0, 82, 166, 1, '#58426a') +
-      repeat(3, (i) => g(28 + i * 56, 83, path('M-18 0H18L4 7V14H-4V7Z', '#171833'))) +
-      g(0, 69, train, 'train')
-    const tower =
-      rect(80, 18, 1, 19, '#afb4d4') +
-      rect(77, 27, 7, 14, '#2f3252') +
-      rect(73, 35, 16, 59, '#222547') +
-      rect(73, 36, 2, 57, '#5da3cc') +
-      rect(76, 36, 12, 1, '#fc90b7') +
-      repeat(10, (i) => rect(77, 40 + i * 4, 9, 1, i % 3 ? '#507dd5' : shine)) +
-      g(80, 18, dot(0, 0, 1, '#ff5577'), 'blink') +
-      g(0, 27, path('M0 0H8V1H0Z', shine) + rect(0, -1, 2, 1, '#ffa8b5'), 'flight')
-    return g(
-      314,
-      0,
-      rect(0, 0, 166, 130, paint('sky')) +
-        repeat(37, (i) => rect((i * 83) % 164, (i * 29) % 52, 1, 1, ice)) +
-        dot(117, 32, 24, paint('moon')) +
-        dot(117, 32, 11, '#fff4ce') +
-        rect(77, 34, 67, 2, '#dcc7ef3b') +
-        rect(91, 38, 43, 1, '#ffb2e980') +
-        buildings +
-        river +
-        (roof ? tower : bridge) +
-        (snow
-          ? g(
-              0,
-              -24,
-              repeat(40, (i) => rect((i * 83) % 163, (i * 47) % 132, 1 + (i % 2), 1, ice)),
-              'flakes'
-            )
-          : '') +
-        rect(0, 0, 166, 8, ink) +
-        rect(0, 9, 166, 2, '#582939') +
-        repeat(3, (i) => rect(23 + i * 65, 9, 4, 116, ink) + rect(27 + i * 65, 9, 1, 116, '#ffac7047')) +
-        rect(0, 54, 166, 3, ink) +
-        rect(0, 111, 166, 14, '#351925') +
-        rect(0, 111, 166, 2, '#935547') +
-        path('M45 10H63L10 110H0V95ZM65 10H69L18 110H14ZM133 10H163L104 110H75Z', '#edd9ff0e')
-    )
-  }
-  const neon = (roof) =>
-    g(
-      roof ? 65 : 64,
-      34,
-      dot(4, 5, 61, paint('halo')) +
-        path('M-21 -5H3L-9 8ZM-9 8V17M-16 17H-2M-14 -1H-4M-3 -9L-9 2', 'none', '#ff699c') +
-        dot(0, -6, 3, shine) +
-        rect(-23, -5, 27, 1, '#ffd0dc') +
-        '<text x="9" y="12" font-family="monospace" font-size="17" font-weight="bold" letter-spacing="2" fill="#95ffef" style="filter:drop-shadow(0 0 3px #41d7e9)">' +
-        (roof ? 'SKY' : 'PIER') +
-        '</text>' +
-        rect(10, 15, roof ? 31 : 44, 1, '#f4889a'),
-      'neon'
-    )
-  function wall(roof, snow) {
-    return (
-      '<defs>' +
-      grad(
-        'sky',
-        roof ? ['#101238', '#473177', '#e4789e', '#383d7c'] : ['#10122f', '#294375', '#8c68a1', '#24447b']
-      ) +
-      grad('water', ['#373962', '#153354', '#0c1a33']) +
-      grad('light', ['#fff9a496', '#ff97363a', '#f5681700'], true) +
-      grad('moon', ['#ffdeed8c', '#ffc0c700'], true) +
-      grad('halo', ['#ed499141', '#b32d6600'], true) +
-      grad('beam', ['#ffb5453b', '#ffac4500']) +
-      grad('shelf', ['#371728', roof ? '#665089' : '#9c4231', '#f79450']) +
-      grad('wall', roof ? ['#190f2a', '#452442', '#462232'] : ['#201327', '#6b2b35', '#3d1c28']) +
-      grad('wood', ['#a44b35', '#753238', '#552536']) +
-      colors
-        .map((c, i) => '<g id="br-b' + i + '">' + g(0, -[19, 17, 22, 20][i % 4], bottle(c, i)) + '</g>')
-        .join('') +
-      '</defs>' +
-      skyline(roof, snow) +
-      rect(0, 0, 324, 132, paint('wall')) +
-      repeat(12, (i) =>
-        g(
-          0,
-          i * 11,
-          rect(0, 0, 323, 1, '#1e0e1e65') + repeat(13, (j) => rect((i % 2) * 12 + j * 26, 0, 1, 11, '#170c1f53'))
-        )
-      ) +
-      shelf(9, 84, 11, 1) +
-      shelf(9, 116, 11, 0) +
-      shelf(166, 50, 11, 5) +
-      shelf(166, 83, 11, 6) +
-      shelf(166, 116, 11, 7) +
-      repeat(3, (i) =>
-        g(i * 156, 0, rect(0, 0, 10, 130, ink) + rect(2, 0, 5, 130, '#502336') + rect(2, 0, 1, 128, '#965039'))
-      ) +
-      rect(0, 0, 330, 9, ink) +
-      rect(0, 8, 330, 2, '#7b4037') +
-      rect(0, 11, 325, 1, '#f79551') +
-      neon(roof) +
-      lamp(155, 18) +
-      lamp(327, 14) +
-      fern(0, 0, false) +
-      fern(480, 0, true)
     )
   }
   const beats = [
@@ -491,7 +279,7 @@
       rect(0, 3, 1, 2, shade)
     return { face, uniform, paw, blue, light, milk }
   }
-  function cat(roof, shaking) {
+  function cat(roof, shaking, mood) {
     const { face, uniform, paw, milk, blue, light } = parts(roof)
     const arms =
       path('M-26 36L-33 43L-34 56H-6V48L-20 46L-18 41ZM25 36L33 44L36 57H12V45H20L18 41Z', ink) +
@@ -539,35 +327,19 @@
       '<g class="br-shake"><svg x="-100" y="-66" width="200" height="126" overflow="hidden"><image width="1200" height="504" href="' +
       film(roof) +
       '"/></svg></g>'
-    const actor = uniform + g(0, 0, face, 'head') + clean + mixing + pouring
+    const frown = mood === 'oops' || mood === 'spill'
+    const moodFace = !mood
+      ? ''
+      : rect(-19, 1, 38, 11, milk) +
+        rect(-8, 10, 16, 6, milk) +
+        (frown
+          ? path('M-19 1L-11 5L-19 9M19 1L11 5L19 9M-5 15L0 12L5 15', 'none', ink) +
+            path('M29 -2L32 4L30 7H27L25 4Z', '#59acd7', ink)
+          : path('M-19 7L-15 4L-11 7M19 7L15 4L11 7M-5 11H5L1 16H-1Z', ink, ink) +
+            rect(-2, 12, 4, 2, '#ef8a93')) +
+        rect(-2, 8, 4, 2, ink)
+    const actor = uniform + g(0, 0, face + moodFace, 'head') + clean + mixing + pouring
     return g(237, 70, shaking ? '<g class="br-idle">' + actor + '</g>' + picture : actor, 'cat')
-  }
-  function customer(x, variant) {
-    const hair = ['#784345', '#28203a', '#363947', '#704034', '#483147'][variant % 5]
-    const coat = ['#1a3550', '#38223b', '#1c3046', '#40253a', '#2d2951'][variant % 5]
-    const body =
-      path(
-        'M-31 34V8H-26V-1L-15 -8L-16 -15L-21 -20V-34L-17 -42L-9 -47H5L14 -40L18 -28L14 -23L15 -12L13 -9H4V-5L24 4V34Z',
-        ink
-      ) +
-      path('M-7 -36H12L15 -27L11 -23L13 -14L10 -11H1V-6L-8 -10Z', '#bc7255') +
-      rect(11, -21, 2, 1, ink) +
-      path('M-19 -22V-34L-15 -40L-8 -45H4L13 -38L16 -29L3 -33L7 -26L-1 -29L-3 -16L-8 -10L-15 -15Z', hair) +
-      path('M-18 -33L-12 -42L-5 -45H4L13 -38L16 -29L12 -31L8 -38L0 -42H-7Z', bronze) +
-      (variant % 2
-        ? g(
-            0,
-            -43,
-            dot(-5, -5, 5, '#7a3840') +
-              path('M-19 11L-15 1L-6 -4H5L13 2L17 11Z', '#c06547') +
-              rect(-20, 8, 38, 5, '#853b39') +
-              rect(-19, 8, 36, 1, '#ffb465')
-          )
-        : '') +
-      path('M-30 34V12H-24V1L-15 -6L7 -2L22 5V34Z', coat) +
-      path('M-12 -9L-3 -4L10 -4L14 1L2 3L-16 -4Z', '#96403d') +
-      path('M10 2L22 6V19H20L17 8Z', '#8b5043')
-    return g(x, 139, x > 240 ? '<g transform="scale(-1 1)">' + body + '</g>' : body, 'guest')
   }
   function seat(r) {
     const docket = g(
@@ -596,97 +368,9 @@
       r.tasted || r.empty ? g(-14, -30, glass({ ...r, tasted: !!r.empty, empty: false }), 'prior') : ''
     return g(0, 0, now + before + g(0, 0, sleeve, 'fingers'), 'hold')
   }
-  function counter(roof, variant, r, served) {
-    const board =
-      rect(0, 124, 480, 36, paint('wood')) +
-      rect(0, 124, 480, 2, '#ffb565') +
-      repeat(65, (i) =>
-        rect((i * 51) % 470, 127 + ((i * 11) % 31), 6 + ((i * 9) % 36), 1, i % 3 ? '#3c142c61' : '#ffa76466')
-      ) +
-      repeat(6, (i) => rect(20 + 79 * i, 127, 18, 27, '#ff994a14')) +
-      rect(0, 155, 480, 5, '#2c1526') +
-      rect(0, 154, 480, 2, '#dc8354') +
-      path('M170 129H297L308 148H159Z', '#221e31', bronze) +
-      repeat(6, (i) => rect(172, 131 + i * 3, 124, 1, '#74343c70'))
-    const tray = g(
-      88,
-      142,
-      path('M-17 0H37L43 5H-24Z', '#382738') +
-        rect(-19, 0, 58, 2, '#df995e') +
-        repeat(3, (i) =>
-          g(
-            i * 15,
-            -14,
-            rect(0, 0, 12, 14, '#6a5c66') +
-              rect(0, 1, 12, 2, shine) +
-              rect(2, 3, 8, 10, '#ac6340') +
-              dot(4, -2, 5, ['#a0cb58', '#ed9840', '#dc4a50'][i]) +
-              dot(4, -2, 3, shine)
-          )
-        ) +
-        g(-33, -30, bottle(colors[2], 2)) +
-        g(-21, -24, bottle(colors[4], 0))
-    )
-    const left = g(
-      179,
-      117,
-      g(-5, -6, bottle('#45847b', 2)) +
-        g(6, 0, bottle('#cf8854', 0)) +
-        g(-7, 6, bottle('#b3414c', 1)) +
-        rect(-8, 24, 28, 2, '#15142b')
-    )
-    const bell = g(
-      375,
-      133,
-      rect(-12, 6, 24, 4, ink) +
-        rect(-13, 7, 26, 1, bronze) +
-        path('M-10 5V1L-6 -4H-1V-7H1V-4H6L10 1V5Z', '#e49b4b') +
-        rect(-7, 0, 4, 3, shine) +
-        rect(-4, -3, 7, 2, shine) +
-        rect(-3, -8, 6, 2, shine)
-    )
-    const lampLight = g(
-      325,
-      129,
-      dot(0, 0, 28, paint('light')) +
-        rect(-6, -3, 12, 13, '#b65236') +
-        rect(-4, -2, 8, 11, '#ef9a49') +
-        g(0, -6, path('M-2 3V-1L1 -6L3 0V3Z', shine), 'flame')
-    )
-    const coaster = g(
-      261,
-      145,
-      rect(-16, 0, 32, 3, shadeColor(roof)) + rect(-14, -1, 28, 5, '#e4ba7e') + rect(-11, 0, 22, 3, '#ad6140')
-    )
-    const service = served
-      ? g(
-          261,
-          144,
-          r.customer ? seat(r) : g(-14, -30, glass(r)) + g(11, -25, pip(3, 0, ice), 'blink'),
-          r.returned ? 'returned' : 'serve'
-        )
-      : g(
-          263,
-          141,
-          rect(-6, -6, 12, 10, ink) + path('M-5 -16H5L1 -6L5 2H-5L-1 -6Z', '#cc9966') + rect(-4, -15, 3, 4, shine)
-        )
-    return (
-      board +
-      tray +
-      left +
-      bell +
-      lampLight +
-      coaster +
-      service +
-      customer(20, variant) +
-      customer(454, variant + 2)
-    )
-  }
   const shadeColor = (roof) => (roof ? '#bc7194' : '#855540')
-  function room(s, r, served, guest, shaking) {
-    const roof = s.loc === 3
-    const snow = /雪|雨/.test(W.forecast(s).sky)
-    const bottle = r?.demo
+  function actor(roof, shaking, demo, mood) {
+    const bottle = demo
       ? g(
           292,
           141,
@@ -721,9 +405,16 @@
         )
       : ''
     const view = sprite(
-      480,
-      160,
-      wall(roof, snow) + cat(roof, shaking) + counter(roof, guest, r, served) + bottle + setup
+      200,
+      150,
+      g(
+        -137,
+        0,
+        cat(roof, shaking, mood) +
+          bottle +
+          setup +
+          (demo ? g(205, 141, g(-14, -30, glass(Mixology.recipes.martini)), 'serve') : '')
+      )
     )
     return shaking
       ? view.replace(
@@ -732,6 +423,7 @@
         )
       : view
   }
+  const service = (r) => sprite(56, 46, g(28, 36, seat(r), r.returned ? 'returned' : 'serve'))
   function crossing(roof, puzzle) {
     const { start, end, cards, solved } = puzzle
     const level = (track) => (track ? 59 : 30)
@@ -804,5 +496,5 @@
   }
   if (typeof module !== 'undefined' && module.exports)
     module.exports = { path, rect, dot, ink, shine, ice, repeat, parts, gold, beats }
-  globalThis.BarArt = Object.freeze({ room, drink, vial, crossing, geist, roll, film })
+  globalThis.BarArt = Object.freeze({ actor, service, drink, crossing, geist, roll, film })
 })()

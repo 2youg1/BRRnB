@@ -258,7 +258,7 @@ def test_layover(browser, base, _work):
     game.layout()
     go("habit:buy", "no")
     assert "habits" not in game.data()
-    go("habit:buy", "yes", "habit:smoke", "nav:bar")
+    go("habit:buy", "yes", "habit:smoke", "nav:bar", "barview:list")
     assert game.data()["habits"]["stock"] == 9
     assert page.locator("button[data-go^='habit:bar:']").count() == 15
     game.layout()
@@ -277,6 +277,7 @@ def test_layover(browser, base, _work):
     assert "还剩四分之三杯" in page.locator(".br-bill").inner_text()
     go("bar:savor", "yes")
     assert game.data()["metabolism"]["dose"] > 0
+    go("barview:list")
     assert page.locator(".kb-drinks").inner_text() == menu
     go("habit:bar:mojito")
     assert page.locator(".confirm").inner_text() == receipt
@@ -668,33 +669,41 @@ def test_bar(browser, base, _work):
     go("barview:chat", "barview:bell", "barview:page:14")
     assert "长岛冰茶" in page.locator(".br-paper").inner_text()
     game.layout()
-    go("barview:route", "barview:flip:0", "barview:flip:1")
+    go("barview:menu", "barview:route", "barview:flip:0", "barview:flip:1")
     assert "到站了" in page.locator(".br-puzzle").inner_text()
     go("barview:ride")
     assert game.data() == before
     game.layout()
     go("barview:menu", "bar:take", "no")
     assert game.data() == before
-    go("bar:take", "yes", "barview:measure:60")
+    go("bar:take", "yes", "barview:pick:gin", "bar:gauge:gin.60")
     game.button("bar:pour:gin.60").focus()
     page.keyboard.press("Enter")
-    assert game.data()["barShift"]["steps"] == [["pour", "gin.60"]]
+    assert game.data()["barShift"]["steps"] == [["gauge","gin.60"], ["pour", "gin.60"]]
     game.layout()
     go("escape")
     assert game.button("large").is_visible()
     go("close")
     game.reload()
+    go("barview:detail")
     assert "60 / 60 ml" in page.locator(".br-ticket").inner_text()
-    go("barview:measure:10", "bar:pour:dry.10", "bar:mix:stir", "bar:finish:olive")
+    go("barview:detail", "barview:pick:dry", "bar:gauge:dry.10", "bar:pour:dry.10")
+    go("barview:tool:stir", "bar:ice:stir.block", "bar:turn:stir.2", "bar:turn:stir.2", "bar:mix:stir", "bar:dress:olive")
+    glass = page.locator(".br-transfer")
+    glass.focus()
+    for _ in range(7):
+        page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
     game.layout()
     assert "barShift" not in game.data()
     assert game.data()["l"]["cash"] == before["l"]["cash"] + 1100
     go("barview:book")
     assert "1 / 15" in page.locator(".br-book").inner_text()
-    go("bar:take", "yes")
+    go("barview:menu", "bar:take", "yes")
     game.layout()
     assert page.locator(".br-ask .br-item").count() == 3
-    go("bar:suggest:manhattan", "bar:pour:lime.30", "bar:mix:stir")
+    go("bar:suggest:manhattan", "barview:pick:lime", "bar:gauge:lime.30", "bar:pour:lime.30",
+       "barview:tool:stir", "bar:ice:stir.block", "bar:turn:stir.1", "bar:turn:stir.2", "bar:mix:stir")
     assert "多放" in page.locator(".br-spill").inner_text()
     go("bar:wash", "yes", "bar:quit", "yes")
     assert game.data()["l"]["cash"] == before["l"]["cash"] + 1100
@@ -739,7 +748,7 @@ def test_bar(browser, base, _work):
         return poses.every((pose, i) => pose === i)
     }""")
     assert game.button("barview:demo").evaluate("el=>getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0)"
-    game.go("habit:bar:daiquiri", "yes")
+    game.go("barview:list", "habit:bar:daiquiri", "yes")
     assert game.data()["metabolism"]["dose"] == 0
     assert page.locator(".br-do-order .br-docket").count()
     game.go("bar:watch:twist")

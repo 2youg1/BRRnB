@@ -19,7 +19,7 @@ const jobs = [
   [0, 10, 'workshop', 'wheel', 'pad', '0'],
   [1, 12, 'galley', '', 'lay', 'left.eel~950'],
   [2, 11, 'laundry', 'sock', 'turn', 'l'],
-  [2, 18, 'bar', '', 'pour', 'gin.5'],
+  [2, 18, 'bar', '', 'gauge', 'gin.5'],
 ]
 for (const [loc, at, venue, id, command, value] of jobs) {
   const start = fresh(loc, at)

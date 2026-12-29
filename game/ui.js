@@ -1254,25 +1254,34 @@
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
     if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
     if (venue)
-      venue.view().mount(same, cfg.still, (ms) => {
-        if (Venues.active(s) !== key) return false
-        const prior = s
-        const result = W.step(s, key, 'clock', String(ms))
-        if (result.error) return false
-        s = result.s
-        persist()
-        if (venue.view().continuous) {
-          if (Venues.active(s) !== key) {
-            venue.view().after(prior, s, [key, 'clock', String(ms)], result.events)
-            if (s.mode !== 'city') path = []
-            render()
-            return false
+      venue.view().mount(
+        same,
+        cfg.still,
+        (ms) => {
+          if (Venues.active(s) !== key) return false
+          const prior = s
+          const result = W.step(s, key, 'clock', String(ms))
+          if (result.error) return false
+          s = result.s
+          persist()
+          if (venue.view().continuous) {
+            if (Venues.active(s) !== key) {
+              venue.view().after(prior, s, [key, 'clock', String(ms)], result.events)
+              if (s.mode !== 'city') path = []
+              render()
+              return false
+            }
+            Foley.action(prior, s, [key, 'clock', String(ms)], cfg.still)
+            return s
           }
-          Foley.action(prior, s, [key, 'clock', String(ms)], cfg.still)
-          return s
+          return true
+        },
+        (action) => {
+          if (pending || key !== get()) return
+          feedback(action)
+          clicked(action)
         }
-        return true
-      })
+      )
     if (key.startsWith('building:') && !same && !cfg.still)
       $('.site-grid + *')?.animate(
         [
@@ -1514,7 +1523,7 @@
     const confirm = (name, body, btn, args, next = 'same') => {
       const issue = s && W.delayFor(s, ...args)
       const wait = issue ? ' ' + issue.title + '，本次含 ' + issue.delay + ' 分钟等候。' : ''
-      ask(name, body + wait, btn, () => run(args, next))
+      ask(name, body + wait, btn, () => run(args, next), '', get() === 'bar' ? 'br-sign' : '')
     }
     if (k === 'backuphere' && pending?.style === 'save-ticket') return downloadSave(false)
     if (k === 'yes' && pending) {
@@ -2344,10 +2353,8 @@
     if (
       !value.startsWith('task:') &&
       !value.startsWith('drive:') &&
-      !value.startsWith('bar:pour:') &&
       !(
         Venues.get(get()) &&
-        get() !== 'bar' &&
         (value.startsWith(get() + 'view:') || (Venues.active(s) && value.startsWith(get() + ':')))
       ) &&
       now - lastPick < 280 &&
