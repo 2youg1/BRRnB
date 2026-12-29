@@ -22,9 +22,9 @@ def charged_car():
     return json.loads(run.stdout)
 
 
-def fixture(game, kind="gas", big=False, motion=True):
+def fixture(game, kind="gas", big=False, motion=True, sound=False):
     car=charged_car() if kind in ("electric", "outlet") else None
-    game.page.evaluate("""([key,kind,big,motion,car])=>{
+    game.page.evaluate("""([key,kind,big,motion,car,sound])=>{
         const s=car||W.step(W.create(2030,'start',false,{savings:3000,months:0}),'leave').s
         if(car){
             s.tender='paper'
@@ -50,8 +50,8 @@ def fixture(game, kind="gas", big=False, motion=True):
         }
         if(!W.validSave(s))throw Error('起点存档失效')
         localStorage.setItem(key,JSON.stringify(s))
-        localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({big,still:!motion,sound:false}))
-    }""", [save_key,kind,big,motion,car])
+        localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({big,still:!motion,sound}))
+    }""", [save_key,kind,big,motion,car,sound])
     game.reload()
 
 
@@ -87,10 +87,12 @@ def middle(item):
     return (r['x']+r['width']/2,r['y']+r['height']/2)
 
 
-def drag(game,source,target,touch=False):
+def drag(game,source,target,touch=False,relative=False):
     page=game.page
     x,y=middle(source)
     a,b=target if isinstance(target,tuple) else middle(target)
+    if relative:
+        a,b=x+a,y+b
     if not touch:
         page.mouse.move(x,y)
         page.mouse.down()
@@ -127,7 +129,7 @@ def only_signs(browser,url,_work):
     game=Game(browser,url,1536,864)
     page=game.page
     page.set_default_timeout(11000)
-    fixture(game)
+    fixture(game,sound=True)
     start=game.data()
     game.go('nav:area:0')
     page.get_by_text('沿街补给站',exact=True).first.scroll_into_view_if_needed()
@@ -140,8 +142,7 @@ def only_signs(browser,url,_work):
     drag(game,page.locator('.fc-van'),lane)
     align(game)
     def swipe(item,dx,dy):
-        x,y=middle(item)
-        drag(game,item,(x+dx,y+dy))
+        drag(game,item,(dx,dy),relative=True)
     swipe(page.locator('.fc-port'),-45,0)
     fuel=page.locator('.fc-port').inner_text().replace('口','').strip()
     handle=page.locator('.fc-gun').filter(has_text=fuel)

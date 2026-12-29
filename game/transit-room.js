@@ -35,6 +35,7 @@
   function platform(s, u, t) {
     const q = t.q
     const other = Transit.service(s, { ...u, side: 1 - u.side })
+    t.other = other
     const isMain = u.run === 'main'
     const opposite = isMain
       ? hit(
@@ -42,8 +43,8 @@
           'transit:cross',
           '走到对面 · ' + other.dir,
           line(
-            '⇄ 对面 · ' + number(other.number),
-            other.dir + (other.special ? ' ' + W.clock(other.depart) : ' 方向')
+            '← ' + number(other.number) + '　' + other.dir,
+            '过街 · 对面 ' + (other.closed ? '已收车' : W.clock(other.depart))
           ),
           'c'
         )
@@ -67,13 +68,22 @@
         '<em>展开线路图　↗</em>',
       'm'
     )
-    const canWait = q.closed && !q.special
-    const nextBus = canWait ? '候车至 ' + W.clock(q.first) : q.closed ? '换普通线' : '上车　' + price(q.fare)
-    const action = q.closed ? (q.special ? 'transit:line:1' : 'transit:wait') : 'transit:hail'
+    const nextBus = q.idle
+      ? '候车 ' + Math.min(30, Math.ceil(q.wait)) + ' 分'
+      : q.closed
+        ? '换普通线'
+        : '上车　' + price(q.fare)
+    const action = q.idle ? 'transit:wait' : q.closed ? 'transit:line:1' : 'transit:hail'
+    const duration = Math.ceil(q.wait + q.walk)
+    const countdown =
+      (duration >= 60 ? Math.floor(duration / 60) + '时' : '') + (duration % 60 ? (duration % 60) + '分' : '')
+    const time = q.idle
+      ? (q.closed ? '末班已过' : '首班未到') + ' · 等' + countdown
+      : head + (q.closed ? '' : W.clock(q.depart))
     const bus =
       hit('door', action, nextBus + ' · ' + q.dir, '<span>' + esc(nextBus) + '</span>', 'enter') +
-      hit('front', '', '', line(number(q.number) + '　' + q.dir, head + (q.closed ? '' : W.clock(q.depart))))
-    const tea = s.journey.stopped
+      hit('front', '', '', line(number(q.number) + '　' + q.dir, time))
+    const tea = !Transit.tea(s)
       ? ''
       : hit('warm', 'transit:warm', '暖房歇脚 30 分钟', '<span>暖房 30分</span>', 'h')
     const grid = Shangnanze.network(W.zones, W.forecast({ ...s, t: u.started }).storm)
@@ -92,7 +102,7 @@
   }
   function lost(s, u) {
     return (
-      hit('lostboard', '', '', line(u.lost === 'miss' ? '过站 · ' + u.station : '反向终点', '回 ' + u.station)) +
+      hit('lostboard', '', '', line(u.lost === 'miss' ? '坐过了一站' : '反向终点', '回 ' + u.station)) +
       hit(
         'across',
         'transit:return',
@@ -105,50 +115,87 @@
   }
   function map(s, u, t) {
     const canPlan = !u.at && u.run === 'main'
-    t.plans = canPlan ? Transit.options(s).map((_, i) => Transit.prediction(s, u, i)) : [t.q]
+    const choices = canPlan ? Transit.options(s).map((_, i) => i) : [u.plan]
+    t.plans = choices.map((i) => {
+      const use = canPlan ? Transit.prediction(s, u, i) : null
+      const side = use?.side ?? t.q.side
+      const cross = side !== u.side
+      const when = canPlan || !cross ? s : { ...s, t: s.t + 120 }
+      const step = { ...u, side, plan: i }
+      const line = Transit.stops(s, step)
+      const q = use || Transit.service(when, step)
+      const other = q.transfer ? { ...step, at: q.end } : null
+      const next = q.change || (other && Transit.service(s, { ...other, side: Transit.service(s, other).side }))
+      const rest = next ? Transit.stops(s, { ...other, side: next.side }) : []
+      const arrival = q.arrival || q.depart + 60 * line.reduce((n, l) => n + l.min, 0)
+      return { ...q, line, rest, cross, next, arrival, current: i === u.plan }
+    })
     const signs = t.plans
       .map((q, i) => {
-        const current = !canPlan || u.plan === i
-        const from = q.route.list[0],
-          end = q.route.list.at(-1)
-        const action = current ? 'transitview:map' : 'transit:line:' + i
+        const { current, line: stops, next, rest } = q
+        const action = current ? 'transitview:map' : 'transit:line:' + choices[i]
         const last = q.special ? '08:05' : W.clock(q.last)
-        const via = q.change
-          ? '换 ' + number(q.change.number) + '  ' + boardTime(q.change)
-          : q.special
-            ? '早班接驳'
-            : '直达'
+        const via = next ? '换 ' + number(next.number) + '  ' + boardTime(next) : q.special ? '早班接驳' : '直达'
+        const place = next ? name(q.to) : q.special ? q.stop : via
+        const title = q.cross ? '对面' : '本站'
+        const dots = (ls, from, span) =>
+          ls
+            .slice(0, -1)
+            .map((r, k) => {
+              const at = from + (span * (k + 1)) / ls.length
+              return '<i class="ts-dot" style="left:' + at + '%">' + esc(r.name) + '</i>'
+            })
+            .join('')
         return (
           '<div class="ts-track track-' +
           i +
           (current ? ' ts-chosen' : '') +
           '">' +
           '<div class="ts-caption">' +
+          '<strong>' +
           number(q.code) +
-          '　' +
+          '</strong>　' +
           price(q.fare) +
           '　末 ' +
           last +
+          '<span>' +
+          (q.special ? '早班接驳' : '首 ' + W.clock(q.first) + '　约 ' + q.freq + ' 分一班') +
+          '</span>' +
           '<em>' +
           (current ? '● 本线' : '○ 改乘') +
           '</em></div>' +
+          dots(stops, 15, next ? 35 : 70) +
+          dots(rest, 50, 35) +
           '<div class="ts-first">' +
-          line(name(canPlan ? from : q.from), boardTime(q) + ' 上车') +
+          line(q.here, title + ' ' + boardTime(q)) +
           '</div>' +
           hit(
             'route' + i,
             action,
             current ? '回站台' : '改走' + name(q.to),
-            line(q.change ? name(q.to) : via, q.change ? via : current ? '回站台' : '选这班'),
+            '<div class="ts-middle">' + line(place, next ? via : current ? '回站台' : '选这班') + '</div>',
             String(i + 1)
           ) +
           '<div class="ts-last">' +
-          line(name(end), q.closed ? '已收车' : q.arrival ? W.clock(q.arrival) + ' 到' : q.dir) +
+          line(next ? name(u.to) : q.dir, q.closed ? '已收车' : W.clock(q.arrival) + ' 到') +
           '</div></div>'
         )
       })
       .join('')
-    return signs + hit('leave', 'transitview:map', '收起线路图', '‹ 回站台', 'm')
+    const q = t.plans[0]
+    const poster =
+      canPlan && t.plans.length > 1
+        ? '<div class="ts-legend">● 车站　◎ 换乘　▶ 行车方向</div>'
+        : '<div class="ts-adhesive">' +
+          line(
+            '往 ' + q.dir,
+            (q.cross ? '请过街，坐对面站台的车。' : '在这边等车。') + (q.fare ? '' : '换乘请出示票根。')
+          ) +
+          '<em>' +
+          [q.here, ...q.line.map((l) => l.name)].map(esc).join('　›　') +
+          '</em>' +
+          '</div>'
+    return signs + poster + hit('leave', 'transitview:map', '收起线路图', '‹ 回站台', 'm')
   }
   function crossing(s, u, t) {
     const c = t.c
@@ -187,8 +234,15 @@
       '<span>' + ['慢走', '常步', '快走'][u.pace + 1] + ' ⇆</span>',
       'p'
     )
-    const walk = hit('walker', '', '', '')
-    return signs + lanes + signal + pace + walk + (u.lost ? '' : leave(u.foot.step ? '折回' : '离开'))
+    const f = u.foot
+    const aim = f.side ?? (c.far ? f.lane : c.direct)
+    const walk = hit('walker', 'transit:step:' + aim + '-' + u.serial + '-1', '拖动过街 · 迈一步', '', 'arrowup')
+    const back = f.progress
+      ? hit('retreat', 'transit:retreat:' + u.serial, '退回路沿', '↓ 退回', 'arrowdown')
+      : ''
+    return (
+      signs + lanes + signal + pace + walk + back + (u.lost ? '' : leave(f.step || f.progress ? '折回' : '离开'))
+    )
   }
   function payment(s, u, t) {
     const q = t.q
@@ -242,11 +296,11 @@
       'itinerary',
       '',
       '',
-      t.stops
+      (u.over ? t.stops.slice(-1).concat({ name: actual }) : t.stops)
         .map(
           (r, i) =>
             '<span class="' +
-            (u.cursor === i ? 'ts-next' : i < u.cursor ? 'ts-past' : '') +
+            (u.over ? (i ? 'ts-next' : 'ts-past') : u.cursor === i ? 'ts-next' : i < u.cursor ? 'ts-past' : '') +
             '">' +
             esc(r.name) +
             '</span>'
@@ -271,19 +325,26 @@
     } else {
       t.q = Transit.service(s, u)
       const q = t.q
-      t.z = q.from
+      t.z = u.run === 'return' ? u.lostZone : u.run === 'home' ? u.homeZone : q.from
       place = q.here
       goal = q.transfer && u.run === 'main' ? name(q.to) + ' 换乘' : u.run === 'home' ? name(u.from) : goal
+      if (u.lost) goal = u.station
       if (mode === 'stop') content = platform(s, u, t)
       else if (mode === 'lost') {
         t.z = u.lostZone
-        place = Transit.street(t.z, (t.z + 3) % 6)
+        place = u.lost === 'wrong' ? q.local : Transit.street(t.z, (t.z + 3) % 6)
         content = lost(s, u)
       } else if (mode === 'reader') content = payment(s, u, t)
       else if (mode === 'map') content = map(s, u, t)
       else {
         t.stops = Transit.stops(s, u)
         t.z = t.stops[u.cursor].z
+        place =
+          mode === 'doors'
+            ? u.over
+              ? Transit.street(t.z, (t.z + 3) % 6)
+              : t.stops[u.cursor].name
+            : t.stops[u.cursor - 1]?.name || q.here
         content = cabin(s, u, t)
       }
     }
@@ -298,7 +359,7 @@
             : mode === 'ride' || mode === 'doors'
               ? '公交车窗'
               : '公交站'
-    const stay = u.kind === 'bus' && u.run === 'main' && t.q?.transfer
+    const stay = u.kind === 'bus' && !u.lost && u.run === 'main' && t.q?.transfer
     const info =
       '<div class="ts-watch">' +
       '<b><i>' +
@@ -315,13 +376,19 @@
       esc(goal) +
       '</small>' +
       '</div>'
-    const hint = mode === 'map' ? '' : u.hint || (Frost.impaired(s) ? '手脚冻得发僵。' : '')
+    const cold =
+      t.q?.idle && mode === 'stop'
+        ? '等首班 ' + W.clock(t.q.first) + '。' + (t.w.feel <= 0 ? '风里挨冻。' : '站台露天。')
+        : ''
+    const hint = mode === 'map' ? '' : u.hint || cold || (Frost.impaired(s) ? '手脚冻得发僵。' : '')
     next = t
     return [
       t.title,
       '<section class="ts-scene ts-' +
         mode +
         (t.c?.far ? ' ts-far ts-walk' + u.foot.lane : '') +
+        (t.c && u.foot.progress ? ' ts-walking ts-on' + u.foot.side : '') +
+        (mode === 'stop' && (t.q.closed || t.q.idle) ? ' ts-closed' : '') +
         '" aria-label="' +
         t.title +
         '"><canvas aria-hidden="true"></canvas>' +
@@ -377,8 +444,16 @@
       last,
       clock = 0,
       swallow = false,
-      suspended = false
+      suspended = false,
+      tabbed = false
     const resize = () => {
+      if (t.c && t.u.foot.progress) {
+        const f = t.u.foot
+        const el = $('walker')
+        const y = t.c.far ? 56.5 - 5.55 * f.progress : 92 - 8.95 * f.progress
+        el.style.left = (f.side ? 75 : 25) + '%'
+        el.style.top = 'calc(' + y + '% - ' + el.offsetHeight / 2 + 'px)'
+      }
       art = TransitArt.create(root, t, reduced)
       dirty = true
     }
@@ -493,10 +568,15 @@
       if (drag.kind === 'card') drag.ready = inside('pad', e, 17)
       if (drag.kind === 'walk') {
         drag.lane = drag.x < 0.5 ? 0 : 1
-        drag.progress = Math.max(
-          0,
-          Math.min(t.c.lanes[drag.lane].blocked ? 0.3 : 1, -dy / root.clientHeight / (t.c.far ? 0.18 : 0.24))
-        )
+        const f = t.u.foot
+        const span = root.clientHeight * (t.c.far ? 0.222 : 0.358)
+        const distance = -dy / span
+        const remain = f.side === drag.lane ? 4 - f.progress : 4
+        drag.steps = Math.max(0, Math.min(remain, Math.round(distance * 4.6)))
+        drag.retreat = !!f.progress && dy > span * 0.21
+        drag.progress = drag.retreat
+          ? 0
+          : Math.max(0, Math.min(t.c.lanes[drag.lane].blocked ? 0.15 : 1, distance + 1 - remain / 4))
       }
       dirty = true
     })
@@ -519,9 +599,9 @@
         else tip.textContent = '扶环弹了回去。'
       }
       if (held.kind === 'walk') {
-        const lane = p.x < 0.5 ? 0 : 1
-        if (p.y < held.start.y - 0.08 && p.y < (t.c.far ? 0.46 : 0.67) && p.y > 0.08)
-          send($('lane' + lane).dataset.go)
+        if (held.retreat) send($('retreat').dataset.go)
+        else if (held.steps && p.y > 0.06)
+          send($('lane' + held.lane).dataset.go + (held.steps === 4 ? '' : '-' + held.steps))
       }
     })
     on(root, 'pointercancel', () => {
@@ -542,22 +622,30 @@
           e.altKey ||
           e.isComposing ||
           !root.isConnected ||
+          suspended ||
           document.hidden
         )
           return
         const key = e.key.toLowerCase()
         if (key === 'escape') clear()
+        if (key === 'tab') tabbed = true
+        if (e.repeat && ['enter', ' '].includes(key)) {
+          e.preventDefault()
+          return
+        }
         if (
           drag ||
           (['enter', ' '].includes(key) &&
-            root.contains(document.activeElement) &&
+            (tabbed || root.contains(document.activeElement)) &&
             document.activeElement?.matches('button'))
         )
           return
         const btn = Array.from(root.querySelectorAll('button[data-key]')).find((el) => el.dataset.key === key)
         if (btn) {
           e.preventDefault()
-          if (!e.repeat) btn.click()
+          if (e.repeat) return
+          if (e.shiftKey && ['lane0', 'lane1'].includes(btn.dataset.part)) send(btn.dataset.go + '-1')
+          else btn.click()
         }
       },
       { capture: true }

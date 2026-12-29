@@ -6,7 +6,7 @@
   const startState = (s, u) => ({ ...s, t: u.started, journey: undefined })
   const roads = (s, u) => Shangnanze.network(W.zones, W.forecast(startState(s, u)).storm)
   const path = (s, u) => Shangnanze.itinerary(roads(s, u), u.from, u.to)
-  const half = (_s, u) => Math.ceil(u.price / 2)
+  const half = (_s, u) => Math.ceil((u.lost === 'wrong' ? 3 : u.shuttle && !u.plan ? 5 : u.price) / 2)
   const id = (z, n) => 11 + 24 * Math.min(z, n) + Math.max(z, n)
   const via = (list, grid) => list.slice(1).reduce((m, z, i) => m + grid[list[i]][z].min, 0)
   function options(s, u = s.transitShift) {
@@ -68,8 +68,16 @@
     const next = first + Math.max(0, Math.ceil((now - first) / (freq * 60))) * freq * 60
     const depart = special ? u.shuttle.depart : next
     const closed = special ? now > depart : next > last
+    const wait = ((closed && !special ? first + W.D : depart) - now) / 60
+    const idle = !special && (closed || wait > 15)
     const transfer = normal && end < list.length - 1
-    const here = normal ? zone(from) : u.run === 'home' ? u.station : street(u.lostZone, (u.lostZone + 3) % 6)
+    const here = normal
+      ? zone(from)
+      : u.run === 'home'
+        ? u.station
+        : u.lost === 'wrong'
+          ? local
+          : street(u.lostZone, (u.lostZone + 3) % 6)
     const stop = special ? u.shuttle.stop : here
     return {
       route,
@@ -88,6 +96,9 @@
       first,
       last,
       depart,
+      freq,
+      wait,
+      idle,
       closed,
       transfer,
       here,
@@ -225,7 +236,7 @@
     const seed = WorldSeed.stream(
       s.seed,
       'street.crossing',
-      W.day(s),
+      W.day(startState(s, u)),
       point.z,
       u.started,
       u.to,
@@ -253,7 +264,7 @@
       const min = blocked ? 1 : chunk + extra + (slip ? delay + 2 : fast ? -delay : u.pace === -1 ? delay : 0)
       return { issue, blocked, min, slip, extra, name: n === direct ? point.name : detour }
     })
-    return { ...point, far, direct, lanes, w, ice, obstacle }
+    return { ...point, far, direct, lanes, w, ice, obstacle, chunk }
   }
   function elapse(s, u, min, where, api, z = s.loc, rush = false) {
     if (!min) return true
@@ -286,6 +297,21 @@
       delete s.workZone
     }
   }
+  function cut(old, s) {
+    const u = old.transitShift
+    const list = options(old, u)[u.plan].list
+    const back = s.loc === u.from && u.run === 'home'
+    const to = back ? u.homeZone : s.loc
+    const stops = list.slice(0, list.indexOf(to) + 1)
+    const grid = roads(old, u)
+    const legs = stops.slice(1).map((z, i) => grid[stops[i]][z])
+    const bridge = legs.some((r) => r.bridge)
+    const km = legs.reduce((n, r) => n + r.km, 0)
+    const route = { ...grid[u.from][to], bridge, km }
+    const road = { ...old.journey, to, bridge, km, via: route.via, route }
+    const was = km ? (back ? 1 : (km - legs.at(-1).km) / km) : 0
+    return { road, back, stops, bridge, was }
+  }
   function arrive(s, u, z, api) {
     delete s.journey
     delete s.transitShift
@@ -296,7 +322,7 @@
       api.note(
         s,
         (z === u.from ? '折返' : u.phase === 'street' ? '步行抵达' : '抵达') + zone(z),
-        (s.t - u.started) / 60 +
+        Math.ceil((s.t - u.started) / 60) +
           ' 分钟 · ' +
           (u.kind === 'hold'
             ? '车还留在' + zone(s.parking.zone)
@@ -339,29 +365,40 @@
     const f = u.foot,
       c = crossing(s, u)
     const signal = a === 'light'
-    const lane = c.lanes[Number(b?.[0])]
+    const progress = f.progress ?? 0
+    const back = a === 'retreat'
+    const [n, seq, length] = typeof b === 'string' ? b.split('-') : []
+    const lane = c.lanes[Number(n)]
+    const count = length ? Number(length) : 4
     api.assert(
-      (signal && c.lanes.some((l) => l.issue === 'red')) || (a === 'step' && lane && b === b[0] + '-' + u.serial),
+      (signal && c.lanes.some((l) => l.issue === 'red')) ||
+        (back && progress && b === String(u.serial)) ||
+        (a === 'step' &&
+          lane &&
+          int(count, 1, 4) &&
+          seq === String(u.serial) &&
+          b === Number(n) + '-' + seq + (length ? '-' + count : '')),
       '先看清脚下。'
     )
     if (u.kind === 'stroll' && u.started === s.t) Streetside.begin(s, u)
-    const amount = signal ? 1 : lane.min
     const cover = u.which === 'porch'
-    const warm = cover && u.hall >= s.t + amount * 60
-    if (
-      !elapse(
-        s,
-        u,
-        amount,
-        warm ? 'warm' : cover ? 'porch' : 'walk',
-        api,
-        c.z,
-        !signal && !lane.blocked && u.pace === 1
-      )
-    )
-      return
+    const walk = (min, rush = false) => {
+      const warm = cover && u.hall >= s.t + min * 60
+      return elapse(s, u, min, warm ? 'warm' : cover ? 'porch' : 'walk', api, c.z, rush)
+    }
+    const retreat = progress && !signal && (back || f.side !== Number(n))
+    if (retreat) {
+      if (!walk((progress * c.chunk) / 4)) return
+      delete f.progress
+      delete f.side
+    }
     u.serial++
+    if (back) {
+      u.hint = c.far ? '退回安全岛。' : '退回路沿。'
+      return
+    }
     if (signal || lane.blocked) {
+      if (!walk(1)) return
       if (signal || lane.issue === 'red') {
         f.clear = true
         u.hint = signal ? '车停下了，绿灯亮起。' : '还在走车。等了一个灯。'
@@ -370,8 +407,18 @@
       }
       return
     }
+    const moved = Math.min(4 - (f.progress || 0), count)
+    if (!walk((moved * lane.min) / 4, u.pace === 1)) return
+    f.progress = (f.progress || 0) + moved
+    if (f.progress < 4) {
+      f.side = Number(n)
+      u.hint = lane.slip ? '脚下打滑，慢点走。' : retreat ? '绕回路沿，重新起步。' : ''
+      return
+    }
+    delete f.progress
+    delete f.side
     f.clear = false
-    f.lane = Number(b[0])
+    f.lane = Number(n)
     u.hint = lane.slip
       ? '冰上打了个趔趄，绕过水洼。'
       : lane.extra
@@ -398,6 +445,15 @@
     if (f.key === 'return') u.run = 'return'
     if (f.key === 'home') u.run = 'home'
   }
+  function tea(s) {
+    if (s.journey.stopped) return false
+    const last = s.history.findLast((e) => e.title === '路旁暖房')
+    return (
+      !last ||
+      last.at < s.t - (s.t % W.D) ||
+      s.l.entries.some((e) => e.at >= last.at && /^公交 · |^接驳 · |^返程车票$/.test(e.label))
+    )
+  }
   function platform(s, u, a, b, api) {
     const q = service(s, u)
     switch (a) {
@@ -416,7 +472,7 @@
         if (u.run === 'return') return streetTrip(u, 'recover', 12)
         return walkRoad(s, u)
       case 'warm':
-        api.assert(!s.journey.stopped, '壶里的热水已经空了。')
+        api.assert(tea(s), '壶里的热水已经空了。')
         s.journey.stopped = true
         s.transit = true
         s.warming = true
@@ -429,18 +485,19 @@
         api.note(s, '路旁暖房', '热水壶烧开了第二遍。')
         return
       case 'wait': {
-        api.assert(q.closed && !q.special, '站台前还有车。')
-        const min = Math.ceil((q.first + W.D - s.t) / 60)
-        if (!elapse(s, u, min, 'porch', api, q.from)) return
+        api.assert(q.idle, '站台前还有车。')
+        if (!elapse(s, u, q.walk, 'walk', api, q.from)) return
         u.reached = true
-        u.hint = '首班车到了。'
+        const min = Math.min(30, q.wait)
+        if (!elapse(s, u, min, 'porch', api, q.from)) return
+        u.hint = q.wait === min ? '首班车到了。' : '长凳冰凉。' + Frost.summary(s)
         return
       }
       case 'hail': {
-        api.assert(!q.closed, q.special ? '早班车开走了，换普通线。' : '今天已经收班了。')
+        api.assert(!q.idle && !q.closed, q.special ? '早班车开走了，换普通线。' : '今天已经收班了。')
         if (!elapse(s, u, q.walk, 'walk', api, q.from)) return
         u.reached = true
-        const wait = Math.max(0, Math.ceil((q.depart - s.t) / 60))
+        const wait = Math.max(0, (q.depart - s.t) / 60)
         if (!elapse(s, u, wait, 'porch', api, q.from)) return
         u.phase = 'reader'
         u.hint = ''
@@ -552,11 +609,11 @@
       api.assert(['stop', 'street', 'reader'].includes(u.phase) && !u.lost, '请先下车。')
       const list = u.kind === 'bus' ? options(s, u)[u.plan].list : path(s, u)
       const z = u.homeZone ?? list[u.at || 0]
-      if (
-        u.foot?.step &&
-        !elapse(s, u, Math.ceil((u.foot.min * u.foot.step) / (2 * u.foot.parts)), 'walk', api, z)
-      )
-        return
+      const f = u.foot
+      if (f && (f.step || f.progress)) {
+        const min = Math.floor((f.min * f.step) / (2 * f.parts)) + ((f.progress || 0) * crossing(s, u).chunk) / 4
+        if (!elapse(s, u, min, 'walk', api, z)) return
+      }
       return arrive(s, u, z, api)
     }
     if (u.phase === 'street') {
@@ -602,6 +659,9 @@
         (!int(f.parts, 1, 2) ||
           !int(f.step, 0, f.parts * 2 - 1) ||
           !int(f.min, 2, 3000) ||
+          (f.progress !== undefined
+            ? !int(f.progress, 1, 3) || !int(f.side, 0, 1) || !u.serial || u.started === s.t
+            : f.side !== undefined) ||
           !int(f.lane, -1, 1) ||
           (f.step === 0) !== (f.lane === -1) ||
           typeof f.clear !== 'boolean' ||
@@ -774,6 +834,8 @@
     service,
     prediction,
     crossing,
+    tea,
+    cut,
     stops,
     act,
     valid,

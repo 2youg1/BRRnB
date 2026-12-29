@@ -292,7 +292,99 @@
       }
     })
   }
+  function surface(p, x, y, w, h, kind) {
+    const { rect, line, patch, ellipse } = p
+    const t = y + 36,
+      b = y + h - 34
+    const l = x + 18,
+      r = x + w - 18
+    rect(l, t, w - 36, b - t, ink)
+    if (kind === 'pane') {
+      p.fade(l + 3, t + 3, w - 42, b - t - 6, '#7fa9bf', '#274961')
+      for (let u = l + 38; u < r - 5; u += 36) {
+        rect(u, t + 5, 6, b - t - 9, '#2a4355')
+        rect(u, t + 5, 2, b - t - 11, '#c3dfeb')
+        line(u, t + 9, u - 24, b - 8, '#c9f6ff55', 4)
+        line(u + 4, t + 8, u - 20, b - 9, '#c9f6ff44')
+      }
+      for (let i = 0; i < w * 0.12; i++) {
+        const u = l + 3 + p.rand(w - 44),
+          v = t + 1 + p.rand(22)
+        rect(u, v, 3, 6, '#567486')
+        rect(u, v, 2, 3, light)
+      }
+      patch(l + 3, b - 15, w - 42, 10, [silver, light, '#a1c4dd'], w, 3)
+    } else if (kind === 'floor') {
+      for (let u = l + 2; u < r - 12; u += 24) {
+        const width = Math.min(23, r - u - 2)
+        rect(u, t + 3, width, b - t - 6, p.pick(['#92613c', '#ab7850', '#81513a']))
+        rect(u, t + 4, 2, b - t - 8, '#d8a86d')
+        for (let j = 0; j < 9; j++)
+          rect(u + 3 + p.rand(width - 5), t + 4 + p.rand(b - t - 19), 1, 3 + p.rand(12), '#31222e7a')
+        for (const v of [t + 11, b - 8]) screw(p, u + width * 0.5, v, 2)
+      }
+      for (let u = l + 4; u < r - 7; u += 5) line(u, b - 14, u + 4, b - 23, '#ffdc9570', 2)
+    } else if (kind === 'liner') {
+      rect(l + 3, t + 3, w - 42, b - t - 6, '#668393')
+      for (let u = l + 5; u < r - 12; u += 15) {
+        rect(u, t + 4, 7, b - t - 8, '#b8c4bb')
+        rect(u, t + 5, 2, b - t - 10, white)
+        rect(u + 8, t + 4, 2, b - t - 8, blue)
+      }
+      patch(l + 3, t + 4, w - 42, b - t - 8, grain, w, 4)
+    } else if (kind === 'service') {
+      for (let u = l + 4; u < r - 8; u += 9) {
+        rect(u, t + 4, 4, b - t - 8, silver)
+        rect(u, t + 4, 2, b - t - 8, '#334052')
+      }
+      for (let v = t + 5; v < b - 7; v += 8) rect(l + 4, v, w - 44, 3, '#496576')
+      for (let i = 0; i < 2; i++) {
+        const u = l + (r - l) * (i ? 0.75 : 0.25)
+        ellipse(u, t + 16, 15, 14, ink)
+        for (let j = 0; j < 5; j++)
+          ellipse(u + 9 * Math.cos(j * 1.26), t + 16 + 8 * Math.sin(j * 1.26), 4, 4, iron)
+      }
+    } else {
+      const paint = p.m.own ? '#' + p.m.own.box : iron
+      metal(p, l + 3, t + 3, w - 42, b - t - 8, paint)
+      for (const u of [l + 14, r - 31]) {
+        metal(p, u, t + 4, 17, b - t - 9, iron)
+        rect(u + 2, t + 4, 4, b - t - 10, silver)
+        latch(p, u + 8, t + 16)
+        latch(p, u + 8, b - 17)
+      }
+      for (let i = l + 39; i < r - 49; i += 25) rect(i, t + 6, 21, 6, i % 2 ? red : white)
+    }
+    const middle = y + h * 0.5
+    for (const v of [middle - 34, middle + 30]) {
+      rect(l - 2, v, w - 32, 5, ink)
+      rect(l - 2, v, w - 32, 1, silver)
+    }
+    for (const u of [l + 6, r - 6]) for (const v of [t + 8, b - 8]) screw(p, u, v, 3)
+  }
+  function roller(p, x, y, k) {
+    p.placed(x, y, k, () => {
+      const { line, rect, ellipse } = p
+      line(5, -3, 29, -25, ink, 13)
+      line(5, -3, 29, -25, '#cf5d29', 10)
+      line(3, -5, 26, -26, gold, 4)
+      line(-3, 1, 15, -13, ink, 9)
+      line(-3, 1, 15, -13, silver, 5)
+      rect(-21, -9, 32, 18, ink)
+      rect(-21, -7, 28, 14, '#23847a')
+      rect(-20, -5, 27, 4, mint)
+      for (let i = -17; i < 4; i += 5) rect(i, -6, 2, 13, '#1235418d')
+      ellipse(-20, 0, 5, 9, ink)
+      ellipse(-20, 0, 4, 7, iron)
+      screw(p, -20, 0, 2)
+      ellipse(7, 0, 6, 9, blue)
+      ellipse(7, 0, 5, 8, silver)
+      screw(p, 7, 0, 3)
+    })
+  }
   globalThis.PowerBayBench = Object.freeze({
+    surface,
+    roller,
     shelf,
     bracket,
     harness,

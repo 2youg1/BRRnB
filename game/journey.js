@@ -210,6 +210,14 @@
     const prev = cuts.get(old)
     if (old.journey && !s.journey) {
       const j = old.journey
+      if (j.ticket) {
+        const leg = Transit.cut(old, s)
+        const points = [AtlasArt.places[leg.stops[0]]]
+        for (let i = 1; i < leg.stops.length; i++)
+          points.push(...AtlasArt.link(leg.stops[i - 1], leg.stops[i]).slice(1))
+        cuts.set(s, { ...leg, points })
+        return
+      }
       const turn = j.cab?.axle?.bay || a
       cuts.set(s, {
         road: j,
