@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
@@ -229,7 +230,7 @@ corrupt(courier, 'return', (r) => {
   r.housePower.desk = true
 })
 const missing = clone(stranded)
-missing.garage = step(step(boot, 'garage', 'review', 'sell'), 'garage', 'sell').garage
+missing.garage = transact(step(boot, 'garage', 'review', 'sell'), 'sell', undefined, step).garage
 delete missing.retrofit
 assert.equal(offer(missing, 'return').refund, 1110)
 const recovery = W.step(missing, 'retrofit', 'return')
@@ -289,7 +290,7 @@ assert.equal(revised.retrofit.power, 1260)
 assert.equal(revised.l.cash, keep.l.cash - 389000)
 assert.equal(revised.t - status(fit(keep, 'upgrade')).order.ready, 85 * 60)
 refuse(revised, 'retrofit', 'upgrade')
-const sold = step(step(revised, 'garage', 'review', 'sell'), 'garage', 'sell')
+const sold = transact(step(revised, 'garage', 'review', 'sell'), 'sell', undefined, step)
 assert.equal(Garage.model(sold), 'none')
 assert.equal(HousePower.capacity(sold), 0)
 assert.equal(status(sold).pack, null)
@@ -313,8 +314,8 @@ for (const [s, lint, ice] of [
 }
 let ev = step(boot, 'garage', 'contact', 'm02')
 ev = through(step, step(ev, 'travel', Garage.appointment(ev).where))
-ev = step(ev, 'garage', 'check', 'm02')
-ev = step(step(ev, 'garage', 'review', 'finance4-m02'), 'garage', 'finance4', 'm02')
+ev = transact(ev, 'check', 'm02', step)
+ev = transact(step(ev, 'garage', 'review', 'finance4-m02'), 'finance4', 'm02', step)
 assert.ok(Energy.status(ev).ev)
 const booked = fit(ev, 'order-rent')
 const cleared = step(step(booked, 'garage', 'review', 'repay'), 'garage', 'repay')

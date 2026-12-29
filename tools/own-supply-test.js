@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
 for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
 const { W, Power, CabinAir, Charging, HousePower, Supply, Kitchen, Provisions, Garage, Slot } = globalThis
@@ -190,7 +191,7 @@ assert.equal(cooked.localHeat.cell, 4 * W.H)
 const personal = step(cooked, 'ration', 'd83', 'plug')
 assert.equal(personal.outfit.cells, 1)
 assert.equal(personal.provisions.cells, 119)
-const sold = step(step(personal, 'garage', 'review', 'sell'), 'garage', 'sell')
+const sold = transact(step(personal, 'garage', 'review', 'sell'), 'sell', undefined, step)
 assert.equal(Garage.model(sold), 'none')
 assert.equal(sold.provisions.cells, 119)
 for (const key of ['house', 'box']) refuse(phone(sold), 'fastCharge', key, 80)

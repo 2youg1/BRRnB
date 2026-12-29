@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'garage', 'world'])
@@ -46,7 +47,7 @@ function sign(s, op, type) {
   if (type && !G.here(s, type)) s = meet(s, type)
   if (op === 'sell') s = { ...s, loc: 0 }
   const reviewed = act(s, 'garage', 'review', op + (type ? '-' + type : ''))
-  return act(clone(reviewed), 'garage', op, type)
+  return transact(clone(reviewed), op, type, act)
 }
 function cashAndCard() {
   const s = act(initial(), 'subscribe', 'bank', 2)
@@ -453,7 +454,7 @@ console.log(
 function preciseCollection() {
   const base = W.step(W.create(2030), 'leave').s
   let lot = meet(base, 'm00')
-  lot = act(lot, 'garage', 'check', 'm00')
+  lot = transact(lot, 'check', 'm00', act)
   const charge = G.quote(lot, 'finance4', 'm00')
   for (const [tender, paper] of [
     ['paper', true],

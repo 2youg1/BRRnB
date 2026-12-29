@@ -46,7 +46,7 @@ night.t+=12*W.H
 const blocked={...structuredClone(city),t:night.t,loc:2,lastMeal:night.t,lastRest:night.t}
 blocked.p.charge=0
 Supply.tick(blocked)
-const walk=step(step(city,'garage','review','sell'),'garage','sell')
+const walk=require('./tools/motors-service.js').hand(city,'sell')
 const checked=step({...structuredClone(city),loc:2},'winter','register')
 const helpful=step(step(city,'aiPlan','c'),'ask','c',{id:'n01',text:'在哪能泡这碗面？'})
 const frank=step(step(city,'aiPlan','m'),'ask','m',{text:'下班了，陪我说会儿话。'})
@@ -60,7 +60,7 @@ for(const [k,s] of Object.entries(scenes))if(!W.validSave(s))throw Error('Invali
 console.log(JSON.stringify(scenes))
 """
 panes = {
-    "city": "atlas area:0 building:0:0 building:0:2 jobs trade:0 trade:4 dispatch academy order:1-lock-0:local vendor vendor:courier vendor:freight vendor:taxi vendor:noodles market resale garage motorpool energy parking cargo cabin retrofit supply pantry kitchen care rest winter benefits diet grid:0 aisle:shop aisle:mart aisle:market aisle:takeout aisle:orders stalls vitals weather ribbon hub:8:4 contacts:0:zone person:0 issues settings credits items wallet phone plans plan:jobs:7 battery receipts radio time history curb".split(),
+    "city": "atlas area:0 building:0:0 building:0:2 jobs trade:0 trade:4 dispatch academy order:1-lock-0:local vendor vendor:courier vendor:freight vendor:taxi vendor:noodles market resale garage motors motorpool energy parking cargo cabin retrofit supply pantry kitchen care rest winter benefits diet grid:0 aisle:shop aisle:mart aisle:market aisle:takeout aisle:orders stalls vitals weather ribbon hub:8:4 contacts:0:zone person:0 issues settings credits items wallet phone plans plan:jobs:7 battery receipts radio time history curb".split(),
     "office": ["drawer:locker","items"],
     "opening": ["setup"],
     "ticket": ["ticket"],

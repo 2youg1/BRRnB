@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'icons', 'desk', 'checkup-view', 'kitbag'])
   require('../game/' + file + '.js')
@@ -144,7 +145,7 @@ for (const hours of [8, 13, 21])
     assert.equal(chosen.match(/kb-preset chosen/g)?.length, 1)
     assert.deepEqual(base, before)
   }
-const sold = step(step(city, 'garage', 'review', 'sell'), 'garage', 'sell')
+const sold = transact(step(city, 'garage', 'review', 'sell'), 'sell', undefined, step)
 assert.doesNotMatch(view(sold, 'items'), /nav:energy/)
 assert.doesNotMatch(view(sold, 'rest'), /shelter:plain|sleep:park|sleep:rough|nav:parking|车内/)
 assert.match(view(sold, 'rest'), /nav:garage/)

@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
@@ -72,7 +73,7 @@ function wash(s) {
 }
 let driver = W.begin(2030, 'start', { savings: 3000, months: 2 })
 for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip']]) driver = act(driver, ...cmd)
-const foot = act(act(driver, 'garage', 'review', 'sell'), 'garage', 'sell')
+const foot = transact(act(driver, 'garage', 'review', 'sell'), 'sell', undefined, act)
 function fixture(loc, min = 480, base = foot) {
   const t = W.D + min * 60
   const s = {

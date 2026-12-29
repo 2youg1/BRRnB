@@ -1,4 +1,5 @@
 'use strict'
+const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
@@ -101,7 +102,7 @@ for (const [seed, outcome] of [
 }
 assert.equal(step(tipsy(0.0001, 2), 'travel', 3).ending, 'dui')
 assert.equal(step(base(2), 'travel', 3).mode, 'city')
-const sold = step(step(base(2, 10, 0), 'garage', 'review', 'sell'), 'garage', 'sell')
+const sold = transact(step(base(2, 10, 0), 'garage', 'review', 'sell'), 'sell', undefined, step)
 Object.assign(sold, { loc: 2, t: 18 * H })
 Object.assign(sold.metabolism, { drinkAt: sold.t, ban: sold.t + D, dose: 85 })
 const bus = step(sold, 'travel', 3)
