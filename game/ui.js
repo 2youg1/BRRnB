@@ -1121,7 +1121,10 @@
       path = ['shift']
     const key = get(),
       oldEl = $('.scroll')
-    if (priorPane !== key || pending) Venues.get(priorPane)?.view().pause?.()
+    if (priorPane !== key || pending) {
+      if (priorPane === 'energy') ForecourtRoom.pause()
+      else Venues.get(priorPane)?.view().pause?.()
+    }
     const scroll = oldEl?.scrollTop || 0
     if (priorPane !== key && (priorPane?.startsWith('aisle:') || priorPane === 'pantry') && key !== 'pantry')
       Aisle.clear()
@@ -1169,6 +1172,7 @@
     const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
     panels.classList.toggle('resting', resting)
     if (venue && !same) venue.view().enter(s)
+    if (key === 'energy' && !same) ForecourtRoom.enter(s)
     const [title, content] = key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
     const tools = sheetType === 'handset' ? handset().status(key) : ''
@@ -1209,6 +1213,7 @@
     const type =
       sheetType +
       (venue ? ' ' + venue.skin : '') +
+      (key === 'energy' ? ' forecourt stage' : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (driving ? ' driving' : '') +
@@ -1243,6 +1248,7 @@
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
     if (same && $('.scroll')) $('.scroll').scrollTop = scroll
+    if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
     if (venue)
       venue.view().mount(same, cfg.still, (ms) => {
         if (Venues.active(s) !== key) return false
@@ -1630,6 +1636,11 @@
       return
     }
     const room = Venues.get(get())?.view()
+    if (get() === 'energy' && k === 'forecourtview') {
+      ForecourtRoom.select(s, a, b)
+      drawPanel()
+      return
+    }
     if (room && k === get() + 'view') {
       room.select(s, a, b)
       drawPanel()

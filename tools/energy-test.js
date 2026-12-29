@@ -9,7 +9,7 @@ const complete = require('./play-work')
 const start = (seed = 2030, savings = 3000) =>
   W.step(W.create(seed, 'start', false, { savings, months: 0 }), 'leave').s
 const dummy = (...xs) => xs.join(' ')
-const ui = { note: dummy, row: dummy, label: dummy, fee: dummy, line: dummy, primary: dummy }
+const ui = { act: dummy, note: dummy, row: dummy, label: dummy, fee: dummy, line: dummy, primary: dummy }
 function next(s, ...args) {
   const r = require('./forecourt-service.js').step(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
