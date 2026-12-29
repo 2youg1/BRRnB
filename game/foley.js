@@ -535,9 +535,17 @@ function action(old, s, args, still = false) {
         gesture('motor', 0.12, 1.32, 0.58)
         gesture('motor', 0.41, 0.71, 0.52)
       }
-    } else if (key === 'pedal') gesture(args[2] === 'gas' ? 'motor' : args[2] === 'stop' ? 'clasp' : 'canvas')
+    } else if (key === 'clock') {
+      const before = old.motorsShift.trial,
+        now = s.motorsShift.trial
+      if (now.car.hit || now.car.spill === 1) gesture('bench', 0, 1.3, 0.75)
+      else if (now.road > before.road) gesture(now.road === 2 ? 'latch' : 'pin')
+      else if (now.car.foot !== before.car.foot && now.car.foot !== 'c')
+        gesture(now.car.foot === 'g' ? 'motor' : 'clasp', 0, 0.66, 0.89)
+    } else if (key === 'gear') gesture('latch')
+    else if (key === 'wipe') gesture('canvas')
     else if (['sign', 'photo', 'post'].includes(key)) gesture('punch')
-    else if (['turn', 'steer', 'light'].includes(key)) gesture('dial')
+    else if (['turn', 'light'].includes(key)) gesture('dial')
     else if (['review', 'ticket', 'sort', 'peel', 'back'].includes(key)) gesture('page')
     else if (['mark', 'listen', 'point', 'bid'].includes(key)) gesture('pencil')
     else gesture('pin')

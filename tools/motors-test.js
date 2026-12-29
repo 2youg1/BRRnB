@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 for (const f of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f + '.js')
-const { transact } = require('./motors-service.js')
+const { transact, drive: around, probe } = require('./motors-service.js')
 const { W, Slot, Garage: G, Motorpool: M, Motors: Y, Ledger: L } = globalThis
 const ride = require('./follow-route.js')
 const copy = (x) => JSON.parse(JSON.stringify(x))
@@ -51,17 +51,25 @@ function open(s, id) {
   deny(x, 'match', '0')
   deny(x, 'review', 'buy')
   deny(x, 'light', '1.3')
-  const plate = go(x, 'light', '33.48')
+  let plate = go(x, 'light', '33.48')
+  deny(plate, 'probe', '-1.4')
+  deny(plate, 'probe', '22.51/54.61/40.120')
+  deny(plate, 'match', '0')
+  plate = go(plate, 'probe', '27.47/39.45')
+  deny(plate, 'match', '1')
+  plate = go(plate, 'probe', probe.plate)
   const key = Y.detail(s, id).key
   const wrong = go(plate, 'match', String((key + 1) % 3))
   assert(!wrong.motorsShift.key)
   const right = go(wrong, 'match', String(key))
   assert(right.motorsShift.key)
+  deny(right, 'match', String(key))
   return right
 }
 function note(s, k, n) {
   const light = go(s, 'light', Y.spots[k].join('.'))
-  return go(light, 'mark', String(+n))
+  deny(light, 'mark', '1')
+  return go(go(light, 'probe', probe[k]), 'mark', String(+n))
 }
 function beforeRoad(s, id) {
   let x = open(s, id)
@@ -87,16 +95,78 @@ function drive(s, id) {
   x = go(go(x, 'turn', '1'), 'turn', '2')
   deny(x, 'pedal', 'gas')
   x = go(x, 'listen', String(+Y.detail(x, id).details.motor[3]))
-  const pause = go(x, 'pedal', 'gas')
-  assert.equal(pause.motorsShift.trial.road, 0)
-  assert.equal(pause.t, x.t + 60)
+  deny(x, 'pedal', 'gas')
+  deny(x, 'steer', '1')
+  deny(x, 'clock', '0,0,g')
+  deny(x, 'clock', '7,0,g')
+  deny(x, 'clock', '1,101,g')
+  deny(x, 'clock', '1,80,n')
+  deny(x, 'gear', '3')
   const drunk = copy(x)
   drunk.metabolism.dose = 0.01
-  deny(drunk, 'steer', '1')
-  for (const [lane, pedal] of Y.courses(x, id)) {
-    x = go(x, 'steer', String(lane))
-    x = go(x, 'pedal', pedal)
+  deny(drunk, 'gear', 'D')
+  deny(drunk, 'clock', '1,0,g')
+  let hit = go(x, 'gear', 'D')
+  for (let i = 0; i < 24 && !hit.motorsShift.trial.car.hit; i++) hit = go(hit, 'clock', '6,0,g')
+  assert.equal(hit.motorsShift.trial.car.hit, 'cone')
+  assert.equal(hit.motorsShift.trial.road, 0)
+  assert.equal(hit.t, x.t + 60)
+  deny(hit, 'return')
+  deny(hit, 'gear', 'P')
+  deny(hit, 'clock', '1,0,g')
+  const reset = go(hit, 'recover')
+  assert.equal(reset.motorsShift.trial.car.z, 0)
+  assert.deepEqual(go(reset, 'leave').l.cash, s.l.cash)
+  corrupt(reset, (x) => (x.motorsShift.trial.car.gear = 'A'))
+  corrupt(reset, (x) => (x.motorsShift.trial.car.speed = 501))
+  corrupt(reset, (x) => (x.motorsShift.trial.car.ticks = -1))
+  corrupt(reset, (x) => (x.motorsShift.trial.road = 2))
+  let beforeParking, firstGate
+  around(
+    () => x,
+    (a, b) => {
+      if (a === 'gear' && b === 'P') beforeParking = x
+      if (x.motorsShift.trial.road === 1 && !firstGate) firstGate = x
+      x = go(x, a, b)
+    }
+  )
+  if (id === 'm14') {
+    let speed = firstGate
+    deny(speed, 'gear', 'R')
+    for (let i = 0; i < 18 && speed.motorsShift.trial.road === 1; i++) speed = go(speed, 'clock', '6,0,g')
+    assert.equal(speed.motorsShift.trial.car.spill, 1)
+    assert.equal(speed.t - firstGate.t, 4 * 60)
+    deny(speed, 'clock', '1,0,g')
+    deny(speed, 'gear', 'P')
+    deny(speed, 'recover')
+    const wiped = go(speed, 'wipe')
+    deny(wiped, 'wipe')
+    assert.equal(wiped.motorsShift.trial.car.spill, 2)
+    assert.equal(go(wiped, 'leave').l.cash, s.l.cash)
+    let back = beforeParking
+    const car = () => back.motorsShift.trial.car
+    for (let i = 0; i < 5; i++) back = go(back, 'clock', '6,0,g')
+    while (car().speed) back = go(back, 'clock', '5,0,b')
+    assert(car().z > TestTrack.bay + 1550)
+    back = go(back, 'gear', 'P')
+    deny(back, 'return')
+    back = go(back, 'gear', 'R')
+    const reverse = car().z
+    while (car().z > TestTrack.bay + 830) back = go(back, 'clock', '4,0,g')
+    assert(car().z < reverse)
+    while (car().speed) back = go(back, 'clock', '5,0,b')
+    back = go(back, 'gear', 'P')
+    assert.equal(back.motorsShift.trial.road, 4)
+    const near = copy(beforeParking)
+    near.t = 18 * W.H - 2
+    near.lastMeal = near.t
+    const expired = go(near, 'gear', 'P')
+    assert(!expired.motorsShift)
+    assert.equal(expired.l.cash, s.l.cash)
+    assert.equal(expired.l.entries.filter((e) => e.id.startsWith('motors/return/')).length, 1)
+    deny(expired, 'return')
   }
+  deny(x, 'clock', '5,40,g')
   deny(x, 'pedal', 'stop')
   return x
 }
@@ -111,7 +181,12 @@ function sort(s) {
     s = go(s, 'sort', key)
     deny(s, 'sort', key)
   }
-  return s
+  deny(s, 'sign', s.motorsShift.order)
+  deny(s, 'ink', '90.20/44.43/10.68')
+  const ok = go(s, 'ink', '11.43/42.56/61.27/85.67')
+  deny(ok, 'ink', '11.43/42.56/61.27/85.67')
+  corrupt(ok, (x) => (x.motorsShift.ink = '0.0'))
+  return ok
 }
 const base = city()
 deny(base, 'meet', 'm00')
@@ -124,6 +199,17 @@ const start = beforeRoad(seen, 'm14')
 const waiting = copy(start)
 waiting.metabolism.dose = 1
 deny(waiting, 'borrow')
+const frozen = copy(start)
+frozen.frost = { ...frozen.frost, numb: 80 }
+deny(frozen, 'borrow')
+const short = copy(start)
+assert(L.post(short.l, 'spent', '杂费', 9999 - short.l.cash, short.t, -short.l.notes))
+deny(short, 'borrow')
+const penny = copy(start)
+assert(L.post(penny.l, 'spent', '杂费', 10000 - penny.l.cash, penny.t, -penny.l.notes))
+const exact = go(penny, 'borrow')
+assert.equal(exact.l.cash, 0)
+assert.equal(go(exact, 'leave').l.cash, 10000)
 const penniless = copy(start)
 assert(L.post(penniless.l, 'spent', '杂费', -penniless.l.cash, penniless.t, -penniless.l.notes))
 deny(penniless, 'borrow')
@@ -174,6 +260,8 @@ flat.p.charge = 0
 const atZero = go(flat, 'return')
 assert.equal(atZero.l.cash, start.l.cash - 2800)
 corrupt(atZero, (x) => delete x.garage.checks)
+corrupt(atZero, (x) => delete x.garage.checks.m14.run)
+corrupt(atZero, (x) => (x.garage.checks.m14.run.ticks = 3))
 
 const verified = go(returned, 'return')
 deny(verified, 'return')
@@ -194,7 +282,7 @@ assert(revised > Y.depot(first, 'm14').counter)
 const agreed = go(last, 'bid', String(revised / 100))
 deny(agreed, 'bid', String(revised / 100))
 assert.equal(M.card(agreed, 'm14').concession, revised)
-deny(go(agreed, 'light', '23.72'), 'mark', '0')
+deny(go(go(agreed, 'light', '23.72'), 'probe', probe.tyre), 'mark', '0')
 const q = G.quote(agreed, 'finance4', 'm14')
 const draft = go(agreed, 'review', 'finance4')
 const pending = sort(draft)
@@ -249,16 +337,47 @@ assert.equal(asIs.tank, undefined)
 assert.equal(asIs.garage.distance, 0)
 assert.equal(asIs.parking.at, asIs.t)
 assert(!M.listing(asIs, 'm00').checked)
+const closingSale = copy(open(firstLot, 'm00'))
+closingSale.t = closingSale.lastMeal = closingSale.lastRest = 18 * W.H - 1
+const finalOffer = go(restored(closingSale), 'review', 'buy')
+const lastTrade = go(sort(finalOffer), 'sign', 'buy-m00')
+assert.equal(lastTrade.t, closingSale.t + 75 * 60)
+assert.equal(lastTrade.parking.at, lastTrade.t)
+assert(!lastTrade.transit)
+assert.equal(lastTrade.tank, undefined)
+assert.equal(lastTrade.garage.distance, 0)
+assert(!lastTrade.motorsShift)
+assert.equal(lastTrade.l.entries.filter((e) => e.handover).length, 1)
+const following = copy(lastTrade)
+following.t = following.lastMeal = following.lastRest = W.D - 80
+const tomorrow = perform(following, 'wait', 30)
+assert.equal(W.day(tomorrow), 2)
+assert.equal(tomorrow.garage.motor.current, 'm00')
+assert.equal(tomorrow.l.entries.filter((e) => e.handover).length, 1)
+assert(!tomorrow.transit)
+deny(lastTrade, 'sign', 'buy-m00')
 const heldCar = copy(base)
 heldCar.parking = { hold: { amount: 1000 } }
 deny(heldCar, 'sell')
 deny(heldCar, 'list')
+const endDay = copy(base)
+endDay.t = endDay.lastMeal = endDay.lastRest = 99 * W.D + 10 * W.H
+const finalSale = go(go(go(endDay, 'list'), 'photo', '52.46.100'), 'photo', '87.54.208')
+deny(finalSale, 'post', 'latch')
+assert(!go(finalSale, 'leave').garage.ad)
+const lastCall = copy(base)
+lastCall.t = lastCall.lastMeal = 18 * W.H - 95
+const gateShut = go(go(lastCall, 'list'), 'photo', '52.46.100')
+assert(!gateShut.motorsShift && !gateShut.garage.ad)
+deny(gateShut, 'sell')
 const image = go(base, 'list')
 deny(image, 'post', 'dash')
-const side = go(image, 'photo', '52.46')
-deny(side, 'photo', '52.46')
+const outOfFocus = go(image, 'photo', '52.46.213')
+assert.deepEqual(outOfFocus.motorsShift.shots, [])
+const side = go(image, 'photo', '52.46.100')
+deny(side, 'photo', '52.46.100')
 deny(side, 'post', 'latch')
-const ad = go(go(side, 'photo', '87.54'), 'post', 'latch')
+const ad = go(go(side, 'photo', '87.54.211'), 'post', 'latch')
 assert.equal(ad.t - base.t, 20 * 60)
 assert(ad.garage.ad)
 block(ad, 'garage', 'cancel')

@@ -5,12 +5,52 @@ function run(s, ...args) {
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
   return r.s
 }
+function drive(read, go) {
+  go('gear', 'D')
+  for (let i = 0; i < 140; i++) {
+    const { motorsShift: u } = read()
+    if (!u) return
+    const { side } = Motors.route(read(), u.id)
+    const t = u.trial,
+      c = t.car
+    assert(!c.hit && !c.faults, JSON.stringify(c))
+    if (!c.speed && TestTrack.parked(c)) {
+      go('gear', 'P')
+      assert.equal(read().motorsShift?.trial.road ?? 4, 4)
+      return
+    }
+    const target = t.road === 0 ? side * TestTrack.lane : t.road === 3 ? 0 : -side * TestTrack.lane
+    const wheel = Math.max(-100, Math.min(100, Math.round((target - c.x) / 17 - c.heading * 0.09)))
+    const foot =
+      c.z < 25500 || (c.z > TestTrack.hump && c.z < 62100)
+        ? 'g'
+        : c.z > TestTrack.bay - 800
+          ? 'b'
+          : c.speed > 2680
+            ? 'b'
+            : c.speed < 1680
+              ? 'g'
+              : 'c'
+    go('clock', '5,' + wheel + ',' + foot)
+  }
+  assert.fail('试车没有入位')
+}
+const probe = {
+  plate: '26.47/40.47/54.47/63.47/71.47',
+  tyre: '28.55/42.53/55.49/70.48',
+  paint: '20.46/51.46',
+  seam: '70.28/68.65',
+  lining: '49.82/52.26',
+}
 function transact(s, a, b, next = run) {
   const go = (cmd, id = '') => {
     s = next(s, 'motors', cmd, id)
   }
-  const seek = (key) => go('light', Motors.spots[key].join('.'))
-  const photo = (key) => go('photo', Motors.frames[key].join('.'))
+  const seek = (key) => {
+    go('light', Motors.spots[key].join('.'))
+    go('probe', probe[key])
+  }
+  const photo = (key) => go('photo', Motors.frames[key].join('.') + (key === 'side' ? '.100' : '.160'))
   const exit = () => {
     if (s.motorsShift) go('leave')
     return s
@@ -47,10 +87,7 @@ function transact(s, a, b, next = run) {
       go('turn', '1')
       go('turn', '2')
       go('listen', String(+details.motor[3]))
-      for (const [lane, pedal] of Motors.courses(s, b)) {
-        go('steer', String(lane))
-        go('pedal', pedal)
-      }
+      drive(() => s, go)
       go('return')
       if (s.motorsShift && (p.claim - p.actual >= 10 || !Motorpool.is(b))) {
         const issue = [...Motors.fields, 'motor'].find((k) => details[k][3])
@@ -66,6 +103,7 @@ function transact(s, a, b, next = run) {
   go('review', a)
   const u = s.motorsShift
   for (const [i, [, box]] of Motors.parcels(s, u).entries()) go('sort', i + '.' + Motors.bins.indexOf(box))
+  go('ink', '11.43/42.56/61.27/85.67')
   go('sign', u.order)
   return s
 }
@@ -80,4 +118,4 @@ function unit(s, a, b, api) {
     return current
   })
 }
-module.exports = { transact, hand, unit }
+module.exports = { transact, hand, unit, drive, probe }
