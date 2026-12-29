@@ -1047,7 +1047,8 @@
           emblem(c, k, x + ww / 2, y + (small ? 0.2 : 0.245) * height, Math.min(1.15, ww / 62, height / 88))
         c.line(x + 3, y + height - 9, x + ww - 4, y + height - 9, '#b97b48', 1, 2)
         if (i % cols > 0) c.rect(x - 5, ty + 4, 3, slab - 9, '#b86c44')
-        const legend = [O.titles[k], '¥' + q.price, q.min + ' 分钟']
+        const empty = k === 'fill' && !q.price
+        const legend = empty ? ['取药联', '未勾选', '翻随访夹'] : [O.titles[k], '¥' + q.price, q.min + ' 分钟']
         txt(
           x + 2,
           y + height * (height > 67 ? (small ? 0.342 : 0.38) : 0.13),
@@ -1056,10 +1057,12 @@
           legend,
           'slip'
         )
-        hit('outpatientview:form:' + k, x, y, ww, h, O.titles[k] + '，¥' + q.price + '，' + q.min + ' 分钟', {
-          drag: k,
-          active: picked === k,
-        })
+        if (empty) hit('nav:checkup', x, y, ww, h, '翻开随访夹勾选取药联')
+        else
+          hit('outpatientview:form:' + k, x, y, ww, h, O.titles[k] + '，¥' + q.price + '，' + q.min + ' 分钟', {
+            drag: k,
+            active: picked === k,
+          })
       }
       if (companion) {
         const ww2 = Math.min(121, u - 10)
