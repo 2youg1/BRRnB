@@ -501,14 +501,14 @@
     }
   }
   function wiring(p) {
-    const { w, m, edge, top, ellipse, rect, f, narrow } = p
+    const { w, m, edge, top, ellipse, rect } = p
     const { columns, broken, limit } = P.wiring(m.s, m.r)
     const width = Math.min(w - 17, 635),
       height = edge - top - 66
     const x = (w - width) / 2,
       y = top + 1
     const dx = (width - 60) / (columns + 1)
-    const dy = Math.min(76, (height - 98) / 2.73)
+    const dy = Math.max(44 / p.scale, Math.min(76, (height - 98) / 2.73))
     const mid = y + height * 0.5
     const start = x + 30,
       end = x + width - 30
@@ -577,9 +577,6 @@
     p.g = { rows, start, end, mid, limit, tip, columns }
     const cy = edge - 26
     button(p, w * 0.8, cy, Math.min(w * 0.33, 111), '退一扣', 'retrofit:undo', iron)
-    const msg =
-      (narrow ? '线扣 ' : '挂线扣 ') + last + ' / ' + columns + '  · ' + (narrow ? '' : '每次') + '跨一层'
-    p.label(w * 0.315, cy, msg, f, white)
   }
   function lead(p, drag) {
     const { rows, start, mid, columns, end } = p.g
@@ -600,10 +597,19 @@
     p.rect(x + 8, y - 4, 8, 9, black)
     p.rect(x + 10, y - 3, 9, 3, paper)
     p.rect(x + 10, y + 2, 9, 3, paper)
+    const nodes = [1, ...Array.from(value, Number), 1]
+    const spare = p.g.limit - columns - nodes.slice(1).reduce((n, row, j) => n + Math.abs(row - nodes[j]), 0)
+    const message = value.length + '/' + columns + ' 扣 · ' + (spare ? '余线 ' + spare + ' 折' : '线已拉紧')
+    tag(p, p.w * 0.305, p.edge - 26, message, spare ? paper : gold)
     if (value.length < columns) {
       const xx = rows[value.length][0].x
-      p.line(xx - 15, mid - 14, xx - 23, mid - 6, gold, 2)
-      p.line(xx - 23, mid - 6, xx - 31, mid - 14, gold, 2)
+      for (let j = 0; j < 3; j++) {
+        const reason = P.route(p.m.s, { ...p.m.r, cable: value }, j)
+        if (reason) continue
+        const cy = rows[value.length][j].y - 2
+        p.line(xx - 31, cy - 5, xx - 24, cy, gold, 2)
+        p.line(xx - 31, cy + 5, xx - 24, cy, gold, 2)
+      }
     }
   }
   function dial(p) {
@@ -646,7 +652,7 @@
       p.line(u + sin * (radius - 6), v - cos * (radius - 6), u + sin * radius, v - cos * radius, paper, 2)
     }
     p.hit('retrofitview:rotate', '旋钮 · 左右转动', u, v, radius * 2, radius * 2, { knob: true })
-    const wide = width > 397
+    const wide = width > 397 && h > 245
     const screenWidth = Math.min(122, width * 0.29)
     const screenHeight = Math.max(52, Math.min(76, h * 0.24))
     const screenY = Math.min(y + h * 0.21, v - 64 - screenHeight * 0.55)

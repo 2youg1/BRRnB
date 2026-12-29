@@ -184,9 +184,18 @@
         sy = y + 16
       metal(p, sx - tw / 2, sy - 10, tw, 23, open ? wall : '#33465c')
       studs(p, sx - tw / 2, sy - 10, tw, 23)
-      const name = shop ? (open ? '暖风工坊' : '今日歇工') + '  08—18' : loc + ' · 服务点'
+      const page = m.bin.startsWith('grid') ? +m.bin.slice(4) : -1
+      const name =
+        m.bin === 'road'
+          ? '工坊  ·  翻到桩位'
+          : page >= 0
+            ? '桩位 ' + (page + 1) + ' / 4  翻页'
+            : shop
+              ? (open ? '暖风工坊' : '今日歇工') + '  08—18  ▸'
+              : loc + ' · 看网点'
       p.label(sx, sy + 1, name, Math.min(p.f + 2, 16), white)
-      p.hit('retrofitview:bin:road', '工坊和驻车桩名录', sx, sy, tw, 24)
+      const next = m.bin === 'road' ? 'grid0' : page >= 0 && page < 3 ? 'grid' + (page + 1) : 'road'
+      p.hit('retrofitview:bin:' + next, '工坊和驻车桩名录 · 翻页', sx, sy, tw, 24)
     }
   }
   function truck(p, mid, base, maxWidth, maxHeight) {
@@ -343,6 +352,26 @@
     p.placed(x, y, k, () => {
       ellipse(0, 19, 37, 5, '#100f21af')
       switch (kind) {
+        case 'map': {
+          for (let i = 0; i < 3; i++) {
+            const u = -31 + i * 21,
+              b = i % 2 ? -25 : -20
+            const f = i % 2 ? 5 : -5
+            shape([u, b, u + 21, b + f, u + 21, b + 38 + f, u, b + 38], ink)
+            shape(
+              [u + 1, b + 2, u + 20, b + f + 2, u + 20, b + 35 + f, u + 1, b + 36],
+              i % 2 ? '#b4c7aa' : '#dddab2'
+            )
+            for (let j = 0; j < 4; j++)
+              rect(u + 3, b + 7 + j * 7, 3 + p.rand(12), 4, p.pick([iron, '#be945f', '#86a28d']))
+            line(u + 1, b + 28, u + 19, b + 20, light, 2)
+          }
+          path([-27, 9, -15, 5, -12, -6, 4, -9, 19, 4, 28, -3], blue, 3)
+          line(13, -19, 16, 4, ink, 2)
+          ellipse(13, -18, 7, 7, red)
+          ellipse(11, -20, 3, 2, paper)
+          break
+        }
         case 'measure':
           ellipse(0, -1, 22, 21, ink)
           ellipse(0, -3, 20, 19, '#e18a25')
@@ -598,7 +627,7 @@
   }
   function paint(canvas, m, config) {
     const { width, height, top, bottom, large } = config
-    const scale = Math.max(0.84, Math.min(width / (width < 560 ? 316 : 578), height / 430, 2.55))
+    const scale = Math.max(0.72, Math.min(width / (width < 560 ? 316 : 578), height / 430, 2.55))
     const p = CampPixel.create(canvas, 3107 + m.s.loc, Math.round(width / scale), Math.round(height / scale))
     p.m = m
     p.scale = scale

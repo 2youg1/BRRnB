@@ -1,3 +1,4 @@
+from power_bay_play import finish as power_bay
 import runpy
 from pathlib import Path
 
@@ -113,23 +114,28 @@ def test_workshop(browser, url, _work):
     assert meter.locator("details[open]").count() == 1
     assert "无探头" in meter.inner_text()
     assert not g.button("air:fit").count()
-    go("nav:retrofit", "retrofit:cell", "back")
+    go("nav:retrofit", "retrofitview:bin:heat", "retrofit:pick:cell")
+    power_bay(g)
+    go("close", "nav:cargo", "nav:cabin")
     before = data()
     go("air:fit")
-    assert "¥158" in page.locator(".confirm").inner_text()
-    go("yes")
+    power_bay(g,until="slip")
+    assert "¥158" in page.locator(".pb-form").inner_text()
+    power_bay(g)
     assert before["l"]["cash"] - data()["l"]["cash"] == 15800
     assert data()["t"] - before["t"] == 45 * 60 and data()["cabinAir"]["fan"] == "auto"
     assert "未装电池" in meter.inner_text()
     assert not g.button("air:high").count()
     assert not page.locator(".kb-spinning").count()
-    go("nav:retrofit", "retrofit:order-rent")
+    go("nav:retrofit", "retrofitview:bin:cells", "retrofit:pick:order-rent")
+    power_bay(g)
     restore(g, """
         s.lastMeal=s.lastRest=s.t=HousePower.status(s).order.ready
         Supply.tick(s)
-        s=step(s,'retrofit','collect')
     """)
-    go("nav:cargo", "nav:cabin")
+    go("nav:area:0","nav:retrofit","retrofitview:bin:cells","retrofit:pick:collect")
+    power_bay(g)
+    go("close","nav:cargo", "nav:cabin")
     assert "ppm" in meter.inner_text()
     for mode in ["high", "off", "auto", "low"]:
         go("air:" + mode)
