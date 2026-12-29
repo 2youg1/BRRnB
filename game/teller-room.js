@@ -173,6 +173,18 @@
       floor = h - max(28, (narrow ? 55 : 42) / scale)
     const hot = root.querySelector('.ze-hot')
     const objects = []
+    const bases = new Map()
+    function beneath(id, box, carry = box, extra = 3) {
+      const [x, y, dx, dy] = box
+      const left = Math.floor(x) - extra
+      const top = Math.floor(y) - extra
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(dx) + extra * 2 + 2
+      canvas.height = Math.ceil(dy) + extra * 2 + 2
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(p.ctx.canvas, -left, -top)
+      bases.set(id, { carry, reveal: (f) => f.ctx.drawImage(canvas, left, top) })
+    }
     const style = ([x, y, dx, dy]) =>
       'left:' +
       (x / w) * 100 +
@@ -253,6 +265,8 @@
       top,
       floor,
       objects,
+      beneath,
+      bases,
       word,
       hit,
       tag,
@@ -387,10 +401,10 @@
       ay = n ? h * 0.428 : h * 0.19,
       aw = n ? w * 0.428 : w * 0.209,
       ah = table - ay - 9
-    A.atm(p, ax, ay, aw, ah)
+    A.atm(p, ax, ay, aw, ah, n)
     word(ax + aw * 0.5, ay + ah * 0.164, aw * 0.9, ah * 0.145, 'ATM　存取现', cream, 1.35)
     lines(
-      [ax + aw * 0.12, ay + ah * 0.321, aw * 0.59, ah * 0.18],
+      [ax + aw * 0.12, ay + ah * (n ? 0.321 : 0.302), aw * 0.59, ah * (n ? 0.18 : 0.225)],
       [
         [gate.fee ? '代办 ¥3' : '免手续费', mint],
         [gate.time + ' 分钟', gold],
@@ -404,6 +418,7 @@
         tw = w * 0.34,
         th = (floor - table) * 0.87
       A.mat(p, tx - 10, py - th / 2 - 3, tw + 20, th + 9)
+      m.beneath('ticket', [tx, py - th / 2, tw, th], undefined, 5)
       A.slip(p, tx, py - th / 2, tw, th)
       lines(
         [tx + 3, py - th * 0.43, tw - 6, th * 0.84],
@@ -418,23 +433,24 @@
     } else {
       const tx = n ? w * 0.042 : w * 0.154,
         tw = n ? w * 0.62 : w * 0.405,
-        th = (floor - table) * 0.75
+        th = (floor - table) * (n ? 0.75 : 0.854)
       A.book(p, tx, py - th / 2, tw, th)
       const vl = tx + tw * 0.25,
         vr = tx + tw * 0.75
-      const h1 = th * 0.29
+      const h1 = th * 0.308
       for (const [x, label, money] of [
         [vl, '电子余额', Purse.digital(s)],
         [vr, '随身现钞', Purse.notes(s)],
       ]) {
-        word(x, py - h1 * 0.61, tw * 0.45, h1, label, teal)
-        word(x, py + h1 * 0.4, tw * 0.43, h1, cash(money), ink, 1.23)
+        word(x, py - h1 * 0.665, tw * 0.45, h1, label, teal)
+        word(x, py + h1 * 0.463, tw * 0.43, h1, cash(money), ink, 1.23)
       }
       tag(tx + tw * 0.5, py + th * 0.46, n ? 98 : 108, n ? 17 : 15, '翻存折 · 查账')
       hit('ledger', '@book:1', '翻开存折核对账款', [tx, py - th / 2, tw, th], '', 'l')
     }
     if (!n) {
       if (!v) {
+        m.beneath('bankcard', [w * 0.615, py - 22, 81, 48])
         A.card(p, w * 0.615, py - 22, 81, 48)
         word(w * 0.673, py + 13, 68, 10, '泽行 · 0301', cream, 0.9)
         hit('bankcard', 'number:atm', '拿卡到自助机', [w * 0.615, py - 22, 81, 48], 'atm')
@@ -553,6 +569,7 @@
       const j = min(h * 0.252, hh)
       p.rect(cx - du / 2 - 2, top - j / 2 - 2, du + 4, j + 6, '#0c1d2d')
       if (v.tray[i]) {
+        m.beneath('pull' + i, [cx - du / 2, top - j / 2, du, j], undefined, 5)
         A.wad(p, cx - du / 2, top - j / 2, du, j, i, min(v.tray[i], 3))
         word(cx - du * 0.185, top, du * 0.5, j * 0.7, label, ink, 1.08)
         tag(cx + du * 0.273, top, du * 0.405, j * 0.86, '×' + v.tray[i], cream)
@@ -563,6 +580,7 @@
       }
       const cy = y + h * 0.559
       if (left) {
+        m.beneath('push' + i, [cx - du / 2, cy - hh / 2, du, hh], undefined, 5)
         A.wad(p, cx - du / 2, cy - hh / 2, du, hh, i, min(left, 3))
         word(cx - du * 0.184, cy, du * 0.48, hh * 0.74, label, ink, 1.16)
         if (!draw) tag(cx + du * 0.282, cy + hh * 0.21, du * 0.4, hh * 0.53, '×' + left, cream)
@@ -587,6 +605,7 @@
     const [x, y, w, h] = box,
       row = s.l.entries[v.entry]
     A.slot(p, x - 9, y - 6, w + 18, 15)
+    m.beneath('tear', box, box, 5)
     A.slip(p, x, y, w, h)
     const atm = R.machine(v)
     const form = atm
@@ -649,7 +668,7 @@
       span = floor - start - 11,
       ww = n ? w * 0.856 : w * 0.413
     const left = n ? (w - ww) / 2 : w * 0.064
-    const lt = n ? span * 0.445 : span
+    const lt = n ? span * (v.kind === 'loan' ? 0.481 : 0.445) : span
     const rx = n ? left : w * 0.524,
       ry = n ? start + lt + 7 : start,
       rh = n ? span - lt - 7 : span
@@ -665,12 +684,12 @@
     const signed = ['signed', 'sealed'].includes(v.stage)
     const c = R.count(s, v)
     const t = v.amount ? R.term(s, v) : null
-    const title = ['泽行　' + R.labels[v.kind] + '　•• 0301', teal, 1.13]
+    const title = [loan && n ? '周转借款　不能提现' : '泽行　' + R.labels[v.kind] + '　•• 0301', teal, 1.13]
     const first = t ? [t.label + ' ' + date(t.at) + '　' + cash(t.amount), red, 1.15] : ['在借据上圈金额', red]
     const rest = loan
       ? [
           ...(n
-            ? ['入账 ' + cash(v.amount) + '　息 ' + cash(t?.fee || 0) + '　限电子款']
+            ? ['本金 ' + cash(v.amount) + '　息 ' + cash(t?.fee || 0) + ' 不退']
             : [
                 '电子入账 ' + cash(v.amount) + '　固定息 ' + cash(t?.fee || 0),
                 '待结工钱 ' + cash(W.bills(s)) + '　借款不能提现',
@@ -678,7 +697,7 @@
           '工钱扣 25%　' + compact(s.t + 28 * W.D) + ' 起 40%',
           '每周 06:00 另扣　共用余欠',
           '欠付停网购和新订阅，次日重扣',
-          '提前结清不退息',
+          ...(n ? [] : ['提前结清不退息']),
         ]
       : [
           '电子 ' + cash(Purse.digital(s)) + '　现钞 ' + cash(Purse.notes(s)),
@@ -691,7 +710,7 @@
           '现金 ' + cash(c.cash) + '　电子 ' + cash(c.online),
           '点钞 ' + cash(c.picked) + ' / ' + cash(c.target) + (c.change ? '　找 ' + cash(c.change) : ''),
         ]
-    const tabs = loan ? min(33, lt * 0.196) : 0
+    const tabs = loan ? min(n ? 31 : 33, lt * 0.196) : 0
     const rows = [title, first, ...rest]
     const rowHeight = (lt - tabs - 8) / rows.length
     for (let i = 1; i <= rows.length; i++)
@@ -741,6 +760,7 @@
         for (const [i, r] of dates.entries()) {
           const x = rx + 13 + i * dw,
             sy = ry + rh * (i === 1 ? 0.175 : 0.208)
+          m.beneath('match' + i, [x, sy, dw - 5, hh], undefined, 4)
           A.slip(p, x, sy, dw - 5, hh, ['white', 'cream', 'red'][i])
           lines(
             [x + 2, sy + 7, dw - 10, hh - 15],
@@ -786,17 +806,20 @@
         ty = ry + rh * 0.05,
         tw = ww * 0.87,
         th = rh * 0.567
+      A.underleaf(p, tx, ty, tw, th)
+      if (sealed) m.beneath('paper', [tx, ty, tw, th], undefined, 5)
       A.slip(p, tx, ty, tw, th, 'white')
-      p.line(tx + 4, ty + th * 0.576, tx + tw - 4, ty + th * 0.576, '#a44d47', 1, 2)
+      p.line(tx + 4, ty + th * 0.625, tx + tw - 4, ty + th * 0.625, '#a44d47', 1, 2)
       lines(
-        [tx + 4, ty + 6, tw - 8, th * 0.52 - 5],
-        [[R.labels[v.kind] + '　' + cash(v.amount), red, 1.17], first, loan ? '本人签收' : '同意扣款'],
+        [tx + 4, ty + 6, tw - (n ? tw * 0.166 : 8), th * 0.553 - 5],
+        [[R.labels[v.kind] + '　' + cash(v.amount), red, 1.17], first],
         ink
       )
-      A.autograph(p, tx + tw * 0.134, ty + th * 0.64, min(0.98, th * 0.008))
-      const x = tx + tw * 0.83,
-        sy = ty + th * 0.585,
-        r = round(min(tw * 0.127, th * 0.192))
+      A.autograph(p, tx + tw * 0.117, ty + th * 0.64, min(0.98, th * 0.008))
+      word(tx + tw * 0.547, ty + th * 0.799, tw * 0.312, th * 0.206, loan ? '本人签收' : '同意扣款', ink)
+      const x = tx + tw * 0.858,
+        sy = ty + th * 0.625,
+        r = round(min(tw * 0.107, th * 0.17))
       if (sealed) {
         A.seal(p, x, sy, r)
         word(x, sy, r * 1.61, r * 1.2, '已核', red, 1.13)
@@ -814,7 +837,11 @@
       }
       const padY = ry + rh * 0.81
       const stampX = rx + ww * 0.797
-      A.bird(p, stampX, padY + rh * 0.113, rh * 0.00554, sealed ? 3 : 0)
+      const stampY = padY + rh * 0.113
+      const zoom = rh * 0.00554
+      A.inkpad(p, stampX, stampY, zoom)
+      m.beneath('stamp', [stampX - 32 * zoom, stampY - 45 * zoom, 62 * zoom, 52 * zoom])
+      A.bird(p, stampX, stampY - zoom, zoom, sealed ? 3 : 0)
       if (!sealed)
         hit('stamp', 'stamp', '拿起铜雀核对章', bcenter(stampX, padY, ww * 0.291, rh * 0.28), 'stampPad', 'g')
       const bx = rx + ww * 0.063,
@@ -855,10 +882,12 @@
       hit('reader', 'scan', bill ? '读银行卡' : '扫描付款码', slot, '', 's')
       if (bill) {
         const box = bcenter(cx, ry + rh * 0.695, min(ww * 0.62, rh * 0.61), rh * 0.39)
+        m.beneath('scanCard', box)
         A.card(p, ...box)
         hit('scanCard', 'scan', '贴卡补扣', box, 'reader')
       } else {
         const box = bcenter(cx, ry + rh * 0.706, rh * 0.311, rh * 0.478)
+        m.beneath('scanPhone', box)
         A.edge(p, ...box, '#32384f', '#71859a', '#1a1c2b')
         p.rect(box[0] + 4, box[1] + 7, box[2] - 9, box[3] - 15, cream)
         for (let i = 0; i < 39; i++)
@@ -878,14 +907,9 @@
     p.line(rx + 12, ry + rh * 0.434, rx + ww - 12, ry + rh * 0.434, '#316b6688', 1, 2)
     const pen = bcenter(rx + ww * 0.233, ry + rh * 0.673, ww * 0.292, rh * 0.26)
     const slot = bcenter(rx + ww * 0.678, ry + rh * 0.673, ww * 0.445, rh * 0.26)
-    const ex = pen[0] + pen[2] - 4,
-      ey = pen[1] + 5
-    for (let i = 0; i < 2; i++) {
-      const chain = []
-      for (let k = 0; k <= 38; k++)
-        chain.push(ex - k * 2 + Math.sin(k * 0.25) * 3, ey + Math.sin(k * 0.123) * 6 + 6 + i)
-      p.path(chain, i ? '#b68040' : '#593534', 2, 1)
-    }
+    A.cradle(p, ...pen)
+    m.beneath('pen', pen, pen, 9)
+    A.tether(p, pen[0] + 3, pen[1] + 8, pen[0] + pen[2] - 4, pen[1] + 4)
     A.pen(p, ...pen)
     A.slip(p, slot[0] - 4, slot[1] - 12, slot[2] + 8, slot[3] + 14)
     p.rect(slot[0], slot[1], slot[2], slot[3] - 5, '#f8e3b0')
@@ -999,10 +1023,11 @@
         slot[1] + slot[3] * 0.48,
         slot[2] * 0.82,
         slot[3] * 0.57,
-        stage === 'slot' ? '↑　插 卡　↑' : '↓　取 卡　↓',
+        stage === 'slot' ? '↑　插 卡　↑' : '',
         mint,
         1.4
       )
+      m.beneath('card', card)
       A.card(p, ...card)
       const topCard = card[1]
       word(cx, topCard + hh * 0.716, ww * 0.81, hh * 0.216, '泽行　•• 0301', cream, 1.2)
@@ -1111,6 +1136,7 @@
       const x = (w + spanW) / 2 - ww - i * offset
       const by = btop + (len - 1 - i) * h1 * 0.026
       const box = [x, by, ww, ww * 0.443]
+      if (!bent) m.beneath('cash' + i, [x, by, ww + i * offset, ww * 0.443 + i * h1 * 0.026])
       A.wad(p, ...box, bill, 1, bent)
       const head = i ? offset : ww * 0.449
       word(
@@ -1200,10 +1226,11 @@
         f.ctx.clearRect(0, 0, m.w, m.h)
         if (z >= 1) return
         if (last === 'stamp' && paper) {
+          m.bases.get('stamp')?.reveal(f)
           const [x, top, w, h] = paper
           const dy = Math.abs(z - 0.44)
-          const dx = x + w * 0.83
-          const base = top + h * 0.585 - 62 * dy * dy
+          const dx = x + w * 0.858
+          const base = top + h * 0.625 - 62 * dy * dy
           A.bird(f, dx, base, 1.14, dy < 0.1 ? 4 : 0)
           A.hand(f, dx + 1, base - 27, 1.46, true)
         } else if (last === 'sign' && pad) {
@@ -1211,7 +1238,7 @@
           const tx = x - 116 + min(1, z * 1.5) * 77,
             ty = top + h * 0.91 + Math.sin(z * 35) * 5
           A.pen(f, tx, ty - 54, 66, 51)
-          A.hand(f, tx + 25, ty - 14, 1.16, true)
+          A.hand(f, tx + 22, ty - 21, 1.16, true)
         } else if (last === 'insert' || last === 'match' || last === 'window') {
           const x = last === 'insert' ? m.w * 0.5 : pen ? pen[0] : m.w * 0.5
           const h = m.h * (last === 'insert' ? 0.415 : 0.71)
@@ -1308,19 +1335,22 @@
         dy = y - held.y
       if (!held.moved && Math.hypot(dx, dy) * m.scale < 5) return
       held.moved = true
-      const [x0, y0, w, h] = o.box
+      const base = m.bases.get(o.id)
+      const [x0, y0, w, h] = base?.carry || o.box
       const target = locate(x, y, o.to.split(' '))
       held.target = target
       const { ctx } = m.fx
       ctx.clearRect(0, 0, m.w, m.h)
       for (const t of root.querySelectorAll('[data-ze]'))
         t.classList.toggle('ze-hover', target?.id === t.dataset.ze)
+      base?.reveal(m.fx)
       if (o.to === 'rub') {
         m.fx.line(held.x, held.y, x, y, '#fcf9cca6', 7)
         A.hand(m.fx, x, y, 1.18)
       } else if (o.id === 'pen') {
+        A.tether(m.fx, x0 + 3, y0 + 8, x + 69, y - 54)
         A.pen(m.fx, x, y - 57, 74, 56)
-        A.hand(m.fx, x + 26, y - 12, 1.12, true)
+        A.hand(m.fx, x + 22, y - 22, 1.12, true)
         if (target) {
           held.trace.push(x, y)
           m.fx.path(held.trace, '#264697', 2)
@@ -1332,16 +1362,28 @@
         const tx = x0 + (o.to === 'down' ? 0 : dx),
           ty = y0 + dy
         const bill = o.id.startsWith('cash')
-        const width = bill
-          ? m.objects.find((t) => t.id === 'cash0').box[0] + m.objects.find((t) => t.id === 'cash0').box[2] - x0
-          : w
-        m.fx.rect(tx + 4, ty + 6, width, h, '#1216266c')
-        ctx.drawImage(m.p.ctx.canvas, x0, y0, width, h, round(tx), round(ty), width, h)
-        for (const item of held.letters) {
-          if (item.x >= x0 && item.x < x0 + width && item.y >= y0 && item.y < y0 + h)
-            m.fx.label(item.x + tx - x0, item.y + ty - y0, item.text, item.size, item.color)
+        const lift = (box, shiftX, shiftY) => {
+          const [xx, yy, ww, hh] = box
+          const lx = round(xx + shiftX),
+            ly = round(yy + shiftY)
+          ctx.drawImage(m.p.ctx.canvas, round(xx), round(yy), round(ww), round(hh), lx, ly, round(ww), round(hh))
         }
-        A.hand(m.fx, x + (bill ? 6 : 0), y + 5, 1.05)
+        const moveX = tx - x0,
+          moveY = ty - y0
+        m.fx.rect(tx + 4, ty + 6, w, h, '#1216266c')
+        if (bill) {
+          const first = Number(o.id.slice(4))
+          for (let i = first; i >= 0; i--) {
+            const [a, b] = m.bases.get('cash' + i).carry
+            const [, , width, height] = m.bases.get('cash0').carry
+            lift([a, b, width, height], moveX, moveY)
+          }
+        } else lift([x0, y0, w, h], moveX, moveY)
+        for (const item of held.letters) {
+          if (item.x >= x0 && item.x < x0 + w && item.y >= y0 && item.y < y0 + h)
+            m.fx.label(item.x + moveX, item.y + moveY, item.text, item.size, item.color)
+        }
+        A.hand(m.fx, x + (bill ? 15 : 0), y + (bill ? 11 : 5), 1.05)
       }
     }
     function end(e) {

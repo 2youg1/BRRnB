@@ -175,7 +175,8 @@ def atm(browser, url, _):
     snap(g, "verify")
     go("teller:release")
     snap(g, "cash")
-    drag(g, "cash0", 44)
+    drag(g, "cash0", 110, True)
+    p.mouse.up()
     snap(g, "part")
     assert g.data()["tellerShift"]["lifted"] == 1
     assert g.data()["l"] == before["l"]
@@ -184,7 +185,9 @@ def atm(browser, url, _):
     snap(g, "stub")
     after = g.data()
     assert after["l"]["notes"] == before["l"]["notes"] + 5000 and after["t"] - before["t"] == 600
-    go("teller:tear", "teller:take")
+    go("teller:tear")
+    drag(g, "card", 108, True)
+    p.mouse.up()
     assert g.data()["l"] == after["l"]
     go(
         "teller:number:atm",
@@ -214,7 +217,8 @@ def atm(browser, url, _):
     go("teller:feed", "teller:release")
     snap(g, "wad")
     assert "机内 3 张" in p.locator(".ze-hot").inner_text()
-    drag(g, "cash4", 37)
+    drag(g, "cash4", 96, True)
+    p.mouse.up()
     assert g.data()["tellerShift"]["lifted"] == 5
     snap(g, "last-three")
     go("teller:cancel", "close")
