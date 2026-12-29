@@ -516,7 +516,7 @@
       )
     } else if (!c) {
       const present = served?.q?.guest ?? guestAt(s, 0)
-      A.person(p, 354, 169, 58, present, 'happy')
+      A.person(p, 354, 169, 58, present, 'eat')
       m.people.push({ x: 354, y: 169, size: 58, n: present, mood: 'eat' })
       spot(
         'neighbor',
@@ -878,7 +878,7 @@
       const ww = width * scale
       const guest = guestAt(s, i)
       const hh = ww * 0.26
-      const mood = i < q.number ? 'happy' : i === q.number && k.spill ? 'frown' : 'guest'
+      const mood = i < q.number ? 'eat' : i === q.number && k.spill ? 'frown' : 'guest'
       ellipse(x, y + hh, Math.round(ww * 0.54), Math.round(hh * 0.55), '#1c1426a1')
       A.person(p, x + (i % 2 ? 7 : -7), y - ww * 0.22, ww * 0.55, guest, mood)
       m.people.push({ x: x + (i % 2 ? 7 : -7), y: y - ww * 0.22, size: ww * 0.55, n: guest, mood })
@@ -1066,7 +1066,7 @@
       const size = c ? (owner ? 41 : 38) : owner ? 64 : 55
       const sour =
         k.pans.some((pan) => pan && G.burnt(pan)) || (k.side && k.side !== q.side) || k.ms >= q.seconds * 1000
-      const mood = delivered ? 'happy' : owner ? (sour ? 'frown' : G.ready(k, q) ? 'happy' : 'guest') : 'guest'
+      const mood = delivered ? 'eat' : owner ? (sour ? 'frown' : G.ready(k, q) ? 'happy' : 'guest') : 'guest'
       A.person(p, xx, yy, size, guest, mood)
       m.people.push({ x: xx, y: yy, size, n: guest, mood })
       A.wood(p, xx - (c ? 21 : 40), c ? 109 : 103, c ? 42 : 82, c ? 8 : 11)
@@ -1457,14 +1457,16 @@
     const top = c ? 247 : 218
     A.shop(b, m, top)
     if (adding || pickup) {
-      const xx = c ? 193 : 390
-      A.person(b, xx, top - (c ? 60 : 62), c ? 113 : 128, 6, 'chef')
+      const xx = c ? 185 : 390,
+        yy = top - (c ? 60 : 62),
+        size = c ? 113 : 128
+      A.person(b, xx, yy, size, 6, 'stir')
       spot('chef', 'galleyview:chat', xx - 54, top - 120, 108, 114, action, 'gy-chat')
-      m.people.push({ x: xx, y: top - (c ? 60 : 62), size: c ? 113 : 128, n: 6, mood: 'chef' })
+      m.people.push({ x: xx, y: yy, size, n: 6, mood: 'chef' })
       const potX = c ? 272 : 531,
         potW = c ? 79 : 112
       A.kitchen(b, potX, top - 34, potW, 'boil')
-      m.pot = { x: potX, y: top - 34 - potW * 0.17, w: potW }
+      m.pot = { x: potX, y: top - 34 - potW * 0.17, w: potW, sx: xx + size * 0.25, sy: yy + size * 0.25 }
       spot('stove', 'galleyview:pot', c ? 247 : 470, top - 128, c ? 70 : 114, 124, '看灶', 'gy-hidden-label')
       mist(c ? 272 : 531, top - 64, 32)
       if (!c) {
@@ -1568,7 +1570,7 @@
         const yy = c ? 229 : 195
         if (occupied) {
           const guest = (s.loc + 4 + i) % 12
-          A.person(b, xx, yy - (c ? 41 : 50), c ? 73 : 93, guest, 'happy')
+          A.person(b, xx, yy - (c ? 41 : 50), c ? 73 : 93, guest, 'eat')
           m.people.push({ x: xx, y: yy - (c ? 41 : 50), size: c ? 73 : 93, n: guest, mood: 'eat' })
         } else {
           A.wood(b, xx - size * 0.24, yy - 36, size * 0.48, 45)
@@ -1595,7 +1597,7 @@
       spot('meal', hold('meal'), xx - 95, yy - 64, 190, 141, '端餐盘', 'gy-meal', 'meal')
     } else {
       if (!c) {
-        A.person(b, 168, 174, 75, (s.loc + 5) % 12)
+        A.person(b, 168, 174, 75, (s.loc + 5) % 12, 'eat')
         A.wood(b, 80, 202, 218, 35)
         A.bowl(b, 170, 207, 68, 'soup', '', null, s.loc)
         m.people.push({ x: 168, y: 174, size: 75, n: (s.loc + 5) % 12, mood: 'eat' })
@@ -1796,7 +1798,7 @@
   }
   function details(m, p, t, now) {
     const { rect, line, ellipse, ctx } = p
-    if (m.pot) A.simmer(p, m.pot.x, m.pot.y, m.pot.w, m.d.key, m.s.loc, t)
+    if (m.pot) A.simmer(p, m.pot, m.d.key, m.s.loc, t)
     for (const { x, y, size, n, mood } of m.people) {
       const k = size / 64,
         phase = (t + n * 23) % 63
@@ -1806,14 +1808,10 @@
           rect(x + side * 7 * k - 2 * k, y - 6 * k, 4 * k, 1, '#352233')
         }
       }
-      if (mood === 'happy' || mood === 'eat') {
-        const bite = Math.max(0, Math.sin((phase - 6) * 0.13))
-        const a = x + 15 * k,
-          b = y + (21 - 15 * bite) * k
-        line(a, b, x - 3 * k, b - 4 * k, '#4b2824', 2)
-        line(a, b - 4 * k, x - 2 * k, b - 5 * k, '#e6ba75')
-        ellipse(a, b, Math.max(2, Math.round(5 * k)), Math.max(2, Math.round(4 * k)), '#f2ae7e')
-        if (bite > 0.1) ellipse(x, b - 5 * k, Math.round(3 * k), Math.round(2 * k), '#ffecb6')
+      if (mood === 'eat') {
+        A.bite(p, x, y, k, n, phase)
+      } else if (mood === 'happy') {
+        rect(x + 20 * k, y + 2 * k, 2 * k, 2 * k, '#fff0a9')
       } else if (mood === 'frown') {
         const rise = phase % 14
         line(x + 18 * k, y - (9 + rise * 0.5) * k, x + 19 * k, y - (6 + rise * 0.5) * k, '#9dd9f1', 2)

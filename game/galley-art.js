@@ -252,27 +252,26 @@
       }
     }
   }
+  const coats = [
+    '#357582',
+    '#df7840',
+    '#955043',
+    '#2c627f',
+    '#92764d',
+    '#557364',
+    '#3c497b',
+    '#a14a48',
+    '#557082',
+    '#336e85',
+    '#8e5d62',
+    '#d69239',
+  ]
   function person(p, x, y, w, n, mode = 'guest') {
-    const chef = mode === 'chef',
-      grin = mode === 'happy'
+    const chef = mode === 'chef' || mode === 'stir',
+      grin = mode === 'happy' || mode === 'eat'
     stamp(p, 'face' + n + mode, x, y, w, 64, 74, (b) => {
       const { rect, line, ellipse, shape, patch } = b
-      const coat = chef
-        ? '#f4e4c6'
-        : [
-            '#357582',
-            '#df7840',
-            '#955043',
-            '#2c627f',
-            '#92764d',
-            '#557364',
-            '#3c497b',
-            '#a14a48',
-            '#557082',
-            '#336e85',
-            '#8e5d62',
-            '#d69239',
-          ][n % 12]
+      const coat = chef ? '#f4e4c6' : coats[n]
       const cap = chef ? '#ffeed2' : ['#df8551', '#48727a', '#88434a', '#827964', '#a65037', '#442e36'][n % 6]
       const light = '#ffcca0',
         shadow = '#b65c41',
@@ -499,7 +498,13 @@
           rect(43, 31, 2, 4, '#99dfe2')
         }
       }
+      if (mode === 'stir') {
+        b.ctx.clearRect(48, 48, 16, 26)
+        rect(47, 48, 1, 26, ink)
+      }
       for (const i of [12, 49]) {
+        if (i === 49 && (mode === 'eat' || mode === 'stir')) continue
+        if (mode === 'guest' && (n === 0 || (n === 2 && i === 12))) continue
         const raised = !chef && (mode === 'frown' || grin) && i === 49
         const h = raised ? 48 : 68
         if (raised) {
@@ -1336,7 +1341,23 @@
       kitchen(b, 63, 75, 37, 'spatula')
     })
   }
-  function simmer(p, x, y, w, key, zone, t) {
+  function bite(p, x, y, k, n, phase) {
+    const { line, ellipse } = p
+    const lift = Math.max(0, Math.sin((phase - 6) * 0.13))
+    const a = x + (16 - 3 * lift) * k,
+      b = y + (21 - 15 * lift) * k
+    const elbow = x + 20 * k,
+      base = y + 22 * k
+    line(elbow, base, a, b, ink, Math.round(11 * k))
+    line(elbow, base, a, b, coats[n], Math.round(8 * k))
+    line(a, b, x - 3 * k, b - 4 * k, '#4b2824', 2)
+    line(a, b - 4 * k, x - 2 * k, b - 5 * k, '#e6ba75')
+    ellipse(a, b, Math.round(6 * k), Math.round(5 * k), ink)
+    ellipse(a, b, Math.round(5 * k), Math.round(4 * k), '#f2ae7e')
+    if (lift > 0.1) ellipse(x, b - 5 * k, Math.round(3 * k), Math.round(2 * k), '#ffecb6')
+  }
+  function simmer(p, pot, key, zone, t) {
+    const { x, y, w, sx, sy } = pot
     const { ellipse, line, rect, path } = p
     const k = w / 96
     const soup = key === 'soup'
@@ -1364,9 +1385,9 @@
         )
       }
       for (let i = 0; i < 2; i++) {
-        line(xx + 16 * k, lift - 3 - i * 5, x - 36 * k, lift - 10 - i * 6, ink, 4)
-        line(xx + 16 * k, lift - 4 - i * 5, x - 36 * k, lift - 11 - i * 6, '#e78743', 2)
-        line(xx + 16 * k, lift - 5 - i * 5, x - 36 * k, lift - 12 - i * 6, rim)
+        line(xx + 16 * k, lift - 3 - i * 5, x - 55 * k, lift - 10 - i * 6, ink, 4)
+        line(xx + 16 * k, lift - 4 - i * 5, x - 55 * k, lift - 11 - i * 6, '#e78743', 2)
+        line(xx + 16 * k, lift - 5 - i * 5, x - 55 * k, lift - 12 - i * 6, rim)
       }
       for (let j = 0; j < 3; j++) {
         const u = x + (j - 1) * 17 * k,
@@ -1378,7 +1399,7 @@
     } else {
       line(xx, lift - 2, x - 42 * k, lift - 19 * k, black, 6)
       line(xx, lift - 3, x - 42 * k, lift - 20 * k, '#b7c7be', 3)
-      line(x - 34 * k, lift - 17 * k, x - 50 * k, lift - 25 * k, clay, 6)
+      line(x - 34 * k, lift - 17 * k, x - 55 * k, lift - 27 * k, clay, 6)
       ellipse(xx, lift, Math.round(16 * k), Math.round(6 * k), ink)
       ellipse(xx, lift - 1, Math.round(15 * k), Math.round(5 * k), '#8f9c9c')
       ellipse(xx, lift - 2, Math.round(14 * k), Math.round(4 * k), '#50383c')
@@ -1406,13 +1427,26 @@
     }
     const u = x - 39 * k,
       v = lift - (soup ? 12 : 20) * k
-    line(x - 66 * k, y + 19 * k, u, v, ink, Math.round(17 * k))
-    line(x - 66 * k, y + 19 * k, u, v, '#dfae77', Math.round(14 * k))
-    line(x - 68 * k, y + 17 * k, u - 2, v, milk, Math.round(8 * k))
+    const ex = sx + (u - sx) * 0.54 + (sy - v) * 0.18,
+      ey = sy + (u - sx) * 0.4 - (sy - v) * 0.49
+    const wristX = u + (ex - u) * 0.15,
+      wristY = v + (ey - v) * 0.15
+    const sleeve = [sx, sy, ex, ey, wristX, wristY]
+    path(sleeve, ink, Math.round(22 * k))
+    path(sleeve, '#ba967e', Math.round(18 * k))
+    path([sx - 3 * k, sy - 2 * k, ex - k, ey - 2 * k, wristX - k, wristY], '#f4e4c6', Math.round(14 * k))
+    line(sx - 3 * k, sy - 7 * k, ex - 3 * k, ey - 7 * k, milk, Math.round(4 * k))
+    line(ex - 4 * k, ey - 6 * k, wristX - 4 * k, wristY, milk, Math.round(5 * k))
+    line(ex - 6 * k, ey - 4 * k, ex - 7 * k, ey + 2 * k, '#c9aa93', Math.round(2 * k))
+    const cx = u + (ex - u) * 0.34,
+      cy = v + (ey - v) * 0.34
+    line(cx - 8 * k, cy - 3 * k, cx + 7 * k, cy + 2 * k, '#987163', Math.round(5 * k))
+    line(cx - 8 * k, cy - 4 * k, cx + 7 * k, cy + k, milk, Math.round(3 * k))
     ellipse(u, v, Math.round(10 * k), Math.round(9 * k), ink)
     ellipse(u, v - 1, Math.round(9 * k), Math.round(8 * k), '#eb996a')
     rect(u - 7 * k, v - 5 * k, 10 * k, 3 * k, '#ffdc9f')
-    line(u + 1, v + 3, u + 3, v + 1, '#af5233', 2)
+    line(u + 1, v + 4, u + 3, v + 1, '#af5233', 2)
+    line(u - 3, v + 4, u - 2, v + 1, '#b96446')
   }
   function shaker(p, x, y, w, kind) {
     stamp(p, 'shaker' + kind, x, y, w, 52, 68, (b) => {
@@ -1491,6 +1525,7 @@
     side,
     till,
     apron,
+    bite,
     simmer,
     shaker,
     bottle,
