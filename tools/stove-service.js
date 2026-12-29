@@ -40,7 +40,7 @@ function command(s, ...args) {
     tray.every((l) => l.delicate) && !p.tap && Stove.at(p, 'pot').some((l) => Stove.need(l) - l.cooked > 7)
   if (tray.length && !waiting) {
     const l = tray.find((v) => v.oil) || tray.find((v) => !v.delicate) || tray[0]
-    if (l.oil) return go('oil', l.e.grams - p.grease)
+    if (l.oil) return go('oil', l.e.grams - l.poured)
     return go(l.rinse ? 'rinse' : l.knife ? 'board' : 'drop', l.i)
   }
   if (!p.lined) return go('line')

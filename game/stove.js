@@ -62,7 +62,7 @@
               ? 3
               : 5
     const part = { id, i, e, raw, egg, oil, rinse, knife, delicate, spice, rice, dense, base }
-    return { ...part, where: 'tray', cut: '', clean: false, cooked: 0, packed: -1 }
+    return { ...part, where: 'tray', cut: '', clean: false, poured: 0, cooked: 0, packed: -1 }
   }
   const need = (l) => Math.max(1, l.base - Number(l.cut === 'thin') * (l.base > 5 ? 3 : 1))
   const ready = (l) => l.cooked >= need(l)
@@ -147,10 +147,11 @@
     if (q.stage) {
       p.water = p.drawn = mark
       p.heat = tap ? 87 : 82
-      p.grease = p.baseOil = oil?.e.grams || 0
+      p.grease = p.baseOil = foodRows.reduce((n, r) => n + (r.oil ? r.e.grams : 0), 0)
       for (const l of foodRows) {
         l.where = 'pot'
         l.clean = true
+        if (l.oil) l.poured = l.e.grams
         if (l.knife) l.cut = 'thick'
         l.cooked = Math.ceil(l.base / 2)
       }
@@ -320,19 +321,22 @@
       p.dirty = 0
       work()
     } else if (a === 'drop' || a === 'oil') {
-      const part = a === 'oil' ? p.oil : l
+      const packet = a === 'oil' && /^([0-3])-([1-9]\d*)$/.exec(b)
+      const part = packet ? p.food[+packet[1]] : a === 'oil' ? p.oil : l
+      assert(a !== 'oil' || part?.oil, '手里这份不是油。')
       assert(!p.covered, '先揭盖，别往盖子上倒。')
       assert(part && ['block', 'tray'].includes(part.where), '这份料已经下锅。')
       assert(!pending(part), part.e.name + '还要' + pending(part) + '。')
       if (part.oil) {
-        const n = a === 'oil' ? Number(b) : part.e.grams - p.grease
-        assert(
-          int(n, 1, part.e.grams - p.grease) && (a !== 'oil' || String(n) === b),
-          '油袋只剩 ' + (part.e.grams - p.grease) + ' 克。'
-        )
+        const left = part.e.grams - part.poured
+        const amount = packet ? packet[2] : b
+        const n = a === 'oil' ? Number(amount) : left
+        assert(int(n, 1, left) && (a !== 'oil' || String(n) === amount), '油袋只剩 ' + left + ' 克。')
         if (!at(p, 'pot').length) p.baseOil += n
         p.grease += n
-        if (p.grease < part.e.grams) return
+        part.poured += n
+        if (part.poured < part.e.grams) return
+        p.oil = p.food.find((v) => v.oil && v.poured < v.e.grams) || part
       }
       part.where = 'pot'
       if (p.tap && p.water && p.left) p.fire = 1
@@ -401,6 +405,7 @@
       )
       const [mode, ...ids] = b.split('-')
       Kitchen.start(s, mode, ids.map(Number), api)
+      if (s.cooking) interrupted(s, s.cooking, api)
     } else if (a === 'steam' || a === 'soak') {
       const wash = a === 'soak'
       const row = wash ? null : lunches(s).find((x) => x.key === b)
@@ -572,7 +577,7 @@
   function valid(s) {
     if (s.kitchenShift !== undefined) return false
     const q = s.cooking
-    if (!q || (!q.kind && q.turns === undefined)) return true
+    if (!q || (q.kind === undefined && q.turns === undefined)) return true
     if (
       !Array.isArray(q.turns) ||
       q.turns.length > 192 ||
@@ -619,7 +624,14 @@
       )
         return false
     } else {
-      if (q.count !== undefined || !Array.isArray(q.ids) || q.ids.length > 4) return false
+      if (
+        q.count !== undefined ||
+        !Array.isArray(q.ids) ||
+        q.ids.length > 4 ||
+        (q.batches === undefined) !== (q.sheltered === undefined) ||
+        deadline(q) >= q.limit
+      )
+        return false
       if (
         q.batches !== undefined &&
         (!Array.isArray(q.batches) ||

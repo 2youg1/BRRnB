@@ -143,6 +143,8 @@ function simmer() {
     { stage: 1 },
     { turns: [] },
     { kind: 'wash' },
+    { batches: undefined },
+    { kind: '', turns: undefined },
   ]) {
     const broken = clone(tidy)
     Object.assign(broken.cooking, diff)
@@ -160,7 +162,38 @@ function simmer() {
   assert.equal(last.t, done.t)
   assert.equal(last.l.cash, hired.l.cash)
 }
+function oil() {
+  const before = base('f13', 'f43', 'f85')
+  const hired = move(before, 'hire', 'bench-1-2-3')
+  const colza = move(hired, 'oil', 18)
+  const restored = W.restore(clone(colza))
+  assert.equal(read(restored).oil.id, 'f85')
+  assert.deepEqual(
+    read(restored).food.map((l) => l.poured),
+    [0, 18, 0]
+  )
+  bad(restored, 'oil', '1-1')
+  bad(restored, 'oil', 15)
+  const sesame = move(move(restored, 'oil', 5), 'oil', 9)
+  assert.equal(read(sesame).grease, 32)
+  bad(sesame, 'oil', 1)
+  const done = continueCooking(W.restore(clone(sesame)))
+  assert.equal(done.kitchen.boxes.length, 1)
+  assert.deepEqual(done.kitchen.boxes[0].ids, ['f13', 'f43', 'f85'])
+  assert.equal(done.l.cash, hired.l.cash)
+  assert.equal(done.pantry.lots.length, 0)
+  bad(done, 'seal', '1')
+}
 function fire() {
+  const both = move(base('f40', 'f13', 'f43', 'f85', 'd14', 'd15', 'd16', 'd11'), 'hire', 'pan-1-2-3-4')
+  bad(both, 'oil', '1-5')
+  const part = move(move(both, 'oil', '3-5'), 'oil', '4')
+  assert.deepEqual(
+    read(part).food.map((l) => l.poured),
+    [0, 0, 4, 5]
+  )
+  const boxed = continueCooking(part)
+  assert.deepEqual(boxed.kitchen.boxes[0].ids, ['f40', 'f13', 'f43', 'f85'])
   const s = base('f40', 'f13', 'f43', 'd14', 'd15', 'd16', 'd11', 'd34', 'd35')
   const start = move(s, 'hire', 'pan-1-2-3')
   assert.equal(start.provisions.fuel, 90)
@@ -225,6 +258,7 @@ function interruption() {
 }
 batches()
 simmer()
+oil()
 fire()
 interruption()
 console.log(

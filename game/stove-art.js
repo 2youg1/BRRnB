@@ -404,9 +404,26 @@
       green(p, x + 23, y - 8)
       bottles(p, right - 41, y - 8, 3)
     }
-    cat(p, m.catX, y - 8)
-    if (!out) p.placed(m.hostX, y, mobile ? 0.74 : 1, () => host(p, 0, 0, false))
-    else {
+    const cy = (m.catY = y - (out ? 35 : mobile ? 24 : 28))
+    const cx = m.catX
+    if (!out) {
+      rect(cx - 27, cy, 70, 8, ink)
+      rect(cx - 25, cy + 2, 66, 4, iron)
+      for (const u of [cx - 17, cx + 31]) {
+        rect(u, cy + 7, 4, y - cy - 16, iron)
+        rect(u + 1, cy + 7, 1, y - cy - 16, steel)
+      }
+      rect(cx - 28, cy - 2, 72, 5, steel)
+      rect(cx - 26, cy - 3, 68, 4, mist)
+      patch(cx - 25, cy - 5, 64, 5, ['#b0cee6', '#f4fbff'], 48, 4, 2)
+    }
+    cat(p, cx, cy)
+    if (!out) {
+      rect(cx - 17, cy - 31, 50, 32, '#bce5fd19')
+      line(cx + 13, cy - 34, cx + 2, cy + 1, '#ecf8ff31', 3)
+      line(cx + 17, cy - 34, cx + 6, cy + 1, '#ecf8ff49')
+      p.placed(m.hostX, y, mobile ? 0.71 : 1, () => host(p, 0, 0, false))
+    } else {
       const u = m.hostX
       metal(p, u - 21, y - 49, 42, 44, '#336b67')
       for (let j = 0; j < 5; j++) rect(u - 17 + j * 8, y - 44, 4, 28, ink)
@@ -415,7 +432,7 @@
       p.path([u - 19, y - 49, u - 15, y - 56, u + 14, y - 56, u + 19, y - 49], ink, 4)
       halo(u, y - 9, 17, '#ffaf4744')
     }
-    for (const u of [mobile ? 69 : w * 0.31, w * 0.7]) light(p, u, mobile ? 43 : 34, out)
+    for (const u of [mobile ? 69 : w * 0.31, w * (mobile ? 0.91 : 0.7)]) light(p, u, mobile ? 29 : 34, out)
     wood(p, 0, y, w, h - y)
     fade(0, y, w, h - y, '#e7823030', '#0a1127ad')
     for (let v = 0; v < 4; v++) {
@@ -613,17 +630,76 @@
           p.rect(x + i, y + j * 3 - 6 + Math.sin(i / 4 + j) * 2, 2, 2, j % 2 ? gold : milk)
       return
     }
-    const color = done && e.group === '生鲜' ? '#eab473' : d
-    for (let j = 0; j < 5; j++) {
-      const u = x + p.rand(width * 1.7) - width,
-        v = y + p.rand(width * 0.72) - width * 0.35
-      const len = Math.round(width * 0.27)
-      const h = thin ? 2 : len
-      p.line(u - len, v + h * 0.5, u + len, v - h * 0.5, b, h + 2)
-      p.line(u - len, v + h * 0.5 - 1, u + len, v - h * 0.5 - 1, a, h)
-      p.line(u - len, v + h * 0.5 - 2, u + len, v - h * 0.5 - 2, color, h)
-      p.rect(u - 1, v - h * 0.5 - 2, 4, 1, c)
+    const grain = e.group === '干粮' || e.id === 'f48' || /米饭|盖饭|粥/.test(n)
+    if (grain) {
+      p.ellipse(x, y + 1, width, width * 0.49, '#9b5f35')
+      p.ellipse(x, y - 1, width, width * 0.47, '#e2b572')
+      for (let j = 0; j < width * 4; j++) {
+        const a = j * 2.4,
+          r = Math.sqrt(j / (width * 4)) * width * 0.9
+        const u = x + Math.sin(a) * r,
+          v = y + Math.cos(a) * r * 0.47 - 2
+        p.rect(u, v, done ? 4 : 2, 2, j % 4 === 0 ? '#d59d56' : j % 2 ? '#fff5d2' : '#ffe4a6')
+      }
+      return
     }
+    if (Kitchen.flavor(e) && !thin) {
+      for (let i = 0; i < 19; i++) {
+        const u = x + Math.sin(i * 1.633) * width * 0.7,
+          v = y + Math.cos(i * 0.39) * width * 0.37
+        p.ellipse(u, v, 2 + (i % 3), 1 + (i % 2), i % 3 === 0 ? c : a)
+        p.rect(u - 1, v - 1, 3, 1, milk)
+      }
+      return
+    }
+    const raw = e.group === '生鲜'
+    const color = done && raw ? '#dea05f' : d
+    const leaf = /青椒|青菜|叶|小葱|芹菜|甘蓝|菠菜|空心菜|白菜/.test(n)
+    const pieces = thin ? 10 : 7
+    for (let j = 0; j < pieces; j++) {
+      const u = x + [0, -0.49, 0.52, 0.08, -0.68, 0.68, -0.23, 0.24, 0.51, -0.39][j] * width
+      const v = y + [-0.36, -0.25, -0.25, -0.06, 0.06, 0.09, 0.24, 0.25, 0.38, 0.38][j] * width
+      const len = Math.max(3, Math.round(width * (thin ? 0.34 : 0.31)))
+      const h = thin ? Math.max(2, Math.round(width * 0.12)) : Math.max(3, Math.round(len * 0.79))
+      const slant = (j % 3 === 0 ? 1 : -1) * (thin ? 3 : 2)
+      p.ellipse(u + 1, v + 2, len + 2, h * 0.64 + 1, '#35132175')
+      if (leaf || thin) {
+        const dip = leaf ? Math.round(h * 0.67) : 0
+        for (const [k, pigment] of [
+          [2, b],
+          [1, a],
+          [0, color],
+        ]) {
+          p.path([u - len, v + slant + k, u - len * 0.2, v + dip + k, u + len, v - slant + k], pigment, h)
+        }
+        p.line(u - len * 0.2, v + dip - h * 0.5, u + len - 1, v - slant - h * 0.5, c)
+      } else {
+        const lo = v - h * 0.43
+        p.shape(
+          [u - len, lo, u, lo - h * 0.64, u + len, lo, u + len, lo + h, u, lo + h * 1.5, u - len, lo + h],
+          b
+        )
+        p.shape(
+          [u - len + 1, lo, u, lo + 1, u, lo + h * 1.27, u - len + 1, lo + h * 0.9],
+          done && raw ? '#b86634' : a
+        )
+        p.shape([u - len, lo, u, lo - h * 0.58, u + len, lo, u, lo + h * 0.45], color)
+        p.line(u - len, lo, u, lo - h * 0.58, c)
+        p.rect(u, lo + 1, 1, h, c)
+        if (done) p.rect(u + 1, lo - 1, 2, 1, raw ? brass : milk)
+      }
+    }
+  }
+  function broth(parts, z) {
+    const list = parts.map((l) => l.e.name).join(' ')
+    if (z.singe > 3) return ['#482626', '#a6432a']
+    if (!parts.length) return z.grease ? ['#946024', '#ffbe39'] : ['#387b85', '#99dcdb']
+    if (/咖喱|姜黄|南瓜/.test(list)) return ['#c2781f', '#ffd657']
+    if (/番茄|西红柿|酸辣|火锅|麻辣|辣椒酱|红烧|火鸡|泡菜/.test(list)) return ['#ac3421', '#ff8d3e']
+    if (/老抽|酱油|蚝油|牛肉|麻酱|巧克力|咖啡/.test(list)) return ['#622e22', '#ce7430']
+    if (/豆腐|奶|燕麦|米|鱼|豆浆/.test(list)) return ['#c39354', '#ffedb6']
+    if (/菠菜|豌豆|小白菜|青菜|生菜|西蓝花/.test(list)) return ['#71884c', '#cee576']
+    return z.pan ? ['#4e2826', '#f69335'] : ['#9e4c25', '#ffb853']
   }
   function cloth(p, x, y, w, h) {
     const { line, rect, patch } = p
@@ -928,6 +1004,26 @@
     line(x + s * 2 - 1, y - c * 3 - 2, x + s * 11 - 1, y - c * 12 - 2, milk, 2)
     rect(x - 3, y - 5, 5, 5, level ? gold : mist)
   }
+  function meter(p, x, y, z) {
+    const { rect, line, ellipse } = p
+    const pointer = z.steam ? z.hot / (z.hot + z.left) : z.heat / 117
+    metal(p, x - 68, y - 10, 136, 18, iron)
+    rect(x - 62, y - 7, 124, 14, ink)
+    rect(x - 61, y - 6, 122, 9, '#b8cebd')
+    rect(x + 5, y - 6, 37, 9, '#f7c578')
+    rect(x + 42, y - 6, 18, 9, z.steam ? aqua : tomato)
+    for (let i = -12; i <= 12; i++) {
+      const v = x + i * 5
+      line(v, y - 6, v, y - (i % 3 ? 4 : 2), soot)
+    }
+    const u = x - 60 + Math.round(120 * pointer)
+    line(u, y - 4, u, y + 5, ink, 4)
+    line(u - 1, y - 3, u - 1, y + 4, '#fe6352', 2)
+    ellipse(u, y + 5, 4, 2, ink)
+    rect(u - 1, y + 4, 3, 2, gold)
+    line(x - 60, y - 6, x + 59, y - 6, '#fff9d655')
+    for (const a of [-65, 65]) screw(p, x + a, y - 2)
+  }
   function timer(p, x, y, remaining, total) {
     const { rect, line, ellipse } = p
     shade(p, x, y + 15, 22, 6)
@@ -1086,39 +1182,61 @@
           j++
         }
     } else if (fill) {
-      const full = z.water > 0 && !pan
-      const color =
-        z.singe > 3
-          ? '#482626'
-          : full
-            ? z.food.some((l) => l.where === 'pot')
-              ? '#a6502a'
-              : '#387b85'
-            : pan
-              ? '#532b27'
-              : '#744026'
-      const bright = full ? (color === '#387b85' ? '#8ac3c4' : '#ffba53') : '#fab047'
-      ellipse(x, y + 3, r - 10, pan ? 26 : 24, color)
-      for (let i = 0; i < 75; i++) {
-        const a = p.rand(630) / 100,
-          k = p.rand(100) / 100
-        const u = x + Math.cos(a) * k * (r - 18),
-          v = y + 3 + Math.sin(a) * k * 21
-        rect(u, v, p.rand(4) + 1, 1, bright + '77')
-      }
       const parts = z.food.filter((l) => l.where === 'pot')
-      parts.forEach((l, i) => {
-        const dx = (i - (parts.length - 1) / 2) * Math.min(51, (r * 1.45) / parts.length)
-        garnish(
-          p,
-          l.e,
-          x + dx,
-          y + (i % 2 === 0 ? -1 : 6),
-          Math.min(r * 0.45, parts.length >= 3 ? 17 : 23),
-          Stove.ready(l),
-          l.cut === 'thin'
-        )
+      const [color, bright] = broth(parts, z)
+      const level = Math.min(1, z.water / 500)
+      const liquid = z.water || z.grease
+      const rx = pan ? (parts.length ? 78 : Math.min(72, 24 + z.grease * 2)) : r - 26 + 16 * level
+      const ry = pan ? (parts.length ? 25 : rx * 0.29) : 13 + 13 * level
+      const my = y + 3 + (pan ? 1 : 9 * (1 - level))
+      if (liquid) {
+        ellipse(x, my, rx, ry, color)
+        for (let j = 0; j < 3; j++) {
+          for (let f = 0; f < 1; f += 0.024) {
+            const a = 3.32 + j * 2 + f
+            rect(x + Math.cos(a) * rx * 0.97, my + Math.sin(a) * ry * 0.97, 3, 1, bright)
+          }
+        }
+        for (let i = 0; i < 86; i++) {
+          const a = p.rand(630) / 100,
+            k = Math.sqrt(p.rand(100) / 100)
+          const u = x + Math.cos(a) * k * (rx - 5),
+            v = my + Math.sin(a) * k * (ry - 2)
+          rect(u, v, p.rand(4) + 1, 1, bright + '8e')
+          if (i % 9 === 0) ellipse(u, v, 2 + p.rand(4), 2, bright + '68')
+        }
+      }
+      if (!pan && !tap) {
+        for (let i = 0; i < 4; i++) {
+          const yy = y - 4 - i * 4
+          rect(x - r + 12 + i * 4, yy, 7, 1, i === Math.round(z.mark / 100) - 1 ? tomato : mist)
+        }
+      }
+      const filling = parts.filter((l) => !l.spice)
+      const span = Math.min(tap ? 43 : 67, rx - 5)
+      filling.forEach((l, i) => {
+        const u = x + (((i + 0.5) * 2) / filling.length - 1) * span
+        const size = Math.min(30, (span + 9) / filling.length)
+        const v = y + 3 + (i % 2 === 0 ? -2 : 3)
+        if (filling.length === 1 && !l.egg && !tap) {
+          for (const side of [-1, 1]) garnish(p, l.e, x + side * 43, v + 3, 19, Stove.ready(l), l.cut === 'thin')
+        } else if (filling.length === 2 && !l.egg && !tap) {
+          garnish(p, l.e, u + (i ? 14 : -14), v - 6, 18, Stove.ready(l), l.cut === 'thin')
+        }
+        garnish(p, l.e, u, v + 3, size, Stove.ready(l), l.cut === 'thin')
+        if (Stove.floppy(l)) ellipse(u, v + 3, size, size * 0.45, '#593e216b')
       })
+      for (const l of parts.filter((v) => v.spice)) {
+        const [c, , d] = colors(l.e)
+        for (let j = 0; j < 28; j++) {
+          const a = j * 2.4,
+            k = Math.sqrt(j / 28)
+          const u = x + Math.sin(a) * span * k,
+            v = my + Math.cos(a) * ry * k
+          ellipse(u, v, l.oil ? 3 : 1, 1, j % 3 ? c : d)
+          rect(u, v, 2, 1, d)
+        }
+      }
       if (z.singe > 0)
         for (let i = 0; i < z.singe * 8; i++)
           rect(x - r * 0.53 + p.rand(r), y + p.rand(19) - 6, 2 + p.rand(7), 1 + p.rand(3), '#381626b6')
@@ -1157,11 +1275,21 @@
         rect(44, 39, 10, 5, umber)
       }
     })
-    fill
-      .slice(0, 4)
-      .forEach((v, i) =>
-        garnish(p, v.e, x + w * (i % 2 ? 0.22 : -0.22), y + w * (i < 2 ? -0.11 : 0.01), w * 0.11, true)
-      )
+    const portions = fill.filter((v) => !Kitchen.flavor(v.e))
+    if (portions.length) {
+      const total = portions.length
+      for (let i = 0; i < Math.max(2, total); i++) {
+        const part = portions[i % total]
+        const right = i % 2 === 1
+        const u = x + w * (right ? 0.198 : -0.187)
+        const v = y - w * (total > 2 ? (i > 1 ? 0.028 : 0.135) : 0.077)
+        const size = w * (total > 2 ? 0.121 : 0.153)
+        const [a, b] = colors(part.e)
+        p.ellipse(u, v + 3, w * 0.173, size * 0.55, b)
+        p.ellipse(u, v + 1, w * 0.17, size * 0.56, a)
+        garnish(p, part.e, u, v, size, true, part.cut === 'thin')
+      }
+    }
     if (hot)
       for (let i = -1; i <= 1; i++) p.line(x + i * 12, y - w * 0.21, x + i * 12 + 4, y - w * 0.3, '#fcf2d9a3', 2)
   }
@@ -1264,6 +1392,7 @@
     kettle,
     range,
     timer,
+    meter,
     pot,
     lunch,
     ladle,
