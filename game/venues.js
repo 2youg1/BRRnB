@@ -22,7 +22,12 @@
   if (!globalThis.Outpatient) require('./outpatient.js')
   if (!globalThis.Salvage) require('./salvage.js')
   if (!globalThis.Lottery) require('./lottery.js')
+  if (!globalThis.Post) require('./post.js')
   const rooms = new Map([
+    [
+      'post',
+      { rules: Post, ownReceipt: true, view: () => PostRoom, skin: 'post', stop: '先收好联单再离开窗口。' },
+    ],
     [
       'lottery',
       {

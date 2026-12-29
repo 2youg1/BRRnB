@@ -662,19 +662,21 @@
     if (place?.zone !== n) return ''
     const address = htmlText(place.name)
     const hours =
-      place.kind === 'vet'
-        ? StreetCat.clinics[n].hours
-        : place.kind === 'clinic'
-          ? Outpatient.hours(s, n)
-          : place.kind === 'bar'
-            ? '18:00–02:00'
-            : place.kind === 'toilet'
-              ? '全天开放 · ' + fee(Hydration.toilet.fee)
-              : place.kind === 'water'
-                ? '全天开放 · 免费接杯水'
-                : Grocer.channels({ ...s, loc: n }).find(
-                    (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
-                  )?.hours
+      place.kind === 'post'
+        ? Post.hours(n)
+        : place.kind === 'vet'
+          ? StreetCat.clinics[n].hours
+          : place.kind === 'clinic'
+            ? Outpatient.hours(s, n)
+            : place.kind === 'bar'
+              ? '18:00–02:00'
+              : place.kind === 'toilet'
+                ? '全天开放 · ' + fee(Hydration.toilet.fee)
+                : place.kind === 'water'
+                  ? '全天开放 · 免费接杯水'
+                  : Grocer.channels({ ...s, loc: n }).find(
+                      (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+                    )?.hours
     const link =
       n !== s.loc
         ? line(address, hours) + travel(n)
@@ -715,6 +717,7 @@
         (here && n === 4 && selected === 3 ? Lottery.link(s, ui) : '') +
         (here && { 3: 0, 9: 4, 19: 0 }[n] === selected ? Outpatient.link(s, ui) : '') +
         (here && s.rhinitis && n === 19 && selected === 0 ? Rhinitis.link(s, ui) : '') +
+        (here && C.roles[n][selected] === 'jobs' ? Post.link(s, ui) : '') +
         door(selected) +
         town.frontage(n, selected) +
         facility(n, selected) +
@@ -733,6 +736,7 @@
     return (
       marked +
       street +
+      (s.waypoint !== 'post-' + n ? Post.link(s, ui) : '') +
       CatView.link(s, ui, true) +
       CatView.vetLink(s, ui, n) +
       Parking.claim(s, ui) +
@@ -1328,6 +1332,7 @@
       HawkerRoom.door(k)
       k = 'hawker'
     }
+    if (k === 'post' && !Dispatch.desk(s)) k = 'dispatch'
     if (k === 'aisle:market') return run(['produce', 'enter', 'market'], '', true)
     if (k === 'aisle:shop' || k === 'aisle:mart' || k === 'aisle:depot')
       return run(['retail', 'door', k.slice(6)], '', true)
@@ -1444,6 +1449,7 @@
               : 'area:' + s.loc,
       ]
     else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
+    else if (old.postShift) path = [args[1] === 'leave' ? 'area:' + s.loc : 'post']
     else if (old.waterpostShift) path = []
     else if (old.lotteryShift) path = ['area:' + s.loc]
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
@@ -1968,21 +1974,10 @@
           )
         break
       }
-      case 'dispatch': {
-        if (a === 'call') {
-          run([k, a, b], 'same')
-          break
-        }
-        if (a === 'book') {
-          const offer = Dispatch.offers(s).find((v) => v.zone === +b)
-          if (offer)
-            confirm('领明日派工联', offer.j.name + '，工资扣 ¥' + offer.fee + '。过时报废。', '签字', [k, a, b])
-        } else {
-          const [title, cost, min] = Dispatch.benefit(s, a)
-          confirm(title, '用时 ' + min + ' 分钟，费用 ' + fee(cost) + '。', '办理', [k, a, b])
-        }
+      case 'dispatch':
+        if (a === 'call') run([k, a, b], 'same')
+        else nav('dispatch')
         break
-      }
       case 'civic': {
         if (a === 'manual' || a === 'call') run([k, a], 'same')
         else if (a === 'auto')

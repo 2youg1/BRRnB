@@ -49,6 +49,7 @@
 - [货棚、装卸工、猫和货车](../game/dock-yard.js)、[货物、推车、织带与棘轮](../game/dock-cases.js)以及[装卸现场](../game/dock-art.js)都由项目内原创像素绘图代码生成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../game/cargo.js)和已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车和寝具。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
+- [劳务窗口与邮局](POST.md)的柜员、排队工友、工牌、退件簿、箱签、号纸、日期轮和骑缝章由项目内[像素绘图](../game/post-art.js)原创。窗外沿用本区街景，文字和声音沿用缝合像素与项目拟音。
 - [门诊和药房](OUTPATIENT.md)的号纸、叶芽印记、折纸鸥、医护、候诊者、病历夹、领用器具和虚构包装由项目内[像素绘图](../game/outpatient-art.js)与[操作](../game/outpatient-room.js)原创。窗外沿用本区街景，单据沿用[缝合像素](FONTS.md)，取号和交接使用项目[拟音](../game/foley.js)。
 - [公共浴场](BATH.md)的三位守柜人、柜牌、喷头、木勺、闸板、工装、橡皮鸭、手部动作和水汽由项目内的[像素绘图](../game/bath-art.js)与[交互](../game/bath-room.js)原创。窗外沿用对应街区的像素画，室内文字沿用[缝合像素](FONTS.md)，锁扣和水管声沿用项目[拟音](../game/foley.js)。
 

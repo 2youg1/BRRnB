@@ -5,6 +5,9 @@ singleQuote = true
 trailingComma = "es5"
 
 [lint.globals]
+Post = "readonly"
+PostRoom = "readonly"
+PostArt = "readonly"
 Teller = "readonly"
 TellerRoom = "readonly"
 TellerArt = "readonly"

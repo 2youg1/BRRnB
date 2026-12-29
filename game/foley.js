@@ -814,7 +814,12 @@ function action(old, s, args, still = false) {
     if (key === 'card') gesture('punch')
     else if (key === 'choose') gesture(s.vendor?.shift ? 'pin' : 'clasp')
     else gesture(key === 'drop' ? 'pencil' : 'page')
-  } else if (cmd === 'dispatch' && key === 'book') gesture('clasp')
+  } else if (cmd === 'post')
+    gesture(
+      { pick: 'page', queue: 'clasp', lift: 'fold', wheel: 'dial', stamp: 'punch', tear: 'fold', leave: 'latch' }[
+        key
+      ] || 'pencil'
+    )
   else if ((cmd === 'task' && !s.bench) || (cmd === 'deliver' && !s.bench)) gesture('clasp')
   else if (cmd === 'task') gesture(old.bench?.task?.stage % 2 ? 'pin' : 'pencil', 0, 0.86)
   else if (cmd === 'curtain' || (cmd === 'move' && key !== 'locker')) gesture('canvas')
