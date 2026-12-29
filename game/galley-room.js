@@ -685,7 +685,7 @@
     if (!port) {
       A.kitchen(p, c ? 78 : 98, c ? 420 : 362, c ? 76 : 87, 'tea')
       A.kitchen(p, c ? 133 : 338, c ? 401 : 373, c ? 73 : 96, 'sticks')
-      A.china(p, c ? 182 : 487, c ? 417 : 373, c ? 40 : 52, true)
+      A.crockery(p, c ? 182 : 487, c ? 417 : 373, c ? 40 : 52, true)
     }
   }
   function firemark(pan, i, q, c) {
@@ -755,7 +755,7 @@
       shape([x - ww * 0.43, y - 8, x + ww * 0.43, y - 8, x + ww * 0.5, y + hh, x - ww * 0.5, y + hh], '#40202c')
       A.wood(p, x - ww * 0.48, y - 5, ww * 0.96, hh + 1, true)
       A.bottle(p, x + ww * 0.33, y + hh * 0.28, Math.round(ww * 0.14) + 5, '#873621')
-      A.china(p, x - ww * 0.33, y + hh * 0.12, ww * 0.18, true)
+      A.crockery(p, x - ww * 0.33, y + hh * 0.12, ww * 0.18, true)
       if (i < q.number) {
         A.bowl(p, x, y + 2, ww * 0.42, G.ticket(s, i).items[0])
         mist(x, y - 11, 19)
@@ -812,8 +812,8 @@
         A.metal(p, x - 40, laneY + 10, 80, 7)
         A.metal(p, x - 40, laneY - 17, 80, 6)
         for (let j = 0; j < 3; j++) {
-          A.china(p, x - 16, laneY - 25 + j * 3, 31)
-          A.china(p, x + 12, laneY - 5 + j * 3, 25)
+          A.crockery(p, x - 16, laneY - 25 + j * 3, 31)
+          A.crockery(p, x + 12, laneY - 5 + j * 3, 25)
         }
       } else {
         for (let j = 0; j < 3; j++) {
@@ -861,7 +861,7 @@
     const dishWidth = chosen ? (c ? 84 : 148) : c ? 163 : 198
     A.wood(p, x0 - dishWidth * 0.55, stepY - dishWidth * 0.19, dishWidth * 1.1, dishWidth * 0.39)
     const pieces = q.items
-    A.china(p, x0, stepY, dishWidth * 0.87)
+    A.crockery(p, x0, stepY, dishWidth * 0.87)
     ellipse(x0, stepY - 4, Math.round(dishWidth * 0.35), Math.round(dishWidth * 0.13), '#ffedc1')
     pieces.forEach((piece, i) =>
       A.food(
@@ -1239,7 +1239,7 @@
       th = c ? 75 : 93
     A.wood(p, tx - tw / 2, ty - th / 2, tw, th)
     p.rect(tx - tw / 2 + 3, ty - th / 2 + 3, tw - 6, th - 6, '#491e24')
-    A.china(p, tx, ty - 4, tw * 0.88)
+    A.crockery(p, tx, ty - 4, tw * 0.88)
     if (k.rice !== false) {
       p.ellipse(tx, ty - 6, Math.round(tw * 0.33), Math.round(tw * 0.14), '#ffeaca')
       p.patch(tx - tw * 0.22, ty - 16, tw * 0.46, 16, ['#ddad77', '#fffada'], 45, 2)

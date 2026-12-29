@@ -536,7 +536,7 @@
       }
     })
   }
-  function china(p, x, y, w, deep = false, style = 0) {
+  function crockery(p, x, y, w, deep = false, style = 0) {
     const { ellipse, rect, line } = p
     const r = Math.round(w / 2),
       h = Math.round(r * (deep ? 0.41 : 0.44)),
@@ -836,7 +836,7 @@
       radish: ['#b8772d', '#f1c14b', '#fff3a8'],
       kimchi: ['#973320', '#e65827', '#fcaa52'],
     }[key]
-    china(p, x, y, w, true)
+    crockery(p, x, y, w, true)
     const n = w / 2
     for (let i = 0; i < w; i++) {
       const dx = p.rand(Math.round(w * 0.7)) - n * 0.7
@@ -853,7 +853,7 @@
       soup = key === 'soup' || (local && [2, 5, 7, 14, 21].includes(zone))
     stamp(p, 'bowl' + key + veg + spice + (local ? zone : ''), x, y, w, 146, 94, (b) => {
       const { ellipse, line, rand, patch, shape } = b
-      china(b, 72, 39, 123, true, Number(!soup))
+      crockery(b, 72, 39, 123, true, Number(!soup))
       if (key === 'empty') {
         patch(51, 34, 35, 7, ['#c25c34', '#fffede', '#709938'], 10, 3)
         return
@@ -1116,7 +1116,7 @@
     shop,
     person,
     gull,
-    china,
+    crockery,
     kitchen,
     food,
     pan,
