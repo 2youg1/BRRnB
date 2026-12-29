@@ -355,15 +355,17 @@
       R(mid - 1, top + body * 0.57, 3, body * 0.17, white)
     }
     function clerk() {
-      const hair = '#4e2934',
+      const hair = ['#352536', '#4e2934', '#66514d'][style],
         face = '#f3b585',
         shade = '#be7056',
         cheek = '#d7785b'
       E(-8, -56, 28, 26, ink)
       E(-10, -55, 26, 23, hair)
-      E(-29, -55, 11, 13, ink)
-      E(-30, -55, 8, 10, '#653636')
-      R(-36, -60, 5, 2, rust)
+      if (style !== 2) {
+        E(-29, -55, 11, 13, ink)
+        E(-30, -55, 8, 10, hair)
+        R(-36, -60, 5, 2, rust)
+      }
       E(0, -18, 34, 23, ink)
       E(0, -17, 31, 21, '#d78344')
       R(-24, -28, 5, 28, '#f4b355')
@@ -394,25 +396,46 @@
       L(3, -44, 7, -43, wood)
       L(7, -43, 11, -45, wood)
       for (const k of [-6, 15]) {
-        edge(k - 9, -58, 17, 10, ink, night, ink, 2)
-        R(k - 7, -56, 13, 6, '#ffd3a6')
+        if (style) {
+          edge(k - 9, -58, 17, 10, ink, night, ink, 2)
+          R(k - 7, -56, 13, 6, '#ffd3a6')
+        } else {
+          R(k - 1, -55, 4, 1, ink)
+          R(k + 3, -56, 2, 1, ink)
+        }
         R(k, -55, 3, 5, ink)
         R(k, -55, 1, 1, white)
         L(k - 7, -54, k - 4, -56, white, 1)
         R(k - 5, -61, 7, 1, hair)
       }
-      R(1, -56, 7, 2, ink)
-      R(-22, -58, 9, 2, ink)
+      if (style) {
+        R(1, -56, 7, 2, ink)
+        R(-22, -58, 9, 2, ink)
+      }
+      if (style === 2) {
+        for (let i of [-1, 1]) {
+          L(5, -47, 6 + i * 8, -46, hair, 3)
+          L(11 + i * 3, -46, 6 + i * 10, -44, steel, 2)
+          R(i * 16 - 2, -30, 4, 13, '#f1bf3f')
+        }
+        E(8, -39, 7, 2, hair)
+      }
       for (let i = 0; i < 10; i++) {
         const xx = -21 + i * 5
         L(xx, -70, xx - (i < 7 ? 7 : -2), -65 + (i % 3 === 0 ? 5 : 1), hair, 3)
       }
       R(-22, -65, 5, 13, hair)
       E(0, -72, 27, 14, ink)
-      E(0, -73, 25, 11, '#ac4132')
-      E(0, -74, 21, 9, '#d95432')
-      for (let i = -16; i <= 20; i += 4) L(i, -79, i - 4, -72, '#f68345', 1)
-      edge(-28, -73, 56, 10, '#cc4730', '#ff9e56', ink, 2)
+      const cap = ['#26696c', '#ac4132', '#3e526c'][style]
+      const rim = ['#37917f', '#d95432', '#546e8d'][style]
+      E(0, -73, 25, 11, cap)
+      E(0, -74, 21, 9, rim)
+      if (style === 0) {
+        E(-10, -84, 6, 5, ink)
+        E(-10, -84, 5, 4, paper)
+      }
+      for (let i = -16; i <= 20; i += 4) L(i, -79, i - 4, -72, style === 1 ? '#f68345' : ice, 1)
+      edge(-28, -73, 56, 10, rim, style === 1 ? '#ff9e56' : ice, ink, 2)
       R(-26, -69, 52, 2, honey)
       edge(9, -72, 11, 8, paper, white, wine)
       R(13, -71, 2, 5, trim)
@@ -476,12 +499,144 @@
       R(x + a - 6, y + b * 0.4, 3, b * 0.3, ink)
       glow(x + a * 0.5, y + 7, a * 0.64, '#9eeafa')
     }
+    function fixtureAt(i, x, y, a, b) {
+      const dest = g,
+        tile = document.createElement('canvas')
+      tile.width = 108
+      tile.height = 58
+      g = tile.getContext('2d')
+      fixture(i)
+      g = dest
+      g.drawImage(tile, Math.round(x), Math.round(y), Math.round(a), Math.round(b))
+    }
+    function windowStock(width, d) {
+      const rows = 3,
+        columns = Math.max(2, Math.round(width / (d * 0.62)))
+      const a = width / columns,
+        b = d / rows
+      const mix = [
+        [9, 5, 7, 0, 6, 9, 8, 7],
+        [1, 5, 0, 9, 7, 10, 14, 11],
+        [11, 13, 12, 13, 11, 10, 12, 13],
+      ][style]
+      for (let row = 0; row < rows; row++) {
+        for (let j = 0; j < columns; j++) {
+          const i = mix[(row * columns + j + s.loc) % mix.length]
+          fixtureAt(i, j * a, row * b, a, b)
+        }
+        R(0, (row + 1) * b - 3, width, 4, night)
+        R(0, (row + 1) * b - 3, width, 1, style === 2 ? steel : copper)
+      }
+      grad(0, 0, width, d, '#131334af', '#2d122d49')
+      for (let j = 0; j < columns; j++) edge(j * a, 0, 4, d, style === 2 ? steel : wood, honey, night)
+    }
+    function urn(x, y, a, b) {
+      const z = Math.min(a / 70, b / 64)
+      sprite(
+        () => {
+          E(0, 0, 32, 4, '#200f2673')
+          R(-21, -54, 40, 47, ink)
+          grad(-19, -51, 36, 42, '#879797', '#384864')
+          R(-14, -51, 4, 40, ice)
+          R(-8, -51, 2, 40, white)
+          R(10, -51, 4, 40, '#1626456f')
+          edge(-21, -55, 41, 6, steel, paper, ink, 2)
+          edge(-10, -59, 18, 5, rust, honey, ink)
+          edge(-24, -13, 47, 12, steel, ice, ink, 2)
+          edge(-18, -40, 21, 19, trim, paper, night)
+          E(-9, -32, 6, 6, ice)
+          L(-10, -34, -7, -31, rust, 2)
+          R(-9, -36, 2, 5, rust)
+          edge(-7, -17, 13, 7, night, white, steel)
+          R(-3, -14, 5, 3, '#ff6329')
+          glow(0, -14, 6, '#ff6d32')
+          edge(6, -28, 14, 6, steel, white, ink)
+          edge(16, -25, 6, 6, steel, ice, ink)
+          edge(4, -30, 15, 4, rust, paper, ink)
+          edge(10, -37, 5, 9, rust, honey, ink)
+          for (let x of [-29, 20]) {
+            T(x, -14, 14, 9, 13, ink)
+            T(x, -14, 11, 7, 11, white)
+            R(x - 6, -14, 12, 2, paper)
+            R(x - 4, -10, 8, 4, rust)
+          }
+          const q = Grocer.water(s)
+          for (let i = 0; i < 3; i++) R(-17 + 6 * i, -46, 4, 4, i < q.uses ? mint : ink)
+          for (let j = 0; j < 18; j++) R(-20 + Math.sin(j * 0.48) * 2, -43 - j, 2, 1, '#fbf6d687')
+        },
+        x + a / 2,
+        y + b - 4,
+        z
+      )
+    }
+    function stationProps() {
+      boxes('extra', (x, y, a, b) => {
+        if (style === 0) urn(x, y, a, b)
+        if (style === 1) {
+          const z = Math.min(a / 74, b / 57)
+          sprite(
+            () => {
+              E(0, 0, 37, 4, '#20142a85')
+              edge(-25, -8, 49, 10, steel, ice, ink, 2)
+              edge(-17, -41, 17, 39, lead, paper, ink, 2)
+              edge(-33, -46, 52, 28, trim, white, ink, 2)
+              edge(-29, -42, 44, 20, '#0e2834', steel, ink, 2)
+              R(-26, -39, 38, 2, mint)
+              for (let j = 0; j < 4; j++) {
+                edge(-24 + j * 7, -34, 6, 9, night, mint, jade)
+                R(-24 + j * 7, -30, 5, 1, mint)
+              }
+              R(6, -35, 5, 10, honey)
+              edge(-2, -20, 34, 18, lead, ice, ink, 2)
+              edge(0, -18, 30, 5, night, steel, ink)
+              edge(5, -30, 19, 14, white, paper, ink)
+              for (let j = 0; j < 4; j++) R(7, -26 + j * 2, j < 3 ? 14 : 9, 1, wood)
+              for (let j = 0; j < 5; j++) R(3 + j * 5, -9, 4, 2, j === 4 ? mint : ice)
+              R(-21, -8, 9, 2, mint)
+            },
+            x + a / 2,
+            y + b - 4,
+            z
+          )
+        }
+        if (style === 2) {
+          const z = Math.min(a / 72, b / 58)
+          sprite(
+            () => {
+              E(0, 0, 33, 4, '#24112985')
+              carton(-28, -39, 48, 36)
+              carton(-19, -55, 42, 21)
+              edge(-17, -28, 48, 26, '#9e362a', copper, ink, 2)
+              edge(-19, -28, 52, 9, rust, honey, ink, 2)
+              for (let x of [-11, 17]) edge(x, -22, 6, 8, steel, paper, ink)
+              edge(-3, -36, 19, 9, steel, ice, ink)
+              R(0, -33, 13, 5, ink)
+              E(-22, -14, 12, 12, ink)
+              E(-22, -14, 10, 10, honey)
+              E(-22, -14, 7, 7, copper)
+              E(-22, -14, 5, 5, paper)
+              edge(-31, -7, 54, 6, honey, paper, ink)
+              for (let n = 0; n < 10; n++) R(-29 + n * 5, -6, 1, n % 2 ? 2 : 3, ink)
+            },
+            x + a / 2,
+            y + b - 3,
+            z
+          )
+        }
+      })
+    }
+
     function counter(d) {
       const win = w * 0.595
       shelves(0, 0, win, d, Math.max(2, Math.round(win / 84)), 5)
       city(win, 0, w - win, d)
       const thick = Math.min(w * 0.14, d * 0.5)
-      cupboard(win - thick, 18, thick, d - 18)
+      windowStock(win - thick, d)
+      if (style !== 2) cupboard(win - thick, 18, thick, d - 18)
+      else {
+        for (let i = 0; i < 4; i++) carton(win - thick + 1, d * (0.25 + i * 0.17), thick - 3, d * 0.17)
+        fixtureAt(13, win - thick, d * 0.064, thick, d * 0.25)
+      }
       for (let j = 0; j < 4; j++) {
         const x = w * 0.17 + j * 19
         T(x, d - 11, 9, 14, 11, ink)
@@ -506,21 +661,26 @@
     function door() {
       counter(h * 0.56)
       const z = Math.min(w / 350, h / 226)
-      sprite(
-        () => {
-          edge(-40, -17, 80, 20, wine, copper, ink, 2)
-          for (let i = 0; i < 10; i++) {
-            E(-34 + i * 7, -17 - rand(8), 6, 5, by(i % 3))
-            R(-35 + i * 7, -24, 3, 2, by(2))
-          }
-          edge(-41, -14, 82, 6, wood, copper, ink)
-          edge(-41, -7, 82, 6, wood, copper, ink)
-          for (let i of [-1, 1]) edge(i * 35 - 3, -14, 6, 14, rust, honey, ink)
-        },
-        w * 0.12,
-        h * 0.57,
-        z
-      )
+      if (style === 2) {
+        carton(w * 0.04, h * 0.49, w * 0.17, h * 0.08)
+        carton(w * 0.13, h * 0.45, w * 0.1, h * 0.065)
+      } else
+        sprite(
+          () => {
+            edge(-40, -17, 80, 20, wine, copper, ink, 2)
+            for (let i = 0; i < 10; i++) {
+              E(-34 + i * 7, -17 - rand(8), 6, 5, by(i % 3))
+              R(-35 + i * 7, -24, 3, 2, by(2))
+            }
+            edge(-41, -14, 82, 6, wood, copper, ink)
+            edge(-41, -7, 82, 6, wood, copper, ink)
+            for (let i of [-1, 1]) edge(i * 35 - 3, -14, 6, 14, rust, honey, ink)
+          },
+          w * 0.12,
+          h * 0.57,
+          z
+        )
+      stationProps()
       boxes('hand', (x, y, a, b) => basket(x, y, a, b, false, 2))
       boxes('wheel', (x, y, a, b) => basket(x, y, a, b, true))
       if (!Retail.store(s).open) {
@@ -1066,14 +1226,7 @@
         }
         E(x + a / 2 + 1, y + b - 1, a * 0.5, b * 0.1 + 2, '#110d2981')
         R(x + 6, y + b - 2, a - 12, 3, '#130d2299')
-        const dest = g,
-          tile = document.createElement('canvas')
-        tile.width = 108
-        tile.height = 58
-        g = tile.getContext('2d')
-        fixture(i)
-        g = dest
-        g.drawImage(tile, x, y, a, b)
+        fixtureAt(i, x, y, a, b)
         if ([2, 3, 8, 9].includes(i)) glow(x + a * 0.4, y + b * 0.5, b * 0.88, '#5ce9ff', 0.17)
         if (!narrow && col === 2 && j === 7) {
           const z = Math.min(1, gap / 21, b / 58)

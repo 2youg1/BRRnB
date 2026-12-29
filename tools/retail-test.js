@@ -79,6 +79,7 @@ refuse(meal, 'retail', 'leave')
 broken(meal, (p) => p.zone++)
 broken(meal, (p) => (p.items[0].qty = 2))
 broken(meal, (p) => (p.items[0].id = 'b9000'))
+broken(meal, (p) => (p.items[0].id = 'v01'))
 broken(meal, (p) => (p.read = true))
 const offered = R.product(meal, 'b19')
 const sale = R.markdown(meal, offered)
@@ -184,8 +185,26 @@ assert.equal(R.count(swap.retailShift), 7)
 assert.equal(swap.t - forced.t, 60)
 const redeemed = helper.play(at(), 'grocer', 'mart', { items: { b01: 1, b02: 1, b03: 1 } })
 assert(!redeemed.error && G.coupon(redeemed.s))
+refuse(run(redeemed.s, 'door:mart', 'take:hand', 'go:0', 'pick:b02'), 'retail', 'coupon')
 const again = helper.play(redeemed.s, 'grocer', 'mart', { items: { b02: 2 }, coupon: true })
 assert(!again.error && !G.coupon(again.s))
+const couponTill = run(
+  redeemed.s,
+  'door:mart',
+  'take:hand',
+  'go:0',
+  'pick:b02',
+  'pick:b02',
+  'queue',
+  'join:0',
+  'lift:0',
+  'scan',
+  'bag:0',
+  'coupon'
+)
+const redeemedSlip = step(couponTill, 'pay', R.quote(couponTill).total)
+assert.equal(redeemedSlip.retailShift.slip.discount, 6)
+broken(redeemedSlip, (p) => (p.coupon = false))
 assert.equal(redeemed.s.l.cash - again.s.l.cash, (2 * G.quote(redeemed.s, 'mart', 'b02').price - 6) * 100)
 console.log(
   'Retail: timed lanes, two dates, packing mistakes, counter, cross-day, coupon, receipts and restore passed'

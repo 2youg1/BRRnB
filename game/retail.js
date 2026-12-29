@@ -267,6 +267,7 @@
       return
     }
     if (a === 'coupon') {
+      assert(p.stage === 'till', '到收银台再递券。')
       assert(p.store !== 'depot' && Grocer.coupon(s), '没有可用的购物券。')
       p.coupon = !p.coupon
       return
@@ -402,7 +403,7 @@
       p.rack < -1 ||
       p.rack >= shelves(s).length ||
       ![p.read, p.flip, p.coupon].every((x) => typeof x === 'boolean') ||
-      (p.store === 'depot' && p.coupon) ||
+      (p.store === 'depot' && (p.coupon || p.stage === 'floor')) ||
       !Array.isArray(p.items) ||
       p.items.length > cart ||
       !Array.isArray(p.bags) ||
@@ -424,7 +425,11 @@
           typeof v.red === 'boolean' &&
           Number.isSafeInteger(v.qty) &&
           v.qty >= 1 &&
-          (!v.red || (v.qty === 1 && p.store !== 'depot'))
+          (!v.red ||
+            (v.qty === 1 &&
+              p.store !== 'depot' &&
+              Provisions.item(v.id)?.days >= 2 &&
+              Provisions.item(v.id)?.days <= 7))
       )
     )
       return false
@@ -450,7 +455,7 @@
       full(p) &&
       Number.isSafeInteger(q.paid) &&
       q.paid > 0 &&
-      [0, 6].includes(q.discount) &&
+      q.discount === (p.coupon ? 6 : 0) &&
       Array.isArray(q.lines) &&
       q.lines.length === Object.keys(items).length &&
       new Set(q.lines.map((v) => v?.[0])).size === q.lines.length &&
