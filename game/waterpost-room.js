@@ -30,6 +30,8 @@
   ]
   const shortcuts = {
     bag: 'b',
+    back: 'b',
+    dial: 'i',
     A: '1',
     B: '2',
     mobile: 'm',
@@ -63,7 +65,10 @@
     nudge = '',
     held = '',
     visits = 0,
+    chirps = 0,
     birth,
+    keyboard = false,
+    stamped,
     feedback
   function pause() {
     stop?.()
@@ -72,7 +77,9 @@
   function enter() {
     pause()
     reply = nudge = held = ''
-    visits = 0
+    visits = chirps = 0
+    keyboard = false
+    stamped = 0
     birth = performance.now()
   }
   function view(s) {
@@ -80,17 +87,25 @@
     if (!p) return ['街边小亭', '']
     const weather = W.weather(s)
     const title = p.stage === 'gate' ? '街边公厕' : p.stage === 'wash' ? '洗手台' : '公共饮水点'
-    model = { s, p, title, weather, nudge, held, meter: R.pressure(s), quote: R.price(s, p.kind) }
+    const meter = R.pressure(s)
+    model = { s, p, title, weather, nudge, held, meter, match: R.match(s, p, meter), quote: R.price(s, p.kind) }
     return [
       title,
       '<div class="wp-play"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><div class="wp-parts"></div><div class="wp-line" role="status"></div></div>',
     ]
   }
+  function cost(s, fare) {
+    if (fare === 'mobile') {
+      const code = min(Purse.digital(s), 200)
+      return '扫码' + dollars(code) + (code < 200 ? '，补现' + dollars(200 - code) : '')
+    }
+    return '投币 ¥2'
+  }
   function say(m) {
     const { p, s } = m
     if (reply) return reply
     if (p.stage === 'gate') {
-      if (p.hook && p.fare) return '闸杆松了。推过去，收两元。'
+      if (p.hook && p.fare) return cost(s, p.fare) + '。推闸才扣钱。'
       if (p.hook) return '老冯　“零钱投进黄槽，手机也能扫。”'
       if (p.fare) return '老冯　“找个亮空灯的钩子，把包挂上。”'
       return (Hydration.urge(s) >= 75 ? '急了。' : '老冯　') + '包挂空位，零钱或付款码对准黄槽。'
@@ -101,15 +116,17 @@
       if (p.hands === 's') return '掌心揉开泡沫，到水嘴下冲净。'
       return '小腹轻松了。伸手冲洗，再移到暖风下。'
     }
-    if (p.stage === 'served')
-      return p.kind === 'refill'
-        ? '盖拧紧了。两杯白开水，够下一段路。'
-        : '喝了 ' +
-            p.ml +
-            ' mL。今天共 ' +
-            round(Hydration.intake(s)) +
-            ' mL。' +
-            (s.items.cup ? '杯子收好。' : '洗净还杯。')
+    if (p.stage === 'served') {
+      if (p.kind === 'refill') return '盖拧紧了。两杯白开水，收好壶。'
+      return (
+        '喝了 ' +
+        p.ml +
+        ' mL，今天共 ' +
+        round(Hydration.intake(s)) +
+        ' mL。' +
+        (s.items.cup ? '杯子收好。' : '去左边冲净还杯。')
+      )
+    }
     if (p.spill) return '水漫出来了。拿红抹布擦一擦。'
     if (!p.tap)
       return (
@@ -120,9 +137,13 @@
       return Hydration.gate(s, 330) && p.kind === 'water'
         ? '肚里还晃着水。左边小阀接一口。'
         : '按住阀柄接水，松手停。轻按一小段。'
+    if (p.kind === 'water' && Hydration.gate(s, p.ml)) return '喝不下这么多。倒掉重接，左边有小阀。'
+    if (m.match) return '敲敲铜管，麻雀也敲了两下。捧到手上喝。'
     if (p.ml === R.capacity(p))
       return p.kind === 'refill' ? '两杯到线。拿到手上，拧盖付两元。' : '齐到杯口了。递到手上喝。'
-    return p.kind === 'refill' ? '还不到两杯，再添点开水。' : '再接点，或递到手上喝。'
+    if (p.kind === 'refill') return '还不到两杯，再添点开水。'
+    const extra = R.temperature(s, p, m.meter) < m.meter.cosy ? '温' : '凉'
+    return '捧起来就能喝。添点' + extra + '水试试老冯的刻度。'
   }
   function select(s, a, b) {
     const p = s.waterpostShift
@@ -131,23 +152,44 @@
     if (a === 'pick') {
       held = held === b ? '' : b
       if (held === 'bag') reply = '拎好背带。看哪只挂钩亮着空位灯。'
-      if (held === 'mobile') reply = '付款码对准闸机黄槽。推闸才扣钱。'
-      if (held === 'paper') reply = '捏紧零钱，对准闸机黄槽。推闸才收钱。'
+      if (held === 'back') reply = '把空杯放到左边的小水池，冲干净再还。'
+      if (held === 'mobile')
+        reply = R.payment(s, 'mobile')
+          ? cost(s, 'mobile') + '。对准黄槽，推闸才扣。'
+          : Purse.chargeable(s)
+            ? '账户没零钱，翻翻票夹。'
+            : '手机打不亮，翻翻票夹。'
+      if (held === 'paper')
+        reply = R.payment(s, 'paper')
+          ? '捏紧零钱，对准闸机黄槽。推闸才收钱。'
+          : '零钱差 ' + dollars(200 - Purse.notes(s)) + '。试试扫码。'
       if (held === 'cup') reply = p.ml ? '换到另一只水嘴，或递到手上。' : '杯口朝上，放到水嘴下。'
       if (held === 'palms') reply = '把双手伸到水嘴下。'
-    } else if (a === 'slot') reply = '金属槽能投币，也认付款码。'
-    else if (a === 'bird') {
+    } else if (a === 'slot') reply = '先拿零钱或手机，再放上来。'
+    else if (a === 'dial') {
+      const dial = model.meter
+      reply =
+        p.kind === 'refill'
+          ? '开水嘴 ' + dial.hot + '℃，壶接到两杯就能拧盖。'
+          : '老冯　“试试兑到 ' + (dial.cosy - 2) + ' 至 ' + (dial.cosy + 2) + '℃，看麻雀往哪儿跑。”'
+    } else if (a === 'bird') {
       const bits = [
-        '它把帽子当巢了。老冯一个喷嚏，帽檐就多了一只爪。',
+        model.match
+          ? '麻雀敲了敲铜管，像是点了头。'
+          : p.stage === 'wash'
+            ? '它伸了伸脚趾，在烘手机上换了只脚。'
+            : '它把帽子当巢了。老冯一个喷嚏，帽檐就多了一只爪。',
         '低头一看，少了颗扣子。抬头一看，找到了。',
         '老冯没敢动。灰头顶上还顶着一颗瓜子壳。',
       ]
-      reply = bits[visits++ % bits.length]
+      reply = bits[chirps++ % bits.length]
     } else if (a === 'clerk') {
       const before = s.history.filter((e) => ['街边公厕', '接杯水', '续满保温壶'].includes(e.title)).at(-1)
       const echoes =
         before && s.t - before.at < 3600
-          ? '“又见面了。这回可别把东西落下。”'
+          ? before.text.includes('麻雀')
+            ? '“刚才那杯调得好。听，麻雀又来敲铜管了。”'
+            : '“又见面了。这回可别把东西落下。”'
           : W.minute(s) < 390 || W.minute(s) > 1210
             ? '“昨夜看见有辆车还亮着灯。我拿两只杯子敲了敲。”'
             : model.weather.temp < 0
@@ -160,18 +202,22 @@
   }
   function after(old, s, args) {
     nudge = args[1]
+    stamped = performance.now()
     held = reply = ''
     const p = s.waterpostShift
     if (!p) return
-    if (nudge === 'fare' && p.fare && !p.hook) reply = '¥2 已备。再把包挂到空位。'
+    if (nudge === 'fare' && p.fare && !p.hook) reply = cost(s, p.fare) + '。再把包挂到空位。'
     if (nudge === 'place' && old.waterpostShift?.tap && p.ml && !p.spill)
       reply = '换了只手，杯里还剩 ' + p.ml + ' mL。'
+    if (nudge === 'hands' && p.hands === 'w' && (args[2].includes('s') || old.waterpostShift.hands === 's'))
+      reply = '掌心还留着柚子香。移到暖风下烘干。'
     if (nudge === 'hands' && p.hands === 'd')
-      reply = (old.waterpostShift.hands === 's' ? '指缝里还有一股柚子香。' : '手烘干了。') + '把包从钩上取下来。'
+      reply =
+        (old.waterpostShift.hands === 's' || args[2].includes('s') ? '指缝里还有一股柚子香。' : '手烘干了。') +
+        '把包从钩上取下来。'
   }
   function reject(note) {
     if (!feedback) return false
-    held = ''
     feedback(note, true)
     return true
   }
@@ -200,6 +246,7 @@
       gap,
       counter,
       valve,
+      head,
     } = g
     const parts = el.querySelector('.wp-parts')
     parts.replaceChildren()
@@ -264,7 +311,15 @@
     }
     function friend(cx, cy, k) {
       hit('clerk', 'view:clerk', '问老冯', cx, cy - k * 53, max(43, 95 * k), max(44, 87 * k))
-      hit('bird', 'view:bird', '看麻雀', cx + 5, cy - k * 109 - 11, 46, 35)
+      hit(
+        'bird',
+        'view:bird',
+        '看麻雀',
+        m.match ? g.bird : cx + 5,
+        m.match ? head - 24 : cy - k * 109 - 11,
+        46,
+        35
+      )
     }
     if (p.stage === 'gate') {
       const workerScale = min((w - wall - 12) / 110, 1.35, (desk - sign - 85) / 111)
@@ -294,7 +349,7 @@
         const line = id + ' ' + (vacant ? (chosen ? '已挂' : '空位') : '有人')
         const lamp = spot(aim, top + 18, line, vacant ? 'empty' : 'busy')
         lamp.dataset.door = id
-        const low = desk - (i === 1 ? 63 : 20)
+        const low = desk - 20
         const a = hit(id, ':hook:' + id, line + '，挂钩', aim, (top + low) / 2, wall * 0.36, low - top)
         a.dataset.vacant = vacant ? 'yes' : 'no'
         if (vacant && !chosen) spot(aim, hook + 23, '挂包', 'tag')
@@ -303,9 +358,9 @@
         ['paper', cash],
         ['mobile', phone],
       ]) {
-        const cashpart = min(Purse.notes(s), 200)
         const paid = p.fare === id
-        const title = id === 'mobile' ? (Purse.digital(s) < 200 && cashpart ? '补码' : '付款码') : '零钱'
+        const title =
+          id === 'mobile' ? (Purse.digital(s) < 200 && Purse.digital(s) > 0 ? '码＋现' : '付款码') : '零钱'
         const desc = id === 'mobile' ? dollars(Purse.digital(s)) : dollars(Purse.notes(s))
         hit(
           id,
@@ -329,7 +384,7 @@
         desk - 37,
         71,
         47,
-        p.fare ? '¥2 待扣' : slim ? '¥2' : '投币 / 扫码',
+        p.fare ? (slim || g.short ? '待扣' : '¥2 待扣') : slim || g.unit < 1.36 ? '¥2' : '投币 / 扫码',
         'meter',
         -7
       )
@@ -340,7 +395,7 @@
         elbow * 0.535,
         desk + 1,
         elbow * 0.7,
-        27,
+        slim ? 42 : 32,
         p.hook && p.fare ? '推闸 ¥2' : '推闸',
         'tag'
       )
@@ -348,21 +403,22 @@
       walk(clerk, desk - 31, 'water')
     } else if (p.stage === 'wash') {
       spot(round(w * 0.75), top - 2, p.hook + ' · 已付 ¥2', 'road')
+      hit('soap', ':hands:s', '按皂液', soap, desk - 49, slim ? 65 : 86, 123, '皂液', 'tag', -5)
+      hit('wash', ':hands:w', '在水嘴下冲洗', bowl, desk - 31, slim ? 73 : 117, 103, '冲洗', 'tag', 7)
+      hit('dry', ':hands:d', '移到暖风下烘干', wind, desk - 51, slim ? 69 : 135, 141, '烘手', 'tag', -5)
+      const palmX = { s: soap, w: bowl, d: wind }[p.hands]
       hit(
         'palms',
         'view:pick:palms',
         '伸出双手',
-        w * 0.23,
-        desk + 57,
-        slim ? 84 : 130,
-        60,
+        palmX || w * 0.215,
+        desk + (p.hands ? 7 : 57),
+        slim ? 66 : 113,
+        p.hands ? (slim ? 52 : 75) : 60,
         p.hands ? '' : '双手',
         'tag',
         15
       )
-      hit('soap', ':hands:s', '按皂液', soap, desk - 49, slim ? 65 : 86, 123, '皂液', 'tag', -5)
-      hit('wash', ':hands:w', '在水嘴下冲洗', bowl, desk - 31, slim ? 73 : 117, 103, '冲洗', 'tag', 7)
-      hit('dry', ':hands:d', '移到暖风下烘干', wind, desk - 51, slim ? 69 : 135, 141, '烘手', 'tag', -5)
       hit('bird', 'view:bird', '看麻雀', wind - 6, desk - 144, 45, 40)
       hit('leave', ':leave', '取包，回街上', rack, desk - 52, slim ? 57 : 95, 92, '取包', 'tag', 36)
       if (p.hands === 'd')
@@ -381,26 +437,49 @@
       const side = round(min(w * 0.29, 188)),
         left = tap - side,
         right = tap + side
-      const head = max(slim ? 72 : 42, valve - 127)
       const bottle = p.kind === 'refill',
         done = p.stage === 'served',
         own = s.items.cup
       const cm = counter + (slim ? 33 : 23),
-        k = min(1.2, (w - right - 10) / 115)
+        k = min(g.short ? 1 : 1.2, (w - right - 10) / 115)
       const source = bottle ? '保温壶' : own ? '随身杯' : '借杯'
+      const price = done ? round((s.t - p.at) / 60) : m.quote.minutes
+      const owed = done && !own && !bottle
+      const span = slim ? ' ' : ' · '
       spot(
         tap,
         head + 15,
-        (m.meter.delay >= 28 ? '临时水车' : '饮水点') + ' · ' + (bottle ? '¥2' : '免费'),
+        (m.meter.delay >= 28 ? (slim ? '水车' : '临时水车') : slim ? '饮水' : '饮水点') +
+          span +
+          (bottle ? '¥2' : '免费') +
+          span +
+          price +
+          '分',
         'road'
       )
       m.digits = spot(tap, valve - 48, '', 'meter')
-      const price = done ? round((s.t - p.at) / 60) : m.quote.minutes
-      const other = round((left - 20) / 2)
-      spot(other, slim ? 102 : head + 54, price + ' 分', 'tag')
-      if (!slim) spot((right + w) / 2, counter - 102, '今日 ' + round(Hydration.intake(s)) + ' mL', 'tag')
+      const other = round((left - 7) / 2)
+      const dial = slim ? 103 : head + 52
+      const mark = bottle ? m.meter.hot : m.meter.cosy
+      const legend = bottle ? '开水' : slim ? '刻度' : '老冯的刻度'
+      spot(other, dial - 9, legend, 'road')
+      hit(
+        'dial',
+        'view:dial',
+        legend + '，' + mark + '度',
+        other,
+        dial,
+        max(46, left - 12),
+        46,
+        mark + '℃',
+        'tag',
+        10
+      )
+      if (!slim && !done)
+        spot((right + w + 10) / 2, counter - 11, '今日 ' + round(Hydration.intake(s)) + ' mL', 'tag')
       friend((right + w + 10) / 2, counter - 73, k)
-      walk((right + w + 10) / 2, counter - 42, 'toilet')
+      if (!owed) walk((right + w + 10) / 2, counter - 42, 'toilet')
+      else spot((right + w + 10) / 2, counter - 42, slim ? '借还' : '← 冲净还杯', 'road')
       if (!done) {
         const x = p.tap ? tap + (p.tap === 'warm' ? gap : -gap) : w * 0.112
         const y = p.tap ? counter - 17 : cm
@@ -464,29 +543,45 @@
           hit('drip', ':pour:5', '小阀，接五毫升', w * 0.112, counter - 32, slim ? 52 : 78, 50, '小口', 'tag', 16)
         }
         if (bottle || (s.flask && !s.flask.sips)) {
-          const label = bottle ? '接杯水' : '续壶 ¥2'
+          const label = bottle ? (slim ? '接杯' : '接杯水') : '续壶 ¥2'
           hit(
             'switch',
             ':walk:' + (bottle ? 'water' : 'refill'),
             label,
             other,
-            slim ? 182 : head + 91,
-            slim ? 63 : 91,
-            42,
+            g.swap,
+            slim ? 62 : 91,
+            62,
             label,
-            'tag'
+            'tag',
+            19
           )
         }
       } else {
+        spot(tap - gap, valve - 27, '凉水', 'tag')
+        spot(tap + gap, valve - 27, bottle ? '开水' : '温水', 'tag')
+        if (owed)
+          hit(
+            'back',
+            'view:pick:back',
+            '把空杯送回左边的水池',
+            w * 0.86,
+            cm,
+            slim ? 77 : 109,
+            74,
+            '空杯',
+            'tag',
+            34
+          )
         hit(
           'leave',
           ':leave',
           bottle ? '收壶，回街上' : own ? '收杯，回街上' : '洗净还杯，回街上',
-          w * 0.86,
-          cm,
-          slim ? 87 : 120,
+          owed ? w * 0.112 : w * 0.86,
+          cm + (bottle ? 10 : 0),
+          slim ? (owed ? 64 : 87) : 120,
           90,
-          bottle ? '收壶' : own ? '收杯' : '洗净还杯',
+          bottle ? '收壶' : own ? '收杯' : slim ? '还杯' : '冲净还杯',
           'tag',
           slim ? 34 : 31
         )
@@ -510,13 +605,19 @@
         return Math.abs(v.x - elbow) < 49 && Math.abs(desk - 34 - v.y) < 40 ? 'reader' : ''
       case 'push':
         return dd > 12 ? 'push' : ''
+      case 'back':
+        return v.x < g.w * 0.24 && v.y > counter - 12 ? 'leave' : ''
       case 'cup':
         if (p.ml && v.x < g.w * 0.22 && v.y > counter - 8 && p.kind === 'water') return 'drain'
         if (v.x > g.w * 0.76 && v.y > counter - 40) return 'serve'
         if (v.x < tap - g.gap * 2 || v.x > tap + g.gap * 2 || v.y < g.valve - 36 || v.y > counter + 34) return ''
         return v.x < tap ? 'cold' : 'warm'
       case 'rag':
-        return p.spill && Math.abs(counter + 17 - v.y) < (slim ? 48 : 39) ? 'rag' : ''
+        return p.spill &&
+          Math.abs(v.x - tap - (p.tap === 'warm' ? g.gap : -g.gap)) < (slim ? 49 : 66) &&
+          Math.abs(counter + 17 - v.y) < (slim ? 49 : 46)
+          ? 'rag'
+          : ''
       case 'palms': {
         const target = v.x < g.w * 0.225 ? 's' : v.x < g.w * 0.52 ? 'w' : 'd'
         if (v.y > desk + 42 || v.y < desk - 139 || v.x > g.w * 0.8) return ''
@@ -531,6 +632,7 @@
     const { id } = v
     const aim = moveTarget(m, v)
     if (!aim) return ''
+    if (id === 'back') return 'waterpost:leave'
     if (id === 'bag') return 'waterpost:hook:' + aim
     if (id === 'paper' || id === 'mobile') return 'waterpost:fare:' + id
     if (id === 'cup')
@@ -569,22 +671,26 @@
     }
     feedback = words
     function paint() {
+      m.elapsed = stamped && !reduced ? performance.now() - stamped : Infinity
+      m.effect = m.elapsed < 480 ? nudge : ''
       brush.ctx.clearRect(0, 0, m.g.w, m.g.h)
       A.foreground(brush, m, time())
       if (m.digits) {
         const b = m.preview || m.p
-        const read =
-          (b.spill ? '溢水 ' : b.warm > 0 ? R.temperature(m.s, b) + '℃　' : '') +
-          b.ml +
-          ' / ' +
-          R.capacity(b) +
-          ' mL'
+        const temp = R.temperature(m.s, b, m.meter)
+        const done = b.stage === 'served'
+        const read = done
+          ? (b.kind === 'refill' ? '已装 ' : '已喝 ') + b.ml + ' mL'
+          : (b.spill ? '溢水 ' : temp ? temp + '℃ ' : '') + b.ml + '/' + R.capacity(b) + ' mL'
         if (m.digits.textContent !== read) m.digits.textContent = read
+        m.digits.classList.toggle('wp-good', R.match(m.s, b, m.meter))
+        m.digits.classList.toggle('wp-over', b.spill)
       }
     }
     function cancel() {
       ctrl = null
       m.drag = m.preview = null
+      m.press = ''
       for (const h of m.hit || []) h.a.classList.remove('wp-aim', 'wp-press')
       if (brush) paint()
     }
@@ -611,8 +717,9 @@
     function loop(now) {
       frame = 0
       if (!el.isConnected) return pause()
-      if (document.hidden || !document.hasFocus()) cancel()
-      else if (ctrl?.running || (!reduced && now - last > 84)) {
+      if (document.hidden || !document.hasFocus()) {
+        if (ctrl) cancel()
+      } else if (ctrl?.running || (!reduced && now - last > 84)) {
         if (ctrl?.running) m.preview = R.pour(m.p, amount())
         paint()
         last = now
@@ -628,6 +735,8 @@
       if (!q || ctrl || !e.isPrimary || e.button !== 0) return
       e.preventDefault()
       clicker = q
+      keyboard = false
+      el.classList.remove('wp-keys')
       const id = q.dataset.prop
       const start = point(e)
       ctrl = {
@@ -638,10 +747,12 @@
         pointer: e.pointerId,
         route: '',
         time: performance.now(),
-        running: q.dataset.valve === 'open',
+        running: !m.p.spill && q.dataset.valve === 'open',
       }
       q.setPointerCapture(e.pointerId)
       q.classList.add('wp-press')
+      m.press = id
+      if (id === 'push') paint()
       if (ctrl.running) {
         m.preview = R.pour(m.p, 110)
         paint()
@@ -659,7 +770,7 @@
         return
       }
       v.moved = true
-      if (!['cup', 'bag', 'palms', 'paper', 'mobile', 'rag', 'push'].includes(v.id)) return
+      if (!['cup', 'back', 'bag', 'palms', 'paper', 'mobile', 'rag', 'push'].includes(v.id)) return
       m.drag = v
       const aim = moveTarget(m, v)
       for (const h of m.hit) h.a.classList.toggle('wp-aim', h.id === aim)
@@ -676,8 +787,13 @@
       else words('手松开了，东西还在原处。')
     }
     function keys(e) {
+      if ((ctrl || e.repeat) && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.repeat || ctrl) return
       const hit = m.hit.find((q) => shortcuts[q.id] === e.key.toLowerCase())
+      if (hit || e.key === 'Tab') {
+        keyboard = true
+        el.classList.add('wp-keys')
+      }
       if (!hit) return
       e.preventDefault()
       clicker = hit.a
@@ -685,6 +801,7 @@
       hit.a.click()
     }
     draw(true)
+    if (keyboard) el.classList.add('wp-keys')
     words(say(m))
     const art = CampPixel.image(m.s.loc)
     if (!art.naturalWidth) on(art, 'load', () => draw(true))
@@ -699,10 +816,14 @@
       if (e.detail || ctrl) e.stopPropagation()
     })
     on(window, 'keydown', keys)
-    on(window, 'blur', cancel)
-    on(window, 'pagehide', cancel)
-    on(document, 'visibilitychange', cancel)
-    on(document, 'freeze', cancel)
+    const interrupt = () => {
+      stamped = 0
+      cancel()
+    }
+    on(window, 'blur', interrupt)
+    on(window, 'pagehide', interrupt)
+    on(document, 'visibilitychange', interrupt)
+    on(document, 'freeze', interrupt)
     on(el, 'contextmenu', (e) => e.preventDefault())
     if (!reduced) {
       frame = requestAnimationFrame(loop)

@@ -227,6 +227,7 @@
     const q = utility(s)
     const water = (s.items?.cup ? 5 : 10) + q.delay
     const gate = globalThis.Admission?.breakPlan(s)
+    const street = globalThis.Waterpost?.handles(s, 'water') && !s.dockShift
     const list = [
       [
         'water',
@@ -234,8 +235,11 @@
         water,
         0,
         'cup',
-        (globalThis.Waterpost?.handles(s, 'water') ? Hydration.gate(s, 5) : drinkGate(s, 'water')) ||
-          cup + ' mL · ' + (q.tap || (s.items?.cup ? '用自己的杯子' : '借只杯子，用完洗净')),
+        (street ? Hydration.gate(s, 5) : drinkGate(s, 'water')) ||
+          (street ? '最多 ' : '') +
+            cup +
+            ' mL · ' +
+            (q.tap || (s.items?.cup ? '用自己的杯子' : '借只杯子，用完洗净')),
         '咕咚几口喝完，洗净杯子扣回架上。',
       ],
       [
@@ -374,10 +378,7 @@
     const reason = drinkGate(s, a)
     api.assert(!reason, reason)
     const [, title, min, fee, , , text] = option
-    if (a === 'toilet') {
-      api.assert(s.t + min * 60 <= W.end, '来不及去公厕了。')
-      s.inside = null
-    }
+    api.assert(a !== 'toilet', '先到公厕门口。')
     if (a === 'warm') globalThis.Admission?.rest(s, title, api)
     else if (fee) api.pay(s, title, fee)
     const food = ['meal', 'bread', 'snack', 'aid'].includes(a)
@@ -399,7 +400,6 @@
       if (labor) s.labor = labor
     }
     if (s.failure) return true
-    if (a === 'toilet') Hydration.relieve(s)
     const skipWater = a === 'aid' && !!Hydration.gate(s, cup)
     if (a === 'water' || (a === 'aid' && !skipWater)) Metabolism.sip(s, cup)
     if (a === 'sip') {

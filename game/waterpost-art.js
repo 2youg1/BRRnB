@@ -14,16 +14,18 @@
     min = Math.min,
     max = Math.max
   function geometry(width, height) {
-    const unit = max(0.82, min(width / 310, max(1, min(width / 695, height / 392)), height / 342))
+    const portrait = width < height
+    const scale = portrait ? min(width / (width < 540 ? 345 : 496), height / 555) : min(width / 695, height / 392)
+    const unit = max(0.67, min(max(1, scale), height / (portrait ? 483 : 392)))
     const w = round(width / unit),
       h = round(height / unit),
-      tall = w / h < 1.18,
-      slim = w < 470
-    const desk = h - (tall ? 170 : 124),
+      tall = w / h < 1.18 && h >= 465,
+      slim = w < 535
+    const short = height <= 415 && !tall
+    const desk = h - (tall ? 170 : short ? 145 : 124),
       wall = round(min(w - (slim ? 92 : 144), w * 0.66))
-    const base = h - (tall ? 78 : 60),
-      middle = round(wall * 0.5)
-    const sign = slim ? 90 : 60
+    const middle = round(wall * 0.5)
+    const sign = slim ? 90 : short ? 71 : 60
     const top = sign + 25,
       hook = round((top + desk) / 2) + 8
     const elbow = round(wall * 0.823),
@@ -35,15 +37,13 @@
       soap = round(w * 0.118),
       wind = round(w * 0.68),
       rack = round(w * 0.88)
-    const heater = min(355, wall - 14)
-    const slide = round((w - min(300, w * 0.65)) * 0.5)
     const tap = round(w * 0.49),
       gap = round(min(76, w * 0.126))
     const counter = h - (tall ? 168 : 107)
-    const valve = counter - (slim ? 140 : 116)
-    const cup = min(0.25 * w, 155)
-    const stem = round(min(1.25, max(0.82, (w - 115) / 255)) * 100) / 100
-    const tilt = round(min(w / 11, 48))
+    const valve = counter - (slim && tall ? 140 : 116)
+    const head = max(slim ? 72 : 42, valve - 127)
+    const bird = tap + round(min(w * 0.29, 188) * 0.765)
+    const swap = slim ? min(counter - 97, max(183, head + 40)) : head + 108
     return {
       w,
       h,
@@ -51,7 +51,6 @@
       slim,
       desk,
       wall,
-      base,
       middle,
       sign,
       top,
@@ -65,16 +64,15 @@
       soap,
       wind,
       rack,
-      heater,
-      slide,
       tap,
       gap,
       counter,
       valve,
-      cup,
-      stem,
-      tilt,
       unit,
+      short,
+      swap,
+      head,
+      bird,
     }
   }
   function bolt(p, x, y) {
@@ -344,7 +342,7 @@
         rect(xx - 4, -77, 7, 13, '#7a6765')
         rect(xx - 2, -78, 3, 10, '#d2be99')
       }
-      const u = m.nudge === 'bird' ? -1 : 1
+      const u = m.nudge === 'bird' || m.match ? -1 : 1
       for (const a of [-17, 9]) {
         path([a - 5, -76, a + 1, -78, a + 9, -77], '#443338', 3)
         rect(a - 6, -71, 19, 13, ink)
@@ -438,6 +436,27 @@
       rect(-3, 20, 5, 2, pearl)
     })
   }
+  function change(p) {
+    const { ellipse, rect } = p
+    for (const [i, j] of [
+      [-11, 0],
+      [11, 4],
+    ]) {
+      ellipse(i, j + 2, 15, 14, ink)
+      ellipse(i, j + 1, 14, 13, bronze)
+      ellipse(i, j, 14, 13, '#eb9e35')
+      ellipse(i, j - 1, 12, 11, '#ffe88c')
+      ellipse(i, j, 10, 10, '#b2672b')
+      ellipse(i, j + 1, 10, 9, '#f1b138')
+      rect(i - 2, j - 6, 5, 13, '#aa5922')
+      rect(i - 5, j - 4, 3, 2, '#aa5922')
+      rect(i - 5, j + 6, 11, 2, '#aa5922')
+      rect(i - 2, j - 6, 3, 11, pearl)
+      rect(i - 5, j - 5, 4, 2, pearl)
+      rect(i - 5, j + 5, 9, 1, pearl)
+      rect(i - 9, j - 10, 6, 2, pearl)
+    }
+  }
   function money(p, x, y, k, id, active) {
     p.placed(x, y, k, () => {
       const { rect, ellipse, line, shape, halo } = p
@@ -487,29 +506,11 @@
         rect(-27, -16, 8, 5, pearl)
         for (let j = -1; j < 2; j++) rect(12 + j * 3, -20, 1, 8, '#18545a')
         rect(-29, -9, 55, 1, '#d79c5d')
-        if (active)
-          for (const [i, j] of [
-            [-11, 0],
-            [11, 4],
-          ]) {
-            ellipse(i, j + 2, 15, 14, ink)
-            ellipse(i, j + 1, 14, 13, bronze)
-            ellipse(i, j, 14, 13, '#eb9e35')
-            ellipse(i, j - 1, 12, 11, '#ffe88c')
-            ellipse(i, j, 10, 10, '#b2672b')
-            ellipse(i, j + 1, 10, 9, '#f1b138')
-            rect(i - 2, j - 6, 5, 13, '#aa5922')
-            rect(i - 5, j - 4, 3, 2, '#aa5922')
-            rect(i - 5, j + 6, 11, 2, '#aa5922')
-            rect(i - 2, j - 6, 3, 11, pearl)
-            rect(i - 5, j - 5, 4, 2, pearl)
-            rect(i - 5, j + 5, 9, 1, pearl)
-            rect(i - 9, j - 10, 6, 2, pearl)
-          }
+        if (active) change(p)
       }
     })
   }
-  function cabinet(p, m, branch) {
+  function cabinet(p, m) {
     const { desk, sign, w, wall, top, clerk, slim } = m.g
     const { rect, patch, line, ellipse } = p
     beam(p, wall - 4, 0, 10, desk)
@@ -549,7 +550,7 @@
       patch(shelf + 4, desk - 70, 31, 6, ['#cd7c48c4', '#321b2561'], 20, 3)
     }
     spot(p, clerk, top - 21, slim ? 0.76 : 1.2)
-    if (!branch) frost(p, wall + 5, sign - 24, w - wall - 15, m.weather.temp < 0)
+    frost(p, wall + 5, sign - 24, w - wall - 15, m.weather.temp < 0)
   }
   function clerkArt(p, m, t) {
     const { desk, clerk, slim, w, wall, sign } = m.g
@@ -662,7 +663,7 @@
         line(mop - 4 + i, desk - 19, mop - 5 + i * 2, desk + rand(6), i % 2 ? ice : steel)
       chrome(p, mop - 13, desk - 22, 19, 5)
     }
-    cabinet(p, m, false)
+    cabinet(p, m)
     eaves(p, m)
     plate(p, middle - min(133, round(wall * 0.4)), sign - 15, min(266, round(wall * 0.4) * 2), 31)
     if (!slim) for (const x of [wall * 0.114, wall * 0.88]) spot(p, x, sign - 14, 0.84)
@@ -691,6 +692,46 @@
     rect(elbow - 24, desk + 17, 48, 7, steel)
     bolt(p, elbow - 18, desk + 20)
     bolt(p, elbow + 18, desk + 20)
+  }
+  function tray(p, m, t) {
+    const { g, p: b } = m
+    const { w, desk, slim } = g
+    const { ellipse, rect, shape, line } = p
+    const x = round(w * 0.431),
+      y = desk + (slim ? 67 : 52)
+    p.placed(x, y, slim ? 0.72 : 1, () => {
+      ellipse(0, 13, 41, 9, '#140f2150')
+      shape([-37, -19, 36, -19, 42, 18, 39, 24, -39, 24, -43, 18], night)
+      shape([-35, -17, 34, -17, 40, 19, 37, 22, -37, 22, -40, 19], '#8f522d')
+      shape([-35, -16, 34, -16, 39, 17, 36, 20, -37, 20, -39, 17], '#d5a058')
+      shape([-31, -12, 30, -12, 34, 14, -35, 14], '#603c32')
+      shape([-28, -7, 29, -7, 32, 13, -32, 13], '#85553a')
+      line(-34, -16, 34, -16, '#f4cd85', 2)
+      line(-32, 13, 29, 13, '#f4cd85')
+      for (let j = 0; j < 24; j++)
+        rect(-26 + ((j * 13) % 52), -6 + ((j * 3) % 17), 2, 1, j % 2 ? '#50292280' : '#f7dba650')
+      if (b.hook) {
+        rect(-23, -27, 25, 36, '#251d2e70')
+        rect(-24, -29, 25, 36, '#ffdfab')
+        rect(-23, -28, 23, 4, '#a45436')
+        rect(-20, -21, 15, 1, bronze)
+        for (let n = 0; n < 3; n++) rect(-20, -17 + 3 * n, 18 - n * 4, 1, '#ce925d')
+        rect(-19, -5, 15, 8, '#37756a')
+        rect(-17, -2, 10, 2, '#fff3bb')
+      }
+      if (b.fare) {
+        const a = b.fare === 'mobile' ? '#3bbaa2' : '#f7b454'
+        ellipse(14, -2, 12, 13, night)
+        ellipse(14, -3, 11, 11, a)
+        ellipse(14, -3, 9, 9, '#4b3033')
+        ellipse(14, -3, 8, 8, a)
+        p.path([9, -4, 13, -1, 19, -7], ink, 2)
+        if (t % 2300 > 1870) {
+          rect(4, -11, 8, 2, pearl)
+          rect(7, -14, 2, 8, pearl)
+        }
+      }
+    })
   }
   function turn(p, m, a) {
     const { elbow, desk, wall } = m.g
@@ -725,15 +766,35 @@
     const k = slim ? 0.8 : 1,
       y = desk + (slim ? 63 : 52)
     const grab = m.drag?.id
+    tray(p, m, t)
     if (!m.p.hook && grab !== 'bag') bag(p, x, y, k, true, m.p.kind === 'paper')
-    if (grab !== 'mobile') money(p, phone, y, k, 'mobile', Purse.chargeable(m.s))
-    if (grab !== 'paper') money(p, cash, y, k, 'paper', Purse.notes(m.s) >= 200 && m.p.fare !== 'paper')
-    turn(p, m, m.drag?.id === 'push' ? max(0, min(1.28, (m.drag.start.y - m.drag.y) / 42)) : 0)
+    if (grab !== 'mobile') money(p, phone, y, k, 'mobile', Waterpost.payment(m.s, 'mobile'))
+    money(p, cash, y, k, 'paper', grab !== 'paper' && Purse.notes(m.s) >= 200 && m.p.fare !== 'paper')
+    turn(
+      p,
+      m,
+      m.drag?.id === 'push' ? max(0, min(1.28, (m.drag.start.y - m.drag.y) / 42)) : m.press === 'push' ? 0.14 : 0
+    )
     clerkArt(p, m, t)
     if (m.drag) {
       const { x, y, id } = m.drag
-      if (id === 'bag') bag(p, x, y + 16, k, true, m.p.kind === 'paper')
-      if (id === 'mobile' || id === 'paper') money(p, x, y, k, id, true)
+      const { wall, hook, elbow, middle } = m.g
+      if (id === 'bag') {
+        const at = middle + round(wall * 0.195) * (x < middle ? -1 : 1)
+        const lock = Math.abs(x - at) < wall * 0.12 && Math.abs(y - hook) < 40
+        bag(p, lock ? at : x, lock ? hook + 29 : y + 16, lock ? min(k, 0.68) : k, true, m.p.kind === 'paper')
+      } else if (id === 'paper' || id === 'mobile') {
+        const valid = Waterpost.payment(m.s, id)
+        const near = Math.abs(x - elbow) < 49 && Math.abs(y - desk + 34) < 40
+        if (id === 'paper' && valid) {
+          p.placed(near ? elbow : x, near ? desk - 25 : y, k, () => change(p))
+        } else money(p, x, y, k, id, valid)
+        if (near && valid) {
+          const scan = desk - 30 + round(Math.sin(t / 87) * 6)
+          p.halo(elbow, scan, 42, '#68ffc75e')
+          p.rect(elbow - 22, scan, 44, 2, green)
+        }
+      }
     }
   }
   function hands(p, x, y, k, phase, open, t) {
@@ -949,6 +1010,14 @@
       }
     } else if (c === 's') p.ellipse(soap, desk - 40, 3, 4, pearl)
     hands(p, x, y, k, c, false, t)
+    if (c === 'd') {
+      p.rect(wind - 8, desk - 61, 16, 2, green)
+      p.halo(wind, desk - 58, 24, '#58ffc747')
+      for (let j = 0; j < 7; j++) {
+        const r = (t / 35 + j * 13) % 50
+        p.rect(wind - 25 + j * 9, desk - 34 + r, 1, 7, '#ffe7b484')
+      }
+    }
     if (c === 'w')
       for (let i = 0; i < 8; i++)
         p.rect(bowl - 22 + i * 6, y - 19 + ((round(t / 27) + i * 7) % 35), 2, 4, '#d3f5ffb8')
@@ -1073,7 +1142,7 @@
     const side = round(min(w * 0.29, 188)),
       x = tap - side,
       right = tap + side
-    const head = max(slim ? 72 : 42, valve - 127)
+    const { head } = g
     const meter = m.meter
     const high = counter - 90
     const street = tap + side + (w - right) / 2
@@ -1102,10 +1171,10 @@
     chrome(p, x - 4, head - 11, side * 2 + 8, 9)
     chrome(p, x - 2, counter - 6, side * 2 + 4, 10)
     const narrow = side < 125
-    const ww = narrow ? round(side * 0.78) : round(side * 0.64)
+    const ww = narrow ? round(side * 0.855) : round(side * 0.71)
     plate(p, tap - ww, head + 3, ww * 2, 25, '#4b241f', '#98392b', '#e39354')
     const panel = valve - 64
-    const block = Math.round(Math.min(90, side - 12))
+    const block = round(min(90, side - (narrow ? 12 : 58)))
     plate(p, tap - block, panel, block * 2, 30, '#1a283a', ink, '#496b7a')
     if (!narrow) {
       dial(p, tap - side + 36, panel + 7, 21, (meter.pressure - 210) / 40)
@@ -1121,49 +1190,106 @@
       rect(a - ww, valve + 28, 2 * ww, counter - valve - 30, ink)
       fade(a - ww + 2, valve + 30, 2 * ww - 4, counter - valve - 34, '#0c1e2e', '#254355')
       for (let j = 0; j < 5; j++) line(a - ww + 5, valve + 37 + 7 * j, a + ww - 5, valve + 37 + 7 * j, '#0e2034')
+      for (const edge of [-1, 1]) {
+        const bx = a + edge * (ww - 6)
+        line(bx, valve + 33, bx, counter - 8, '#133146', 3)
+        line(bx - 1, valve + 33, bx - 1, counter - 8, '#7d939937')
+        for (let i = 0; i < 5; i++) rect(bx - 1, valve + 38 + i * 11, 2, 5, '#07183077')
+      }
+      patch(
+        a - ww + 4,
+        valve + 32,
+        2 * ww - 8,
+        counter - valve - 37,
+        ['#c3ece71a', '#02091d29', '#07254253'],
+        ww * 2,
+        2,
+        3
+      )
+      shape(
+        [a - 9, valve + 29, a + 11, valve + 29, a + ww - 8, counter - 10, a - ww + 8, counter - 10],
+        LED + '09'
+      )
       halo(a, valve + 33, 45, LED + '2b')
     }
     const rightX = round((x - 21) / 2)
     if (!slim) {
       const tags = ['#7a412d', '#aa6b43', '#d79552']
+      const hooks = Math.floor((x - 26) / 23)
       for (let i = 0; i < 3; i++) {
         const y = counter - 135 + i * 31
         rect(0, y, x - 23, 31, tags[0])
         rect(0, y, x - 23, 3, tags[2])
-        for (let j = 0; j < 5; j++) {
-          rect(4 + j * 22, y + 4, 20, 17, night)
-          rect(5 + j * 22, y + 4, 17, 13, '#7b412d')
-          ellipse(13 + j * 22, y + 6, 9, 3, pearl)
-          ellipse(13 + j * 22, y + 6, 6, 2, '#97775c')
-          rect(6 + j * 22, y + 9, 12, 7, '#e2d3a5')
-          rect(5 + j * 22, y + 15, 17, 2, rust)
+        rect(0, y + 26, x - 23, 4, '#221625')
+        line(1, y + 21, x - 23, y + 21, '#4b2524', 2)
+        for (let j = 0; j < hooks; j++) {
+          const n = (i * hooks + j + s.loc * 2) % 12
+          const a = round(((j + 0.5) * (x - 25)) / hooks)
+          rect(a - 1, y + 3, 2, 7, '#231d29')
+          rect(a, y + 5, 2, 3, lamp)
+          if (n === 2 || n === 7) continue
+          const body = ['#e1d8b9', '#ecddbf', '#899e99', '#dab888'][n % 4]
+          ellipse(a + 2, y + 19, 11, 4, '#180f2380')
+          ellipse(a + 7, y + 13, 5, 5, night)
+          ellipse(a + 7, y + 13, 4, 4, body)
+          ellipse(a + 7, y + 13, 2, 2, bronze)
+          rect(a - 8, y + 6, 16, 15, night)
+          rect(a - 7, y + 7, 14, 13, body)
+          rect(a - 6, y + 8, 2, 11, pearl)
+          rect(a + 4, y + 8, 3, 11, '#55353655')
+          rect(a - 7, y + 16, 14, 2, n % 3 === 0 ? '#346a7d' : rust)
+          ellipse(a, y + 7, 8, 3, night)
+          ellipse(a, y + 7, 7, 2, pearl)
+          ellipse(a, y + 7, 5, 1, '#846050')
+          rect(a - 2, y + 11, 4, 3, n % 3 === 0 ? '#346a7d' : rust)
         }
+        for (let b = 5; b < x - 30; b += 43) bolt(p, b, y + 26)
       }
-      for (let i = 0; i < 4; i++) {
-        const a = x - 74 - i * 18,
-          y = counter - 141
-        rect(a - 6, y - 32, 14, 31, ink)
-        rect(a - 4, y - 31, 10, 28, i % 2 ? '#65783c' : '#4a8293')
-        rect(a - 4, y - 22, 11, 10, pearl)
-        rect(a - 4, y - 37, 9, 5, rust)
+      const plantX = x - 45
+      const by = counter - 138
+      for (let i = -2; i <= 2; i++) {
+        const xx = plantX + 7 * i
+        const yy = by - 26 - 9 * (i % 2)
+        line(plantX, by - 5, xx, yy, night, 3)
+        line(plantX, by - 5, xx, yy, '#749951')
+        ellipse(xx, yy, 7, 4, night)
+        ellipse(xx - 1, yy - 1, 6, 3, i % 2 ? '#4a8655' : '#789d4d')
+        line(xx - 3, yy - 1, xx + 2, yy - 1, '#abc572')
+        if (i === 1) ellipse(xx + 1, yy - 3, 2, 2, lamp)
+      }
+      rect(plantX - 13, by - 14, 26, 15, night)
+      rect(plantX - 11, by - 14, 22, 13, '#bf643d')
+      rect(plantX - 10, by - 14, 6, 13, '#e49152')
+      rect(plantX - 15, by - 17, 30, 6, night)
+      rect(plantX - 14, by - 16, 28, 4, '#eb9b64')
+      for (let i = 0; i < 2 && x > 110; i++) {
+        const u = plantX - 34 - i * 17
+        rect(u - 7, by - 24, 14, 25, night)
+        rect(u - 4, by - 28, 8, 5, ink)
+        rect(u - 3, by - 29, 6, 4, ice)
+        rect(u - 5, by - 22, 10, 21, i ? '#932f2a' : '#398478')
+        rect(u - 4, by - 22, 2, 21, '#fff7cf48')
+        rect(u - 5, by - 16, 10, 8, pearl)
+        rect(u - 3, by - 13, 7, 1, bronze)
       }
       spot(p, rightX, head + 3, 0.91)
     }
-    plate(p, 8, slim ? 83 : head + 32, x - 34, slim ? 38 : 44, '#523321', '#b8743c', '#efba6b')
+    plate(p, 5, slim ? 80 : head + 27, x - 18, slim ? 47 : 49, '#523321', '#b8743c', '#efba6b')
     for (let i = 0; i < 2; i++) {
       const a = i === 0 ? tap + side + 29 : w - 14
       path([a, -3, a, 40, a - 3, 52, a + 2, 54], night, 3)
     }
     spot(p, street, head - 15, slim ? 0.7 : 1)
     wood(p, right + 8, counter - 69, w - right, 72)
-    if (!slim) {
-      const x1 = round((right + 10 + w) / 2)
-      const y = counter - 116
-      plate(p, x1 - 41, y, 82, 34, '#413527', '#955836', '#c89a53')
-      for (let j = 0; j < 9; j++) line(x1 - 36 + j * 9, y + 2, x1 - 36 + j * 9, y + 28, '#472621', 2)
-      rect(x1 - 43, y - 9, 88, 13, '#7e3d28')
-      rect(x1 - 43, y - 8, 88, 3, '#e39842')
-      rect(x1 - 43, y + 26, 88, 6, '#63351e')
+    if (m.p.stage === 'tap' && (m.p.kind === 'refill' || (s.flask && !s.flask.sips))) {
+      const cx = round((x - 7) * 0.5),
+        cy = g.swap
+      const width = slim ? min(24, cx - 3) : 38
+      rect(cx - width, cy + 6, width * 2, 8, night)
+      rect(cx - width + 1, cy + 7, width * 2 - 2, 3, '#de8752')
+      rect(cx - width + 3, cy + 10, width * 2 - 6, 2, bronze)
+      const flask = m.p.kind !== 'refill'
+      vessel(p, cx - (flask ? 0 : 3), cy - 4, flask ? 0.405 : 0.49, 0, 1, flask, s.items.cup, 0, flask)
     }
     const pixel = round((right + w + 10) / 2)
     plate(p, pixel - round((w - right - 22) / 2), counter - 60, w - right - 22, 36)
@@ -1187,23 +1313,67 @@
       done = b.stage === 'served'
     const target = tap + (b.tap === 'warm' ? gap : -gap)
     const dropped = b.tap && !done
-    const handle = m.drag?.id === 'cup'
-    const held = done || handle
+    const handle = drag?.id === 'cup' || drag?.id === 'back'
+    const owed = done && !flask && !m.s.items.cup
     const size = slim ? 0.78 : 1
     const xx = handle ? drag.x : dropped ? target : done ? w * 0.86 : w * 0.112
-    const yy = handle ? drag.y : dropped ? counter - 17 * size : counter + (slim ? 33 : 23)
+    const lift = done && !flask && m.effect === 'serve' ? 14 * Math.max(0, 1 - m.elapsed / 330) : 0
+    const yy = handle
+      ? drag.y
+      : dropped
+        ? counter - 17 * size
+        : counter + (slim ? 33 : 23) + (done && flask ? 20 : 0) - lift
     const right = tap + round(min(w * 0.29, 188))
     const a = (right + w + 10) / 2
-    keeper(p, a, counter - 73, min(1.2, (w - right - 10) / 115), m, t)
-    sparrow(p, a - 5, counter - 75 - 109 * min(1.2, (w - right - 10) / 115), t, m.nudge === 'bird')
+    keeper(p, a, counter - 73, min(g.short ? 1 : 1.2, (w - right - 10) / 115), m, t)
+    const px = a - 5,
+      py = counter - 75 - 109 * min(g.short ? 1 : 1.2, (w - right - 10) / 115)
+    if (m.preview && right - tap >= 125) {
+      const drop = 0.42 + 0.14 * Math.sin(t / 79)
+      dial(p, tap - (right - tap) + 36, valve - 57, 21, (m.meter.pressure - 210) / 40 - drop)
+    }
+    if (m.match) {
+      const jump = m.effect === 'pour' ? min(1, m.elapsed / 390) : 1
+      const fly = round(4 * jump * (1 - jump) * 38)
+      sparrow(
+        p,
+        px + (g.bird - px) * jump,
+        py + jump * (g.head - 11 - py) - fly,
+        t,
+        jump < 1 || m.nudge === 'bird'
+      )
+      for (let i = 0; i < 2; i++) {
+        const twinkle = round(2 * Math.sin(t / 300 + i * 3))
+        const x = g.bird - 26 - i * 8,
+          y = g.head - 26 + 7 * i
+        rect(x - 3, y, 7, 2, lamp)
+        rect(x, y - 4 + twinkle, 2, 10 - 2 * twinkle, pearl)
+      }
+    } else sparrow(p, px, py, t, m.nudge === 'bird')
     rect(right + 6, counter - 71, w - right - 6, 4, ink)
     rect(right + 6, counter - 70, w - right - 6, 2, '#bf7e4b')
     for (const i of [-1, 1]) {
       const x = tap + i * gap
-      const running = m.preview && x === target
+      const running = (m.preview || (m.effect === 'pour' && m.elapsed < 230)) && x === target
       valveArt(p, x, valve, i > 0, running)
       if (running) stream(p, x, valve + 37, counter - (flask ? 49 : 26), t, b.spill ? 6 : 0)
       else if (t % 2300 < 390) ellipse(x, valve + 37 + round((t % 2300) / 9), 1, 2, ice)
+    }
+    if (owed) {
+      const x = round(w * 0.112),
+        y = counter + (slim ? 34 : 22)
+      const r = slim ? 31 : 51
+      ellipse(x, y, r, 17, night)
+      ellipse(x, y - 1, r - 2, 15, ice)
+      ellipse(x, y - 1, r - 6, 12, steel)
+      ellipse(x, y + 1, r - 9, 9, '#183a52')
+      ellipse(x, y + 4, r - 12, 6, '#6fbcbf')
+      chrome(p, x - 7, y - 59, 13, 36, true)
+      chrome(p, x - 14, y - 60, 28, 9)
+      chrome(p, x - 14, y - 55, 8, 8, true)
+      const hitting = handle && Math.abs(x - xx) < r + 3 && Math.abs(yy - y) < 54
+      if (hitting) stream(p, x - 10, y - 47, y + 5, t)
+      else ellipse(x - 10, y - 44 + (round(t / 29) % 41), 1, 2, ice)
     }
     if (b.tap && !done && !flask && !b.spill) {
       const px = w * 0.112
@@ -1233,11 +1403,11 @@
     rect(x - 28, y - 11, 56, 17, '#cb5f47')
     for (let i = 0; i < 4; i++) rect(x - 24, y - 9 + i * 4, 48, 1, '#f3a370')
     for (let i = -1; i < 2; i++) rect(x + i * 17 - 1, y - 11, 3, 19, pearl)
-    if (!slim || !done) hands(p, w * 0.863, counter + 24, size * 0.92, '', true, t)
+    if (!slim || !done) hands(p, w * 0.863, counter + 27 + (flask && done ? 8 : 0), size * 0.92, '', true, t)
     if (done && slim) hands(p, w * 0.863, counter + 43, 0.77, '', true, t)
     vessel(p, xx, yy, size, done && !flask ? 0 : b.ml, maxMl, flask, m.s.items.cup, t, done && flask)
     if (dropped && !handle) halo(target, counter - 13, 47, '#95fdf224')
-    if ((!done || flask) && b.warm) {
+    if (!done && b.warm) {
       const r = flask ? 55 : 26
       for (let i = 0; i < 8; i++) {
         const d = (round(t / 37) + i * 6) % 37
@@ -1245,7 +1415,7 @@
         rect(a, yy - r * size - d, 2, 5, d > 26 ? '#d7ebee22' : '#faffec5c')
       }
     }
-    if (drag?.id === 'cup' && held) p.halo(xx, yy, 40, '#ffdc7736')
+    if (handle) p.halo(xx, yy, 40, '#ffdc7736')
   }
   function background(p, m) {
     street(p, m)
