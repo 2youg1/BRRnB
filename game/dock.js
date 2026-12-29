@@ -310,6 +310,10 @@
     guard(typeof key === 'string' && typeof value === 'string' && q && valid(s), '没有待交接的货。')
     if (key === 'quit') {
       guard(!value)
+      if (q.trip) {
+        const spill = api.arriveTrip(s)
+        api.note(s, '卸货台交班', '车留在' + W.zones[s.loc][0] + '的收货台边。' + spill)
+      }
       delete s.dockShift
       return Bench.retire(s, api.note)
     }
