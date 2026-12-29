@@ -157,7 +157,10 @@ def freeze_and_return(page):
     page.goto("about:blank")
     page.wait_for_timeout(400)
     page.go_back(wait_until="commit")
-    page.wait_for_function("window.lifeLog?.length === 4", timeout=5000)
+    for _ in range(100):
+        if page.evaluate("window.lifeLog?.length === 4"):
+            break
+        page.wait_for_timeout(50)
     assert page.evaluate("window.lifeLog") == [
         ["pagehide", True], ["freeze", None], ["resume", None], ["pageshow", True]
     ]
