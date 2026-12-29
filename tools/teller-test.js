@@ -49,6 +49,31 @@ function digits(s, mode, text) {
     next = tap(next, ...args)
   return next
 }
+function secondhand() {
+  const start = go(go(W.create(2030), 'take', 'tool'), 'leave')
+  start.loc = 4
+  const sold = require('./salvage-service.js').visit(start, 'tool', 'tool', go)
+  const bill = sold.l.entries.at(-1)
+  assert.equal(bill.amount, 9000)
+  assert.deepEqual(bill.pieces, [0, 0, 0, 9])
+  assert.equal(sold.l.cash, start.l.cash + 9000)
+  assert.equal(sold.l.notes, start.l.notes + 9000)
+  assert.equal(sold.items.tool, undefined)
+  const opened = tap(digits(sold, 'deposit', '50'), 'enter')
+  assert.deepEqual(opened.tellerShift.pack, [1, 0, 0, 9])
+  deny(opened, 'push', 1)
+  let s = opened
+  for (let i = 0; i < 5; i++) s = tap(s, 'push', 3)
+  s = tap(s, 'feed')
+  if (s.tellerShift.stage === 'crease') s = tap(tap(s, 'flatten'), 'feed')
+  s = tap(s, 'book')
+  deny(s, 'book')
+  const done = tap(tap(s, 'tear'), 'take')
+  assert.equal(done.l.notes, start.l.notes + 4000)
+  assert.deepEqual(done.l.entries.findLast((e) => e.notes).packet, [1, 0, 0, 4])
+  assert.equal(done.l.cash, sold.l.cash - Purse.cashpoint(sold).fee * 100)
+}
+secondhand()
 function invalid(s, diff) {
   assert.equal(
     W.validSave(copy({ ...s, tellerShift: { ...s.tellerShift, ...diff } })),

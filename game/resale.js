@@ -388,7 +388,7 @@
     const { ref, slip, price } = s.salvageShift
     const p = ensure(s)
     if (slip === 'tool') {
-      pay(s, '旧工具箱转卖', -90)
+      Teller.receive(s, '旧工具箱转卖', [0, 0, 0, 9])
       delete s.items.tool
       s.locker = 'none'
       note(s, '旧货摊', '对方数了九张十元。工具箱搬走了。')
