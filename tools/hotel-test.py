@@ -28,6 +28,10 @@ def photo(game, name):
     game.layout()
     page.wait_for_timeout(550)
     page.mouse.move(1, 1)
+    stage = page.locator("#panels > .stage.inn")
+    assert stage.bounding_box() == dict(x=0, y=0, **page.viewport_size)
+    assert not page.locator("#world").is_visible()
+    assert not page.locator("#panels > .veil").count()
     bounds = page.locator(".ih-room").bounding_box()
     assert (
         bounds["width"] >= page.viewport_size["width"] - 1
@@ -113,6 +117,8 @@ def desktop(browser, url, _):
     half = data()
     page.keyboard.press("Escape")
     assert not page.locator(".ih-room").count()
+    assert page.locator("#panels.resting").count() == 1
+    assert not page.locator("#world").is_visible()
     page.wait_for_timeout(340)
     page.keyboard.press("Escape")
     assert page.locator(".ih-room").count()
@@ -168,6 +174,8 @@ def desktop(browser, url, _):
     go("inn:leave")
     assert not data().get("innShift")
     assert not page.locator(".ih-room").count()
+    assert page.locator("#panels.resting").count() == 1
+    assert not page.locator("#world").is_visible()
     settled = data()
     go("site:2", "nav:inn", "innview:album", "innview:leaf:2")
     photo(game, "album")
