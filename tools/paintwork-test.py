@@ -91,6 +91,11 @@ def paintwork(browser, url, work):
         for k in ('cab','stripe','box'):
             assert side.locator('[fill="#'+paint[k]+'"]').count(),(key,k)
         assert side.locator('text').text_content()==('上南泽' if key=='home' else '北 '+key[1:])
+        assert side.evaluate("""(g,style)=>{
+            const emblem=g.querySelector('path[d="'+Motorpool.emblem(style)+'"]').getBoundingClientRect()
+            const badge=g.querySelector('text').getBoundingClientRect()
+            return emblem.right<badge.left && emblem.width>0
+        }""",paint['style'])
         assert bool(side.locator('.ra-vapor').count())==(paint['drive']!='electric')
         page.wait_for_timeout(1250)
         game.layout()

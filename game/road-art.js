@@ -533,14 +533,16 @@
           r(73, roof + 1, 5, -roof - 20, stripe) +
           r(left, -21, span, 3, stripe)
     }
-    return band + at(31 - dx / 2, roof + 6, path(stripe, Motorpool.emblem(p.style)), 1.4)
+    return band + at(21 - dx / 2, roof + 6, path(stripe, Motorpool.emblem(p.style)), 1.4)
   }
+
+  const extension = (p) => (p?.type === 'long' ? 20 : p?.type === 'insulated' ? 6 : 0)
 
   function motor(p, tag, shine, parked) {
     const bus = !p
     const type = p?.type
     const wide = type === 'long'
-    const dx = wide ? 20 : type === 'insulated' ? 6 : 0
+    const dx = extension(p)
     const tone = bus ? '#1c988d' : '#' + p.stripe
     const roof = wide ? -59 : type === 'insulated' ? -54 : -50
     const electric = p?.drive === 'electric'
@@ -836,7 +838,7 @@
         r(-4, 116, 14, 8, dusk)
     )
     const vehicle = at(
-      dock ? 139 + (paint?.type === 'long' ? 20 : paint?.type === 'insulated' ? 6 : 0) : bus ? 169 : 140,
+      dock ? 139 + extension(paint) : bus ? 169 : 140,
       137,
       cls('motor', motor(paint, tag, shine, dock || rest))
     )
