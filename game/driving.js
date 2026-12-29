@@ -101,6 +101,7 @@
     bay: '街口到了。黄线前刹稳。',
     late: '车头探过黄线，停下挂倒挡。',
     retreat: '退回黄线前了。',
+    barrier: '挡杆落了下来，车停在分道口。',
     kerb: '后轮擦上路缘石，可以退回虚线再打轮。',
     red: '斑马线前急停。行人走远了，水瓶还在滚。',
     skid: '车尾甩出去半米，停下来才稳住。',
@@ -441,8 +442,10 @@
     const lane = lateral ? (side === 'left' ? 0 : 2) : 1
     if (q.kind === 'sign' && q.signs[lane] !== q.goal) {
       if (brake && (c.missed || !q.loop.available)) {
-        Object.assign(h, { z: gate - 1, v: 0, drift: 0 })
-        Object.assign(c, { brake: true, report: 'slow' })
+        coastTo(s, j, c, min, 2, api, leg)
+        if (s.mode === 'end') return
+        Object.assign(h, { z: gate - 1, x: next.x, v: 0, drift: 0, pulse: next.pulse })
+        Object.assign(c, { brake: true, report: 'barrier' })
         return
       }
       assert(!c.missed, '匝道尽头有挡杆。停稳退回虚线，再看回线牌。')

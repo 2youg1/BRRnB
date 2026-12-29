@@ -157,6 +157,28 @@ assert.equal(slide.journey.cab.report, 'skid')
 assert.equal(h(slide).v, 0)
 assert.equal(ride.through(move, drive(slide, 'reverse')).t - ride.through(move, icy).t, 240)
 
+function replace(s, id) {
+  const car = require('./fleet-service.js')(s, id, move)
+  return car.loc === 0 ? car : ride.through(move, move(car, 'travel', 0))
+}
+const long = replace(replace(move(W.create(2030), 'leave'), 'm02'), 'm13')
+const cost = W.road(long, 0, 2)
+long.tank.raw = cost.energy.used
+const ramp = until(move(reload(long), 'travel', 2), (q) => q.kind === 'sign' && !q.obscured)
+assert.ok(Driving.observe(ramp).heavy && !Driving.observe(ramp).loop.available)
+assert.equal(h(ramp).v, 16)
+const fast = drive(ramp, 'gas', 'gas')
+assert.deepEqual([h(fast).z, h(fast).v, h(fast).mark], [1920, 44, 1])
+const stop = drive(fast, 'brake')
+assert.deepEqual([h(stop).z, h(stop).v, h(stop).mark], [2899, 0, 2])
+assert.equal(stop.t - fast.t, (h(stop).paid - h(fast).paid) * 60)
+assert.ok(h(stop).paid > h(fast).paid)
+const turn = ride.through(move, drive(stop, 'reverse'))
+assert.equal(turn.loc, 2)
+assert.equal(turn.t - long.t, (cost.min + 1) * 60)
+assert.equal(turn.garage.distance - long.garage.distance, cost.km)
+assert.equal(turn.tank.raw, 0)
+
 const am = base(10)
 const order = W.orders(am).find((j) => j.type === 'lock' && j.from === am.loc && !j.pro)
 const loaded = dock.finish(move(move(am, 'reserve', order.id), 'load'), move)

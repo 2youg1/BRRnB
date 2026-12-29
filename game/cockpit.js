@@ -47,6 +47,7 @@
         : q.a.z >= 2180
           ? '黄线前 · 刹车停稳'
           : q.goal + ' · 黄线前缓行'
+    if (q.kind === 'sign' && q.a.z === q.gate - 1 && !q.a.v) return '停在挡杆前 · 倒车换道'
     if (q.unlit) return '近光照不到坑沿。远处没有来车。'
     const mirror = q.c.mirror ? q.side + '镜' + (q.passing ? ' · ' + q.passing + '贴车超越' : ' · 盲区空了') : ''
     if (q.kind === 'cross')
