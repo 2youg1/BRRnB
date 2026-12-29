@@ -78,3 +78,19 @@
 .fc-preset:enabled small {
   color: var(--accent);
 }
+
+.fc-room .fc-socket {
+  display: grid;
+  justify-items: center;
+  padding-bottom: 0.12em;
+}
+.fc-socket > b {
+  position: relative;
+  white-space: nowrap;
+  margin-top: -0.54em;
+  padding: 0.15em 0.35em;
+  color: var(--accent);
+  background: #0c1830;
+  border-bottom: 2px solid #14706b;
+  font-size: 0.85em;
+}

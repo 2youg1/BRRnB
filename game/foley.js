@@ -410,6 +410,9 @@ function action(old, s, args, still = false) {
     const sound = {
       bay: 'motor',
       back: 'step',
+      roll: 'motor',
+      latch: 'dial',
+      wipe: 'hand',
       open: 'latch',
       close: 'latch',
       hold: 'punch',
