@@ -1132,7 +1132,9 @@
             ? p.unload.count + ' 笼已卸下'
             : stage === 'arrive'
               ? (p.arrivalTurn ? p.arrivalTurn + ' · ' : '') + (back ? '折返' : '抵达') + name(s.loc)
-              : p.condition || (bus ? '公交' : '行车') + '途中'
+              : stage === 'haul' && !cab
+                ? '行车记录' + (p.condition ? ' · ' + p.condition : '')
+                : p.condition || (bus ? '公交' : '行车') + '途中'
     const wind =
       w.gust >= 12
         ? '阵风 ' + Math.round(w.gust) + ' m/s'
