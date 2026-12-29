@@ -142,7 +142,7 @@
     }
     const size = Math.min(dh * 1.35, w * (c ? 0.39 : 0.263))
     const bx = w * (c ? 0.244 : 0.17),
-      by = c ? top + dh * 0.47 : base - 20
+      by = c ? top + dh * (shop ? 0.47 : 0.694) : base - 20
     A.basket(p, bx, by - 4, size, true, v.east ? 4 : 0)
     const available = Laundry.services(s)
     const first = available[0]
@@ -169,18 +169,23 @@
     )
     if (!shop) {
       const x = w * 0.72,
-        sz = Math.min(w * 0.24, dh * 0.93)
-      A.coat(p, x, top + dh * 0.47, sz * 0.85, 6, 'uniform')
+        sz = Math.min(w * (c ? 0.369 : 0.24), dh * 0.93)
+      const height = sz * 1.022
+      const uniform = available.find((k) => k.key === 'uniform')
+      A.coat(p, x, by - height * 0.544, sz * 0.85, 6, 'uniform')
       hot(
         local + 'counter:uniform',
         x,
-        top + dh * 0.52,
+        by - height * 0.5,
         w * 0.36,
-        dh * 0.94,
-        '量衣长',
+        height,
+        uniform ? '量衣长' : '已洗好',
         '送洗劳务外套',
-        'lw-anchor'
+        'lw-anchor',
+        !uniform
       )
+      if (c && first) v.note(bx, by + 16, w * 0.413, money(first), 'lw-plain')
+      if (uniform) v.note(x, by + (c ? 16 : 10), w * 0.421, uniform.min + ' 分钟', 'lw-plain')
       return
     }
     for (let i = 0; i < 3; i++) {

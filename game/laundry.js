@@ -657,11 +657,11 @@
     if (m.stage === 'stamp') return '号码不符。这张是别人的。'
     if (m.stage === 'rub')
       return m.grit.some((r) => !r.tool && r.left)
-        ? '先干着粘走鳞片，跟着箭头走。'
+        ? '先拿胶辊干粘，跟着箭头走。'
         : '盐霜要清水，油泥用皂刷。逆着纹路搓不动。'
     if (m.stage === 'wash') return '温控和程序锁上了。看洗护签，再拧水温和程序盘。'
     if (m.stage === 'spin') return '转速过高。看衣物的限速。'
-    if (m.stage === 'lint') return '挂钩卡着。顺箭头拉出毛絮网。'
+    if (m.stage === 'lint') return '挂钩卡着。往红把手那头拉出毛絮网。'
     if (m.stage === 'collect') return '拿错了。看看手里那联的号码。'
     if (m.stage === 'bag') return '深浅护布混在一起了。'
     if (m.stage === 'load') {
