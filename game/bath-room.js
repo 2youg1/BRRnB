@@ -4,6 +4,7 @@
     A = BathArt,
     B = Bath
   let scene,
+    lock,
     stop,
     reply = '',
     held = '',
@@ -19,6 +20,7 @@
     pause()
     reply = held = focus = action = ''
     chat = 0
+    lock = null
     exiting = false
   }
   function view(s) {
@@ -63,7 +65,7 @@
       case 'foam':
         return B.test(q, m) || (m.clean ? '另一头还有沫。' : '毛巾横着过水，也能分两头冲。')
       case 'pool':
-        return '上下挪闸板。水到金线，池温 36° 至 40°。'
+        return '提闸到金线，池温 36° 至 40°。'
       case 'towel':
         return B.dry(q, m)
           ? '水止住了，毛巾挂回横杆。'
@@ -77,7 +79,7 @@
       case 'change':
         return (
           q.keeper +
-          (m.stamp ? '　' + q.mascot + '盖的鸭蹼章。还牌啦，' : '　鞋也烤暖了。把') +
+          (m.stamp ? '　' + q.mascot + '盖的鸭蹼章。把' : '　鞋也烤暖了。把') +
           '「' +
           q.number(m.tag) +
           '」还到铜钩上吧。'
@@ -118,6 +120,7 @@
     reply = held = focus = ''
     exiting = false
     action = args[1]
+    lock = action === 'boots' ? scene.latch : null
     if (!s.bathShift) return
     const q = B.profile(s),
       m = B.current(s, q)
@@ -191,6 +194,10 @@
       signal = controller.signal
     const calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches
     const img = CampPixel.image(scene.s.loc)
+    let closing = !calm && lock
+    lock = null
+    const began = performance.now()
+    if (closing) fx.classList.add('bt-lock')
     let g,
       p,
       controllerSize = '',
@@ -200,6 +207,12 @@
       forget = false
     const size = () => el.clientWidth + 'x' + el.clientHeight
     function paint(t = 0) {
+      if (closing) {
+        const time = (t - began) / 315
+        if (time >= 0 && time < 1 && !drag) return A.lock(p, closing, time)
+        closing = null
+        fx.classList.remove('bt-lock')
+      }
       A.animate(p, g, t)
       if (drag?.moved && (!drag.dial || drag.item === 'sweep')) A.ghost(p, g, drag)
     }
@@ -236,6 +249,7 @@
             item +
             '" aria-label="' +
             name +
+            (dial && dial.a !== 'sweep' ? '，第' + (g.m[dial.a] - dial.start + 1) + '档，方向键调节' : '') +
             '" style="' +
             position(x, y, width, height) +
             '">' +
@@ -255,6 +269,7 @@
         )
       g = { ...scene, w, h, small, spot, label, targets, m: preview || scene.m }
       A.draw(C.create(base, 7137 + g.s.loc, w, h), g)
+      if (g.latch) scene.latch = { ...g.latch, image: base }
       p = C.create(fx, 341, w, h)
       if (preview) {
         const fragment = document.createElement('div')
@@ -285,25 +300,26 @@
     }
     const target = (e) => g.targets[e.target.closest('[data-index]')?.dataset.index]
     const hovered = (pt) =>
-      g.targets.find((i) => Math.abs(i.x - pt.x) <= i.width / 2 && Math.abs(i.y - pt.y) <= i.height / 2)
+      g.targets.findLast((i) => Math.abs(i.x - pt.x) <= i.width / 2 && Math.abs(i.y - pt.y) <= i.height / 2)
     function cancel() {
       if (!drag) return
       const { id } = drag
       drag = null
-      for (const btn of hits.querySelectorAll('button'))
+      for (const btn of el.querySelectorAll('button'))
         if (btn.hasPointerCapture(id)) btn.releasePointerCapture(id)
       forget = true
       if (el.isConnected) draw()
     }
     function start(e) {
       if (drag || e.button !== 0 || !e.isPrimary) return
-      const hit = target(e)
+      const button = e.target.closest('button'),
+        hit = target(e)
       forget = false
-      if (!hit || !hit.item) return
+      if (!button) return
       const point = sprite(e)
-      drag = { ...hit, ...point, origin: point, id: e.pointerId, moved: false }
-      e.target.closest('button').setPointerCapture(e.pointerId)
-      if (hit.dial) drag.value = at(point, hit.dial)
+      drag = { ...hit, ...point, button, origin: point, id: e.pointerId, moved: false }
+      button.setPointerCapture(e.pointerId)
+      if (hit?.dial) drag.value = at(point, hit.dial)
     }
     function slide(e) {
       if (!drag || drag.id !== e.pointerId) return
@@ -311,7 +327,13 @@
       if (!drag.moved && Math.hypot(pt.x - drag.origin.x, pt.y - drag.origin.y) < 3) return
 
       Object.assign(drag, pt, { moved: true })
+      if (!drag.item) return
       const d = drag.dial
+      if (drag.item === 'roll' && B.dry(scene.q, scene.m)) {
+        const isHook = hovered(pt)?.accept === 'roll'
+        hits.querySelector('[data-go="bath:hang"]').classList.toggle('bt-target', isHook)
+        if (isHook) return
+      }
       if (d && d.a !== 'sweep') {
         const value = at(pt, d)
         if (g.m[d.a] !== value) draw({ ...scene.m, [d.a]: value })
@@ -319,7 +341,10 @@
       }
       hits.querySelector('.bt-target')?.classList.remove('bt-target')
       const hit = hovered(pt)
-      if (hit && (hit.accept === drag.item || (['palm', 'duck'].includes(drag.item) && hit.item === 'head')))
+      if (
+        hit &&
+        (hit.accept === drag.item || (['palm', 'duck', 'spoon'].includes(drag.item) && hit.item === 'head'))
+      )
         hits.querySelector('[data-index="' + g.targets.indexOf(hit) + '"]')?.classList.add('bt-target')
       paint(calm ? 0 : performance.now())
     }
@@ -330,6 +355,10 @@
         d = held.dial,
         pt = sprite(e)
       drag = null
+      if (!held.item) {
+        forget = document.elementFromPoint(e.clientX, e.clientY)?.closest('button') !== held.button
+        return
+      }
       if (!held.moved && !d) {
         if (Math.hypot(pt.x - held.origin.x, pt.y - held.origin.y) > 7) forget = true
         return
@@ -340,8 +369,13 @@
         return
       }
       if (d) {
+        if (held.item === 'roll' && B.dry(scene.q, scene.m) && hovered(pt)?.accept === 'roll') {
+          send('bath:hang')
+          return
+        }
         const end = at(pt, d)
         if (d.a === 'sweep') {
+          paint(calm ? 0 : performance.now())
           if (Math.abs(pt.y - d.y) > held.height * 0.72 || Math.abs(pt.x - d.x - d.len / 2) > d.len * 0.72) return
           send(dialCmd('sweep', held.value + '.' + end))
         } else send(dialCmd(d.a, end))
@@ -351,7 +385,8 @@
       const pair = held.item + '>' + hit?.go
       let go = ''
       hits.querySelector('.bt-target')?.classList.remove('bt-target')
-      if (held.item === 'duck' && hit?.item === 'head') go = g.m.head === Number(hit.n) ? held.go : hit.go
+      if (['duck', 'spoon', 'palm'].includes(held.item) && hit?.item === 'head')
+        go = g.m.head === Number(hit.n) ? held.go : hit.go
       else if (hit?.accept === held.item) {
         if (held.item === 'coat' && Number(held.n) !== g.m.tag) {
           paint()
@@ -361,7 +396,6 @@
         if (held.item === 'tag' || (held.item === 'head' && Number(held.n) !== g.m.head)) go = held.go
         else go = hit.go
       } else if (pair.startsWith('tag>bathview:price')) go = held.go
-      else if (pair.startsWith('palm>bath:head:')) go = g.m.head === Number(hit.n) ? 'bath:wet' : hit.go
       else if (pair.startsWith('coat>bathview:key')) go = held.go
       if (go) {
         paint()

@@ -232,3 +232,29 @@
     transform: translateY(4px);
   }
 }
+.bt-room .bt-lock {
+  z-index: 2;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub {
+  border-radius: 0;
+  box-shadow: 0 2px #211c2b;
+  padding: 5px 9px;
+  font-family: 'Fusion Pixel SC', monospace;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub svg {
+  width: 21px;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub span {
+  display: flex;
+  align-items: center;
+  gap: 0.44em;
+}
+#panels:has(> .stage.bath) ~ #payment .payment-stub b {
+  font-size: 16px;
+  font-weight: 400;
+}
+@media (max-width: 1020px) {
+  #panels:has(> .stage.bath) ~ #payment {
+    top: 56px;
+  }
+}
