@@ -214,7 +214,7 @@ for (const change of [
 }
 const j = W.orders(empty).find((a) => a.count && a.from === empty.loc && !a.pro)
 const held = next(empty, 'reserve', j.id)
-const loaded = next(held, 'load')
+const loaded = require('./dock-service.js').finish(next(held, 'load'), next)
 const cost = W.road(held, j.from, j.to, true)
 assert(cost.fee > 0)
 assert.deepEqual(loaded.job.route, cost)

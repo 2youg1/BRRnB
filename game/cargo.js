@@ -293,10 +293,11 @@
     return box
   }
 
-  function view(mode, position, count = 0, vehicle = 'thin') {
+  function view(mode, position, count = 0, vehicle = 'thin', placed) {
     const layout = plan(mode, position, count, vehicle)
     if (vehicle === 'none') return '<p class="note">车已交割。寄存物品随下次提车取回。</p>'
-    const { bed, locker, cages, length, width } = layout
+    const { bed, locker, length, width } = layout
+    const cages = placed || layout.cages
     const dx = (length - vehicles.thin[0]) * tile
     const dy = Math.max(0, width - vehicles.thin[1]) * tile
     const top = (116 + dy - width * tile) / 2
@@ -333,5 +334,5 @@
     </div>`
   }
 
-  globalThis.Cargo = { plan, view }
+  globalThis.Cargo = { plan, view, floorGrid, bedding, toolbox }
 })()

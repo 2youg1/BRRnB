@@ -1302,6 +1302,7 @@
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
     else if (old.journey || old.loc !== s.loc) path = ['curb']
     else if (s.bench || s.shift) path = ['shift']
+    else if (old.dockShift) path = s.job ? ['job'] : []
     else if (oldPanel.startsWith('quick:')) path = []
     else if (next === 'same' && s.job === null && get() === 'job') path = []
     else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
@@ -1933,15 +1934,21 @@
         run(['cancel'])
         break
       case 'load':
-        if (s.job.cost)
+        if (s.job.count) {
+          const fare = W.road(s, s.job.from, s.job.to, true).fee
           confirm(
             '到场验收 · ' + s.job.name,
-            '通过后垫付 ¥' + s.job.cost + '，装货约 ' + loadMin(s, s.job) + ' 分钟。未通过不扣款。',
-            '确认验收',
+            '垫付货款 ¥' +
+              s.job.cost +
+              (fare ? '，出车 ¥' + fare : '') +
+              '。装货约 ' +
+              loadMin(s, s.job) +
+              ' 分钟。未通过不扣款，中途交班不退。',
+            '付 ¥' + (s.job.cost + fare) + ' · 领货',
             ['load'],
             'job'
           )
-        else run(['load'], 'job')
+        } else run(['load'], 'job')
         break
       case 'deliver':
         run(['deliver'], 'shift', true)

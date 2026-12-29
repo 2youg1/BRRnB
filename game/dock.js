@@ -1,0 +1,354 @@
+;(() => {
+  'use strict'
+
+  const tags = ['一卸', '二卸', '三卸']
+  const marks = ['左', '中', '右']
+  const shape = (x, y, turn) => ({ x, y, w: turn ? 4 : 6, h: turn ? 6 : 4 })
+  const overlap = (a, b) => a.y < b.y + b.h && b.y < a.y + a.h
+  const guard = (ok, reason = '这趟货和台账对不上。') => {
+    if (!ok) throw new Error(reason)
+  }
+  const list = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
+  const nat = (n) => Number.isSafeInteger(n) && n >= 0
+  const kinds = [
+    '轴承',
+    '冰鲜',
+    '行李',
+    '橱柜',
+    '行李',
+    '展板',
+    '焊材',
+    '床垫',
+    '杂志',
+    '空箱',
+    '行李',
+    '样机',
+    '行包',
+    '面粉',
+    '旧衣',
+    '票据',
+    '座套',
+    '工装',
+    '胶条',
+    '藤椅',
+    '教材',
+    '苹果',
+    '温箱',
+    '屏幕',
+  ]
+  const kits = {
+    fish: ['冰筐', '冰盖', 'fish', '冰盖压着筐沿。蓝布会吸水，抬完摸摸底下。'],
+    clean: ['床单', '枕套', 'linen', '上下各四包。洗净的和退回来的分开走。'],
+    lock: ['铝箱', '封条', 'case', '核过箱号再贴封条。到站连笼交，别拆。'],
+    move: ['家什', '护角', 'move', '一笼一块地。先扣好四个角，漆面怕刮。'],
+    supply: ['补货箱', '周转筐', 'box', '批发库的大箱在下，小筐在上。按柜号交。'],
+  }
+  function kit(j) {
+    if (j.type === 'icebox') return kits.fish
+    if (j.type === 'move' && j.from === 3) return ['纸箱', '防雨套', 'box', '纸箱一碰水就塌。雨套的口得朝下。']
+    if (j.type === 'outer') {
+      const name = kinds[j.from]
+      const bag = [2, 4, 10, 12].includes(j.from)
+      const soft = [7, 14, 16].includes(j.from)
+      const sheet = [3, 5, 18, 19, 23].includes(j.from)
+      const metal = [0, 6, 11, 15, 17].includes(j.from)
+      if (bag) return [name, '小件袋', 'bag', '小包搁在上层，手柄都留在外头。']
+      if (soft) return [name, '套布', 'linen', '每筐都要罩住。露个边，落地就蹭黑了。']
+      if (sheet) return [name, '护角', 'move', '按号扣护角，立着的别放倒。']
+      if (metal) return [name, '封条', 'case', '每箱都有对号的封条。收货台要验。']
+      return [
+        name,
+        j.from === 13 ? '篷布' : '箱盖',
+        j.from === 21 ? 'apple' : 'box',
+        '盖严了再上车，风口的雪往里灌。',
+      ]
+    }
+    return kits[j.type] || kits.supply
+  }
+  function plan(s) {
+    const j = s.job
+    guard(j && [2, 3].includes(j.count))
+    const draw = WorldSeed.stream(s.seed, 'dock.tags', j.id, j.to)
+    const start = 10 + draw(74)
+    const rank = list(j.count, (i) => i)
+    for (let i = rank.length - 1; i > 0; i--) {
+      const k = draw(i + 1)
+      ;[rank[k], rank[i]] = [rank[i], rank[k]]
+    }
+    const offset = draw(j.count - 1) + 1
+    const load = rank.map((n, i) => ({
+      rank: n,
+      tag: tags[n],
+      number: start + i * 5 + draw(4),
+      ring: draw(3),
+      lid: (i + offset) % j.count,
+    }))
+    return { ...Cargo.plan(s.bed, s.locker, j.count, Garage.model(s)), load, kit: kit(j) }
+  }
+  function blocked(p, i) {
+    const r = p.boxes[i]
+    return p.boxes.findIndex((b) => b && b.x >= r.x + r.w && overlap(b, r))
+  }
+  function fit(p, r) {
+    const { length, width, bed, locker } = p.plan
+    if (r.x < 0 || r.y < 0 || r.x + r.w > length || r.y + r.h > width) return '有一角还在车外。'
+    const stops = (b) => b && overlap(r, b) && b.x + b.w > r.x
+    if (stops(bed)) return '这边蹭着寝具了。'
+    if (stops(locker)) return '这条线上有工具箱，推不过去。'
+    const index = p.boxes.findIndex(stops)
+    return index < 0 ? '' : p.plan.load[index].number + ' 号笼挡着。先把靠车头的推进去。'
+  }
+  function positions(p, turn) {
+    const spots = []
+    for (let x = 0; x < p.plan.length; x++) {
+      for (let y = 0; y < p.plan.width; y++) {
+        const r = shape(x, y, turn)
+        if (!fit(p, r)) spots.push(r)
+      }
+    }
+    return spots
+  }
+  function snag(p) {
+    let at = -1
+    p.boxes.forEach((r, i) => {
+      if (p.bands[i] !== p.plan.load[i].ring && (at < 0 || r.x + r.w > p.boxes[at].x + p.boxes[at].w)) at = i
+    })
+    return at
+  }
+  function stage(p) {
+    if (p.done) return 'done'
+    if (p.jam >= 0) return 'jam'
+    if (!p.open) return 'gate'
+    if (p.drop) return p.landed < p.boxes.length ? 'land' : p.mat ? 'roll' : 'close'
+    if (!p.mat) return 'mat'
+    if (p.tops.includes(false)) return 'stack'
+    if (p.boxes.includes(null)) return 'push'
+    return p.bands.includes(-1) ? 'tie' : 'close'
+  }
+  function change(p, action, value) {
+    const step = stage(p)
+    const { load } = p.plan
+    const count = load.length
+    guard(typeof value === 'string' && value.length <= 12)
+    if (action === 'open') {
+      guard(!value && step === 'gate', step === 'jam' ? '有东西抵住了锁舌。' : '门已经掀到头了。')
+      p.open = true
+      return [p.drop ? 4 * count - 6 : 2, '尾门撑住了。两根气撑里有一根慢半拍。']
+    }
+    if (action === 'mat') {
+      guard(!value && step === 'mat', '先腾出整块地板。')
+      p.mat = true
+      return [3, '防潮垫布拉平了。两边的钢轨都露在外面。']
+    }
+    if (action === 'roll') {
+      guard(!value && step === 'roll', '还有货压着垫布。')
+      p.mat = false
+      return [3, '把布角从锁眼旁抽了出来，卷回门边。']
+    }
+    if (action === 'close') {
+      guard(!value && step === 'close', p.drop ? '货还没有交清。' : '还有货没固定好。')
+      p.done = true
+      return [p.drop ? 3 : 2, p.drop ? '门落好了。收货人伸手递过回单。' : '门闩落下，运单夹进遮阳板。']
+    }
+    guard(/^[0-2](?:\.(?:0|[1-9]\d?)){0,3}$/.test(value))
+    const [i, x, y, turn] = value.split('.').map(Number)
+    const box = load[i]
+    guard(box)
+    const name = box.number + ' 号'
+    if (action === 'stack') {
+      guard(step === 'stack' && x < count && y === undefined && !p.tops[i], '这笼已经齐了。')
+      guard(load[x].lid === i, '上件的号码和笼签不同，拿错了。')
+      p.tops[i] = true
+      return [3, name + '的' + p.plan.kit[1] + '就位。']
+    }
+    if (action === 'push') {
+      guard(step === 'push' && !p.boxes[i] && turn <= 1, '还没腾出位置。')
+      const r = shape(x, y, turn)
+      const why = fit(p, r)
+      guard(!why, why)
+      p.boxes[i] = r
+      return [4, name + '推入货厢，' + (turn ? '横' : '纵') + '向落脚。']
+    }
+    if (action === 'tie') {
+      guard(
+        !p.drop && ['tie', 'close'].includes(step) && x <= 2 && y === undefined && p.bands[i] !== x,
+        '这道带子现在挂不上。'
+      )
+      p.bands[i] = x
+      return [2, name + (x === box.ring ? '的白线压住了刻口，带子绷紧了。' : '的织带还有余量，空出了一截白线。')]
+    }
+    guard(x === undefined)
+    if (action === 'nudge') {
+      guard(step === 'jam' && p.jam === i, '先看清锁边的号码。')
+      p.jam = -1
+      return [5, '抵住' + name + '滑出来的箱角，腾出锁舌。']
+    }
+    if (action === 'pull') {
+      guard(!p.drop && p.boxes[i], '推车上已经有这笼了。')
+      guard(p.bands[i] === -1, '先松开这道织带。')
+    } else if (action === 'free') {
+      guard(p.open && p.boxes[i] && p.bands[i] !== -1 && !p.done, '这道带子已经收了。')
+      p.bands[i] = -1
+      return [2, name + '的棘轮松了。带头卷回车帮。']
+    } else {
+      guard(step === 'land' && ['park', 'land'].includes(action), '这会儿还不能交货。')
+      guard(p.bands[i] === -1, '织带还绷着，先扳开棘轮。')
+      guard(box.rank >= p.landed, '这笼已经交了。')
+      if (action === 'park') guard(p.boxes[i], '已经在黄线里了。')
+    }
+    if (p.boxes[i]) {
+      const front = blocked(p, i)
+      guard(front < 0, (load[front]?.number || '') + ' 号挡在外边，先挪它。')
+    }
+    if (action === 'land') {
+      const due = load.find((b) => b.rank === p.landed)
+      guard(box === due, '收货人正等 ' + due.number + ' 号。别的先放黄线里。')
+      p.landed++
+      p.boxes[i] = null
+      return [6, name + '交到收货台，' + (p.landed === count ? '最后一笼了。' : '换下一张签。')]
+    }
+    p.boxes[i] = null
+    return [4, name + (p.drop ? '拉到黄线内暂放。' : '拉回推车。')]
+  }
+  function play(p, steps) {
+    guard(Array.isArray(steps) && steps.length <= W.end / 120)
+    for (const row of steps) {
+      guard(Array.isArray(row) && row.length === 2 && !p.done)
+      const [span, reply] = change(p, ...row)
+      p.spent += span
+      p.reply = reply
+    }
+    return p
+  }
+  function fresh(s) {
+    const cfg = plan(s)
+    const n = cfg.load.length
+    return {
+      plan: cfg,
+      boxes: Array(n).fill(null),
+      tops: Array(n).fill(false),
+      bands: Array(n).fill(-1),
+      landed: 0,
+      jam: -1,
+      open: false,
+      mat: false,
+      done: false,
+      drop: false,
+      spent: 0,
+      reply: '',
+    }
+  }
+  function manifest(s) {
+    const p = fresh(s)
+    guard(p.plan.fits)
+    if (s.job.stow !== undefined) {
+      play(p, s.job.stow)
+      guard(p.done && nat(s.job.loadSpent) && p.spent <= s.job.loadSpent)
+    } else {
+      p.plan.cages.forEach((r, i) => {
+        const index = p.plan.load.findIndex((b) => b.rank === p.boxes.length - 1 - i)
+        p.boxes[index] = r
+        p.bands[index] = p.plan.load[index].ring
+        p.tops[index] = true
+      })
+    }
+    return p
+  }
+  function board(s) {
+    const q = s.dockShift
+    const drop = q.trip > 0
+    const p = drop ? manifest(s) : fresh(s)
+    guard(p.plan.fits)
+    if (drop) {
+      p.drop = true
+      p.jam = snag(p)
+      p.open = p.done = false
+      p.mat = true
+      p.spent = 0
+      p.reply = ''
+    }
+    return play(p, q.steps)
+  }
+  function valid(s) {
+    const q = s.dockShift
+    if (s.mode !== 'end' && s.job?.bay !== q?.trip) return false
+    if (q === undefined && s.job?.stow === undefined) return true
+    try {
+      guard(s.loaded && s.job && s.job.from === s.loc && !s.journey && !s.shift && !s.vendor?.shift && !s.cooking)
+      if (q === undefined) return !!manifest(s)
+      guard(
+        q && s.mode === 'city' && !s.bench && !s.inside && q.id === s.job.id && nat(q.trip) && q.trip < 1440 * 100
+      )
+      guard(q.trip >= 12 * s.job.count || (!q.trip && s.job.stow === undefined))
+      const p = board(s)
+      return (
+        !p.done &&
+        nat(q.start) &&
+        nat(q.work) &&
+        q.work + p.spent === s.workMinutes &&
+        q.start + p.spent * 60 <= s.t
+      )
+    } catch {
+      return false
+    }
+  }
+  function start(s, trip = 0) {
+    s.job.bay = trip
+    s.dockShift = { id: s.job.id, trip, start: s.t, work: s.workMinutes, steps: [] }
+    guard(valid(s))
+  }
+  const handling = (count) => 7 + 9 * count
+  function act(s, key, value = '', api) {
+    const q = s.dockShift
+    guard(typeof key === 'string' && typeof value === 'string' && q && valid(s), '没有待交接的货。')
+    if (key === 'quit') {
+      guard(!value)
+      delete s.dockShift
+      return Bench.retire(s, api.note)
+    }
+    const p = board(s)
+    if (key === 'water') {
+      guard(!value)
+      return Exposure.act(s, 'care', 'water', null, api)
+    }
+    const [span, reply] = change(p, key, value)
+    q.steps.push([key, value])
+    s.labor = 'outside'
+    if (p.drop) s.workZone = s.job.to
+    if (['push', 'pull', 'park', 'land'].includes(key)) Physiology.lift(s, 1)
+    const until = s.t + span * 60
+    api.timed(s, 'workMinutes', span)
+    delete s.labor
+    delete s.workZone
+    if (s.failure || s.t < until) return
+    api.note(s, p.drop ? '卸货台' : '装货台', reply)
+    if (!p.done) return
+    delete s.dockShift
+    delete s.job.bay
+    if (p.drop) {
+      const extra = p.spent + span - 12 * s.job.count
+      api.note(s, '卸车', s.job.count + ' 笼交清，露天忙了 ' + (p.spent + span) + ' 分钟。')
+      api.sign(s, q.trip + extra)
+    } else {
+      s.job.stow = q.steps
+      s.job.loadSpent += p.spent + span - handling(s.job.count)
+      api.note(s, '装好 · ' + s.job.name, s.job.count + ' 笼，' + W.zones[s.job.to][0] + '收。')
+    }
+  }
+  globalThis.Dock = Object.freeze({
+    start,
+    handling,
+    act,
+    valid,
+    stage,
+    board,
+    manifest,
+    plan,
+    marks,
+    shape,
+    fit,
+    positions,
+    blocked,
+    snag,
+  })
+})()

@@ -334,8 +334,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   }
   function complete() {
     let turns = 0
-    while (city() && s.bench) {
+    while (city() && (s.bench || s.dockShift)) {
       assert.ok(++turns <= 24, 'Unresolved task')
+      if (s.dockShift) {
+        assert.ok(act(...require('./dock-service.js').command(s)))
+        continue
+      }
       if (care()) continue
       const { items, ref, prompt, mode } = s.bench.task
       const i = solve({ items, ref, prompt, mode })
@@ -699,7 +703,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         if (s.job) act('cancel')
         continue
       }
-      if (!act('deliver')) return false
+      if (!complete() || !act('deliver')) return false
       return complete()
     }
     return false

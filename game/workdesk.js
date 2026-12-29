@@ -727,7 +727,9 @@
       : loaded
         ? primary('deliver', j.count ? '出发 · ' + haul : '开工 · ' + haul)
         : (s.loc === j.from
-            ? primary('load', j.count ? '验厢装货' : '到场登记')
+            ? j.count
+              ? primary('nav:dock', '到装货台 · 看货验厢')
+              : primary('load', '到场登记')
             : row('nav:area:' + j.from, '前往' + street(j.from), stamp, '', 'pin')) +
           (j.count ? row('nav:cargo', '查看货厢', '', '', 'truck') : '') +
           row('cancel', '退单', '免费')

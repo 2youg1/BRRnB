@@ -244,6 +244,12 @@
         back: s.loc === j.from,
         was: j.bus ? (j.first - (j.wait || 0)) / (j.first + j.left - (j.wait || 0)) : Driving.position(j),
       })
+    } else if (old.dockShift?.trip && s.loc !== old.loc && !s.loaded) {
+      cuts.set(s, {
+        road: { ...old.job, started: old.dockShift.start },
+        unload: old.job,
+        was: 1,
+      })
     } else if (old.journey && s.journey && !s.journey.bus) {
       const prior = Driving.observe(old)
       const moved = prior.c.step !== s.journey.cab?.step && !!s.journey.cab

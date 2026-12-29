@@ -6,6 +6,7 @@ import tempfile
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from dock_play import finish_dock
 
 root = Path(__file__).resolve().parents[1]
 save_key = "shangnanze.2030.game.2"
@@ -81,6 +82,7 @@ class Game:
                 self.go("close")
             if action == "deliver":
                 self.finish()
+                finish_dock(page)
                 if self.button("stealth").count() or self.button("permit").count():
                     self.go("close")
             assert not self.errors, self.errors
@@ -358,7 +360,8 @@ def run(browser, base, work):
     go('nav:phone','app:jobs','sub:jobs:1','no')
     assert data()["l"]["cash"] == 1000000
     assert data()["civic"]["months"] == 2
-    go('sub:jobs:1','yes','app:jobs','nav:order:1-lock-0:remote','reserve:1-lock-0:remote','load','yes')
+    go('sub:jobs:1','yes','app:jobs','nav:order:1-lock-0:remote','reserve:1-lock-0:remote','nav:dock','load','yes')
+    finish_dock(pg)
     assert data()['loaded']
     go('deliver')
     s=data()
@@ -410,7 +413,9 @@ def run(browser, base, work):
     for d in digits:
         go('laundryview:slot:'+d)
     go('laundry:load:'+digits,'laundry:coin','yes')
-    go('laundry:wash:heavy','laundry:dry:low','laundry:collect','close','nav:area:2','nav:order:65-clean-2:local','reserve:65-clean-2:local','load','yes','deliver')
+    go('laundry:wash:heavy','laundry:dry:low','laundry:collect','close','nav:area:2','nav:order:65-clean-2:local','reserve:65-clean-2:local','nav:dock','load','yes')
+    finish_dock(pg)
+    go('deliver')
     print('D65 cash',data()['l']['cash'],'debt',data()['l']['debt'],flush=True)
     assert data()['l']['cash']>33000 and data()['l']['debt']<56000
     go('nav:settings','home','start','begin','yes','opening:skip','leave','yes','opening:skip')

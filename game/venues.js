@@ -4,10 +4,12 @@
   if (!globalThis.Workshop) require('./workshop.js')
   if (!globalThis.Galley) require('./galley.js')
   if (!globalThis.Laundry) require('./laundry.js')
+  if (!globalThis.Dock) require('./dock.js')
   const rooms = new Map([
     ['bar', { rules: Mixology, view: () => BarRoom, skin: 'tavern', stop: '先把围裙交回去。' }],
     ['workshop', { rules: Workshop, view: () => WorkshopRoom, skin: 'workshop', stop: '手里的工具还没收。' }],
     ['galley', { rules: Galley, view: () => GalleyRoom, skin: 'galley', stop: '先把灶上的活交了。' }],
+    ['dock', { rules: Dock, view: () => DockRoom, skin: 'loadingbay', stop: '货还在台上，先把尾门这趟活交清。' }],
     ['laundry', { rules: Laundry, view: () => LaundryRoom, skin: 'laundry', stop: '这筐衣服还没交。' }],
   ])
   const keys = [...rooms.keys()]

@@ -975,7 +975,7 @@
     '<div class="ra-reading"><strong>' + htmlText(main) + '</strong><span>' + htmlText(sub) + '</span></div>'
   function freight(s, p) {
     const count = s.loaded ? s.job.count : 0
-    const cut = Cargo.view(s.bed, s.locker, count, Garage.model(s))
+    const cut = Cargo.view(s.bed, s.locker, count, Garage.model(s), s.job?.stow ? Dock.manifest(s).boxes : null)
     const main = p.unload ? '已卸 ' + p.unload.count + ' 笼' : count ? '在厢 ' + count + ' 笼' : '空厢'
     const cabin = s.cabin?.temp
     const temp = Number.isFinite(cabin) ? '厢内 ' + Math.round(cabin) + '°C' : ''
