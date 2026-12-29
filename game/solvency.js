@@ -30,7 +30,8 @@
   }
   function position(s) {
     const deposit = s.innRoom?.ticket ? Inn.bond * 100 : 0
-    const liquid = s.l.cash + W.bills(s) + deposit
+    const trialBond = s.motorsShift?.trial ? Motors.deposit : 0
+    const liquid = s.l.cash + W.bills(s) + deposit + trialBond
     const civic = Benefits.status(s).balance * 100
     const hire = Garage.debt(s)
     const overdue = Garage.arrears(s)
@@ -47,6 +48,7 @@
     return {
       liquid,
       deposit,
+      trialBond,
       civic,
       hire,
       overdue,
@@ -190,7 +192,8 @@
       '<section class="sol-balance">' +
       overview +
       line('到期合计', format(q.due)) +
-      line('现款与待结工钱', format(q.liquid - q.deposit)) +
+      line('现款与待结工钱', format(q.liquid - q.deposit - q.trialBond)) +
+      (q.trialBond ? line('待退试车押金', format(q.trialBond)) : '') +
       (q.deposit ? line('待退房卡押金', format(q.deposit)) : '') +
       note(advice) +
       label('剩余各期合并') +
