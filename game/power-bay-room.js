@@ -248,6 +248,8 @@
     }
     if (stage === 'flow') return '按住电闸看表，松手结算这段。点一下送一程。'
     if (P.mobile(r.a)) return r.trip ? '外放保护断开，仅计入已转出的电量。' : '已经断电。收好线和小票再走。'
+    if (r.a === 'return' || r.a === 'cancel') return '箱号和退款额都在收据上，留着对账。'
+    if (r.a.startsWith('order-') || r.a === 'upgrade') return '记下箱号和取件地点，带上尾款来提货。'
     return (
       m.notice ||
       (r.a === 'collect'
@@ -299,7 +301,7 @@
       ]
     const row = s.l.entries.find((row) => row.id === r.paid)
     if (row?.amount > 0)
-      return [labels[r.a] + ' · 已办妥', '原路退 ¥' + row.amount / 100, '用时 ' + r.min + ' 分钟']
+      return [labels[r.a] + ' · ' + P.stock(s, r).value, '原路退 ¥' + row.amount / 100, '用时 ' + r.min + ' 分钟']
     const due = status.order
     if (row?.housePower?.action === 'order')
       return [
@@ -317,9 +319,13 @@
       ? (r.side === 'tail' ? '尾架' : '壁轨') + ' · 直推 ' + P.capacity(s, r.side) + ' 笼'
       : r.a === 'service'
         ? '滤芯已换，格栅无霜'
-        : r.a.startsWith('unit') && !status.pack
-          ? '试机通过 · 电源座空置'
-          : '试机通过'
+        : trays.trim.includes(r.a)
+          ? r.a === 'seal' && s.door >= 3
+            ? '压条已合 · 门锁待修'
+            : '封边检漏通过'
+          : r.a.startsWith('unit') && !status.pack
+            ? '试机通过 · 电源座空置'
+            : '试机通过'
     return [labels[r.a] + ' · ¥' + r.fee, second, '用时 ' + (r.min + r.delay) + ' 分钟']
   }
   function model(s) {
