@@ -28,7 +28,7 @@ def fixture(game,zone=0,door=0,motion=False,big=False,incident=-1,model=''):
     p.evaluate("""([key,loc,door,motion,big,variant,model,bought])=>{
         const s=bought||W.step(W.create(2030),'leave').s
         if(model&&(Motorpool.current(s)!==model||s.loc!==loc))throw Error('车型或送修地点不符')
-        Object.assign(s,{loc,door})
+        if(!bought)Object.assign(s,{loc,door})
         if(variant>=0){
           if(variant!==1)s.items.tool=true
           s.schedule=[{type:'tire',key:'1-tire',major:true,at:0,until:W.D,variant}]
@@ -329,8 +329,8 @@ def ownership(browser,url,_):
             assert livery(g,name+'-back')==colours
         g.go('workshop:inspect','yes')
         assert livery(g,name+'-tail')==colours
-        slot=g.page.evaluate("""key=>Workshop.order(JSON.parse(localStorage.getItem(key))).slot""",key)
-        g.go('workshop:trace:'+str(slot))
+        spec=g.page.evaluate("""key=>Workshop.order(JSON.parse(localStorage.getItem(key)))""",key)
+        g.go('workshop:trace:'+str(spec['slot']))
         if not model:
             assert g.data()['workshopShift']['phase']=='review'
             assert livery(g,name+'-review')==colours
@@ -339,12 +339,23 @@ def ownership(browser,url,_):
             g.go('workshop:strike:shop')
         assert g.data()['workshopShift']['phase']=='quote'
         assert livery(g,name+'-quote')==colours
+        quote=g.data()
         g.go('workshop:authorize','yes')
         paid=g.data()
+        assert paid['l']['cash']==quote['l']['cash']-(6600 if loc else 9500)
         assert livery(g,name+'-opening')==colours
         g.reload()
         assert g.data()==paid
         assert livery(g,name+'-resume')==colours
+        g.go('workshop:install:'+str(spec['size']),'workshop:secure:'+str(spec['slot']),'workshop:push')
+        if spec['snag']:
+            g.go('workshop:correct:'+str(1-spec['slot']))
+        g.go('workshop:verify','workshop:collect')
+        returned=g.data()
+        assert returned['door']==0 and 'workshopShift' not in returned
+        assert returned['l']['cash']==paid['l']['cash']
+        assert returned['t']==paid['workshopShift']['at']+spec['total']*60
+        assert livery(g,name+'-collected')==colours
     assert len(palette)==4
     g.close()
 
