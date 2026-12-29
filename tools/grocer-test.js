@@ -78,7 +78,7 @@ function channels() {
     variety = {}
   const departments = new Set()
   const groups = new Set()
-  assert.ok(P.all.length >= 664 && P.all.every((v) => v.name && v.name !== 'undefined'))
+  assert.ok(P.all.length >= 666 && P.all.every((v) => v.name && v.name !== 'undefined'))
   assert.equal(new Set(P.all.map((v) => v.name)).size, P.all.length)
   const codes = P.all.map(G.stockCode)
   assert.equal(new Set(codes).size, P.all.length)
@@ -103,7 +103,7 @@ function channels() {
       }
       const offered = new Set(sections.map((v) => v.department))
       const shelves = new Set(sections.map((v) => v.department + '/' + v.aisle))
-      if (P.all.length >= 664) assert.equal(offered.size, Sections.departments.length)
+      if (P.all.length >= 666) assert.equal(offered.size, Sections.departments.length)
       ;(variety[row.id] ??= []).push(shelves.size)
       ;(ranges[row.id] ??= []).push(lines.length)
       for (const v of lines) {
@@ -153,8 +153,8 @@ function channels() {
     assert.deepEqual([...coverage.get(key)], [channel])
   assert.deepEqual(coverage.get('d44'), new Set(['mart', 'online']))
   if (P.item('f200')) {
-    assert.ok(P.all.length >= 664)
-    for (const [prefix, n] of Object.entries({ b: 64, f: 200, s: 152, d: 88, n: 64, v: 96 })) {
+    assert.ok(P.all.length >= 666)
+    for (const [prefix, n] of Object.entries({ b: 64, f: 200, s: 152, d: 90, n: 64, v: 96 })) {
       for (let i = 1; i <= n; i++) assert.ok(coverage.has(prefix + String(i).padStart(2, '0')))
     }
     for (const [key, channel] of [

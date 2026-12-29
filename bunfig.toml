@@ -5,6 +5,9 @@ singleQuote = true
 trailingComma = "es5"
 
 [lint.globals]
+StreetCat = "readonly"
+CatStories = "readonly"
+CatView = "readonly"
 htmlText = "readonly"
 Charging = "readonly"
 Commute = "readonly"

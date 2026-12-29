@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   const kinds = [
+    ['vet', /宠物医院|动物医院|兽医|宠物诊所/],
     ['mart', /超市|大卖场|商超/],
     ['bar', /酒吧|鸡尾酒吧/],
     ['shop', /便利店|小卖部|杂货店/],
@@ -27,6 +28,8 @@
       }
       for (const [kind, name] of Object.entries(Grocer.stores(zone))) add(kind, name, kind, 'nav:aisle:' + kind)
       if (Habits.bars[zone]) add('bar', Habits.bars[zone].split(' · ').at(-1), 'bar', 'nav:bar')
+      const vet = StreetCat.clinics[zone]
+      if (vet) add('vet', vet.name, 'vet', 'nav:vet:' + zone)
       Shangnanze.streets[zone].forEach((name, i) => {
         const role = Shangnanze.roles[zone][i]
         const kind = name.includes('图书馆')

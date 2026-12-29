@@ -4,6 +4,9 @@
   const goods = () => Provisions.all
   const item = (id) => (typeof id === 'string' ? Provisions.item(id) : null)
   const alias = [
+    ['猫粮', 'd89'],
+    ['猫罐头', 'd90'],
+    ['猫罐', 'd90'],
     ['进口火鸡面', 'n02'],
     ['火鸡面', 'n01'],
     ['蛋白粉', 'f32'],
