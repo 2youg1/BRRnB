@@ -276,6 +276,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'rhinitis',
           'civic',
           'energy',
+          'forecourt',
         ].includes(args[0])
           ? ' ' + args[1]
           : '')
@@ -296,6 +297,16 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (args[0] === 'floor' && s.loc === 8 && [2, 4].includes(args[1])) confined++
     if (args[0] === 'clockin' || args[0] === 'reserve') attempts++
     s = r.s
+    if (args[0] !== 'forecourt') {
+      while (s.forecourtShift && s.mode === 'city') {
+        if (!act(...require('./forecourt-service.js').command(s))) {
+          assert.ok(act('forecourt', 'cancel'))
+          while (s.forecourtShift && s.mode === 'city')
+            assert.ok(act(...require('./forecourt-service.js').command(s)))
+          return false
+        }
+      }
+    }
     if (args[0] !== 'rhinitis' && Rhinitis.pending(s)) {
       if (s.rhinitis.scene === 1) assert.ok(act('rhinitis', 'unfold'))
       assert.ok(act('rhinitis', 'pocket'))

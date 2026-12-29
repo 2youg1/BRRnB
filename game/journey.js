@@ -59,7 +59,8 @@
     if (cmd === 'travel') {
       const to = api.index(a)
       assert(!s.journey && !s.bench && !s.shift && !s.loaded && W.zones[to] && to !== s.loc, '还有一段路要走。')
-      const route = W.road(s, s.loc, to)
+      const ticket = s.forecourtShift
+      const route = ticket?.route || W.road(s, s.loc, to)
       if (route.walk) {
         s.inside = null
         s.walking = 'walk'
@@ -81,6 +82,7 @@
       const bus = !!route.bus
       const unfit = !bus && CabinAir.driveIssue(s)
       assert(!unfit, unfit)
+      if (!ticket && route.energy?.add) return Forecourt.trip(s, 'travel', to, route, api)
       const busStop = route.shuttle
       const wait = busStop ? busStop.walk + busStop.wait : route.energy?.delay || 0
       const first = wait + Math.ceil((route.min - wait) / 2)
@@ -94,7 +96,7 @@
         bus,
         wait,
         km: route.km,
-        started: s.t,
+        started: ticket?.at ?? s.t,
         left: route.min - first,
         bridge: route.bridge,
         via: route.via + (route.notice ? ' · ' + route.notice : ''),
@@ -120,7 +122,7 @@
       if (bus) leg(s, busStop ? first - wait : first, api, route.km / 2)
       else {
         Driving.start(s.journey)
-        leg(s, wait + 1, api, 0.5)
+        leg(s, ticket ? 1 : wait + 1, api, 0.5)
       }
       incident(s, risk, api)
       return
@@ -265,7 +267,7 @@
     } else if (drive(s)) {
       const road = prev?.road || { from: s.job.from, to: s.job.to, started: old.bench?.started ?? old.t }
       cuts.set(s, { road, depart: cmd === 'deliver', was: old.bench ? progress(old.bench) : 0 })
-    } else if (cmd === 'travel' && s.journey) cuts.set(s, { depart: true, was: 0 })
+    } else if ((cmd === 'travel' || old.forecourtShift) && s.journey) cuts.set(s, { depart: true, was: 0 })
   }
   function scene(s, road, part, stage, high = false, cockpit) {
     const cut = cuts.get(s) || {}

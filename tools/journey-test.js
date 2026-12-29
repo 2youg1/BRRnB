@@ -8,7 +8,7 @@ const ui = Object.fromEntries(
   ['line', 'row', 'fee', 'note', 'primary'].map((k) => [k, (...args) => args.join(' ')])
 )
 function next(old, ...args) {
-  const result = W.step(old, ...args)
+  const result = require('./forecourt-service.js').step(old, ...args)
   assert.equal(result.error, undefined, args.join(' ') + ' ' + result.error)
   const { s } = result
   const before = structuredClone(s)

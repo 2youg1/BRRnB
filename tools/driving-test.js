@@ -13,7 +13,7 @@ const at = (hour = 10, seed = 2030) => {
 }
 function step(s, ...args) {
   const before = structuredClone(s)
-  const result = W.step(s, ...args)
+  const result = require('./forecourt-service.js').step(s, ...args)
   assert.equal(result.error, undefined, args.join('/') + ' ' + result.error)
   assert.deepEqual(s, before)
   const save = read(result.s)
