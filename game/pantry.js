@@ -71,8 +71,8 @@
     return lot
   }
 
-  function take(p, key, t) {
-    const i = p.lots.findIndex((x) => x.key === key && x.until > t)
+  function take(p, key, t, batch) {
+    const i = p.lots.findIndex((x) => x.key === key && x.until > t && (batch === undefined || batch === x.id))
     if (i < 0) return null
     const lot = p.lots[i]
     if (--lot.qty === 0) p.lots.splice(i, 1)

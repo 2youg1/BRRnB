@@ -12,7 +12,9 @@
   if (!globalThis.PowerBay) require('./power-bay.js')
   if (!globalThis.Transit) require('./transit.js')
   if (!globalThis.Retail) require('./retail.js')
+  if (!globalThis.Stove) require('./stove.js')
   const rooms = new Map([
+    ['kitchen', { rules: Stove, view: () => StoveRoom, skin: 'scullery', stop: '锅还在灶上。' }],
     [
       'retrofit',
       { rules: PowerBay, view: () => PowerBayRoom, skin: 'powerbay', stop: '电源工单还在台上，先收好线。' },
@@ -34,9 +36,9 @@
   ])
   const keys = [...rooms.keys()]
   const get = (key) => rooms.get(key)
-  const active = (s) => keys.find((key) => s?.[key + 'Shift'])
+  const active = (s) => keys.find((key) => (key === 'kitchen' ? s?.cooking : s?.[key + 'Shift']))
   function valid(s) {
-    let count = 0
+    let count = Number(!!s.cooking)
     for (const [key, room] of rooms) {
       if (s[key + 'Shift'] !== undefined && ++count > 1) return false
       if (!room.rules.valid(s)) return false

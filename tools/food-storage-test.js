@@ -1,4 +1,5 @@
 'use strict'
+const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
 for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers', 'icons', 'aisle'])
   require('../game/' + id + '.js')
@@ -17,16 +18,17 @@ const at = (d = 1, h = 10) => {
 }
 function act(s, ...op) {
   const prev = clone(s)
-  const q = W.step(s, ...op)
+  const q = stove.play(s, ...op)
   assert.deepEqual(clone(s), prev)
   assert.equal(q.error, undefined, op.join(' ') + ' ' + q.error)
   assert.equal(q.s.failure, '')
   assert.ok(W.validSave(clone(q.s)), op.join(' '))
   const restored = W.restore(clone(prev))
-  assert.deepEqual(clone(W.step(restored, ...op).s), clone(q.s))
+  assert.deepEqual(clone(stove.play(restored, ...op).s), clone(q.s))
   return W.restore(clone(q.s))
 }
 function blocked(s, ...op) {
+  if (stove.handles(s, ...op)) blocked(s, ...stove.first(s, ...op))
   const prev = clone(s)
   const q = W.step(s, ...op)
   assert.ok(q.error, op.join(' '))
@@ -108,12 +110,8 @@ function pack() {
   assert.match(ask(s, '火鸡面营养'), /千卡/)
   return labels
 }
-const heat = (s) => {
-  const dial = K.stages(s.cooking)
-  return act(s, 'kitchen', 'heat', dial.key + '-' + dial.target)
-}
 function cook(s) {
-  return heat(heat(act(s, 'kitchen', 'start', 'bench-f13')))
+  return act(s, 'kitchen', 'start', 'bench-f13')
 }
 function sightings() {
   const ui = {
@@ -132,7 +130,7 @@ function sightings() {
   assert.equal(Object.keys(s.pages || {}).length, 0)
   assert.ok(v.printed > v.until)
   const dates = (state) => [
-    K.view(state, ui, 'bench-f13'),
+    Stove.lots(state).map(Stove.label).join(' '),
     Aisle.bag(state),
     ask(state, '豆腐能放多久？'),
     ask(state, '我有什么快过期了？'),
@@ -140,7 +138,8 @@ function sightings() {
   const pages = dates(s)
   for (const text of pages) assert.ok(!text.includes(W.when(v.until)))
   for (const i of [0, 2, 3]) assert.ok(pages[i].includes('标至 ' + W.when(v.printed)))
-  assert.match(pages[0], /按包装标期排列/)
+  assert.deepEqual(Stove.lots(s), [...Stove.lots(s)].sort(P.byLabel))
+  assert.match(pages[0], /老豆腐 · 第 [0-9]+ 批/)
   assert.doesNotMatch(pages[0], /更顶饿|辣度|余温省/)
   assert.match(pages[1], /标期余/)
   const altered = clone(s)

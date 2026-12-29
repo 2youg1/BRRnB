@@ -986,8 +986,6 @@
         return ['二手车行', Garage.view(s, ui)]
       case 'motorpool':
         return ['二手车市', Motorpool.view(s, ui, a)]
-      case 'kitchen':
-        return ['做一顿饭', Kitchen.view(s, ui, a)]
       case 'vendor':
         return ['平台接单', Workdesk.vendor(s, ui, a)]
       case 'resale':
@@ -1329,7 +1327,10 @@
       return run(['retail', 'door', k.slice(6)], '', true)
     if (get().startsWith('battery:') && k.startsWith('battery:')) path.pop()
     if (get().startsWith('quick:') && k.startsWith('quick:')) path.pop()
-    if (get().startsWith('kitchen') && k.startsWith('kitchen:')) path.pop()
+    if (k.startsWith('kitchen:')) {
+      StoveRoom.route(k.slice(8))
+      k = 'kitchen'
+    }
     if (/^rest(:|$)/.test(get()) && /^rest(:|$)/.test(k)) path.pop()
     if (k.startsWith('app:') && !level(s, k.slice(4))) k = 'plan:' + k.slice(4)
     $('#notice').className = ''

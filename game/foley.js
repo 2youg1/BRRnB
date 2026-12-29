@@ -605,8 +605,15 @@ function action(old, s, args, still = false) {
     else if (key === 'probe') gesture('dial')
     else if (key === 'stamp') gesture('punch')
     else gesture('canvas')
-  } else if (cmd === 'kitchen' && key === 'start' && s.cooking) {
-    play('drop', 0, 0.19, 1.18)
+  } else if (cmd === 'kitchen') {
+    if (['pour', 'rinse', 'scour', 'flush', 'wet'].includes(key)) play('drop', 0, 0.19, 1.18)
+    else if (key === 'cut') {
+      gesture('bench', 0, 1, 1.15)
+      if (args[2] === 'thin' && !still) gesture('bench', 0.11, 0.92, 1.33)
+    } else if (['flame', 'watch'].includes(key)) gesture('dial')
+    else if (['cover', 'pack', 'seal', 'turn'].includes(key)) gesture('latch')
+    else if (['rub', 'stir'].includes(key)) gesture('canvas')
+    else if (key !== 'clock') gesture('hand')
   } else if (cmd === 'travel' && s.journey && !s.journey.bus) {
     play('shut', 0, 0.19, 0.94)
     if (!still) play('commute', 0.13, 0.12, 0.96, 0, 2.5)
