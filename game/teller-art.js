@@ -614,12 +614,12 @@
       for (let i = x + 6; i < x + w - 9; i += 7) rect(i, y + h * 0.83, 3, h * 0.15, '#152133')
     }
   }
-  function atm(p, x, y, w, h) {
+  function atm(p, x, y, w, h, narrow) {
     const { rect } = p
     cabinet(p, x, y, w, h, true)
     edge(p, x + 3, y + h * 0.078, w - 6, h * 0.18, sea, cyan, spruce)
     edge(p, x + 6, y + h * 0.28, w - 14, h * 0.41, '#566371', '#8f928f', '#334557')
-    screen(p, x + w * 0.12, y + h * 0.315, w * 0.59, h * 0.195)
+    screen(p, x + w * 0.12, y + h * (narrow ? 0.315 : 0.295), w * 0.59, h * (narrow ? 0.195 : 0.237))
     for (let i = 0; i < 3; i++)
       edge(p, x + w * 0.79, y + h * (0.315 + 0.064 * i), w * 0.09, h * 0.04, '#98a999', '#f5e1b6', '#4d5963')
     slot(p, x + w * 0.55, y + h * 0.57, w * 0.36, Math.max(10, h * 0.07))
@@ -713,6 +713,55 @@
       p.shape([x + w - 14, y - 1, x + w + 1, y - 1, x + w + 1, y + 13], ink)
     }
   }
+  function inkpad(p, x, y, k) {
+    p.placed(x, y, k, () => {
+      edge(p, -26, -6, 53, 11, '#714334', '#d8a064', '#352537')
+      edge(p, -23, -4, 47, 7, '#ae453e', '#cc735d', '#591d29')
+      p.patch(-21, -3, 43, 4, ['#7f302b', '#ca725c'], 30)
+      p.rect(-5, 3, 11, 3, ink)
+      p.rect(-4, 3, 9, 2, brass)
+      p.rect(-3, 3, 4, 1, cream)
+    })
+  }
+  function underleaf(p, x, y, w, h) {
+    slip(p, x + 2, y + 2, w, h, 'blue')
+    const mid = x + w / 2
+    p.label(mid, y + h * 0.247, '泽行　空白联', Math.round(Math.min(11, h * 0.145)), '#45736b')
+    for (let i = 0; i < 4; i++) {
+      const top = y + h * (0.39 + i * 0.146)
+      p.line(x + 12, top, x + w - 10, top, '#48757565')
+      p.rect(x + 14, top - 5, 18, 3, '#38645d55')
+    }
+    p.rect(x + w * 0.731, y + h * 0.737, w * 0.21, 1, '#48757585')
+    p.rect(x + w * 0.731, y + h * 0.737, 1, h * 0.098, '#48757585')
+  }
+  function cradle(p, x, y, w, h) {
+    const a = x + 6,
+      b = y + h - 4,
+      u = x + w - 4,
+      v = y + 5
+    p.line(a + 1, b + 3, u + 2, v + 2, '#13203269', 15)
+    p.line(a, b, u, v, ink, 14)
+    p.line(a, b, u, v, '#a16a42', 12)
+    p.line(a, b - 1, u, v - 1, '#efb878', 10)
+    p.line(a + 1, b - 1, u, v, '#574033', 8)
+    p.line(a + 2, b, u, v + 1, '#6d4933', 6)
+    p.line(a - 3, b - 1, a + 3, b + 4, brass, 3)
+    p.line(u - 4, v - 5, u + 3, v, brass, 3)
+  }
+  function tether(p, ax, ay, tx, ty) {
+    const chain = []
+    for (let j = 0; j <= 38; j++) {
+      const t = j / 38
+      const slack = Math.max(3, 14 - Math.hypot(tx - ax, ty - ay) * 0.06)
+      chain.push(ax + (tx - ax) * t, ay + (ty - ay) * t + Math.sin(Math.PI * t) * slack)
+    }
+    p.path(chain, '#52362b', 2)
+    p.path(chain, '#c08d52', 1, 1)
+    p.ellipse(ax, ay, 3, 3, ink)
+    p.ellipse(ax, ay, 2, 2, brass)
+    p.rect(ax - 1, ay - 1, 2, 1, cream)
+  }
   function pen(p, x, y, w, h) {
     const { line, rect, shape } = p
     const a = x + 6,
@@ -740,6 +789,10 @@
     clip,
     autograph,
     hand,
+    inkpad,
+    underleaf,
+    cradle,
+    tether,
     speaker,
     edge,
     bolt,

@@ -329,6 +329,7 @@ function touch(value, s, still = false) {
   else if (k === 'contract') tone = a === 'months' ? 'punch' : 'pencil'
   else if (k === 'begin' || k === 'ice') tone = 'fold'
   else if (k === 'continue') tone = 'clasp'
+  else if (k === 'tellerview') tone = a === 'bird' ? 'punch' : 'page'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'laundryview') {
     tone = ['brush', 'spray', 'wring'].includes(a)
@@ -644,6 +645,11 @@ function action(old, s, args, still = false) {
       number: 'pin',
       window: 'page',
       sign: 'pencil',
+      amount: 'pencil',
+      stamp: 'punch',
+      match: 'clasp',
+      cancel: 'page',
+      take: 'pocket',
       insert: 'clasp',
       feed: 'motor',
       cash: 'pocket',

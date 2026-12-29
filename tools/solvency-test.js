@@ -133,6 +133,10 @@ function actions() {
   const denied = W.step(late, 'borrow', 'desk')
   assert.match(denied.error, /复核/)
   assert.deepEqual(denied.s, late)
+  const window = W.step(late, 'teller', 'number', 'loan')
+  assert.match(window.error, /复核/)
+  assert.equal(window.s, late)
+  assert.deepEqual(window.events, [])
   const close = stamp(copy(s), S.deadline(s) - 30 * 60)
   close.lastRest = close.lastMeal = close.t
   close.warmUntil = close.t + H
