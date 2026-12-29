@@ -33,11 +33,19 @@ function damage(s, patch) {
 function cook(s, actions, ms = 1000) {
   for (const entry of actions.split(' ')) {
     const [a, b = ''] = entry.split(':')
-    s = step(s, a, b + '~' + ms)
+    if (a === 'serve' && !stove(s).carrying) s = step(s, 'pass', '~0')
+    s = step(s, a, (a === 'serve' ? String(G.ticket(s).number + 1) + '.' + G.current(s).lane : b) + '~' + ms)
   }
   return s
 }
-const stove = (s) => G.replay(s.galleyShift, G.ticket(s))
+const stove = (s) => G.replay(s.galleyShift, G.current(s))
+const sit = (s) => {
+  const received = step(s, 'collect', G.queue(s.galleyShift))
+  assert.equal(received.galleyShift.phase, 'seat')
+  reject(received, 'galley', 'eat')
+  reject(received, 'galley', 'seat', G.seats(received).find((t) => t.occupied).key)
+  return step(received, 'seat', G.seats(received).find((t) => !t.occupied).key)
+}
 assert.equal(Slot.decode(JSON.stringify(origin)).galleyShift, undefined)
 const first = base()
 reject(base(12 * H, 2), 'galley', 'take')
@@ -63,7 +71,10 @@ reject(base(20 * H - 899), 'galley', 'take')
 reject(base(20 * H), 'galley', 'order', 'local')
 reject(base(20 * H - 20 * 60), 'galley', 'order', 'salmon.kelp')
 assert.ok(dine(base(20 * H), 'soup').s.eaten.length)
-const taken = step(first, 'take')
+const entered = step(first, 'take')
+reject(entered, 'galley', 'lay', 'left.eel~0')
+reject(entered, 'galley', 'glaze', 'eel~0')
+const taken = cook(entered, 'cut:eel glaze:eel rice', 0)
 assert.equal(taken.workMinutes, 4)
 assert.ok(taken.physio.reserve < first.physio.reserve)
 for (const command of [
@@ -135,6 +146,12 @@ const rounds = [
   'lay:left.salmon side:radish lay:right.squid flip:left flip:right fire:even lift:left lift:right',
   'lay:left.eel side:kimchi fire:even fire:even lay:right.prawns flip:left flip:right lift:left lay:left.potato lift:right flip:left fire:even lift:left',
 ]
+const mise = [
+  'cut:eel glaze:eel rice',
+  'cut:mackerel cut:tofu rice',
+  'cut:salmon glaze:salmon cut:squid thread:squid rice',
+  'cut:eel glaze:eel shell:prawns thread:prawns cut:potato rice',
+]
 const prepared = cook(taken, rounds[0])
 reject(prepared, 'galley', 'serve', '')
 const wrong = cook(prepared, 'side:radish')
@@ -178,10 +195,10 @@ assert.equal(
 )
 assert.ok(changeWage(fast, (r) => (r.id = 'galley/1/0')))
 assert.equal(G.valid({ ...fast, workMinutes: fast.workMinutes - 1 }), false)
-assert.equal(cook(clean, rounds[0] + ' serve').l.cash - first.l.cash, 800)
+assert.equal(cook(clean, 'cut:eel glaze:eel ' + rounds[0] + ' serve').l.cash - first.l.cash, 800)
 reject(fast, 'galley', 'serve', '~0')
 const end = base(20 * H - 900)
-const final = cook(step(end, 'take'), rounds[0] + ' side:radish side:kimchi side:kelp')
+const final = cook(step(end, 'take'), mise[0] + ' ' + rounds[0] + ' side:radish side:kimchi side:kelp')
 assert.equal(final.t, 20 * H - 120)
 const atClose = cook(final, 'serve')
 assert.equal(atClose.l.cash - first.l.cash, 800)
@@ -194,7 +211,7 @@ let all = first
 for (const [i, actions] of rounds.entries()) {
   const q = G.ticket(all)
   assert.equal(q.number, i)
-  const tray = cook(step(all, 'take'), actions)
+  const tray = cook(step(all, 'take'), mise[i] + ' ' + actions)
   assert.ok(G.ready(stove(tray), q))
   const paid = cook(tray, 'serve')
   assert.equal(paid.l.cash - all.l.cash, q.wage + q.rush + q.bonus)
@@ -256,7 +273,7 @@ for (let loc = 0; loc < W.zones.length; loc++) {
     assert.equal(seed.l.cash - ordered.l.cash, quote.fee * 100)
     assert.equal(ordered.galleyShift.phase, 'cook')
     const prepared = step(ordered, 'cook')
-    const received = step(prepared, 'collect')
+    const received = sit(prepared)
     const eaten = step(received, 'eat')
     assert.equal(eaten.galleyShift, undefined)
     assert.equal(eaten.eaten.at(-1).label, quote.meal.name)
@@ -304,17 +321,17 @@ reject(bill, 'wait', 5)
 reject(bill, 'mark', '')
 reject(bill, 'galley', 'clock', '10')
 assert.equal(step(bill, 'quit').l.cash, bill.l.cash)
-const spicy = step(step(step(bill, 'cook', 'chili'), 'collect'), 'eat')
+const spicy = step(sit(step(bill, 'cook', 'chili')), 'eat')
 assert.ok(spicy.metabolism.spice > 0)
 reject(spicy, 'galley', 'eat')
 const lateMeal = step(base(D - 60), 'order', 'soup')
 assert.equal(lateMeal.t, D)
-assert.equal(step(step(step(lateMeal, 'cook'), 'collect'), 'eat').t, D + 14 * 60)
+assert.equal(step(sit(step(lateMeal, 'cook')), 'eat').t, D + 14 * 60)
 const limited = base(61 * D + 12 * H)
 assert.ok(Winter.kitchen(limited).limited)
 const winter = step(limited, 'order', 'salmon.kelp')
 assert.equal(winter.soupStubs[1], 62)
-const spent = step(step(step(winter, 'cook'), 'collect'), 'eat')
+const spent = step(sit(step(winter, 'cook')), 'eat')
 reject(spent, 'galley', 'order', 'soup')
 reject(spent, 'galley', 'order', 'local')
 assert.ok(step(spent, 'take').galleyShift)
@@ -328,5 +345,5 @@ const waiting = step(delay, 'order', 'soup')
 assert.ok(waiting.cleared.includes(waiting.galleyShift.minor))
 assert.equal(W.delay(waiting, 'eat', 'hot'), 0)
 assert.equal(waiting.t - delay.t, 101 * 60)
-assert.equal(step(step(step(waiting, 'cook'), 'collect'), 'eat').t - delay.t, 115 * 60)
+assert.equal(step(sit(step(waiting, 'cook')), 'eat').t - delay.t, 115 * 60)
 console.log('双灶翻面、连盘与赶船赏、焦锅返工、四桌结算、跨日点菜、二十四区堂食和寒潮热食票通过')

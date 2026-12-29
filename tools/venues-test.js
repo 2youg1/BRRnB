@@ -17,7 +17,7 @@ function done(s, ...args) {
 }
 const jobs = [
   [0, 10, 'workshop', 'wheel', 'pad', '0'],
-  [1, 12, 'galley', '', 'lay', 'left.eel~950'],
+  [1, 12, 'galley', '', 'cut', 'eel~950'],
   [2, 11, 'laundry', 'sock', 'turn', 'l'],
   [2, 18, 'bar', '', 'gauge', 'gin.5'],
 ]
