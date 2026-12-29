@@ -1,4 +1,5 @@
 'use strict'
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 for (const part of [
@@ -115,7 +116,7 @@ function professions() {
       ['floor', 1],
       ['badge'],
       ['wait', 60],
-      ['eat', 'hot'],
+      ['galley', 'order', 'soup'],
       ['sleep', 'rough'],
       ['walk'],
       ['clockout', 2],
@@ -148,7 +149,7 @@ function professions() {
         for (let turn = 0; settled.t < due && turn < 48; turn++) {
           const left = (due - settled.t) / 60
           if (settled.thirst > 55) settled = act(settled, 'care', 'water')
-          else if (settled.t - settled.lastMeal >= 9 * W.H) settled = act(settled, 'eat', 'hot')
+          else if (settled.t - settled.lastMeal >= 9 * W.H) settled = dine(settled)
           else if (W.minute(settled) >= 1200 && left > 240) settled = act(settled, 'sleep', 'park', 480)
           else settled = act(settled, 'wait', [180, 60, 30].find((n) => n <= left) || 30)
         }

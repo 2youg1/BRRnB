@@ -1,4 +1,5 @@
 'use strict'
+const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 const P = require('../game/physiology.js')
@@ -311,7 +312,7 @@ if (process.argv.includes('--integrated')) {
   assert.ok(W.validSave(s))
   act('take', 'bag')
   act('leave')
-  act('eat', 'hot')
+  s = dine(s)
   assert.equal(Metabolism.chart(s).at(-1).labels.at(-1), '热汤面')
   assert.ok(!('repeat' in s.physio))
   assert.equal(W.condition(s, 2).length, 17)

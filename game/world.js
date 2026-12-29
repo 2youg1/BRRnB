@@ -319,7 +319,8 @@
     const e = current(s, type)
     return e ? story(e)[e.major ? 6 : 2] : 0
   }
-  function delayFor(s, cmd, a) {
+  function delayFor(s, cmd, a, b) {
+    if (cmd === 'galley' && a === 'order' && b === 'soup') return delayFor(s, 'eat', 'hot')
     if (cmd === 'charge' && a === 'return') return null
     if (cmd === 'clockin') return Incidents.paper(s)
     if (
@@ -1301,24 +1302,17 @@
       assert(!s.loaded && +a === s.loc, '必须先把车停在这里。')
       const v = visitPlan(s, +a, +b)
       assert(v && v.open, v?.reason || '现在不营业。')
-      if (v.meal) Winter.serve(s)
-      if (!v.meal) assert(s.breakDay !== day(s), '今天已经歇过一回了。')
+      assert(!v.meal, '进店点餐，凭小票取餐。')
+      assert(s.breakDay !== day(s), '今天已经歇过一回了。')
       if (v.fee) counter(s, v.name, v.fee)
-      const dining = v.meal ? Math.min(15, v.min) : 0
-      indoors(s, v.min - dining)
+      indoors(s, v.min)
       if (s.mode === 'end' || s.failure) return
       if (C.roles[+a][+b] === 'bath') Dispatch.launder(s)
-      if (v.meal) {
-        eat(s, v.title)
-        indoors(s, dining)
-        if (s.mode === 'end' || s.failure) return
-      } else {
-        s.breakDay = day(s)
-        pleasant(s)
-        s.relax = Math.max(s.relax, v.rest)
-        s.strain = Math.max(0, s.strain - v.rest)
-        s.warmUntil = Math.max(s.warmUntil, s.t + H)
-      }
+      s.breakDay = day(s)
+      pleasant(s)
+      s.relax = Math.max(s.relax, v.rest)
+      s.strain = Math.max(0, s.strain - v.rest)
+      s.warmUntil = Math.max(s.warmUntil, s.t + H)
       note(s, v.name, v.text)
     } else if (cmd === 'buy') {
       if (a === 'curtain') assert(!s.loaded, '先卸下货。保温帘只在门市量窗。')
@@ -1346,18 +1340,12 @@
         assert(s.items.food)
         delete s.items.food
         eat(s, '红豆面包')
-      } else if (a === 'hot') {
-        Winter.serve(s)
-        counter(s, '热汤面', bowlPrice(s))
-        advance(s, delay(s, 'eat', 'hot') + extra(s, 'kitchen'))
-        if (s.failure) return
-        eat(s, s.loc === 1 ? '鱼丸汤面' : '热汤面')
       } else {
+        assert(a === 'meals' || a === 'meal', '热饭要到店里点。')
         assert(Pantry.consume(s), '食袋里没有可吃的便当了。')
         eat(s, '便当')
       }
-      if (a === 'hot') indoors(s, 15)
-      else advance(s, 15)
+      advance(s, 15)
       note(s, '吃过了', s.eaten.at(-1).label + '。胃里暖了一会儿。')
     } else if (cmd === 'move') {
       assert(!s.loaded, '货笼正压着，不好挪动。')

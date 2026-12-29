@@ -1,0 +1,1538 @@
+.sheet.galley {
+  --gy-mint: #99e8cf;
+  --gy-sand: #ffdda5;
+  --gy-gold: #ffbd5a;
+  --gy-tile: #193740;
+  --gy-slate: #102930;
+  --gy-edge: #406264;
+  --gy-coral: #ff9670;
+  width: min(974px, calc(100vw - 32px));
+  max-height: 94dvh;
+  color: #fff3d7;
+  border-color: #c78f55;
+  background: var(--gy-slate);
+  box-shadow:
+    0 0 0 4px #0c252b,
+    0 20px 80px #030819be;
+}
+#panels .sheet.galley[role='dialog'] > .fragment > header {
+  min-height: 45px;
+  padding: 4px 14px;
+  background: linear-gradient(110deg, #1b4850, #132f39);
+  border-bottom: 2px solid #c58047;
+}
+#panels .sheet.galley[role='dialog'] > .fragment > header:after {
+  display: none;
+}
+.galley .scroll {
+  padding: 0;
+  scrollbar-color: #47807b var(--gy-slate);
+}
+.gy-view {
+  position: relative;
+  background: linear-gradient(120deg, #16353c, #0e252e);
+  isolation: isolate;
+}
+.gy-view svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.gy-view button {
+  min-height: 40px;
+  background: #20444a;
+  border: 1px solid var(--gy-edge);
+  color: #ffebc7;
+  line-height: 1.4;
+  gap: 7px;
+  padding: 5px 12px;
+  transition: background-color 0.15s;
+}
+.gy-view button:focus-visible {
+  outline: 3px solid #89ffe9;
+  outline-offset: -3px;
+}
+.gy-view .gy-prime,
+.gy-serve > strong {
+  color: #38221c;
+  background: var(--gy-gold);
+  border-color: #ffda88;
+  box-shadow: inset 0 -3px #cb6d35;
+  font-weight: 750;
+}
+.gy-view .gy-prime:focus-visible {
+  outline-color: #482526;
+}
+.gy-view button[aria-pressed='true'] {
+  background: #285957;
+  color: #fff5da;
+  box-shadow: inset 0 -3px var(--gy-mint);
+  border-color: #60bba3;
+  opacity: 1;
+}
+.gy-view small {
+  color: #c2d7c6;
+  font-size: 0.88em;
+}
+.gy-view p {
+  margin: 6px 0 10px;
+}
+.gy-scene {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.gy-curtain {
+  display: none;
+}
+.gy-scene button.gy-hot {
+  position: absolute;
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 30px;
+}
+.gy-peek {
+  left: 7%;
+  top: 30%;
+  width: 12%;
+  height: 33%;
+}
+.gy-ask {
+  left: 37%;
+  top: 22%;
+  width: 18%;
+  height: 52%;
+}
+.gy-hot span {
+  position: absolute;
+  bottom: 87%;
+  opacity: 0;
+  white-space: nowrap;
+  padding: 0.12em 0.58em;
+  color: var(--gy-sand);
+  background: var(--gy-slate);
+  border: 1px solid var(--gy-gold);
+}
+.gy-hot:is(:focus-visible, :hover) span {
+  opacity: 1;
+}
+.gy-clock {
+  position: absolute;
+  right: 9px;
+  top: 7px;
+  padding: 2px 8px;
+  line-height: 1.6;
+  background: #132631ea;
+  border-left: 2px solid var(--gy-gold);
+  color: var(--gy-sand);
+  pointer-events: none;
+  font-size: 0.85em;
+}
+.gy-clock time,
+.gy-strip > time {
+  color: var(--gy-mint);
+}
+.gy-talk,
+.gy-tabs,
+.gy-line,
+.gy-jars,
+.gy-strip,
+.gy-pan-title,
+.gy-valve,
+.gy-end,
+.gy-pair,
+.gy-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gy-talk {
+  background: #102431;
+  padding: 8px 18px;
+  gap: 14px;
+  border-block: 1px solid #975f45;
+  min-height: 52px;
+}
+.gy-talk b {
+  color: var(--gy-coral);
+  white-space: nowrap;
+}
+.gy-talk span {
+  flex: auto;
+}
+.gy-talk button,
+.gy-view .gy-quit {
+  font-size: 0.92em;
+  min-width: 6em;
+  background: #16353d;
+  color: #c8e0d2;
+}
+.gy-tabs {
+  padding: 12px 18px 7px;
+}
+.gy-tabs small {
+  margin-left: auto;
+}
+.gy-tabs .gy-prime {
+  min-width: 11em;
+}
+.gy-board {
+  padding: 10px 18px 18px;
+}
+.gy-notice {
+  display: block;
+  padding: 4px 18px;
+  color: var(--gy-sand);
+}
+.gy-menu,
+.gy-stamps,
+.gy-work,
+.gy-dining,
+.gy-pans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.gy-menu {
+  gap: 0 18px;
+}
+.gy-menu.gy-rice {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.gy-menu .gy-dish {
+  background: transparent;
+  border: 0;
+  border-top: 1px dashed var(--gy-edge);
+  padding: 10px 4px;
+  text-align: left;
+  gap: 10px;
+}
+.gy-menu button:disabled {
+  opacity: 0.76;
+}
+.gy-menu small,
+.gy-stamp small {
+  display: block;
+  margin-top: 0.2em;
+}
+.gy-dish svg {
+  width: 5.2em;
+  flex: none;
+}
+.gy-dish span {
+  flex: auto;
+}
+.gy-dish strong {
+  color: var(--gy-gold);
+  font-size: 1.08em;
+}
+.gy-line {
+  gap: 1em;
+  border-top: 2px solid #416764;
+  padding-block: 12px;
+  color: var(--gy-sand);
+}
+.gy-jars {
+  gap: 5px;
+}
+.gy-jars button {
+  flex: auto;
+  padding: 5px 10px;
+}
+.gy-jars svg {
+  width: 2.3em;
+  flex: none;
+}
+.gy-book {
+  padding: 16px 22px;
+  line-height: 1.7;
+}
+.gy-book > b,
+.gy-book > strong {
+  color: var(--gy-gold);
+}
+.gy-stamps {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.gy-stamp {
+  background: #17333b;
+  border: 1px dashed var(--gy-edge);
+  padding: 8px 5px;
+  text-align: center;
+}
+.gy-stamp svg {
+  width: 75%;
+  margin: auto;
+}
+.gy-stamp.gy-made {
+  background: #285149;
+  border-color: var(--gy-gold);
+}
+.gy-working .gy-scene > svg {
+  margin-block: -2.6%;
+}
+.gy-working .gy-talk {
+  min-height: 42px;
+}
+.gy-strip {
+  position: sticky;
+  top: 0;
+  padding: 6px 14px;
+  background: var(--gy-slate);
+  z-index: 2;
+  gap: 14px;
+  box-shadow: 0 2px #0a2129;
+}
+.gy-strip > time {
+  margin-left: auto;
+}
+.gy-watch {
+  padding: 5px 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  min-width: 14em;
+  background: #234e4e;
+  color: #beffe7;
+  position: relative;
+}
+.gy-watch:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: var(--gy-time, 100%);
+  background: currentColor;
+}
+.gy-watch.gy-late {
+  background: #6f3d31;
+  color: #ffcd88;
+}
+.gy-work {
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px 9px;
+}
+.gy-range,
+.gy-pass,
+.gy-slip,
+.gy-opts {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.gy-hob {
+  min-width: 0;
+  background: linear-gradient(156deg, #233f4a, #152b38 62%);
+  border: 1px solid #4e696d;
+  padding: 8px 10px 10px;
+  min-height: 15.3em;
+}
+.gy-pan-title {
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+  gap: 2px;
+}
+.gy-pan-title small {
+  color: var(--gy-sand);
+}
+.gy-grip > svg {
+  height: 6.9em;
+  margin-top: -0.52em;
+  overflow: visible;
+}
+.gy-grip[data-hand],
+.gy-tray [data-raw] {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.gy-grip.gy-grab,
+.gy-tray .gy-grab {
+  cursor: grabbing;
+  opacity: 0.7;
+}
+.gy-glide {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  width: 5em;
+  translate: -50% -50%;
+  filter: drop-shadow(0 3px 3px #0f171eb0);
+}
+.gy-hob.gy-drop,
+.gy-slip.gy-drop {
+  outline: 3px solid var(--gy-mint);
+  outline-offset: -3px;
+}
+.gy-hob.gy-platable {
+  border-color: var(--gy-gold);
+}
+.gy-view kbd {
+  display: none;
+}
+.gy-meter i.gy-mark {
+  box-shadow: 2px 0 var(--gy-sand);
+}
+@media (min-width: 910px) and (hover: hover) {
+  .gy-view kbd {
+    display: inline-block;
+    font: inherit;
+    font-size: 0.76em;
+    margin-inline-start: 0.3em;
+    padding: 0 0.35em;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    opacity: 0.8;
+  }
+  .gy-veg .gy-jars button {
+    position: relative;
+  }
+  .gy-veg .gy-jars kbd {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+  .gy-grip[data-hand]:hover {
+    filter: brightness(1.22);
+  }
+  .gy-tray [data-raw]:hover {
+    background: #ffedc0;
+  }
+}
+.gy-opts {
+  gap: 4px;
+  text-align: center;
+}
+.gy-opts button {
+  padding: 5px;
+  flex: auto;
+}
+.gy-lay svg {
+  width: 3em;
+  flex: none;
+}
+.gy-meter {
+  display: grid;
+  grid-template-columns: 2.6em 1fr 3.5em;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  color: #c8dacf;
+  font-size: 0.93em;
+}
+.gy-meter em {
+  font-style: normal;
+  text-align: right;
+}
+.gy-meter div {
+  display: flex;
+  gap: 3px;
+}
+.gy-meter i {
+  flex: 1;
+  height: 10px;
+  background: #476071;
+}
+.gy-meter i.gy-hit {
+  background: var(--gy-gold);
+}
+.gy-meter i.gy-edge {
+  border: 1px dashed #f78863;
+  background: #543734;
+}
+.gy-meter i.gy-edge.gy-hit {
+  background: var(--gy-coral);
+}
+.gy-meter.gy-down {
+  color: #ffe49c;
+  font-weight: 700;
+}
+.gy-burnt {
+  background: #452c30;
+  border-color: #a35d48;
+}
+.gy-bad {
+  color: #ffb28d;
+}
+.gy-pair {
+  gap: 6px;
+  margin-top: 3px;
+}
+.gy-valve {
+  gap: 5px;
+}
+.gy-valve button {
+  flex: 1;
+  flex-flow: column;
+  gap: 1px;
+  padding: 5px 2px;
+}
+.gy-valve span {
+  color: var(--gy-mint);
+  margin-right: 6px;
+}
+.gy-slip {
+  background: linear-gradient(113deg, #ffe9c4, #f5ce91);
+  padding: 10px 14px;
+  color: #452b26;
+  border-top: 4px solid #c7653e;
+  box-shadow: 0 3px #0a1c27;
+}
+.gy-slip small {
+  color: #774331;
+}
+.gy-slip > b {
+  font-size: 1.1em;
+}
+.gy-tray {
+  display: flex;
+  gap: 6px;
+  border-block: 1px dashed #b67143;
+  padding-block: 5px;
+}
+.gy-tray > div {
+  flex: 1;
+  text-align: center;
+  max-width: 8em;
+}
+.gy-tray svg {
+  max-width: 4.5em;
+  margin: auto;
+}
+.gy-tray small {
+  display: block;
+}
+.gy-tray .gy-filled {
+  background: #f8b969;
+}
+.gy-veg b {
+  color: var(--gy-sand);
+}
+.gy-veg .gy-jars {
+  margin-top: 5px;
+}
+.gy-veg button {
+  flex: 1;
+  padding: 5px 2px;
+  flex-flow: column;
+  gap: 3px;
+}
+.gy-end {
+  padding: 5px 16px 14px;
+  justify-content: space-between;
+}
+.gy-end span {
+  color: #bbd4c9;
+  font-size: 0.91em;
+}
+.gy-dining {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  padding: 18px;
+  gap: 14px;
+}
+.gy-dining .gy-slip {
+  align-content: center;
+  gap: 11px;
+  padding: 14px;
+}
+.gy-steps {
+  gap: 0;
+}
+.gy-steps span {
+  flex: 1;
+  padding: 5px;
+  text-align: center;
+  border-block: 1px dashed #bc744d;
+}
+.gy-steps span.gy-here {
+  background: #943f2e;
+  color: #fff5de;
+}
+.gy-slip .gy-jars button {
+  padding: 5px 3px;
+}
+.gy-dining .gy-serve {
+  flex-flow: column;
+  padding: 9px;
+  gap: 7px;
+  justify-content: center;
+}
+.gy-serve > strong {
+  display: block;
+  padding: 10px 4px;
+  width: 100%;
+}
+.gy-serve > svg {
+  width: 100%;
+  max-height: 18em;
+}
+@media (hover: hover) {
+  .gy-view button:not(:disabled, .gy-hot):hover {
+    background: #285b5f;
+    color: #fffce3;
+  }
+  .gy-view button.gy-prime:not(:disabled):hover,
+  .gy-serve:hover > strong {
+    background: #ffd283;
+    color: #412522;
+  }
+}
+@media (min-width: 881px) and (min-height: 880px) {
+  .gy-working .gy-scene > svg {
+    margin-block: 0;
+  }
+}
+@media (min-width: 881px) and (max-height: 879px) {
+  .gy-working .gy-scene > svg {
+    margin-block: -6.4% -3.7%;
+  }
+  .gy-working .gy-talk {
+    padding-block: 6px;
+  }
+  .gy-work {
+    padding-block: 10px 5px;
+  }
+  .gy-end {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 880px) {
+  .gy-menu.gy-rice {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gy-work {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 9px;
+    padding: 10px;
+  }
+  .gy-hob {
+    padding: 7px;
+  }
+  .gy-strip {
+    gap: 8px;
+    padding: 5px 10px;
+  }
+  .gy-watch {
+    min-width: 12em;
+  }
+  .gy-meter {
+    gap: 2px;
+    grid-template-columns: 2.2em 1fr 3.1em;
+  }
+  .gy-grip > svg {
+    height: 6em;
+  }
+  .gy-talk,
+  .gy-board,
+  .gy-tabs {
+    padding-inline: 11px;
+  }
+  .gy-jars button {
+    padding: 5px;
+  }
+  .gy-dining {
+    padding: 10px;
+  }
+  .gy-stamps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .gy-stamp svg {
+    width: 4em;
+  }
+}
+@media (max-width: 735px) {
+  .sheet.galley {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .gy-clock {
+    position: static;
+    display: block;
+    text-align: center;
+    padding: 3px 6px;
+    line-height: 1.5;
+  }
+  .gy-talk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .gy-talk span {
+    grid-column: 1/-1;
+  }
+  .gy-talk button {
+    grid-area: 1/2;
+    min-width: 0;
+    padding-inline: 8px;
+    min-height: 32px;
+  }
+  .gy-working .gy-talk,
+  .gy-waiting .gy-talk {
+    display: block;
+  }
+  .gy-talk b {
+    margin-right: 0.6em;
+  }
+  .gy-tabs {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .gy-tabs button {
+    padding: 4px 9px;
+    flex: auto;
+  }
+  .gy-tabs small {
+    margin: 0 auto 0 2px;
+  }
+  .gy-tabs .gy-prime {
+    min-width: 0;
+  }
+  .gy-board {
+    padding: 7px 10px 14px;
+  }
+  .gy-line {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .gy-line .gy-jars {
+    flex: auto;
+  }
+  .gy-dish svg {
+    width: 4em;
+  }
+  .gy-menu .gy-dish {
+    gap: 6px;
+  }
+  .gy-jars svg {
+    width: 1.9em;
+  }
+  .gy-working .gy-scene > svg {
+    margin: 0;
+  }
+  .gy-work {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 8px;
+  }
+  .gy-range,
+  .gy-pass {
+    display: contents;
+  }
+  .gy-range > small {
+    grid-row: 6;
+  }
+  .gy-pass .gy-slip {
+    grid-row: 5;
+  }
+  .gy-veg .gy-jars {
+    margin-top: 2px;
+  }
+  .gy-veg .gy-jars button {
+    flex-flow: row;
+  }
+  .gy-end {
+    padding-inline: 10px;
+  }
+  .gy-valve {
+    gap: 4px;
+  }
+  .gy-valve span {
+    margin-right: 0;
+  }
+  .gy-pan-title {
+    flex-wrap: wrap;
+  }
+  .gy-hob {
+    min-height: 0;
+  }
+  .gy-watch {
+    min-width: 0;
+    flex: 1;
+  }
+  .gy-strip {
+    font-size: 0.92em;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  .gy-strip span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .gy-tray {
+    justify-content: space-evenly;
+  }
+  .gy-slip {
+    padding: 10px;
+  }
+  .gy-pass {
+    gap: 9px;
+  }
+  .gy-dining {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .gy-dining .gy-slip {
+    padding: 10px;
+    gap: 6px;
+  }
+  .gy-dining .gy-serve {
+    padding: 5px;
+  }
+  .gy-serve > svg {
+    max-height: 12em;
+  }
+  .gy-view button {
+    scroll-margin-top: 6em;
+  }
+}
+@media (max-width: 570px) {
+  .gy-menu,
+  .gy-menu.gy-rice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gy-menu .gy-dish {
+    padding: 8px 2px;
+    gap: 11px;
+  }
+  .gy-dish svg {
+    width: 4.5em;
+  }
+  .gy-scene button.gy-hot {
+    min-height: 35px;
+  }
+  .gy-scene button.gy-peek {
+    width: 17%;
+    left: 3%;
+  }
+  .gy-hot span {
+    bottom: 82%;
+    font-size: 0.76em;
+  }
+  .gy-jars {
+    gap: 4px;
+  }
+  .gy-jars button {
+    padding: 5px;
+    gap: 3px;
+  }
+  .gy-line .gy-jars button {
+    flex-flow: column;
+    flex: 1;
+  }
+  .gy-strip > time {
+    font-size: 0.92em;
+  }
+  .gy-valve span {
+    font-size: 0.85em;
+  }
+  .gy-grip > svg {
+    height: auto;
+    margin: 0;
+  }
+  .gy-dining .gy-steps {
+    font-size: 0.93em;
+  }
+  .gy-opts .gy-lay {
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 5px 2px;
+  }
+  .gy-lay svg {
+    width: 2em;
+  }
+  .gy-meter {
+    grid-template-columns: 2.2em 1fr 3.05em;
+    gap: 3px;
+    font-size: 0.88em;
+  }
+  .gy-meter div {
+    gap: 1px;
+  }
+  .gy-meter i {
+    height: 8px;
+  }
+  .gy-stamps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 408px) {
+  .gy-watch {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .gy-work {
+    padding: 6px 5px;
+    gap: 6px;
+  }
+  .gy-view .gy-pans {
+    gap: 4px;
+  }
+  .gy-pan-title {
+    font-size: 0.9em;
+  }
+  .gy-hob {
+    padding: 5px;
+  }
+  .gy-valve {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .gy-valve span {
+    display: none;
+  }
+  .gy-grip > svg {
+    max-height: 3.75em;
+  }
+  .gy-veg .gy-jars button {
+    font-size: 0.9em;
+    padding: 4px 1px;
+  }
+  .gy-veg .gy-jars svg {
+    width: 1.6em;
+  }
+  .gy-working .gy-veg b {
+    font-size: 0.91em;
+  }
+  .gy-meter i.gy-mark {
+    box-shadow: 1px 0 var(--gy-sand);
+  }
+  .gy-valve button {
+    font-size: 0.93em;
+  }
+  .gy-pair {
+    gap: 3px;
+  }
+  .gy-opts button {
+    padding-inline: 3px;
+  }
+  .gy-tray {
+    gap: 4px;
+  }
+  .gy-tray b {
+    font-size: 0.92em;
+  }
+  .gy-tray small {
+    font-size: 0.85em;
+  }
+  .gy-tabs small {
+    font-size: 0.82em;
+  }
+  .gy-tabs button {
+    padding-inline: 4px;
+  }
+  .gy-clock {
+    font-size: 0.78em;
+  }
+  .gy-lay svg {
+    display: none;
+  }
+  .gy-strip {
+    padding-inline: 6px;
+    font-size: 0.84em;
+  }
+}
+.gy-gone,
+.gy-from-stove,
+.gy-blade {
+  opacity: 0;
+}
+.gy-eyes,
+.gy-head,
+.gy-diner,
+.gy-iron,
+.gy-catch,
+.gy-chef,
+.gy-plate,
+.gy-arm,
+.gy-blaze,
+.gy-lid,
+.gy-swing,
+.gy-bird,
+.gy-paws,
+.gy-toss,
+.gy-ladle,
+.gy-hand {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.gy-chopper,
+.gy-noodle-lift,
+.gy-shaker,
+.gy-delivered,
+.gy-topping {
+  transform-origin: 50% 80%;
+  transform-box: fill-box;
+}
+.gy-arm,
+.gy-paws {
+  transform-origin: 90% 86%;
+}
+.gy-swing {
+  transform-origin: 50% 0;
+}
+.gy-head,
+.gy-diner,
+.gy-blaze {
+  transform-origin: 50% 100%;
+}
+@keyframes gy-raise {
+  0%,
+  12% {
+    translate: 0;
+  }
+  100% {
+    translate: 0 -108%;
+    visibility: hidden;
+  }
+}
+@keyframes gy-step {
+  from {
+    scale: 1.085;
+    filter: brightness(0.65);
+  }
+}
+@keyframes gy-sail {
+  0% {
+    translate: -65px;
+  }
+  100% {
+    translate: 138px;
+  }
+}
+@keyframes gy-pass {
+  0% {
+    translate: -210px;
+  }
+  100% {
+    translate: 495px;
+  }
+}
+@keyframes gy-pass-high {
+  0% {
+    translate: -50px 50px;
+  }
+  100% {
+    translate: 480px 19px;
+  }
+}
+@keyframes gy-ripple {
+  50% {
+    translate: 8px 1px;
+    opacity: 0.6;
+  }
+}
+@keyframes gy-bob {
+  50% {
+    translate: 0 2px;
+  }
+}
+@keyframes gy-air {
+  0% {
+    opacity: 0;
+    translate: 0 9px;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    translate: 5px -19px;
+  }
+}
+@keyframes gy-fall {
+  to {
+    translate: -18px 25px;
+  }
+}
+@keyframes gy-fire {
+  40% {
+    scale: 0.8 0.61;
+    opacity: 0.85;
+  }
+  72% {
+    scale: 1 1.16;
+  }
+}
+@keyframes gy-boil {
+  50% {
+    translate: 1px -3px;
+    rotate: 3deg;
+  }
+}
+@keyframes gy-wink {
+  0%,
+  43%,
+  50%,
+  95%,
+  100% {
+    scale: 1;
+  }
+  46%,
+  98% {
+    scale: 1 0.08;
+  }
+}
+@keyframes gy-nod {
+  35% {
+    rotate: 7deg;
+    translate: 0 -1px;
+  }
+  80% {
+    rotate: -4deg;
+  }
+}
+@keyframes gy-move {
+  0%,
+  100% {
+    rotate: -4deg;
+  }
+  50% {
+    rotate: 4deg;
+  }
+}
+@keyframes gy-tilt {
+  48% {
+    rotate: -13deg;
+    translate: -5px -1px;
+  }
+}
+@keyframes gy-peck {
+  22% {
+    translate: 7px 5px;
+    rotate: 15deg;
+  }
+  48% {
+    translate: 2px -8px;
+    rotate: -9deg;
+  }
+  70% {
+    translate: 4px -3px;
+    rotate: 6deg;
+  }
+}
+@keyframes gy-swoop {
+  from {
+    translate: -3px -24px;
+    rotate: 13deg;
+    opacity: 0.3;
+  }
+  70% {
+    translate: 0 4px;
+    rotate: -4deg;
+  }
+}
+@keyframes gy-arc {
+  0% {
+    translate: 0;
+    scale: 1 -1;
+    rotate: -14deg;
+  }
+  38% {
+    translate: -3px -18px;
+    scale: 1 -0.12;
+    rotate: 11deg;
+  }
+  80% {
+    translate: 0 2px;
+    scale: 1 0.95;
+    rotate: -4deg;
+  }
+  100% {
+    translate: 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes gy-lift {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 20px -32px;
+    rotate: -20deg;
+  }
+}
+@keyframes gy-blade {
+  0% {
+    opacity: 0;
+    translate: 27px 3px;
+  }
+  15% {
+    opacity: 1;
+  }
+  35% {
+    translate: -4px -6px;
+    rotate: -10deg;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 24px;
+  }
+}
+@keyframes gy-flare {
+  45% {
+    scale: 1 1.7;
+  }
+}
+@keyframes gy-wash {
+  30% {
+    translate: 5px -4px;
+    rotate: 6deg;
+  }
+  65% {
+    translate: -4px -5px;
+    rotate: -9deg;
+  }
+}
+@keyframes gy-sticks {
+  0% {
+    translate: 24px -13px;
+  }
+  47% {
+    translate: -5px 2px;
+  }
+  70% {
+    translate: 0 -4px;
+  }
+}
+@keyframes gy-handoff {
+  from {
+    translate: -24px -10px;
+    opacity: 0;
+  }
+  75% {
+    translate: 3px 1px;
+  }
+}
+@keyframes gy-hop {
+  45% {
+    translate: 0 -14px;
+    rotate: -12deg;
+  }
+  55% {
+    translate: 1px -16px;
+    rotate: 10deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .gy-view {
+    &.gy-enter .gy-curtain {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(90deg, #183a48 0 15.8%, #112b38 15.8% 16.6%);
+      border-bottom: 6px solid #f2b35e;
+      box-shadow:
+        inset 0 -12px 0 #183a48,
+        inset 0 -14px 0 #e88951;
+      animation: gy-raise 0.87s var(--pop) both;
+    }
+    .gy-curtain span {
+      font-family: 'Fusion Pixel SC', sans-serif;
+      color: var(--gy-sand);
+      font-size: clamp(18px, 4vw, 42px);
+      padding: 0 0.7em;
+      letter-spacing: 0.2em;
+      border: 3px solid #ffc371;
+      background: #a64230;
+    }
+    &.gy-enter .gy-scene > svg {
+      animation: gy-step 0.94s var(--pop) both;
+    }
+    .gy-boat {
+      animation: gy-sail 16s linear -6s infinite;
+    }
+    .gy-train {
+      animation: gy-pass 10s linear -3s infinite;
+    }
+    .gy-plane {
+      animation: gy-pass-high 12s linear -2s infinite;
+    }
+    .gy-wave {
+      animation: gy-ripple 3s steps(7) infinite;
+    }
+    .gy-w1 {
+      animation-delay: -1.5s;
+    }
+    .gy-bob,
+    .gy-chef,
+    .gy-bubbles {
+      animation: gy-bob 2.4s steps(4) infinite;
+    }
+    .gy-vapor,
+    .gy-oil {
+      animation: gy-air 2s steps(9) infinite;
+    }
+    .gy-v1 {
+      animation-delay: -0.7s;
+    }
+    .gy-v2 {
+      animation-delay: -1.4s;
+    }
+    .gy-snow {
+      animation: gy-fall 1.9s linear infinite;
+    }
+    .gy-blaze {
+      animation: gy-fire 0.52s steps(4) infinite;
+    }
+    .gy-b1 {
+      animation-delay: -0.17s;
+    }
+    .gy-b2 {
+      animation-delay: -0.37s;
+    }
+    .gy-lid {
+      animation: gy-boil 1.38s steps(4) infinite;
+    }
+    .gy-eyes {
+      animation: gy-wink 4.6s steps(4) infinite;
+    }
+    .gy-head,
+    .gy-diner {
+      animation: gy-nod 6.3s steps(9) infinite;
+    }
+    .gy-diner {
+      animation-delay: -2.6s;
+    }
+    .gy-swing,
+    .gy-bird {
+      animation: gy-move 3.9s steps(8) infinite;
+    }
+    .gy-arm,
+    .gy-paws,
+    .gy-hand,
+    .gy-ladle {
+      animation: gy-tilt 2.4s steps(8) infinite;
+    }
+    .gy-paws,
+    .gy-ladle {
+      animation-delay: -1.2s;
+    }
+    &.gy-do-bird .gy-bird {
+      animation: gy-peck 0.75s steps(9) 2;
+    }
+    &:is(.gy-do-chat, .gy-do-flip, .gy-do-cook) .gy-toss {
+      animation: gy-arc 0.63s steps(12);
+    }
+    &:is(.gy-do-chat, .gy-do-cook) .gy-arm {
+      animation: gy-hop 0.55s steps(8);
+    }
+    &.gy-do-lay .gy-touch .gy-catch {
+      animation: gy-swoop 0.47s var(--pop);
+    }
+    &.gy-do-flip .gy-touch .gy-catch {
+      animation: gy-arc 0.53s steps(11);
+    }
+    &.gy-do-flip .gy-touch .gy-iron {
+      animation: gy-boil 0.42s steps(6);
+    }
+    &:is(.gy-do-flip, .gy-do-lift, .gy-do-clean) .gy-touch .gy-blade {
+      animation: gy-blade 0.55s steps(9);
+    }
+    &.gy-do-fire .gy-hob .gy-blaze {
+      animation:
+        gy-flare 0.3s steps(5),
+        gy-fire 0.52s 0.3s steps(4) infinite;
+    }
+    &.gy-do-lift .gy-touch .gy-gone {
+      animation: gy-lift 0.51s steps(10);
+    }
+    &.gy-do-clean .gy-touch .gy-iron {
+      animation: gy-wash 0.25s steps(6) 2;
+    }
+    &:is(.gy-do-order, .gy-do-serve, .gy-do-cook, .gy-do-collect, .gy-do-eat) :is(.gy-service, .gy-pickup) {
+      animation: gy-handoff 0.68s var(--pop);
+    }
+    &.gy-do-collect .gy-sticks {
+      animation: gy-sticks 0.74s steps(12);
+    }
+    &.gy-do-side .gy-jars button[aria-pressed='true'] svg {
+      animation: gy-swoop 0.4s var(--pop);
+    }
+    &.gy-do-take .gy-slip {
+      animation: gy-handoff 0.5s var(--pop);
+    }
+  }
+}
+.gy-finish {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 15px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #244649, #17323d);
+  align-items: center;
+  border-bottom: 1px dashed var(--gy-edge);
+}
+.gy-finish b {
+  color: var(--gy-sand);
+}
+.gy-finish svg {
+  width: 100%;
+  max-height: 10em;
+}
+.gy-finish-dish {
+  opacity: 0;
+}
+.gy-finish .gy-sticks {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+@media (max-width: 580px) {
+  .gy-finish {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 9px;
+    gap: 8px;
+  }
+  .gy-finish div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gy-finish b {
+    display: none;
+  }
+  .gy-finish p {
+    flex: 1;
+    margin: 0;
+  }
+}
+@keyframes gy-savor {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes gy-bite {
+  0%,
+  12% {
+    translate: 0;
+  }
+  30% {
+    translate: -10px 2px;
+  }
+  80%,
+  100% {
+    translate: -23px -63px;
+    rotate: -11deg;
+  }
+}
+@keyframes gy-pass-over {
+  0%,
+  48% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: -12px -34px;
+  }
+}
+@keyframes gy-hoist {
+  60% {
+    translate: 4px -18px;
+    rotate: -7deg;
+  }
+}
+@keyframes gy-cut {
+  55% {
+    translate: 4px 11px;
+    rotate: -6deg;
+  }
+}
+@keyframes gy-shake {
+  30%,
+  54% {
+    translate: -15px -14px;
+    rotate: -72deg;
+  }
+  44%,
+  66% {
+    translate: -21px -10px;
+    rotate: -88deg;
+  }
+}
+@keyframes gy-flakes {
+  from {
+    translate: 35px -19px;
+    opacity: 0;
+  }
+}
+@keyframes gy-palm {
+  from {
+    translate: 0 35px;
+  }
+}
+@keyframes gy-serve-all {
+  0% {
+    translate: -133px -10px;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  84% {
+    translate: 3px -1px;
+  }
+}
+@keyframes gy-half {
+  45% {
+    scale: 0.74 0.8;
+  }
+  87%,
+  100% {
+    scale: 0.14 0.26;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .gy-view {
+    &.gy-do-serve .gy-delivered {
+      animation: gy-serve-all 0.86s var(--pop);
+    }
+    &.gy-do-cook .gy-from-stove {
+      animation: gy-pass-over 0.85s steps(12) both;
+    }
+    &.gy-do-cook .gy-from-stove :is(.gy-noodle-lift, .gy-ladle) {
+      animation: gy-hoist 0.6s steps(9);
+    }
+    &.gy-do-cook .gy-dining .gy-pickup {
+      animation: gy-handoff 0.55s 0.62s var(--pop) both;
+    }
+    &.gy-do-cook .gy-thumbs {
+      animation: gy-palm 0.39s 0.82s var(--pop) both;
+    }
+    &.gy-do-season .gy-shaker {
+      animation: gy-shake 0.81s steps(12);
+    }
+    &.gy-do-season .gy-flakes {
+      animation: gy-flakes 0.31s 0.33s steps(6) both;
+    }
+    &:is(.gy-do-order, .gy-do-cook) .gy-chopper {
+      animation: gy-cut 0.21s steps(5) 3;
+    }
+    &.gy-do-order .gy-noodle-lift {
+      animation: gy-hoist 1.32s steps(15);
+    }
+    &.gy-do-eat .gy-finish-dish .gy-topping {
+      animation: gy-half 1.15s steps(3) both;
+    }
+  }
+  body:not(.still) .gy-do-eat .gy-finish-dish {
+    animation: gy-savor 1.24s steps(12);
+  }
+  body:not(.still) .gy-do-eat .gy-sticks {
+    animation: gy-bite 1.1s steps(12) both;
+  }
+}

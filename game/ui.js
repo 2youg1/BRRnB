@@ -466,16 +466,14 @@
       })
       .join('')
   }
-  const soupTime = () => 15 + W.delay(s, 'eat', 'hot') + W.extra(s, 'kitchen')
   const soup = () =>
-    !Winter.kitchen(s).open
-      ? line('汤面摊', Winter.kitchen(s).reason)
-      : row(
-          'eat:hot',
-          s.loc === 1 ? '吃碗鱼丸汤面' : '吃碗热汤面',
-          (s.items.cup ? '自带杯' : '含餐盒') + ' · ' + timeLeft(soupTime()),
-          fee(W.bowlPrice(s))
-        )
+    row(
+      'nav:galley',
+      Galley.shop(s),
+      Winter.kitchen(s).reason || (s.loc === 1 ? '鱼丸汤面' : '热汤面') + ' · ' + fee(W.bowlPrice(s)),
+      '进店',
+      'food'
+    )
   const C = Shangnanze
   const lodging = (n) => {
     if (!C.rooms[n]) return ''
@@ -719,7 +717,7 @@
       ([4, 14].includes(n) ? secondhand() : '') +
       (n === 4 ? Lottery.link(s, ui) : '') +
       specific +
-      soup() +
+      (C.roles[n].includes('meal') || s.waypoint === 'noodles-' + n ? '' : soup()) +
       powerBankLink() +
       label(store) +
       buyRows(shopKeys(s)) +
@@ -2070,14 +2068,7 @@
         break
       }
       case 'eat':
-        if (a === 'hot')
-          confirm(
-            s.loc === 1 ? '鱼丸汤面' : '热汤面',
-            '一份 ¥' + W.bowlPrice(s) + '，' + timeLeft(soupTime()) + '。',
-            '付款',
-            ['eat', a]
-          )
-        else run(['eat', a], 'same')
+        run(['eat', a], 'same')
         break
       case 'sleep': {
         const minutes = b ? Number(b) : undefined
