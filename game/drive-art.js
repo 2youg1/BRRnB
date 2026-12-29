@@ -945,7 +945,18 @@
     strip('#9ed7c0', [tip - x * 0.47, y - h * 0.26, tip, y - h * 0.41, tip + x * 0.47, y - h * 0.26])
     l(tip, y - h * 0.41, cx, y - h * 0.16, light)
   }
+  function pace(q) {
+    const caution = q.caution || q.passing || q.obscured || q.tipsy || q.a.bay
+    const interval = q.short ? (caution ? 258 : 212) : caution ? 365 : 296
+    return {
+      interval,
+      press: caution ? 330 : 270,
+      change: caution ? 460 : 370,
+      move: interval - (q.short ? 42 : 50),
+    }
+  }
   function mount(root, s, q, motion, still) {
+    const timing = pace(q)
     let paused = false,
       frame,
       watch,
@@ -1002,7 +1013,7 @@
       const k =
         !motion || still
           ? 1
-          : clamp(0, 1, (time - absolute) / (motion.passed || motion.moved ? 460 : q.short ? 216 : 315))
+          : clamp(0, 1, (time - absolute) / (motion.passed || motion.moved ? timing.change : timing.move))
       const t = still ? 1.9 : time / 1000
       const from = motion?.prior
       const bend = motion?.moved || (q.c.missed && !from?.c.missed) || (q.a.bay && !from?.a.bay)
@@ -1100,5 +1111,5 @@
       },
     }
   }
-  globalThis.DriveArt = Object.freeze({ mount })
+  globalThis.DriveArt = Object.freeze({ mount, pace })
 })()

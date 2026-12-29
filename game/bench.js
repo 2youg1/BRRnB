@@ -315,7 +315,8 @@
       if (byRoad(s)) Driving.freight(s, roadTime(s))
     }
   }
-  function view(s, ui) {
+  const handoff = (s) => s.bench?.job.kind === 'drive' && !Driving.active(s)
+  function view(s, ui, badge = '') {
     const b = s.bench
     const { note, row, line, timeLeft } = ui
     const warning = Exposure.warning(s)
@@ -339,20 +340,29 @@
             '本段 ' + timeLeft(chunk(b) - driven(s))
           )) +
       (offer && !pending && s.shift.hit ? note('复核单退回，返工多留 ' + offer.late + ' 分钟。') : '') +
-      (b.feedback ? note(b.feedback) : '')
+      (b.feedback && !handoff(s) ? note(b.feedback) : '')
+    const rest = Exposure.view(s, ui)
+    const care = Physiology.buttons(s, ui) + row('retire', '提前收工', '放弃本班收入，垫付款不退')
+    if (handoff(s))
+      return Workdesk.handoff(
+        s,
+        warning ? rest : Tasks.view(b.task),
+        badge + status + note(notice(s)) + (warning ? '' : rest) + care,
+        warning
+      )
     const log =
       (driving ? line(b.job.name + '　' + s.job.count + ' 笼', W.clock(s.t)) : '') +
-      (urgent ? Exposure.view(s, ui) : '') +
+      (urgent ? rest : '') +
       status +
       note(notice(s)) +
       (driving ? '' : Journey.freight(s)) +
       (warning || driving ? '' : Tasks.view(b.task)) +
-      (urgent ? '' : Exposure.view(s, ui)) +
-      Physiology.buttons(s, ui) +
-      row('retire', '提前收工', '放弃本班收入，垫付款不退')
+      (urgent ? '' : rest) +
+      care
     return driving ? Cockpit.logbook(s, Journey.freight(s), log, urgent) : log
   }
   globalThis.Bench = {
+    handoff,
     hiring,
     retire,
     start,

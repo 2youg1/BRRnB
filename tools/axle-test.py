@@ -78,6 +78,8 @@ def late(browser, url, _):
     assert parked['loc'] == before['loc']
     waiting = []
     delayed = page.context.new_cdp_session(page)
+    delayed.send('Network.enable')
+    delayed.send('Network.setCacheDisabled', {'cacheDisabled': True})
     delayed.on('Fetch.requestPaused', lambda request: waiting.append(request['requestId']))
     delayed.send('Fetch.enable', {'patterns': [{'urlPattern': '*/art/streets1.png'}]})
     game.reload()
@@ -98,6 +100,7 @@ def late(browser, url, _):
     for request in waiting:
         delayed.send('Fetch.continueRequest', {'requestId': request})
     delayed.send('Fetch.disable')
+    delayed.send('Network.setCacheDisabled', {'cacheDisabled': False})
     delayed.detach()
     page.wait_for_function('()=>DrivePixels.ready(CampPixel.image(5))')
     frame(game, '09-retry')
