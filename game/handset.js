@@ -748,7 +748,9 @@
         '</span><small>' +
         Charging.shared +
         ' W</small></div>'
-      const stamp = !r ? zones[s.loc][0] : zones[r.zone][0] + ' · ' + clock(r.at) + ' 借出'
+      const stamp = !r
+        ? zones[s.loc][0]
+        : zones[r.zone][0] + ' · ' + clock(r.at) + ' 借出 ' + Mobile.borrowed(s) + ' 号'
       const face =
         '<div class="hs-rent-face"><div><small>' +
         stamp +
@@ -1027,7 +1029,7 @@
       const replace =
         s.loc === 3
           ? service(s, 3, 9, 20)
-            ? row('replace', '换新电池', '新湾数码 · 90 分钟', '¥499')
+            ? row('replace', '新湾数码 · 到店检测', '换电芯 ¥499 · 90 分钟', '免检测费')
             : note('新湾数码 09:00 — 20:00')
           : row('nav:area:3', '新湾数码', '换电池 · 09:00 — 20:00', '¥499')
       const emergency = Purse.canBoost(s)

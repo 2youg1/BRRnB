@@ -15,9 +15,11 @@
   if (!globalThis.Produce) require('./produce.js')
   if (!globalThis.Stove) require('./stove.js')
   if (!globalThis.Hawker) require('./hawker.js')
+  if (!globalThis.Mobile) require('./mobile.js')
   if (!globalThis.Bath) require('./bath.js')
   if (!globalThis.Waterpost) require('./waterpost.js')
   const rooms = new Map([
+    ['mobile', { rules: Mobile, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' }],
     ['bath', { rules: Bath, view: () => BathRoom, skin: 'bath', stop: '腕上还挂着柜牌，先穿鞋交牌。' }],
     [
       'waterpost',

@@ -4,7 +4,7 @@ for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('
 const { W, Power, Blocks, Purse, Charging } = globalThis
 
 function step(s, ...args) {
-  const r = W.step(s, ...args)
+  const r = require('./mobile-service.js').play(s, ...args)
   assert.equal(r.error, undefined, [...args, r.error].join(' '))
   assert.ok(W.validSave(JSON.parse(JSON.stringify(r.s))))
   return r.s

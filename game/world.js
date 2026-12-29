@@ -489,6 +489,19 @@
     s.history.push({ at: s.t, title, text })
   }
   const pay = Purse.pay
+  function warm(s) {
+    advance(s, 20)
+    s.warmUntil = s.t + H
+    note(
+      s,
+      '内袋',
+      s.phoneOff
+        ? '手机捂热了，还关着机。'
+        : s.p.charge
+          ? '手机捂热了，屏幕重新亮起来。'
+          : '手机捂热了，电池依旧是空的。'
+    )
+  }
   function counter(s, title, yuan) {
     pay(s, title, yuan)
     Parking.pass(s, title, yuan)
@@ -1225,6 +1238,7 @@
     Admission.prepare(s, cmd, a, b)
     const api = {
       ...physical,
+      warm,
       indoors,
       energy,
       canReceive: Provisions.canReceive,
@@ -1250,7 +1264,15 @@
       } else settleTrip(s, part.duration)
     }
     if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
-    if (cmd === 'wallet' && ['boost', 'cell'].includes(a) && !s.journey) return Purse.act(s, a, b, api)
+    if (cmd === 'wallet' && a === 'boost') fail(Purse.chargeIssue(s, false) || '先到街边充电柜插卡。')
+    if (cmd === 'wallet' && a === 'cell' && !s.journey) return Purse.act(s, a, b, api)
+    if (
+      cmd === 'mobile' &&
+      !s.journey &&
+      !Driving.active(s) &&
+      (s.mobileShift?.plan === 'boost' || (a === 'door' && b === 'boost'))
+    )
+      return Mobile.act(s, a, b, api)
     if (cmd === 'transit') return Transit.act(s, a, b, api)
     if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
     if (cmd === 'civic') return Benefits.act(s, a, api)
@@ -1343,6 +1365,7 @@
     if (cmd === 'heatkit') return LocalHeat.act(s, a, b, api)
     if (cmd === 'air' && a !== undefined) return CabinAir.act(s, a, b, api)
     if (cmd === 'cabin') {
+      assert(a !== 'repair', '到新湾数码交机送检。')
       assert(!s.loaded, '先卸下车里的货。')
       return Moisture.use(s, cmd, a, b, api)
     }
@@ -1538,31 +1561,15 @@
           note(s, '未接来电', s.job.name + ' · ' + clock(s.job.replyBy) + ' 前给货主回电。')
       }
     } else if (cmd === 'warm') {
-      advance(s, 20)
-      s.warmUntil = s.t + H
-      note(
-        s,
-        '内袋',
-        s.phoneOff
-          ? '手机捂热了，还关着机。'
-          : s.p.charge
-            ? '手机捂热了，屏幕重新亮起来。'
-            : '手机捂热了，电池依旧是空的。'
-      )
+      warm(s)
     } else if (cmd === 'charge') {
-      Charging.act(s, a, api)
+      fail('先到街边的充电柜。')
     } else if (cmd === 'fastCharge') {
       Charging.fast(s, a, b, api)
     } else if (cmd === 'bankPlug') {
       Charging.plug(s, a, api)
     } else if (cmd === 'replace') {
-      assert(!Charging.connected(s), '先拔掉共享充电宝。')
-      assert(service(s, 3, 9, 20))
-      counter(s, '更换电池', 499)
-      advance(s, 90)
-      Power.replace(s.p)
-      s.warmUntil = s.t + H
-      note(s, '维修凭证', '新电池已装好。额定容量 5000 mAh。')
+      fail('到新湾数码交机送检。')
     } else if (cmd === 'subscribe') {
       const target = typeof b === 'object' && b !== null ? b : { tier: b }
       const tier = target.tier,
@@ -2031,7 +2038,9 @@
       const leaving = args[0] === 'forecourt' && args[1] === 'leave' && s.forecourtShift?.route
       const minor = leaving
         ? delayFor({ ...s, t: s.forecourtShift.at }, s.forecourtShift.service)
-        : delayFor(s, ...args)
+        : args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift?.plan !== 'boost'
+          ? delayFor(s, 'charge', s.mobileShift?.plan)
+          : delayFor(s, ...args)
       action(s, ...args)
       if (state.campShift && args[0] !== 'camp') Camp.finish(s)
       if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))

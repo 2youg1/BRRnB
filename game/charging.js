@@ -142,7 +142,7 @@
     return { ...q, fee: deposit + q.extra, duration, issue }
   }
   function act(s, a, api) {
-    api.assert(['80', '100', '10', 80, 100, 10, 'take', 'return'].includes(a), '没有这个租借时段。')
+    api.assert(a === 'take' || a === 'return', '没有这个租借时段。')
     const q = quote(s, a)
     api.assert(!q.issue, q.issue)
     if (a === 'return') {
@@ -179,21 +179,19 @@
       )
       return
     }
-    api.pay(s, '共享充电宝 · 原地租用', q.fee)
-    api.advance(s, q.delay + first)
+  }
+  function finish(s, minutes, to, fee, dry, api) {
+    api.advance(s, last)
     if (s.mode === 'end') return
-    const dry = !reason(s)
-    api.advance(s, q.minutes + last)
-    if (s.mode === 'end') return
-    if (dry && !reason(s)) Power.transfer(s.p, shared, q.minutes, capacity, q.to)
+    if (dry && !reason(s)) Power.transfer(s.p, shared, minutes, capacity, to)
     const reading = W.power(s)
     api.note(
       s,
       '已归还充电宝',
       '原地租用 ' +
-        q.minutes +
+        minutes +
         ' 分钟 · ¥' +
-        q.fee +
+        fee +
         '。' +
         (!dry || reason(s)
           ? '水滴灯亮了。'
@@ -301,10 +299,14 @@
   }
   globalThis.Charging = Object.freeze({
     shared,
+    first,
+    last,
+    finish,
     capacity,
     own,
     fast,
     rate,
+    rent,
     deposit,
     refunded,
     connected,
