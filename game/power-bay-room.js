@@ -70,14 +70,23 @@
               tray('power', 'power', '补电 · 检修', r?.installed.unit ? '换芯 ¥12' : '看接线'),
             ]),
       ]
-    if (which === 'road') {
-      return HousePower.shops.map((z) => ({
-        kind: 'trim',
-        label: W.zones[z][0].slice(0, 5),
-        sub: s.loc === z ? '本店' : W.road(s, s.loc, z).min + ' 分路程',
-        title: '查看' + W.zones[z][0] + '路线',
-        go: s.loc === z ? 'retrofitview:bin:main' : 'nav:area:' + z,
-      }))
+    if (which === 'road' || which.startsWith('grid')) {
+      const page = which === 'road' ? -1 : +which.slice(4)
+      const zones = page < 0 ? HousePower.shops : HousePower.docks.slice(page * 4, page * 4 + 4)
+      const posts = HousePower.posted(s)
+      return zones.map((z) => {
+        const closed = page >= 0 && posts.some((q) => q.zone === z && q.start <= s.t && s.t < q.until)
+        const bus = s.loc === z ? '在这里' : W.road(s, s.loc, z).min + ' 分路程'
+        return {
+          kind: 'map',
+          label: W.zones[z][0].slice(0, 5),
+          sub: closed ? '检修中' : bus,
+          title: closed
+            ? HousePower.rotationText(posts.find((q) => q.zone === z))
+            : '看路线 · ' + W.zones[z][0] + ' · ' + bus,
+          go: s.loc === z ? 'retrofitview:bin:main' : 'nav:area:' + z,
+        }
+      })
     }
     let ids = trays[which]
     if (which === 'cells') {
@@ -156,7 +165,8 @@
     if (say) return say
     if (stage === 'door' || stage === 'sample') {
       if (s.parking?.hold) return '车还扣在停车场，先去缴费取车。'
-      if (bin === 'road') return '四处工坊八点至十八点接车。选一处看路线。'
+      if (bin === 'road') return '工坊八点至十八点接车。选地址看路线，点门楣翻到充电位。'
+      if (bin.startsWith('grid')) return m.notice || '驻车桩全天服务。点门楣翻页，选地图看路线。'
       if (bin === 'cells')
         return status.order
           ? HousePower.delivery(s)
@@ -164,10 +174,21 @@
             ? (status.live ? '租期到 ' + W.when(status.pack.until) : '已停供') + '，交回退押金。'
             : '电源座不含电池。新包、翻新和月租都能订。'
       if (bin === 'power') return m.notice || '桩给驻车电池补电。外放用自己车上的电。'
-      if (bin === 'state')
-        return status.order ? HousePower.delivery(s) : '名牌下限 −20℃。车辆转充要求电芯至少 5℃。'
+      if (bin === 'state') {
+        if (status.order) return HousePower.delivery(s)
+        const door = s.door >= 3 ? '尾门漏风' : s.retrofit?.installed.seal ? '门封压紧' : '原装压条'
+        const interior = s.cabin?.vent ? '窗留缝' : Retrofit.damp(s) ? '厢内潮重' : '厢内干爽'
+        return (
+          door +
+          ' · ' +
+          interior +
+          '。' +
+          (s.retrofit?.installed.unit ? CabinAir.blocked(s) : '') +
+          '外放转充要求电芯至少 5℃。'
+        )
+      }
       if (stage === 'sample') return '厢长 ' + r.cm + ' cm。挑一件，试试孔位。'
-      if (bin === 'heat') return '电源座是空的。滤芯和排风用电池，电池另订。'
+      if (bin === 'heat') return '电源座单卖。电暖和排风由驻车电池供电。'
       if (bin === 'trim') return '压条沿门框，衬条包梁柱，硬毡铺在床脚下面。'
       if (!m.own) return '车已交割，固定件跟着旧车。凭单仍可退押。'
       if (!m.open) return m.shop ? '工坊已打烊。自助预约、补电照常。' : '本区只接自助业务。看门楣上的工坊地址。'
@@ -183,13 +204,14 @@
       return r.cm
         ? (r.cm < P.length(s) ? '还差一截。' : '拉过头了。') + '把尺盒红线对齐尾门金线。'
         : '把尺盒从前挡板拉到尾门金线。也能点尺面。'
-    if (stage === 'stock') return q.reason || q.detail || '看钢印。'
+    if (stage === 'stock')
+      return q.reason || (q.kind ? '看发运签和预付款。选准箱号，再核到货日。' : q.detail) || '看钢印。'
     if (stage === 'mount')
       return P.mounts(r.a)
         ? '尾架走短线，占地 40 × 40 cm。壁轨绕远，留整排。'
         : '把样件拖到车身的安装孔，或点准位置。'
     if (stage === 'lift') return '拉升降托盘到刻线，吊带松了再交接。'
-    if (stage === 'slip') return r.checked ? '在横线上签字。签后按工单结算。' : '核对工时和总价，勾选要办的项目。'
+    if (stage === 'slip') return r.checked ? '在红框内划签，或点按交单结算。' : '核对工时和总价，勾选要办的项目。'
     if (stage === 'bolt')
       return r.bolt > P.span(s, r) + P.tol(r)
         ? '拧过头了。拨回零位再试。'
@@ -200,7 +222,7 @@
       return r.a === 'service'
         ? '滤槽和格栅都要清干净，再把干滤芯推到位。'
         : '透光的缝还没压平。逐段检查，最后合拢检漏。'
-    if (stage === 'probe') return '阿岚　电断了。用铜丝刷擦掉触点上的绿锈。'
+    if (stage === 'probe') return (m.open ? '阿岚　电断了。' : '断电灯亮。') + '用铜丝刷擦掉触点上的绿锈。'
     if (stage === 'wire') return '从左拉线，逐列挂扣。避开叉号，折角不能太急。'
     if (stage === 'dial') {
       if (r.trip) return '保护跳开。先复位，再按铭牌拨档。'
@@ -209,7 +231,15 @@
         : (r.a === 'charge' ? '核对桩位。' : '试机用工位电。') + '按铭牌转旋钮，合闸试电。'
     }
     if (stage === 'flow') return '按住电闸看表，松手结算这段。点一下送一程。'
-    return m.notice || (r.trip ? '外放保护断开，仅计入已转出的电量。' : '收好工单。固定件随车交割。')
+    if (P.mobile(r.a)) return r.trip ? '外放保护断开，仅计入已转出的电量。' : '已经断电。收好线和小票再走。'
+    return (
+      m.notice ||
+      (r.a === 'collect'
+        ? '试机已经通过，电池从交付时开始供电。'
+        : r.a === 'service'
+          ? '送风正常，舱窗擦净了。'
+          : '收好工单。固定件随车交割。')
+    )
   }
   function bill(s, r, q) {
     const lines = [q.name + ' · ' + q.min + ' 分钟']
@@ -307,9 +337,9 @@
     const rating = [
       '断开',
       ...(['unit', 'unit-new'].includes(r?.a)
-        ? ['150W', '300W', '375W']
+        ? ['300W', '330W', '375W']
         : r?.a === 'fan'
-          ? ['12W', '20W', '45W']
+          ? ['1W', '4W', '12W']
           : r?.a === 'charge'
             ? ['回温', '限流', '常规']
             : r?.a === 'cabin'
@@ -361,9 +391,9 @@
       (r.checked ? '☑' : '□') +
       ' 核对</button><button class="pb-sign" data-go="retrofit:sign" ' +
       (!r.checked ? 'disabled' : '') +
-      '>签字' +
+      '><span>签字' +
       (q.fee ? '付 ¥' + q.fee : q.refund ? '退 ¥' + q.refund : '交单') +
-      '</button></div></div>'
+      '</span><canvas class="pb-trace" aria-hidden="true"></canvas></button></div></div>'
     )
   }
   function view(s) {
@@ -399,6 +429,60 @@
     release?.()
     release = null
     refuse = null
+  }
+  function pen(root, on, submit) {
+    const box = root.querySelector('.pb-sign:not([disabled])')
+    if (!box) return () => {}
+    const page = box.querySelector('canvas')
+    const draw = page.getContext('2d')
+    let writing
+    const clear = () => {
+      writing = null
+      box.classList.remove('pb-writing')
+      draw.clearRect(0, 0, page.width, page.height)
+    }
+    const point = (e) => {
+      const r = page.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top }
+    }
+    const ink = (e) => {
+      if (!writing || e.pointerId !== writing.id) return
+      const { x, y } = point(e)
+      if (Math.hypot(x - writing.x, y - writing.y) > 4) box.classList.add('pb-writing')
+      draw.lineTo(x, y)
+      draw.stroke()
+    }
+    on(box, 'touchstart', (e) => e.preventDefault(), { passive: false })
+    on(box, 'pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0 || writing) return
+      e.preventDefault()
+      const p = point(e)
+      writing = { id: e.pointerId, ...p }
+      box.setPointerCapture(e.pointerId)
+      page.width = page.clientWidth
+      page.height = page.clientHeight
+      draw.beginPath()
+      draw.moveTo(p.x, p.y)
+      draw.strokeStyle = '#233b5a'
+      draw.lineWidth = 2
+      draw.lineCap = 'round'
+    })
+    on(box, 'pointermove', ink)
+    on(box, 'pointerup', (e) => {
+      if (!writing || e.pointerId !== writing.id) return
+      const { x, y } = point(e)
+      clear()
+      if (x >= 0 && x <= page.width && y >= 0 && y <= page.height) submit()
+    })
+    on(box, 'pointercancel', clear)
+    on(box, 'lostpointercapture', clear)
+    on(box, 'click', (e) => {
+      if (e.detail) {
+        e.stopPropagation()
+        e.preventDefault()
+      }
+    })
+    return clear
   }
   function mount(same, still, _, send) {
     pause()
@@ -509,6 +593,8 @@
         bottom,
         large: document.body.classList.contains('large'),
       })
+      p.screenWidth = width
+      p.screenHeight = height
       bg.width = p.w
       bg.height = p.h
       bg.getContext('2d').drawImage(canvas, 0, 0)
@@ -570,7 +656,9 @@
     }
     const actionValue = (h, v) => 'retrofit:' + h.handle + ':' + v
     const slide = (v, x, y) => clamp(Math.round((((v.vertical ? y : x) - v.a) / (v.b - v.a)) * v.max), 0, v.max)
+    const resetPen = pen(root, on, () => fire('retrofit:sign'))
     function cancel() {
+      resetPen()
       if (!drag) return
       drag = null
       preview = null
@@ -613,8 +701,8 @@
         if (spot) {
           const reason = P.route(m.s, { ...m.r, cable: m.r.cable + drag.wire }, spot.row)
           if (reason) {
+            if (drag.error !== reason) flash(reason)
             drag.error = reason
-            flash(reason)
           } else {
             drag.wire += spot.row
             drag.error = ''
@@ -681,7 +769,10 @@
     }
     function tap(v) {
       if (v.reason) return flash(v.reason)
-      if (v.handle) return fire(actionValue(v, preview ?? m.r.cm ?? 0))
+      if (v.handle)
+        return fire(
+          actionValue(v, preview ?? (v.handle === 'tape' ? m.r.cm : v.handle === 'ratchet' ? m.r.bolt : 0))
+        )
       if (v.feed) return feed()
       if (v.knob) return fire('retrofit:turn:' + ((m.r.dial + 1) % 4))
       if (v.go.startsWith('retrofitview:shift:'))
@@ -738,6 +829,7 @@
       draw()
       frame = requestAnimationFrame(loop)
     }
+    on(actions, 'touchstart', (e) => e.preventDefault(), { passive: false })
     on(actions, 'pointerdown', down)
     on(actions, 'pointermove', move)
     on(actions, 'pointerup', up)
@@ -764,6 +856,7 @@
     const image = CampPixel.image(m.s.loc)
     if (!image.complete) on(image, 'load', prepare)
     const resize = new ResizeObserver(() => {
+      if (p && p.screenWidth === root.clientWidth && p.screenHeight === root.clientHeight) return
       cancel()
       prepare()
     })
@@ -778,7 +871,7 @@
       if (!drag && !signal.aborted) prepare()
     })
     if (!quiet && (!same || m.stage === 'slip'))
-      root.animate(
+      canvas.animate(
         [
           { opacity: 0.68, transform: 'scale(1.014)' },
           { opacity: 1, transform: 'none' },

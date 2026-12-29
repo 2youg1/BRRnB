@@ -1,3 +1,4 @@
+from power_bay_play import finish as power_bay
 from pathlib import Path
 from functools import lru_cache
 import subprocess
@@ -376,12 +377,14 @@ def outlet(browser,url,_work):
     assert game.data()==before
     photo(game,'source')
     game.button('energy:cabin').tap()
+    power_bay(game,touch=True)
     after=game.data()
     assert after['l']['cash']==before['l']['cash']
     assert after['retrofit']['power']==1800
     initial=page.evaluate('s=>Energy.status(s).raw',before)
     assert initial-after['tank']['raw']==500
     assert after['t']-before['t']==22*60
+    if not game.button('energy:cabin').count():game.button('forecourtview:socket').tap()
     assert game.button('energy:cabin').is_disabled()
     game.go('forecourtview:socket')
     game.page.set_viewport_size({'width':844,'height':390})

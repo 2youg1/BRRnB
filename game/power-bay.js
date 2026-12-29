@@ -87,13 +87,9 @@
             : 3
         : p.a === 'cabin'
           ? 2
-          : p.a === 'fan'
-            ? 1
-            : ['unit', 'unit-new'].includes(p.a)
-              ? CabinAir.heat(s, p.at) === 300
-                ? 2
-                : 3
-              : 3
+          : ['unit', 'unit-new'].includes(p.a)
+            ? [300, 330, 375].indexOf(CabinAir.heat(s, p.at)) + 1
+            : 3
     return { columns, broken, pad, limit, set }
   }
   function route(s, p, row) {
@@ -440,7 +436,14 @@
     )
       return false
     const a = p.a
-    if (!jobs.includes(a) || p.loc !== s.loc || p.lot !== lot(s) || !natural(p.at, s.t) || s.t >= W.end)
+    if (
+      !jobs.includes(a) ||
+      p.loc !== s.loc ||
+      p.lot !== lot(s) ||
+      !natural(p.at, s.t) ||
+      s.t >= W.end ||
+      (['remount', 'charge', 'cabin'].includes(a) && !s.retrofit?.installed?.cell)
+    )
       return false
     if (p.from !== 'retrofit' && !(p.from === 'air' && a === 'fan') && !(p.from === 'energy' && a === 'cabin'))
       return false
@@ -480,6 +483,19 @@
       )
         return false
     } else if (p.side !== '' || (p.cm && a !== 'measure')) return false
+    const hasLift = ['collect', 'return'].includes(a)
+    const clamp = fits.includes(a) || a === 'collect'
+    const electric = (clamp || mobile(a)) && switches(a)
+    if (p.lifted && (!hasLift || !p.match)) return false
+    if ((!clamp && (p.bolt || p.delay)) || p.delay % 2) return false
+    if ((!electric && p.clean) || (switches(a) && p.marks)) return false
+    if (clamp && (p.clean || p.marks || p.done) && !tight(s, p)) return false
+    if (!mobile(a) && (p.sent || (p.test && !p.done) || (p.done && p.trip))) return false
+    if (a !== 'cabin' && p.distance !== 10) return false
+    if (mobile(a) && (p.match || (p.checked && !p.test))) return false
+    if (a === 'measure' && (p.checked || p.match)) return false
+    if (p.done && mounts(a) && p.side !== s.retrofit?.rail) return false
+    if (!(mobile(a) && p.paid) && [p.due, p.base, p.initial, p.raw].some((v) => v !== undefined)) return false
     const bill = p.checked || !!p.paid
     if (
       !mobile(a) &&
@@ -493,7 +509,11 @@
     for (let i = 0; i < p.cable.length; i++)
       if (route(s, { ...p, cable: p.cable.slice(0, i) }, +p.cable[i])) return false
     if ((p.dial || p.trip || p.test) && p.cable.length !== wiring(s, p).columns) return false
-    if (p.test && !p.dial) return false
+    if (p.test && (!p.dial || (p.trip && !(p.done && a === 'cabin')))) return false
+    if (!(mobile(a) && p.paid)) {
+      const rating = wiring(s, p).set
+      if ((p.trip && (!p.dial || p.dial === rating)) || (p.test && p.dial !== rating)) return false
+    }
     if (!p.paid) {
       const q = quote(s, a, p.distance)
       return s.t === p.at && !!q && !q.reason && q.min === p.min && q.fee === p.fee && !(p.test && !mobile(a))
@@ -527,11 +547,15 @@
         base.tank = { ...s.tank, raw: p.raw }
         const v = Energy.status(base)
         if (!v?.ev || p.due * 5 > v.usable - p.distance * v.rate - v.start) return false
+        const offer = quote(base, a, p.distance)
+        if (!offer || offer.reason || p.due !== offer.n || p.min !== offer.min) return false
       } else {
+        if (p.raw || (p.done && p.sent !== p.due)) return false
         const q = quote(base, a)
         if (!q || q.min !== p.min || q.fee !== p.fee || q.reason || p.due !== HousePower.capacity(base) - p.base)
           return false
       }
+      if (p.dial !== wiring(base, p).set) return false
       if (!p.done && (p.trip || p.due === p.sent || p.sent % spacing(a))) return false
       const elapsed = p.min - Math.ceil(p.due / spacing(a)) + Math.ceil(p.sent / spacing(a))
       return p.done && p.trip ? s.t <= p.at + p.min * 60 : s.t === p.at + elapsed * 60
