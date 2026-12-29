@@ -804,6 +804,67 @@
       ledger(pins + (desk ? '' : strip(s, '工牌代办', street(s.loc))) + content, 'wd-directory')
     )
   }
+  const clip = () =>
+    svg(
+      91,
+      16,
+      path('M0 7H4V4H28V2H31V0H60V2H63V4H87V7H91V16H0Z', '#102030') +
+        rect(2, 7, 87, 7, '#495969') +
+        rect(4, 5, 83, 6, '#9daaa5') +
+        rect(31, 2, 29, 6, '#909d99') +
+        rect(33, 2, 25, 1, '#f5ecd0') +
+        rect(5, 6, 81, 1, '#eee7cc') +
+        rect(5, 10, 81, 2, '#637486') +
+        rect(8, 12, 75, 1, '#303e4f') +
+        rect(40, 4, 11, 2, '#3c5064') +
+        [7, 79]
+          .map((x) => rect(x, 7, 5, 4, ink) + rect(x + 1, 7, 3, 3, '#d9dccb') + rect(x + 1, 8, 3, 1, '#697989'))
+          .join(''),
+      'wd-clamp'
+    )
+  function handoff(s, work, log, warning) {
+    const b = s.bench,
+      j = s.job
+    return (
+      '<section class="wd-haul" data-leg="' +
+      b.step +
+      '">' +
+      '<div class="wd-fascia"><b>' +
+      htmlText(b.job.name) +
+      '</b><span>' +
+      street(j.from) +
+      '　→　' +
+      street(j.to) +
+      '</span><time>' +
+      W.clock(s.t) +
+      '</time></div>' +
+      '<div class="wd-trip"><div class="wd-clipboard">' +
+      clip() +
+      '<div class="wd-next" role="status"><b>' +
+      (warning ? '先歇一歇' : '等你交接') +
+      '</b><span>第 ' +
+      (b.step + 1) +
+      ' 段 · 共 ' +
+      b.segments +
+      ' 段</span></div>' +
+      work +
+      (b.feedback ? '<p class="wd-result">' + htmlText(b.feedback) + '</p>' : '') +
+      '</div><div class="wd-windscreen">' +
+      Journey.freight(s) +
+      '<div class="wd-freight-tag"><span>' +
+      W.date(s.t).md +
+      '</span><b>' +
+      street(j.to) +
+      '　' +
+      j.count +
+      ' 笼</b>' +
+      mark(b.step + 1, b.segments) +
+      '</div>' +
+      '</div></div><div class="wd-haul-log">' +
+      log +
+      '</div></section>'
+    )
+  }
   function shift(s, ui, content) {
     const bench = s.bench
     const stage = bench ? bench.step + 1 : 0
@@ -860,6 +921,7 @@
     jobs,
     trade,
     shift,
+    handoff,
     dispatch,
     academy,
     vendor,

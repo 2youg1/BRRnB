@@ -282,11 +282,11 @@
       b.click()
       if (session !== state || state.held !== held) return
       if (prior === state.s || state.q.a.z === 0 || (id === 'brake' && state.q.a.v === 0)) return release()
-      state.timer = setTimeout(pump, state.q.short ? 258 : 365)
+      state.timer = setTimeout(pump, DriveArt.pace(state.q).interval)
     }
     press(id)?.classList.add('dc-down')
     if (instant) pump()
-    else state.timer = setTimeout(pump, 330)
+    else state.timer = setTimeout(pump, DriveArt.pace(state.q).press)
   }
   function bind(state) {
     const signal = state.events.signal
