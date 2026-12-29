@@ -17,6 +17,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .mb-scene,
+.mb-layer,
 .mb-hand,
 .mb-controls {
   position: absolute;
@@ -45,7 +46,26 @@
 .mb-room .mb-hit[data-drag]:not([data-drag='']) {
   cursor: grab;
 }
-.mb-room .mb-hit:hover,
+@media (hover: hover) {
+  .mb-room .mb-hit:hover {
+    background: #ffd0730b;
+    box-shadow: inset 0 0 18px #ffe28942;
+  }
+  .mb-room .mb-hit:hover:before,
+  .mb-room .mb-hit:hover:after {
+    content: '';
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 7px;
+    height: 7px;
+    border: solid #ffeac0;
+    border-width: 2px 0 0 2px;
+  }
+  .mb-room .mb-hit:hover:after {
+    inset: auto 0 0 auto;
+    transform: rotate(180deg);
+  }
+}
 .mb-room .mb-hit:focus-visible,
 .mb-room .mb-hit.mb-target {
   outline: 2px dashed #ffe6a9;

@@ -142,7 +142,7 @@
     return { ...q, fee: deposit + q.extra, duration, issue }
   }
   function act(s, a, api) {
-    api.assert(['80', '100', '10', 80, 100, 10, 'take', 'return'].includes(a), '没有这个租借时段。')
+    api.assert(a === 'take' || a === 'return', '没有这个租借时段。')
     const q = quote(s, a)
     api.assert(!q.issue, q.issue)
     if (a === 'return') {
@@ -179,10 +179,9 @@
       )
       return
     }
-    api.assert(false, '在充电柜上挑好线和租时。')
   }
   function finish(s, minutes, to, fee, dry, api) {
-    api.advance(s, minutes + last)
+    api.advance(s, last)
     if (s.mode === 'end') return
     if (dry && !reason(s)) Power.transfer(s.p, shared, minutes, capacity, to)
     const reading = W.power(s)
@@ -307,6 +306,7 @@
     own,
     fast,
     rate,
+    rent,
     deposit,
     refunded,
     connected,
