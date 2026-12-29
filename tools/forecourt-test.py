@@ -51,6 +51,8 @@ def photo(game, key):
     game.layout()
     game.page.wait_for_timeout(300)
     check=game.page.locator('.fc-room').bounding_box()
+    assert game.page.locator('#panels > .stage.forecourt').count()==1
+    assert not game.page.locator('#world').is_visible()
     viewport=game.page.viewport_size
     assert check['width']==viewport['width'] and check['height']==viewport['height'],(key,check,viewport)
     assert check['x']==check['y']==0,(key,check)
@@ -230,6 +232,8 @@ def desktop(browser,url,_work):
     page.keyboard.press('Escape')
     assert page.locator('.fc-room').count()==0
     page.wait_for_timeout(320)
+    assert page.locator('#panels.resting').count()==1
+    assert not page.locator('#world').is_visible()
     page.screenshot(path=shots/'d04-paused.png')
     page.keyboard.press('Escape')
     assert game.data()==before_hold

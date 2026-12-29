@@ -1163,11 +1163,15 @@
     const prevFocus = document.activeElement?.dataset?.go
     const venue = Venues.get(key)
     const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
-    const stage = !!venue || driving
+    const stage = !!venue || driving || key === 'energy'
     const resting =
       ['settings', 'credits'].includes(key) &&
       path.some(
-        (k) => Venues.get(k) || (k === 'journey' && !s.journey?.bus) || (k === 'shift' && Driving.active(s))
+        (k) =>
+          Venues.get(k) ||
+          k === 'energy' ||
+          (k === 'journey' && !s.journey?.bus) ||
+          (k === 'shift' && Driving.active(s))
       )
     const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
     panels.classList.toggle('resting', resting)
@@ -1213,7 +1217,7 @@
     const type =
       sheetType +
       (venue ? ' ' + venue.skin : '') +
-      (key === 'energy' ? ' forecourt stage' : '') +
+      (key === 'energy' ? ' forecourt' : '') +
       (premium ? ' ultra' : '') +
       (['journey', 'curb'].includes(key) ? ' onroad' : '') +
       (driving ? ' driving' : '') +
