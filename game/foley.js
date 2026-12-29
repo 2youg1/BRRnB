@@ -335,9 +335,9 @@ function touch(value, s, still = false) {
       ? 'mist'
       : ['dial', 'heat', 'soap', 'dryer', 'speed', 'duck'].includes(a)
         ? 'dial'
-        : ['peg', 'tape', 'number'].includes(a)
+        : ['peg', 'span', 'grab', 'tape', 'number'].includes(a)
           ? 'clasp'
-          : ['sort', 'slot', 'lift'].includes(a)
+          : ['sort', 'slot', 'move', 'lift'].includes(a)
             ? 'canvas'
             : 'page'
   } else if (k === 'galleyview') tone = a === 'say' ? 'pocket' : a === 'hold' ? 'pin' : 'page'

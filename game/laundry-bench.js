@@ -860,7 +860,7 @@
         circle(p, xx, yy, 3, navy)
       }
     tray(v)
-    const names = ['鳞片', '盐霜', '油泥']
+    const names = [v.s.odor === 1 ? '纸屑' : '鳞片', '盐霜', '油泥']
     v.mat = { x, y, rw, rh }
     for (const [j, r] of m.grit.entries()) {
       const yy = y + (j - 1) * rh * 0.299
@@ -870,8 +870,8 @@
       if (r.left) {
         stain(p, x, yy, amount, r.tool)
         note(tx, yy, rw * 0.225, names[r.tool], 'lw-tag')
-        const path = dx < 0 ? '←' : '→'
-        note(x + rw * 0.35, yy, rw * 0.216, path.repeat(r.left), 'lw-tag')
+        const path = dx < 0 ? '←→←' : '→←→'
+        note(x + rw * 0.35, yy, rw * 0.216, path.slice(0, r.left), 'lw-tag')
         const action = tools.brush < 0 ? local + 'touch:' + j : cmd + 'rub:' + tools.brush + j + r.dir
         hot(
           action,
@@ -919,7 +919,7 @@
       tools.touch !== undefined
         ? names[m.grit[tools.touch].tool] + '　' + L.tools[m.grit[tools.touch].tool][1] + '顺纹来回搓。'
         : m.grit.some((k) => k.tool === 0 && k.left)
-          ? '先用胶辊干粘鳞片。取工具，顺箭头划过污迹。'
+          ? '先用胶辊干粘' + names[0] + '。取工具，顺箭头划过污迹。'
           : '清水化盐霜，皂刷搓油泥。箭头几支就来回几趟。'
     tip(v, explanation)
   }
@@ -932,12 +932,30 @@
     const h = Math.min(dh * 0.484, span * 0.44)
     const at = (i) => x + span * (i / 12 - 0.417)
     const edge = at(cm - 64)
-    A.fabric(p, x - span * 0.482, y - h, edge - x + span * 0.498, h, 6)
+    const left = x - span * 0.591
+    const extent = edge - left
+    const seam = y - h * 0.245
+    A.fabric(p, left, y - h, extent, h, 6)
     p.rect(edge - 9, y - h, 9, h, '#192d46')
     for (let i = 0; i < 4; i++)
-      p.line(x - span * 0.474, y - h * (0.177 + i * 0.21), edge - 6, y - h * (0.177 + i * 0.21), metal[3], 1, 2)
-    p.rect(x - span * 0.488, y - h * 0.7, edge - x + span * 0.49, 7, '#edc979')
+      p.line(left + 3, y - h * (0.177 + i * 0.21), edge - 6, y - h * (0.177 + i * 0.21), metal[3], 1, 2)
+    p.rect(left, y - h * 0.7, extent, 7, '#edc979')
     p.line(edge - 4, y - h * 0.9, edge - 4, y, white, 1, 2)
+    p.line(left, seam, edge - 11, seam, ink, 3)
+    p.line(left, seam + 2, edge - 11, seam + 2, metal[4])
+    for (let i = 0; i < extent - 22; i += 37) {
+      const back = left + i + 8
+      p.rect(back - 2, seam - 6, 10, 16, ink)
+      p.rect(back - 1, seam - 7, 8, 15, metal[2])
+      p.line(back, seam - 6, back, seam + 4, white, 1, 2)
+    }
+    if (!tools.measure) {
+      const clipX = edge + span * (cm > 70 ? -0.121 : 0.124)
+      const clipY = y - h * 0.419
+      p.ellipse(clipX + 3, clipY + 13, 17, 7, '#0a132645')
+      clip(p, clipX, clipY, 2.18, true)
+      hot(local + 'grab', clipX, clipY, pad, pad, '', '沿软尺拖动取件夹', 'lw-tape')
+    }
     A.board(p, x - span * 0.5, y + 4, span, dh * 0.134, '#e1bb76')
     for (let i = 0; i <= 10; i++) {
       const xx = at(i)
@@ -1689,15 +1707,40 @@
     const cy = top + dh * 0.287
     const clips = tools.picks
     const k = clips.length === 2 ? clips[1] - clips[0] : 0
-    const left = at(clips[0] ?? 0)
+    const origin = clips[0] ?? 0
+    const left = at(k || origin + width <= 4 ? origin : Math.max(0, origin - width))
     p.line(w * 0.037, cy, w * 0.962, cy, ink, 4)
     p.line(w * 0.037, cy, w * 0.962, cy, metal[3], 2)
-    A.fabric(p, left, cy + 6, w * 0.175 * (k || width), dh * 0.4, 6)
+    v.live((a, t) => {
+      const d = v.drag
+      const drag = d?.moved && d.el.classList.contains('lw-peg')
+      const cx = drag ? at(+d.el.dataset.go.at(-1)) : left
+      const end = drag ? ratio(d.x, at(0), at(4)) : cx + w * 0.175 * (k || width)
+      const x0 = Math.min(cx, end)
+      const span = Math.max(27, Math.abs(cx - end))
+      const h = dh * 0.372
+      A.fabric(a, x0, cy + 6, span, h, 6)
+      const thread = cy + h * 0.684
+      a.line(x0 + 3, thread, x0 + span - 3, thread, metal[3], 1, 2)
+      A.fabric(a, x0 - 3, thread + 3, span + 6, h * 0.335, 0)
+      const r = Math.min(span * 0.115, h * 0.112)
+      stud(a, x0 + span * 0.78, thread + h * 0.19, r * 2.71)
+      for (let i = 1; i <= 3; i++) {
+        const progress = (t * 0.87 + 0.283 * i) % 1
+        const xx = x0 + span * (0.188 * i + 0.064)
+        const yy = cy + h + 6 + h * 0.151 * progress
+        a.ellipse(xx, yy, 1, 2, '#7bd6dd')
+        a.rect(xx, yy - 2, 1, 2, white)
+      }
+      for (let i = 0; i < 5; i++) {
+        if (m.sleeve.blocked === i) A.sock(a, at(i), cy + w * 0.073, w * 0.121, 3)
+        const on = drag ? at(i) === cx || Math.abs(end - at(i)) < w * 0.071 : clips.includes(i)
+        clip(a, at(i), cy, 1.6, on)
+      }
+    })
     for (let i = 0; i < 5; i++) {
       const x = at(i)
       const blocked = m.sleeve.blocked === i
-      if (blocked) A.sock(p, x, cy + w * 0.073, w * 0.121, 3)
-      clip(p, x, cy, 1.6, clips.includes(i))
       hot(
         local + 'peg:' + i,
         x,
@@ -1752,7 +1795,9 @@
     if (key === 'ask') u.ask = value || ''
     if (key === 'touch') u.touch = +value
     if (key === 'lift') u.lift = !u.lift
+    if (key === 'grab') u.measure = '64'
     if (key === 'tape') u.measure = value
+    if (key === 'span') u.picks = [+value[0], +value[1]].sort()
     if (key === 'pay') u.held = !u.held
     if (key === 'dial') u.dial = (u.dial + (value === 'l' ? 2 : 1)) % 3
     if (key === 'speed') u.speed = rpm[(rpm.indexOf(u.speed) + (value === 'l' ? 2 : 1)) % 3]
@@ -1805,6 +1850,8 @@
         return cmd + 'fold:' + edge
     }
     if (cls('tape') && to?.startsWith(local + 'tape:')) return to
+    if (cls('peg') && to?.startsWith(local + 'peg:') && to !== d.key)
+      return local + 'span:' + d.key.at(-1) + to.at(-1)
     if (cls('coin') && target?.classList.contains('lw-chute')) return cmd + 'coin'
     if (cls('brush')) {
       const n = d.key.at(-1)
@@ -1845,7 +1892,7 @@
       A.brush(p, d.x, d.y, 52, 1)
       for (let j = 0; j < 14; j++) p.rect(d.x - 17 - j * 1.8, d.y - 14 + Math.sin(j * 117) * j, 2, 2, '#b6fff5ad')
     } else if (cls('bundle') || cls('tagged')) A.parcel(p, d.x, d.y + 18, 75, 2)
-    else if (cls('tape')) clip(p, d.x, d.y, 1.86, true)
+    else if (cls('tape') || cls('peg')) clip(p, d.x, d.y, 1.86, true)
     else if (!['filter', 'streak', 'here', 'coin', 'fabric', 'swatch', 'lower', 'slider', 'knob'].some(cls))
       return
     A.hand(p, d.x, d.y, v.compact ? 0.927 : 1.2)
@@ -1863,6 +1910,7 @@
   }
   function focus(v) {
     if (v.motion === 'press') return '.lw-here'
+    if (v.motion === 'grab') return '.lw-tape'
     if (v.motion === 'brush') return '.lw-patch,.lw-streak'
     if (v.motion === 'scrub') return '.lw-brush,.lw-peg:not(:disabled)'
     if (['heat', 'soap'].includes(v.motion)) return '[data-slide="' + v.motion + '"]'
