@@ -47,8 +47,9 @@ function refuse(s, ...args) {
 const move = (s, node, progress = 100) => play(s, 'move', node, progress)
 function shoot(s) {
   const u = s.hikeShift
-  const q = H.viewfinder(s, u.node)
-  s = play(s, 'glass', q.x, q.y, q.focus, q.light)
+  const dual = u.lens.length === 5
+  const q = H.viewfinder(s, dual ? 4 : u.node)
+  s = play(s, 'glass', q.x, q.y, q.focus, q.light, ...(dual ? [q.slide] : []))
   const out = play(s, 'snap')
   assert.equal(out.hikeShift.proof, s.t)
   assert.equal(out.t - s.t, 45)
@@ -96,4 +97,118 @@ for (const z of zones) {
   const exposed = shoot(play(move(day, 1), 'raise'))
   assert.equal(exposed.loc, z)
 }
+const inspectBroken = (s, change) => {
+  const copy = structuredClone(s)
+  change(copy)
+  assert.equal(Slot.decode(JSON.stringify(copy)), null, String(change))
+}
+refuse(lens, ...action(lens, 'glass', 0, 0, 35, 1, 0))
+refuse(lens, ...action(lens, 'hood'))
+refuse(lens, ...action(lens, 'glass', 161, 0, 35, 1))
+refuse(lens, 'hike', 'snap', '2.0')
+refuse(initial, 'hike', 'move', '0.3.100')
+refuse(initial, 'hike', 'move', '0.1.101')
+refuse(initial, 'hike', 'move', '0.2.0')
+refuse(initial, 'visit', 7, 5)
+refuse(initial, 'hike', 'leave', '0')
+refuse({ ...initial, loaded: true }, 'hike', 'move', '0.1.100')
+refuse({ ...initial, loc: 0 }, 'hike', 'move', '0.1.100')
+refuse(high, 'visit', 7, 3)
+refuse(high, 'care', 'water')
+refuse(high, 'mark', 'site5-7')
+refuse(high, 'sleep', 'rough')
+assert.equal(Places.get('site5-7').go, 'nav:hike')
+assert.equal(Places.directions(initial, '观景台在哪').places[0], 'site5-7')
+const refs = shoot(play(tip, 'raise'))
+assert.equal(H.references(refs).length, 2)
+const dual = play(play(move(refs, 2), 'raise'), 'hood')
+const badSlide = play(dual, 'snap')
+assert.equal(badSlide.hikeAlbum.length, 2)
+const album = shoot(badSlide)
+assert.deepEqual(
+  album.hikeAlbum.map((r) => r[1]),
+  [1, 3, 4]
+)
+const one = shoot(play(album, 'raise'))
+assert.equal(one.hikeAlbum.length, 4)
+const two = shoot(play(one, 'raise'))
+assert.equal(two.hikeAlbum.length, 4)
+assert(two.hikeAlbum.at(-1)[2] > one.hikeAlbum.at(-1)[2])
+const home = play(move(two, 0), 'leave')
+assert.equal(home.walked, 1)
+assert.ok(JSON.stringify(home.hikeAlbum).length < 200)
+inspectBroken(lens, (s) => (s.hikeShift.lens[2] = 101))
+inspectBroken(lens, (s) => (s.hikeShift.next = 3))
+inspectBroken(lens, (s) => (s.hikeShift.zone = 9))
+inspectBroken(part, (s) => (s.hikeShift.progress = 100))
+inspectBroken(part, (s) => (s.hikeShift.far = true))
+inspectBroken(home, (s) => (s.hikeAlbum[0][0] = 0))
+inspectBroken(home, (s) => (s.hikeAlbum[0][2] = s.t))
+inspectBroken(home, (s) => (s.hikeAlbum[0][3] = 160))
+inspectBroken(home, (s) => s.hikeAlbum.push(s.hikeAlbum[0]))
+inspectBroken(home, (s) => s.hikeAlbum.shift())
+inspectBroken(dual, (s) => s.hikeAlbum.shift())
+inspectBroken(dual, (s) => (s.hikeShift.lens[4] = 100))
+const rising = start(7, 1406)
+assert.equal(H.air(rising).rise, 5)
+const caught = move(rising, 2)
+assert.equal(H.air(caught).block, '涨潮')
+refuse(caught, ...action(caught, 'move', 3, 100))
+refuse(caught, ...action(caught, 'move', 0, 100))
+const detour = play(move(move(caught, 1), 0), 'leave')
+assert.equal(detour.t - rising.t, 24 * 60)
+assert.equal(detour.walked, 0)
+const midnight = start(7, 1420)
+const cross = transit.play(midnight, 'walk').s
+assert.equal(W.day(cross), 2)
+assert.equal(cross.walked, 1)
+assert.equal(transit.play(cross, 'walk', 'porch').s.walked, 2)
+const broke = W.step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave').s
+broke.loc = 7
+assert.equal(broke.l.cash, 0)
+assert.equal(move(broke, 1).l.cash, 0)
+const none = require('./motors-service').transact(W.step(base, 'garage', 'review', 'sell').s, 'sell')
+none.loc = 7
+assert.equal(Garage.model(none), 'none')
+none.phoneOff = true
+none.p.charge = 0
+const noGear = shoot(play(move(none, 1), 'raise'))
+assert.equal(noGear.hikeAlbum.length, 1)
+assert.equal(noGear.p.charge, 0)
+const old = start()
+Transit.stroll(old, 'open', 45)
+assert.ok(W.validSave(old))
+const classic = transit.play(old, ...transit.command(old)).s
+assert.equal(classic.walked, 1)
+assert.equal(classic.t - old.t, 2700)
+for (const name of ['turn', 'far', 'block', 'porch'])
+  assert.equal(step(initial, 'walk', name).transitShift.which, name)
+const other = start(3)
+assert.equal(step(other, 'walk').transitShift.which, 'open')
+const gale = start(7, 720, 42)
+assert.ok(H.air(gale).block)
+refuse(gale, ...action(gale, 'move', 2, 100))
+const freezing = start(7, 120, 40)
+freezing.frost = {
+  at: freezing.t,
+  load: 59.9,
+  numb: 79,
+  residual: 0,
+  bite: 0,
+  seen: false,
+  damp: 0,
+  flare: 0,
+  pernio: 0,
+}
+const saved = move(freezing, 1)
+assert.ok(Frost.canShelter(saved))
+assert.equal(saved.hikeShift, undefined)
+assert.equal(saved.walked, 0)
+assert.ok(saved.t - freezing.t < 720)
+const last = start(7, 1439, 100)
+const end = move(last, 1)
+assert.equal(end.mode, 'end')
+assert.equal(end.t, W.end)
+assert.equal(end.hikeShift, undefined)
+assert.equal(end.walked, 0)
 console.log('Hike · ' + zones.length + ' places, ' + count + ' saves and replays verified.')

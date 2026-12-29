@@ -172,25 +172,90 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: repeating-linear-gradient(125deg, #12203085 0 2px, transparent 2px 6px), #111a24;
+  background: #0a17345c;
 }
-.hk-camera {
-  padding: 62px 10px 32px;
+.hk-world .hk-hands,
+.hk-world .hk-metal {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
 }
-.hk-optic {
-  width: min(100%, (100vh - 302px) * 1.6);
-  min-width: 220px;
-  text-align: center;
+.hk-rig {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  grid-template-areas: 'maker top snap' 'maker eye light' 'down focus light';
+  grid-template-columns: 98px minmax(0, 1fr) 130px;
+  grid-template-rows: 50px auto 78px;
+  width: min(calc(100% - 46px), 228px + (100vh - 223px) * 1.6);
+  margin-top: 18px;
+}
+.hk-rig > * {
+  position: relative;
 }
 .hk-etched {
+  grid-area: top;
+  color: #ffdfab;
+  letter-spacing: 0.06em;
+}
+.hk-maker {
+  grid-area: maker;
+  align-self: start;
+  margin-top: 55px;
+  color: #f3ce85;
+  line-height: 1.2;
   text-align: center;
-  letter-spacing: 0.08em;
-  color: #ffdf99;
-  margin-bottom: 10px;
+  border: 2px solid #b79865;
+  background: #241b1a;
+  padding: 4px;
+}
+.hk-focus {
+  grid-area: focus;
+  display: flex;
+  align-items: center;
+  width: 94%;
+  gap: 10px;
+  justify-self: center;
+}
+.hk-light {
+  grid-area: light;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 6px;
+}
+.hk-light button {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  cursor: grab;
+  touch-action: none;
+}
+.hk-light button:active {
+  cursor: grabbing;
+}
+.hk-light span {
+  position: absolute;
+  font-size: 1.2em;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+.hk-focus.hk-good,
+.hk-light.hk-good {
+  color: #91ffdf;
+}
+.hk-rig .hk-lower {
+  grid-area: down;
+  inset: auto;
+  position: relative;
 }
 .hk-window {
   position: relative;
   cursor: grab;
+  grid-area: eye;
+  width: 100%;
   aspect-ratio: 1.6;
   box-shadow:
     0 0 0 3px #090f1b,
@@ -254,43 +319,17 @@
   --outline: #82ffe0;
 }
 .hk-camera output {
-  position: relative;
-  display: inline-block;
-  inset: auto;
-  translate: none;
-  max-width: 100%;
-  padding: 3px 8px;
-  margin-top: 12px;
+  position: absolute;
+  translate: -50% 0;
+  max-width: 95%;
+  padding: 5px 8px;
+  bottom: 7%;
 }
-.hk-rack {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 740px);
-  padding: 8px 16px;
-  border: 2px solid #07101b;
-  box-shadow:
-    inset 0 3px #718097,
-    inset 0 -3px #172230,
-    0 3px #050b14;
-  background: #354355;
-}
-.hk-controls {
-  flex: 1;
-  min-width: 0;
-}
-.hk-controls label {
-  height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.hk-controls input {
+.hk-focus input {
   appearance: none;
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 37px;
   background:
     repeating-linear-gradient(90deg, #8196a8 0 2px, transparent 2px 10px) center/100% 14px no-repeat,
     #0e1624;
@@ -298,10 +337,10 @@
     0 2px #58667c,
     inset 0 3px #070e19;
 }
-.hk-controls input::-webkit-slider-thumb {
+.hk-focus input::-webkit-slider-thumb {
   appearance: none;
-  width: 20px;
-  height: 29px;
+  width: 24px;
+  height: 35px;
   background: linear-gradient(
     90deg,
     #9d683c 0 15%,
@@ -311,9 +350,6 @@
     #ffe6ad 85%
   );
 }
-.hk-controls .hk-good {
-  color: #81e7d1;
-}
 .hk-good input {
   outline: 2px solid #81e7d1;
 }
@@ -322,6 +358,9 @@
   position: static;
 }
 .hk-snap {
+  grid-area: snap;
+  top: 62px;
+  z-index: 1;
   background: #b94133;
   width: 66px;
   height: 66px;
@@ -341,15 +380,17 @@
   position: absolute;
   bottom: 10px;
   font-size: 0.95em;
-  color: #b7d0d7;
+  color: #dfeeed;
+  background: #0c192bd9;
+  padding: 4px 7px;
 }
 .hk-book figure {
   margin: 0;
-  width: min(90%, (100vh - 280px) * 1.6);
+  width: min(90%, (100vh - 228px) * 1.6);
   min-width: 245px;
   padding: clamp(7px, 2vw, 20px);
   color: #372631;
-  background: #ead8ac;
+  background: repeating-linear-gradient(91deg, #0001 0 1px, transparent 1px 89px), #f2dfb8;
   box-shadow:
     0 4px #917b62,
     0 8px #0007;
@@ -387,7 +428,7 @@
     transform: translate(-50%, 9px);
     font-size: 0.89em;
   }
-  .hk-signs .hk-sign:last-child {
+  .hk-signs .hk-sign[data-node='3'] {
     transform: translate(-58%, 9px);
   }
   .hk-signs [data-node='0'] {
@@ -406,64 +447,74 @@
   .hk-world .hk-hud {
     line-height: 1.18;
   }
-  .hk-rack {
-    gap: 9px;
-    padding: 7px;
+  .hk-rig {
+    width: min(100%, (100vh - 310px) * 1.6 + 30px);
+    min-width: 270px;
+    grid-template-areas: 'top top top' 'eye eye eye' 'focus focus focus' 'down light snap';
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 44px auto 60px 108px;
+    padding: 0 13px 12px;
   }
-  .hk-controls label {
-    gap: 4px;
+  .hk-maker {
+    display: none;
   }
-  .hk-rack .hk-lower {
-    padding: 4px;
+  .hk-light button {
+    width: 78px;
+    height: 78px;
+  }
+  .hk-light {
+    margin: 0;
+  }
+  .hk-focus input {
+    height: 36px;
   }
   .hk-snap {
-    height: 51px;
-    width: 51px;
+    top: 0;
+    width: 54px;
+    height: 54px;
   }
   .hk-keys {
-    font-size: 0.82em;
+    max-width: 100%;
     text-align: center;
-    padding-inline: 14px;
+    bottom: 3px;
+  }
+  .hk-camera output {
+    padding: 3px 6px;
   }
   .hk-book figure {
     margin-top: 32px;
   }
 }
 @media (max-height: 545px) and (min-width: 520px) {
-  .hk-camera {
-    padding: 5px 145px 5px 10px;
+  .hk-rig {
+    width: min(100%, (100vh - 94px) * 1.6 + 184px);
+    margin: 0;
+    grid-template-areas: 'maker top snap' 'maker eye light' 'down focus light';
+    grid-template-columns: 76px minmax(0, 1fr) 108px;
+    grid-template-rows: 36px auto 54px;
+    padding: 0;
   }
-  .hk-camera .hk-hud {
-    display: none;
+  .hk-rig .hk-snap {
+    top: 64px;
+    width: 44px;
+    height: 44px;
   }
-  .hk-optic {
-    width: min(100%, (100vh - 97px) * 1.6);
+  .hk-light button {
+    width: 78px;
+    height: 78px;
   }
-  .hk-rack {
-    position: absolute;
-    right: 8px;
-    bottom: 10px;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 132px;
-    padding: 8px;
+  .hk-light {
+    margin: 34px 4px 0 0;
   }
-  .hk-rack .hk-lower {
-    padding: 3px;
-  }
-  .hk-controls {
-    order: -1;
-    flex-basis: 100%;
-  }
-  .hk-snap {
-    width: 46px;
-    height: 46px;
-  }
+  .hk-camera .hk-hud,
+  .hk-maker,
   .hk-keys {
     display: none;
   }
   .hk-world > output {
     bottom: 3px;
+    top: auto;
+    max-width: calc(100% - 205px);
   }
   .hk-tide {
     top: 54px;
@@ -475,5 +526,119 @@
     margin: 0;
     min-width: 0;
     width: min(100% - 228px, (100vh - 120px) * 1.6);
+  }
+}
+@media (max-height: 575px) and (max-width: 519px) {
+  .hk-camera .hk-keys {
+    display: none;
+  }
+  .hk-camera .hk-hud {
+    top: 6px;
+    padding: 3px 6px;
+  }
+  .hk-rig {
+    margin-top: 52px;
+  }
+}
+.hk-hood {
+  grid-area: maker;
+  align-self: start;
+  margin-top: 95px;
+  background: #824032;
+  color: #ffecb6;
+  border: 2px solid #e7b673;
+  padding: 10px 8px;
+  position: relative;
+  z-index: 1;
+}
+.hk-dual .hk-window b {
+  inset: 31% 57% 49% 23%;
+}
+.hk-dual .hk-window em {
+  inset: 47% 23% 35% 57%;
+  height: auto;
+  width: auto;
+  translate: 0;
+  background: none;
+  border: 2px dashed var(--outline);
+}
+.hk-dual .hk-slide {
+  grid-area: eye;
+  z-index: 1;
+  align-self: start;
+  background: #0a152bdd;
+  width: min(65%, 450px);
+  padding: 2px 10px;
+}
+.hk-dual .hk-slide input {
+  height: 32px;
+}
+.hk-book small {
+  color: #774632;
+  font-size: 0.9em;
+}
+@media (max-width: 740px) {
+  .hk-hood {
+    position: absolute;
+    top: 35px;
+    left: 13px;
+    margin: 0;
+    padding: 4px;
+    font-size: 0.94em;
+    min-height: 41px;
+  }
+  .hk-dual .hk-slide {
+    margin-left: 22%;
+    width: 72%;
+  }
+  .hk-dual .hk-window b {
+    inset: 32% 58% 48% 23%;
+  }
+}
+@media (max-height: 545px) {
+  .hk-world .hk-hands {
+    display: none;
+  }
+  .hk-dual .hk-slide {
+    width: 72%;
+    margin-left: 18%;
+  }
+}
+.hk-look {
+  position: absolute;
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+}
+.hk-memo {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: #412a23;
+  color: #ffda9d;
+  padding: 7px;
+  border: 1px solid #ffbe62;
+  min-height: 44px;
+}
+.hk-tide {
+  max-width: calc(100% - 440px);
+}
+@media (max-width: 810px) {
+  .hk-tide {
+    max-width: calc(100% - 24px);
+    top: 75px;
+    left: 12px;
+    right: auto;
+    font-size: 0.95em;
+  }
+}
+@media (max-width: 520px) {
+  .hk-world > output {
+    top: 144px;
+  }
+  .hk-tide {
+    font-size: 0.88em;
+    line-height: 1.14;
   }
 }
