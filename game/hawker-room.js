@@ -43,11 +43,16 @@
       entry = true
     }
     if (a === 'collect' || a === 'leave' || a === 'quit' || (a === 'hand' && !s.hawkerShift)) {
-      done = before.hawkerShift.kind
+      done = a === 'leave' ? 'discard' : before.hawkerShift.kind
       focus = ''
       speech =
-        events.findLast((e) => e.title.includes(' · ') || e.title === '交班小摊' || e.title === '转给下一位')
-          ?.text || ''
+        events.findLast(
+          (e) =>
+            e.title === '交班小摊' ||
+            e.title === '转给下一位' ||
+            e.title.startsWith('签收 · ') ||
+            e.title.startsWith(Stalls.local(before).name + ' · ')
+        )?.text || ''
       mode = done === 'wok' ? 'hire' : 'front'
       entry = true
     } else if (a === 'hand') {
@@ -58,6 +63,11 @@
         ''
     } else if (a === 'flip' && events.find((e) => e.title === '灶边帮工'))
       reason = '油烟冲到棚上了，帮工分去 ¥2。关火，把焦壳铲掉。'
+    if (a === 'cider' || a === 'release' || a === 'offer') {
+      guest = -1
+      entry = true
+    }
+    if (a === 'offer') speech = events.find((e) => e.title.includes('寄放的果浆'))?.text || ''
     if (a === 'fire' && b === '0') speech = ''
   }
   function reject(message) {
@@ -104,36 +114,33 @@
     if (a === 'cancel') focus = done = ''
     if (a === 'quit') quit = !quit
     if (a === 'guest') guest = Number(b)
-    if (a === 'back') speech = '连盒里这把面倒回原锅，葱花和筷子先留在案上。'
-    if (a === 'pan') {
-      const r = H.replay(s)
-      speech = r.pan.count
-        ? r.pan.count + ' 份。' + H.sauce(r.pan.soy) + '，' + H.styles[r.pan.brown] + '。'
-        : '一锅容两份。两位口味对得上，能并锅炒。'
-    }
   }
   function model(s) {
     const scale = Math.max(1, Math.min(2.5, Math.min(innerWidth / 552, innerHeight / 420)))
     const w = Math.round(innerWidth / scale),
       h = Math.round(innerHeight / scale)
-    const narrow = innerWidth < 670 || innerWidth < innerHeight * 0.97
-    const short = innerHeight < 470
+    const short = innerHeight < 470 && innerWidth >= 500
+    const narrow = !short && (innerWidth < 670 || innerWidth < innerHeight * 0.97)
     const big = document.body.classList.contains('large')
     const font = Math.round(
-      (narrow ? Math.max(13, Math.min(16, innerWidth / 24)) : Math.max(14, Math.min(21, innerWidth / 76))) *
-        (big ? 1.15 : 1)
+      (short
+        ? 12.6
+        : narrow
+          ? Math.max(13, Math.min(16, innerWidth / 24))
+          : Math.max(14, Math.min(21, innerWidth / 76))) * (big ? 1.15 : 1)
     )
-    const p = s.hawkerShift
+    const shift = s.hawkerShift
     const q = Stalls.local(s)
-    const work = p?.kind === 'wok'
+    const work = shift?.kind === 'wok'
     const hire = work || mode === 'hire'
     const day = W.minute(s) >= 390 && W.minute(s) < 1020
     const weather = W.weather(s)
     const open = !q.closed && W.minute(s) >= q.start && W.minute(s) < q.end
     const menu = Stalls.menu(s, q)
     const r = work ? H.replay(s) : null
+    const p = r?.glass || shift
     const m = H.drink(p?.kind) ? H.brew(p) : null
-    const yard = Math.round(h * (work ? (narrow ? 0.292 : 0.321) : narrow ? 0.432 : 0.565))
+    const yard = Math.round(h * (work ? (short ? 0.275 : narrow ? 0.292 : 0.321) : narrow ? 0.432 : 0.565))
     const a = Math.min((w - 4) / (narrow ? 504 : 625), (yard - (narrow ? 45 / scale : 8)) / 233)
     const truck = { x: Math.round(w / 2 - 292 * a), y: Math.round(yard - 231 * a), a }
     const items = []
@@ -185,8 +192,8 @@
       pad: font / scale,
     }
   }
-  function tavern(m) {
-    const { w, h, q, narrow, hire, open, s, spot, truck, text, short, p } = m
+  function cart(m) {
+    const { w, q, narrow, hire, open, s, spot, truck, text, short, p } = m
     const { x, y, a } = truck
     const sign = hire ? '街角炒面' : q.name
     const title = 'font-size:' + Math.max(m.font, Math.floor(18 * a * m.scale)) + 'px'
@@ -258,7 +265,6 @@
           '准时 ' + wait.clean + ' 批　复核 ' + wait.errors + ' 批　' + (vendor.rated ? '优先派单' : '普通派单')
         )
     }
-    m.lineY = h * 0.967
   }
   function row(m, list, two = false) {
     const { w, yard, h, narrow, spot, pad, short } = m
@@ -273,7 +279,7 @@
       const height = Math.min(step - (grid ? 1.9 : 2.25) * pad, size * 0.78)
       const x = (w - area) / 2 + size * (0.5 + (i % cols)),
         y = yard + step * Math.floor(i / cols) + step * 0.5 - pad * (grid ? 0.72 : 0.67)
-      spot(id, art, x, y, size * 0.93, height, label, action, { tag: 'paper', ...props })
+      spot(id, art, x, y, Math.min(height * 1.36, size * 0.93), height, label, action, { tag: 'paper', ...props })
     })
   }
   function route(m) {
@@ -288,7 +294,9 @@
         options.map((o) => [
           'route' + o.z,
           'ticket',
-          W.zones[o.z][0] + ' · ' + o.food + '<br>' + Stalls.range(o) + '　' + cash(o.price),
+          m.narrow
+            ? W.zones[o.z][0] + '<br>' + o.food + ' ' + cash(o.price) + '<br>' + Stalls.range(o)
+            : W.zones[o.z][0] + ' · ' + o.food + '<br>' + Stalls.range(o) + '　' + cash(o.price),
           'nav:area:' + o.z,
           { aria: W.zones[o.z][0] + ' 路上 ' + o.min + ' 分钟 路耗 ' + cash(o.fee) },
         ])
@@ -321,6 +329,11 @@
         ],
       ])
       m.info = issue || about + (q.limited && focus !== 'half' ? '。收热食票。' : '。钱递到窗口就开做。')
+      return
+    }
+    if (done === 'discard') {
+      row(m, [['receipt', 'ticket', '东西留在摊上<br>再看看', see('front')]])
+      m.info = '摊主把纸票压回钱匣，空出手接下一单。'
       return
     }
     if (done) {
@@ -461,17 +474,36 @@
         row(m, [['bowl', 'bowl', '趁热吃', go('collect')]])
         m.info = p.ladle === 'rim' ? '短柄勺垫在碗沿，别烫了手。' : '坐一下吧，我给你留个背风的位置。'
       } else {
-        row(m, [
-          ['rim', 'pot', rim, go('ladle', 'rim'), { drag: 'rim' }],
-          ['bowl', 'bowl', '接碗', go('collect')],
-          ['middle', 'pot', middle, go('ladle', 'middle'), { drag: 'middle' }],
+        const span = Math.min(w * 0.6, (h - yard - 5.3 * pad) * 1.42)
+        const x = w / 2 - span * 0.28
+        const y = yard + (h - yard - 3.8 * pad) / 2
+        spot('stew', 'pot', x, y, span, span * 0.75, '', '')
+        for (const [id, offset, label] of [
+          ['rim', -0.24, rim],
+          ['middle', 0.21, middle],
         ])
-        m.info = '锅边还是锅心？挑一勺盛到碗里。'
+          spot(
+            id,
+            '',
+            x + span * offset,
+            y,
+            span * 0.45,
+            span * 0.74,
+            narrow || m.short ? label.slice(0, 2) : label,
+            go('ladle', id),
+            { drag: id, tag: 'paper', aria: label }
+          )
+        spot('bowl', 'bowl', x + span * 0.793, y + span * 0.074, span * 0.6, span * 0.61, '接碗', go('collect'), {
+          tag: 'paper',
+        })
+        m.info = q.recipe.meals
+          ? '锅边一层锅巴，锅心还软。挑一勺盛到碗里。'
+          : '汤面浮着油花，汤底还有菜。挑一勺盛到碗里。'
       }
     } else if (p.kind === 'half') {
       if (!p.open) {
         row(m, [['sleeve', 'lunch', '撕开纸套', go('sleeve'), { drag: 'sleeve' }]])
-        m.info = q.half ? '还剩一盒。封口那条别动，撕外面的红纸。' : '分两盒卖，撕红纸条就行，别揭封口。'
+        m.info = q.half ? '分两盒卖，撕红纸条就行，别揭封口。' : '还剩一盒。封口那条别动，撕外面的红纸。'
       } else if (!p.wrap) {
         row(m, [
           ['fold', 'fold', '折报纸', go('wrap', 'fold'), { drag: 'fold' }],
@@ -484,13 +516,21 @@
         m.info = '封签还在。' + Pantry.tag(m.s) + '。'
       }
     } else {
-      const seat = p.kind === 'cup' && !p.seated && H.windy(m.s, p.at)
+      const seat = p.kind === 'cup' && !p.seated && (m.r ? m.r.wind : H.windy(m.s, p.at))
       const ready = !mix.left && mix.juice
       const amount = Math.min(3 * mix.n - mix.juice, mix.left, mix.juice ? mix.n : 2 * mix.n)
-      const center = seat ? '压进杯托' : ready ? (p.kind === 'cup' ? '捧杯喝' : '拧紧壶盖') : names[p.kind]
+      const center = seat
+        ? '压进杯托'
+        : ready
+          ? m.work
+            ? '递给' + H.rush(m.r).name
+            : p.kind === 'cup'
+              ? '捧杯喝'
+              : '拧紧壶盖'
+          : names[p.kind]
       const height = h - yard
-      const y = yard + height * 0.324
-      const itemH = Math.min(height * 0.59, w * 0.266)
+      const y = yard + height * (m.work ? 0.394 : 0.324)
+      const itemH = Math.min(height * (m.work ? 0.47 : 0.59), w * 0.266)
       spot(
         'press',
         'press',
@@ -521,19 +561,30 @@
         w * 0.29,
         itemH,
         center + '<br>' + mix.level * 25 + ' ml',
-        seat ? go('seat') : go('collect'),
+        seat ? go('seat') : go(m.work ? 'offer' : 'collect'),
         { tag: ready ? 'paper' : '', drag: 'drink' }
       )
       const dh = Math.max(44 / m.scale, 2.5 * pad)
       spot(
         'drain',
         '',
-        w * 0.5,
+        w * 0.33,
         yard + height * 0.797,
-        Math.min(w * 0.44, 10 * pad),
+        Math.min(w * 0.314, 10 * pad),
         dh,
         '回流 25 ml',
         go('drain', 1),
+        { tag: 'valve' }
+      )
+      spot(
+        'thin',
+        '',
+        w * 0.67,
+        yard + height * 0.797,
+        Math.min(w * 0.314, 10 * pad),
+        dh,
+        '冲淡一格',
+        go('thin'),
         { tag: 'valve' }
       )
       m.info = seat
@@ -548,14 +599,14 @@
   function cooking(m) {
     const { r, w, h, pad, narrow, short, yard, spot, text } = m
     const { pan, box, guests, served } = r
-    const selected = guests[guest] && !served.includes(guest) ? guests[guest] : H.need(r)
-    const top = short ? 37 : 44 / m.scale
-    const step = (w * (narrow ? 0.975 : 0.82)) / guests.length
-    const start = (w - step * guests.length) / 2
+    const selected = r.glass ? H.rush(r) : guests[guest] && !served.includes(guest) ? guests[guest] : H.need(r)
+    const top = short ? 23 : 42 / m.scale
+    const step = (short ? w - 124 / m.scale : w * (narrow ? 0.975 : 0.82)) / guests.length
+    const start = short ? 6 : (w - step * guests.length) / 2
     for (const g of guests) {
       const gone = served.includes(g.i)
       const chosen = selected === g
-      const label = gone ? '已取' : (g.urgent && !served.length ? '赶车' : '') + g.name
+      const label = gone ? '已取' : (g.urgent && H.due(r) ? '赶车' : '') + g.name
       const label2 = box && !gone ? '递给' + g.name : label
       const x = start + (g.i + 0.5) * step
       spot(
@@ -566,7 +617,15 @@
         step * 0.96,
         yard - top - 2,
         label2,
-        gone ? '' : box ? go('hand', g.i) : see('guest', g.i),
+        gone
+          ? ''
+          : r.glass
+            ? g.urgent && r.glass.kind !== 'ask'
+              ? go('offer')
+              : ''
+            : box
+              ? go('hand', g.i)
+              : see('guest', g.i),
         {
           gone,
           chosen,
@@ -578,20 +637,50 @@
       )
     }
     const isBad = pan.brown >= 7
+    const hot = r.fire && !isBad && pan.brown + H.strength(r, true) >= 7
     const stove =
       (pan.count ? pan.count + ' 份 · ' + H.styles[pan.brown] + '　' + H.sauce(pan.soy) : '空锅') +
       (r.wind && !r.flap ? ' · 风压火' : '')
-    const order = (selected.urgent && !served.length ? '赶车 · ' : '') + selected.name + '　' + selected.request
-    const speak = (narrow || short ? '' : selected.hello) + order
-    const rail = Math.max(narrow ? 3.1 * pad : 2.2 * pad, 26)
+    const order = (selected.urgent && H.due(r) ? '赶车 · ' : '') + selected.name + '　' + selected.request
+    const speak = r.glass
+      ? selected.name + '　' + selected.drinkLine
+      : (narrow || short ? '' : selected.hello) + order
+    const rail = short ? 1.72 * pad : Math.max(narrow ? 3.1 * pad : 2.2 * pad, 26)
     const startY = yard + rail
-    const bottom = h - (narrow ? 3.65 : short ? 2.2 : 2.55) * pad
+    if (r.glass) {
+      text('hw-order', w * 0.5, yard + rail / 2, t(speak), w * 0.99)
+      const mix = { ...m, yard: startY }
+      if (r.glass.kind === 'ask') {
+        row(mix, [
+          ['cup', 'cup', '纸杯<br>275 ml', go('vessel', 'cup')],
+          ['flask', 'flask', '客壶<br>550 ml', go('vessel', 'flask')],
+        ])
+        m.info = '客人自带了苹果浆。兑一杯用 3 分，装满壶用 5 分。'
+      } else {
+        paid(mix)
+        m.info = mix.info
+      }
+      spot(
+        'release',
+        '',
+        w * 0.5,
+        startY + pad * (short ? 1.03 : 1.75),
+        Math.min(w * 0.48, 12 * pad),
+        Math.max((short ? 28 : 44) / m.scale, 2 * pad),
+        short ? '回灶' : '退还果浆 · 回灶',
+        go('release'),
+        { tag: 'valve' }
+      )
+      return
+    }
+    m.scorch = hot
+    const bottom = h - (narrow ? 3.65 : short ? 1.83 : 2.55) * pad
     const full = bottom - startY
     const side = narrow ? w * 0.234 : w * 0.235
     const cx = w * 0.5
     const span = w - side * 2
     m.burner = { x: cx, y: startY + full / 2, w: span, h: full }
-    const sz = Math.max(41 / m.scale, Math.min(3.1 * pad, full * 0.23))
+    const sz = Math.max((short ? 33 : 41) / m.scale, Math.min(3.1 * pad, full * 0.23))
     const x1 = side / 2,
       x2 = w - x1
     const wy = full - sz - pad * 1.8
@@ -602,18 +691,23 @@
         'hw-glance',
         w * 0.5,
         15 / m.scale + pad * 0.57,
-        '应结 ' + cash(Vendor.receipt(r.q).gross - r.misses * 2) + '　已交 ' + served.length + ' / ' + r.q.n
+        '应结 ' +
+          cash(Vendor.receipt(r.q).gross - (r.past + r.misses) * 2) +
+          '　已交 ' +
+          served.length +
+          ' / ' +
+          r.q.n
       )
-    text('hw-flavor' + (isBad ? ' smoke' : ''), cx, startY + pad * 1.18, t(stove), span * 0.95)
+    text('hw-flavor' + (isBad || hot ? ' smoke' : ''), cx, startY + pad * 1.18, t(stove), span * 0.95)
     spot('wok', 'wok', cx, startY + pad * 1.92 + wy * 0.5, span * 0.97, wy, '', go('flip', 'low'), {
       drag: 'wok',
       aria: '轻颠锅 ' + stove,
     })
-    const hY = startY + pad * 1.92 + wy * 0.813
+    const hY = startY + pad * 1.92 + wy * 0.5 + Math.min(wy, span * 0.626) * 0.351
     spot(
       'handle',
       '',
-      cx - Math.min(span * 0.3, wy * 0.46),
+      cx - Math.min(span * 0.328, wy * 0.512),
       hY,
       Math.min(span * 0.45, offset * 1.7),
       Math.max(42 / m.scale, wy * 0.28),
@@ -646,19 +740,31 @@
         go('fire', i),
         { number: i, role: 'fire', drag: 'fire', chosen: r.fire === i }
       )
-    const l = full / (narrow ? 5 : 3)
+    const offer = H.canOffer(r)
+    const l = full / (narrow ? (offer ? 6 : 5) : 3)
     const prep = (id, label, a, index) => {
       const left = narrow || index % 2 === 0
       const x = narrow ? x1 : side * (left ? 0.26 : 0.74)
-      const ww = narrow || index === 4 ? side * 0.96 : side * 0.49
+      const ww = narrow || (index === 4 && !offer) ? side * 0.96 : side * 0.49
       const y = startY + l * ((narrow ? index : Math.floor(index / 2)) + 0.44)
-      spot(id, id, index === 4 ? x1 : x, y, ww, l * 0.84, label, go(a), { drag: id })
+      spot(
+        id,
+        id,
+        index === 4 && !offer ? x1 : x,
+        y,
+        ww,
+        l * 0.84,
+        label,
+        go(a),
+        id === 'press' ? { tag: 'brass' } : { drag: id }
+      )
     }
     prep('nest', '下面', 'nest', 0)
     prep('greens', '下菜', 'greens', 1)
     prep('soy', '淋酱', 'soy', 2)
     prep('splash', '点水', 'splash', 3)
     prep('flap', r.flap ? '撤挡板' : '挡风', 'flap', 4)
+    if (offer) prep('press', '寄存果浆', 'cider', 5)
     spot(
       'box',
       'box',
@@ -697,22 +803,31 @@
       ? H.problem(box, selected) || '递给' + selected.name + '。点纸盒能倒回锅里。'
       : !pan.count
         ? !served.length
-          ? '赶车的先拿。面和菜下锅，两份能合炒。'
+          ? offer
+            ? r.fire
+              ? '灶上亮着火，先炒赶车那份。关火能帮兑苹果水。'
+              : '先炒赶车那份，或帮兑果浆，能多等一盒。'
+            : r.refill
+              ? '客人捂着苹果水，愿意多等一盒。'
+              : '面和菜都下锅，两份能合炒。'
           : '案上还剩 ' + (r.q.n - r.loaded) + ' 份面。'
         : !pan.greens
           ? '面饼在锅里，抓一把圆白菜。'
           : isBad
             ? '压住焦边，关火再铲。'
-            : !r.fire && pan.brown < 3
-              ? '拧火。锅心轻颠，拉柄扬锅。'
-              : pan.brown < 3
-                ? '轻颠炒松，扬锅收干。两份面吃火。'
-                : !pan.soy
-                  ? '还没淋酱。薄酱一勺，浓酱两勺。'
-                  : pan.brown >= 5
-                    ? '关火装盒。点水会焖软，也会冲掉一层酱。'
-                    : '要脆边就再颠，想装盒先关火。'
-    m.lineY = h * 0.969
+            : hot
+              ? pan.brown + H.strength(r) >= 7
+                ? '锅底快干了，再颠就冒烟。关火再装盒。'
+                : '火苗窜上来了。轻颠还行，扬锅会冒烟。'
+              : !r.fire && pan.brown < 3
+                ? '拧火。锅心轻颠，拉柄扬锅。'
+                : pan.brown < 3
+                  ? '轻颠炒松，扬锅收干。两份面吃火。'
+                  : !pan.soy
+                    ? '还没淋酱。薄酱一勺，浓酱两勺。'
+                    : pan.brown >= 5
+                      ? '关火装盒。点水会焖软，也会冲掉一层酱。'
+                      : '要脆边就再颠，想装盒先关火。'
   }
   function tag(m, o) {
     const xy =
@@ -747,15 +862,16 @@
     const { p, q, hire, work, w, h, narrow, weather, notes, items, font } = v
     if (work) cooking(v)
     else {
-      tavern(v)
+      cart(v)
       if (hire) job(v)
       else if (p) paid(v)
       else corner(v)
     }
-    const location = hire ? '街角炒面' : narrow ? q.name : W.zones[s.loc][0] + ' · ' + q.name
-    const label = narrow
-      ? weather.temp + '°'
-      : weather.sky + ' ' + weather.temp + '°C　' + weather.dir + ' ' + weather.wind + ' m/s'
+    const location = hire ? '街角炒面' : narrow || v.short ? q.name : W.zones[s.loc][0] + ' · ' + q.name
+    const label =
+      narrow || v.short
+        ? weather.temp + '°'
+        : weather.sky + ' ' + weather.temp + '°C　' + weather.dir + ' ' + weather.wind + ' m/s'
     const hud =
       '<div class="hw-meta"><b>' +
       location +
@@ -763,7 +879,7 @@
       W.clock(s.t) +
       '</time> ' +
       label +
-      (narrow ? '' : '　' + cash(s.l.cash / 100)) +
+      (narrow || v.short ? '' : '　' + cash(s.l.cash / 100)) +
       '</div>'
     const exit = p
       ? '<button class="hw-return" data-go="' +
@@ -790,7 +906,7 @@
     const cls =
       'hw-world' +
       (entry ? ' hw-enter' : '') +
-      (work ? ' hw-work' : '') +
+      (work && !v.r?.glass ? ' hw-work' : '') +
       (narrow ? ' hw-narrow' : '') +
       (v.short ? ' hw-short' : '')
     const size = '--hw-font:' + font + 'px;--hw-scale:' + w / h
@@ -897,6 +1013,9 @@
         )
         write((d.type === 'press' ? '苹果原汁' : '热水') + ' ' + d.quantity * 25 + ' ml　松手落杯')
         painter.refresh()
+      } else if (d.type === 'rim' || d.type === 'middle') {
+        d.pointer = [e.clientX / v.scale, e.clientY / v.scale]
+        painter.refresh()
       } else if (d.type === 'wok') {
         write(aim === 'box' ? '斜过锅沿装一盒' : d.pull > 0.6 ? '扬锅' : '轻颠')
         painter.refresh()
@@ -952,6 +1071,7 @@
           (Math.abs(dx) < d.el.offsetWidth * 0.47 && Math.abs(dy) < d.el.offsetHeight))
       )
         return send(go(type, d.quantity))
+      if (type === 'drink' && v.r?.glass && target?.role === 'person' && target.action) return send(target.action)
       if (type === 'box' && v.r.box) {
         if (target?.role === 'person' && target.action) return send(target.action)
         if (hit === 'wok') return send(go('back'))
@@ -1004,7 +1124,7 @@
           if (near) by(near.id)?.focus()
           return
         }
-        if (quit || !v.work) return
+        if (quit || !v.work || v.r?.glass) return
         const id = {
           1: 'fire1',
           2: 'fire2',
