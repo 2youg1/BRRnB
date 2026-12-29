@@ -21,7 +21,7 @@ function tipsy(dose, seed = 2030, hour = 18, loc = 2) {
 }
 function step(s, ...args) {
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
+  const r = require('./camp-driver.js').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
   assert.deepEqual(s, before)
   assert.ok(saved(r.s), args.join(' ') + ' ' + W.when(r.s.t))

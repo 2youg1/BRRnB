@@ -135,7 +135,7 @@ def test(browser, url, work):
     assert page.locator('.kb-preset[aria-pressed="true"][data-go="nav:rest:360"]').count()==1
     assert not page.locator('.sheet header [data-go="back"]').count()
     quote = page.evaluate('s=>W.sleepPlan(s,"park",0,360)',paid)
-    click("sleep:park:360")
+    web["park"](game, "sleep:park:360")
     text = page.locator(".confirm").inner_text()
     sound = page.evaluate('s=>Repose.here(s,"park")',paid)
     for word in ("6 小时",sound,quote["feel"],"¥"+str(quote["fee"])):
@@ -143,9 +143,10 @@ def test(browser, url, work):
     if quote["noise"] and quote["noise"] != sound:
         assert quote["noise"] not in text, text
     layout()
-    click("no")
+    click("no", "camp:leave")
     assert data()==paid
-    click("sleep:park:360","yes")
+    web["park"](game, "sleep:park:360")
+    click("yes")
     slept = data()
     assert slept["nights"] == 1 and slept["dream"]["kind"] == "park"
     assert 45 <= slept["dream"]["minutes"] <= 360

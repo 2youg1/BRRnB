@@ -193,6 +193,7 @@
     return p
   }
   function arrive(s, from, api) {
+    delete s.campBay
     if (!vehicle(s)) return
     const p = ensure(s)
     if (from !== s.loc) api?.note?.(s, site(s)[0], summary(s))
@@ -248,7 +249,7 @@
     !!(
       (s.bench?.job && ['trade', 'academy', 'local'].includes(s.bench.job.kind)) ||
       (s.job && s.loaded) ||
-      globalThis.Venues?.active(s)
+      (globalThis.Venues?.active(s) && !s.campShift)
     )
   function patrol(s, p, z, t) {
     const [, chance, lot] = sites[z]
@@ -368,6 +369,10 @@
     const due = manual ? s.t : p.next
     p.checkout = 0
     p.position = spot.id
+    if (['move', 'yard', 'tow', 'impound'].includes(spot.id)) {
+      delete s.campBay
+      delete s.campShift
+    }
     p.scan = p.next = due + (spot.span + (manual ? spot.min : 0)) * 60
     if (spot.id === 'yard') p.yardUntil = due + D
     if (spot.high) {
@@ -688,6 +693,9 @@
       s.refueling ||
       s.asleep ||
       s.recline ||
+      (s.campShift &&
+        ['park', 'heat', 'lot', 'warm', 'plain'].includes(s.campShift.kind) &&
+        s.t <= s.campShift.at + 45 * 60) ||
       ['owner', 'roadside'].includes(s.workshopShift?.id) ||
       s.labor === 'drive' ||
       work(s)
@@ -845,6 +853,7 @@
       '</p></div>' +
       ticket +
       hide +
+      row('nav:rest', '过夜 · 看车位', '车里安顿，或到附近找一间房', '', 'night') +
       receipt +
       board(s, ui) +
       note('休息泊位至少三小时，票面时间内可再睡。到点后还能停车三小时。') +

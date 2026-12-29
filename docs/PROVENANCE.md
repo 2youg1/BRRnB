@@ -33,6 +33,8 @@
 
 - 洗衣机、衣物、洗护工具和南湾的袖口台由项目内的[绘图代码](../game/laundry-art.js)和[样式](../game/laundry.css)绘制，操作声取自已有拟音。
 
+- [停车场绘图](../game/camp-art.js)和[交互动画](../game/camp.css)由项目内代码绘制。街灯、厢车、值守员、风挡、班车和寝具均为原创 SVG。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

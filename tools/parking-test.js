@@ -420,11 +420,11 @@ console.log(
 )
 function act(s, ...cmd) {
   const before = copy(s)
-  const r = W.step(s, ...cmd)
+  const r = require('./camp-driver.js').play(s, ...cmd)
   assert.equal(r.error, undefined, cmd + ' ' + r.error)
   assert.deepEqual(before, copy(s))
   assert.ok(W.validSave(copy(r.s)), cmd.join('/'))
-  assert.deepEqual(copy(W.step(W.restore(before), ...cmd).s), copy(r.s))
+  assert.deepEqual(copy(require('./camp-driver.js').play(W.restore(before), ...cmd).s), copy(r.s))
   return r.s
 }
 function fixture(seed) {

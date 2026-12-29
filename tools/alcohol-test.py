@@ -78,7 +78,9 @@ def test_street(browser, base, _work):
             assert game.data()['loc'] == 3
     load(game, 31, 22, 85, 100)
     page.locator('.feel-summary').click()
-    go('nav:quick:water', 'care:water', 'nav:rest', 'nav:rest:480', 'sleep:park:480', 'yes')
+    go('nav:quick:water', 'care:water', 'nav:rest', 'nav:rest:480')
+    web['park'](game, 'sleep:park:480')
+    go('yes')
     woke = game.data()
     assert woke['dream']['reason'] == 'urge' and 45 <= woke['dream']['minutes'] < 480
     assert 0 < woke['metabolism']['dose'] < 70

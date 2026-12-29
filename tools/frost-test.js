@@ -195,7 +195,7 @@ function chronic() {
 }
 
 function step(s, ...args) {
-  const result = W.step(s, ...args)
+  const result = require('./camp-driver.js').play(s, ...args)
   assert.equal(result.error, undefined, args.join(' '))
   assert.ok(W.validSave(copy(result.s)))
   return result.s

@@ -438,6 +438,17 @@ function action(old, s, args, still = false) {
     else if (key === 'serve' || key === 'collect') gesture('hand')
     else if (key === 'clean') gesture('canvas')
     else gesture(key === 'take' || key === 'order' ? 'pencil' : 'tap')
+  } else if (cmd === 'camp') {
+    if (key === 'roll') {
+      const bump = s.campShift && Camp.track(s).bump
+      if (bump) gesture('latch')
+      else play('commute', 0, 0.045, 1.12, 0, 0.21)
+    } else if (key === 'brake' || key === 'stay') gesture('clasp')
+    else if (key === 'listen') gesture('motor')
+    else if (key === 'wipe') gesture('mist')
+    else if (key === 'vent' || key === 'steer') gesture('dial')
+    else if (key === 'leave') gesture('latch')
+    else gesture('canvas')
   } else if (cmd === 'laundry') {
     if (key === 'load') gesture('latch')
     else if (key === 'coin') gesture('pin')
