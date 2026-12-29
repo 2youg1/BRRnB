@@ -32,7 +32,22 @@ def photo(game, name):
     assert not page.locator("#world").is_visible()
     assert not page.locator("#panels > .veil").count()
     page.screenshot(path=web["root"] / "local" / ("bath-" + name + ".png"))
+    hidden = page.evaluate("""() => [...document.querySelectorAll('.bt-room button, .bt-label span, .bt-room .bt-text, .bt-name, .bt-code')].filter(el=>{
+        const b=el.getBoundingClientRect()
+        if(b.width===0 || b.height===0)return false
+        const at = document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
+        return b.left < -1 || b.right > innerWidth+1 || b.top < -1 || b.bottom > innerHeight+1 ||
+            (el.tagName==='BUTTON' && at?.closest('button')!==el)
+    }).map(el=>el.dataset.go || el.textContent)""")
+    assert not hidden, (name, hidden)
     assert page.evaluate("key => W.validSave(JSON.parse(localStorage.getItem(key)))", key)
+
+
+def moving(game):
+    layer = game.page.locator(".bt-room canvas").last
+    before = layer.evaluate("e=>e.toDataURL()")
+    game.page.wait_for_timeout(315)
+    return before != layer.evaluate("e=>e.toDataURL()")
 
 
 def stroke(page, selector, dx, dy):
@@ -56,6 +71,12 @@ def desktop(browser, url, _):
     assert data()["l"]["cash"] == before["l"]["cash"]
     photo(game, "pay")
     tag = data()["bathShift"]["tag"]
+    punch = game.button(f"bath:punch:{tag}").bounding_box()
+    page.mouse.move(punch["x"]+punch["width"]*.5, punch["y"]+punch["height"]*.5)
+    page.mouse.down()
+    web["freeze_and_return"](page)
+    page.mouse.up()
+    assert data()["l"] == before["l"]
     go(f"bath:punch:{tag}")
     photo(game, "shoes")
     go("bath:boots:1")
@@ -75,6 +96,10 @@ def desktop(browser, url, _):
     stroke(page, '[data-go="bathview:valve"]', .15, 0)
     stroke(page, '[data-go="bathview:heat"]', .085, 0)
     photo(game, "warm")
+    assert moving(game)
+    page.set_viewport_size(dict(width=667, height=375))
+    photo(game, "landscape")
+    page.set_viewport_size(dict(width=1280, height=720))
     game.button("bath:float:0").drag_to(game.button("bath:head:0"))
     assert ["float", "0"] in data()["bathShift"]["steps"]
     current = data()
@@ -91,7 +116,7 @@ def desktop(browser, url, _):
     stroke(page, '[data-go="bathview:left"]', 0, -.33)
     stroke(page, '[data-go="bathview:right"]', 0, .33)
     photo(game, "twist")
-    go("bath:hang")
+    game.button("bathview:left").drag_to(game.button("bath:hang"))
     photo(game, "rack")
     go(f"bath:dress:{tag}")
     photo(game, "result")
@@ -121,9 +146,14 @@ def mobile(browser, url, _):
     tap("bath:boots:1")
     tap("bath:head:2")
     tap("bathview:heat")
-    photo(game,"narrow-hot")
+    photo(game, "narrow-hot")
+    assert not moving(game)
     tap("bath:wet")
     photo(game, "narrow-pool")
+    game.page.set_viewport_size(dict(width=1366, height=768))
+    photo(game, "spring")
+    game.page.set_viewport_size(dict(width=320, height=568))
+    game.page.wait_for_timeout(140)
     assert game.button("bath:dip").count()
     tap("bathview:red", .5, .64)
     tap("bath:dip")
