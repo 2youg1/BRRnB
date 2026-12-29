@@ -1990,6 +1990,10 @@ body:not(.still) .br-stage:not(.br-closed) {
   .br-ticket:not(.br-inspect) :is(.br-title, .br-recipe) {
     display: none;
   }
+  .br-ticket.br-inspect {
+    max-height: calc(98% - var(--start));
+  }
+  .br-ticket.br-inspect ~ :is(.br-worktop, .br-call),
   .br-ticket.br-inspect .br-compact {
     display: none;
   }
@@ -2009,7 +2013,7 @@ body:not(.still) .br-stage:not(.br-closed) {
     color: inherit;
   }
   .br-worktop {
-    inset: calc(var(--start) + 3.85em) 3% 12%;
+    inset: calc(var(--start) + max(3.85em, var(--slip-height, 0px))) 3% 12%;
   }
   .br-quit {
     left: 8%;
@@ -2140,6 +2144,7 @@ body:not(.still) .br-stage:not(.br-closed) {
   }
   .br-dialog b {
     max-width: 4em;
+    text-wrap: balance;
   }
   .br-apron {
     height: 18%;
@@ -2319,7 +2324,7 @@ body:not(.still) .br-stage:not(.br-closed) {
     padding: 0.3em 0.42em;
   }
   .br-worktop {
-    top: calc(var(--start) + 3.6em);
+    top: calc(var(--start) + max(3.6em, var(--slip-height, 0px)));
   }
   .br-worktop:has(.br-implement) .br-vial span {
     font-size: 0.88em;
@@ -2371,7 +2376,7 @@ body:not(.still) .br-stage:not(.br-closed) {
   .br-stock:has(> :nth-child(6)) .br-vial i {
     display: inline;
   }
-  .br-lift {
+  .br-room .br-lift {
     right: 7%;
   }
   .br-lift span {
@@ -2689,11 +2694,18 @@ body:not(.still) .br-stage:not(.br-closed) {
   .br-track .br-pad span {
     font-size: 0.92em;
   }
+  .br-room:has(.br-cleanup) .br-quit {
+    left: 0;
+    width: 16%;
+  }
   .br-cleanup {
-    right: 2%;
-    top: 12%;
-    height: 10%;
-    width: 18%;
+    left: 20%;
+    top: 7%;
+    height: 11%;
+    width: 12%;
+  }
+  .br-cleanup span {
+    font-size: 0.85em;
   }
 }
 .br-last {
@@ -2792,8 +2804,29 @@ body:not(.still) .br-stage:not(.br-closed) {
     height: 16%;
     bottom: 29%;
   }
-  .br-route {
-    right: 10%;
+  .br-room .br-route {
+    right: auto;
+    left: 67%;
+    width: 10%;
+  }
+  .br-room .br-bell {
+    left: 54%;
+    width: 11%;
+  }
+  .br-room .br-show {
+    left: 42%;
+    width: 10%;
+  }
+  .br-room .br-soft {
+    left: 29%;
+    width: 11%;
+  }
+  .br-souvenir,
+  .br-empty {
+    left: 22%;
+    width: 7%;
+    bottom: 30%;
+    height: 14%;
   }
   .br-customer .br-chair .br-bill {
     width: 24%;

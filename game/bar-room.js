@@ -1329,8 +1329,11 @@
     abort = new AbortController()
     const { signal } = abort
     const canvas = stage.querySelector('.br-place')
+    const paper = stage.querySelector('.br-ticket:not(.br-inspect)')
     const redraw = () => {
-      if (!signal.aborted && stage.isConnected) BarPixels.interior(canvas, m.s, m.work)
+      if (signal.aborted || !stage.isConnected) return
+      if (paper) stage.style.setProperty('--slip-height', paper.offsetHeight + 9 + 'px')
+      BarPixels.interior(canvas, m.s, m.work)
     }
     const art = CampPixel.image(m.s.loc)
     if (!art.complete) art.addEventListener('load', redraw, { once: true, signal })
@@ -1338,6 +1341,7 @@
     BarPixels.paint(stage, m)
     resize = new ResizeObserver(redraw)
     resize.observe(stage)
+    if (paper) resize.observe(paper)
     const reduced = still || matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!stage.closest('[inert]')) gesturesOn(stage, play, reduced, signal)
     if (!reduced) {
