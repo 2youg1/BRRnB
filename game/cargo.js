@@ -98,17 +98,22 @@
     )
   }
 
-  function cab() {
+  function cab(paint) {
+    const shell = paint ? [edge, '#' + paint.cab, shade] : chrome
     let truck =
-      panel(3, 18, 35, 80, chrome) +
+      panel(3, 18, 35, 80, shell) +
       panel(1, 25, 5, 66, ['#507185', navy, shade]) +
-      panel(9, 13, 28, 90, chrome) +
+      panel(9, 13, 28, 90, shell) +
       rect(11, 16, 22, 84, '#718fa0') +
       path('M16 17H31V23H23V93H31V99H16V95H13V90H11V26H13V21H16Z', ink) +
       path('M17 19H29V22H21V94H29V97H17V91H14V87H13V29H14V24H17Z', '#1d4056') +
       path('M14 28H17V23H20V34H18V38H16V42H14ZM14 58H16V54H18V50H20V53H19V57H17V61H15V65H14Z', '#568ba0') +
-      panel(21, 23, 16, 70, chrome)
-    for (const x of [25, 29, 33]) truck += rect(x, 29, 1, 58, '#7896a6') + rect(x + 1, 30, 1, 56, edge)
+      panel(21, 23, 16, 70, shell)
+    for (const x of [25, 29, 33]) truck += rect(x, 29, 1, 58, '#10244345') + rect(x + 1, 30, 1, 56, '#ffffec4d')
+    if (paint) {
+      for (const y of [25, 87]) truck += rect(22, y, 13, 2, '#' + paint.stripe)
+      truck += rect(1, 50, 3, 16, paint.drive === 'electric' ? '#9de9af' : '#1c4b84')
+    }
     for (const y of [6, 103]) {
       truck += rect(16, y === 6 ? 9 : 100, 3, 7, ink) + panel(13, y, 8, 7, [steel, navy, ink])
     }
@@ -116,7 +121,7 @@
     return truck
   }
 
-  function chassis(dx, dy, insulated) {
+  function chassis(dx, dy, insulated, paint) {
     let truck = rect(13, 25 + dy / 2, 172 + dx, 69, ink)
     const axle = 146 + Math.round(dx * 0.75)
     for (const y of [2, 101 + dy]) {
@@ -124,7 +129,9 @@
       for (let x = axle + 3; x < axle + 26; x += 4) truck += rect(x, y + 2, 1, 9, ink)
     }
     truck +=
-      at(0, dy / 2, cab()) + panel(38, 4, 168 + dx, 108 + dy, chrome) + rect(41, 8, 161 + dx, 100 + dy, ink)
+      at(0, dy / 2, cab(paint)) +
+      panel(38, 4, 168 + dx, 108 + dy, paint ? [edge, '#' + paint.box, '#' + paint.box] : chrome) +
+      rect(41, 8, 161 + dx, 100 + dy, ink)
     for (const y of [5, 107 + dy]) {
       for (let x = 48; x <= 184 + dx; x += 34) {
         truck += rect(x, y, 9, 4, navy) + rect(x + 1, y, 7, 3, '#648091') + rect(x + 2, y, 5, 1, edge)
@@ -293,7 +300,7 @@
     return box
   }
 
-  function view(mode, position, count = 0, vehicle = 'thin', placed) {
+  function view(mode, position, count = 0, vehicle = 'thin', placed, paint) {
     const layout = plan(mode, position, count, vehicle)
     if (vehicle === 'none') return '<p class="note">车已交割。寄存物品随下次提车取回。</p>'
     const { bed, locker, length, width } = layout
@@ -328,11 +335,16 @@
     labels.push('已装' + cages.length + '笼')
     return `<div class="cargo-cutaway">
       <svg viewBox="0 0 ${220 + dx} ${116 + dy}" role="img" aria-label="${labels.join('，')}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
-        ${chassis(dx, dy, vehicle === 'insulated')}${at(44, top, deck)}
+        ${chassis(dx, dy, vehicle === 'insulated', paint)}${at(44, top, deck)}
       </svg>
       <div aria-hidden="true"><span>车头</span><span>${length / 5} m × ${width / 5} m</span><span>尾门</span></div>
     </div>`
   }
 
-  globalThis.Cargo = { plan, view, floorGrid, bedding, toolbox }
+  function own(s, count) {
+    const boxes = s.job?.stow ? Dock.manifest(s).boxes : null
+    return view(s.bed, s.locker, count, Garage.model(s), boxes, Motorpool.paintwork(s))
+  }
+
+  globalThis.Cargo = { plan, view, own, floorGrid, bedding, toolbox }
 })()

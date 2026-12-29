@@ -77,9 +77,28 @@ def paintwork(browser, url, work):
         go('camp:leave')
         if game.button('close').count():
             go('close')
+        go('nav:cargo')
+        cut=page.locator('.cargo-cutaway svg').first
+        for k in ('cab','stripe','box'):
+            assert cut.locator('[fill="#'+paint[k]+'"]').count(),(key,k)
+        page.screenshot(path=web['root']/'local'/('paint-'+key+'-plan.png'))
+        go('close','atlas','nav:area:1')
+        game.button('travel:1').click()
+        game.drive()
+        assert game.data()['loc']==1
+        side=page.locator('.ra-arrive .ra-motor')
+        side.wait_for()
+        for k in ('cab','stripe','box'):
+            assert side.locator('[fill="#'+paint[k]+'"]').count(),(key,k)
+        assert side.locator('text').text_content()==('上南泽' if key=='home' else '北 '+key[1:])
+        assert bool(side.locator('.ra-vapor').count())==(paint['drive']!='electric')
+        page.wait_for_timeout(1250)
+        game.layout()
+        page.screenshot(path=web['root']/'local'/('paint-'+key+'-road.png'))
+        go('close')
         assert not game.errors,game.errors
     game.close()
-    print('同一个标签页换车与恢复，四种涂装的驾驶室、货厢、腰线、补给口和泊车实测通过。',flush=True)
+    print('同一标签页换车与恢复，四种涂装的补给口、泊车、厢内俯视和街口实测通过。',flush=True)
 
 
 if __name__ == '__main__':

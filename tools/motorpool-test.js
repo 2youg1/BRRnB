@@ -1,6 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
+for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'atlas-art', 'atlas', 'road-art'])
+  require('../game/' + file + '.js')
 const { W, Garage: G, Motorpool: M, Ledger: L, Resale } = globalThis
 const ride = require('./follow-route.js')
 const clone = (v) => JSON.parse(JSON.stringify(v))
@@ -13,6 +14,30 @@ const ui = {
   act: (a, b) => a + b,
   note: (v) => v,
   travel: (n) => 'travel:' + n,
+  fee: (n) => '¥' + n,
+}
+function atCurb(s, p) {
+  const saved = JSON.stringify(s)
+  const curb = Journey.curb(s, ui)
+  const side = curb.match(/class="ra-motor".*?<\/svg>/s)[0]
+  const overhead = Cargo.own(s, 0)
+  assert.equal(JSON.stringify(s), saved)
+  if (!p) {
+    assert.match(side, /沧城公交/)
+    assert.doesNotMatch(curb, /class="cargo-cutaway"|北 \d\d/)
+    assert.doesNotMatch(overhead, /<svg/)
+    return
+  }
+  assert.doesNotMatch(side, /沧城公交|undefined|NaN/)
+  assert.ok(side.includes('>' + (p.id ? '北 ' + p.id.slice(1) : '上南泽') + '</text>'))
+  assert.ok(side.includes(M.emblem(p.style)))
+  assert.equal(side.includes('ra-vapor'), p.drive !== 'electric')
+  for (const key of ['cab', 'box', 'stripe']) {
+    const q = 'fill="#' + p[key] + '"'
+    assert.ok(side.includes(q), key)
+    assert.ok(overhead.includes(q), key)
+  }
+  assert.ok(curb.includes(overhead))
 }
 function run(s, ...args) {
   const res = ride(s, ...args)
@@ -80,6 +105,7 @@ function wages(s) {
 }
 const starter = start(),
   saved = clone(starter)
+atCurb(starter, M.batch())
 const noSeverance = W.step(W.create(2030, 'start', false, { savings: 3000, months: 0 }), 'leave').s
 assert.equal(starter.l.cash, 1000000)
 assert.equal(noSeverance.l.cash, 300000)
@@ -187,6 +213,7 @@ for (let i = 0; i < 20; i++) {
   assert.equal(M.current(x), id)
   assert.equal(G.model(x), p.type)
   assert.equal(G.name(x), p.name)
+  atCurb(x, p)
   assert.equal(G.appointment(x), null)
   const drive = M.profile(x)
   assert.equal(drive.drive, test.drive)
@@ -211,6 +238,7 @@ for (let i = 0; i < 20; i++) {
   assert(G.quote(x, 'sell').cash < h.price)
   const sale = sign(x.loc === 0 ? x : run(x, 'travel', 0), 'sell')
   assert.equal(M.profile(sale), null)
+  atCurb(sale, null)
   assert.equal(G.model(sale), 'none')
   assert.equal(M.current(sale), '')
   assert.equal(G.quote(sale, 'buy', id), null)
