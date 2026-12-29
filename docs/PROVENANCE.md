@@ -39,6 +39,8 @@
 - 货运交接台、装卸工、码头猫、车门、垫布、货笼与绑带由项目内的[绘图代码](../game/dock-art.js)和[动画样式](../game/dock.css)绘制。俯视图沿用[货厢](../game/cargo.js)的床铺、工具箱和地板，动作声使用已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车和寝具。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
+- [老板的表情图集](../game/art/foreman.png)依据项目方提供的参考图由 OpenAI 图像生成工具绘制。四列三行共十二格，供车行等场景按[人物动作](../game/foreman.js)取帧，沿用下述素材分发说明。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval 和 Seroval Plugins 的声明由[构建步骤](../tools/build.ts)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。
