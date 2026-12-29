@@ -117,9 +117,16 @@
     }
     const current = W.day(s),
       count = Object.keys(s.pages || {}).length
+    const slips = (s.studyNotes || []).filter((n) => n.stage !== 'bound' || Study.local(n.id)).length
     const links =
       ui.row('nav:ribbon', '行车纸带', '逐日收支', '', 'list') +
-      ui.row('nav:pages', '冬日文库', '抄录 ' + count + ' 篇', '', 'list') +
+      ui.row(
+        'nav:pages',
+        '随车本',
+        '馆藏 ' + count + ' 篇' + (slips ? ' · 夹页 ' + slips + ' 张' : ''),
+        '',
+        'list'
+      ) +
       (s.mode === 'city'
         ? ui.row(
             'nav:issues',

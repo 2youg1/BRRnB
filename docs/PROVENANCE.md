@@ -18,6 +18,8 @@
 
 ## 游戏素材
 
+- [图书馆、夜校与社区书屋](STUDY.md)的阅览室、师生、书架、旧地图和猫由项目内[像素绘图代码](../game/study-art.js)绘制，书脊、票签与纸笔由[交互代码](../game/study-room.js)和[样式](../game/study.css)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景、字体及[翻纸、脚步、铅笔拟音](../game/foley.js)。街坊剪报为本作新写，馆藏选句取自[冬日文库](../game/library.js)。
+
 - [街边公厕与公共饮水点](WATERPOST.md)的亭子、闸杆、水台、挎包、双手、老冯和麻雀由项目内[场景画笔](../game/waterpost-art.js)和[交互代码](../game/waterpost-room.js)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图、缝合像素字体和[拟音](../game/foley.js)。
 
 - [交班小摊](HAWKER.md)的摊车、摊主、候餐人、灯笼、轮轴、饮水机、锅火与盒饭由项目内[像素绘图代码](../game/hawker-art.js)和[实物交互](../game/hawker-room.js)绘制，沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图和[拟音](../game/foley.js)。

@@ -1,6 +1,7 @@
 import os
 import runpy
 from pathlib import Path
+from playwright.sync_api import expect
 
 web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
 Game = web["Game"]
@@ -87,7 +88,7 @@ def test(browser, url, work):
     assert not page.locator('[data-go="walk:porch"]').count()
     layout()
     click("close","nav:maptools","nav:history")
-    assert last["text"] in page.locator('.fo-write').inner_text()
+    expect(page.locator('.fo-write')).to_contain_text(last["text"], use_inner_text=True)
     attendant = page.evaluate("() => Faces.all[120]")
     assert attendant["zone"] == 12 and attendant["start"] <= 10 < attendant["finish"]
     for hour, present in [(attendant["finish"], False), (10, True)]:
@@ -112,7 +113,10 @@ def test(browser, url, work):
     assert page.locator(".spine").count() == 1
     layout()
     before = data()
-    click("read:t01")
+    click("study:index:t01","study:stack:0","study:pull:t01","study:turn","study:clip","study:reverse")
+    assert not data().get("pages")
+    page.get_by_role("button", name="空气里的水分", exact=True).click()
+    click("study:write","study:leave:leaf")
     assert data()["t"]-before["t"] == 3600
     assert data()["blue"] < before["blue"]
     assert len(page.locator(".leaf").inner_text()) > 210

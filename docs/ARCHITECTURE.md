@@ -62,7 +62,7 @@
 | 饮食与补水 | [早市](PRODUCE.md) · [卖场](RETAIL.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [灶间](STOVE.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) · [公厕与饮水](WATERPOST.md) · [饮水记录](../game/hydration.js) |
 | 钱款与物件 | [银行](TELLER.md) · [旧货摊](SALVAGE.md) · [彩票站](LOTTERY.md) · [充电宝借还和押金](../game/charging.js) · [电池余量和损耗](../game/power.js) |
 | 街边的苹果箱 | [相遇、养护与离别](../game/street-cat.js) · [每日故事](../game/cat-stories.js) · [操作与日记](../game/cat-view.js) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
-| 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
+| 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [阅览与随车本](STUDY.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
 
 ## 改动怎么验证
 
