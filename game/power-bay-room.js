@@ -123,7 +123,7 @@
             : price
       const detail = (q?.name || labels[a]) + ' · ' + sub + '　' + (reason || q?.detail || '')
       return {
-        kind: direct ? 'cell' : a,
+        kind: direct ? 'rocker-' + a : a,
         label: labels[a],
         sub,
         reason,
@@ -175,7 +175,13 @@
             : '电源座不含电池。新包、翻新和月租都能订。'
       if (bin === 'power') return m.notice || '桩给驻车电池补电。外放用自己车上的电。'
       if (bin === 'state') {
-        if (status.order) return HousePower.delivery(s)
+        if (status.order)
+          return (
+            P.stock(s, { a: 'collect', at: status.order.at, loc: status.order.zone, lot: s.garage?.lot || 0 })
+              .value +
+            ' · ' +
+            HousePower.delivery(s)
+          )
         const door = s.door >= 3 ? '尾门漏风' : s.retrofit?.installed.seal ? '门封压紧' : '原装压条'
         const interior = s.cabin?.vent ? '窗留缝' : Retrofit.damp(s) ? '厢内潮重' : '厢内干爽'
         return (
@@ -192,7 +198,13 @@
       if (bin === 'trim') return '压条沿门框，衬条包梁柱，硬毡铺在床脚下面。'
       if (!m.own) return '车已交割，固定件跟着旧车。凭单仍可退押。'
       if (!m.open) return m.shop ? '工坊已打烊。自助预约、补电照常。' : '本区只接自助业务。看门楣上的工坊地址。'
-      if (status.order) return HousePower.delivery(s)
+      if (status.order)
+        return (
+          P.stock(s, { a: 'collect', at: status.order.at, loc: status.order.zone, lot: s.garage?.lot || 0 })
+            .value +
+          ' · ' +
+          HousePower.delivery(s)
+        )
       if (status.pack)
         return (
           (status.live ? '驻车电 ' + Math.floor(m.level * 100) + '%' : '租期已过，已停供') +
@@ -219,9 +231,13 @@
           ? '还松，朝右压到绿线。'
           : '拖动棘轮柄，压到刻线就松手。'
     if (stage === 'seal')
-      return r.a === 'service'
-        ? '滤槽和格栅都要清干净，再把干滤芯推到位。'
-        : '透光的缝还没压平。逐段检查，最后合拢检漏。'
+      return r.marks.length === 2
+        ? r.a === 'service'
+          ? '冰渣清了，该推入新滤芯了。'
+          : '压条贴平了，合拢检漏。'
+        : r.a === 'service'
+          ? '滤槽和格栅都要清干净，再把干滤芯推到位。'
+          : '拖压辊沿透光处滚过，也能逐段点按。压平再检漏。'
     if (stage === 'probe') return (m.open ? '阿岚　电断了。' : '断电灯亮。') + '用铜丝刷擦掉触点上的绿锈。'
     if (stage === 'wire') return '从左拉线，逐列挂扣。避开叉号，折角不能太急。'
     if (stage === 'dial') {
@@ -242,7 +258,8 @@
     )
   }
   function bill(s, r, q) {
-    const lines = [q.name + ' · ' + q.min + ' 分钟']
+    const serial = q.kind || ['return', 'cancel', 'collect'].includes(r.a) ? P.stock(s, r).value + ' · ' : ''
+    const lines = [serial + q.name + ' · ' + q.min + ' 分钟']
     if (q.kind) {
       lines.push(
         (q.kind === 'rent' ? '租 30 天 ¥760，押金 ¥1200。' : q.kind === 'upgrade' ? '交旧抵 ¥1000。' : '') +
@@ -287,13 +304,13 @@
     if (row?.housePower?.action === 'order')
       return [
         '已预付 ¥' + due.paid + ' · 余 ¥' + (due.total - due.paid),
-        W.zones[due.zone][0] + '取件',
+        P.stock(s, r).value + ' · ' + W.zones[due.zone][0] + '取件',
         W.when(due.ready) + ' 到货 · 留五天',
       ]
     if (r.a === 'collect')
       return [
         '尾款 ¥' + r.fee + ' · 已收',
-        '电池交付 · 七成电',
+        P.stock(s, r).value + ' · 交付七成电',
         status.pack.until ? '租到 ' + W.when(status.pack.until) : '电源已接通',
       ]
     const second = P.mounts(r.a)
@@ -627,7 +644,7 @@
         item.button = btn
         btn.dataset.go = item.go
         btn.setAttribute('aria-label', item.label)
-        if (item.handle || item.stock || item.plug || item.brush || item.feed || item.knob)
+        if (item.finish || item.handle || item.stock || item.plug || item.brush || item.feed || item.knob)
           btn.classList.add('pb-grab')
         const width = Math.min(p.w, Math.max(item.w, 44 / p.scale))
         const height = Math.min(p.h, Math.max(item.h, 44 / p.scale))
@@ -678,6 +695,7 @@
         start: pt,
         ...pt,
         wire: '',
+        stroke: '',
         at: performance.now(),
         feed: v.feed,
         minutes: 0,
@@ -709,6 +727,10 @@
             speak()
           }
         }
+      }
+      if (v.finish && drag.moved && m.r.marks.length < 2) {
+        const h = match(pt.x, pt.y, (b) => b.dirty)
+        if (h && !drag.stroke.includes(h.press)) drag.stroke += h.press
       }
       if (v.brush) drag.brush = true
       if (v.stock) drag.stock = v.stock
@@ -749,8 +771,9 @@
           return
         }
         if (v.finish) {
-          if (y < p.ledge) return fire('retrofit:roll')
-          return
+          if (d.stroke) return fire('retrofit:stroke:' + d.stroke)
+          if (m.r.marks.length === 2 && match(x, y, (b) => b.press !== undefined)) return fire('retrofit:roll')
+          return flash(m.r.a === 'service' ? '对准滤芯槽。' : '压辊要碰到透光的地方。')
         }
         if (v.stock) {
           if (m.stage === 'stock' && y <= p.g.dropY) return fire(v.go)

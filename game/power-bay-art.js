@@ -37,8 +37,9 @@
       }
   }
   function tag(p, x, y, label, tint = white, bg = ink, scale = 1) {
-    const size = Math.round(p.f * scale),
-      w = measure(p, label, size) + 10
+    let size = Math.round(p.f * scale)
+    while (size > 11 && measure(p, label, size) > p.w - 17) size--
+    const w = measure(p, label, size) + 10
     const left = Math.max(2, Math.min(p.w - w - 2, x - w / 2))
     p.rect(left, y - size / 2 - 2, w, size + 6, bg)
     p.rect(left, y + size / 2 + 3, w, 1, '#050e21bd')
@@ -352,6 +353,23 @@
     p.placed(x, y, k, () => {
       ellipse(0, 19, 37, 5, '#100f21af')
       switch (kind) {
+        case 'rocker-night':
+        case 'rocker-off':
+        case 'rocker-auto': {
+          const mode = kind.slice(7),
+            active = p.m.s.retrofit?.mode === mode
+          metal(p, -30, -23, 60, 41, iron)
+          rect(-26, -19, 52, 33, blue)
+          rect(-17, -15, 26, 27, ink)
+          const y = active ? 0 : -13
+          metal(p, -14, y, 20, 12, active ? teal : '#767e89', 1)
+          rect(-12, y + 2, 16, 2, active ? mint : silver)
+          ellipse(17, -8, 6, 6, ink)
+          ellipse(17, -8, 4, 4, active ? (mode === 'off' ? orange : mint) : iron)
+          if (active) halo(17, -8, 14, mode === 'off' ? '#ff9a6175' : '#8efdba90')
+          studs(p, -30, -23, 60, 41)
+          break
+        }
         case 'map': {
           for (let i = 0; i < 3; i++) {
             const u = -31 + i * 21,
