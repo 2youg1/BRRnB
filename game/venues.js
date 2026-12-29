@@ -18,7 +18,12 @@
   if (!globalThis.Mobile) require('./mobile.js')
   if (!globalThis.Bath) require('./bath.js')
   if (!globalThis.Waterpost) require('./waterpost.js')
+  if (!globalThis.Outpatient) require('./outpatient.js')
   const rooms = new Map([
+    [
+      'outpatient',
+      { rules: Outpatient, view: () => OutpatientRoom, skin: 'outpatient', stop: '还在门诊。先收好病历再走。' },
+    ],
     ['mobile', { rules: Mobile, view: () => MobileRoom, skin: 'mobile', stop: '手机和线还在台上。' }],
     ['bath', { rules: Bath, view: () => BathRoom, skin: 'bath', stop: '腕上还挂着柜牌，先穿鞋交牌。' }],
     [

@@ -2,6 +2,7 @@
   'use strict'
   const kinds = [
     ['vet', /宠物医院|动物医院|兽医|宠物诊所/],
+    ['clinic', /医院|门诊|药房|诊所/],
     ['mart', /超市|大卖场|商超/],
     ['bar', /酒吧|鸡尾酒吧/],
     ['toilet', /公厕|厕所|卫生间|洗手间/],
@@ -33,6 +34,8 @@
       if (!Shangnanze.roles[zone].includes('meal')) add('noodles', district + '汤面铺', 'meal', 'nav:galley')
       add('toilet', district + '公厕', 'toilet', 'care:toilet')
       add('water', district + '公共饮水点', 'water', 'care:water')
+      const clinic = Clinic.address(zone)
+      if (clinic) add('clinic', clinic.name, 'clinic', 'nav:outpatient')
       const vet = StreetCat.clinics[zone]
       if (vet) add('vet', vet.name, 'vet', 'nav:vet:' + zone)
       Shangnanze.streets[zone].forEach((name, i) => {

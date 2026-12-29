@@ -599,6 +599,21 @@ function action(old, s, args, still = false) {
     else if (key === 'water') gesture('sip')
     else if (key === 'stack') gesture('bench')
     else gesture('hand')
+  } else if (cmd === 'outpatient') {
+    gesture(
+      {
+        ticket: 'punch',
+        pin: 'pin',
+        door: 'step',
+        pay: 'clasp',
+        mark: 'pencil',
+        reverse: 'fold',
+        pack: 'canvas',
+        give: 'punch',
+        collect: 'pocket',
+        leave: 'step',
+      }[key] || 'dial'
+    )
   } else if (cmd === 'bath') {
     const cues = {
       tag: 'pin',

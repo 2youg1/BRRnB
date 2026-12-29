@@ -671,15 +671,17 @@
     const hours =
       place.kind === 'vet'
         ? StreetCat.clinics[n].hours
-        : place.kind === 'bar'
-          ? '18:00–02:00'
-          : place.kind === 'toilet'
-            ? '全天开放 · ' + fee(Hydration.toilet.fee)
-            : place.kind === 'water'
-              ? '全天开放 · 免费接杯水'
-              : Grocer.channels({ ...s, loc: n }).find(
-                  (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
-                )?.hours
+        : place.kind === 'clinic'
+          ? Outpatient.hours(s, n)
+          : place.kind === 'bar'
+            ? '18:00–02:00'
+            : place.kind === 'toilet'
+              ? '全天开放 · ' + fee(Hydration.toilet.fee)
+              : place.kind === 'water'
+                ? '全天开放 · 免费接杯水'
+                : Grocer.channels({ ...s, loc: n }).find(
+                    (c) => c.id === place.kind && place.go === 'nav:aisle:' + c.id
+                  )?.hours
     const link =
       n !== s.loc
         ? line(address, hours) + travel(n)
@@ -718,6 +720,7 @@
       return (
         street +
         (here && n === 4 && selected === 3 ? Lottery.link(s, ui) : '') +
+        (here && { 3: 0, 9: 4, 19: 0 }[n] === selected ? Outpatient.link(s, ui) : '') +
         (here && s.rhinitis && n === 19 && selected === 0 ? Rhinitis.link(s, ui) : '') +
         door(selected) +
         town.frontage(n, selected) +
@@ -750,7 +753,7 @@
         : '') +
       (s.waypoint === 'toilet-' + n ? '' : Exposure.toiletLink(s, ui)) +
       (s.waypoint === 'water-' + n ? '' : Exposure.waterLink(s, ui)) +
-      (Clinic.site(s) ? CheckupView.link(s, ui) : '') +
+      (Clinic.site(s) && s.waypoint !== 'clinic-' + n ? Outpatient.link(s, ui) : '') +
       Motors.link(s, ui) +
       (s.rhinitis && Rhinitis.clinic(s, n) ? Rhinitis.link(s, ui) : '') +
       row('nav:grid:' + n, '街区公报', Disruption.report(s, 0, n)[0]?.title || '供热 · 水电 · 交通', '', 'list') +
@@ -1432,6 +1435,16 @@
       path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
     else if (old.mobileShift && !s.bench && !s.shift)
       path = [Mobile.service(old.mobileShift) ? 'area:' + s.loc : 'battery']
+    else if (old.outpatientShift)
+      path = [
+        old.outpatientShift.origin === 'file'
+          ? 'checkup'
+          : old.outpatientShift.origin === 'nose'
+            ? 'nose'
+            : args[1] === 'collect'
+              ? 'outpatient'
+              : 'area:' + s.loc,
+      ]
     else if (old.waterpostShift) path = []
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)

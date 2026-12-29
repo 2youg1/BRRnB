@@ -46,7 +46,7 @@
     )
   }
   function action(ui, id, label, q) {
-    const inner = '<span>' + htmlText(label) + '</span><strong>' + cost(q) + '</strong>'
+    const inner = '<span>到院 · ' + htmlText(label) + '</span><strong>' + cost(q) + '</strong>'
     return ui.act('checkup:' + id, inner, 'ck-pay', q.issue ? 'disabled' : '') + (q.issue ? explain(q.issue) : '')
   }
   function directory(s, ui, here) {
