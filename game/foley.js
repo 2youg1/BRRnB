@@ -405,6 +405,22 @@ function action(old, s, args, still = false) {
     if (!still) play('drop', 0.31, 0.13, 1.4)
   } else if (payment) {
     play('click', 0.029, 0.14, 1.35, 0, 0.2)
+  } else if (cmd === 'mobile') {
+    const cue = {
+      door: 'step',
+      dial: 'dial',
+      probe: 'clasp',
+      wire: 'clasp',
+      seat: 'latch',
+      sign: 'pencil',
+      pay: 'pin',
+      pull: 'latch',
+      part: 'clasp',
+      stop: 'pin',
+      leave: 'fold',
+    }
+    gesture(cue[key] || 'hand')
+    if (!still && (key === 'seat' || key === 'part')) gesture('pin', 0.115, 0.6, 1.3)
   } else if (cmd === 'produce') {
     const cues = {
       enter: 'step',

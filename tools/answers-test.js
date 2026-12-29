@@ -107,7 +107,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   }
   assert.deepEqual(s, old)
   const step = (state, ...a) => {
-    const result = W.step(state, ...a)
+    const result = require('./mobile-service.js').play(state, ...a)
     assert.equal(result.error, undefined)
     assert.ok(!result.s.failure && W.validSave(result.s))
     return result.s

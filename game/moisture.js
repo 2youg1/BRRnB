@@ -366,6 +366,11 @@
       .map(([id, title, detail, min, fee = 0, error = '']) => ({ id, title, detail, min, fee, error }))
   }
 
+  function dryPort(c) {
+    c.port = 0
+    c.blocked = false
+    c.fault = false
+  }
   function use(s, cmd, a, b, api) {
     const c = ensure(s, api)
     const action = options(s, c, api).find((o) => o.id === a)
@@ -402,9 +407,7 @@
       text = '拍了拍被角，收回车里。摸上去' + dryName(c.bedding) + '。'
     }
     if (a === 'port' || a === 'repair') {
-      c.port = 0
-      c.blocked = false
-      c.fault = false
+      dryPort(c)
       text = a === 'repair' ? '柜台递来一张自检回单。充电口恢复正常。' : '水滴灯熄了，接口自检通过。'
     }
     api.note(s, action.title, text)
@@ -484,6 +487,7 @@
     coat,
     sorption,
     penalty,
+    dryPort,
     canCharge,
     use,
     view,

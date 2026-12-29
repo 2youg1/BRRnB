@@ -55,6 +55,8 @@ function finish(s, next) {
   return s
 }
 function step(s, ...args) {
+  const mobile = require('./mobile-service.js')
+  if (mobile.handles(s, ...args)) return mobile.play(s, ...args)
   const bay = require('./power-bay-service.js')
   if (bay.handles(s, ...args)) return bay.play(s, ...args)
   let r = W.step(s, ...args)
