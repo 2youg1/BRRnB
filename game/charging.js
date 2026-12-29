@@ -42,7 +42,7 @@
   }
   function span(s, cell, watts, to, limit, setup) {
     const projected = { ...cell }
-    const standby = W.extra(s, 'screen') || 1
+    const standby = s.phoneOff ? 0 : W.extra(s, 'screen') || 1
     let minutes = Power.minutes(cell, watts, to, limit)
     for (let i = 0; i < 4; i++) {
       projected.charge = cell.charge

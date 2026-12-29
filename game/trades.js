@@ -513,7 +513,7 @@
       const j = plan(s, z)
       assert(api.index(a) === z, '请到对应的街区签到。')
       assert(!j.reason, j.reason)
-      if (j.review.energy) api.energy(s, j.review.energy)
+      if (j.review.energy) api.energy(s, j.review.energy, 'work')
       s.inside = null
       s.shift = {
         zone: z,

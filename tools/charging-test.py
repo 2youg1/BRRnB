@@ -39,7 +39,7 @@ def exercise(browser, url, _work):
         game.reload()
         assert game.data() == taken
         plug(game)
-        go("close", "nav:time", "wait:30")
+        go("close", "nav:time", "walk:block")
         if game.button("close").count():
             go("close")
         plug(game)

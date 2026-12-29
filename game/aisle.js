@@ -2815,7 +2815,7 @@
             ? ''
             : nav('nav:area:' + q.zone, '前往' + zoneName(q.zone) + Icon('arrow'), 'al-direction')
         const ctl = nav(
-          'platform:' + q.action + ':' + q.id,
+          q.action === 'wait' ? 'nav:time' : 'platform:collect:' + q.id,
           '<b>' + q.label + '</b>' + Icon('arrow'),
           'al-collect',
           !!q.reason
@@ -2910,19 +2910,20 @@
         )
       })
       .join('')
-    const pending = orders.length
-      ? nav(
-          'nav:aisle:orders',
-          truck +
-            '<span>' +
-            orders.length +
-            ' 笔配送 · 已到 ' +
-            orders.filter((q) => q.action === 'collect').length +
-            ' 单</span>' +
-            Icon('arrow'),
-          'al-pending'
-        )
-      : ''
+    const pending =
+      !s.phoneOff && orders.length
+        ? nav(
+            'nav:aisle:orders',
+            truck +
+              '<span>' +
+              orders.length +
+              ' 笔配送 · 已到 ' +
+              orders.filter((q) => q.action === 'collect').length +
+              ' 单</span>' +
+              Icon('arrow'),
+            'al-pending'
+          )
+        : ''
     return pending + (items ? '<div class="al-lunchbox">' + items + '</div>' : '')
   }
   const expressOffer = (store, express) => {
@@ -3631,7 +3632,6 @@
       bill +
       '<p class="al-policy">' +
       description +
-      (online(store) ? ' 每单用电 28 mAh。' : '') +
       '</p>' +
       (local(store) ? water(store) : '')
     )

@@ -327,6 +327,7 @@
     if (p.swap) return
     if (p.service === 'freight') o.booking = Vendor.bookTruck(s, p.route, api)
     if (p.service === 'load') {
+      api.confirmJob(s.job)
       Supply.dispatch(s, s.job)
       if (s.job.cost) {
         api.pay(s, loadCharge(s), s.job.cost)

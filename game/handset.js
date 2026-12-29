@@ -293,8 +293,7 @@
       const details =
         (q.toll ? line('其中通道费', cash(q.toll)) : '') +
         line('电子余额 ' + cash(electronic), after) +
-        line('有效至', when(q.until)) +
-        line('订阅与支付耗电', paymentCost + ' mAh')
+        line('有效至', when(q.until))
       const state = issue ? '<span class="hs-refuse">' + issue + ' · 无法扣款</span>' : ''
       return (
         '<section class="hs-bill hs-proof' +
@@ -443,6 +442,14 @@
       )
     }
     function phone() {
+      if (s.phoneOff)
+        return envelope(
+          '<div class="hs-dead"><b>手机已关机</b>' +
+            note('按住侧键，等它重新亮起来。') +
+            primary('handset:on', '开机 · 5 分钟') +
+            row('nav:battery', '给手机充电', '查看手边的电源') +
+            '</div>'
+        )
       if (!p.usable)
         return envelope(
           '<div class="hs-dead">' +
@@ -454,6 +461,8 @@
             '</div>'
         )
       const t = date(s.t)
+      const missed = s.history.findLast((e) => e.title === '跑一趟 · 未接来电' && s.t - e.at < D)
+      const arrival = s.platform?.orders.find((q) => q.arrived && q.zone === s.loc)
       const stamp =
         '<div class="hs-hour"><span>' + t.md + '　' + t.week + '</span><time>' + clock(s.t) + '</time></div>'
       const text = first ? (soon ? apps[first][0] + ' 即将到期' : active.length + ' 项服务使用中') : '订阅中心'
@@ -491,8 +500,8 @@
           '<span><small>' +
           (state || '电池') +
           '</small><b>' +
-          Math.floor(p.usable) +
-          ' <small>mAh</small></b></span>',
+          p.percent +
+          '%</b></span>',
         'hs-fuel' + (low ? ' hs-low' : '')
       )
       const wallet = act(
@@ -517,6 +526,11 @@
       return (
         '<div class="hs-home">' +
         stamp +
+        (s.job?.replyBy && s.t >= s.job.callAt
+          ? row('nav:job', '未接来电 · ' + s.job.name, clock(s.job.replyBy) + ' 前回电', '回执', 'phone')
+          : '') +
+        (missed ? row('nav:history', missed.title, missed.text, '', 'phone') : '') +
+        (arrival ? row('nav:aisle:orders', '取件通知', arrival.address, '查看', 'food') : '') +
         message +
         urgentBill +
         '<div class="hs-grid">' +
@@ -545,11 +559,7 @@
         const sub = s.subs[k]
         const minutes = l ? Math.ceil((sub.until - s.t) / 60) : 0
         const left = minutes > 1440 ? Math.floor(minutes / 1440) + ' 天' : ui.timeLeft(minutes)
-        const expires = l
-          ? when(sub.until) + ' 到期'
-          : sub
-            ? '上期 ' + when(sub.until) + ' 截止'
-            : apps[k][1] + ' · 每次连接 ' + apps[k][4] + ' mAh'
+        const expires = l ? when(sub.until) + ' 到期' : sub ? '上期 ' + when(sub.until) + ' 截止' : apps[k][1]
         const rate = l ? W.subscriptionTerm(s, k) + ' 天期' : '¥' + quote(k, 1) + ' 起'
         const meter = l
           ? '<i class="hs-progress"><i style="width:' +
@@ -586,7 +596,7 @@
       )
     }
     function plan(k, selection) {
-      const [name, group, , , cost] = apps[k]
+      const [name, group] = apps[k]
       const tier = level(s, k)
       const days = tier || !W.terms.some((t) => t.days === selection) ? W.subscriptionTerm(s, k) : selection
       const offers = W.plans[k].map((item) => ({ ...item, ...W.subscription(s, k, item.tier, days) }))
@@ -599,9 +609,7 @@
         name +
         '</b><small>' +
         group +
-        ' · 连接 ' +
-        cost +
-        ' mAh</small></span>' +
+        '</small></span>' +
         badge(k) +
         '</div>'
       const payment = act(
@@ -609,7 +617,7 @@
         '<span>电子余额</span><b>' + cash(electronic) + '</b>' + next,
         'hs-credit'
       )
-      const button = tier ? primary('app:' + k, '打开' + name + ' · ' + cost + ' mAh') : ''
+      const button = tier ? primary('app:' + k, '打开' + name) : ''
       const picker = tier
         ? ''
         : '<div class="hs-period" role="group" aria-label="选择订阅期限" style="--hs-at:' +
@@ -897,10 +905,101 @@
       }
       return lines.length ? title('自备电源') + lines.join('') : ''
     }
-    function batteryPage() {
+    function batteryHealth() {
+      return (
+        '<section class="hs-life">' +
+        ring(p.health, bolt) +
+        '<span><b>电池健康度 ' +
+        p.health.toFixed(2) +
+        '%</b><small>满充容量 ' +
+        p.capacity.toFixed(1) +
+        ' / ' +
+        p.design +
+        ' mAh</small></span></section>'
+      )
+    }
+    function usagePage(period, app) {
+      const pro = level(s, 'body') >= 2
+      const week = pro && period === 'week'
+      const range = week ? 'week' : 'today'
+      let data = Power.report(s, week, pro ? app : '')
+      const selected = pro && data.apps.find((q) => q.id === app)
+      if (pro && app && !selected) data = Power.report(s, week)
+      const mah = (n) => Number(n.toFixed(2)) + ' mAh'
+      const tabs = pro
+        ? '<div class="hs-usage-tabs" role="group" aria-label="统计区间">' +
+          ['today', 'week']
+            .map((id, i) =>
+              act(
+                'nav:battery:' + id + (selected ? ':' + selected.id : ''),
+                i ? '近七天' : '今天',
+                '',
+                'aria-pressed="' + (id === range) + '"'
+              )
+            )
+            .join('') +
+          '</div>'
+        : ''
+      const series = data.series
+        .filter((r) => r.value !== null)
+        .map((r) => ({
+          label: week ? date(r.at).md : clock(r.at),
+          value: Number(r.value.toFixed(2)),
+        }))
+      const chart = pro
+        ? '<section class="hs-usage-plot">' +
+          '<b>' +
+          (selected ? selected.name : '全部用电') +
+          '</b> · ' +
+          (week ? '按天' : '按小时') +
+          plot(series, ' mAh', 'usage', '用电量') +
+          '</section>'
+        : ''
+      const items = data.apps
+        .map((q) => {
+          const icon = Object.hasOwn(apps, q.id)
+            ? logo(q.id)
+            : q.id === 'ask'
+              ? logo('stack')
+              : q.id === 'wallet'
+                ? logo('card')
+                : ring(100, bolt)
+          const fraction = pro ? '<small>' + q.percent.toFixed(1) + '%</small>' : ''
+          const bar = pro ? '<i class="hs-progress"><i style="width:' + q.percent + '%"></i></i>' : ''
+          const content = icon + '<span>' + q.name + bar + '</span><b>' + mah(q.amount) + fraction + '</b>'
+          const on = q.id === selected?.id
+          return pro
+            ? act(
+                'nav:battery:' + range + (on ? '' : ':' + q.id),
+                content,
+                'hs-usage-row',
+                'aria-pressed="' + on + '"'
+              )
+            : '<div class="hs-usage-row">' + content + '</div>'
+        })
+        .join('')
+      const info = pro && data.fg ? line('林檎短剧', '刷剧 ' + Math.floor(data.fg / 60) + ' 分钟') : ''
+      const plan = pro ? '' : row('nav:plan:body', '知身 Pro', '近七天用量、分时曲线与应用占比', '查看套餐')
+      return envelope(
+        batteryHealth() +
+          tabs +
+          title(week ? '近七天用电' : '今日用电', mah(data.total)) +
+          '<small>' +
+          when(data.since) +
+          ' 至今</small>' +
+          chart +
+          (items || note('暂无用电记录。')) +
+          info +
+          plan,
+        0,
+        'usage'
+      )
+    }
+    function batteryPage(period, app) {
+      if (period && p.usable) return usagePage(period, app)
       const split = (key) => ((100 * p[key]) / p.capacity).toFixed(3) + '%'
       const charge = !p.usable
-        ? note('屏幕没亮。' + Power.context(s))
+        ? note((s.phoneOff ? '手机已关机。' : '屏幕没亮。') + Power.context(s))
         : '<div class="hs-battery' +
           (low ? ' hs-low' : '') +
           '"><div class="hs-power-top"><strong>' +
@@ -936,19 +1035,25 @@
         : ''
       const life = !p.usable
         ? ''
-        : title('电芯状态') +
-          '<section class="hs-life">' +
-          ring(p.health, bolt) +
-          '<span><b>电池健康度 ' +
-          p.health.toFixed(2) +
-          '%</b><small>满充容量 ' +
-          p.capacity.toFixed(1) +
-          ' / ' +
-          p.design +
-          ' mAh</small></span></section>' +
-          line('充电记录', p.cycles + ' 次 · 充满 ' + p.fullCharges + ' 次')
+        : title('电芯状态') + batteryHealth() + line('充电记录', p.cycles + ' 次 · 充满 ' + p.fullCharges + ' 次')
       return envelope(
-        charge + pocket() + emergency + (slip ? refill + personal : personal + refill) + life + replace,
+        charge +
+          (s.phoneOff ? primary('handset:on', '开机 · 5 分钟') : '') +
+          (p.usable
+            ? row(
+                'nav:battery:today',
+                '电池健康与应用用量',
+                '健康度 ' + Math.round(p.health) + '% · 今日用电明细',
+                '',
+                'battery'
+              )
+            : '') +
+          (p.usable ? row('handset:off', '关机', '将无法接听来电和接收消息', '3 分钟', 'phone') : '') +
+          pocket() +
+          emergency +
+          (slip ? refill + personal : personal + refill) +
+          life +
+          replace,
         0,
         'power'
       )
@@ -1060,7 +1165,15 @@
         (n > 1 ? '<small>' + series.at(-1).label + '</small>' : '') +
         '</div>'
       const extent =
-        n === 1 ? '仅今日' : hi === lo ? '持平' : money ? fmt(lo) + ' 至 ' + fmt(hi) : lo + ' 至 ' + fmt(hi)
+        n === 1
+          ? k === 'usage'
+            ? '当前时段'
+            : '仅今日'
+          : hi === lo
+            ? '持平'
+            : money
+              ? fmt(lo) + ' 至 ' + fmt(hi)
+              : lo + ' 至 ' + fmt(hi)
       return (
         '<div class="hs-plot"><div><output>' +
         caption(initial) +
@@ -1143,7 +1256,7 @@
           )
         })
         .join('')
-      const heading = title('预计净增', cards.length + ' 单 · 留单 45 mAh')
+      const heading = title('预计净增', cards.length + ' 单')
       const filters =
         '<div class="hs-filter" role="group" aria-label="筛选运单">' +
         [
@@ -1251,7 +1364,7 @@
         metrics +
         glance +
         meals +
-        (record ? primary('record', '记下' + e.label + ' · 12 mAh') : '') +
+        (record ? primary('record', '记下' + e.label) : '') +
         insight('body') +
         (tier >= 2 ? title('腕带同步', '近三次睡眠') + (nights || note('等待第一次同步。')) : '')
       )
@@ -1316,6 +1429,50 @@
           : '')
       )
     }
+    function feed() {
+      const v = Linqin.peek(s)
+      const part = v.stage
+      const count = [3, 2, 1, 3][part]
+      const clip =
+        '<section class="hs-shorts" aria-live="polite">' +
+        '<div class="hs-shot">' +
+        Linqin.poster(v) +
+        '<span>热榜 · ' +
+        v.name +
+        (v.cycle ? ' 第' + (v.cycle + 1) + '季' : '') +
+        '</span>' +
+        '<b>' +
+        (!v.clip ? '开盖' : '反转') +
+        '倒计时 <strong>' +
+        count +
+        '</strong> 秒</b></div>' +
+        '<div class="hs-script"><strong>' +
+        v.title +
+        '</strong><p>' +
+        v.text +
+        '</p></div>' +
+        '<div class="hs-autoplay"><span>自动连播</span><span>' +
+        (v.seconds ? '已看 ' + Math.floor(v.seconds / 60) + ' 分钟' : '为你推荐') +
+        '</span></div>' +
+        '<div class="hs-reel-actions">' +
+        act('close', '收起手机') +
+        act('stream:next', v.action + next) +
+        '</div></section>'
+      const ready = Platform.orders(s)
+        .filter((q) => q.zone === s.loc && q.action === 'collect')
+        .map((q) => row('nav:aisle:orders', q.name + '已送达', when(q.due) + ' · ' + q.address, q.label, 'food'))
+        .join('')
+      const stops = Linqin.targets(s)
+        .map((q) => row('stream:' + q.key + ':' + q.id, q.label, when(q.at), '定时停播', 'clock'))
+        .join('')
+      const timer =
+        '<div class="hs-stop"><label for="lq-stop">停播时间</label><input type="time" id="lq-stop" value="' +
+        clock(s.t + 1800) +
+        '" required>' +
+        act('stream:clock', '定时连播') +
+        '</div>'
+      return ready + clip + stops + timer
+    }
     function fun(tier) {
       const letter = Nightmail.preview(s),
         film = Nightmail.preview(s, true)
@@ -1325,9 +1482,7 @@
         const viewing = movie ? '无声短片' : '林檎来信'
         const descriptor = movie ? '文字剧照 · ' + r.place : r.place + ' · ' + r.byline
         const short = p.usable < energy
-        const bottom = short
-          ? '电量还差 ' + Math.ceil(energy - p.usable) + ' mAh'
-          : (movie ? '60' : '30') + ' 分钟 · ' + energy + ' mAh'
+        const bottom = short ? '电量不足 · 去充电' : (movie ? '60' : '30') + ' 分钟'
         return act(
           short ? 'nav:battery' : 'listen:' + (movie ? 'film' : 'read'),
           Brand.postcard(r, movie) +
@@ -1359,7 +1514,7 @@
       const today =
         s.played === day(s)
           ? screening + note('本期已结束，明天见。')
-          : title('今日节目', tier >= 2 ? '任选一档' : '来信一封') +
+          : title('每日订阅', tier >= 2 ? '任选一档' : '来信一封') +
             clip(letter, false) +
             (tier >= 2 ? clip(film, true) : '')
       const previous = archive
@@ -1378,6 +1533,7 @@
         )
         .join('')
       return (
+        feed() +
         today +
         insight('fun') +
         (archive.length ? title('收件箱', tier === 3 ? '全部已读' : '最近三期') + previous : '')
