@@ -66,6 +66,7 @@
 
 - [早市和巷口配菜摊](PRODUCE.md)的摊主、街坊、雨棚、部分鲜蔬、游砣秤和装袋用具由项目内[像素绘图](../game/produce-art.js)和[样式](../game/produce.css)绘制。远景取自当前街区的街景图集，其他商品沿用[包装像素画](../game/aisle.js)，拿放、称量、扎口和付款使用已有[拟音](../game/foley.js)。
 
+- [旧货摊和回收站](SALVAGE.md)里的冯叔、纪姨、发条鸭、旧件、秤盘、印章与交接联由项目内[像素代码](../game/salvage-art.js)和[柜台](../game/salvage-room.js)绘制。窗外沿用本区街景图集，操作使用已有[拟音](../game/foley.js)。
 - [东站旧市彩票站](LOTTERY.md)的林姨、小麻雀、双卷出票机、票面套色画、刮层、文具与手部动作用项目内[像素绘图](../game/lottery-art.js)和[现场交互](../game/lottery-room.js)原创。窗外沿用东站街景，声音复用[已有拟音](../game/foley.js)。
 
 ## 运行依赖
