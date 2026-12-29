@@ -25,6 +25,7 @@
   const recipe = (s) => recipes[(W.day(s) + (s.lottery?.tickets.length || 0)) % recipes.length]
   let current,
     release,
+    trouble,
     reply = '',
     last = '',
     mode = '',
@@ -36,7 +37,7 @@
     still = false
   function pause() {
     release?.()
-    release = null
+    trouble = release = null
   }
   function enter() {
     pause()
@@ -58,9 +59,9 @@
         ' ' +
         w.temp +
         '℃</div>' +
-        (v
+        (v && v.stage !== 'stub'
           ? '<button class="lo-away" data-go="lottery:leave">' +
-            (v.stage === 'choose' ? '退票号' : v.stage === 'stub' ? '收好票根' : '夹票走') +
+            (v.stage === 'choose' ? '退票号' : '夹票走') +
             '</button>'
           : '') +
         '<output aria-live="polite"></output></div>',
@@ -71,13 +72,17 @@
     reply = mode = held = ''
     if (last === 'mark' && s.lottery?.open?.mark !== -1) reply = '林姨　票号朝上，递到我跟前的验票口。'
     if (last === 'change') reply = '十元找零收好。把出票口的纸往下抽。'
-    if (last === 'spread' || last === 'unclip') point = [2, 9]
+    if (last === 'spread' || last === 'unclip') {
+      point = [2, 9]
+      lit = false
+    }
   }
   function reject(message) {
     const el = document.querySelector('.lo-room output')
     if (!el) return false
     el.textContent = message
     el.classList.add('lo-warn')
+    trouble?.()
     if (!still)
       el.animate([{ marginLeft: '-5px' }, { marginLeft: '4px' }, { marginLeft: '0' }], { duration: 180 })
     return true
@@ -92,16 +97,32 @@
     if (a === 'book') {
       mode = 'book'
       page = +b || 0
+    } else if (a === 'copy') {
+      mode = 'copy'
     } else if (a === 'lamp') {
       lit = !lit
-      reply = lit ? '林姨　迎着灯看，票角那只麻雀戴了站长帽。' : '灯灭了，鸟也下班了。'
+      reply =
+        s.lotteryShift?.stage === 'table'
+          ? lit
+            ? '林姨　迎着灯看，票角那只麻雀戴了站长帽。'
+            : '灯灭了，鸟也下班了。'
+          : lit
+            ? '灯一灭，麻雀就打起了瞌睡。'
+            : '林姨　这灯还是隔壁老许修的。'
     } else if (a === 'turn') {
       mode = mode ? '' : 'back'
     } else if (a === 'old') mode = 'recipe'
     else if (a === 'close') mode = ''
     else if (a === 'ticket') reply = '捏住印着车站的那头，往验票口递。'
     else if (a === 'desk') reply = '拿硬币或钥匙，在银粉上横着刮。'
-    else if (a === 'reader') reply = '林姨　先拿好钱或手机，再递到收款口。'
+    else if (a === 'pen')
+      reply =
+        s.lottery?.open && R.numbers(s).ready
+          ? '拖着铅笔圈出同号。没有，就在空票上打勾。'
+          : '银粉还没刮透，先放下笔。'
+    else if (a === 'cash') reply = '现钞 ' + cash(Purse.notes(s)) + '　电子余额 ' + cash(Purse.digital(s))
+    else if (a === 'reader')
+      reply = s.lotteryShift ? '林姨　先拿好钱或手机，再递到收款口。' : '先看票价，按铜键挑号。'
     else if (a === 'bird') {
       reply = [
         '林姨　它原是候鸟。暖气管修好以后，改常住了。',
@@ -124,6 +145,7 @@
   function guide(s) {
     const v = s.lotteryShift,
       q = s.lottery?.open
+    if (mode === 'copy') return '林姨　柜台留的这联到关窗就收进库房了。'
     if (mode === 'book') return '本子上留着最近十二张。更早的凭证在钱包里。'
     if (mode === 'recipe') return '林姨　以前有人在窗边等车，老在票背上抄菜谱。'
     if (mode === 'back') return '蓝章边上有张小字条，背着灯也看得见。'
@@ -142,6 +164,7 @@
       const price = R.cost(v.slot)
       if (held) {
         const m = R.method(s, price, held)
+        if (m.reason) return m.reason
         const how = m.change
           ? '递 ¥20 找 ¥10'
           : m.paper && m.digital
@@ -175,7 +198,7 @@
     const v = s.lotteryShift,
       q = s.lottery?.open
     const work = mode || v?.stage === 'table' || v?.stage === 'stub'
-    const base = round(compact ? (work ? h * 0.294 : h * 0.3) : work ? h * 0.34 : h * 0.545)
+    const base = round(compact ? (work ? h * 0.294 : h * 0.3) : work ? 135 + (h - 398) * 0.62 : h * 0.545)
     const cx = mid + (compact ? 68 : 178)
     const closed = R.closed(s) && v?.stage !== 'stub'
     const objects = new Map()
@@ -253,6 +276,8 @@
       p.rect(x + 4, y + 4, a - 8, 58, '#203b3b')
       p.patch(x + 5, y + 5, a - 10, 56, ['#8abe9d21', '#1019233c'], 330, 3)
       const z = x + a / 2
+      A.pin(p, x + 8, y + 8)
+      A.pin(p, x + a - 9, y + 8)
       word(z, y + 16, a - 14, 16, '开窗 09:00–19:00', cream, 1.04)
       word(z, y + 33, a - 14, 17, '每张 9 分钟', gold, 1.13)
       word(z, y + 50, a - 14, 16, '最高兑付 ¥500', cream, 1.07)
@@ -360,9 +385,9 @@
         A.note(p, tx - 8, y0 - 6, true, 0.82)
         A.note(p, tx + 10, y0 + 4, false, 0.87)
         tag(tx, y0 + 30, 90, 18, '随身 ' + cash(s.l.cash))
-        hit('wallet', look('reader'), '查看付款方式', center(tx, y0, 94, 64))
+        hit('wallet', look('cash'), '查看付款方式', center(tx, y0, 94, 64))
         if (!n) {
-          A.lamp(p, c + 264, y0 + 20, 0.92, !closed)
+          A.lamp(p, c + 264, y0 + 20, 1, !closed && !lit)
           hit('lamp', look('lamp'), '窗边的老台灯', center(c + 263, y0 - 12, 80, 80))
         }
       }
@@ -378,8 +403,15 @@
         if (id === 'mobile') A.phone(p, a, b - 7, Purse.chargeable(s), 0.83)
         else A.note(p, a, b - 7, id === 'paper' && price === 10)
         const m = R.method(s, price, id)
-        const label =
-          id === 'twenty'
+        const label = m.reason
+          ? id === 'twenty'
+            ? '缺整钞'
+            : id === 'mobile'
+              ? Purse.chargeable(s)
+                ? '余额不足'
+                : '未亮码'
+              : '缺现钞'
+          : id === 'twenty'
             ? '¥20 找 ¥10'
             : m.paper && m.digital
               ? (id === 'mobile' ? '扫码' : '现金') + '＋补差'
@@ -399,10 +431,11 @@
     p.rect(x - 57, y - 9, 114, 23, '#263335')
     p.rect(x - 51, y + 7, 102, 5, '#0a1120')
     p.rect(x - 46, y + 12, 92, 1, '#c58248')
-    const done = v?.stage === 'stub'
+    const done = v?.stage === 'stub' || mode === 'copy'
     word(x, y - 1, 104, 15, done ? '已核 · 存根' : '↑ 递票验号', done ? gold : mint, 1.2)
     if (!done) hit('slot', act('claim'), '当面递票验号，核准后兑付', center(x, y + 3, 130, 41))
     d.slot = [x, y + 8]
+    if (!n) A.stamp(p, x + 86, y + 16)
   }
   function bench(d) {
     const { p, mid: c, base, h, compact: n, word, hit, tag, s, q } = d
@@ -410,6 +443,10 @@
       y = base + (n ? 51 : 45),
       w = n ? 302 : 354
     const b = x + w
+    if (!n) {
+      A.crumbs(p, c + 237, base + 64, 11)
+      A.crumbs(p, c - 222, base + 161, 5, 9)
+    }
     const price = R.cost(q.slot)
     const color = price === 10 ? rust : teal
     const data = R.numbers(s)
@@ -420,13 +457,14 @@
     tag(lamp[0], lamp[1] + 16, n ? 87 : 99, 18, lit ? '拉链关灯' : '照照票角', gold)
     returnSlot(d)
     A.paper(p, x, y, w, 180, lit ? '#fff4bd' : cream)
+    d.paper = [x, y, w, 180]
     p.rect(x + 4, y + 4, w - 8, 24, color)
     word(x + 65, y + 16, 116, 20, R.name(price) + ' ¥' + price, cream, 1.34)
     word(b - 73, y + 16, 135, 19, '票号  ' + data.target, cream, 1.48)
     A.print(p, x + 4, y + 28, w - 8, 40, price, lit)
     if (lit) {
       p.halo(b - 24, y + 45, 90, '#fff24c93')
-      A.falcon(p, b - 37, y + 65, 1, 0, false)
+      A.sparrow(p, b - 37, y + 65, 1, 0, false)
       p.rect(b - 55, y + 28, 20, 7, '#25263f')
       p.rect(b - 60, y + 34, 26, 3, '#131226')
       p.rect(b - 47, y + 29, 4, 4, gold)
@@ -469,7 +507,7 @@
       const picked = data.ready ? i === 2 : q.tool === id
       if (picked) p.halo(a, b - 6, 42, '#ffc85d4e')
       p.ellipse(a, b + 3, 30, 6, '#160e2659')
-      A.tool(p, a, b - (picked ? 11 : 6), id, 1.09)
+      A.tool(p, a, b - (picked ? 11 : 6), id, 1)
       tag(a, b + 24, 81, 20, picked ? (i === 2 ? '圈同号' : '已拿' + name) : name, picked ? mint : cream)
       hit(id, i === 2 ? look('pen') : act('tool:' + id), name, center(a, b, 82, 64), i === 2 ? 'pen' : 'tool')
     })
@@ -508,10 +546,20 @@
       y = base + 41,
       w = n ? 282 : 322
     returnSlot(d)
+    d.paid = q.paid
+    d.paper = [x, y, w, 185]
     A.paper(p, x, y, w, 185)
     p.rect(x + 4, y + 4, w - 8, 24, teal)
     word(c, y + 16, w - 12, 20, '东站旧市　·　' + R.serial(q.n), cream, 1.24)
-    word(c, y + 44, w - 18, 20, R.name(q.cost) + '　票号 ' + printable(s, s.lottery.last.slot), ink, 1.18)
+    word(
+      c,
+      y + 44,
+      w - 18,
+      20,
+      R.name(q.cost) + '　票号 ' + printable(s, s.lottery.last.slot) + '　' + W.clock(s.lottery.last.at),
+      ink,
+      1.18
+    )
     word(c, y + 68, w - 18, 19, '票款 ¥' + q.cost + '　兑付 ¥' + q.paid, ink, 1.25)
     word(c, y + 92, w - 16, 20, '本张 ' + R.balance(q.net), rust, 1.23)
     p.line(x + 4, y + 109, x + w - 4, y + 109, rust, 1, 3)
@@ -519,13 +567,14 @@
     word(c, y + 125, w - 12, 17, count + ' 张　支出 ¥' + spent + '　兑付 ¥' + paid, ink, 1.03)
     word(c, y + 146, w - 12, 18, '合计 ' + net, rust, 1.2)
     A.barcode(p, x + 10, y + 162, 63, 14, q.n)
-    word(c, y + 169, w - 141, 16, '↓ 收好票根', teal, 1.08)
+    word(c, y + 169, w - 141, 16, mode === 'copy' ? '放回存根' : '↓ 收好票根', teal, 1.08)
     ring(p, x + w - 32, y + 161, 22, 13)
     word(x + w - 32, y + 161, 39, 15, '已核', rust)
-    hit('stub', act('leave'), '沿齿口收下票根，回到东站街区', [x, y + 110, w, 75], 'tear')
+    if (mode === 'copy') hit('close', look('close'), '放回存根', [x, y + 110, w, 75])
+    else hit('stub', act('leave'), '沿齿口收下票根，回到东站街区', [x, y + 110, w, 75], 'tear')
     const a = c + (n ? -81 : 243),
       b = n ? y + 231 : base + 118
-    A.note(p, a, b, true, 0.86)
+    if (q.paid && mode !== 'copy') A.cashBundle(p, n ? c - 84 : a, n ? base + 16 : base + 68, q.paid)
     A.paper(p, a - 44, b - 21, 88, 44)
     A.print(p, a - 40, b - 18, 80, 19, q.cost)
     word(a, b + 11, 81, 15, '翻看小票', ink)
@@ -536,7 +585,7 @@
     hit('book', look('book:0'), '票根簿', center(u, b, 98, 58))
     if (!n) {
       A.lamp(p, u, base + 36, 0.9, true)
-      A.tool(p, a, base + 182, 'pencil', 1.1)
+      A.tool(p, a, base + 182, 'pencil', 1)
     }
   }
   function paperView(d) {
@@ -554,6 +603,14 @@
       line(0.08, '旧市票根簿　·　' + count + ' 张', rust, 1.3)
       line(0.19, '支出 ¥' + spent + '　兑付 ¥' + paid, ink, 1.11)
       line(0.29, net, teal, 1.18)
+      const stamp = s.lottery?.last
+      if (!page && !s.lotteryShift && stamp && !R.closed(s) && floor(stamp.at / W.D) === floor(s.t / W.D)) {
+        const a = x + w - 50,
+          b = y + h * 0.28
+        p.rect(a - 32, b - 10, 64, 20, teal)
+        word(a, b, 58, 17, '看存根')
+        hit('copy', look('copy'), '看今天留在窗口的存根', center(a, b, 78, 43))
+      }
       for (let i = 0; i < 4; i++) {
         const t = rows[page * 4 + i],
           b = y + h * (0.39 + i * 0.113)
@@ -581,6 +638,7 @@
     } else {
       const old = mode === 'recipe'
       const r = recipe(s)
+      A.clip(p, x + 23, y + 3)
       const a = s.lottery?.open?.slot ?? s.lottery?.last?.slot ?? 0
       line(0.08, old ? '上个等车的人　·　' + r[0] : '旧市站　·　背面留字', rust, 1.15)
       A.print(p, x + 13, y + 0.15 * h, w - 22, 0.19 * h, old ? 10 : R.cost(a), lit)
@@ -637,8 +695,10 @@
     function draw() {
       drag = hover = null
       d = create(root, s)
+      d.snow = /雪/.test(W.weather(s).sky)
       windowView(d)
-      if (mode) paperView(d)
+      if (mode === 'copy') stub(d)
+      else if (mode) paperView(d)
       else if (v?.stage === 'table') bench(d)
       else if (v?.stage === 'stub') stub(d)
       else machine(d)
@@ -647,13 +707,13 @@
       paint()
     }
     function paint() {
-      const { fx: p, base, cx, closed, compact: n, bird: sp, w, q } = d
+      const { fx: p, base, cx, closed, bird: sp, w, q } = d
       p.ctx.clearRect(0, 0, d.w, d.h)
       const elapsed = performance.now() - start
       const talking = last === 'clerk' || last === 'bird'
       if (!closed) A.clerk(p, cx, base, 1, miss ? 'miss' : talking ? 'say' : last, beat, lookAt)
       const hop = !still && last === 'bird' && elapsed < 420 ? round(12 * sin((elapsed / 420) * Math.PI)) : 0
-      A.falcon(p, sp[0], sp[1] - hop, sp[2], beat, last === 'bird' || (beat % 92 > 82 && !still))
+      A.sparrow(p, sp[0], sp[1] - hop, sp[2], beat, last === 'bird' || (beat % 92 > 82 && !still))
       if (d.mug)
         for (let j = 0; j < 23; j += 2) {
           const [x, y] = d.mug
@@ -679,6 +739,20 @@
         p.line(a - 5, b, a + 5, b, rust, 2)
         p.line(a, b - 4, a, b + 4, rust, 2)
       }
+      if (!still && !mode && !drag) {
+        if (last === 'claim' && d.paper && elapsed < 360) {
+          const [x, y, w] = d.paper
+          const u = x + w - 33,
+            t = y + 157 - abs(1 - elapsed / 165) * 66
+          A.stamp(p, u, t)
+          A.hands(p, u + 4, t - 36, 0.85, false)
+        }
+        if (last === 'pay' && d.machine && elapsed < 250) {
+          const [x, y] = d.machine
+          p.halo(x + 103, y + 185, 46, '#ffec9275')
+          p.line(x + 39, y + 186, x + 166, y + 186, '#fff8aa', 2)
+        }
+      }
       if (!drag) return
       const { id, grab, x, y, points, mask } = drag
       if (points?.length) {
@@ -702,9 +776,10 @@
         else A.note(p, x, y, id === 'paper' && R.cost(v.slot) === 10)
         A.hands(p, x + 16, y + 2, 0.78, true)
       } else if (grab === 'ticket' || grab === 'spread' || grab === 'tear') {
+        if (grab === 'ticket' && drag.to === 'lamp') p.halo(x, y, 94, '#fff6a5a3')
         A.paper(p, x - 49, y - 30, 98, 60)
         if (grab === 'tear') A.barcode(p, x - 43, y - 23, 83, 15, 2)
-        else A.print(p, x - 45, y - 27, 90, 30, q ? R.cost(q.slot) : 10, lit)
+        else A.print(p, x - 45, y - 27, 90, 30, q ? R.cost(q.slot) : 10, drag.to === 'lamp' || lit)
         A.hands(p, x + 15, y + 6, 0.81, true)
       }
     }
@@ -762,7 +837,8 @@
         if (to) obj(to)?.classList.add('lo-target')
         drag.to = to
       }
-      if (points && inside(d.foil, x, y, 5)) {
+      if (points?.length && !inside(d.foil, x, y, 5)) drag.left = true
+      if (points && !drag.left && inside(d.foil, x, y, 5)) {
         const pair = foilPoint(x, y)
         const prev = points.at(-1)
         if (!prev || prev[0] !== pair[0] || prev[1] !== pair[1]) {
@@ -847,7 +923,6 @@
       } else paint()
     }
     draw()
-    d.snow = /雪/.test(W.weather(s).sky)
     if (!still) {
       frame = requestAnimationFrame(tick)
       if (!same || ['spread', 'claim', 'unclip', 'turn', 'old', 'book'].includes(last))
@@ -935,7 +1010,10 @@
     queueMicrotask(() => {
       if (valid() && same && !drag) focus(to)
     })
-    miss = root.querySelector('output').classList.contains('lo-warn')
+    trouble = () => {
+      miss = true
+      paint()
+    }
   }
   globalThis.LotteryRoom = Object.freeze({
     view,

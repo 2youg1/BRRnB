@@ -105,6 +105,12 @@
       if (target < w) p.ctx.drawImage(art, sw * 0.5, sy, sw * 0.5, dy, floor(target), 0, w - target, base)
     }
     fade(0, 0, w, base, day ? '#90cfff4f' : '#11154425', day ? '#fff3d63b' : '#17203546')
+    const face = round(min(w, max(base * 2.05, w * 0.66)) * 0.161)
+    const radius = round(max(base * 2.05, w * 0.66) * 0.029)
+    const height = min(404, round((base * 836) / max(base * 2.05, w * 0.66)))
+    const top = max(0, floor(470 * 0.67 - height * 0.78))
+    const cy = round(((186 - top) * base) / height)
+    if (art.naturalWidth && face + radius < stop && cy > radius) clock(p, face, cy, s.t, radius)
     for (let i = 0; i < w; i += 45) {
       const t = round(sin(i * 0.012) * 9)
       line(i, 40 + t, i + 45, 40 + round(sin((i + 45) * 0.012) * 9), '#1e1835', 2)
@@ -123,6 +129,7 @@
     }
     band(p, 0, base - 17, w, 17, ['#372430', '#ad613d', '#4d2330', '#2e1b28'])
     patch(0, base - 19, w, 3, ['#dfeef9', '#adbcd6', '#fffdec'], w / 1.4, 5, 2)
+    frost(p, 0, base - 22, max(stop - 19, 1), round(w / 10))
     rect(stop - 20, 0, stop2 - stop + 40, base, '#49242b')
     for (let x = stop - 19; x < stop2 + 19; x += 12) {
       rect(x, 0, 10, base, '#84382d')
@@ -145,6 +152,11 @@
     patch(0, 0, w, awning, scuff, w, 3)
     lantern(p, stop - 17, compact ? 57 : 49, d.closed)
     if (stop2 + 20 < w - 20) lantern(p, stop2 + 17, compact ? 60 : 49, d.closed)
+    if (!day) {
+      fade(0, 0, w, base, '#191a4d55', '#12144919')
+      halo(stop2 + 18, 72, 92, '#ff882a47')
+      halo(stop - 16, 66, 80, '#ff9a2a4b')
+    }
     if (d.closed) {
       for (let y = 28; y < base; y += 9) {
         band(p, stop, y, stop2 - stop, 9, ['#2f3547', '#606880', '#535467', '#353342'])
@@ -180,6 +192,12 @@
     fade(0, y, w * 0.21, h - y, '#0f12205e', '#11132900', false)
     fade(w * 0.74, y, w * 0.26, h - y, '#11132900', '#0e132160', false)
     fade(0, h - 43, w, 43, '#10082100', '#180d2050')
+    for (const a of [0.08, 0.88]) {
+      const b = round(a * w)
+      for (let i = 0; i < 11; i++) {
+        p.line(b - 11 + rand(6), y + 21 + i * 2, b + rand(51), y + 21 + i * 2, '#ffba5b17')
+      }
+    }
     band(p, 0, h - 8, w, 8, ['#e29e4e', '#8e502c', '#341122', '#22162b'])
   }
   function clerk(p, x, y, k, pose, beat, look = 0) {
@@ -312,7 +330,7 @@
       rect(-9, -20, 2, 10, '#fff')
     })
   }
-  function falcon(p, x, y, k, beat, nibbling) {
+  function sparrow(p, x, y, k, beat, nibbling) {
     const { placed, ellipse, line, rect, shape } = p
     const head = nibbling ? 5 + round(4 * sin(beat * 0.9)) : 0
     placed(x, y, k, () => {
@@ -637,7 +655,7 @@
   }
   function hands(p, x, y, k, open) {
     p.placed(x, y, k, () => {
-      const { rect, ellipse, shape, line } = p
+      const { rect, ellipse, shape, line, path } = p
       shape([3, 9, 11, -6, 26, -14, 56, -6, 68, 14, 68, 58, 19, 58, 15, 26], ink)
       shape([6, 9, 13, -4, 26, -11, 55, -3, 64, 14, 63, 37, 22, 34, 18, 24], '#c87e54')
       for (let i = 3; i >= 0; i--) {
@@ -655,12 +673,90 @@
       rect(20, 29, 47, 15, night)
       rect(22, 31, 43, 12, '#535f72')
       for (let i = 23; i < 63; i += 5) rect(i, 31, 2, 11, '#2a384b')
-      shape([16, 42, 69, 42, 81, 91, 8, 92], night)
-      shape([19, 44, 67, 44, 78, 89, 11, 89], '#384557')
+      const hem = max(94, round((p.h - y) / k) + 4)
+      const drift = round((hem - 92) * 0.36)
+      shape([16, 42, 69, 42, 95, 90, drift + 105, hem, drift + 9, hem, 20, 87], night)
+      shape([19, 44, 67, 44, 92, 91, drift + 102, hem, drift + 12, hem, 23, 86], '#384557')
+      shape([63, 45, 90, 92, drift + 100, hem, drift + 67, hem, 76, 99], '#273449')
+      path([32, 59, 38, 77, 53, 86, 40, 85, 49, 113], '#526177', 3)
+      line(51, 103, drift + 34, hem, '#465268', 3)
       rect(23, 45, 43, 2, '#6f7786')
     })
   }
+  function stamp(p, x, y, k = 1) {
+    p.placed(x, y, k, () => {
+      p.ellipse(0, 3, 19, 5, '#1b0f21ac')
+      p.rect(-16, -9, 32, 11, ink)
+      band(p, -15, -8, 30, 7, ['#e48442', '#a52b26', '#79242a'])
+      p.rect(-14, -3, 28, 1, glint)
+      p.rect(-7, -22, 14, 13, ink)
+      p.rect(-5, -20, 10, 11, '#863325')
+      p.rect(-4, -20, 3, 11, '#e36d34')
+      p.ellipse(0, -24, 11, 9, ink)
+      p.ellipse(0, -25, 10, 7, '#bc3c22')
+      p.ellipse(-2, -27, 7, 4, '#e8581e')
+      p.rect(-6, -30, 6, 2, '#ffb570')
+    })
+  }
+  function crumbs(p, x, y, seed, amount = 21) {
+    for (let i = 1; i <= amount; i++) {
+      const a = x + ((i * i * 29 + seed * i) % 77) - 38,
+        b = y + ((i * seed * 13) % 17) - 8
+      p.rect(a, b + 1, (i % 3) + 1, 1, '#321f357c')
+      p.rect(a, b, (i % 3) + 1, 1, ['#e9d7b8', '#848b93', '#adb9b3'][i % 3])
+    }
+  }
+  function cashBundle(p, x, y, paid) {
+    const color = paid >= 100 ? '#af4640' : paid >= 50 ? '#39675a' : paid === 10 ? '#42617c' : '#67476b'
+    const tone = paid >= 100 ? '#fdbe99' : paid >= 50 ? '#afd29e' : paid === 10 ? '#cbdab7' : '#e6b99b'
+    for (let i = 0; i < min(4, Math.ceil(paid / 100)); i++) {
+      const u = x + i * 4,
+        v = y - i * 3
+      paper(p, u - 30, v - 15, 60, 30, tone)
+      p.rect(u - 28, v - 13, 56, 26, color)
+      p.rect(u - 27, v - 12, 54, 24, tone)
+      for (let i = -14; i < 14; i++) p.line(u + i * 1.6 - 4, v + 11, u + i * 1.6 + 4, v - 12, color)
+      p.ellipse(u, v, 15, 10, color)
+      p.ellipse(u, v, 14, 9, tone)
+      p.label(u, v + 1, String(min(paid, 100)), 13, color)
+    }
+  }
+  function clip(p, x, y) {
+    p.rect(x - 9, y - 4, 18, 11, ink)
+    band(p, x - 8, y - 3, 16, 9, ['#f1d482', '#945334', '#642534'])
+    p.rect(x - 5, y - 6, 10, 3, ink)
+    p.rect(x - 3, y - 7, 6, 2, '#c7ada0')
+  }
+  function frost(p, x, y, w, n) {
+    for (let i = 0; i < n; i++) {
+      const a = x + ((i * i * 131 + 3 * i) % w)
+      const b = y + ((i * 7) % 5)
+      p.rect(a, b, 3 + (i % 6), 1, '#d1e9ff98')
+      p.rect(a, b - 1, 2, 2, '#f4f6fec7')
+      p.line(a, b, a + 3, b - 6 - (i % 9), '#f2f8ff4e')
+      if (i % 2 === 0) p.line(a + 2, b - 5, a - 4, b - 9, '#d0d4ff6b')
+    }
+  }
+  function clock(p, x, y, t, r = 13) {
+    p.ellipse(x, y, r + 2, r + 2, ink)
+    p.ellipse(x, y, r + 1, r + 1, brass)
+    p.ellipse(x, y, r, r, ivory)
+    for (let i = 0; i < 12; i++) {
+      const a = (PI * i) / 6
+      p.rect(x + sin(a) * (r - 2), y - cos(a) * (r - 2), i % 3 ? 1 : 2, 1, ink)
+    }
+    const angle = (PI * 2 * (t % 3600)) / 3600,
+      hour = (PI * 2 * (t % 43200)) / 43200
+    p.line(x, y, x + sin(hour) * (r - 6), y - cos(hour) * (r - 6), ink, 2)
+    p.line(x, y, x + sin(angle) * (r - 3), y - cos(angle) * (r - 3), ink)
+    p.ellipse(x, y, 1, 1, red)
+  }
+
   globalThis.LotteryArt = Object.freeze({
+    stamp,
+    crumbs,
+    cashBundle,
+    clip,
     paper,
     pin,
     frame,
@@ -669,7 +765,7 @@
     wood,
     clerk,
     mug,
-    falcon,
+    sparrow,
     lamp,
     print,
     machine,

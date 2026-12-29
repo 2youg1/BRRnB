@@ -118,7 +118,22 @@
   function method(s, price, kind) {
     const amount = price * 100
     const paper = Purse.paperPart({ ...s, tender: kind === 'twenty' ? 'paper' : kind }, amount)
-    return { paper, digital: amount - paper, change: kind === 'twenty' ? 10 : 0 }
+    const digital = amount - paper
+    const reason =
+      s.l.cash < amount
+        ? '随身的钱还差一点，没出票。'
+        : kind === 'twenty' && (price !== 10 || Purse.notes(s) < 2000)
+          ? '没有二十元的整钞，没出票。'
+          : kind === 'mobile' && !Purse.chargeable(s)
+            ? '付款码没亮。现金够的话，拿现钞递过来。'
+            : kind === 'mobile' && !digital
+              ? '电子余额空了。用现钞得自己递。'
+              : kind === 'paper' && !paper
+                ? '手边没有现钞。'
+                : digital && !Purse.chargeable(s)
+                  ? '现钞不够找补，付款码也没亮。'
+                  : ''
+    return { paper, digital, change: kind === 'twenty' ? 10 : 0, reason }
   }
   function issue(s, v, kind, { pay, assert, advance, note }) {
     const reason = available(s)
@@ -126,7 +141,8 @@
     assert(['mobile', 'paper', 'twenty'].includes(kind), '核对下交的钱。')
     const rows = s.lottery?.tickets || ''
     const price = cost(v.slot)
-    if (kind === 'twenty') assert(price === 10 && Purse.notes(s) >= 2000, '找零槽只收二十换十。')
+    const payment = method(s, price, kind)
+    assert(!payment.reason, payment.reason)
     const tender = s.tender
     s.tender = kind === 'mobile' ? 'mobile' : 'paper'
     pay(s, costLabel(rows.length + 1), price)
@@ -135,7 +151,7 @@
     s.lottery = {
       tickets: rows + price / 10,
       at: s.t,
-      open: { slot: v.slot, change: kind === 'twenty' ? 10 : 0, mask: blank(), tool: '', mark: -1 },
+      open: { slot: v.slot, change: payment.change, mask: blank(), tool: '', mark: -1 },
     }
     s.lotteryShift = { stage: 'feed' }
     note(s, '旧市取票', serial(rows.length + 1) + ' · ' + name(price) + '，票款 ¥' + price + '。')
@@ -234,7 +250,8 @@
     if (v !== undefined) {
       if (!fields(v, ['stage', 'slot']) || blocked(s)) return false
       if (v.stage === 'choose') {
-        if (!slotIndex(v.slot) || available(s)) return false
+        if (!slotIndex(v.slot) || (s.lottery && typeof s.lottery.tickets !== 'string') || available(s))
+          return false
       } else if (v.slot !== undefined) return false
       else if (v.stage === 'stub') {
         if (!p?.last || s.t !== Math.max(p.last.at, p.at + duration * 60)) return false
@@ -270,7 +287,8 @@
         (!q.tool && q.mask.some(Boolean)) ||
         (v?.stage === 'feed' && q.tool) ||
         (q.mark >= 0 && ![0, 1, 2].every((i) => readable(q.mask, i))) ||
-        (s.mode !== 'end' && s.t < p.at + (v ? 5 : duration) * 60)
+        (v?.stage === 'feed' && s.t !== p.at + 300) ||
+        (s.mode !== 'end' && s.t < p.at + duration * 60 && (!v || s.t !== p.at + 300))
       )
         return false
     }
@@ -282,6 +300,7 @@
         !integer(p.last.at) ||
         p.last.at < p.at + 300 ||
         p.last.at > s.t ||
+        (s.mode !== 'end' && s.t < p.at + duration * 60) ||
         closed({ t: p.last.at }))
     )
       return false
@@ -294,7 +313,7 @@
       if (row.label.startsWith('旧市票款 · ')) {
         if (owed || i >= p.tickets.length || row.at - last < duration * 60 || row.at < verified) return false
         const min = (row.at % 86400) / 60
-        if (min < 540 || min + duration > 1140) return false
+        if (min < 540 || min + duration > 1140 || !integer(row.at) || row.at > s.t) return false
         last = row.at
         const price = Number(p.tickets[i++]) * 10
         if (row.label !== costLabel(i) || row.amount !== -price * 100 || row.kind !== 'cash') return false
@@ -302,6 +321,8 @@
       } else if (row.label.startsWith('旧市兑付 · ')) {
         if (
           !owed ||
+          !integer(row.at) ||
+          row.at > s.t ||
           row.label !== paidLabel(i) ||
           (row.at !== last && (row.at < last + 300 || closed({ t: row.at }))) ||
           (i === p.tickets.length && p.last && p.last.at !== row.at) ||
