@@ -470,7 +470,7 @@
       tools.dial = ['fine', 'plain', 'heavy'].indexOf(m.wash)
     }
     if (m?.stage === 'spin' && m.spin.speed) tools.speed = m.spin.speed
-    if (m?.stage === 'lint' || (m?.stage === 'dry' && a === 'dry')) tools.dryer = m.dry
+    if (m?.stage === 'lint' || (m?.stage === 'dry' && (a === 'dry' || a === 'lint'))) tools.dryer = m.dry
     if (!s.laundryShift && old.laundryShift) {
       const q = !self(old) && Laundry.ticket(old, old.laundryShift.job)
       const e = events.find((r) =>
@@ -490,7 +490,7 @@
   function compose(v, room) {
     const { s, m, order, site, home, ui, job, q } = v
     const box = room.getBoundingClientRect()
-    const c = box.width < 620 || box.width < box.height * 1.09
+    const c = box.width < 474 || box.width < box.height * 1.09
     const u = c ? clamp(442 / box.width, 0.72, 1) : clamp(756 / box.width, 0.43, 1)
     const w = Math.round(box.width * u),
       h = Math.round(box.height * u)
