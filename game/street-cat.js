@@ -75,8 +75,15 @@
     const hour = s.t / H
     const before = c.health,
       warm = c.warmth
+    const suite = s.innShift?.stage === 'room' && s.innRoom
     const room = s.lodging === 'hotel' || (!van(s) && (s.warming || s.inside))
-    const temp = room ? 18 : van(s) ? (s.cabin?.temp ?? api.temperature(s)) : api.temperature(s)
+    const temp = suite
+      ? Inn.ambient(s).temp
+      : room
+        ? 18
+        : van(s)
+          ? (s.cabin?.temp ?? api.temperature(s))
+          : api.temperature(s)
     const loss = temp >= 12 ? -2 : temp >= -3 ? 1 : temp >= -17 ? 2 : temp >= -30 ? 3 : 4
     const pad = c.heated >= 0 && s.t - c.heated <= 8 * H
     const bedding = van(s) && W.spread(s.bed) && hour % 2 === 0

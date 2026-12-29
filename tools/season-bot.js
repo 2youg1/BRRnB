@@ -237,6 +237,15 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
   function act(...args) {
     if (s.mode === 'end') return false
+    const hotel = require('./hotel-service.js')
+    if (hotel.handles(s, ...args)) {
+      const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      if (finished && args[0] === 'sleep') {
+        increment(commands, 'sleep hotel')
+        if (s.dream) increment(awakenings, s.dream.reason)
+      }
+      return finished
+    }
     const where = Camp.key(s, ...args)
     if (where && !s.campShift) {
       while (s.mode === 'city') {
@@ -272,6 +281,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'curtain',
           'care',
           'sleep',
+          'inn',
           'winter',
           'drive',
           'dispatch',

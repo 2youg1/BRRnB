@@ -116,6 +116,7 @@
     return null
   }
   function right(s) {
+    if (impounded(s)) return { name: '', until: s.t }
     const room = booking(s)
     const bay = reservation(s)
     const area = areaOf(s)
@@ -131,6 +132,7 @@
   }
   function shelter(s, minutes = 180) {
     if (!vehicle(s)) return { covered: false, until: s.t, minutes: 0, text: '手头没有车。' }
+    if (impounded(s)) return { covered: false, until: s.t, minutes: 0, text: retrieval(s) }
     const q = right(s)
     const day = s.t % D >= 6 * H && s.t % D < 18 * H
     const limit = day ? Math.min(cover(areaOf(s)), Math.floor(s.t / D) * D + 18 * H) : 0
@@ -205,6 +207,8 @@
       area = p.local[s.loc]
     if (impounded(s) && id !== 'permit' && id !== '补给站') return
     const hours = fee >= 80 ? 6 : fee >= 30 ? 4 : fee >= 10 ? 2 : 1
+    const bay = s.innRoom?.bay
+    if (bay?.lot === p.lot && s.innRoom.zone === s.loc) bay.prior = Math.max(bay.prior, s.t + hours * H)
     area.grace = Math.max(area.grace, s.t + hours * H)
     p.scan = p.next = cover(area)
     p.position = ''
@@ -224,7 +228,7 @@
       !s.bench &&
       !s.shift &&
       !s.journey &&
-      !booking(s) &&
+      (!booking(s) || impounded(s)) &&
       areaOf(s).permit <= s.t
     )
   }
@@ -233,7 +237,7 @@
       vehicle(s) && s.mode === 'city' && !s.loaded && !s.bench && !s.shift && !s.journey,
       '先把车卸空，再来登记。'
     )
-    api.assert(!booking(s), '房费已含本区停车。')
+    api.assert(!booking(s) || impounded(s), '房费已含本区停车。')
     api.assert(areaOf(s).permit <= s.t, '本区日票还有效。')
     const cost = dayRate(s)
     api.pay(s, '临停车票 · ' + site(s)[0], cost)
@@ -325,6 +329,7 @@
     const p = read(s),
       area = p.local[z],
       until = cover(area)
+    if (present(s, p, z, arrivalTime) && impounded(s)) return { text: retrieval(s), high: false, blocked: true }
     const room = booking(s, z)
     if (room && room.until > arrivalTime)
       return { text: '房费含停车至 ' + deadline(s, room.until) + '。', high: false }
@@ -333,7 +338,6 @@
     const board = notice.tag && arrivalTime < notice.end ? ' ' + notice.tag + '，' + notice.text : ''
     if (!present(s, p, z, arrivalTime))
       return { text: sites[z][0] + ' · 挂牌夜泊 ¥' + baseRate({ ...s, loc: z }) + '。' + board, high: false }
-    if (impounded(s)) return { text: retrieval(s), high: false, blocked: true }
     if (p.position && p.next > s.t) return { text: position(s, p), high: false }
     const high = sighting(s, p, z)
     const scene = high
@@ -501,6 +505,7 @@
   function plan(s, kind, minutes) {
     const full = { fee: 0, late: 0, broken: false, loss: 0, quality: 1, text: '' }
     if (!vehicle(s)) return full
+    if (kind === 'hotel' && impounded(s)) return { ...full, text: retrieval(s) }
     const saved = discount(s, areaOf(s))
     const end =
       minutes === undefined
@@ -580,7 +585,7 @@
     return option
   }
   function enter(s, kind, api, minutes, quote, keepDelay = false) {
-    if (!vehicle(s)) return
+    if (!vehicle(s) || (kind === 'hotel' && impounded(s))) return
     const ticket = quote || plan(s, kind, minutes)
     if (ticket.issue) throw Error(ticket.issue)
     const p = ensure(s)
@@ -617,7 +622,12 @@
         area.grace = Math.max(area.grace, ticket.until + 3 * H)
       }
       const paid = ticket.included && booking(s)
-      if (paid) area.grace = Math.max(area.grace, paid.until)
+      if (paid) {
+        const stay = paid.kind === 'hotel' && s.innRoom
+        if (stay && area.grace < paid.until && stay.bay?.lot !== p.lot)
+          stay.bay = { lot: p.lot, prior: area.grace }
+        area.grace = Math.max(area.grace, paid.until)
+      }
     }
     p.scan = p.next = kind === 'rough' ? s.t : Math.max(wake, cover(area))
     p.moves = p.checkout = 0
@@ -682,12 +692,12 @@
     const stamp = Math.floor(s.t / 60) * 60
     if (p.tick === stamp) return
     p.tick = stamp
+    if (impounded(s)) return
     const paid = booking(s)
     if (paid) {
       p.scan = p.next = Math.max(p.next, paid.until)
       return
     }
-    if (impounded(s)) return
     if (p.position === 'impound') p.position = ''
     if (
       s.refueling ||
@@ -721,7 +731,7 @@
       p = read(s)
     const bay = reservation(s)
     const term = area.permit >= area.grace ? '日票' : '临停'
-    const paid = booking(s)
+    const paid = impounded(s) ? null : booking(s)
     const prefix = paid
       ? '房费含停车至 ' + deadline(s, paid.until)
       : impounded(s)
@@ -804,7 +814,7 @@
     const area = areaOf(s),
       saved = discount(s, area),
       r = plan(s, 'rough')
-    const marked = work(s) || !!booking(s) || cover(area) > s.t
+    const marked = !impounded(s) && (work(s) || !!booking(s) || cover(area) > s.t)
     const p = read(s),
       vacant = p.position === 'yard' && p.next > s.t && !marked
     const watch = scout(s, s.loc)

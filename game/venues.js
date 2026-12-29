@@ -6,7 +6,9 @@
   if (!globalThis.Laundry) require('./laundry.js')
   if (!globalThis.Dock) require('./dock.js')
   if (!globalThis.Camp) require('./camp.js')
+  if (!globalThis.Inn) require('./inn.js')
   const rooms = new Map([
+    ['inn', { rules: Inn, view: () => InnRoom, skin: 'inn', stop: '还在旅店。先从前台出去。' }],
     ['camp', { rules: Camp, view: () => CampRoom, skin: 'camp', stop: '先把车停稳。' }],
     ['bar', { rules: Mixology, view: () => BarRoom, skin: 'tavern', stop: '先把围裙交回去。' }],
     ['workshop', { rules: Workshop, view: () => WorkshopRoom, skin: 'workshop', stop: '手里的工具还没收。' }],
@@ -63,11 +65,17 @@
     { id: 'workshop', zone: 6, site: 1, icon: 'tool', desc: '验车报价 · 尾门检修', start: 6, finish: 16 },
   ]
   function site(zone, i) {
+    if (Shangnanze.roles[zone]?.[i] === 'hotel')
+      return { id: 'inn', zone, site: i, icon: 'hotel', desc: '看房 · 入住 · 退房' }
     if (Shangnanze.roles[zone]?.[i] === 'meal' && zone !== 1)
       return { id: 'galley', zone, site: i, icon: 'food', desc: Shangnanze.stalls[zone][0] + ' · 汤面' }
     return locations.find((r) => r.zone === zone && r.site === i)
   }
   function hours(s, r) {
+    if (r.id === 'inn') {
+      const q = Winter.lodging(s, r.zone)
+      return q.covered ? '房卡至 ' + W.when(q.until) : q.open ? '全天 · ¥' + q.rate + ' 起租 24 小时' : q.reason
+    }
     if (r.id === 'laundry' && r.zone === 4 && W.forecast(s).washClosed) return '水管抢修 · 暂停营业'
     if (r.id === 'galley') {
       const kitchen = Winter.kitchen(s, r.zone)

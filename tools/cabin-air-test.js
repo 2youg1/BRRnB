@@ -3,20 +3,21 @@ const assert = require('node:assert/strict')
 for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
 const { W, CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = globalThis
 const { D, H } = W
+const actionResult = require('./follow-route.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const action = (s, id) => Air.panel(s).actions.find((row) => row.go === 'air:' + id)
 const metric = (s, name) => Air.panel(s).metrics.find((row) => row.name === name).value
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...cmd) {
   const before = clone(s)
-  const out = require('./camp-driver.js').play(s, ...cmd)
+  const out = actionResult(s, ...cmd)
   const text = [...cmd, W.when(s.t), out.error, out.s.failure].join(' ')
   assert.equal(out.error, undefined, text)
   assert.ok(!out.s.failure, text)
   assert.deepEqual(clone(s), before, text)
   assert.ok(W.validSave(clone(out.s)), text)
   assert.deepEqual(W.restore(clone(out.s)), clone(out.s), text)
-  assert.deepEqual(clone(require('./camp-driver.js').play(W.restore(before), ...cmd).s), clone(out.s), text)
+  assert.deepEqual(clone(actionResult(W.restore(before), ...cmd).s), clone(out.s), text)
   return out.s
 }
 function refuse(s, ...cmd) {
