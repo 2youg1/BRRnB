@@ -1141,3 +1141,299 @@ body.still :is(.wd *, .resale *, .wd-secondhand) {
   color: #8b3417;
   font-weight: 700;
 }
+#panels > .waybill.stage {
+  background: #0b1928;
+  font-family: 'Fusion Pixel SC', 'Beicang Sans', sans-serif;
+}
+.wd-haul {
+  min-height: 100%;
+  color: #eff1dc;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, #0a152527 3px 4px),
+    linear-gradient(#142c40 0 58%, #172632 58% 59%, #263744 59% 60%, #101f2c 60%);
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+}
+.wd-fascia {
+  display: flex;
+  align-items: center;
+  gap: 12px 22px;
+  min-height: calc(56px + var(--stage-top));
+  padding: var(--stage-top) calc(64px + var(--stage-right)) 12px max(14px, env(safe-area-inset-left));
+  background: #142a3c;
+  border-bottom: 3px solid #425a69;
+  box-shadow:
+    0 3px #09121f,
+    inset 0 3px #2d4758;
+}
+.wd-fascia b {
+  letter-spacing: 0.07em;
+  color: #ffcd77;
+  font-size: 1.15em;
+}
+.wd-fascia b:before,
+.wd-next b:before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 14px;
+  background: repeating-linear-gradient(115deg, currentColor 0 4px, transparent 4px 7px);
+  margin-right: 10px;
+}
+.wd-fascia time {
+  margin-left: auto;
+  color: #92f2db;
+  font-size: 1.2em;
+}
+.wd-trip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(380px, 1fr);
+  align-items: center;
+  gap: clamp(15px, 3vw, 46px);
+  max-width: 1550px;
+  margin: auto;
+  padding: 36px clamp(14px, 3vw, 44px) 25px;
+}
+.wd-clipboard {
+  position: relative;
+  min-width: 0;
+  grid-area: 1 / 2;
+  isolation: isolate;
+  padding: 12px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 5px, #301a130f 5px 7px),
+    repeating-linear-gradient(90deg, #80513a 0 4px, #7b4937 4px 10px, #814e36 10px 19px);
+  border: 3px solid #1a1619;
+  box-shadow:
+    0 5px #402619,
+    0 9px #090e18,
+    inset 0 3px #ce8758,
+    inset 3px 0 #985934,
+    inset -4px -3px #553020;
+}
+.wd-haul .wd-clamp {
+  position: absolute;
+  top: -19px;
+  z-index: 1;
+  width: 166px;
+  height: 30px;
+  left: calc(50% - 83px);
+}
+.wd-next {
+  padding: 9px 12px 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #292524;
+  background: #ffce78;
+  gap: 2px 8px;
+  border-top: 3px solid #fee9b7;
+  font-size: 1.05em;
+}
+.wd-next span {
+  margin-left: auto;
+}
+.wd-haul .jobsim {
+  border: none;
+  margin: 0;
+  max-width: none;
+  padding: clamp(12px, 1.25vw, 24px);
+  background: #142536;
+  box-shadow: inset 0 3px #644c38;
+  font-family: inherit;
+}
+.wd-haul .jobsim .jt-tab {
+  font-size: clamp(18px, 1.32vw, 23px);
+}
+.wd-haul .jobsim .jt-brief {
+  font-size: max(16px, 1.05rem);
+  color: #fff4d6;
+}
+.wd-haul .jobsim:not(.jt-switchyard) .jt-pick:not(:hover, :active, :focus-visible, .jt-aim) {
+  background: repeating-linear-gradient(0deg, #203a4e 0 3px, #213c50 3px 6px);
+  border-color: #608391;
+  box-shadow:
+    inset 0 2px #415e71,
+    inset 0 -3px #102230,
+    0 3px #091521;
+}
+.wd-haul .jobsim .jt-pick {
+  border-radius: 0;
+  font-family: inherit;
+}
+.wd-result {
+  margin: 0;
+  color: #35271d;
+  background: #ebd5aa;
+  border-top: 2px dashed #996847;
+  padding: 8px 12px;
+  font-size: 0.95em;
+}
+.wd-windscreen {
+  min-width: 0;
+  grid-area: 1 / 1;
+  padding: 0 4px;
+}
+.wd-windscreen .ra-film {
+  max-width: none;
+  margin: 0;
+  border: 3px solid #060e17;
+  box-shadow:
+    0 0 0 3px #354f60,
+    0 -5px #577281,
+    0 6px #07111e;
+}
+.wd-windscreen .route-caption {
+  display: block;
+  padding: 15px 0 0;
+  font-size: 0.94em;
+  color: #c9d8e6;
+}
+.wd-freight-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 18px;
+  padding: 10px 0;
+  color: #9cb4c7;
+}
+.wd-freight-tag b {
+  color: #ffe7bc;
+}
+.wd-freight-tag .wd-punch i {
+  background: #172639;
+  border: 1px solid #97b4bf;
+}
+.wd-freight-tag .wd-punch .filled {
+  background: #81e4c7;
+  border-color: #c0ecd7;
+}
+.wd-freight-tag .wd-punch {
+  margin-left: auto;
+}
+.wd-haul-log {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 24px;
+  max-width: 1180px;
+  padding: 16px clamp(14px, 3vw, 44px) 44px;
+  margin: auto;
+  border-top: 2px solid #496071;
+}
+.wd-haul-log .mood {
+  grid-row: span 3;
+  margin: 0;
+}
+.wd-clipboard:has(> .row) {
+  background: #142536;
+  padding: 16px;
+}
+@media (min-width: 960px) {
+  .wd-trip {
+    min-height: min(73dvh, 835px);
+  }
+  .wd-haul .jt-control {
+    margin: 14px 0 16px;
+    padding: 16px;
+  }
+  .wd-haul .jobsim.jt-mobile .jt-pick {
+    min-height: 106px;
+  }
+  .wd-haul .jobsim.jt-mobile .jt-pick svg {
+    max-width: 104px;
+    height: 64px;
+  }
+  .wd-haul .jobsim.jt-mobile .jt-cols-2 .jt-pick {
+    min-height: 83px;
+  }
+}
+@media (max-width: 765px) {
+  .wd-trip {
+    max-width: 625px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding: 30px 10px 15px;
+  }
+  .wd-clipboard,
+  .wd-windscreen {
+    grid-area: auto;
+  }
+  .wd-haul-log {
+    display: block;
+    max-width: 625px;
+  }
+  .wd-fascia {
+    gap: 6px 12px;
+    font-size: 0.96em;
+  }
+  .wd-fascia b:before {
+    display: none;
+  }
+  .wd-clipboard {
+    padding: 9px;
+  }
+  .wd-haul .jobsim {
+    padding: 10px;
+  }
+}
+@media (max-width: 580px) {
+  .wd-fascia span {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .wd-next {
+    padding: 8px;
+    font-size: 0.93em;
+  }
+  .wd-next b:before {
+    width: 12px;
+    margin-right: 6px;
+  }
+}
+@media (max-height: 510px) {
+  .wd-trip {
+    align-items: start;
+    padding-top: 11px;
+  }
+  .wd-haul .wd-clamp {
+    display: none;
+  }
+  .wd-haul .wd-clipboard {
+    padding: 4px;
+  }
+  .wd-haul .jobsim {
+    padding: 7px 9px;
+  }
+  .wd-haul .jobsim .jt-brief {
+    margin: 4px 0 6px;
+  }
+  .wd-haul .jobsim.jt-mobile .jt-pick {
+    min-height: 58px;
+    padding-block: 4px;
+  }
+  .wd-haul .jobsim.jt-mobile .jt-pick svg {
+    max-height: 45px;
+  }
+  .wd-haul .jt-control {
+    padding-block: 4px;
+    margin-block: 3px;
+  }
+  .wd-haul .wd-next {
+    padding-block: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .wd-clipboard {
+    animation: wd-pick-up 0.16s steps(5) both;
+  }
+}
+@keyframes wd-pick-up {
+  from {
+    translate: 0 12px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
