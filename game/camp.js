@@ -294,7 +294,7 @@
           : Repose.shelter(s, action === 'warm')
       check(!q.issue, q.issue)
       check(!q.parkingIssue, q.parkingIssue)
-      if (q.fee) Purse.tender({ ...s, p: { ...s.p } }, q.fee * 100)
+      if (q.fee) Purse.tender({ ...s, p: { ...s.p }, phoneUse: undefined }, q.fee * 100)
       const order = {
         kind: action,
         minutes,
