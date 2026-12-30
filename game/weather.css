@@ -1,10 +1,10 @@
 .wx {
-  --ice: #86ecdb;
-  --light: #ffbf68;
-  --thin: #385269;
-  --text: #d4e6ed;
-  --dim: #a6bdce;
-  --glass: #10283b;
+  --ice: oklch(87.62% 0.0992 182);
+  --light: oklch(84.63% 0.1274 73);
+  --thin: oklch(42.76% 0.0497 246);
+  --text: oklch(91.36% 0.0214 223);
+  --dim: oklch(78.65% 0.035 240);
+  --glass: oklch(26.77% 0.0466 244.7);
   --digits: "Beicang Sans","Noto Sans CJK SC",sans-serif;
   position: relative;
   isolation: isolate;

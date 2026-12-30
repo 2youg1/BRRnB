@@ -3,7 +3,7 @@
   isolation: isolate;
   overflow: hidden;
   position: relative;
-  --xp-tint: #16253925;
+  --xp-tint: oklch(26.16% 0.0431 255.9 / 0.1451);
   background:
     linear-gradient(to top, #091528ab, var(--xp-tint) 62%),
     var(--xp-bg) var(--xp-pos) / var(--xp-size) no-repeat #203648;
@@ -11,10 +11,10 @@
   container-type: inline-size;
 }
 .xp.xp-at-dusk {
-  --xp-tint: #f190531c;
+  --xp-tint: oklch(74.4% 0.1401 51.2 / 0.1098);
 }
 .xp.xp-at-night {
-  --xp-tint: #070d347a;
+  --xp-tint: oklch(18.53% 0.0766 269.9 / 0.4784);
 }
 .xp.xp-office {
   --xp-image: url(art/xiangping-office.png);

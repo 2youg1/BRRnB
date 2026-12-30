@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Film) require('./film.js')
   if (!globalThis.htmlText) require('./plain-text.js')
   let serial = 0
   const list = (n, render) => Array.from({ length: n }, (_, i) => render(i)).join('')
@@ -27,7 +28,7 @@
   function harbor(s) {
     const hour = W.minute(s) / 60
     const night = hour < 6 || hour >= 18
-    const day = !night && hour >= 9 && hour < 15
+    const phase = Film.profile(W.minute(s)).night
     const climate = W.weather(s)
     const cold = climate.temp <= -7
     const wet = climate.precip > 0
@@ -57,11 +58,35 @@
     const breath = cold
       ? '<g class="hs-frostglass"><ellipse cx="0" cy="216" rx="103" ry="163" fill="url(#hsIce)"/><ellipse cx="400" cy="219" rx="131" ry="193" fill="url(#hsIce)"/></g>'
       : ''
-    const [top, mid, low, light, tint, sea] = night
-      ? ['#071433', '#243870', '#6571ac', '#fffad7', '#726cc1', '#202f65']
-      : day
-        ? ['#24468c', '#508fbf', '#fed5ac', '#fff0b6', '#ffc2a6', '#4984a3']
-        : ['#262954', '#7b6494', '#ffad77', '#ffefb9', '#ffaa79', '#7f6080']
+    const morning = [
+      'oklch(40.96% 0.1232 262.7)',
+      'oklch(62.8% 0.0977 243.2)',
+      'oklch(89.81% 0.0707 66.7)',
+      'oklch(95.33% 0.0757 95.3)',
+      'oklch(86.23% 0.08 45.8)',
+      'oklch(58.6% 0.0779 233.2)',
+    ]
+    const twilight = [
+      'oklch(30.25% 0.0766 277.8)',
+      'oklch(54.43% 0.0776 305.9)',
+      'oklch(81.57% 0.119 53.7)',
+      'oklch(95.19% 0.0713 93.5)',
+      'oklch(81.08% 0.1192 50.4)',
+      'oklch(53.18% 0.0617 325.4)',
+    ]
+    const late = [
+      'oklch(20.14% 0.0642 264)',
+      'oklch(35.66% 0.1 266.6)',
+      'oklch(56.39% 0.0926 274.3)',
+      'oklch(98.01% 0.0457 100.5)',
+      'oklch(57.54% 0.1282 284.8)',
+      'oklch(32.5% 0.0969 268.8)',
+    ]
+    const [top, mid, low, light, tint, sea] = morning.map((color, i) =>
+      phase < 0.5
+        ? Film.between(color, twilight[i], phase * 2)
+        : Film.between(twilight[i], late[i], phase * 2 - 1)
+    )
     const crane =
       '<path d="M0 0h4v-44h-4Zm-8-40h19v5H-8Zm-5-7h56v2h-56Zm10 0 5-10 5 10Z"/><path d="M-12-47l14-10 31 10m-45 6 52-6m-47 47 9-15L11 0M33-46v22" fill="none" stroke="currentColor" stroke-width=".9"/>'
     const hills = [
@@ -212,9 +237,9 @@
         (i) =>
           '<path d="M6 97Q31 12 95 11Q141 33 117 76Q88 119 6 97Z" transform="rotate(' +
           (i * 5 - 61) +
-          ' 80 59)" stroke="hsl(' +
-          (162 + i * 8) +
-          ',100%,81%)" stroke-width="1.6" opacity=".78"/>'
+          ' 80 59)" stroke="oklch(86% .105 ' +
+          (176 + i * 7.4) +
+          ')" stroke-width="1.6" opacity=".78"/>'
       )
     )
   }

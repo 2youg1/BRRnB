@@ -39,7 +39,13 @@
 .av-road .av-lamps i {
   width: 9cqw;
   aspect-ratio: 1;
-  background: radial-gradient(#fff0ac9e, #ffac4f59 18%, #ff92361e 48%, transparent 72%);
+  background: radial-gradient(
+    in oklch,
+    oklch(95.14% 0.0874 97.2 / 0.6196),
+    oklch(80.89% 0.1445 66.1 / 0.349) 18%,
+    oklch(76.23% 0.1649 56 / 0.1176) 48%,
+    transparent 72%
+  );
   translate: -50% -50%;
   opacity: 0.88;
 }
@@ -61,7 +67,12 @@
   bottom: -12%;
   width: 65%;
   height: 28%;
-  background: radial-gradient(ellipse at center, #fbcb8e5c, #ff762244 37%, transparent 70%);
+  background: radial-gradient(
+    ellipse at center in oklch,
+    oklch(87.05% 0.0947 72.7 / 0.3608),
+    oklch(71.82% 0.1881 46.4 / 0.2667) 37%,
+    transparent 70%
+  );
   mix-blend-mode: screen;
   transform: translateX(-110%);
 }

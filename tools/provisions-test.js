@@ -87,7 +87,7 @@ function catalog() {
     }
     eaten++
   }
-  assert.deepEqual(totals, { meal: 64, food: 200, snack: 152, noodle: 64, drink: 96, daily: 90 })
+  assert.deepEqual(totals, { meal: 64, food: 200, snack: 152, noodle: 64, drink: 96, daily: 101 })
   assert.equal(edible, 580)
   assert.ok(eaten > 300)
   console.log('Provisions:', ids.size, 'SKUs,', edible, 'nutrition labels,', eaten, 'direct serving actions.')
@@ -225,7 +225,7 @@ function books() {
   })) {
     const e = P.item(key)
     assert.equal(P.tip(seat, e), '')
-    const read = W.step(seat, 'read', id)
+    const read = require('./study-service.js').play(seat, id)
     assert.equal(read.error, undefined, id)
     assert.equal(read.s.t - seat.t, W.H)
     assert.equal(read.s.l.cash, seat.l.cash)

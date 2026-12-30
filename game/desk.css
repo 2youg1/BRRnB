@@ -5,7 +5,7 @@
   color: var(--cream);
   font-family: 'Beicang Sans', sans-serif;
   --dsk-face: "Fusion Pixel SC","Beicang Sans",sans-serif;
-  --dsk-accent: #ffce82;
+  --dsk-accent: oklch(87.82% 0.1091 77.6);
 }
 .dsk-wall,
 .dsk-bench,
@@ -251,11 +251,11 @@
   filter: drop-shadow(0 0 4px #ffc945bb);
 }
 .dsk-pin.too-short {
-  --dsk-accent: #aab4bf;
+  --dsk-accent: oklch(76.55% 0.0193 250.6);
   color: #bcc9d0;
 }
 .dsk-pin.all-done {
-  --dsk-accent: #83dfc7;
+  --dsk-accent: oklch(83.94% 0.0952 175.2);
   color: #9dd5cf;
 }
 .dsk-pin:not(.too-short):not(.all-done):is(:hover, :focus-visible) {
@@ -578,12 +578,12 @@
 .sheet:has(.dsk-case) {
   width: min(558px, calc(100vw - 24px));
   max-height: min(calc(100dvh - 30px), 790px);
-  --dsk-steel: #365766;
-  --dsk-shine: #7a9ca3;
-  --dsk-inset: #1e3340;
-  --dsk-shadow: #0e1e2c;
-  --dsk-surface: #284454;
-  --dsk-light: #9dd5d7;
+  --dsk-steel: oklch(43.77% 0.0458 228.5);
+  --dsk-shine: oklch(66.97% 0.0389 211.6);
+  --dsk-inset: oklch(30.95% 0.0357 236.7);
+  --dsk-shadow: oklch(22.84% 0.035 246.5);
+  --dsk-surface: oklch(37.16% 0.0437 234.7);
+  --dsk-light: oklch(83.53% 0.0575 198.9);
   background: var(--dsk-steel);
   border-color: var(--dsk-shine);
   box-shadow:
@@ -592,36 +592,36 @@
     0 18px 80px 12px #0008;
 }
 .sheet:has(.dsk-tools) {
-  --dsk-steel: #762f2f;
-  --dsk-shine: #c98361;
-  --dsk-inset: #412027;
-  --dsk-shadow: #290f19;
-  --dsk-surface: #672b2e;
-  --dsk-light: #e6ae8f;
+  --dsk-steel: oklch(40.54% 0.1003 22.6);
+  --dsk-shine: oklch(67.45% 0.099 46.5);
+  --dsk-inset: oklch(29.11% 0.0515 7.2);
+  --dsk-shadow: oklch(21.26% 0.0456 357.4);
+  --dsk-surface: oklch(37.42% 0.0865 19.2);
+  --dsk-light: oklch(79.5% 0.0783 50.2);
 }
 .sheet:has(.dsk-desk) {
-  --dsk-steel: #644c36;
-  --dsk-shine: #b5976d;
-  --dsk-inset: #352619;
-  --dsk-shadow: #241d20;
-  --dsk-surface: #584030;
-  --dsk-light: #ebce9e;
+  --dsk-steel: oklch(43.61% 0.0469 63.6);
+  --dsk-shine: oklch(69.35% 0.0674 75.6);
+  --dsk-inset: oklch(28.26% 0.0318 61.9);
+  --dsk-shadow: oklch(24.01% 0.0121 350.4);
+  --dsk-surface: oklch(39.35% 0.0423 54.8);
+  --dsk-light: oklch(86.43% 0.0706 80.1);
 }
 .sheet:has(.dsk-drawer) {
-  --dsk-steel: #304f52;
-  --dsk-shine: #7ca39b;
-  --dsk-inset: #14333a;
-  --dsk-shadow: #081c24;
-  --dsk-surface: #233f43;
-  --dsk-light: #c5dbb0;
+  --dsk-steel: oklch(40.47% 0.037 203.6);
+  --dsk-shine: oklch(68.44% 0.0442 180.9);
+  --dsk-inset: oklch(30.09% 0.0385 214.6);
+  --dsk-shadow: oklch(21.41% 0.0302 226.8);
+  --dsk-surface: oklch(34.72% 0.0346 207.3);
+  --dsk-light: oklch(86.38% 0.0624 129.7);
 }
 .sheet:has(.dsk-box) {
-  --dsk-steel: #8b5734;
-  --dsk-shine: #d9b177;
-  --dsk-inset: #492e21;
-  --dsk-shadow: #322420;
-  --dsk-surface: #795034;
-  --dsk-light: #ffda95;
+  --dsk-steel: oklch(50.74% 0.0849 53.6);
+  --dsk-shine: oklch(78.31% 0.0883 76.2);
+  --dsk-inset: oklch(33.05% 0.0456 46.4);
+  --dsk-shadow: oklch(27.57% 0.0227 36.5);
+  --dsk-surface: oklch(47.01% 0.069 54.6);
+  --dsk-light: oklch(90.43% 0.0959 82.5);
 }
 .sheet:has(.dsk-case) > .fragment > header {
   padding: 6px 15px 6px 20px;
@@ -656,7 +656,7 @@
   scrollbar-color: var(--dsk-shine) var(--dsk-shadow);
 }
 .dsk-case {
-  --hue: #ffd18a;
+  --hue: oklch(88.51% 0.1027 77.7);
   padding: 0 15px;
   background:
     linear-gradient(150deg, #0002, transparent 36%),
@@ -665,7 +665,7 @@
   font-size: 1em;
 }
 .dsk-case.dsk-urgent {
-  --hue: #ff9b76;
+  --hue: oklch(78.47% 0.1304 40.9);
 }
 .dsk-strip,
 .dsk-strip > span,

@@ -151,7 +151,7 @@ def city_food(browser,url,_work):
     page.wait_for_timeout(1800)
     picture(game,'finished')
     game.go('galleyview:return','close','nav:area:8','site:0')
-    assert game.button('visit:8:0').count()
+    assert game.button('nav:study').count()
     game.close()
 
 

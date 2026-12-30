@@ -913,7 +913,11 @@
   }
   function instruments(key) {
     const [view, k] = key.split(':')
-    if (view === 'shelf' || view === 'pages') return { catalog: Library.model(s, view === 'pages') }
+    if (view === 'shelf' || view === 'pages') {
+      const catalog = Library.model(s, view === 'pages')
+      if (catalog.notes) catalog.clippings = Study.notes(s, ui)
+      return { catalog }
+    }
     if (view !== 'vitals' && view !== 'weather') return {}
     const tier = k ? W.instrument(s, k) : 0
     if (view === 'vitals') {
@@ -1131,6 +1135,10 @@
     return ['', '']
   }
   let beforePanel = null
+  function updateFilm() {
+    const state = s || slot.value
+    FilmScene.update(state ? minute(state) : 1200, cfg)
+  }
   function drawPanel() {
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
     const shift = Venues.active(s)
@@ -1275,6 +1283,7 @@
           : undefined,
       prompt,
     })
+    updateFilm()
     if (wasPlaying && !stage && !resting && !key && !cfg.still)
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
@@ -1469,6 +1478,7 @@
               : 'area:' + s.loc,
       ]
     else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
+    else if (old.studyShift) path = Study.exit(old, args[2])
     else if (old.postShift) path = [args[1] === 'leave' ? 'area:' + s.loc : 'post']
     else if (old.havenShift) {
       const dest = {
@@ -1857,8 +1867,8 @@
         globalThis.TowerArt?.depart(s, +a, b)
         run([k, a, b], 'hub:' + s.loc + ':' + a)
         break
-      case 'read':
-        run([k, a], 'leaf:' + a, true)
+      case 'study':
+        run([k, a, b], '', true)
         break
       case 'cabin':
       case 'wear':
@@ -2345,6 +2355,7 @@
       openingTerms = { ...Benefits.setup({ ...openingTerms, savings: +input.value }), seed: openingTerms.seed }
       Benefits.select(openingTerms, cfg.still, true)
     }
+    if (e.target.dataset.film && Film.adjust(e.target, FilmScene.prefs)) updateFilm()
     if (e.target.id === 'volume') {
       Radio.setVolume(+e.target.value / 100)
       syncAudio()

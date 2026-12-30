@@ -1,10 +1,10 @@
 .vd {
-  --mint: #93e1cd;
-  --sun: #ffcf76;
-  --mut: #adbfca;
-  --ink: #142536;
-  --rose: #ff946b;
-  --blue: #70b8ff;
+  --mint: oklch(85.34% 0.0822 176.3);
+  --sun: oklch(87.84% 0.1203 81.6);
+  --mut: oklch(79.43% 0.0252 234.5);
+  --ink: oklch(25.84% 0.0395 249.6);
+  --rose: oklch(77.14% 0.1406 41.4);
+  --blue: oklch(76.42% 0.1257 249.5);
   line-height: 1.5;
   container-type: inline-size;
   overflow-wrap: anywhere;
@@ -263,22 +263,22 @@
 }
 .vd .vd-head,
 .vd .vd-tile {
-  --sky: #70b8ff;
+  --sky: oklch(76.42% 0.1257 249.5);
 }
 .vd-courier .vd-head,
 .vd .vd-tile.vd-courier {
-  --sky: #91e2c8;
-  --bay: #174344;
+  --sky: oklch(85.33% 0.0879 171.8);
+  --bay: oklch(35.32% 0.0478 197.3);
 }
 .vd-taxi .vd-head,
 .vd .vd-tile.vd-taxi {
-  --sky: #ffcf76;
-  --bay: #423747;
+  --sky: oklch(87.84% 0.1203 81.6);
+  --bay: oklch(35.48% 0.0309 315.2);
 }
 .vd-noodles .vd-head,
 .vd .vd-tile.vd-noodles {
-  --sky: #ff9a68;
-  --bay: #4c2b31;
+  --sky: oklch(78.08% 0.1377 46.4);
+  --bay: oklch(33.29% 0.0496 8.3);
 }
 .vd .vd-tile,
 .vd .vd-tile:last-of-type {

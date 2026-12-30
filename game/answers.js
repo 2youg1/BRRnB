@@ -46,6 +46,18 @@
     ['胡萝卜', 'f17'],
     ['牛奶', 'f30'],
     ['开罐器', 'd88'],
+    ['插板', 'd91'],
+    ['插排', 'd91'],
+    ['电源板', 'd91'],
+    ['胶带', 'd76'],
+    ['布基胶带', 'd93'],
+    ['厚胶带', 'd93'],
+    ['螺丝刀', 'd94'],
+    ['钳子', 'd95'],
+    ['卷尺', 'd96'],
+    ['锤子', 'd97'],
+    ['螺钉', 'd98'],
+    ['管箍', 'd100'],
     ['毛巾', 'd07'],
     ['手套', 'd53'],
     ['鞋垫', 'd45'],
@@ -945,10 +957,12 @@
         (op.reason || '')
       : ''
     const use = gear && /^d(11|1[3-9]|20|3[1-7]|87|88)$/.test(x.id)
+    const hardware = x.group === '五金'
+    const mart = hardware && Grocer.channels(s).find((v) => v.id === 'mart')
     return [
       x.name + '。' + line + (action && line.length < 52 ? action : '') + (own ? '' : '你现在没带这一件。'),
-      ['本区多少钱？', '吃不完怎么存？'],
-      use ? [cook, food] : [food, shop],
+      hardware ? ['本区多少钱？'] : ['本区多少钱？', '吃不完怎么存？'],
+      hardware ? (mart ? [food, market(mart)] : [food]) : use ? [cook, food] : [food, shop],
     ]
   }
   function cuisine(s, x, lines, q) {

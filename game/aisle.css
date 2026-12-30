@@ -30,12 +30,12 @@
   padding-bottom: 16px;
 }
 .al-store {
-  --flare: #ff704c;
-  --sun: #ffcf76;
-  --awning: #943b34;
-  --case: #23364c;
-  --panel: #132638;
-  --mut: #adbfca;
+  --flare: oklch(71.35% 0.1824 35.3);
+  --sun: oklch(87.84% 0.1203 81.6);
+  --awning: oklch(47.32% 0.1217 27.2);
+  --case: oklch(32.72% 0.0465 252.8);
+  --panel: oklch(26.19% 0.0422 248.5);
+  --mut: oklch(79.43% 0.0252 234.5);
   display: flex;
   flex-direction: column;
   isolation: isolate;
@@ -46,35 +46,35 @@
   line-height: 1.34;
   letter-spacing: 0.015em;
   background: #091925;
-  --paper: #fff2cf;
-  --dark: #122135;
-  --mint: #93e1cd;
-  --rose: #ff946b;
+  --paper: oklch(96.25% 0.0476 90.1);
+  --dark: oklch(24.53% 0.0436 256);
+  --mint: oklch(85.34% 0.0822 176.3);
+  --rose: oklch(77.14% 0.1406 41.4);
   color: #fff5d7;
 }
 .al-market {
-  --flare: #59cbb3;
-  --awning: #17665a;
-  --case: #1f4447;
-  --panel: #112f36;
+  --flare: oklch(76.96% 0.1098 177.2);
+  --awning: oklch(46.11% 0.0759 180.2);
+  --case: oklch(36.08% 0.0426 202.4);
+  --panel: oklch(28.58% 0.0376 215.3);
 }
 .al-shop {
-  --flare: #ffa737;
-  --awning: #924830;
-  --case: #393645;
-  --panel: #222636;
+  --flare: oklch(79.81% 0.1575 67.5);
+  --awning: oklch(48.95% 0.1065 38.5);
+  --case: oklch(34.21% 0.0262 294.1);
+  --panel: oklch(27.21% 0.0304 273.4);
 }
 .al-online {
-  --flare: #70b8ff;
-  --awning: #285da4;
-  --case: #1e3a59;
-  --panel: #11273e;
+  --flare: oklch(76.42% 0.1257 249.5);
+  --awning: oklch(48.07% 0.1275 256.8);
+  --case: oklch(34.24% 0.0646 252.4);
+  --panel: oklch(26.73% 0.0516 251.2);
 }
 .al-bag {
-  --flare: #a4c679;
-  --awning: #3b6350;
-  --case: #253d42;
-  --panel: #132934;
+  --flare: oklch(78.33% 0.1091 128.1);
+  --awning: oklch(46.4% 0.0553 162.7);
+  --case: oklch(34.25% 0.031 212.2);
+  --panel: oklch(26.82% 0.0347 231.8);
   max-height: 610px;
 }
 .large .al-store {
@@ -1675,10 +1675,10 @@
   contain: layout style paint;
 }
 .al-takeout {
-  --flare: #ffbd57;
-  --awning: #a54724;
-  --case: #392e35;
-  --panel: #202635;
+  --flare: oklch(84.07% 0.1395 75.5);
+  --awning: oklch(51.56% 0.1335 39.9);
+  --case: oklch(31.6% 0.0198 339.9);
+  --panel: oklch(26.98% 0.0294 267.5);
 }
 .al-hub,
 .al-switches {
@@ -1947,8 +1947,8 @@
   background: linear-gradient(150deg, #102237, #0f3442);
   padding: 15px 18px;
   font-size: 15px;
-  --sun: #ffd688;
-  --mint: #97efdb;
+  --sun: oklch(89.44% 0.1068 82.7);
+  --mint: oklch(89.08% 0.0898 178.1);
   color: #fff2cf;
 }
 .large .al-deliveries {
