@@ -14,4 +14,6 @@
 
 世界编号 `BRR-0-2030`，第 1 天 10:00，北岸工业园，邻里购已开通。选工人食堂的炒面和茶叶蛋各一份，填 12 号，选普通配送。10:37 到站，开 B2 柜，清点完 10:40 签收。先试错门、点完炒面后放回再来，最后签收后刷新。核对只付一次，食袋各一份。
 
-[平台规则](../game/platform.js)负责报价、通知和签收入袋，[现场规则](../game/pickup.js)核对柜号及进度。执行 `node tools/platform-test.js` 和 `node tools/pickup-test.js`。网页构建后执行 `python -B tools/pickup-test.py`，截图在 `local/`。
+也可以在两样货都点齐后先放回柜里。刷新再来，取件联应显示「已点齐」。重新开柜，把包裹提到台面才可签收。核对食袋和账本，离柜前的清点进度不丢，签收后无法再领。
+
+[平台规则](../game/platform.js)负责报价、通知和签收入袋，[现场规则](../game/pickup.js)核对柜号及进度。执行 `node tools/platform-test.js` 和 `node tools/pickup-test.js`。网页构建后执行 `python -B tools/pickup-test.py`，截图在 `local/`。该专项随 `bun run browser` 和 `bun run verify` 执行。

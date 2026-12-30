@@ -129,6 +129,17 @@ def mouse(browser, url, _):
     go('pickup:pack:1.t03')
     assert not g.data()['platform']['food']
     shot(g, 'ready')
+    counted = g.data()
+    go('pickup:leave')
+    parked = g.data()
+    assert 'pickupShift' not in parked and parked['platform'] == counted['platform']
+    g.reload()
+    go('nav:area:0', 'nav:pickup')
+    for step in ('pickup:open:1.5', 'pickup:pull:1'):
+        assert '已点齐' in target.inner_text()
+        assert not g.button('pickup:sign:1').count()
+        go(step)
+    assert g.data() == counted and g.button('pickup:sign:1').is_visible()
     go('pickup:sign:1')
     final = g.data()
     assert not final['platform']['orders'] and len(final['platform']['food']) == 2

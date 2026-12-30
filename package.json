@@ -11,7 +11,7 @@
     "package:npm": "bun tools/npm-pack.ts",
     "test": "bun tools/test.ts",
     "check": "tsc --noEmit && bun run lint && python -B tools/workspace-test.py",
-    "browser:town": "python -B tools/web-test.py && python -B tools/town-test.py && python -B tools/save-test.py",
+    "browser:town": "python -B tools/web-test.py && python -B tools/town-test.py && python -B tools/save-test.py && python -B tools/pickup-test.py",
     "browser": "bun run browser:town && bun run browser:life",
     "browser:life": "python -B tools/cabin-test.py && python -B tools/charging-test.py && python -B tools/alcohol-test.py && python -B tools/cat-test.py",
     "lint": "bun lint --no-script --type-aware --deny-warnings src native tools game && python -B tools/check.py && bun tools/ui-lint.js",

@@ -164,11 +164,12 @@
       )
     const current = q.checked ?? 0,
       item = q.lines[current]
-    const signing = stage === 'bench' && done(q)
+    const counted = done(q)
+    const signing = stage === 'bench' && counted
     const title = ready ? Pickup.label(q.slot) + ' 柜' : '配送中'
     const hand = signing ? '<button class="pk-sign" data-go="' + go('sign', q.id) + '">按印签收</button>' : ''
     const head = '<div class="pk-slip-head"><span>取件联 № ' + q.id + '</span><b>' + title + '</b></div>'
-    const lines = signing ? '实付 ¥' + q.total : item.name + ' × ' + item.qty
+    const lines = counted ? '已点齐 · 实付 ¥' + q.total : item.name + ' × ' + item.qty
     const kind = q.kind === 'meal' ? (q.hotUntil > s.t ? '摸着还热' : '盒底凉了') : q.large ? '大件' : '纸箱'
     const place = stage === 'bench' ? current + '/' + q.lines.length + ' 样　' + kind : q.store
     const detail = ready ? when(s, q.expires) + ' 前取' : when(s, q.due) + ' 送达'
