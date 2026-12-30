@@ -11,6 +11,7 @@
   if (!globalThis.Motors) require('./motors.js')
   if (!globalThis.PowerBay) require('./power-bay.js')
   if (!globalThis.Transit) require('./transit.js')
+  if (!globalThis.Pickup) require('./pickup.js')
   if (!globalThis.Retail) require('./retail.js')
   if (!globalThis.Produce) require('./produce.js')
   if (!globalThis.Stove) require('./stove.js')
@@ -129,6 +130,10 @@
         skin: 'transit',
         stop: '还在路上，先回到街边。',
       },
+    ],
+    [
+      'pickup',
+      { rules: Pickup, ownReceipt: true, view: () => PickupRoom, skin: 'pickup', stop: '先把包裹放回柜里。' },
     ],
     ['retail', { rules: Retail, view: () => RetailRoom, skin: 'retail', stop: '还在店里，先送回购物篮。' }],
     ['inn', { rules: Inn, view: () => InnRoom, skin: 'inn', stop: '还在旅店。先从前台出去。' }],

@@ -220,9 +220,10 @@ function kitchen() {
   assert.equal(wait(boxed, 30).kitchen.boxes.length, 0)
   return now
 }
-const book = (s, items, express = false) => act(s, 'platform', 'takeout', { items, express })
+const station = require('./pickup-service.js')
+const book = (s, items, express = false) => act(s, 'platform', 'takeout', station.meal(s, items, express))
 const ready = (s) => act(s, 'platform', 'wait', 1)
-const get = (s) => act(s, 'platform', 'collect', 1)
+const get = (s) => station.visit(s, act)
 const first = (s) => T.food(s)[0]
 function delivery() {
   const s = at()
@@ -316,7 +317,7 @@ function delivery() {
 }
 function cart() {
   const s = at(42, 12)
-  const send = (express) => act(s, 'grocer', 'online', { items: { f13: 1, d06: 4 }, express })
+  const send = (express) => act(s, 'grocer', 'online', station.mart(s, { f13: 1, d06: 4 }, express))
   const pending = ready(send(false))
   assert.equal(I.qty(pending, 'f13'), 0)
   const prompt = get(pending)

@@ -185,7 +185,7 @@
     note(
       s,
       '走神',
-      cmd === 'platform'
+      cmd === 'platform' || cmd === 'pickup'
         ? '拇指在塑料盖上往上划了一下。'
         : cmd === 'walk'
           ? '路边广告牌上的字，看完第一行就想往上划。'

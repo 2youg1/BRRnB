@@ -228,7 +228,7 @@ Supply.tick(lock)
 for (const k of ['meals', 'heat']) {
   assert.match(W.step(lock, 'buy', k, 'online').error, /邻里购/)
   const items = k === 'meals' ? { b01: 2, d14: 1 } : { d06: 3, d14: 1 }
-  const r = W.step(lock, 'grocer', 'online', { items })
+  const r = W.step(lock, 'grocer', 'online', require('./pickup-service.js').mart(lock, items))
   assert.equal(r.error, undefined)
   const again = JSON.parse(JSON.stringify(r.s))
   assert.ok(Supply.valid(again))

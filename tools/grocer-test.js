@@ -24,15 +24,22 @@ function at(z = 0, d = 1, h = 10) {
 function online(s, tier = 2) {
   return { ...s, subs: { shop: { tier, until: s.t + W.D } } }
 }
+const station = require('./pickup-service.js')
 function collect(s) {
   const order = Platform.orders(s)[0]
   assert.ok(order)
   const r = W.step(s, 'platform', 'wait', order.id)
   assert.equal(r.error, undefined, r.error)
-  const v = W.step(r.s, 'platform', 'collect', order.id)
-  assert.equal(v.error, undefined, v.error)
-  assert.ok(W.validSave(clone(v.s)))
-  return v.s
+  return station.visit(
+    r.s,
+    (before, ...args) => {
+      const v = W.step(before, ...args)
+      assert.equal(v.error, undefined, v.error)
+      assert.ok(W.validSave(clone(v.s)))
+      return v.s
+    },
+    order.id
+  )
 }
 function topUp(s, id, key) {
   if (id !== 'online' || G.quote(s, id, key)?.price >= 100) return { [key]: 1 }
@@ -47,7 +54,7 @@ function buy(s, id, items, coupon = false) {
   const q = G.basket(s, id, items, coupon)
   assert.equal(q.reason, '', JSON.stringify([id, items, q.reason]))
   const before = clone(s)
-  const req = { items, coupon }
+  const req = id === 'online' ? station.ticket(s, q) : { items, coupon }
   const r = require('./retail-service.js').play(s, 'grocer', id, req)
   assert.equal(r.error, undefined, r.error)
   assert.equal(r.s.failure, '')
@@ -191,10 +198,9 @@ function channels() {
     []
   )
   for (const [id, [s, channel]] of purchases) {
-    const r = require('./retail-service.js').play(s, 'grocer', channel, {
-      items: topUp(s, channel, id),
-      coupon: false,
-    })
+    const items = topUp(s, channel, id)
+    const req = channel === 'online' ? station.mart(s, items) : { items, coupon: false }
+    const r = require('./retail-service.js').play(s, 'grocer', channel, req)
     assert.equal(r.error, undefined, id + ' ' + r.error)
     assert.equal(P.qty(channel === 'online' ? collect(r.s) : r.s, id), P.qty(s, id) + 1, id)
     assert.ok(W.validSave(clone(r.s)), id)

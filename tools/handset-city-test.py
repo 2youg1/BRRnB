@@ -1,5 +1,6 @@
 from drive_play import finish_driving
 from stove_play import steam
+from pickup_play import finish_pickup
 import functools
 from retail_play import pick_product, finish_retail, retail_go
 import http.server
@@ -65,7 +66,8 @@ def check(browser, base):
         }""", [key, channel])
         assert quote['count'] == n and not quote['reason'], quote['reason']
         before = data()
-        go('platform:takeout' if channel == 'takeout' else 'grocer:'+channel)
+        page.get_by_label('自提柜门牌').fill('12')
+        go('platform:takeout' if channel == 'takeout' else 'grocer:'+channel, 'yes')
         after = data()
         assert before['l']['cash']-after['l']['cash'] == quote['total']*100
         assert len(after['l']['entries']) == len(before['l']['entries'])+1
@@ -89,7 +91,8 @@ def check(browser, base):
                 page.wait_for_timeout(300)
             go('nav:aisle:orders')
             assert data()['t'] >= order['due']
-            go('platform:collect:'+str(order['id']))
+            go('nav:pickup:'+str(order['id']))
+            finish_pickup(go,order)
             assert not data()['platform']['orders']
             assert page.evaluate("key=>W.validSave(JSON.parse(localStorage[key]))", key)
         else:
@@ -279,7 +282,8 @@ def check(browser, base):
     page.evaluate("""key=>{
       let s=JSON.parse(localStorage[key])
       Provisions.receive(s,Provisions.item('v03'),2)
-      for(const a of [['ration','v03','eat'],['platform','takeout',{items:{t01:2}}],['platform','wait',1],['wait',60],['platform','collect',1]]){
+      for(const a of [['ration','v03','eat'],['platform','takeout'],['platform','wait',1],['wait',60]]){
+        if(a[1]==='takeout')a.push(Platform.ticket(s,Platform.basket(s,{t01:2}),Pickup.plate(s.loc)))
         const r=W.step(s,...a)
         if(r.error||!W.validSave(r.s))throw Error(r.error||a.join(' '))
         s=r.s
@@ -287,7 +291,8 @@ def check(browser, base):
       localStorage[key]=JSON.stringify(s)
     }""", key)
     page.reload()
-    go('continue','nav:area:0','nav:pantry')
+    go('continue','nav:area:0','nav:pickup')
+    finish_pickup(go,data()['platform']['orders'][0])
     assert page.locator('.al-reheat').is_enabled()
     assert '¥4' in page.locator('.al-reheat').inner_text()
     fits()

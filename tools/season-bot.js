@@ -729,10 +729,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const express = regular.min + regular.handling + minute() > 1290
     const q = express ? quote(true) : regular
     if (q.reason || q.total + 45 > cash() || minute() + q.min + q.handling > 1340) return
-    if (!act('grocer', 'online', { items, coupon, express })) return
+    const station = require('./pickup-service.js')
+    if (!act('grocer', 'online', station.ticket(s, q))) return
     const parcel = Platform.orders(s).at(-1)
     if (parcel?.action === 'wait' && !act('platform', 'wait', parcel.id)) return
-    if (parcel && city()) act('platform', 'collect', parcel.id)
+    if (parcel && city()) station.visit(s, (_, ...input) => (act(...input) ? s : null), parcel.id)
   }
   function provisions() {
     if (!city() || cheap || !preparing || minute() > 1290 || cash() < 145) return

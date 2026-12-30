@@ -61,7 +61,7 @@
 | 招工与交接 | [工种](SHIFTS.md) · [工序](../game/bench.js) · [劳务邮局](POST.md) · [交班小摊](HAWKER.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧](PIER.md) |
 | 城市与寒潮 | [气象](CLIMATE.md) · [供给](GRID.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) · [避寒站](HAVEN.md) · [旅店](HOTEL.md) · [住宿计价](../game/winter.js) |
 | 身体与休息 | [体力](PHYSIOLOGY.md) · [受冻](FROST.md) · [保暖](THERMAL.md) · [凝露](MOISTURE.md) · [病伤](COMPLICATIONS.md) · [门诊](OUTPATIENT.md) · [随访](CLINIC.md) · [浴场](BATH.md) |
-| 饮食与补水 | [早市](PRODUCE.md) · [卖场](RETAIL.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [灶间](STOVE.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) · [公厕与饮水](WATERPOST.md) · [饮水记录](../game/hydration.js) |
+| 饮食与补水 | [早市](PRODUCE.md) · [卖场](RETAIL.md) · [配送与自提柜](PICKUP.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [灶间](STOVE.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) · [公厕与饮水](WATERPOST.md) · [饮水记录](../game/hydration.js) |
 | 钱款与物件 | [银行](TELLER.md) · [旧货摊](SALVAGE.md) · [彩票站](LOTTERY.md) · [充电宝借还和押金](../game/charging.js) · [电池余量和损耗](../game/power.js) |
 | 街边的苹果箱 | [相遇、养护与离别](../game/street-cat.js) · [每日故事](../game/cat-stories.js) · [操作与日记](../game/cat-view.js) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
 | 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [阅览与随车本](STUDY.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
