@@ -1929,7 +1929,8 @@
   stock.daily.push(
     ...Outfit.stock,
     ['鸡肉全价猫粮', '一日份，独立小袋。开袋的声音能传很远。', 7, 0, 70, '宠物口粮'],
-    ['鲭鱼主食猫罐', '一日份，带拉环。罐底印着一只很瘦的猫。', 15, 0, 185, '宠物口粮']
+    ['鲭鱼主食猫罐', '一日份，带拉环。罐底印着一只很瘦的猫。', 15, 0, 185, '宠物口粮'],
+    ...Outfit.hardware
   )
   const all = Object.entries(stock).flatMap(([kind, rows]) =>
     rows.map(([name, detail, price, days, grams, group, ...facts], i) => {

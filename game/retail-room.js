@@ -169,7 +169,14 @@
   const matches = (id, term) => {
     if (!term) return false
     const q = Provisions.item(id)
-    return [q.name, q.group, q.id, Sections.section(id).aisle, Sections.section(id).department]
+    return [
+      q.name,
+      q.group,
+      q.id,
+      q.group === '五金' ? q.detail : '',
+      Sections.section(id).aisle,
+      Sections.section(id).department,
+    ]
       .join(' ')
       .toLowerCase()
       .includes(term.toLowerCase())
@@ -367,7 +374,8 @@
     const age = q.days ? '标期 ' + q.days + ' 天' : ''
     const line = Provisions.item(q.id) ? Sections.section(q.id).aisle : '门市'
     const amount = q.grams ? q.grams + (liquid(q) ? ' mL' : ' g') : ''
-    const data = [amount, age, unit(q)].filter(Boolean).join(' · ')
+    const tool = q.group === '五金' ? (Outfit.unique(q.id) ? '只备一件' : '可分批备货') : ''
+    const data = [amount, age, unit(q), tool].filter(Boolean).join(' · ')
     const other = pinned && pinned !== focus && R.product(s, pinned)
     const facing = red ? '红签 ¥' + R.markdown(s, q) + '　余 1 天　' + unit(q, R.markdown(s, q)) : ''
     const compare = other

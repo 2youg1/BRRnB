@@ -33,7 +33,7 @@
     ['玻璃防雾布', '清过积水再擦一遍，减轻窗边返潮。', 19, 0, 54, '防潮'],
     ['超细纤维布', '擦车窗或擦干袖子，用过记得晾。', 17, 0, 96, '清洁'],
     ['铝膜保温垫', '展开铺在寝具下，略减隔夜凉意。', 39, 0, 285, '防潮'],
-    ['胶带', '一次一小卷。补内衬边，不替代车门维修。', 6, 0, 79, '工具'],
+    ['普通胶带', '透明薄胶带，2.4 米一小卷能补一遍内衬翘边。尾门锁扣得另修。', 6, 0, 79, '五金'],
     ['小捆扎带', '一组。固定网兜，一天后拆换。', 5, 0, 48, '工具'],
     ['车用清雪刷', '清掉车身积雪，风雪天上路省点时间。', 27, 0, 345, '工具'],
     ['铝合金铲', '折把。暴雪前清出一条出场路。', 58, 0, 810, '工具'],
@@ -54,13 +54,24 @@
     ['便携筷勺组', '扣在一起的旅行餐具，到灶台省配餐费。', 17, 0, 62, '厨具'],
     ['手动开罐器', '带转柄，吃罐头和备餐时省工夫。', 16, 0, 140, '厨具'],
   ]
-  const first = 45
-  const validId = (id) =>
-    typeof id === 'string' &&
-    /^d[0-9]{2}$/.test(id) &&
-    +id.slice(1) >= first &&
-    +id.slice(1) < first + stock.length
-  const single = new Set('d57 d58 d60 d61 d62 d63 d65 d66 d67 d71 d72 d76 d77 d81 d85'.split(' '))
+  const hardware = [
+    ['带线插排', '三位插板，自带 1.5 米软线和总开关。线收在背面，里面没有电池。', 32, 0, 385, '五金'],
+    ['电工胶带', '2 米一卷的黑色窄胶带，适合整理细线。粗风管得另备支撑。', 8, 0, 52, '五金'],
+    ['加厚布基胶带', '1.6 米宽面厚胶带，一卷补一遍车厢内衬，撑得比普通款久些。', 13, 0, 165, '五金'],
+    ['两用螺丝刀', '换头柄，十字、一字各一头。柄尾有磁吸槽。', 14, 0, 127, '五金'],
+    ['尖嘴钳', '带回弹簧的小钳子，钳口够得着窄缝里的小零件。', 19, 0, 177, '五金'],
+    ['钢卷尺', '三米卷尺，背后有腰夹。先量一量床铺和货笼占了多少地方。', 12, 0, 115, '五金'],
+    ['小锤', '一把短柄锤，柄尾磨出一道挂绳槽。', 16, 0, 318, '五金'],
+    ['螺钉包', '每包 36 颗短螺钉，附垫片，装在分格小盒里。', 5, 0, 68, '五金'],
+    ['线卡', '每包 30 枚窄线卡，卡背带小钉。只合细线的尺寸。', 6, 0, 47, '五金'],
+    ['金属管箍', '一对带软垫的金属箍，箍口比线卡宽。', 9, 0, 118, '五金'],
+    ['管托架', '一副折边托架，托住垂下来的重管。管箍另售。', 17, 0, 262, '五金'],
+  ]
+  const ids = new Set([...stock.map((_, i) => 'd' + (45 + i)), ...hardware.map((_, i) => 'd' + (91 + i))])
+  const validId = (id) => ids.has(id)
+  const single = new Set(
+    'd57 d58 d60 d61 d62 d63 d65 d66 d67 d71 d72 d76 d77 d81 d85 d92 d93 d98 d99 d100 d101'.split(' ')
+  )
   const unique = (id) => validId(id) && !single.has(id)
   const owned = (s, id) => Provisions.has(s, id)
   const vehicle = (s) => Garage.model(s) !== 'none'
@@ -100,7 +111,7 @@
       knee: (has('d48') ? 0.92 : 1) * (has('d50') ? 0.95 : 1),
       light: has('d80') ? 0.91 : 1,
       glass: van && has('d73') ? 0.7 : 1,
-      trim: van ? Math.min(has('d72') ? 0.56 : 1, has('d76') ? 0.78 : 1) : 1,
+      trim: van ? Math.min(has('d72') ? 0.56 : 1, has('d76') || has('d93') ? 0.78 : 1) : 1,
       pad: Number(van && has('d75') && ['bag', 'mat', 'flat'].includes(s.bed)),
       ice: has('d86') ? 0.45 : 1,
       wrap: has('d85') ? 0.58 : 1,
@@ -131,6 +142,7 @@
     d78: ['扫净车顶积雪', 8, 8, '车头和车顶的雪扫干净了。'],
     d79: ['铲开车位前的积雪', 13, 8, '车场出口铲出两道轮印。'],
     d85: ['裹紧干货盒', 4, 18, '薄膜绷紧了，盒盖上的日期还看得清。'],
+    d93: ['用布基胶带补内衬', 9, 48, '重新压过内衬。拇指摸得到底下那层粗布。'],
   }
   const care = {
     d57: ['擦润唇膏', 2, 0, 7],
@@ -145,7 +157,7 @@
     d70: ['网袋装衣手洗', 27, 30, 3],
     d71: ['擦干靴里鞋面', 7, 0, 0],
   }
-  const vehicleOnly = ['d72', 'd73', 'd75', 'd76', 'd78', 'd79']
+  const vehicleOnly = ['d72', 'd73', 'd75', 'd76', 'd78', 'd79', 'd93', 'd96']
   const timers = {
     ...Object.fromEntries(Object.entries(gear).map(([id, v]) => [id, v[2]])),
     d59: 6,
@@ -185,6 +197,7 @@
     d80: '手电筒还亮着。',
     d85: '干货盒已经裹好了。',
     d86: '冰袋摸着还凉。',
+    d93: '布基胶带还粘得牢。',
   }
   const activeReason = (s, id) => (live(s, id) ? inUse[id] || '刚用过，先歇一会儿。' : '')
   const grid = (s) => globalThis.Disruption?.grid?.(s) || {}
@@ -228,6 +241,9 @@
         return (s.cabin?.water || 0) > 35 ? '先擦净窗槽。' : ''
       case 'd75':
         return !['mat', 'bag', 'flat'].includes(s.bed) ? '先把寝具铺开。' : ''
+      case 'd76':
+      case 'd93':
+        return activeReason(s, id === 'd76' ? 'd93' : 'd76')
       case 'd78':
       case 'd79':
         return !W.forecast(s).storm ? '路面还不用清雪。' : ''
@@ -324,6 +340,11 @@
       const q = Ledger.network(s)
       add('ice', '冷柜换冰', 8 + q.delay, activeReason(s, id), 3 + q.fee)
     } else if (id === 'd87' || id === 'd88') nav('kitchen', id === 'd87' ? '带餐具去开伙' : '带开罐器去开伙')
+    else if (id === 'd96') {
+      const { length, width } = Cargo.plan(s.bed, s.locker, 0, Garage.model(s))
+      nav('cargo', length ? '看货位 · ' + length * 20 + ' × ' + width * 20 + ' 厘米' : '看货位')
+    } else if (['d91', 'd92', 'd99'].includes(id)) nav('battery', '查看自备电源')
+    else if (Provisions.item(id).group === '五金' && vehicle(s)) nav('retrofit', '查看驻车改造')
     return out
   }
   function charge(s, out, plug, api) {
@@ -447,6 +468,7 @@
   }
   globalThis.Outfit = Object.freeze({
     stock,
+    hardware,
     effects,
     remove,
     valid,

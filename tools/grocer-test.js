@@ -78,7 +78,7 @@ function channels() {
     variety = {}
   const departments = new Set()
   const groups = new Set()
-  assert.ok(P.all.length >= 666 && P.all.every((v) => v.name && v.name !== 'undefined'))
+  assert.ok(P.all.length >= 677 && P.all.every((v) => v.name && v.name !== 'undefined'))
   assert.equal(new Set(P.all.map((v) => v.name)).size, P.all.length)
   const codes = P.all.map(G.stockCode)
   assert.equal(new Set(codes).size, P.all.length)
@@ -103,7 +103,7 @@ function channels() {
       }
       const offered = new Set(sections.map((v) => v.department))
       const shelves = new Set(sections.map((v) => v.department + '/' + v.aisle))
-      if (P.all.length >= 666) assert.equal(offered.size, Sections.departments.length)
+      if (P.all.length >= 677) assert.equal(offered.size, Sections.departments.length)
       ;(variety[row.id] ??= []).push(shelves.size)
       ;(ranges[row.id] ??= []).push(lines.length)
       for (const v of lines) {
@@ -153,8 +153,8 @@ function channels() {
     assert.deepEqual([...coverage.get(key)], [channel])
   assert.deepEqual(coverage.get('d44'), new Set(['mart', 'online']))
   if (P.item('f200')) {
-    assert.ok(P.all.length >= 666)
-    for (const [prefix, n] of Object.entries({ b: 64, f: 200, s: 152, d: 90, n: 64, v: 96 })) {
+    assert.ok(P.all.length >= 677)
+    for (const [prefix, n] of Object.entries({ b: 64, f: 200, s: 152, d: 101, n: 64, v: 96 })) {
       for (let i = 1; i <= n; i++) assert.ok(coverage.has(prefix + String(i).padStart(2, '0')))
     }
     for (const [key, channel] of [
@@ -229,6 +229,33 @@ function channels() {
     variants.size,
     'supermarket assortments.'
   )
+}
+function hardware() {
+  const ids = ['d76', ...Array.from({ length: 11 }, (_, i) => 'd' + (91 + i))]
+  for (let z = 0; z < W.zones.length; z++) {
+    const s = online(at(z))
+    for (const { id } of G.channels(s).filter((q) => ['mart', 'online'].includes(q.id))) {
+      const tools = G.list(s, id).filter((it) => it.group === '五金')
+      assert.deepEqual(tools.map((it) => it.id).sort(), ids.slice().sort())
+      for (const tool of tools) assert.equal(P.section(tool).department, '车居工具')
+    }
+  }
+  const s = at()
+  const basket = { d91: 1, d76: 1, d92: 2, d93: 1, d99: 2, d100: 1 }
+  refused(online(s), 'online', { ...basket, d98: 1 })
+  const paid = buy(s, 'mart', basket)
+  assert.deepEqual(W.restore(clone(paid)), clone(paid))
+  for (const [id, qty] of Object.entries(basket)) {
+    assert.equal(P.bag(paid).find((it) => it.id === id).qty, qty)
+    assert.equal(paid.grocer.sold['0/' + id], qty)
+  }
+  refused(paid, 'mart', { d91: 1 })
+  refused(s, 'mart', { d94: 2 })
+  const invalid = clone(paid)
+  invalid.provisions.goods.d91.qty = 2
+  assert.ok(!W.validSave(invalid))
+  const stocked = buy(online(at(5)), 'online', { d91: 1, d94: 1, d95: 1, d96: 1, d97: 1, d100: 1, d101: 1 })
+  assert.equal(P.qty(stocked, 'd101'), 1)
 }
 function vouchers() {
   const s = at(3)
@@ -393,6 +420,7 @@ function invalid() {
   assert.ok(!G.valid(broken))
 }
 channels()
+hardware()
 vouchers()
 inventory()
 delivery()
