@@ -813,6 +813,10 @@ function action(old, s, args, still = false) {
     else if (['review', 'ticket', 'sort', 'peel', 'back'].includes(key)) gesture('page')
     else if (['mark', 'listen', 'point', 'bid'].includes(key)) gesture('pencil')
     else gesture('pin')
+  } else if (cmd === 'airwave') {
+    gesture(
+      { enter: 'clasp', leave: 'fold', dial: 'dial', record: 'pin', write: 'pencil', send: 'tap' }[key] || 'page'
+    )
   } else if (cmd === 'hike') {
     if (key === 'snap') play('shutter', 0, 0.42)
     else gesture(key === 'move' ? 'step' : key === 'glass' ? 'dial' : key === 'leave' ? 'canvas' : 'clasp')

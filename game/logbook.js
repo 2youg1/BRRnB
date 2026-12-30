@@ -319,6 +319,7 @@
       '<div class="lb-panel">' +
       plate(s, '后视镜温湿表', c.vent ? '风口开' : '风口关') +
       windowArt(s, c) +
+      (Airwave.parked(s) ? row('airwave:enter:cabin', '遮阳板下的旧票夹', Airwave.label(s), '', 'sound') : '') +
       stats([
         metric('厢内', c.temp.toFixed(1) + '℃'),
         metric('湿度', Math.round(c.rh) + '%'),

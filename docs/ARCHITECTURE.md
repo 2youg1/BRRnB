@@ -57,7 +57,7 @@
 | --- | --- |
 | 街区与出行 | [街区图](ATLAS.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) · [公交与步行](TRANSIT.md) · [步道留影](HIKE.md) |
 | 驾驶与货运 | [驾驶室](DRIVING.md) · [车轮与踏板](AXLE.md) · [沿途](JOURNEY.md) · [装卸货](DOCK.md) · [路耗](ENERGY.md) · [补给站](FORECOURT.md) |
-| 车宿与换车 | [停车](PARKING.md) · [车宿](CAMP.md) · [暖风工坊](POWER-BAY.md) · [车行合同](GARAGE.md) · [寄售场](MOTORS.md) · [汽修工位](WORKSHOP.md) |
+| 车宿与换车 | [停车](PARKING.md) · [车宿](CAMP.md) · [车载电台与夜信](AIRWAVE.md) · [暖风工坊](POWER-BAY.md) · [车行合同](GARAGE.md) · [寄售场](MOTORS.md) · [汽修工位](WORKSHOP.md) |
 | 招工与交接 | [工种](SHIFTS.md) · [工序](../game/bench.js) · [劳务邮局](POST.md) · [交班小摊](HAWKER.md) · [双灶饭摊](GALLEY.md) · [洗衣房](LAUNDRY.md) · [酒吧](PIER.md) |
 | 城市与寒潮 | [气象](CLIMATE.md) · [供给](GRID.md) · [短事件](../game/incidents.js) · [持续影响](PRESSURES.md) · [避寒站](HAVEN.md) · [旅店](HOTEL.md) · [住宿计价](../game/winter.js) |
 | 身体与休息 | [体力](PHYSIOLOGY.md) · [受冻](FROST.md) · [保暖](THERMAL.md) · [凝露](MOISTURE.md) · [病伤](COMPLICATIONS.md) · [门诊](OUTPATIENT.md) · [随访](CLINIC.md) · [浴场](BATH.md) |

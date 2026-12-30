@@ -225,6 +225,7 @@
       film +
       '<div class="dc-route"><b>' +
       htmlText(q.road) +
+      (Airwave.tunnel(q) ? ' · FM 弱' : '') +
       '</b> ' +
       W.clock(s.t) +
       ' <span>' +
@@ -459,6 +460,7 @@
       bind(session)
     }
     const q = Driving.observe(s)
+    Radio.tunnel(Airwave.tunnel(q))
     if (
       session.drag ||
       (session.held && (prior === s || !motion || motion.moved || q.a.bay || incidents.includes(q.c.report)))

@@ -2,18 +2,7 @@
   'use strict'
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
-  const stations = [
-    { name: '早港', dial: '88.6', program: '码头早班' },
-    { name: '环线', dial: '92.4', program: '沿江干线' },
-    { name: '暮城', dial: '96.8', program: '万家灯火' },
-    { name: '雪线', dial: '101.3', program: '深冬信号' },
-    { name: '夜泊', dial: '106.1', program: '过夜车场' },
-    { name: '夜巡', dial: '90.1', program: '交班以前' },
-    { name: '背风', dial: '94.2', program: '车窗内侧' },
-    { name: '候车', dial: '98.7', program: '中途休息' },
-    { name: '过磅', dial: '103.5', program: '货场钟声' },
-    { name: '近岸', dial: '107.8', program: '季末回声' },
-  ]
+  const stations = Airwave.stations
   const modes = ['随行调频', '固定频道', '专辑连播']
   const key = 'empty-van.radio.v1'
   const read = () => {
@@ -69,6 +58,9 @@
   let titleVersion = 0
   let interlude = ''
   let stored = null
+  let preset = null
+  let signalGain = 1
+  let inTunnel = false
   let terminal = false
   let pending = false
   let started = 0
@@ -92,7 +84,10 @@
   function remember() {
     lastWrite = Date.now()
     try {
-      localStorage.setItem(key, JSON.stringify({ volume, mode, paused, ...(stored || { id, seek: position() }) }))
+      localStorage.setItem(
+        key,
+        JSON.stringify({ volume, mode, paused, ...(stored || preset?.original || { id, seek: position() }) })
+      )
     } catch {
       return
     }
@@ -338,7 +333,7 @@
   function mix() {
     for (const d of [deck, outgoing])
       if (d) {
-        const gain = clamp(d.gain * volume)
+        const gain = clamp(d.gain * volume * signalGain * (inTunnel ? 0.18 : 1))
         d.media.volume = gain
         d.media.muted = !gain
       }
@@ -402,8 +397,8 @@
     deck = active
     error = ''
     media.preload = 'auto'
-    media.volume = volume ? 0.0001 : 0
-    media.muted = !volume
+    media.volume = volume && signalGain ? 0.0001 : 0
+    media.muted = !volume || !signalGain
     media.addEventListener('loadedmetadata', () => {
       if (active !== deck || active.id !== id) return
       if (seek > 0 && seek < media.duration) media.currentTime = seek
@@ -447,6 +442,7 @@
     const changed = channel(id) !== channel(next)
     pending = false
     if (next !== id || restart) {
+      if (preset) preset.retuned = true
       if (next !== id || !interlude) error = ''
       id = next
       seek = resume || 0
@@ -460,12 +456,13 @@
     refresh()
   }
   function stepTrack(dir) {
-    const queue = mode === 2 ? library() : playlist(channel(id))
+    const queue = mode === 2 && !preset ? library() : playlist(channel(id))
     if (!queue.length) return
     const idx = queue.findIndex((t) => t.id === id)
     tune(queue[(idx + dir + queue.length) % queue.length].id, true)
   }
   function finish() {
+    if (preset) return stepTrack(1)
     if (scene.signals?.ended && mode === 0) {
       terminal = true
       seek = 0
@@ -483,6 +480,7 @@
     tune(n, true, 2600)
   }
   function conduct(force = false) {
+    if (preset) return
     if (mode !== 0 && !interlude) return
     const cue = score(scene)
     const queue = cue.list.filter((n) => library().some((t) => t.id === n))
@@ -520,6 +518,12 @@
     const start = interlude ? 0 : bookmark.get(n) || 0
     tune(n, true, urgent ? 2350 : narrative ? 1850 : 3850, start)
   }
+  function tunnel(inside) {
+    if (inside === inTunnel) return
+    inTunnel = inside
+    mix()
+    if (inside) hiss()
+  }
   function sync(next) {
     const { world, ...info } = next
     if (world) {
@@ -527,6 +531,20 @@
       info.seed = world.seed
     }
     scene = { ...scene, ...info }
+    if (world && !world.journey?.cab && !Driving.active(world)) tunnel(false)
+    if (world?.airwaveShift) {
+      preset ??= { original: { id, seek: position() }, retuned: false }
+      const station = stations.findIndex((v) => v.fm === world.airwave.dial)
+      signalGain = station < 0 ? 0 : Airwave.reception(world).gain
+      mix()
+      if (signalGain && station !== channel(id)) tune(playlist(station)[0]?.id, false, 320)
+    } else if (world && preset) {
+      const old = preset
+      preset = null
+      signalGain = 1
+      mix()
+      if (old.retuned) tune(old.original.id, true, 360, old.original.seek)
+    }
     const special =
       mode !== 0
         ? ''
@@ -886,5 +904,5 @@
     if (slider.dataset.radio === 'seek') skip(slider.valueAsNumber)
   })
   window.addEventListener('pagehide', remember)
-  globalThis.Radio = Object.freeze({ sync, enable, title, render, status, setVolume })
+  globalThis.Radio = Object.freeze({ sync, enable, title, render, status, setVolume, hiss, tunnel })
 })()
