@@ -14,14 +14,25 @@ const places = [
 ]
 
 function locate(text) {
-  const copy = text.normalize('NFKC').replace(/商厦门口|船台北门|昨日本人|上海青(?!浦)/gu, '')
+  const copy = text
+    .normalize('NFKC')
+    .replace(/商厦门口|船台北门|昨日本人|上海青(?!浦)|刚才输入的是中国文字对吧/gu, '')
   for (const pattern of places) {
     const match = pattern.exec(copy)
     if (match) return copy.slice(Math.max(0, match.index - 8), match.index + match[0].length + 8)
   }
   return ''
 }
-for (const label of ['商厦门口', '船台北门', '昨日本人', '上海青', '豆乳瑞士卷', '东北风', '冰美式'])
+for (const label of [
+  '商厦门口',
+  '船台北门',
+  '昨日本人',
+  '上海青',
+  '豆乳瑞士卷',
+  '东北风',
+  '冰美式',
+  '刚才输入的是中国文字对吧？',
+])
   assert.equal(locate(label), '')
 for (const label of ['青岛市', '厦门港', '上海青浦', '中国北方', '日本来信', '台北车站', 'Qingdao'])
   assert.ok(locate(label), label)

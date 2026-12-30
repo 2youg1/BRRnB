@@ -164,6 +164,16 @@
       ) +
       key('import', '载入存档', 'down', '', 'aria-label="载入存档，选择本地 JSON 文件"') +
       '</div><p id="cd-share-note">副本不含 AI 对话，只下载不上传。</p></section>' +
+      (s?.mode === 'city' &&
+      !s.bench &&
+      !s.shift &&
+      !s.journey &&
+      !s.cooking &&
+      !s.vendor?.shift &&
+      !Venues.active(s) &&
+      !Rhinitis.pending(s)
+        ? act('nav:guide:0', I('list') + '<span>重看新手教程</span>' + side('大白龙') + I('arrow'), 'cd-info')
+        : '') +
       act(
         'nav:credits',
         '<i class="cd-mini" aria-hidden="true"></i><span>制作与原声</span>' +
@@ -316,6 +326,7 @@
       '<dl class="cd-imprint">' +
       entry('故事原案', '《空车》') +
       entry('场景美术', 'OpenAI 图像生成') +
+      entry('问津形象', '大白龙、大小姐 · ZipZipPipe<br>美术改绘 · CC BY-NC-SA 4.0') +
       entry('器乐原声', 'Sound 生成，逐曲整音') +
       entry(
         '随附字体',

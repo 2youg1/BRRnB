@@ -46,6 +46,33 @@
     priorPane = '',
     recent = '',
     lastPick = 0
+  const accountAlert = $('#account-alert')
+  let banTimer,
+    unreadBan = false
+  function clearBan() {
+    clearTimeout(banTimer)
+    accountAlert.replaceChildren()
+    unreadBan = false
+  }
+  function applyStep(next, events) {
+    if (!s.prologue && !s.aiAccount?.m?.banned && next.aiAccount?.m?.banned) unreadBan = true
+    s = next
+    if ((unreadBan || accountAlert.firstChild) && !s.aiAccount?.m?.banned) {
+      if (accountAlert.querySelector('.qd-meme') || unreadBan) clearBan()
+    }
+    const ban = unreadBan && power(s).usable
+    const reply = events.some((e) => e.title === '邮件 · Misanthropic')
+    if (!ban && !reply) return
+    clearBan()
+    accountAlert.innerHTML =
+      '<div>新邮件 · Misanthropic<button aria-label="收起邮件通知">' +
+      I('close') +
+      '</button></div>' +
+      (ban ? AskDesk.banPicture() : '') +
+      (AIAccount.canRead(s) ? AskDesk.mailLink(s) : '<small>手机 → 邮件</small>')
+    banTimer = setTimeout(clearBan, 8500)
+  }
+  accountAlert.addEventListener('click', clearBan)
   function persist(fresh = false) {
     if (!s) return
     const prior = slot.notice
@@ -81,7 +108,9 @@
   const isPhone = (p) =>
     p === 'vitals:body' ||
     p === 'weather:info' ||
-    ['phone', 'plans', 'plan', 'app', 'battery', 'assistant', 'benefits', 'wallet'].includes(p.split(':')[0])
+    ['phone', 'plans', 'plan', 'app', 'battery', 'assistant', 'aiMail', 'benefits', 'wallet'].includes(
+      p.split(':')[0]
+    )
   const stage = () => (!s ? 'title' : onStreet || s.prologue ? 'porch' : s.mode)
   const show = (t, warn = false) => {
     const box = $('#notice')
@@ -252,6 +281,7 @@
   }
   function city() {
     const job = s.job
+    const left = !s.phoneOff && power(s).usable && AIAccount.countdown(s)
     const news = W.pressures(s).concat(W.issues(s))
     const unread = Pressures.recent(s, Math.max(0, s.t - W.D)) || news.some((e) => e.at > s.t - W.D)
     return (
@@ -301,7 +331,20 @@
         ['items', 'pack', '随身'],
         ['rest', 'night', '睡觉'],
       ]
-        .map(([a, i, t]) => act('nav:' + a, I(i) + '<span>' + t + '</span>', 'dockbtn'))
+        .map(([a, i, t]) =>
+          act(
+            'nav:' + a,
+            I(i) +
+              '<span>' +
+              t +
+              '</span>' +
+              (a === 'phone' && left ? '<time class="ai-remaining">' + left + '</time>' : ''),
+            'dockbtn',
+            a === 'phone' && left
+              ? 'aria-label="手机，CloseSI 距零点到期还有 ' + left + '" title="大白龙 · 距零点到期 ' + left + '"'
+              : ''
+          )
+        )
         .join('') +
       '</div></div>' +
       '<div class="radiolink">' +
@@ -796,6 +839,7 @@
     !s.loaded ? row('nav:cabin', car() ? '车窗与寝具' : '手机维护', Moisture.summary(s), '', 'truck') : ''
   const handset = () => Handset.view(s, { ...ui, icon, buyRows, cabinLink, bank, cash, money, battery })
   function resume() {
+    clearBan()
     onStreet = false
     s = structuredClone(slot.value)
     path = s.mode === 'city' && (s.bench || s.shift) ? ['shift'] : []
@@ -991,6 +1035,8 @@
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
       case 'assistant':
         return power(s).usable ? ['问津', AskDesk.view(s, ui, a)] : ['', handset().phone()]
+      case 'aiMail':
+        return power(s).usable ? ['邮件', AskDesk.mailbox(s, a === 'latest')] : ['', handset().phone()]
       case 'solvency':
         return ['清算单', Solvency.report(s, ui)]
       case 'benefits':
@@ -1211,7 +1257,8 @@
     panels.classList.toggle('resting', resting)
     if (venue && !same) venue.view().enter(s)
     if (key === 'energy' && !same) ForecourtRoom.enter(s)
-    const [title, content] = key ? pane() : ['', '']
+    const lesson = key.startsWith('guide:') ? FirstNight.view(s, key, ui) : null
+    const [title, content] = lesson ? [lesson.title, lesson.body] : key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
     const tools = sheetType === 'handset' ? handset().status(key) : ''
     root.inert = !!(pending || key)
@@ -1273,13 +1320,13 @@
         !stage && key
           ? {
               title: title || '手机',
-              type,
+              type: lesson ? 'first-night mounted' : type,
               locked: !!pending,
-              header: tools + top,
+              header: lesson?.header ?? tools + top,
               body: content,
               tower,
               ...instruments(key),
-              tail: tools ? act('phoneHome', '', 'homebar', 'aria-label="手机主屏"') : '',
+              tail: lesson?.tail ?? (tools ? act('phoneHome', '', 'homebar', 'aria-label="手机主屏"') : ''),
             }
           : undefined,
       prompt,
@@ -1302,7 +1349,7 @@
           const prior = s
           const result = W.step(s, key, 'clock', String(ms))
           if (result.error) return false
-          s = result.s
+          applyStep(result.s, result.events)
           persist()
           if (venue.view().continuous) {
             if (Venues.active(s) !== key) {
@@ -1337,20 +1384,23 @@
     )
     const focus = pending
       ? $('.confirm button')
-      : key === 'setup'
-        ? $('.ct-close')
-        : key === 'ticket'
-          ? $('.rn-go')
-          : focusKey
-            ? Array.from((key ? panels : root).querySelectorAll('button[data-go]')).find(
-                (b) =>
-                  !b.closest('[inert]') &&
-                  !b.disabled &&
-                  b.offsetWidth &&
-                  (b.dataset.go === focusKey || b.dataset.go === counterpart)
-              )
-            : null
+      : lesson
+        ? $('.fn-pick[aria-pressed="true"]') || $('.fn-next')
+        : key === 'setup'
+          ? $('.ct-close')
+          : key === 'ticket'
+            ? $('.rn-go')
+            : focusKey
+              ? Array.from((key ? panels : root).querySelectorAll('button[data-go]')).find(
+                  (b) =>
+                    !b.closest('[inert]') &&
+                    !b.disabled &&
+                    b.offsetWidth &&
+                    (b.dataset.go === focusKey || b.dataset.go === counterpart)
+                )
+              : null
     if (focus) focus.focus({ preventScroll: true })
+    else if (!key && priorPane.startsWith('guide:')) $('.dockbtn')?.focus({ preventScroll: true })
     else if (key) $('.sheet header button')?.focus({ preventScroll: true })
     priorPane = key
   }
@@ -1443,7 +1493,7 @@
     const moving = args[1] === 'locker' ? 'locker' : 'bed'
     const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
-    s = r.s
+    applyStep(r.s, r.events)
     Journey.prepare?.(old, s, args)
     const shift = Venues.active(s)
     if (s.mode === 'city') Venues.get(oldPanel)?.view().after(old, s, args, r.events)
@@ -1453,6 +1503,8 @@
       (old.barShift?.customer && r.events.some((e) => e.title === '回过神来'))
     )
       path = []
+    else if (args[0] === 'aiAppeal') path[path.length - 1] = 'aiMail'
+    else if (old.prologue === 'reply' && args[1] === 'reply') path = ['guide:0']
     else if (shift) path = [shift]
     else if (['stream', 'openStream'].includes(args[0]) && !power(s).usable) path = ['phone']
     else if (['stream', 'openStream'].includes(args[0]) && Frost.canShelter(s) && !Frost.canShelter(old))
@@ -1527,6 +1579,10 @@
       (Driving.active(s) || (s.journey && !s.journey.bus))
     if (steering) drawPanel()
     else render()
+    if (args[0] === 'aiAppeal') {
+      if ($('.scroll')) $('.scroll').scrollTop = 0
+      show('申诉已发送 · Misanthropic')
+    }
     if ((args[0] === 'cat' || (args[0] === 'grocer' && oldPanel === 'cat:food')) && $('.scroll'))
       $('.scroll').scrollTop = 0
     if (args[0] === 'subscribe') Handset.seal(args[1], cfg.still)
@@ -1676,6 +1732,11 @@
       drawPanel()
       return
     }
+    if (k === 'guide' && get().startsWith('guide:')) {
+      path[path.length - 1] = value
+      drawPanel()
+      return
+    }
     if (k === 'unmark' || (k === 'nav' && a === 'mark')) {
       if (!s) return
       const id = k === 'unmark' ? '' : b
@@ -1695,6 +1756,10 @@
     )
       return nav('phone')
     if (k === 'nav') {
+      if (a === 'aiMail') {
+        clearBan()
+        if (!AIAccount.canRead(s)) return
+      }
       if (b === undefined && value === 'nav:jobs' && path.includes('jobs')) {
         path = path.slice(0, path.indexOf('jobs') + 1)
         drawPanel()
@@ -1744,6 +1809,7 @@
       return
     }
     if (k === 'home') {
+      clearBan()
       if (s && slot.value && slot.notice) persist()
       onStreet = false
       s = null
@@ -1850,6 +1916,10 @@
         if (input) run(['ask', a, input], 'same', true)
         break
       }
+      case 'aiAppeal':
+        clearBan()
+        run([k, +a], 'same', true)
+        break
       case 'aiPlan': {
         const q = AIAccount.status(s, a)
         ask(
@@ -2173,7 +2243,7 @@
         run([k], 'job')
         break
       case 'phoneHome':
-        path = ['phone']
+        path = s.prologue ? [] : ['phone']
         drawPanel()
         break
       case 'app':
@@ -2381,6 +2451,7 @@
       return
     if (e.key === 'Escape') {
       e.preventDefault()
+      if (accountAlert.firstChild) return clearBan()
       if (pending || get()) clicked('back')
       else if (onStreet) clicked('depart')
       else nav('settings')

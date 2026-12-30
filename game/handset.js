@@ -446,24 +446,33 @@
       )
     }
     function companion() {
-      const status = globalThis.AIAccount
-        ? ['c', 'm'].map((k) => AIAccount.status(s, k)).filter((t) => t.active)
-        : []
-      const label = status.length === 2 ? '双订阅' : status.length ? status[0].name : '选服务'
-      const petals = list(
-        6,
-        (i) =>
-          '<path d="M16 1c-6 0-6 12 0 15 6-3 6-15 0-15" transform="rotate(' +
-          i * 60 +
-          ' 16 16)" stroke="' +
-          ['#bde9ff', '#a9f6d8', '#9dedff', '#d6ccff', '#ffc5dd', '#fff0c4'][i] +
-          '" stroke-width="2.2"/>'
-      )
-      const drawing = svg('hs-awake', '32 32', petals + '<circle cx="16" cy="16" r="3.7" fill="white"/>')
+      const active = ['c', 'm'].filter((k) => AIAccount.status(s, k).active)
+      const one = active.length === 1 ? AIAccount.status(s, active[0]) : null
+      const left = AIAccount.countdown(s)
+      const label = left
+        ? '零点到期 ' + left
+        : one
+          ? one.persona + ' · 余' + Math.ceil((one.until - s.t) / W.D) + '天'
+          : active.length
+            ? '双订阅'
+            : '选服务'
+      const drawing = (one ? active : ['c', 'm'])
+        .map((k) =>
+          active.includes(k)
+            ? AskDesk.expression(k, AskDesk.reaction(k, s.chats?.[k]?.at(-1)), 'hs-awake')
+            : AskDesk.mascot(k, 'hs-awake')
+        )
+        .join('')
       return act(
         'nav:assistant',
-        drawing + '<span>问津 · 随身助手</span><small>' + label + '</small>' + next,
-        'hs-assist' + (status.length ? ' hs-enabled' : '')
+        drawing +
+          '<span>问津' +
+          (one && left ? ' · ' + one.persona : '') +
+          '</span><small>' +
+          label +
+          '</small>' +
+          next,
+        'hs-assist' + (active.length ? ' hs-enabled' : '')
       )
     }
     function phone() {
@@ -488,6 +497,7 @@
       const t = date(s.t)
       const missed = s.history.findLast((e) => e.title === '跑一趟 · 未接来电' && s.t - e.at < D)
       const arrival = s.platform?.orders.find((q) => q.arrived && q.zone === s.loc)
+      const letter = AIAccount.mail(s).at(-1)
       const stamp =
         '<div class="hs-hour"><span>' + t.md + '　' + t.week + '</span><time>' + clock(s.t) + '</time></div>'
       const text = first ? (soon ? apps[first][0] + ' 即将到期' : active.length + ' 项服务使用中') : '订阅中心'
@@ -562,6 +572,17 @@
         launch +
         '</div>' +
         companion() +
+        (letter
+          ? act(
+              'nav:aiMail',
+              glyph('M3 5h18v14H3zM3 6l9 7 9-7') +
+                '<span>邮件 · Misanthropic</span><small>' +
+                (letter.delivered ? '申诉回复' : letter.sent !== undefined ? '已发送' : '停用通知') +
+                '</small>' +
+                next,
+              'hs-assist hs-mail'
+            )
+          : '') +
         '<div class="hs-dock">' +
         energy +
         wallet +

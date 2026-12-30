@@ -204,10 +204,14 @@ def transfer(browser, url, work):
     click(first, "copyseed")
     first.wait_for_function("async code => await navigator.clipboard.readText() === code",arg=code)
     click(first, "close", "nav:phone", "nav:assistant")
+    assert first.locator(".qd-compose").is_visible()
+    assert first.locator(".qd-until").inner_text().startswith("大白龙")
+    first.locator('[data-q="provider:m"]').click()
     assert not first.locator(".qd-compose").count()
-    click(first, "aiPlan:c", "yes")
+    assert first.locator(".qd-meme").is_visible()
+    click(first, "aiPlan:m", "yes")
     member = disk(first)
-    assert member["l"]["cash"] == opening["l"]["cash"] - 19900
+    assert member["l"]["cash"] == opening["l"]["cash"] - 15900
     question = "小窗 321 这里玻璃上都是水，怎么办？"
     write = first.locator(".qd-compose input")
     write.fill(question)
@@ -219,8 +223,8 @@ def transfer(browser, url, work):
     shared = download(first, work, "share-world", "share")
     assert full == disk(first) and full["t"] > member["t"]
     assert full["p"]["charge"] < member["p"]["charge"]
-    assert question == full["chats"]["c"][-1]["question"]
-    assert "玻璃上的鱼" in full["chats"]["c"][-1]["answer"]
+    assert question == full["chats"]["m"][-1]["question"]
+    assert "玻璃上的鱼" in full["chats"]["m"][-1]["answer"]
     assert "小窗 321" not in json.dumps(shared,ensure_ascii=False)
     assert shared == {k:v for k,v in full.items() if k != "chats"}
     first.context.close()

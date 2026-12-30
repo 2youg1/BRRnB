@@ -16,6 +16,14 @@
 - [Mozilla Public License v2.0](https://www.mozilla.org/en-US/MPL/2.0/)，§§1.4、1.7、1.10、3.1–3.4、Exhibit A；[FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)，Q18、Q22、Q25。根目录正文取自 [Mozilla 官方纯文本](https://www.mozilla.org/media/MPL/2.0/index.f75d2927d3c1.txt)。
 - [SPDX 标识 MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)。本项目未另行附加 Exhibit B 的不兼容声明。
 
+## 问津的两位角色
+
+依随图提供的署名及许可信息，大白龙（CloseSI）与大小姐（Misanthropic）的形象源自 [ZipZipPipe](https://space.bilibili.com/4168597) 分享的角色设计，相关作品见[《大AI和小AI们》](https://www.bilibili.com/video/BV1tE9XBbErS/)。下列改绘美术均沿用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)（署名—非商业性使用—相同方式共享 4.0 国际版）。独立署名随游戏 [LICENSE](../LICENSE)、[NOTICE](../NOTICE) 和「制作与原声」分发。
+
+- 参考项目方提供的两张角色三视图，使用 OpenAI 图像生成工具绘制[通话立绘](../game/art/assistants.png)、[大白龙表情](../game/art/dragon-looks.png)与[大小姐表情](../game/art/lady-looks.png)。两张表情图按四行四列排布，顺序沿用享平的[十六种表情](../game/expressions.js)。
+- 将角色改绘为托腮的迷你头像，编排为[大白龙](../game/art/dragon.gif)和[大小姐](../game/art/lady.gif)的双帧眨眼动画，静态首帧分别见 [dragon.png](../game/art/dragon.png) 和 [lady.png](../game/art/lady.png)。
+- 参考项目方提供的大小姐表情图，用同一工具重绘[像素风封号表情](../game/art/assistant-ban.png)。字幕由游戏界面另行排版。剧情、回复和服务规则由本项目编写。
+
 ## 游戏素材
 
 - [空货厢 WebGPU 样车](../prototypes/cabin/winter.html)是项目原创界面试作。车体、压筋、车门、驾驶室、铺位、用电和通风设备、货笼与线管由程序几何和 WGSL 绘制。背包复用[游戏货架](../game/aisle.js)按商品编号绘制的图标，其他试装件使用[原创像素图形](../prototypes/cabin/bag.js)。港口远景取自项目已有的[上南泽原画](../game/art/title-empty.png)，保留原图，只在着色器内选择可见区域。使用系统字体，没有外部模型或录音。源码随附 [MPL 声明](../prototypes/cabin/LICENSE)，原画仍按下文的生成素材说明处理。样车不进入现版游戏包。

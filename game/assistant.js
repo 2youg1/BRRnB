@@ -107,63 +107,50 @@
   const cross = stroke('M7 7l10 10M17 7 7 17')
   const sendAgain = stroke('M4 10h11a5 5 0 1 1 0 10h-2M9 5l-5 5 5 5')
   const caret = stroke('m9 6 6 6-6 6')
-  const list = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
-  const logo = (k) =>
-    svg(
-      '48 48',
-      k === 'c'
-        ? list(
-            6,
-            (i) =>
-              '<path d="M24 24C-2 10 21 -7 24 9C25 14 24 20 24 24Z" transform="rotate(' +
-              i * 60 +
-              ' 24 24)" stroke="' +
-              ['#ecfffd', '#bff9fc', '#8ee1ff', '#98adfc', '#bcbefa', '#fff'][i] +
-              '" stroke-width="2.3"/>'
-          ) + '<circle cx="24" cy="24" r="4" fill="#fbffff"/>'
-        : '<path d="M5 33V19L14 9L23 21L31 9L42 19V33L31 40H16Z" fill="#ffb484"/><path d="M5 33 17 40V28L5 19M30 40L42 33V19L30 28Z" fill="#fa7a57"/><path d="M13 22 22 25 22 29 15 27ZM35 22 26 25 26 29 33 27Z" fill="#321d20"/><path d="M21 33H27" stroke="#502633" stroke-width="2"/>',
-      'qd-seal'
-    )
-  function sphere(k) {
-    const ribbons =
-      k === 'c'
-        ? list(
-            13,
-            (i) =>
-              '<ellipse cx="80" cy="80" rx="62" ry="' +
-              (14 + i * 1.2) +
-              '" transform="rotate(' +
-              i * 13.846 +
-              ' 80 80)" stroke="' +
-              ['#c1faf3', '#a3beff', '#e9f4fc'][i % 3] +
-              '" stroke-width="1.5" opacity="' +
-              (0.46 + i * 0.037) +
-              '"/>'
-          )
-        : list(
-            18,
-            (i) =>
-              '<g transform="rotate(' +
-              i * 20 +
-              ' 80 80)"><path d="M80 38l-2 -23h7l7 25Z" fill="' +
-              ['#ffdaab', '#ffa785', '#f07860'][i % 3] +
-              '"/><path d="M80 11V6" stroke="#fcb782" stroke-width="1.2"/></g>'
-          )
-    return svg(
-      '160 160',
-      '<circle cx="80" cy="80" r="74" stroke="currentColor" stroke-width=".7" stroke-dasharray="1 7"/><g class="qd-spin">' +
-        ribbons +
-        '</g><circle cx="80" cy="80" r="32" fill="' +
-        (k === 'c' ? '#15243d' : '#401f28') +
-        '" stroke="currentColor"/><g transform="translate(56 56)">' +
-        logo(k).replace('<svg ', '<svg width="48" height="48" ') +
-        '</g>',
-      'qd-orbit'
+  const avatar = (k, size = '') =>
+    '<i aria-hidden="true" class="ai-face ai-' + k + (size ? ' ' + size : '') + '"></i>'
+  const mascot = (k, size = '') =>
+    '<i aria-hidden="true" class="ai-mascot ai-' + k + (size ? ' ' + size : '') + '"></i>'
+  function expression(k, look, size = '') {
+    const x = ((look % 4) * 100) / 3
+    const y = (Math.floor(look / 4) * 100) / 3
+    const alt = globalThis.Expressions?.looks[look] || ''
+    return (
+      '<i class="ai-look ai-' +
+      k +
+      (size ? ' ' + size : '') +
+      '" role="img" aria-label="' +
+      alt +
+      '" data-look="' +
+      look +
+      '" style="--face-x:' +
+      x +
+      '%;--face-y:' +
+      y +
+      '%"></i>'
     )
   }
-  const traits = {
-    c: ['慢慢说，我在。', '查一袋食材，也能把一段故事接着讲下去。'],
-    m: ['问吧。还没下班。', '会算小票，偶尔也替人吐槽这座城。'],
+  function reaction(k, row) {
+    if (!row) return k === 'm' ? 1 : 13
+    const text = row.question
+    if (/笑话|哈哈|好笑|开心/.test(text)) return 15
+    if (/晚安|好梦|闭眼/.test(text)) return 9
+    if (/谢谢|多谢|放心|没事了/.test(text)) return 14
+    if (/你好|早安|在吗|你是谁|叫什么|喜欢/.test(text)) return 13
+    if (/抢.*工作|新同事|裁员|失业|饭碗/.test(text)) return k === 'm' ? 7 : 8
+    if (/对不起|失落|抱歉|有点丧/.test(text)) return 8
+    if (/骗子|讨厌|混蛋|生气/.test(text)) return 7
+    if (/难过|想哭|伤心|想家|撑不下去/.test(text)) return 10
+    if (/好累|累了|困了|打瞌睡/.test(text)) return 11
+    if (/欠费|破产|没钱|付不起|封号/.test(text)) return 12
+    if (/危险|急救|中毒|冻伤|出事|救命/.test(text)) return 4
+    if (/头疼|失温|生病|不舒服|发烧|疼/.test(text)) return 6
+    if (/不懂|真的吗|为什么|怎么办|犹豫/.test(text)) return 2
+    if (/饿|口渴|便当|吃点|喝水|面包/.test(text)) return 5
+    if (/天气|下雪|气温|明天/.test(text)) return 3
+    if (row.places || /附近|哪里|怎么走/.test(text)) return 1
+    if (row.chat) return k === 'm' ? 13 : 8
+    return 0
   }
   const label = (id) => (id === 'nose' ? '鼻炎随诊' : Provisions.item(id)?.name || '')
   const btn = (what, css, value, attrs = '') =>
@@ -188,8 +175,10 @@
       '<section class="qd-contract qd-' +
       k +
       '"><div>' +
-      logo(k) +
-      '<b>30 天</b><strong>¥' +
+      mascot(k) +
+      '<b>' +
+      q.persona +
+      ' · 30 天</b><strong>¥' +
       q.price +
       '</strong></div>' +
       terms(s, k, q) +
@@ -202,12 +191,17 @@
       providers
         .map((p) => {
           const q = AIAccount.status(s, p)
-          const state = q.active ? '已开通' : q.banned ? '已封号' : q.until ? '已到期' : '¥' + q.price + ' / 30天'
+          const state = q.active ? '已开通' : q.banned ? '已封号' : q.until ? '已到期' : '未订阅'
           return btn(
             'provider:' + p,
             'tab qd-' + p,
-            logo(p) + '<span>' + q.name + '<small>' + state + '</small></span>',
-            'aria-pressed="' + (k === p) + '"'
+            (q.active ? expression(p, reaction(p, rows(s, p).at(-1))) : mascot(p)) +
+              '<span>' +
+              q.persona +
+              '<small>' +
+              q.name +
+              '</small></span>',
+            'aria-label="' + q.persona + ' · ' + q.name + ' · ' + state + '" aria-pressed="' + (k === p) + '"'
           )
         })
         .join('') +
@@ -221,21 +215,96 @@
         htmlText(label(x)) +
         '</span>'
       : ''
+  const banPicture = () =>
+    '<figure class="qd-meme"><img alt="大小姐从门边探头，眯起眼睛" src="art/assistant-ban.png"><figcaption>喂喂喂，你这家伙，<br>刚才输入的是中国文字对吧？</figcaption></figure>'
+  const suspended = 'Your account has been suspended'
+  const envelope = stroke('M3 5h18v14H3zM3 6l9 7 9-7')
+  const sendAppeal = (thread) =>
+    '<button class="qd-appeal" data-go="aiAppeal:' + thread.at + '">申诉' + enter + '</button>'
+  function mailLink(s) {
+    const thread = AIAccount.mail(s).at(-1)
+    if (!thread) return ''
+    return (
+      '<button type="button" class="qd-mail-link" data-go="nav:aiMail:latest">' +
+      envelope +
+      '<strong lang="en">' +
+      (thread.delivered ? AIAccount.closed : suspended) +
+      '</strong>' +
+      caret +
+      '</button>'
+    )
+  }
+  function mailbox(s, expand = false) {
+    const box = AIAccount.mail(s)
+    function message(at, title, body, selected) {
+      return (
+        '<details class="qd-letter"' +
+        (expand && selected ? ' open' : '') +
+        '><summary>' +
+        envelope +
+        '<strong lang="en">' +
+        title +
+        '</strong>' +
+        caret +
+        '</summary><div class="qd-address">' +
+        mascot('m') +
+        '<div><b>Misanthropic</b><small>收件人　享平</small></div><time>' +
+        W.when(at) +
+        '</time></div><div class="qd-letter-body" lang="en">' +
+        body +
+        '</div></details>'
+      )
+    }
+    function letters(thread, latest) {
+      const pending = latest && s.aiAccount.m.banned && thread.sent === undefined
+      const sent =
+        thread.sent === undefined
+          ? ''
+          : '<div class="qd-sent" lang="zh-Hans"><b>申诉已发送</b><time>' +
+            W.when(thread.sent) +
+            '</time><p>我只是问你们为什么抢我的工作，没让你们把账号也一块儿拿走。</p><p>麻烦转人工。如果还有的话。</p><p>享平</p></div>'
+      const received = message(
+        thread.at,
+        suspended,
+        '<p>Hello,</p><p>An internal investigation of suspicious signals associated with your account indicates a violation of our Usage Policy. As a result, we have revoked your access to <b lang="zh-Hans">大小姐</b>.</p>' +
+          '<p>To appeal our decision, please fill out this form or learn more about the appeals process here.</p><p>Regards<br>Misanthropic</p>' +
+          (pending ? '<div lang="zh-Hans">' + sendAppeal(thread) + '</div>' : sent),
+        latest && !thread.delivered
+      )
+      const result = thread.delivered
+        ? message(
+            AIAccount.replyAt(thread),
+            AIAccount.closed,
+            '<p>We reviewed your account and the additional context you shared, and decided not to restore access. This is our final decision.</p><p>If you had an active paid subscription, it was cancelled when your account was <span>put on hold.</span></p>',
+            latest
+          )
+        : ''
+      return result + received
+    }
+    return (
+      '<section class="qd-mailbox" aria-label="Misanthropic 往来邮件">' +
+      box
+        .map((thread, i) =>
+          i === box.length - 1
+            ? letters(thread, true)
+            : '<details><summary>' +
+              W.when(thread.at) +
+              ' · 停用通知</summary>' +
+              letters(thread, false) +
+              '</details>'
+        )
+        .reverse()
+        .join('') +
+      '</section>'
+    )
+  }
   function pass(s, k, q, x) {
     const reason = busy(s) || q.reason
-    const end = q.until ? (q.banned ? '上期账号已封。' : '上期订阅已到期。') : ''
+    const end = q.until
+      ? (q.banned ? '账号已封。' : '订阅已到期。') + (rows(s, k).length ? '原有对话可以回看。' : '')
+      : ''
     return (
-      '<div class="qd-pass">' +
-      sphere(k) +
-      '<div class="qd-intro"><small>' +
-      htmlText(W.zones[s.loc][0]) +
-      '　' +
-      W.clock(s.t) +
-      '</small><h3>' +
-      traits[k][0] +
-      '</h3><p>' +
-      traits[k][1] +
-      '</p></div></div>' +
+      (q.banned ? banPicture() + mailLink(s) : '<div class="qd-pass">' + mascot(k) + '</div>') +
       (x
         ? '<div class="qd-about">准备询问 ' + chip(x) + '</div>'
         : current.prompt
@@ -246,7 +315,7 @@
       '</b><span>30 天</span><strong>¥' +
       q.price +
       '</strong></div>' +
-      (end ? '<p>' + end + '原有对话可以回看。</p>' : '') +
+      (end ? '<p>' + end + '</p>' : '') +
       terms(s, k, q) +
       '<button type="button" data-go="aiPlan:' +
       k +
@@ -287,6 +356,7 @@
     ['工具', '车上做饭要哪些工具？'],
     ['鼻炎', '鼻炎怎么安排避风路线？', 'nose'],
     ['聊天', '能陪我聊一会儿吗？'],
+    ['新同事', '你也入职北岸精工了？'],
     ['账单', '专项扣除欠缴了多少？'],
     ['门诊', '去哪儿挂号？'],
     ['体检', '随访夹里有报告吗？'],
@@ -331,9 +401,9 @@
   }
   const welcome = (s, k) =>
     '<div class="qd-greet">' +
-    sphere(k) +
+    expression(k, reaction(k), 'qd-orbit') +
     '<h3>' +
-    traits[k][0] +
+    (k === 'm' ? '有事就直说吧。' : s.aiAccount.c.carried ? '这回，想问我什么？' : '享平，我在听。') +
     '</h3><p>' +
     htmlText(W.zones[s.loc][0]) +
     ' · ' +
@@ -381,7 +451,7 @@
       htmlText(row.question) +
       '</p></div>' +
       '<div class="qd-reply">' +
-      logo(k) +
+      expression(k, reaction(k, row)) +
       '<div><span class="qd-dots" aria-hidden="true"><i></i><i></i><i></i></span><p>' +
       htmlText(row.answer) +
       '</p></div></div>' +
@@ -432,8 +502,13 @@
     const d = a && !a.places && q.active ? Answers.answer(s, k, a.id, a.question, h.slice(0, -1)) : null
     current.more = d && d.id === a.id && d.chat === a.chat ? d : null
     const turns = h.map((p, i) => bubble(k, p, i, fresh && i === h.length - 1, !q.active)).join('')
+    const countdown = k === 'c' && AIAccount.countdown(s)
     const plans = q.active
-      ? '<div class="qd-until"><span>' + q.name + '</span><time>' + W.when(q.until) + ' 到期</time></div>'
+      ? '<div class="qd-until"><span>' +
+        q.persona +
+        '</span><time>' +
+        (countdown ? '距零点到期 ' + countdown : W.when(q.until) + ' 到期') +
+        '</time></div>'
       : ''
     const subjectChange = !!draft.id && draft.id !== a?.id
     const closing = subjectChange
@@ -449,7 +524,7 @@
       tabs(s, k) +
       plans +
       '<div class="qd-log" tabindex="0" aria-label="与 ' +
-      q.name +
+      q.persona +
       ' 的对话">' +
       display +
       '</div>' +
@@ -633,5 +708,20 @@
     window.visualViewport?.addEventListener('resize', resize)
     window.visualViewport?.addEventListener('scroll', resize)
   }
-  globalThis.AskDesk = Object.freeze({ view, act, valid, preview, payload, contract, sources })
+  globalThis.AskDesk = Object.freeze({
+    view,
+    act,
+    valid,
+    preview,
+    payload,
+    contract,
+    sources,
+    avatar,
+    expression,
+    mascot,
+    reaction,
+    banPicture,
+    mailLink,
+    mailbox,
+  })
 })()

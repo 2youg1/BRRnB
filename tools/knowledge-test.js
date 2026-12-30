@@ -38,6 +38,8 @@ assert.match(encounters[0], /灰线/)
 assert.match(encounters[2], /暖贴/)
 
 const initial = start(2030)
+delete initial.aiAccount
+assert.ok(W.validSave(initial))
 const question = { text: '车窗为什么会起雾？' }
 function subscribe(k, fee) {
   refuse(initial, /订阅/, 'ask', k, question)
@@ -95,7 +97,7 @@ refuse(shared, /电量/, 'ask', 'c', question)
 assert.match(paper(shared), /玻璃上的鱼/)
 const restarted = start(shared.seed)
 assert.equal(Library.model(restarted, true).count, 0)
-refuse(restarted, /订阅/, 'ask', 'c', question)
+assert.equal(step(restarted, 'ask', 'c', question).l.cash, restarted.l.cash)
 
 let log = asked
 for (const [topic, text, id, expected] of [

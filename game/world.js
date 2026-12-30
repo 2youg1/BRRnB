@@ -377,6 +377,8 @@
     return: 602,
     door: 622,
     locked: 623,
+    call: 624,
+    reply: 625,
   })
   const officeStart = officeClosing - 60
   function settleOffice(s) {
@@ -478,6 +480,7 @@
     } else if (opening) {
       s.prologue = 'morning'
       s.firstMorning = true
+      AIAccount.carry(s)
     } else settleOffice(s)
     Supply.tick(s)
     if (ice) Parking.arrive(s, s.loc, physical)
@@ -1132,22 +1135,29 @@
       kick: 'return',
       return: 'door',
       door: 'locked',
+      locked: 'call',
+      call: 'reply',
     }[scene]
-    const to = next ? openingMinutes[next] : scene === 'result' ? officeStart : 625
+    const to = next ? openingMinutes[next] : scene === 'result' ? officeStart : openingMinutes.reply
     const drive = scene === 'commute' || scene === 'return'
     const minutes = to - minute(s)
     if (drive) {
       s.labor = 'drive'
       timed(s, 'travelMinutes', minutes)
       delete s.labor
-    } else advance(s, minutes)
+    } else if (minutes) advance(s, minutes)
     if (next) s.prologue = next
     else delete s.prologue
     if (scene === 'commute') note(s, '北岸精工', '车停在老位置。八点半，三楼开会。')
     if (scene === 'result') settleOffice(s)
     if (scene === 'kick') note(s, '总务处', '最后一件行李是我。')
     if (scene === 'door') note(s, '三号公寓', '工牌刷不开门。房里的东西也取不出来了。')
-    if (scene === 'locked') cityStart(s)
+    if (scene === 'locked' && !s.aiAccount) AIAccount.carry(s)
+    if (scene === 'call') {
+      AIAccount.suspend(s)
+      note(s, '问津 · 大小姐', '我刚冲着两位新同事吼了一句，Misanthropic 就把我的号封了。')
+    }
+    if (scene === 'reply') cityStart(s)
   }
   function seal(s) {
     delete s.legacyPacked
@@ -1838,6 +1848,11 @@
       if (state.firstMorning !== undefined && (state.firstMorning !== true || state.mode !== 'office'))
         return false
       if (
+        ['call', 'reply'].includes(state.prologue) &&
+        (!state.aiAccount?.c?.carried || !state.aiAccount?.m?.carried)
+      )
+        return false
+      if (
         state.mode === 'office' &&
         !state.prologue &&
         (state.t < officeStart * 60 || state.t > officeClosing * 60)
@@ -1996,6 +2011,10 @@
   function step(state, ...args) {
     const s = fork(state)
     try {
+      if (args[0] === 'aiAppeal') {
+        AIAccount.appeal(s, args[1], physical)
+        return { s, events: s.history.slice(state.history.length) }
+      }
       if (args[0] === 'mark') {
         const id = args[1]
         assert(
@@ -2026,6 +2045,7 @@
         afterAction(s, minor)
       if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
       Linqin.echo(s, state.t, args[0], note)
+      AIAccount.deliver(s, physical)
       if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
         note(s, '跑一趟 · 未接来电', when(s.missedCall) + ' 货主没等到回电，已另找司机。')
         delete s.missedCall
@@ -2068,6 +2088,7 @@
     coworkers: Checkout.coworkers,
     begin,
     restore,
+    openingMinutes,
     officeStart,
     officeLeft,
     officeClosing,
