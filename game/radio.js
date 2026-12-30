@@ -86,7 +86,7 @@
     try {
       localStorage.setItem(
         key,
-        JSON.stringify({ volume, mode, paused, ...(stored || preset || { id, seek: position() }) })
+        JSON.stringify({ volume, mode, paused, ...(stored || preset?.original || { id, seek: position() }) })
       )
     } catch {
       return
@@ -442,6 +442,7 @@
     const changed = channel(id) !== channel(next)
     pending = false
     if (next !== id || restart) {
+      if (preset) preset.retuned = true
       if (next !== id || !interlude) error = ''
       id = next
       seek = resume || 0
@@ -532,7 +533,7 @@
     scene = { ...scene, ...info }
     if (world && !world.journey?.cab && !Driving.active(world)) tunnel(false)
     if (world?.airwaveShift) {
-      preset ??= { id, seek: position() }
+      preset ??= { original: { id, seek: position() }, retuned: false }
       const station = stations.findIndex((v) => v.fm === world.airwave.dial)
       signalGain = station < 0 ? 0 : Airwave.reception(world).gain
       mix()
@@ -542,7 +543,7 @@
       preset = null
       signalGain = 1
       mix()
-      if (id !== old.id) tune(old.id, false, 360, old.seek)
+      if (old.retuned) tune(old.original.id, true, 360, old.original.seek)
     }
     const special =
       mode !== 0

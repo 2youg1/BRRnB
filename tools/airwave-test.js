@@ -53,6 +53,36 @@ const mark = (s, i, error = false) => {
 const written = (s) => mark(mark(begin(enter(s)), 0), 1)
 const post = (s) => turn(written(s), 'send')
 const reply = (s) => turn(aim(s, 1061), 'read')
+function patrol(s) {
+  const dry = { ...clone(s), tank: { id: 'thin-0', raw: 0, last: -1, prime: 0 } }
+  delete dry.parking
+  Parking.arrive(dry)
+  dry.t = 11 * H - 5
+  return read(dry)
+}
+const onAir = patrol(aim(enter(fixture(10)), 968))
+const impound = turn(onAir, 'record')
+assert.ok(Parking.impounded(impound))
+assert.ok(!R.parked(impound) && !Venues.active(impound))
+assert.equal(impound.t, 11 * H)
+assert.deepEqual(R.ticket(impound), R.ticket(onAir))
+for (const from of ['radio', 'cabin']) {
+  refuse(impound, 'airwave', 'enter', from)
+  const legacy = { ...impound, airwaveShift: { from } }
+  deny(legacy, 'record')
+  assert.ok(!W.validSave(legacy))
+  assert.deepEqual(read(legacy), impound)
+}
+const posting = patrol(written(fixture(10)))
+const held = turn(posting, 'send')
+assert.ok(Parking.impounded(held) && !held.airwaveShift)
+assert.equal(held.t, 11 * H)
+assert.deepEqual(R.ticket(held), R.ticket(posting))
+assert.ok(!held.history.some((e) => e.title === '废票背面'))
+const booth = step(held, 'camp', 'permit')
+const released = step(step(booth, 'camp', 'stay'), 'permit')
+assert.ok(R.parked(released))
+assert.ok(R.ticket(turn(enter(released), 'send')).sent)
 const active = enter(fixture())
 assert.equal(Venues.active(active), 'airwave')
 assert.equal(R.ticket(active).paper, -1)

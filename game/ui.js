@@ -1492,7 +1492,7 @@
       path = [dest || 'area:' + s.loc]
     } else if (old.waterpostShift) path = []
     else if (old.lotteryShift) path = ['area:' + s.loc]
-    else if (old.airwaveShift) path = [old.airwaveShift.from]
+    else if (old.airwaveShift) path = [Airwave.parked(s) ? old.airwaveShift.from : 'area:' + s.loc]
     else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
     else if (old.campShift)
       path =

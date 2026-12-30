@@ -36,6 +36,7 @@
     !s.loaded &&
     !s.vendor?.shift &&
     !s.parking?.hold &&
+    !Parking.impounded(s) &&
     Garage.model(s) !== 'none'
   const tunnel = (q) => !q.a.bay && /隧道/.test(q.road)
   function reception(s) {
@@ -186,10 +187,17 @@
       const midnight = (day(s.t) + 1) * W.D
       const close = action === 'read' && s.t % W.D < 5 * W.H ? midnight - 19 * W.H : W.end
       const until = Math.min(end, close)
-      advance(s, (Math.min(until, midnight) - s.t) / 60)
-      if (s.mode === 'city' && s.t === midnight && until > midnight && (action === 'write' || !reception(s).off))
-        advance(s, (until - midnight) / 60)
-      return s.mode === 'city' && s.t === end && parked(s)
+      while (s.t < until) {
+        const hour = (Math.floor(s.t / W.H) + 1) * W.H
+        const stop = Math.min(until, hour)
+        advance(s, (stop - s.t) / 60)
+        if (!parked(s)) {
+          delete s.airwaveShift
+          return false
+        }
+        if (s.t !== stop || (action !== 'write' && reception(s).off)) return false
+      }
+      return s.t === end
     }
     if (action === 'record') {
       assert(q.clips < 2 && !receptionNow.off, receptionNow.off || '两段都录下来了。')
@@ -228,7 +236,7 @@
     const complete = spend(seconds)
     const used = Math.min(transfer, (transfer * (s.t - start)) / seconds, W.power(s).usable)
     if (used > 0) energy(s, used, 'call')
-    if (s.mode !== 'city') return
+    if (!s.airwaveShift) return
     if (!complete || !W.power(s).usable || reception(s).off || (reading && !late(s.t))) {
       note(s, '电台断讯', !W.power(s).usable ? '手机黑了屏，票还在。' : '信号断了，票还在。')
       return

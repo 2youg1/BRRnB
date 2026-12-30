@@ -193,10 +193,46 @@ def news(browser, url, _):
     g.close()
 
 
+def patrol(browser, url, _):
+    g = Game(browser, url, 1366, 768)
+    page = g.page
+    page.set_default_timeout(6000)
+    page.evaluate("""key=>{
+        const s=W.step(W.create(2030),'leave').s
+        Object.assign(s,{loc:0,t:10*W.H,lastMeal:10*W.H,lastRest:5*W.H,
+            tank:{id:'thin-0',raw:0,last:-1,prime:0}})
+        delete s.parking
+        Parking.arrive(s)
+        s.t=11*W.H-5
+        localStorage.setItem(key,JSON.stringify(s))
+    }""", slot)
+    g.reload()
+    g.go("nav:radio", "airwave:enter:radio")
+    by_scale(page, 968)
+    page.locator(".aw-record").click()
+    held = g.data()
+    assert held["parking"]["position"] == "impound" and "airwaveShift" not in held
+    assert not held["airwave"]["tickets"][0]["clips"]
+    assert not page.locator(".aw-desk").count()
+    g.reload()
+    assert g.data() == held
+    g.go("nav:radio")
+    assert page.locator(".bc-radio").is_visible() and not page.locator(".aw-link").count()
+    g.close()
+
+
 def audio(browser, url, _):
     g = Game(browser, url, 1366, 768, sound=True)
     page = g.page
     page.set_default_timeout(6000)
+    def seekable(route):
+        response = route.fetch()
+        data = response.body()
+        first = int(route.request.headers.get("range", "bytes=0-").split("=")[1].split("-")[0])
+        route.fulfill(status=206, body=data[first:], content_type="audio/mpeg", headers={
+            "Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{len(data)-1}/{len(data)}"
+        })
+    page.route("**/ost/*.mp3", seekable)
     page.add_init_script("""window.decks=[]
         window.Audio = new Proxy(window.Audio, { construct(target,args) {
             const media=Reflect.construct(target,args)
@@ -206,16 +242,30 @@ def audio(browser, url, _):
         window.level=()=>Math.max(0,...decks.filter(d=>!d.muted && !d.paused).map(d=>d.volume))""")
     g.fixture(13, 2)
     g.go("nav:radio", "radio:mode-1", "radio:dial-1")
-    page.wait_for_function("level() > .4")
+    page.wait_for_function("decks.at(-1)?.volume > .4 && decks.at(-1).seekable.length && decks.at(-1).seekable.end(0) > 24")
+    page.locator('.bc-radio [data-radio="seek"]').evaluate("""bar=>{
+        bar.value=24
+        bar.dispatchEvent(new Event("input",{bubbles:true}))
+    }""")
+    page.wait_for_function("decks.at(-1).currentTime >= 24")
+    original = page.evaluate("Radio.status()")
     g.go("airwave:enter:radio")
     page.wait_for_function("level() === 0")
     by_scale(page, 968)
+    saved = page.evaluate("JSON.parse(localStorage['empty-van.radio.v1']).seek")
+    assert saved >= 24
     page.wait_for_function("level() > .4")
     page.locator(".aw-tools input").press("Home")
     page.wait_for_function("level()===0 && Radio.status().volume===0")
     page.locator(".aw-tools input").press("End")
     page.wait_for_function("level()>.98 && Radio.status().volume===1")
+    by_scale(page, 924)
+    page.wait_for_function("decks.at(-1).readyState >= 2 && decks.at(-1).currentTime < 5")
+    assert page.evaluate("Radio.status().id") == original["id"]
     page.locator(".aw-leave").click()
+    restored = page.evaluate("decks.at(-1).currentTime")
+    assert saved - .1 <= restored < saved + 2, (saved, restored)
+    assert page.evaluate("Radio.status().id") == original["id"]
     g.go("close", "nav:area:8")
     g.button("travel:8").click()
     assert "FM 弱" in page.locator(".dc-route").inner_text()
@@ -227,5 +277,5 @@ def audio(browser, url, _):
     g.close()
 
 
-web["check"](keyboard, touch, news, audio)
-print("旧票夹 · 键盘、手拧触控、错误改圈、静音大字、刷新、明日简讯、隧道衰减通过")
+web["check"](keyboard, touch, news, patrol, audio)
+print("旧票夹 · 键盘、手拧触控、错误改圈、静音大字、刷新、明日简讯、巡查代管、原曲进度与隧道衰减通过")

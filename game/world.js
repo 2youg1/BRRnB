@@ -1695,6 +1695,7 @@
     Ledger.restore(s.l, s.t)
     Benefits.restore(s)
     Garage.restore(s)
+    if (s.airwave && s.airwaveShift && Parking.impounded(s)) delete s.airwaveShift
     Bench.restore(s)
     Hawker.restore(s)
     if (
