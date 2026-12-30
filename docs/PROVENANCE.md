@@ -18,6 +18,10 @@
 
 ## 游戏素材
 
+- [空货厢 WebGPU 样车](../prototypes/cabin/winter.html)是项目原创界面试作。车体、压筋、车门、驾驶室、铺位、用电和通风设备、货笼与线管由程序几何和 WGSL 绘制。背包复用[游戏货架](../game/aisle.js)按商品编号绘制的图标，其他试装件使用[原创像素图形](../prototypes/cabin/bag.js)。港口远景取自项目已有的[上南泽原画](../game/art/title-empty.png)，保留原图，只在着色器内选择可见区域。使用系统字体，没有外部模型或录音。源码随附 [MPL 声明](../prototypes/cabin/LICENSE)，原画仍按下文的生成素材说明处理。样车不进入现版游戏包。
+
+- [九种影调](../prototypes/film/index.html)与[昼夜试映室](../prototypes/film/cycle.html)使用游戏已有的港口、车站、城区和办公室原画，以及样车在[空厢](../prototypes/film/stills/empty-bay.png)、[过夜](../prototypes/film/stills/cabin-midnight.png)、[朝外](../prototypes/film/stills/open-door.png)、[枕边](../prototypes/film/stills/from-bed.png)和[车尾](../prototypes/film/stills/ajar-van.png)的实机画面。试验用查找表由[项目代码](../prototypes/film/grades.js)生成。电影名称只标示色彩参考，未引入电影素材或外部查找表。源码随附 [MPL 声明](../prototypes/film/LICENSE)。
+
 - [图书馆、夜校与社区书屋](STUDY.md)的阅览室、师生、书架、旧地图和猫由项目内[像素绘图代码](../game/study-art.js)绘制，书脊、票签与纸笔由[交互代码](../game/study-room.js)和[样式](../game/study.css)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景、字体及[翻纸、脚步、铅笔拟音](../game/foley.js)。街坊剪报为本作新写，馆藏选句取自[冬日文库](../game/library.js)。
 
 - [街边公厕与公共饮水点](WATERPOST.md)的亭子、闸杆、水台、挎包、双手、老冯和麻雀由项目内[场景画笔](../game/waterpost-art.js)和[交互代码](../game/waterpost-room.js)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图、缝合像素字体和[拟音](../game/foley.js)。
