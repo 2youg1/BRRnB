@@ -1129,6 +1129,10 @@
     return ['', '']
   }
   let beforePanel = null
+  function updateFilm() {
+    const state = s || slot.value
+    FilmScene.update(state ? minute(state) : 1200, cfg)
+  }
   function drawPanel() {
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
     const shift = Venues.active(s)
@@ -1273,6 +1277,7 @@
           : undefined,
       prompt,
     })
+    updateFilm()
     if (wasPlaying && !stage && !resting && !key && !cfg.still)
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
     if (moveWithinPhone) Handset.transition(priorPane, key, cfg.still)
@@ -2342,6 +2347,7 @@
       openingTerms = { ...Benefits.setup({ ...openingTerms, savings: +input.value }), seed: openingTerms.seed }
       Benefits.select(openingTerms, cfg.still, true)
     }
+    if (e.target.dataset.film && Film.adjust(e.target, FilmScene.prefs)) updateFilm()
     if (e.target.id === 'volume') {
       Radio.setVolume(+e.target.value / 100)
       syncAudio()

@@ -64,14 +64,14 @@
   gap: var(--mh-gap);
 }
 #scene.title .menu .mh-key {
-  --mh-edge: #7e9baf;
-  --mh-ink: #fff2d9;
-  --mh-etch: #b5ccdd;
-  --mh-foil: #263e56;
-  --mh-back: #12263b;
-  --mh-topline: #51718d;
-  --mh-lip: #061424;
-  --mh-mesh: #e3f2f907;
+  --mh-edge: oklch(67.44% 0.044 238.4);
+  --mh-ink: oklch(96.49% 0.0356 83.8);
+  --mh-etch: oklch(83.34% 0.0345 239.9);
+  --mh-foil: oklch(35.56% 0.0516 249.5);
+  --mh-back: oklch(26.32% 0.0475 251.1);
+  --mh-topline: oklch(53.53% 0.0576 245.6);
+  --mh-lip: oklch(18.81% 0.0386 252.4);
+  --mh-mesh: oklch(95.21% 0.0185 227.3 / 0.0275);
   position: relative;
   animation: none;
   isolation: isolate;
@@ -136,14 +136,14 @@
   clip-path: inherit;
 }
 #scene.title .menu .mh-primary {
-  --mh-ink: #321e18;
-  --mh-etch: #723c21;
-  --mh-edge: #ffdfa0;
-  --mh-foil: #ffcd79;
-  --mh-back: #ffae44;
-  --mh-lip: #b76130;
-  --mh-topline: #fff1b4;
-  --mh-mesh: #fff4ca19;
+  --mh-ink: oklch(25.91% 0.0335 37.4);
+  --mh-etch: oklch(41.85% 0.0855 46);
+  --mh-edge: oklch(91.59% 0.0873 83.9);
+  --mh-foil: oklch(87.5% 0.1168 79.3);
+  --mh-back: oklch(81.15% 0.1504 69.5);
+  --mh-lip: oklch(58.47% 0.1274 48);
+  --mh-topline: oklch(95.49% 0.079 96.7);
+  --mh-mesh: oklch(96.53% 0.0555 95 / 0.098);
   text-shadow: 0 1px #ffebaaad;
 }
 #scene.title .menu .mh-key b {
@@ -306,7 +306,7 @@
   border-left: 1px solid #a6b2c788;
 }
 #scene.title .mh-key:focus-visible {
-  --mh-edge: #9affde;
+  --mh-edge: oklch(92.89% 0.1062 171);
   filter: brightness(1.16);
   outline: 3px solid #9affde;
   outline-offset: -5px;
@@ -324,7 +324,7 @@
   #scene.title .menu .mh-key:not(:active):hover {
     translate: 5px 0;
     filter: brightness(1.12);
-    --mh-edge: #fff1cb;
+    --mh-edge: oklch(95.97% 0.0516 90.2);
   }
   #scene.title .menu .mh-key:hover .mh-arrow {
     transform: translateX(3px);

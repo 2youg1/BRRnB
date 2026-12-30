@@ -1,12 +1,12 @@
 .sheet.folio {
-  --fo-ink: #233540;
-  --fo-muted: #515d5e;
-  --fo-accent: #a13728;
-  --fo-rule: #7972604a;
-  --fo-teal: #125951;
-  --fo-sheet: #f8efd9;
-  --fo-cloth: #184941;
-  --fo-foil: #ffdda0;
+  --fo-ink: oklch(31.83% 0.0306 235.8);
+  --fo-muted: oklch(46.84% 0.015 202.8);
+  --fo-accent: oklch(48.77% 0.1434 30.9);
+  --fo-rule: oklch(55.32% 0.0282 89.3 / 0.2902);
+  --fo-teal: oklch(42% 0.0681 183.7);
+  --fo-sheet: oklch(95.34% 0.0306 88.4);
+  --fo-cloth: oklch(36.98% 0.0542 180.6);
+  --fo-foil: oklch(91.2% 0.0862 81.8);
   --fo-title: "Zeyin Serif","Beicang Sans",serif;
   --fo-numbers: "Zeyin Mono","Beicang Sans",monospace;
   --fo-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.64' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath opacity='.093' filter='url(%23p)' d='M0 0h150v150H0z'/%3E%3C/svg%3E");
@@ -38,9 +38,9 @@
   isolation: isolate;
 }
 .sheet.folio:is(.folio-contacts, .folio-person, .folio-reply) {
-  --fo-sheet: #f7ecd9;
-  --fo-cloth: #722a25;
-  --fo-foil: #ffe6b4;
+  --fo-sheet: oklch(94.67% 0.0278 81.5);
+  --fo-cloth: oklch(38.93% 0.103 26.9);
+  --fo-foil: oklch(93.33% 0.0699 84.4);
 }
 .sheet.folio > .fragment > header {
   position: relative;
@@ -941,10 +941,10 @@
   }
 }
 .sheet.folio:is(.folio-shelf, .folio-pages, .folio-leaf) {
-  --fo-cloth: #283f57;
-  --fo-foil: #ffdf9a;
-  --fo-teal: #2d5166;
-  --fo-sheet: #f6ead4;
+  --fo-cloth: oklch(36% 0.0509 250.4);
+  --fo-foil: oklch(91.48% 0.0937 85.7);
+  --fo-teal: oklch(41.72% 0.0544 235.7);
+  --fo-sheet: oklch(94.07% 0.0319 82.8);
 }
 .folio .bookplate {
   display: flex;
@@ -1100,13 +1100,13 @@
   rotate: -5deg;
 }
 .folio .spine:is(.s, .c, .d) {
-  --binder: #28524c;
+  --binder: oklch(40.62% 0.0484 183.5);
 }
 .folio .spine:is(.u, .n, .l, .h) {
-  --binder: #374967;
+  --binder: oklch(40.37% 0.0558 260.4);
 }
 .folio .spine:is(.q, .e, .t) {
-  --binder: #70465b;
+  --binder: oklch(44.94% 0.0647 348.6);
 }
 .folio .spine span {
   min-width: 0;
@@ -1259,9 +1259,9 @@
   white-space: nowrap;
 }
 .sheet.folio-receipts {
-  --fo-cloth: #243545;
-  --fo-sheet: #f7f6eb;
-  --fo-foil: #fae9c8;
+  --fo-cloth: oklch(32.15% 0.0364 247.5);
+  --fo-sheet: oklch(97.09% 0.0145 102.5);
+  --fo-foil: oklch(93.92% 0.047 83.9);
   width: min(460px, calc(100vw - 28px));
 }
 .folio-receipts > .scroll {
@@ -1421,8 +1421,8 @@
   }
 }
 .sheet.folio-market {
-  --fo-cloth: #473225;
-  --fo-foil: #ffe9bb;
+  --fo-cloth: oklch(33.77% 0.0375 52.8);
+  --fo-foil: oklch(94.06% 0.064 85.4);
   --fo-frame:
     repeating-linear-gradient(0deg,#0c090d17 0 1px,transparent 1px 5px),linear-gradient(
       120deg,#a67748,#513623 75%,#734827
@@ -1525,11 +1525,11 @@
   outline-color: #ffeeb1;
 }
 .sheet.folio-supply {
-  --fo-cloth: #464435;
-  --fo-foil: #faf1cb;
-  --fo-teal: #1c5463;
-  --fo-sheet: #e3f1e7;
-  --fo-ink: #173b49;
+  --fo-cloth: oklch(38.4% 0.0245 101.2);
+  --fo-foil: oklch(95.56% 0.0503 96.2);
+  --fo-teal: oklch(41.64% 0.0622 218.9);
+  --fo-sheet: oklch(94.49% 0.0199 154.9);
+  --fo-ink: oklch(33.27% 0.0478 226.5);
 }
 .folio-supply > .scroll {
   padding: var(--fo-gap);

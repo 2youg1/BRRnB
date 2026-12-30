@@ -4,10 +4,10 @@
   --map-r: max(env(safe-area-inset-right),clamp(18px,2.4vw,44px));
   --map-y: max(env(safe-area-inset-top),clamp(18px,3.2vh,40px));
   --map-b: max(env(safe-area-inset-bottom),clamp(18px,3.6vh,42px));
-  --m-ink: #071426;
-  --m-white: #fff4df;
-  --m-amber: #ffbc56;
-  --m-mint: #85f3d6;
+  --m-ink: oklch(19.03% 0.0413 256.5);
+  --m-white: oklch(97.02% 0.03 83.6);
+  --m-amber: oklch(83.88% 0.14 75.1);
+  --m-mint: oklch(89.03% 0.1104 174.5);
   --m-glass: linear-gradient(180deg,#172d47f5,#0a192ef5);
   --m-shadow: 0 0 0 2px #061224,0 4px 0 2px #071121bd,0 8px 19px #0611255e;
   --m-frame: inset 0 2px #68839e3d,inset 0 -2px #06132977;
@@ -131,14 +131,14 @@
   height: 19px;
 }
 .meter {
-  --m-charge: #87ebc9;
+  --m-charge: oklch(86.93% 0.1067 169.8);
   gap: 0.6em;
   font-size: 0.9em;
   white-space: nowrap;
   font-weight: 600;
 }
 .meter.low {
-  --m-charge: #ff876b;
+  --m-charge: oklch(75.1% 0.1519 34.3);
   color: #ffad93;
 }
 .meter i {

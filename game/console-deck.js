@@ -135,7 +135,11 @@
       control('large', '加大文字', textIcon, cfg.big) +
       control('neutral', '冷暖滤镜', tempIcon, !cfg.neutral) +
       act('full', I('full') + '<span>切换全屏</span>' + plate, 'cd-control cd-wide') +
-      '</section><section class="cd-storage" aria-label="本地存档">' +
+      '<fieldset class="cd-film" aria-label="昼夜影调"' +
+      (cfg.neutral ? ' disabled' : '') +
+      '>' +
+      Film.controls(FilmScene.prefs) +
+      '</fieldset></section><section class="cd-storage" aria-label="本地存档">' +
       '<div class="cd-tape' +
       (saved ? '' : ' cd-empty') +
       '">' +

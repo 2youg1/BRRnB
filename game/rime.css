@@ -28,37 +28,47 @@
     transform 1.6s cubic-bezier(0.17, 0.65, 0.24, 1);
 }
 #rime:before {
-  background: radial-gradient(ellipse at center, transparent 33%, #78badf2e 59%, #79c3f091 78%, #c1e7faee 97%);
+  background: radial-gradient(
+    ellipse at center in oklch,
+    transparent 33%,
+    oklch(75.84% 0.0857 234.1 / 0.1804) 59%,
+    oklch(78.57% 0.0979 236.6 / 0.5686) 78%,
+    oklch(90.69% 0.0474 229.6 / 0.9333) 97%
+  );
   transition: opacity 0.8s ease-out;
 }
 #rime:after {
   opacity: 0;
   background:
-    radial-gradient(ellipse 21% 76% at 100% 74%, #bbe6ff82, transparent 90%),
-    radial-gradient(ellipse 25% 64% at 0 74%, #addeff85, transparent);
+    radial-gradient(ellipse 21% 76% at 100% 74% in oklch, oklch(90.27% 0.0563 233.7 / 0.5098), transparent 90%),
+    radial-gradient(ellipse 25% 64% at 0 74% in oklch, oklch(87.75% 0.0684 238 / 0.5216), transparent);
   transition: opacity 0.65s ease-out;
 }
 body[data-cold='1'] {
   --frost-veil: .24;
-  --frost-curve: saturate(.90) contrast(.99) brightness(.98) hue-rotate(3deg);
+  --frost-cast: oklch(78% .037 229 / .08);
+  --frost-curve: saturate(.90) contrast(.99) brightness(.98);
   --glint: 0;
   --crystals: 1.07;
 }
 body[data-cold='2'] {
   --frost-veil: .46;
-  --frost-curve: saturate(.77) contrast(.99) brightness(.96) hue-rotate(7deg);
+  --frost-cast: oklch(73% .061 236 / .1);
+  --frost-curve: saturate(.77) contrast(.99) brightness(.96);
   --glint: .4;
   --crystals: 1.028;
 }
 body[data-cold='3'] {
   --frost-veil: .68;
-  --frost-curve: saturate(.62) contrast(1.04) brightness(.91) hue-rotate(11deg);
+  --frost-cast: oklch(66% .081 244 / .13);
+  --frost-curve: saturate(.62) contrast(1.04) brightness(.91);
   --glint: .71;
   --crystals: 1.01;
 }
 body[data-cold='4'] {
   --frost-veil: .9;
-  --frost-curve: saturate(.39) contrast(1.12) brightness(.84) hue-rotate(16deg);
+  --frost-cast: oklch(56% .094 249 / .16);
+  --frost-curve: saturate(.39) contrast(1.12) brightness(.84);
   --glint: 1;
   --crystals: 1;
 }
@@ -79,9 +89,9 @@ body[data-cold='4']:not(.still):not(:has(#scene[inert])) #rime:after {
 #art.city {
   transition: filter 1.1s ease;
 }
-body[data-cold] #art.city,
+body[data-cold] #art.city:not(:has(.film-art)),
 body[data-cold] .ra-scene > svg,
-body[data-cold] .neighborhood .av-back,
+body[data-cold] .neighborhood .av-back:not(:has(.film-art)),
 body[data-cold] .ta-cutaway > svg {
   filter: var(--frost-curve);
 }
@@ -100,7 +110,12 @@ body[data-cold] .av-road:before {
   inset: 0;
   z-index: 2;
   opacity: var(--frost-veil);
-  background: radial-gradient(ellipse at 50% 40%, transparent 42%, #84ceff38 78%, #ccecffba 110%);
+  background: radial-gradient(
+    ellipse at 50% 40% in oklch,
+    var(--frost-cast) 42%,
+    oklch(82.12% 0.1012 238.7 / 0.2196) 78%,
+    oklch(92.59% 0.0424 234 / 0.7294) 110%
+  );
 }
 @keyframes ap-breath {
   0%,

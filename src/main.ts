@@ -1,4 +1,7 @@
 import '../game/plain-text.js'
+import '../game/film.js'
+import '../game/film-gpu.js'
+import '../game/film-scene.js'
 import '../game/seeds.js'
 import '../game/districts.js'
 import '../game/road-art.js'

@@ -15,12 +15,12 @@
   background: #081a29;
   font-size: 15px;
   line-height: 1.4;
-  --ink: #091a2f;
-  --teal: #98efdb;
-  --sky: #adc8d9;
-  --paper: #ffdf99;
-  --line: #395671;
-  --tone: #aeeccd;
+  --ink: oklch(21.59% 0.0475 254.9);
+  --teal: oklch(89.13% 0.089 177.9);
+  --sky: oklch(81.82% 0.0378 235.6);
+  --paper: oklch(91.46% 0.0947 86);
+  --line: oklch(44.21% 0.0566 247.5);
+  --tone: oklch(89.26% 0.076 162.7);
 }
 .large .gl {
   font-size: 16.5px;

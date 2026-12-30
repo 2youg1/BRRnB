@@ -1,8 +1,8 @@
 .bc-radio {
-  --bc-dim: #94b0bc;
-  --bc-glow: #ffbf69;
-  --bc-mint: #8bf4d8;
-  --bc-metal: #324e60;
+  --bc-dim: oklch(74.01% 0.0353 225.6);
+  --bc-glow: oklch(84.65% 0.1267 72.8);
+  --bc-mint: oklch(89.57% 0.1064 174.6);
+  --bc-metal: oklch(40.94% 0.0453 237.6);
   --bc-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   container-type: inline-size;
   width: 100%;

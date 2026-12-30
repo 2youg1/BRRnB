@@ -21,26 +21,26 @@
   margin-top: -9px;
 }
 .qd-c {
-  --qd: #adebff;
-  --qd-glow: #85aaff;
-  --qd-rim: #a1d5ee55;
-  --qd-shadow: #060d224d;
-  --qd-page: #0e1d31;
-  --qd-ink: #0d2441;
-  --qd-muted: #b4c8df;
-  --qd-pale: #e7f2ff;
-  --qd-tint: #2b4567;
+  --qd: oklch(90.49% 0.0681 219.8);
+  --qd-glow: oklch(74.59% 0.13 265.5);
+  --qd-rim: oklch(84.53% 0.0641 229.1 / 0.3333);
+  --qd-shadow: oklch(16.6% 0.0455 266.5 / 0.302);
+  --qd-page: oklch(22.88% 0.0442 256.1);
+  --qd-ink: oklch(25.92% 0.0619 255.5);
+  --qd-muted: oklch(82.51% 0.0391 252);
+  --qd-pale: oklch(95.67% 0.0211 252.5);
+  --qd-tint: oklch(38.6% 0.0666 255.6);
 }
 .qd-m {
-  --qd: #ffc098;
-  --qd-glow: #f68371;
-  --qd-rim: #f39c695b;
-  --qd-shadow: #10080d66;
-  --qd-page: #271d2b;
-  --qd-ink: #411d21;
-  --qd-muted: #dcc1bc;
-  --qd-pale: #ffeddd;
-  --qd-tint: #614143;
+  --qd: oklch(85.58% 0.09 53.6);
+  --qd-glow: oklch(73.41% 0.144 30.2);
+  --qd-rim: oklch(77% 0.1237 50.5 / 0.3569);
+  --qd-shadow: oklch(14.85% 0.0177 341.2 / 0.4);
+  --qd-page: oklch(24.9% 0.0296 316.2);
+  --qd-ink: oklch(28.34% 0.0559 14.3);
+  --qd-muted: oklch(83.24% 0.0316 30.2);
+  --qd-pale: oklch(95.62% 0.0289 64.1);
+  --qd-tint: oklch(41.22% 0.0448 15.1);
 }
 .qd {
   min-height: 0;
@@ -455,7 +455,7 @@
 }
 .qd-user p {
   color: var(--qd-ink);
-  background: linear-gradient(112deg, var(--qd), color-mix(in srgb, var(--qd-glow) 65%, var(--qd)));
+  background: linear-gradient(112deg in oklch, var(--qd), color-mix(in oklch, var(--qd-glow) 65%, var(--qd)));
   border-radius: 19px 6px 19px 19px;
 }
 .qd-user .qd-subject {
@@ -469,7 +469,11 @@
   box-shadow:
     inset 0 0 0 1px var(--qd-rim),
     0 3px 6px var(--qd-shadow);
-  background: linear-gradient(122deg, color-mix(in srgb, var(--qd-tint) 57%, var(--qd-page)), var(--qd-page));
+  background: linear-gradient(
+    122deg in oklch,
+    color-mix(in oklch, var(--qd-tint) 57%, var(--qd-page)),
+    var(--qd-page)
+  );
 }
 .qd-links,
 .qd-continue {
@@ -540,7 +544,7 @@
   content: '';
   inset: 6px 0;
   z-index: -1;
-  background: color-mix(in srgb, var(--qd-tint) 49%, transparent);
+  background: color-mix(in oklch, var(--qd-tint) 49%, transparent);
   box-shadow: inset 0 0 0 1px var(--qd-rim);
   border-radius: 12px;
 }
