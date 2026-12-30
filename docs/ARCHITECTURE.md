@@ -51,6 +51,8 @@
 
 ## 改动落点
 
+[车居篇设计提案](CABIN-DESIGN.md)讨论 2D 城市与 3D 车厢的边界、自由镜头、生活与建造、局部保温和制作排期。[独立 WebGPU 样车](../prototypes/cabin/winter.html)沿用开局空短厢。[空间与货运](../prototypes/cabin/layout.js)、[固定与下垂](../prototypes/cabin/spans.js)及[背包用量](../prototypes/cabin/materials.js)独立于渲染。样车可以从玩家选择的导出文件读取五金和储能箱的数量，不写入正式存档。
+
 | 要改什么 | 玩法说明与主要代码 |
 | --- | --- |
 | 街区与出行 | [街区图](ATLAS.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) · [公交与步行](TRANSIT.md) · [步道留影](HIKE.md) |
@@ -62,7 +64,7 @@
 | 饮食与补水 | [早市](PRODUCE.md) · [卖场](RETAIL.md) · [配送与自提柜](PICKUP.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [灶间](STOVE.md) · [烹饪](../game/kitchen.js) · [代谢](../game/metabolism.js) · [公厕与饮水](WATERPOST.md) · [饮水记录](../game/hydration.js) |
 | 钱款与物件 | [银行](TELLER.md) · [旧货摊](SALVAGE.md) · [彩票站](LOTTERY.md) · [充电宝借还和押金](../game/charging.js) · [电池余量和损耗](../game/power.js) |
 | 街边的苹果箱 | [相遇、养护与离别](../game/street-cat.js) · [每日故事](../game/cat-stories.js) · [操作与日记](../game/cat-view.js) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
-| 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
+| 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [阅览与随车本](STUDY.md) · [馆藏](../game/library.js) · [证据关联](../game/sources.js) · [原声](OST.md) |
 
 ## 改动怎么验证
 

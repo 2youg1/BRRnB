@@ -11,12 +11,12 @@
   font-display: swap;
 }
 :root {
-  --gold: #ffbd58;
-  --mint: #83e1cb;
-  --cream: #fff4d9;
-  --ink: #0b182b;
-  --muted: #a7bcd2;
-  --edge: #425972;
+  --gold: oklch(84.08% 0.1388 75.3);
+  --mint: oklch(84.51% 0.0956 177.1);
+  --cream: oklch(96.88% 0.0372 88.5);
+  --ink: oklch(20.84% 0.0422 257.8);
+  --muted: oklch(78.64% 0.039 249.6);
+  --edge: oklch(45.57% 0.0498 251);
   --pop: cubic-bezier(.18,.85,.28,1);
   --snap: cubic-bezier(.18,.87,.43,1.12);
   font-family: 'Beicang Sans', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
@@ -127,15 +127,6 @@ p {
 }
 #weather.office {
   background: linear-gradient(#05132488, transparent 20% 70%, #051324d0);
-}
-#weather.daytime {
-  background: linear-gradient(#0611208c, transparent 23% 66%, #0712269c), #08204521;
-}
-#weather.nightfall {
-  background-color: #0213428a;
-}
-#weather.dusk {
-  background-color: #81241140;
 }
 #weather.end {
   background: #061229a0;
@@ -1257,11 +1248,18 @@ article small {
   background-position: 50% center;
 }
 #weather.porch {
-  background: linear-gradient(0deg, #050e24c9, transparent 29%);
+  background:
+    linear-gradient(0deg in oklch, #050e24c9, transparent 29%),
+    oklch(19% 0.058 264 / calc(0.61 * var(--evening, 0)));
 }
-#weather.porch.nightfall {
-  background: linear-gradient(#031035a0, #070f29a3 70%, #030e25e0), #0719364f;
-  backdrop-filter: saturate(0.6);
+.film-art {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+  image-rendering: inherit;
+}
+.av-back:has(.film-art) {
+  overflow: hidden;
 }
 .porch-line {
   position: absolute;

@@ -72,7 +72,7 @@
       !Array.isArray(s.pages) &&
       typeof s.pages === 'object' &&
       Object.entries(s.pages).every(([id, t]) => index.has(id) && Number.isInteger(t) && t >= 0 && t <= s.t))
-  function read(s, id, { advance, assert, note, pleasant }) {
+  function read(s, id, { advance, assert, pleasant }) {
     const article = index.get(id)
     assert(article && !has(s, id), '这篇已经抄在随车本上了。')
     const reason = opening(s)
@@ -80,12 +80,9 @@
     s.reading = true
     advance(s, 60)
     delete s.reading
-    if (s.failure) return
-    s.pages ||= {}
-    s.pages[id] = s.t
+    if (s.mode === 'end' || s.failure) return
     pleasant(s)
     s.relax = Math.max(s.relax, 30)
-    note(s, '读完《' + article.title + '》', '灯光亮了一个钟头。把这页夹进随车本，路上还能再读。')
   }
   function model(s, notes) {
     const keys = s.pages || {}
@@ -97,7 +94,7 @@
       count: Object.keys(keys).length,
       total: articles.length,
       groups: Object.values(writers).map(([name]) => name),
-      rows: items.map((a) => ({ ...a, read: has(s, a.id) })),
+      rows: items.map((a) => ({ ...a, read: has(s, a.id), draft: Study.draft(s, a.id) })),
     }
   }
   function page(s, id, { row, note }) {
@@ -120,6 +117,7 @@
       '<footer>上南泽・西山图书馆　' +
       W.when(s.pages[id]) +
       '</footer></section>' +
+      Study.margin(s, id, row) +
       Sources.notes(id) +
       (opening(s) ? row('nav:pages', '随车本', '重读抄下来的篇目') : row('nav:shelf', '回到书架', '再借一本'))
     )
@@ -142,5 +140,16 @@
       '</details></aside>'
     )
   }
-  globalThis.Library = { read, articles, has, reference, valid, model, opening, page, excerpt }
+  globalThis.Library = {
+    read,
+    articles,
+    find: (id) => index.get(id),
+    has,
+    reference,
+    valid,
+    model,
+    opening,
+    page,
+    excerpt,
+  }
 })()

@@ -285,6 +285,8 @@
     if (item.kind === 'daily' && category(item) === 'supp')
       return web || (channel === 'mart' && [8, 19].includes(z))
     if (id === 'b32') return channel === 'mart'
+    if (item.group === '五金' && (web || channel === 'mart')) return true
+    if (item.group === '五金' && id !== 'd76') return false
     if (added(item)) {
       if (/散装|活鲜/.test(item.group) || /^f(129|130|132|141|143)$/.test(id)) return market
       if (['b64', 's118', 's119'].includes(id)) return counter && roundClock.includes(z)

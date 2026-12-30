@@ -27,7 +27,7 @@ def check(browser, base):
     page.wait_for_function('window.Gridline && window.Aisle && window.W')
     assert page.evaluate("""()=>{
       const drawings=Provisions.all.map(Aisle.art)
-      return drawings.length===666&&new Set(drawings).size===drawings.length&&drawings.every(x=>x.startsWith('<svg')&&!/undefined|NaN/.test(x))&&
+      return drawings.length===677&&new Set(drawings).size===drawings.length&&drawings.every(x=>x.startsWith('<svg')&&!/undefined|NaN/.test(x))&&
         Provisions.all.every(it=>Provisions.section(it).department&&Provisions.section(it).aisle)
     }""")
 
@@ -129,6 +129,43 @@ def check(browser, base):
         }""")
         assert not errors, errors
 
+    page.set_viewport_size({'width': 320, 'height': 568})
+    store(2)
+    page.keyboard.press('p')
+    go('app:shop', 'nav:aisle:online')
+    search = page.locator('.al-search input')
+    search.fill('插板')
+    page.locator('[data-al="item:d91"]').focus()
+    page.keyboard.press('Enter')
+    assert '只备一件' in page.locator('.al-flags').inner_text()
+    shelf('add:d91')
+    page.keyboard.press('Escape')
+    search.fill('五金')
+    found = page.locator('.al-slot .al-label').evaluate_all("nodes=>nodes.map(el=>el.dataset.al.split(':')[1])")
+    assert {'d76', *('d'+str(i) for i in range(91, 102))} <= set(found), found
+    fits()
+    store(2)
+    go('nav:area:0', 'nav:aisle:mart')
+    retail_go(page, ':take:wheel')
+    for product in ('d91', 'd76', 'd92', 'd93', 'd96'):
+        pick_product(page, product)
+    assert page.evaluate('s=>Retail.quote(s).count', data()) == 5
+    finish_retail(page, ':pantry')
+    shelf('item:d93')
+    assert '已有 1 件' in page.locator('.al-flags').inner_text()
+    fits()
+    go('ration:d93:wear')
+    assert 'd93' not in data()['provisions']['goods']
+    shelf('item:d76')
+    assert page.locator('[data-go="ration:d76:wear"]').is_disabled()
+    page.keyboard.press('Escape')
+    shelf('item:d96')
+    page.locator('.al-use[data-go="nav:cargo"]').click()
+    assert page.locator('.cargo-cutaway').is_visible()
+    fits()
+    print('Hardware shelf, narrow checkout, lining tape and cargo measurements passed')
+
+    page.set_viewport_size({'width': 1366, 'height': 850})
     store(3)
     go('nav:area:0', 'nav:aisle:mart')
     retail_go(page, ':take:wheel')

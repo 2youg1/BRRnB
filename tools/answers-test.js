@@ -37,6 +37,17 @@ function record(s, question, id = '', history = [], k = 'm') {
 {
   const s = base(),
     old = structuredClone(s)
+  for (const [name, id] of [
+    ['插板', 'd91'],
+    ['厚胶带', 'd93'],
+    ['胶带', 'd76'],
+    ['电工胶带', 'd92'],
+    ['管箍', 'd100'],
+  ]) {
+    const q = ask(s, name + '多少钱？')
+    assert.equal(q.id, id)
+    assert.ok(q.text.includes(I.item(id).name))
+  }
   for (const item of I.all) {
     const selected = ask(s, '这是什么？', item.id, [], 'c')
     const named = ask(s, item.name + '多少钱？')
@@ -171,7 +182,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     const book = Library.articles.find((a) => a.id === id)
     assert.match(book.text, pattern)
     assert.doesNotMatch(book.text, /d83|mAh|\d+ W|电池页/)
-    const read = step(seat, 'read', id)
+    const read = require('./study-service.js').visit(seat, step, id)
     assert.equal(read.t, seat.t + W.H)
     assert.equal(Library.reference(read, id).go, 'nav:leaf:' + id)
   }

@@ -1,11 +1,11 @@
 .sheet.handset {
-  --hs-accent: #a8d8ff;
-  --hs-sub: #b9c9d9;
-  --hs-surface: #deefff0f;
-  --hs-edge: #e9f6ff21;
+  --hs-accent: oklch(86.2% 0.074 243.2);
+  --hs-sub: oklch(82.87% 0.0285 248.2);
+  --hs-surface: oklch(94.43% 0.0282 246.5 / 0.0588);
+  --hs-edge: oklch(96.61% 0.0183 237.8 / 0.1294);
   --hs-shadow: inset 0 1px #ffffff0a,0 3px 14px #0001;
   --hs-pad: clamp(12px,4.7cqw,20px);
-  --hs-green: #8ef7bb;
+  --hs-green: oklch(89.66% 0.1296 157.4);
   width: min(404px, calc(100vw - 24px));
   height: min(836px, calc(100dvh - 30px));
   max-height: none;
@@ -29,25 +29,25 @@
   overflow: hidden;
 }
 .sheet.handset:has(.hs-status.hs-tier1) {
-  --hs-accent: #94cbff;
-  --hs-sub: #beccdf;
-  --hs-surface: #a1cfff10;
+  --hs-accent: oklch(82.31% 0.0933 247.6);
+  --hs-sub: oklch(84.05% 0.0307 256);
+  --hs-surface: oklch(83.9% 0.0832 249.9 / 0.0627);
   background: radial-gradient(ellipse 110% 46% at 2% -6%, #3b6396, transparent), #0d1d32;
 }
 .sheet.handset:has(.hs-status.hs-tier2) {
-  --hs-accent: #7bf0d9;
-  --hs-sub: #b5d1d5;
-  --hs-surface: #9feae80d;
-  --hs-edge: #befafe23;
+  --hs-accent: oklch(88.02% 0.1121 179.1);
+  --hs-sub: oklch(84.13% 0.0305 207.1);
+  --hs-surface: oklch(88.76% 0.0741 193.8 / 0.051);
+  --hs-edge: oklch(94.59% 0.0604 201.3 / 0.1373);
   background:
     radial-gradient(ellipse 115% 39% at 100% 0%, #165967, transparent),
     linear-gradient(165deg, #0f2530, #091820 74%);
 }
 .sheet.handset:has(.hs-status.hs-tier3) {
-  --hs-accent: #b6d4ff;
-  --hs-sub: #c4c9e5;
-  --hs-surface: #d0daff0f;
-  --hs-edge: #d6daf833;
+  --hs-accent: oklch(86.25% 0.0682 257.4);
+  --hs-sub: oklch(84.09% 0.0394 277.5);
+  --hs-surface: oklch(89.26% 0.0521 273.4 / 0.0588);
+  --hs-edge: oklch(89.46% 0.0413 279.5 / 0.2);
   background:
     radial-gradient(ellipse 90% 35% at 4% 2%, #344a75, transparent),
     radial-gradient(ellipse 80% 31% at 94% 6%, #47316b, transparent), #0d1424;
@@ -791,7 +791,7 @@ button.hs-brand {
   background:
     radial-gradient(ellipse 48% 95% at 92% 19%, #725a88, #875c8f00),
     radial-gradient(ellipse 60% 80% at 0 100%, #364977, transparent), linear-gradient(121deg, #1e2540, #17152b);
-  --offer: #fff;
+  --offer: oklch(100% 0 0);
 }
 .hs-plan {
   border-radius: 21px;
@@ -804,16 +804,16 @@ button.hs-brand {
   background: linear-gradient(145deg, #ffffff69, #ffffff0c 50%, #ffffff45);
 }
 .hs-plan.hs-pack1 {
-  --offer: #f5fcff;
-  --muted-offer: #d7eafe;
+  --offer: oklch(98.67% 0.0084 225.1);
+  --muted-offer: oklch(92.91% 0.034 249.6);
   background:
     radial-gradient(ellipse 76% 130% at 95% 4%, #2276b88c, transparent), linear-gradient(128deg, #225387, #153461);
 }
 .hs-plan.hs-pack2 {
-  --offer: #113c3a;
-  --muted-offer: #435562;
-  --ink-offer: #0f2837;
-  --btn: #173a35;
+  --offer: oklch(32.63% 0.0466 190.8);
+  --muted-offer: oklch(43.95% 0.031 239.8);
+  --ink-offer: oklch(26.48% 0.0418 237.6);
+  --btn: oklch(32.08% 0.0416 183.1);
   background:
     radial-gradient(ellipse 50% 160% at 90% 20%, #c3f6e6, transparent),
     linear-gradient(132deg, #f7ffff, #e6f2fd 56%, #dce1fd);
@@ -823,8 +823,8 @@ button.hs-brand {
     0 5px 14px #05162933;
 }
 .hs-plan.hs-pack3 {
-  --offer: #fff9ed;
-  --muted-offer: #cecfde;
+  --offer: oklch(98.35% 0.0171 84.6);
+  --muted-offer: oklch(85.83% 0.0207 282.9);
   background:
     radial-gradient(ellipse 65% 118% at 100% 0%, #47366b, transparent 88%),
     radial-gradient(ellipse 51% 70% at 5% 100%, #122e40, transparent), linear-gradient(125deg, #151425, #0e0c19);
@@ -999,7 +999,7 @@ button.hs-brand {
 }
 .hs-battery.hs-low {
   background: linear-gradient(154deg, #7e4b4a, #362839);
-  --hs-green: #ffb191;
+  --hs-green: oklch(82.74% 0.1017 43.2);
   border-color: #ffb28d3d;
 }
 .hs-power-top {
@@ -1259,7 +1259,7 @@ button.hs-brand {
 .hs-body-summary {
   background:
     radial-gradient(ellipse at 6% 10%, #f0657b, transparent 75%), linear-gradient(115deg, #a72763, #52204e);
-  --hs-green: #ffdae0;
+  --hs-green: oklch(92.1% 0.0418 6.9);
 }
 .hs-body-summary .hs-ring {
   width: 25%;
@@ -3234,7 +3234,7 @@ button.hs-brand {
 }
 
 .hs-rent {
-  --ink: #182e31;
+  --ink: oklch(28.43% 0.0285 206.8);
   position: relative;
   isolation: isolate;
   overflow: hidden;

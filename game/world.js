@@ -989,6 +989,16 @@
       open: !reason && minute(s) >= first * 60 && minute(s) < last * 60,
     }
   }
+  function visit(s, v) {
+    if (v.fee) counter(s, v.name, v.fee)
+    indoors(s, v.min)
+    if (s.mode === 'end' || s.failure) return
+    s.breakDay = day(s)
+    pleasant(s)
+    s.relax = Math.max(s.relax, v.rest)
+    s.strain = Math.max(0, s.strain - v.rest)
+    s.warmUntil = Math.max(s.warmUntil, s.t + H)
+  }
   function arriveTrip(s) {
     const j = s.job
     s.loc = j.to
@@ -1239,6 +1249,7 @@
       ...physical,
       warm,
       indoors,
+      visit,
       energy,
       canReceive: Provisions.canReceive,
       receive: Provisions.receive,
@@ -1343,7 +1354,7 @@
     if (cmd === 'pantry') return Pantry.sell(s, cmd, a, b, api)
     if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'air'].includes(cmd), '车还在车行。')
     if (Academy.commands.includes(cmd)) return Academy.act(s, cmd, a, b, api)
-    if (cmd === 'read') return Library.read(s, a, api)
+    if (cmd === 'read') fail(Study.issue(s, a) || '先照索书号到架上取书。')
     if (cmd === 'floor' || cmd === 'tenant') return Blocks.act(s, cmd, a, b, api)
     if (Faces.commands.includes(cmd)) {
       const person = Faces.all[cmd === 'pass' ? Faces.all[+a]?.relay?.to : +a]
@@ -1401,16 +1412,11 @@
       const v = visitPlan(s, +a, +b)
       assert(v && v.open, v?.reason || '现在不营业。')
       assert(C.roles[+a][+b] !== 'bath', '先到柜台拿牌换鞋。')
+      assert(C.roles[+a][+b] !== 'read', '先在阅览台挑一张索引。')
       assert(!v.meal, '进店点餐，凭小票取餐。')
       assert(s.breakDay !== day(s), '今天已经歇过一回了。')
-      if (v.fee) counter(s, v.name, v.fee)
-      indoors(s, v.min)
+      visit(s, v)
       if (s.mode === 'end' || s.failure) return
-      s.breakDay = day(s)
-      pleasant(s)
-      s.relax = Math.max(s.relax, v.rest)
-      s.strain = Math.max(0, s.strain - v.rest)
-      s.warmUntil = Math.max(s.warmUntil, s.t + H)
       note(s, v.name, v.text)
     } else if (cmd === 'buy') {
       assert(b !== 'online', '线上订单要从邻里购下单。')
@@ -2041,7 +2047,7 @@
             ? 'work'
             : s.travelMinutes > state.travelMinutes && !state.parking?.hold
               ? 'drive'
-              : ['rest', 'sleep', 'nap', 'walk', 'hike', 'sit', 'read'].includes(cmd) ||
+              : ['rest', 'sleep', 'nap', 'walk', 'hike', 'sit', 'read', 'study'].includes(cmd) ||
                   (['inn', 'haven'].includes(cmd) && ['lights', 'sit'].includes(args[1]))
                 ? 'rest'
                 : 'life'

@@ -10,18 +10,12 @@
   background: #142d46;
 }
 #weather.daytime {
-  background: linear-gradient(#0e283c3d, transparent 22% 80%, #0e223864), #102a4221;
-}
-#weather.nightfall {
-  background-color: #05163494;
-}
-#weather.dusk {
-  background-color: #94412b42;
+  background: linear-gradient(in oklch, #0e283c3d, transparent 22% 80%, #0e223864), var(--sky-light);
 }
 body[data-atlas-weather='ice'] #weather.daytime {
   box-shadow: inset 0 0 9vw #9ddfffb5;
 }
-body[data-atlas-weather='ice'] .neighborhood .av-back {
+body[data-atlas-weather='ice'] .neighborhood .av-back:not(:has(.film-art)) {
   filter: saturate(0.68) brightness(0.92);
 }
 body[data-atlas-weather='ice'] .neighborhood .av-road:after {
@@ -123,8 +117,8 @@ body[data-atlas-weather='ice'] .neighborhood .av-road:after {
   display: block;
   font-size: 15px;
   font-weight: 650;
-  --mt: #a2bdd3;
-  --mn: #d2e2ed;
+  --mt: oklch(78.54% 0.0431 242.8);
+  --mn: oklch(90.41% 0.0228 237.7);
 }
 .atlas .am-hidden {
   display: none;
@@ -181,8 +175,8 @@ body[data-atlas-weather='ice'] .neighborhood .av-road:after {
   color: #bbdaf5;
 }
 .atlas .here {
-  --mt: #9fedcb;
-  --mn: #90f8d5;
+  --mt: oklch(88.6% 0.0905 165.3);
+  --mn: oklch(90.62% 0.1098 170.1);
 }
 .atlas .here .sign {
   background: linear-gradient(#1a595b, #11383e);
@@ -197,7 +191,7 @@ body[data-atlas-weather='ice'] .neighborhood .av-road:after {
   box-shadow: 0 0 0 2px #03182e;
 }
 .atlas .pin:is(.am-selected, :focus-visible) {
-  --mt: #fff5ad;
+  --mt: oklch(96.15% 0.0912 101.2);
   --mn: var(--gold);
 }
 .atlas .pin:is(.am-selected, :focus-visible) .sign {
@@ -812,8 +806,8 @@ body[data-atlas-weather='ice'] .neighborhood .av-road:after {
   height: 17px;
 }
 .atlas .pin:has(.am-destination) i {
-  --mt: #ffadbc;
-  --mn: #ffadbc;
+  --mt: oklch(83.05% 0.0977 7.4);
+  --mn: oklch(83.05% 0.0977 7.4);
 }
 .am-address {
   padding: 8px 12px;

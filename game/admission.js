@@ -13,6 +13,7 @@
     'care',
     'tend',
     'read',
+    'study',
     'floor',
     'tenant',
     'meet',

@@ -1,16 +1,17 @@
 ;(() => {
   'use strict'
+  if (!globalThis.Film) require('./film.js')
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
-  const ink = '#0a1327'
-  const dusk = '#202d4b'
-  const steel = '#516181'
-  const snow = '#d6e6fc'
-  const ice = '#8caad5'
-  const light = '#fff4c4'
-  const amber = '#ffb561'
-  const lamps = '#ed7549'
+  const ink = 'oklch(19.04% 0.0429 264.4)'
+  const dusk = 'oklch(30.12% 0.0575 265.4)'
+  const steel = 'oklch(49.24% 0.0552 263.9)'
+  const snow = 'oklch(91.97% 0.0346 256.3)'
+  const ice = 'oklch(73.11% 0.0711 257.4)'
+  const light = 'oklch(96.4% 0.0629 96.6)'
+  const amber = 'oklch(82.71% 0.1321 67.6)'
+  const lamps = 'oklch(69.46% 0.1597 40.2)'
   const many = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
   const path = (color, d) => '<path fill="' + color + '" d="' + d + '"/>'
   const r = (x, y, w, h, c) => path(c, 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'H' + x + 'Z')
@@ -55,7 +56,7 @@
     )
   }
 
-  function skyline(rand, day, port, bridge, glow) {
+  function skyline(rand, night, port, bridge, glow) {
     let scene = ''
     for (let i = 0; i < 16; i++) {
       const x = rand(400),
@@ -91,7 +92,14 @@
         x += w + rand(4)
       }
       scene +=
-        path(day ? ['#708dba', '#546b92', '#334972'][layer] : ['#425787', '#314474', '#1d2f52'][layer], blocks) +
+        path(
+          Film.between(
+            ['oklch(63.88% 0.0757 259)', 'oklch(52.56% 0.0678 260.7)', 'oklch(40.72% 0.0746 262.1)'][layer],
+            ['oklch(46.19% 0.0828 265.4)', 'oklch(39.53% 0.085 266.3)', 'oklch(30.9% 0.0676 262.5)'][layer],
+            night
+          ),
+          blocks
+        ) +
         path('#19264550', shades) +
         path(['#f3ceb28f', '#ffe2a6cf', '#ffbf7d'][layer], windows)
     }
@@ -393,8 +401,7 @@
   }
 
   function view(s, { from, to, high, bridge, bus, arrival, weather: local } = {}) {
-    const hour = Math.floor((s.t || 0) / 3600) % 24
-    const day = hour >= 7 && hour < 17
+    const night = Film.profile((s.t || 0) / 60).night
     const weatherNow = local || globalThis.W?.weather?.(s) || s.weather || {}
     const sky = weatherNow.sky || ''
     const zones = (globalThis.W?.zones || []).map((zone) => zone[0])
@@ -421,20 +428,11 @@
         true
       )
     const defs =
-      gradient(
-        prefix + 'sky',
-        day
-          ? [
-              [0, '#30548f'],
-              [68, '#7f9fd2'],
-              [100, '#e5c5b7'],
-            ]
-          : [
-              [0, '#0c1b3e'],
-              [64, '#364c87'],
-              [100, '#a3778c'],
-            ]
-      ) +
+      gradient(prefix + 'sky', [
+        [0, Film.between('oklch(44.94% 0.1057 259.8)', 'oklch(23.24% 0.0702 264.2)', night)],
+        [68 - 4 * night, Film.between('oklch(69.8% 0.0835 259.5)', 'oklch(42.92% 0.1016 266.7)', night)],
+        [100, Film.between('oklch(84.69% 0.0413 45)', 'oklch(61.95% 0.0619 348.9)', night)],
+      ]) +
       gradient(prefix + 'road', [
         [0, '#7687a9'],
         [28, '#36476c'],
@@ -448,7 +446,7 @@
     const car = sedan(true, ref('white'))
     const back = sedan(false, ref('tail'))
     const industrial = [0, 1, 5, 6, 13, 17, 18, 22].some((x) => x === +from || x === +to)
-    const skyArt = r(0, 0, 400, 84, ref('sky')) + skyline(rand, day, industrial, bridge, ref('gold'))
+    const skyArt = r(0, 0, 400, 84, ref('sky')) + skyline(rand, night, industrial, bridge, ref('gold'))
     const foreground = expressway(rand, ref('road'), ref('gold')) + markers() + boards(target, route, arrival)
     const traffic =
       at(179, 86, car, 0.26) +
@@ -458,7 +456,12 @@
       at(200, 82, cls('oncoming', at(-109, 29, car, 1.3))) +
       (high ? police(ref('red'), ref('blue')) : at(259, 91, back, 0.4))
     const dim = weatherNow.visibility < 3 ? Math.min(0.52, (3 - weatherNow.visibility) * 0.2) : 0
-    const haze = dim ? g('opacity="' + dim + '"', r(0, 0, 400, 140, day ? '#c6d5ee' : '#7d95b9')) : ''
+    const haze = dim
+      ? g(
+          'opacity="' + dim + '"',
+          r(0, 0, 400, 140, Film.between('oklch(86.95% 0.0383 260.7)', 'oklch(66.45% 0.0604 258.3)', night))
+        )
+      : ''
     const glaze = cls('wet', path('#a2b9d232', 'M21 75L33 7H386L381 17H38V55ZM360 22H378L384 100L373 69Z'))
     const blade = path(ink, 'M0 0L-22 -4H-53L-93 -9V-11L-51 -7H-21L0 -3Z') + r(-94, -10, 1, 3, steel)
     const wipers = bus ? '' : at(177, 143, cls('wiper', blade)) + at(335, 143, cls('wiper', blade))
@@ -794,7 +797,7 @@
     const paint = bus ? null : Motorpool.paintwork(s)
     const tag = paint ? Motorpool.badgeNumber(s) : ''
     const time = depart ? p.started : s.t
-    const day = W.minute({ t: time }) >= 420 && W.minute({ t: time }) < 1020
+    const night = Film.profile(W.minute({ t: time })).night
     const local = depart ? p.wasWeather : p.weather
     const rand = WorldSeed.stream(s.seed, 'view.street', z)
     const id = 'ra-lamp-' + z + (depart ? 'd' : 'x')
@@ -802,7 +805,7 @@
     const actual = load ? p.from : z
     const signs = rest ? '暖房' : dock ? '交接台' : W.zones[actual][0]
     const backdrop = rest
-      ? skyline(rand, day, false, false, shine) + r(0, 83, 400, 38, dusk)
+      ? skyline(rand, night, false, false, shine) + r(0, 83, 400, 38, dusk)
       : '<image href="art/streets' +
         Math.floor(actual / 4) +
         '.png" x="' +
@@ -873,9 +876,15 @@
       (bus ? '公交车' : Garage.name(s) + '，' + tag) +
       (rest ? '' : '，' + W.zones[actual][0])
     const road =
-      r(0, 0, 400, 174, day ? '#98b5df' : '#142349') +
+      r(0, 0, 400, 174, Film.between('oklch(76.63% 0.0685 257.6)', 'oklch(26.65% 0.0735 265.5)', night)) +
       backdrop +
-      r(0, 0, 400, 115, day ? '#34447830' : '#121f497d') +
+      r(
+        0,
+        0,
+        400,
+        115,
+        Film.between('oklch(39.99% 0.0901 269.2 / 0.1882)', 'oklch(25.54% 0.0802 267.5 / 0.4902)', night)
+      ) +
       ground +
       r(0, 168, 400, 6, ink) +
       r(0, 165, 400, 3, ice) +

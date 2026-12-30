@@ -1,7 +1,16 @@
 import { createSignal } from 'solid-js'
 
-type Book = { id: string; section: string; series: string; title: string; text: string; read: boolean }
+type Book = {
+  id: string
+  section: string
+  series: string
+  title: string
+  text: string
+  read: boolean
+  draft: number
+}
 export type Catalog = {
+  clippings?: string
   notes: boolean
   reason: string
   count: number
@@ -47,15 +56,15 @@ export function Shelf(props: { model: Catalog }) {
   const entry = (r: Book) => (
     <button
       class={'spine ' + r.id[0]}
-      data-go={r.read ? 'nav:leaf:' + r.id : 'read:' + r.id}
-      disabled={!r.read && !!m.reason}
+      data-go={r.read ? 'nav:leaf:' + r.id : r.draft >= 0 ? 'study:resume:' + r.draft : 'study:index:' + r.id}
+      disabled={!r.read && r.draft < 0 && !!m.reason}
     >
       <i>{r.id.toUpperCase()}</i>
       <span>
         <small>{r.series}</small>
         <b>{r.title}</b>
       </span>
-      <strong>{r.read ? '重读' : '1 小时'}</strong>
+      <strong>{r.read ? '重读' : r.draft >= 0 ? '续抄' : '取索引'}</strong>
     </button>
   )
   const quantity = (k: string) => (k ? source.filter((x) => x.row.section === k).length : source.length)
@@ -74,10 +83,11 @@ export function Shelf(props: { model: Catalog }) {
           ))}
         </div>
       </div>
+      {m.clippings && <div class="su-clippings" innerHTML={m.clippings} />}
       <p>
         {m.notes
           ? '夹在日记里的篇目，随时可以重读。'
-          : m.reason || '每篇借阅一小时。暖气开到闭馆，桌边没有插座。'}
+          : m.reason || '索引首字母是部类，数字是书号。翻开折角，每篇借阅一小时。'}
       </p>
       <div class="fo-search">
         <input
@@ -121,7 +131,7 @@ export function Shelf(props: { model: Catalog }) {
         {rows().length ? (
           rows().map(entry)
         ) : (
-          <p>{m.notes && !m.count ? '去西山图书馆二楼或五楼看看。' : '没找到，试试别的词。'}</p>
+          <p>{m.notes && !m.count ? '西山图书馆二楼或五楼可以抄录馆藏。' : '没找到，试试别的词。'}</p>
         )}
       </div>
     </section>

@@ -291,7 +291,9 @@ function visits() {
           ? dine(open, 'local')
           : role === 'bath'
             ? require('./bath-service.js').visit(open, act)
-            : act(open, 'visit', String(n), String(i))
+            : role === 'read'
+              ? require('./study-service.js').visit(open, act)
+              : act(open, 'visit', String(n), String(i))
       assert.equal(next.l.cash, open.l.cash - plan.fee * 100)
       assert.equal(next.t, t + plan.min * 60)
       if (role === 'meal') {
@@ -312,7 +314,7 @@ function visits() {
       }
     }
   }
-  const read = act(drive(base, 8), 'visit', 8, 0)
+  const read = require('./study-service.js').visit(drive(base, 8), act)
   const lunch = dine(act(read, 'wait', 60), 'local')
   assert.ok(W.visitPlan(lunch, 8, 4).open)
   denied(lunch, 'visit', 8, 4)

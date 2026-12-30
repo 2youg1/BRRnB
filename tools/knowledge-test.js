@@ -68,11 +68,11 @@ function visit(s) {
   assert.equal(hall.inside.floor, 4)
   return hall
 }
-const free = step(visit(initial), 'read', 'k15')
+const free = require('./study-service.js').visit(visit(initial), step, 'k15')
 assert.equal(AskDesk.sources(free, 'glass').note.go, 'nav:leaf:k15')
 refuse(free, /订阅/, 'ask', 'c', question)
 const hall = visit(asked)
-const read = step(hall, 'read', 'k15')
+const read = require('./study-service.js').visit(hall, step, 'k15')
 assert.equal(read.t - hall.t, 3600)
 assert.equal(read.l.cash, hall.l.cash)
 assert.equal(read.pages.k15, read.t)
@@ -118,7 +118,7 @@ for (const [topic, text, id, expected] of [
     id
   )
   assert.equal(Library.model(log, true).count, 0)
-  const known = step(hall, 'read', id)
+  const known = require('./study-service.js').visit(hall, step, id)
   assert.equal(AskDesk.sources(known, topic).note.go, 'nav:leaf:' + id)
   const follow = Answers.answer(known, 'c', '', text, known.chats.c)
   assert.ok(
