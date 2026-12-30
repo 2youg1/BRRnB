@@ -1066,11 +1066,14 @@
         box(7, 6, 22, 22, smoke, ice, ash)
         for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) r(9 + i * 4, 9 + j * 4, 3, 3, navy)
         r(7, 7, 21, 2, nr === 70 ? red : herb)
-      } else if (nr === 76) {
-        ball(17, 16, 12, 10, cream, tan, soy)
+      } else if (nr === 76 || nr === 92 || nr === 93) {
+        const [hi, c, lo] = nr === 76 ? [cream, tan, soy] : nr === 92 ? [smoke, ash, ink] : [ice, smoke, ash]
+        if (nr === 93) ball(17, 20, 12, 10, hi, lo, ink)
+        ball(17, 16, 12, 10, hi, c, lo)
         o(17, 16, 7, 5, cream)
         o(17, 16, 5, 4, undefined)
-        b(23, 16, 8, 11, tan)
+        b(23, 16, nr === 92 ? 5 : 8, 11, c)
+        if (nr === 93) for (const y of [18, 21, 24]) r(25, y, 6, 1, ash)
       } else if (nr === 77 || nr === 85 || nr === 87) {
         for (let i = 0; i < (nr === 77 ? 5 : 2); i++)
           box(9 + i * 4, 6 + (i % 2), 3, 22, snow, nr === 77 ? navy : tan, ink)
@@ -1120,6 +1123,71 @@
           for (const x of [9 + Math.floor(i / 2), 24 - Math.floor(i / 2)]) r(x, 14 + i, 4, 3, red)
         ball(18, 11, 7, 7, snow, ash, ink)
         ball(18, 11, 3, 3, snow, smoke, navy)
+      } else if (nr === 91) {
+        b(4, 5, 22, 15, navy)
+        b(7, 8, 16, 12, undefined)
+        box(19, 3, 8, 8, snow, smoke, ash)
+        dab(brass, [27, 4, 5, 2], [27, 8, 5, 2])
+        box(3, 14, 30, 13, snow, cream, smoke)
+        box(5, 17, 5, 7, rose, red, wine)
+        for (const x of [13, 20, 27]) dab(ink, [x, 17, 2], [x - 1, 20, 1, 3], [x + 2, 20, 1, 3])
+      } else if (nr === 94) {
+        box(13, 11, 10, 18, gold, red, wine)
+        box(12, 11, 12, 4, smoke, ash, ink)
+        r(16, 2, 4, 10, smoke)
+        dab(ink, [16, 2, 4, 2], [15, 18, 2, 8], [19, 18, 2, 8])
+        box(25, 5, 4, 12, snow, smoke, ash)
+      } else if (nr === 95) {
+        for (let i = 0; i < 11; i++) {
+          const d = Math.floor(i / 3)
+          dab(smoke, [15 - d, i + 2, 2 + d, 2], [19, i + 2, 2 + d, 2])
+          for (const x of [13 - d, 19 + d]) box(x, i + 15, 5, 5, rose, red, wine)
+        }
+        ball(18, 14, 6, 5, snow, smoke, ash)
+        o(18, 14, 2, 2, ink)
+      } else if (nr === 96) {
+        box(13, 6, 19, 20, cream, gold, brass)
+        ball(23, 15, 6, 6, ash, ink, brass)
+        r(20, 14, 6, 2, gold)
+        r(4, 22, 14, 4, cream)
+        for (let x = 5; x < 18; x += 3) r(x, 22, 1, 2, ink)
+        r(3, 21, 2, 7, ash)
+      } else if (nr === 97) {
+        box(15, 5, 6, 24, cream, tan, brass)
+        box(14, 18, 8, 11, blue, navy, ink)
+        box(6, 5, 24, 7, snow, smoke, ash)
+        box(5, 4, 6, 9, ice, ash, ink)
+        r(16, 7, 4, 3, ash)
+      } else if (nr === 98) {
+        box(5, 5, 26, 23, cream, tan, brass)
+        tape(7, 7, 21, red)
+        for (const x of [10, 17, 24]) {
+          box(x - 2, 12, 6, 4, snow, smoke, ash)
+          r(x, 15, 2, 9, ash)
+          for (let y = 16; y < 24; y += 2) r(x - 1, y, 4, 1, smoke)
+        }
+      } else if (nr === 99) {
+        for (const x of [4, 19]) {
+          b(x, 10, 12, 13, snow, 3)
+          b(x + 2, 14, 6, 11, undefined, 2)
+          box(x + 9, 5, 4, 22, smoke, ash, ink)
+          r(x + 8, 5, 6, 2, smoke)
+        }
+      } else if (nr === 100) {
+        for (const x of [11, 24]) {
+          o(x, 17, 8, 10, ash)
+          o(x, 16, 8, 9, smoke)
+          o(x, 16, 6, 7, ink)
+          o(x, 16, 5, 6, undefined)
+          box(x - 3, 5, 7, 6, cream, gold, brass)
+        }
+      } else if (nr === 101) {
+        box(5, 3, 6, 25, snow, smoke, ash)
+        dab(ink, [7, 6, 2, 2], [7, 24, 2, 2])
+        for (let i = 0; i < 13; i++) r(11 + i, 23 - i, 3, 4, ash)
+        box(9, 10, 23, 5, ice, smoke, ash)
+        b(15, 6, 14, 8, brass)
+        o(22, 6, 5, 5, undefined)
       } else {
         const [c, lo, hi] = swatches[{ 65: 5, 66: 14, 67: 6, 71: 9, 72: 3, 73: 11, 74: 1, 75: 17, 86: 6 }[nr]]
         if (nr === 71) wrapped(c, lo, hi)
@@ -3526,6 +3594,10 @@
         '</div>'
     const prep = item.steep ? '需热水' : item.kitchen ? '需开伙' : ''
     const stickers = [
+      item.group === '五金' ? (Outfit.unique(item.id) ? '只备一件' : '可分批备货') : '',
+      item.group === '五金' && Provisions.qty(store.s, item.id)
+        ? '已有 ' + Provisions.qty(store.s, item.id) + ' 件'
+        : '',
       prep,
       item.alcohol ? '含酒精' : '',
       item.caffeine ? '含咖啡因' : '',

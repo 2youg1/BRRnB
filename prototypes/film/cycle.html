@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="license" content="MPL-2.0 https://mozilla.org/MPL/2.0/" />
+  <meta name="artwork" content="BRR&amp;B · 上南泽原画与车厢实机画面。图像和程序分别适用各自许可。" />
+  <link rel="icon" href="data:," />
+  <title>上南泽 · 昼夜试映</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: oklch(17% .009 251);
+      --gold: oklch(86% .097 75);
+      --light: oklch(93% .009 85);
+      --dim: oklch(74% .009 240);
+      --line: oklch(34% .011 250);
+      --red: oklch(77% .115 31);
+      --snow: oklch(84% .085 240);
+      --panel: oklch(21% .01 249);
+      --carbon: oklch(10% .006 252);
+      --active: oklch(31% .024 73);
+      font:
+        14px/1.4 system-ui,
+        'Microsoft Yahei',
+        sans-serif;
+      color: var(--light);
+      background: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      height: 100dvh;
+      display: flex;
+      flex-flow: column;
+    }
+    header,
+    footer,
+    nav,
+    .line,
+    h1,
+    .deck,
+    #views,
+    .film-fader {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+      padding: 12px clamp(12px, 2.3vw, 44px);
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      background: var(--panel);
+      gap: 4vw;
+    }
+    h1 {
+      font-size: 15px;
+      letter-spacing: 0.16em;
+      font-weight: 500;
+      margin: 0;
+    }
+    h1 b {
+      color: var(--gold);
+      font:
+        700 17px Georgia,
+        serif;
+      letter-spacing: 0.065em;
+      border-right: 1px solid var(--line);
+      padding-right: 16px;
+      margin-right: 6px;
+    }
+    button {
+      font: inherit;
+      background: none;
+      color: var(--dim);
+      border: 1px solid transparent;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      padding: 7px 14px;
+      border-radius: 4px;
+    }
+    button:hover {
+      color: var(--light);
+      background: var(--line);
+    }
+    button[aria-pressed='true'] {
+      color: var(--gold);
+      background: var(--active);
+      border-color: oklch(51% 0.052 74);
+    }
+    button:focus-visible,
+    input:focus-visible,
+    #wipe:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 1px;
+    }
+    nav {
+      gap: 3px;
+      border-radius: 5px;
+    }
+    #tools {
+      gap: 5px;
+    }
+    #auto {
+      color: var(--gold);
+      border-color: oklch(47% 0.035 69);
+      min-width: 109px;
+    }
+    #auto:before {
+      content: '▶';
+      font-size: 11px;
+      margin-right: 7px;
+    }
+    #auto[aria-pressed='true']:before {
+      content: 'Ⅱ';
+    }
+    #reset {
+      padding-inline: 8px;
+    }
+    main {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      overflow: hidden;
+      gap: 4px;
+      min-height: 134px;
+      background: var(--carbon);
+    }
+    figure {
+      position: relative;
+      margin: 0;
+      overflow: hidden;
+      flex: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    figcaption,
+    #wipe span {
+      color: white;
+      letter-spacing: 0.08em;
+      font-size: 13px;
+      font-weight: 450;
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      padding: 5px 10px;
+      border-radius: 3px;
+      background: oklch(16% 0.012 245 / 85%);
+      pointer-events: none;
+    }
+    figcaption b {
+      font:
+        500 13px ui-monospace,
+        monospace;
+      color: var(--gold);
+      margin-right: 8px;
+    }
+    #wipe {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+    #wipe span {
+      bottom: auto;
+      top: 12px;
+    }
+    #wipe span:last-child {
+      left: auto;
+      right: 14px;
+    }
+    #wipe i {
+      position: absolute;
+      background: var(--light);
+      inset-block: 0;
+      width: 1px;
+      left: 50%;
+      box-shadow: 0 0 2px black;
+    }
+    #wipe i:before {
+      content: '‹  ›';
+      font: 22px/30px Arial;
+      font-style: normal;
+      position: absolute;
+      top: 50%;
+      text-align: center;
+      left: -19px;
+      width: 39px;
+      border-radius: 20px;
+      color: white;
+      border: 1px solid var(--line);
+      background: var(--ink);
+    }
+    #status {
+      position: absolute;
+      color: var(--gold);
+      max-width: 85%;
+      text-align: center;
+    }
+    #views {
+      border-top: 1px solid var(--line);
+      padding: 10px 2vw;
+      gap: 5px;
+      justify-content: center;
+    }
+    #views button {
+      position: relative;
+      width: min(9vw, 122px);
+      height: clamp(42px, 6.5vh, 70px);
+      padding: 0;
+      display: flex;
+      align-items: end;
+      border-color: var(--line);
+      overflow: hidden;
+      background-size: cover;
+      background-position: center;
+    }
+    #views button span {
+      background: linear-gradient(in oklch, transparent, oklch(7% 0.012 243 / 96%));
+      color: white;
+      width: 100%;
+      padding: 11px 4px 4px;
+      font-size: 12px;
+    }
+    #views button[aria-pressed='true'] {
+      border-color: var(--gold);
+      box-shadow: inset 0 0 0 1px var(--gold);
+    }
+    #views button[aria-pressed='true'] span {
+      color: var(--gold);
+    }
+    .deck {
+      flex: 1;
+      min-width: 0;
+      gap: 2.5vw;
+    }
+    .time {
+      flex: none;
+      width: 97px;
+      text-align: center;
+    }
+    time {
+      font:
+        500 26px ui-monospace,
+        monospace;
+      letter-spacing: 0.03em;
+    }
+    #amount {
+      font-size: 12px;
+      color: var(--gold);
+      margin-top: 4px;
+    }
+    .timeline {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      padding: 6px 0;
+    }
+    input {
+      cursor: pointer;
+      min-width: 0;
+      margin: 0;
+      touch-action: pan-y;
+    }
+    #time {
+      background: linear-gradient(
+          90deg in oklch,
+          oklch(27% 0.06 263),
+          oklch(53% 0.082 246) 20.83%,
+          oklch(76% 0.074 34) 25%,
+          oklch(76% 0.103 56) 29.17%,
+          oklch(86% 0.063 74) 50%,
+          oklch(78% 0.135 38) 68.75%,
+          oklch(66% 0.12 15) 75%,
+          oklch(48% 0.08 244) 81.25%,
+          oklch(27% 0.06 263)
+        )
+        center/100% 12px no-repeat;
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 28px;
+    }
+    #time::-webkit-slider-thumb {
+      appearance: none;
+      background: var(--light);
+      height: 22px;
+      width: 5px;
+      box-shadow: 0 0 3px black;
+      border-radius: 1px;
+    }
+    #time::-moz-range-thumb {
+      background: var(--light);
+      height: 22px;
+      width: 5px;
+      border: none;
+    }
+    .marks {
+      display: flex;
+      justify-content: space-between;
+    }
+    .marks button {
+      font-size: 12px;
+      padding: 3px 0;
+      letter-spacing: 0.04em;
+    }
+    .marks button:hover {
+      background: transparent;
+      color: var(--gold);
+    }
+    #faders {
+      display: grid;
+      gap: 1px;
+      flex: 0 1 34%;
+      padding-left: 3vw;
+      border-left: 1px solid var(--line);
+    }
+    .film-fader {
+      --key: var(--red);
+      display: grid;
+      grid-template-columns: 6.2em minmax(40px, 1fr) 4ch;
+      gap: 9px;
+      font-size: 13px;
+      min-height: 34px;
+    }
+    .film-fader + .film-fader {
+      --key: var(--snow);
+    }
+    .film-fader output {
+      text-align: right;
+      font-family: ui-monospace, monospace;
+      color: var(--key);
+    }
+    .film-fader input {
+      accent-color: var(--key);
+      height: 28px;
+      width: 100%;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 1020px) {
+      header,
+      footer {
+        padding: 9px 15px;
+        gap: 12px;
+      }
+      h1 span {
+        display: none;
+      }
+      h1 b {
+        border: none;
+        margin: 0;
+        padding: 0;
+      }
+      button {
+        padding: 6px 9px;
+        font-size: 13px;
+      }
+      #views {
+        padding: 6px;
+      }
+      #views button {
+        width: 10.2vw;
+      }
+      #faders {
+        flex-basis: 36%;
+        padding-left: 10px;
+      }
+      .deck {
+        gap: 10px;
+      }
+      .time {
+        width: 85px;
+      }
+      time {
+        font-size: 22px;
+      }
+      .marks button {
+        font-size: 11px;
+      }
+      figcaption {
+        font-size: 11px;
+        bottom: 7px;
+        left: 7px;
+      }
+    }
+    @media (max-width: 760px) {
+      header {
+        flex-wrap: wrap;
+        gap: 5px;
+        justify-content: space-between;
+      }
+      nav {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+      }
+      nav button {
+        flex: auto;
+        padding: 5px 1px;
+      }
+      #auto {
+        min-width: 98px;
+      }
+      footer {
+        flex-flow: column;
+        gap: 2px;
+        padding: 4px 12px 8px;
+      }
+      .deck,
+      #faders {
+        width: 100%;
+        padding: 0;
+        border: none;
+      }
+      .timeline {
+        padding: 0;
+      }
+      .film-fader {
+        min-height: 30px;
+      }
+      .time {
+        width: 75px;
+      }
+      .marks button {
+        font-size: 10px;
+      }
+      .marks button i {
+        display: none;
+      }
+      #views {
+        gap: 2px;
+      }
+      #views button span {
+        font-size: 11px;
+        letter-spacing: 0;
+        padding: 5px 0 2px;
+      }
+      #views button {
+        height: 38px;
+      }
+      main.multi {
+        flex-direction: column;
+        gap: 2px;
+      }
+      figcaption b {
+        font-size: 11px;
+      }
+    }
+    @media (max-height: 530px) and (orientation: landscape) {
+      :root {
+        font-size: 11px;
+      }
+      h1 {
+        display: none;
+      }
+      header {
+        flex-wrap: nowrap;
+        padding: 3px 6px;
+      }
+      nav {
+        order: 0;
+        width: auto;
+      }
+      button,
+      nav button {
+        font-size: 11px;
+        padding: 4px 7px;
+      }
+      footer {
+        flex-direction: row;
+        padding: 3px 10px;
+        gap: 10px;
+      }
+      #faders {
+        flex-basis: 40%;
+      }
+      .film-fader {
+        font-size: 11px;
+        min-height: 22px;
+      }
+      .film-fader input {
+        height: 21px;
+      }
+      #time {
+        height: 18px;
+      }
+      #views {
+        padding: 2px;
+      }
+      #views button {
+        height: 24px;
+      }
+      #views button span {
+        font-size: 10px;
+      }
+      main.multi {
+        flex-direction: row;
+        gap: 3px;
+      }
+      .marks button {
+        font-size: 10px;
+      }
+      figcaption {
+        padding: 2px 5px;
+        font-size: 10px;
+      }
+    }
+  </style>
+  <header>
+    <h1><b>BRR&amp;B</b><span>上南泽 · 昼夜试映</span></h1>
+    <nav>
+      <button data-mode="solo">单幅</button><button data-mode="wipe">对照原画</button
+      ><button data-mode="time">昼夜三联</button><button data-mode="intensity">强度对比</button>
+    </nav>
+    <div class="line" id="tools">
+      <button id="reset">复位</button><button id="auto" aria-pressed="false">播放一天</button>
+    </div>
+  </header>
+  <main>
+    <figure hidden>
+      <canvas></canvas>
+      <figcaption></figcaption>
+    </figure>
+    <figure>
+      <canvas></canvas>
+      <figcaption hidden></figcaption>
+      <div
+        id="wipe"
+        role="slider"
+        tabindex="0"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-label="原画对照线"
+        hidden
+      >
+        <span>原画</span><i></i><span>当前</span>
+      </div>
+    </figure>
+    <figure hidden>
+      <canvas></canvas>
+      <figcaption></figcaption>
+    </figure>
+    <div id="status">正在载入港口 …</div>
+  </main>
+  <div id="views"></div>
+  <footer>
+    <div class="deck">
+      <div class="time">
+        <time>18:00</time>
+        <div id="amount"></div>
+      </div>
+      <div class="timeline">
+        <input id="time" type="range" aria-label="试映时刻" min="0" max="1439" value="1080" />
+        <div class="marks">
+          <button data-t="0">零时</button><button data-t="360">日出</button><button data-t="720">正午</button
+          ><button data-t="1080">日落</button><button data-t="1380">深夜</button>
+        </div>
+      </div>
+    </div>
+    <div id="faders"></div>
+  </footer>
+  <script type="module" src="./cycle.js"></script>
+</html>

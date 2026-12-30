@@ -6,7 +6,7 @@ const { W, Provisions: P, Outfit: O, Disruption, Power } = globalThis
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const day = W.D,
   hour = W.H
-const ids = O.stock.map((_, i) => 'd' + (i + 45))
+const ids = P.all.filter((item) => O.includes(item.id)).map((item) => item.id)
 const actions = (s, id) => P.bag(s).find((row) => row.id === id)?.actions || []
 function supply(s, id, n = 1) {
   assert.equal(P.canReceive(s, [{ id, qty: n }]), '', id)
@@ -56,7 +56,10 @@ function blocked(s, id, key) {
 }
 function samples() {
   const s = player()
-  assert.equal(O.stock.length, 44)
+  assert.equal(ids.length, 55)
+  assert.equal(P.item('d89').name, '鸡肉全价猫粮')
+  assert.equal(P.item('d90').name, '鲭鱼主食猫罐')
+  assert.ok(!O.includes('d89') && !O.includes('d90'))
   assert.ok(O.valid(s))
   assert.equal(O.effects(s).capacity, 0)
   for (const id of ids) {
@@ -64,7 +67,8 @@ function samples() {
     assert.ok(entry, id)
     assert.equal(entry.kind, 'daily')
     assert.ok(entry.grams > 0 && entry.price > 0 && !entry.days)
-    assert.equal(entry.name, O.stock[+id.slice(1) - 45][0])
+    const n = Number(id.slice(1))
+    assert.equal(entry.name, (n < 89 ? O.stock[n - 45] : O.hardware[n - 91])[0])
     supply(s, id)
     assert.equal(Boolean(P.canReceive(s, [{ id, qty: 1 }])), O.unique(id), id)
     assert.ok(P.canReceive(s, [{ id, qty: 13 }]))
@@ -88,6 +92,11 @@ function samples() {
       assert.equal(offers[0].go, 'nav:kitchen')
       continue
     }
+    if (entryNav(id)) {
+      assert.equal(offers[0].go, entryNav(id))
+      blocked(base, id, 'wear')
+      continue
+    }
     const q = offers.find((q) => !q.reason && q.go.startsWith('ration:'))
     assert.ok(q, id + JSON.stringify(offers))
     const key = q.go.split(':')[2]
@@ -101,8 +110,34 @@ function samples() {
     blocked(base, id, 'not-an-action')
   }
   assert.deepEqual(before, clone(s))
-  assert.equal(reachable.length, 42)
+  assert.equal(reachable.length, 43)
   return s
+}
+function entryNav(id) {
+  if (id === 'd96') return 'nav:cargo'
+  if (['d91', 'd92', 'd99'].includes(id)) return 'nav:battery'
+  if (['d94', 'd95', 'd97', 'd98', 'd100', 'd101'].includes(id)) return 'nav:retrofit'
+  return ''
+}
+function hardware() {
+  const s = player()
+  for (const id of ['d76', 'd93', 'd96']) supply(s, id)
+  assert.match(actions(s, 'd96')[0].title, /260 × 160 厘米/)
+  const van = { ...s, garage: { type: 'long' } }
+  assert.match(actions(van, 'd96')[0].title, /320 × 180 厘米/)
+  blocked({ ...s, garage: { type: 'none' } }, 'd93', 'wear')
+  const thin = go(s, 'd76', 'wear')
+  blocked(thin, 'd93', 'wear')
+  const thick = go(s, 'd93', 'wear')
+  blocked(thick, 'd76', 'wear')
+  assert.equal(P.qty(thick, 'd76'), 1)
+  assert.equal(P.qty(thick, 'd93'), 0)
+  assert.equal(O.effects(thick).trim, O.effects(thin).trim)
+  assert.equal(O.effects({ ...thin, t: thin.t + day }).trim, 1)
+  assert.equal(O.effects({ ...thick, t: thick.t + day }).trim, O.effects(thick).trim)
+  const end = { ...thick, t: thick.t + 2 * day }
+  assert.equal(O.effects(end).trim, 1)
+  assert.equal(actions(end, 'd76')[0].reason, '')
 }
 function observations(s) {
   for (const [id, price, grams] of [
@@ -405,9 +440,10 @@ function outlets() {
   }
 }
 const all = samples()
+hardware()
 observations(all)
 stores()
 darkPhone()
 outlets()
 protection(all)
-console.log('44 件日用品 · 42 种实用操作、2 件厨房衔接、库存扣除、冷却与跨时段、存读档通过')
+console.log('55 件日用品 · 43 种实用操作、12 件关联入口、库存扣除、冷却与跨时段、存读档通过')

@@ -1,13 +1,13 @@
 .sheet.deck {
   --cd-title: "Fusion Pixel SC","Beicang Sans",sans-serif;
   --cd-type: "Zeyin Mono",monospace;
-  --cd-paper: #eee6cf;
-  --cd-navy: #143040;
-  --cd-line: #091318;
+  --cd-paper: oklch(92.52% 0.0317 91);
+  --cd-navy: oklch(29.54% 0.0447 236.1);
+  --cd-line: oklch(17.95% 0.018 230.7);
   --cd-bevel: inset 0 1px #fff4,inset 0 -2px #0003,0 2px 0 1px #020b12,0 4px 0 1px #d6dcd71a;
   --cd-grain: repeating-linear-gradient(0deg,#fff1 0,transparent 1px 3px,#0001 4px);
   --cd-hole: inset 0 1px 6px #000b,0 1px #fff3,0 -1px #0005;
-  --cd-gold: #ffc36e;
+  --cd-gold: oklch(85.46% 0.1234 74.4);
   width: min(476px, calc(100vw - 30px));
   max-height: min(876px, calc(100dvh - 38px));
   overflow: hidden;
@@ -244,6 +244,7 @@
     no-repeat;
   touch-action: pan-y;
 }
+.cd-film input::-webkit-slider-thumb,
 .cd-slider #volume::-webkit-slider-thumb {
   appearance: none;
   width: 32px;
@@ -251,20 +252,21 @@
   border: 1px solid #090e11;
   border-radius: 4px;
   background:
-    linear-gradient(to right, transparent 44%, #ffbf5d 44% 55%, transparent 55%),
+    linear-gradient(to right, transparent 44%, var(--film-key, #ffbf5d) 44% 55%, transparent 55%),
     repeating-linear-gradient(90deg, #0004 0 1px, transparent 1px 3px),
     linear-gradient(#899595, #425055 32%, #5c6d74 75%, #2b343d);
   box-shadow:
     var(--cd-bevel),
     0 4px 8px #0008;
 }
+.cd-film input::-moz-range-thumb,
 .cd-slider #volume::-moz-range-thumb {
   width: 32px;
   height: 32px;
   border: 1px solid #090e11;
   border-radius: 4px;
   background:
-    linear-gradient(to right, transparent 44%, #ffbf5d 44% 55%, transparent 55%),
+    linear-gradient(to right, transparent 44%, var(--film-key, #ffbf5d) 44% 55%, transparent 55%),
     repeating-linear-gradient(90deg, #0004 0 1px, transparent 1px 3px),
     linear-gradient(#899595, #425055 32%, #5c6d74 75%, #2b343d);
   box-shadow:
@@ -1431,4 +1433,60 @@
     margin-bottom: 6px;
     padding: 4px 2px 0;
   }
+}
+
+.cd-film {
+  grid-column: 1/-1;
+  border: 0;
+  min-width: 0;
+  padding: 3px 6px 0;
+  margin: 0;
+}
+.cd-film:disabled {
+  opacity: 0.54;
+}
+.cd-film .film-fader {
+  display: grid;
+  grid-template-columns: auto minmax(32px, 1fr) 4ch;
+  align-items: center;
+  color: var(--cd-paper);
+  font-size: 0.91em;
+  gap: 9px;
+  min-height: 36px;
+  --film-key: oklch(78% .114 35);
+}
+.cd-film .film-fader + .film-fader {
+  --film-key: oklch(83% .075 234);
+}
+.cd-film input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  appearance: none;
+  touch-action: pan-y;
+  background:
+    linear-gradient(
+        in oklch,
+        oklch(17% 0.015 242) 0 35%,
+        oklch(43% 0.019 242) 40% 49%,
+        oklch(13% 0.02 242) 51% 80%,
+        oklch(39% 0.018 242) 85%
+      )
+      center/100% 8px no-repeat,
+    repeating-linear-gradient(90deg, oklch(64% 0.012 220 / 42%) 0 1px, transparent 1px 5%) center/94% 14px
+      no-repeat;
+  margin: 0;
+}
+.cd-film input::-webkit-slider-thumb {
+  width: 21px;
+  height: 24px;
+}
+.cd-film input::-moz-range-thumb {
+  width: 21px;
+  height: 24px;
+}
+.cd-film output {
+  font: 14px var(--cd-type);
+  text-align: right;
+  color: var(--film-key);
 }

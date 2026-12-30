@@ -12,9 +12,9 @@
     linear-gradient(0deg, #08142542, transparent 20%);
 }
 #scene.end {
-  --cd-ivory: #f1ebdf;
-  --cd-grey: #becdda;
-  --cd-accent: #edbf80;
+  --cd-ivory: oklch(94.15% 0.0172 84.6);
+  --cd-grey: oklch(84.09% 0.0245 244.2);
+  --cd-accent: oklch(83.15% 0.096 74.6);
   --cd-top: max(40px,env(safe-area-inset-top));
   --cd-bottom: max(36px,env(safe-area-inset-bottom));
   --cd-x: max(7vw,env(safe-area-inset-left));
@@ -37,19 +37,19 @@
     sans-serif;
 }
 #scene.end .cd-spring {
-  --cd-accent: #ffd396;
+  --cd-accent: oklch(89.1% 0.0919 75.2);
 }
 #scene.end .cd-hunger {
-  --cd-accent: #ffb682;
+  --cd-accent: oklch(83.36% 0.1085 56.1);
 }
 #scene.end .cd-frost {
-  --cd-accent: #b8dcf4;
+  --cd-accent: oklch(87.63% 0.0505 237.4);
 }
 #scene.end .cd-air {
-  --cd-accent: #8cceec;
+  --cd-accent: oklch(81.78% 0.079 228.2);
 }
 #scene.end .cd-health {
-  --cd-accent: #ade3d5;
+  --cd-accent: oklch(87.46% 0.0587 177.2);
 }
 #scene.end .cd-inner {
   grid-column: 2;
@@ -254,7 +254,7 @@
 }
 #scene.end .cd-inner nav .cd-home {
   color: var(--cd-accent);
-  border-color: color-mix(in srgb, var(--cd-accent) 65%, transparent);
+  border-color: color-mix(in oklch, var(--cd-accent) 65%, transparent);
 }
 #scene.end .cd-inner nav .cd-home .icon {
   margin-right: -0.4em;

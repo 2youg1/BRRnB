@@ -87,7 +87,7 @@ function catalog() {
     }
     eaten++
   }
-  assert.deepEqual(totals, { meal: 64, food: 200, snack: 152, noodle: 64, drink: 96, daily: 90 })
+  assert.deepEqual(totals, { meal: 64, food: 200, snack: 152, noodle: 64, drink: 96, daily: 101 })
   assert.equal(edible, 580)
   assert.ok(eaten > 300)
   console.log('Provisions:', ids.size, 'SKUs,', edible, 'nutrition labels,', eaten, 'direct serving actions.')

@@ -51,6 +51,8 @@
 
 ## 改动落点
 
+[车居篇设计提案](CABIN-DESIGN.md)讨论 2D 城市与 3D 车厢的边界、自由镜头、生活与建造、局部保温和制作排期。[独立 WebGPU 样车](../prototypes/cabin/winter.html)沿用开局空短厢。[空间与货运](../prototypes/cabin/layout.js)、[固定与下垂](../prototypes/cabin/spans.js)及[背包用量](../prototypes/cabin/materials.js)独立于渲染。样车可以从玩家选择的导出文件读取五金和储能箱的数量，不写入正式存档。
+
 | 要改什么 | 玩法说明与主要代码 |
 | --- | --- |
 | 街区与出行 | [街区图](ATLAS.md) · [街道和业态](../game/city.js) · [楼内通行](TOWER.md) · [人物位置](../game/people.js) · [公交与步行](TRANSIT.md) · [步道留影](HIKE.md) |

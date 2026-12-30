@@ -1,14 +1,14 @@
 .wd,
 .resale,
 .wd-secondhand {
-  --wd-gold: #ffbc56;
-  --wd-light: #faeac5;
-  --wd-dark: #152432;
-  --wd-teal: #127069;
-  --wd-note: #44525a;
-  --wd-blue: #285364;
-  --wd-red: #944125;
-  --wd-edge: #796849;
+  --wd-gold: oklch(83.88% 0.14 75.1);
+  --wd-light: oklch(94.05% 0.0513 87.4);
+  --wd-dark: oklch(25.39% 0.0336 247.6);
+  --wd-teal: oklch(49.31% 0.0815 187);
+  --wd-note: oklch(42.95% 0.0221 233.1);
+  --wd-blue: oklch(41.9% 0.0554 226.2);
+  --wd-red: oklch(47.99% 0.1195 38.8);
+  --wd-edge: oklch(52.55% 0.0501 82.2);
   --wd-ease: cubic-bezier(.18,.8,.27,1);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -752,7 +752,7 @@ button.wd-secondhand {
 }
 .wd-vendor,
 .wd-service {
-  --vd-machine: #1c313d;
+  --vd-machine: oklch(30.11% 0.0346 234.6);
 }
 .wd-terminal {
   background: repeating-linear-gradient(-45deg, #c1d2c108 0 2px, transparent 2px 4px), #203644;
@@ -833,16 +833,16 @@ button.wd-secondhand {
   max-width: 100%;
 }
 .wd-courier {
-  --lamp: #89c897;
+  --lamp: oklch(77.69% 0.095 150.7);
 }
 .wd-freight {
-  --lamp: #81c1d8;
+  --lamp: oklch(77.59% 0.0729 222.6);
 }
 .wd-taxi {
-  --lamp: #ffd069;
+  --lamp: oklch(87.87% 0.1318 84.9);
 }
 .wd-noodles {
-  --lamp: #ff975d;
+  --lamp: oklch(77.44% 0.1449 48.7);
 }
 .wd-vendor .vd-tile .wd-label,
 .wd-vendor .vd-tile em {

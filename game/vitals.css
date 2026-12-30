@@ -49,19 +49,19 @@
   border-bottom: 1px solid #3b526a;
 }
 .g0 {
-  --severity: #8adac7;
+  --severity: oklch(83.13% 0.0836 177.4);
 }
 .g1 {
-  --severity: #a9d3f0;
+  --severity: oklch(84.66% 0.06 238.6);
 }
 .g2 {
-  --severity: #f4d895;
+  --severity: oklch(89.04% 0.0904 87.8);
 }
 .g3 {
-  --severity: #ffad6d;
+  --severity: oklch(81.42% 0.1255 57.8);
 }
 .g4 {
-  --severity: #ff8d89;
+  --severity: oklch(76.59% 0.1387 22.9);
 }
 .gauge > button {
   justify-content: flex-start;
@@ -189,9 +189,9 @@ button.mood:hover,
   }
 }
 .vitals .ht {
-  --ht-fire: #ffbe8c;
-  --ht-ice: #99e1f4;
-  --ht-dim: #c7d1df;
+  --ht-fire: oklch(84.99% 0.0993 58.5);
+  --ht-ice: oklch(86.88% 0.0761 216.1);
+  --ht-dim: oklch(85.73% 0.0223 256.7);
   color: #f5f4f7;
   border: 1px solid #ffdfc12b;
   margin: 9px 0;

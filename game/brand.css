@@ -49,7 +49,7 @@
     0 4px 10px #080c2945;
 }
 .br-tier2 .br-seal {
-  filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--br-c) 22%, transparent));
+  filter: drop-shadow(0 2px 2px color-mix(in oklch, var(--br-c) 22%, transparent));
 }
 .br-tier3 {
   color: var(--br-e);
@@ -57,7 +57,11 @@
   border-radius: 28%;
   background:
     radial-gradient(ellipse 80% 72% at 10% 0, #fff3, transparent) padding-box,
-    radial-gradient(ellipse 63% 51% at 90% 106%, color-mix(in srgb, var(--br-e) 48%, #161a2d), transparent)
+    radial-gradient(
+        ellipse 63% 51% at 90% 106% in oklch,
+        color-mix(in oklch, var(--br-e) 48%, oklch(22.39% 0.0376 273.9)),
+        transparent
+      )
       padding-box,
     linear-gradient(140deg, #242034, #100f1f 57%, #19263a) padding-box,
     linear-gradient(
@@ -73,11 +77,11 @@
       border-box;
   box-shadow:
     0 0 0 1px #0d1038,
-    0 1px 12px color-mix(in srgb, var(--br-e) 24%, transparent),
+    0 1px 12px color-mix(in oklch, var(--br-e) 24%, transparent),
     inset 0 0 0 1px #ffffff2e;
 }
 .br-tier3 .br-seal {
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--br-e) 35%, transparent));
+  filter: drop-shadow(0 0 5px color-mix(in oklch, var(--br-e) 35%, transparent));
 }
 .br-tier3 .br-glint {
   position: absolute;
@@ -295,9 +299,17 @@
 }
 .br-tier3 {
   background:
-    radial-gradient(ellipse 80% 87% at 13% -4%, color-mix(in srgb, var(--br-b) 30%, #1a1c31), transparent)
+    radial-gradient(
+        ellipse 80% 87% at 13% -4% in oklch,
+        color-mix(in oklch, var(--br-b) 30%, oklch(23.56% 0.0404 278.7)),
+        transparent
+      )
       padding-box,
-    radial-gradient(ellipse 55% 47% at 90% 105%, color-mix(in srgb, var(--br-b) 60%, #111126), transparent)
+    radial-gradient(
+        ellipse 55% 47% at 90% 105% in oklch,
+        color-mix(in oklch, var(--br-b) 60%, oklch(19.03% 0.0419 281.7)),
+        transparent
+      )
       padding-box,
     linear-gradient(138deg, #242739, #0d0c1d 76%) padding-box,
     linear-gradient(
