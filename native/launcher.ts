@@ -10,6 +10,7 @@ const types = new Map<string, string>([
   ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.png', 'image/png'],
+  ['.gif', 'image/gif'],
   ['.jpg', 'image/jpeg'],
   ['.webp', 'image/webp'],
   ['.svg', 'image/svg+xml'],
@@ -128,7 +129,7 @@ export function launch(web: string) {
   const root = realpathSync(web)
   const files = new Map<string, Asset>()
   collect(root, files, '', ['.css', '.js'])
-  collect(root, files, 'art', ['.png', '.webp', '.svg', '.jpg', '.mp3'])
+  collect(root, files, 'art', ['.png', '.gif', '.webp', '.svg', '.jpg', '.mp3'])
   collect(root, files, 'fonts', ['.woff2'])
   collect(root, files, 'ost', ['.mp3', '.m3u8'])
   if (!files.get('/index.html')?.size) throw new Error('index')

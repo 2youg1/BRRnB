@@ -2572,6 +2572,7 @@ button.hs-brand {
 }
 .hs-assist small {
   display: block;
+  font-variant-numeric: tabular-nums;
   font-size: 0.8em;
   color: #d4d9f7;
   overflow-wrap: anywhere;
@@ -2583,7 +2584,18 @@ button.hs-brand {
 .hs-assist.hs-enabled small {
   color: #adf6e3;
 }
-.hs-awake {
+.hs-home:has(.hs-mail) .hs-hour {
+  min-height: clamp(110px, 17dvh, 170px);
+}
+.hs-assist.hs-mail {
+  background: linear-gradient(115deg, #77413199, #312338cd);
+  border-color: #eca57162;
+}
+.hs-assist.hs-mail .hs-glyph:first-child {
+  width: 26px;
+  color: #ffbe91;
+}
+.hs-assist .hs-awake {
   width: 31px;
   flex: none;
   filter: drop-shadow(0 0 6px #63fcff66);
@@ -2598,15 +2610,8 @@ button.hs-brand {
     filter: brightness(1.1);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.still) .hs-awake {
-    animation: hs-think 18s linear infinite;
-  }
-  @keyframes hs-think {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+.hs-awake + .hs-awake {
+  margin-left: -17px;
 }
 @container (width<345px) {
   .hs-assist {
@@ -2636,7 +2641,7 @@ button.hs-brand {
     min-height: 44px;
     margin-bottom: 6px;
   }
-  .hs-awake {
+  .hs-assist .hs-awake {
     width: 25px;
   }
 }
@@ -3454,4 +3459,21 @@ button.hs-brand {
   45% {
     opacity: 0.38;
   }
+}
+.dockbtn .ai-remaining {
+  z-index: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #142338;
+  color: #ebddff;
+  border: 1px solid #9cadd1;
+  padding: 1px 3px;
+  font: 600 11px/1.05 monospace;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
 }

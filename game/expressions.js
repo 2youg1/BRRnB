@@ -41,6 +41,7 @@
     return: 8,
     door: 2,
     locked: 5,
+    call: 7,
   }
   const packing = {
     bag: 1,
@@ -132,7 +133,7 @@
           : s.prologue
             ? 'meeting'
             : 'office'
-        : ['locked', 'door'].includes(s.prologue)
+        : ['locked', 'door', 'call', 'reply'].includes(s.prologue)
           ? 'home'
           : street
     const pos = place === street ? (z % 2 ? '88%' : '12%') + ' ' + (z % 4 >= 2 ? '88%' : '12%') : '50% 45%'

@@ -371,3 +371,29 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
+
+----------------------------------------------------------------------
+BRR&B · 独立美术素材声明 / Artwork attribution
+----------------------------------------------------------------------
+
+「问津」大白龙（CloseSI）与大小姐（Misanthropic）的形象源自 ZipZipPipe
+以 CC BY-NC-SA 4.0 共享的角色设计。原作者 https://space.bilibili.com/4168597
+相关作品《大AI和小AI们》 https://www.bilibili.com/video/BV1tE9XBbErS/
+
+本项目参考提供的角色三视图与表情图，使用 OpenAI 图像工具改绘下列素材，
+为迷你头像编排眨眼动画，为像素风表情叠加字幕。文件均位于游戏的 art 目录。
+
+  assistants.png                     双人通话立绘
+  dragon-looks.png, lady-looks.png    两套十六格表情
+  dragon.gif, lady.gif                迷你头像动画
+  dragon.png, lady.png                减少动效时的静态头像
+  assistant-ban.png                  大小姐的封号表情
+
+以上改绘美术同样按知识共享
+署名—非商业性使用—相同方式共享 4.0 国际版（CC BY-NC-SA 4.0）共享。
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+The portraits, facial expressions, animated and still icons, and reaction
+artwork listed above are adapted from character designs by ZipZipPipe.
+These assets are shared under CC BY-NC-SA 4.0.
+The MPL-2.0 notice above covers the project source code separately.

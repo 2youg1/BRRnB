@@ -273,12 +273,11 @@ def test_notebook(browser, url, _work):
     before = data()
     assert not bookmark.count()
     go("nav:assistant:glass")
-    assert data() == before and not page.locator(".qd-send").count()
-    go("aiPlan:c", "yes")
+    assert data() == before and page.locator(".qd-send").count()
     prompt = "车窗为什么会起雾？"
     assert page.locator(".qd-write input").input_value() == prompt
     paid = data()
-    assert before["l"]["cash"] - paid["l"]["cash"] == 19900
+    assert paid["aiAccount"]["c"]["carried"] and before["l"] == paid["l"]
     assert paid["t"] == before["t"] and not paid.get("chats")
     go("ask:c")
     asked = data()
@@ -308,7 +307,7 @@ def test_notebook(browser, url, _work):
         assert data() == before
         g.layout()
     g.close()
-    print("Walk, paid question, library trip and offline notebook passed")
+    print("Walk, included question, library trip and offline notebook passed")
 
 
 if __name__ == "__main__":

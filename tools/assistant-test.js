@@ -49,6 +49,37 @@ let entry = W.begin(2030, 'start')
 for (const arg of [['opening', 'skip'], ['take', 'tool'], ['leave'], ['opening', 'skip']])
   entry = step(entry, ...arg)
 assert.ok(AskDesk.valid(entry))
+const firstDay = exchange(entry, 'c', '你是谁？')
+assert.match(firstDay.chats.c[0].answer, /CloseSI 的大白龙/)
+assert.match(exchange(firstDay, 'c', '你为什么抢我工作？').chats.c.at(-1).answer, /入职/)
+assert.equal(firstDay.l.cash, entry.l.cash)
+assert.match(AskDesk.view(entry, {}), /13:35:00/)
+const emotions = [
+  '通知',
+  '附近',
+  '怎么办',
+  '天气',
+  '危险',
+  '喝水',
+  '生病',
+  '生气',
+  '失落',
+  '晚安',
+  '难过',
+  '好累',
+  '欠费',
+  '你好',
+  '谢谢',
+  '笑话',
+]
+for (const k of ['m', 'c']) {
+  const variations = emotions.map((question) => AskDesk.reaction(k, { question }))
+  assert.equal(new Set(variations).size, 16)
+  for (const look of variations) assert.match(AskDesk.expression(k, look), new RegExp('data-look="' + look + '"'))
+}
+entry = copy(entry)
+delete entry.aiAccount
+assert.ok(W.validSave(entry))
 assert.match(AskDesk.view(entry, {}, 'nose'), /鼻炎随诊/)
 for (const k of ['m', 'c']) {
   const q = AIAccount.status(entry, k)
@@ -59,6 +90,8 @@ for (const k of ['m', 'c']) {
   reject(entry, 'ask', k, { text: '你好' })
 }
 const paid = step(step(entry, 'aiPlan', 'c'), 'aiPlan', 'm')
+assert.match(exchange(paid, 'm', '你是谁？').chats.m[0].answer, /Misanthropic 的大小姐/)
+assert.match(exchange(paid, 'm', '你也入职北岸精工了？').chats.m[0].answer, /新同事/)
 for (const k of [0, null, 'ml', 'toString', '__proto__', ['c']]) reject(paid, 'ask', k, { text: '你好' })
 for (const b of [
   null,

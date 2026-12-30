@@ -83,7 +83,7 @@ def web_assets(files):
     paths_to_copy = {"index.html", *styles}
     for path in sorted(paths):
         if path.startswith(("art/", "fonts/", "ost/")):
-            if not re.fullmatch(r"(art/(foley/)?[\w-]+\.(png|mp3)|fonts/[\w-]+\.(woff2|txt)|ost/(\d{2,}\.mp3|上南泽\.m3u8))", path):
+            if not re.fullmatch(r"(art/(foley/)?[\w-]+\.(png|gif|mp3)|fonts/[\w-]+\.(woff2|txt)|ost/(\d{2,}\.mp3|上南泽\.m3u8))", path):
                 raise ValueError(f"unexpected runtime asset {path}")
             if not path.startswith("art/foley/"):
                 paths_to_copy.add(path)

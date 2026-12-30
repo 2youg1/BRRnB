@@ -31,6 +31,22 @@ function chapter(s, pages) {
     assert.equal(W.clock(s.t), time)
     assert.equal(s.mode, 'office')
     assert.ok(!W.coworkers(s).length)
+    if (key === 'call' || key === 'reply') {
+      assert.equal(AIAccount.status(s, 'm').banned, key === 'reply')
+      assert.equal(AIAccount.status(s, 'm').active, key === 'call')
+      assert.ok(!W.validSave({ ...s, aiAccount: undefined }))
+      if (key === 'call') deny(s, 'aiAppeal', s.t)
+      else {
+        const sent = play(s, 'aiAppeal', s.t)
+        assert.equal(sent.prologue, 'reply')
+        assert.equal(sent.t, s.t)
+        assert.deepEqual(sent.aiAccount.mail, [{ at: s.t, sent: s.t }])
+        deny(sent, 'aiAppeal', s.t)
+        const arrived = play(sent, 'opening', 'reply')
+        assert.deepEqual(arrived.aiAccount.mail, sent.aiAccount.mail)
+        assert.equal(arrived.l.cash, s.l.cash)
+      }
+    }
     const settled = pages === out
     assert.equal(s.l.cash, settled ? 1000000 : 300000)
     assert.deepEqual(
@@ -55,8 +71,10 @@ const intro = {
   roster: '08:50',
   result: '08:55',
 }
-const out = { kick: '10:00', return: '10:02', door: '10:22', locked: '10:23' }
+const out = { kick: '10:00', return: '10:02', door: '10:22', locked: '10:23', call: '10:24', reply: '10:25' }
 const first = W.begin()
+assert.ok(AIAccount.status(first, 'c').active && AIAccount.status(first, 'm').active)
+assert.equal(AIAccount.countdown(first), '15:57:00')
 const desk = chapter(first, intro)
 assert.equal(W.clock(desk.t), '09:00')
 assert.equal(W.officeLeft(desk), 60)
@@ -110,9 +128,43 @@ deny(full, 'take', 'coin')
 const city = chapter(play(full, 'leave'), out)
 assert.equal(city.history.filter((e) => e.title === '三号公寓').length, 1)
 assert.equal(city.t, 625 * 60)
+const carried = AIAccount.status(city, 'c')
+assert.ok(carried.active && !AIAccount.status(city, 'm').active)
+assert.equal(carried.until, W.D)
+assert.equal(AIAccount.countdown(city), '13:35:00')
+assert.equal(AIAccount.countdown({ ...city, t: W.D - 1 }), '00:00:01')
+assert.equal(AIAccount.countdown({ ...city, t: W.D }), '')
+assert.ok(city.aiAccount.m.banned)
+assert.equal(city.aiAccount.m.until, city.t)
+deny(city, 'ask', 'm', { text: '你好' })
+const newM = play(city, 'aiPlan', 'm')
+assert.ok(AIAccount.status(newM, 'm').active)
+assert.equal(newM.l.cash, city.l.cash - 15900)
+assert.ok(!W.validSave({ ...city, aiAccount: { ...city.aiAccount, m: first.aiAccount.m } }))
+assert.equal(city.l.cash, full.l.cash)
+deny(city, 'aiPlan', 'c')
+const expired = { ...city, t: carried.until }
+assert.ok(AIAccount.status({ ...city, t: carried.until - 1 }, 'c').active)
+assert.ok(!AIAccount.status(expired, 'c').active)
+deny(expired, 'ask', 'c', { text: '你好' })
+const renewed = play(expired, 'aiPlan', 'c')
+assert.equal(renewed.l.cash, city.l.cash - 19900)
+assert.equal(renewed.aiAccount.c.until, expired.t + 30 * W.D)
+assert.equal(renewed.aiAccount.c.carried, undefined)
+for (const changes of [{ until: carried.until + 1 }, { at: city.t - 60 }, { banned: true }, { carried: false }])
+  assert.ok(!W.validSave({ ...city, aiAccount: { ...city.aiAccount, c: { ...city.aiAccount.c, ...changes } } }))
+assert.ok(!W.validSave({ ...city, aiAccount: { m: city.aiAccount.c } }))
+const ice = W.begin(2030, 'ice')
+assert.equal(ice.aiAccount, undefined)
+assert.ok(!W.validSave({ ...ice, aiAccount: city.aiAccount }))
 assert.equal(city.items.food, true)
 deny(city, 'photo')
 deny(desk, 'take', 'photo')
+const priorDesk = clone(desk)
+delete priorDesk.aiAccount
+assert.ok(W.validSave(priorDesk))
+const resumed = play(play(priorDesk, 'leave'), 'opening', 'skip')
+assert.ok(resumed.aiAccount.m.banned && AIAccount.status(resumed, 'c').active)
 const retired = W.restore({ ...clone(desk), items: { photo: true }, t: desk.t + 240 })
 assert.ok(W.validSave(retired))
 assert.ok(!Object.keys(retired.items).length)

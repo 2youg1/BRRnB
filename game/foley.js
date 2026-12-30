@@ -160,6 +160,8 @@ function animate(phase, items, still) {
     play('paper', 0.82, 0.27, 1.32)
   }
   if (phase === 'door') play('snow', 0, 0.38)
+  if (phase === 'call') play('click', 0, 0.42)
+  if (phase === 'reply') play('click', 0, 0.65)
   if (phase === 'locked') {
     play('lock', 0, 0.86)
     if (!still) play('rattle', 0.55, 0.75)

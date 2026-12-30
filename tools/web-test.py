@@ -385,6 +385,130 @@ def test_payslip(browser, base, work):
     print("Payslip, keyboard and paste limits, office payment and reload passed", flush=True)
 
 
+def test_first_night(browser, base, work):
+    game = Game(browser, base, 320, 568, touch=True)
+    page, go, data = game.page, game.go, game.data
+    go('nav:settings','large','close','start')
+    page.locator('#start-savings').fill('0')
+    go('contract:months:0','begin')
+    assert set(data()['aiAccount']) == {'c','m'}
+    go('opening:skip','leave','yes','opening:kick','opening:return','opening:door','opening:locked')
+    assert page.locator('.ob-lines').is_visible()
+    assert page.locator('.ob-shout .ob-bleep').all_text_contents() == ['**', '**']
+    assert '抢我的工作' in page.locator('.ob-shout').inner_text()
+    assert not data()['aiAccount']['m']['banned']
+    page.keyboard.press('Enter')
+    page.locator('.ob-hangup img').wait_for()
+    assert data()['aiAccount']['m']['banned']
+    for width, height in [(320,568),(568,320),(920,540)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.locator('.ob-conversation').evaluate('e=>e.scrollWidth <= e.clientWidth + 1')
+        assert page.locator('.ob-hangup img').evaluate('e=>e.complete && e.naturalWidth > 0')
+    assert page.locator('.ob-hangup .qd-mail-link').inner_text() == 'Your account has been suspended'
+    assert 'Usage Policy' not in page.locator('.ob-hangup').inner_text()
+    go('nav:aiMail:latest')
+    assert 'revoked your access to 大小姐' in page.locator('.qd-letter[open]').inner_text()
+    page.set_viewport_size({"width":320,"height":568})
+    game.layout()
+    before = data()
+    go('aiAppeal:' + str(before['t']))
+    assert data()['t'] == before['t'] and data()['prologue'] == 'reply'
+    assert not page.locator('.qd-letter[open],.qd-appeal').count()
+    assert '申诉已发送' in page.locator('#notice').inner_text()
+    page.locator('.qd-letter summary').first.click()
+    assert '麻烦转人工' in page.locator('.qd-letter[open]').inner_text()
+    go('close')
+    go('opening:skip')
+    initial = data()
+    assert initial['l']['cash'] == 0 and initial['mode'] == 'city'
+    assert not page.locator('.first-night').count()
+    assert page.locator('.ai-remaining').inner_text() == '13:35:00'
+    page.set_viewport_size({"width":320,"height":568})
+    go('nav:settings','nav:guide:0')
+    assert page.locator('.fn-next').evaluate('e=>e===document.activeElement')
+    page.keyboard.press('Enter')
+    assert '赚第一笔' in page.locator('.first-night').inner_text()
+    go('guide:0','guide:1','guide:2','guide:3','guide:3:water','guide:4','guide:4:gate')
+    assert '¥2' in page.locator('.fn-demo p').inner_text()
+    game.layout()
+    go('escape','close')
+    assert data() == initial
+    go('nav:area:0')
+    assert game.button('care:toilet').is_visible()
+    go('close','nav:phone','nav:assistant')
+    assert game.button('ask:c').is_visible()
+    assert page.locator('.qd-greet .ai-look').count() == 1
+    field = page.locator('.qd-write input')
+    field.fill('晚安')
+    go('ask:c')
+    assert page.locator('.qd-reply .ai-look').last.get_attribute('data-look') == '9'
+    assert data()['l']['cash'] == 0 and data()['t'] > initial['t']
+    go('close')
+    assert page.locator('.ai-remaining').inner_text() != '13:35:00'
+    page.evaluate("""key=>{
+        const s=JSON.parse(localStorage[key])
+        s.t=W.D
+        if(!W.validSave(s))throw Error('bad midnight')
+        localStorage[key]=JSON.stringify(s)
+    }""",save_key)
+    game.reload()
+    assert not page.locator('.ai-remaining').count()
+    go('nav:phone','nav:assistant')
+    idle = page.locator('.qd-pass .ai-mascot')
+    assert 'dragon.png' in idle.evaluate('e=>getComputedStyle(e).backgroundImage')
+    assert not page.locator('.qd-compose,.qd-intro').count()
+    go('close','nav:settings','still','close','nav:phone','nav:assistant')
+    assert 'dragon.gif' in idle.evaluate('e=>getComputedStyle(e).backgroundImage')
+    game.layout()
+    page.evaluate("""key=>{
+        const s=JSON.parse(localStorage[key])
+        s.t=s.aiAccount.mail[0].sent+12*W.H-60
+        const r=W.step(s,'wait',30)
+        if(r.error||!W.validSave(r.s))throw Error(r.error||'bad appeal')
+        localStorage[key]=JSON.stringify(r.s)
+    }""",save_key)
+    game.reload()
+    go('nav:phone','nav:aiMail')
+    assert not page.locator('.qd-letter[open],.qd-appeal').count()
+    assert page.locator('.qd-letter summary').all_text_contents() == [
+        'Your account will remain closed', 'Your account has been suspended']
+    assert 'final decision' not in page.locator('.qd-mailbox').inner_text()
+    page.locator('.qd-letter summary').first.click()
+    assert 'This is our final decision.' in page.locator('.qd-letter[open]').inner_text()
+    assert 'when your account was put on hold.' in page.locator('.qd-letter[open] p').last.inner_text()
+    game.layout()
+    go('close')
+    game.fixture(10,0)
+    go('nav:phone','nav:assistant')
+    page.locator('[data-q="provider:m"]').click()
+    assert 'lady.gif' in idle.evaluate('e=>getComputedStyle(e).backgroundImage')
+    page.evaluate("""key=>{
+        let s=W.create(0)
+        for(const args of [['take','bag'],['leave'],['aiPlan','m'],['ask','m',{text:'你好'}]]) {
+          const r=W.step(s,...args)
+          if(r.error)throw Error(r.error)
+          s=r.s
+        }
+        s.t=30*W.H-60
+        s.lastMeal=s.lastRest=s.t-2*W.H
+        if (!W.validSave(s))throw Error('bad dawn')
+        localStorage[key]=JSON.stringify(s)
+    }""",save_key)
+    game.reload()
+    go('nav:cargo','move:bed')
+    assert data()['aiAccount']['m']['banned']
+    assert page.locator('#account-alert .qd-meme').count() == 1
+    go('escape','close')
+    assert not page.locator('#account-alert .qd-meme').count()
+    game.reload()
+    go('nav:phone','nav:assistant')
+    page.locator('[data-q="provider:m"]').click()
+    assert page.locator('.qd-log .qd-meme').count() == 1
+    assert not page.locator('#account-alert .qd-meme').count()
+    game.close()
+    print('Both AI accounts, guide replay, midnight expiry, idle portraits and dawn suspension passed',flush=True)
+
+
 def run(browser, base, work):
     game = Game(browser, base, 1320, 820, sound=True)
     pg, go, data = game.page, game.go, game.data
@@ -411,8 +535,33 @@ def run(browser, base, work):
     for scene in ('kick','return','door','locked'):
         assert data()['prologue'] == scene
         go('opening:'+scene)
+    assert data()['prologue'] == 'call'
+    assert pg.locator('.ob-lines .ai-face').count() == 2
+    assert not data()['aiAccount']['m']['banned']
+    go('opening:call')
+    assert data()['prologue'] == 'reply' and data()['aiAccount']['m']['banned']
+    assert not pg.locator('#account-alert img').count()
+    assert '13:35:00' in pg.locator('.ob-expiry').inner_text()
+    assert '刚才输入的是中国文字对吧' in pg.locator('.ob-hangup').inner_text()
+    game.reload()
+    go('opening:reply')
     assert data()['mode']=='city'
     before=data()
+    assert before['aiAccount']['c']['until'] == 86400
+    for index, title in enumerate(('认认路','赚第一笔','逛便利店','吃饭喝水','找公厕','旧货交易','布置车厢','找地方睡')):
+        if index:
+            go('guide:'+str(index))
+        assert pg.locator('.first-night h2').inner_text() == title
+        if index == 4:
+            assert '街边公厕' in pg.locator('.fn-demo').inner_text()
+        for button in pg.locator('.fn-pick').all():
+            button.click()
+            assert_page()
+        if index == 6:
+            assert '能装 3 笼' in pg.locator('.fn-demo').inner_text()
+        assert data() == before
+    go('close')
+    assert game.button('nav:phone').last.is_visible()
     go('nav:area:0','porch')
     assert pg.locator('#art.porch').count()==1
     assert not pg.locator('.residence,.incident-btn,.hud').count()
@@ -896,4 +1045,4 @@ def test_phone(browser, base, _work):
 
 
 if __name__ == "__main__":
-    check(test_masthead, test_layover, test_bar, test_payslip, run, test_city, test_quick, test_phone)
+    check(test_masthead, test_layover, test_bar, test_payslip, test_first_night, run, test_city, test_quick, test_phone)

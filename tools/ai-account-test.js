@@ -195,6 +195,9 @@ function review() {
   assert.equal(A.status(trial, 'm').until, awake)
   assert.match(A.quote(trial, 'm', true).reason, /封/)
   assert.ok(A.valid(copy(trial)))
+  const submitted = act(trial, 'aiAppeal', trial.t)
+  assert.equal(submitted.aiAccount.mail.at(-1).sent, trial.t)
+  reject(submitted, 'aiAppeal', trial.t)
   const renewed = act(trial, 'aiPlan', 'm')
   assert.ok(!A.status(renewed, 'm').banned)
   assert.equal(renewed.l.cash, trial.l.cash - 15900)
@@ -233,6 +236,55 @@ function review() {
   assert.ok(bans >= 4600 && bans <= 5400, bans)
   console.log('十万组第一夜种子，M 实用后封号次数', bans)
 }
+function appeals() {
+  const start = act(act(act(W.begin(2030), 'opening', 'skip'), 'leave'), 'opening', 'skip')
+  const ban = start.t
+  reject(start, 'aiAppeal', ban - 1)
+  reject({ ...start, phoneOff: true }, 'aiAppeal', ban)
+  const old = copy(start)
+  delete old.aiAccount.mail
+  assert.ok(W.validSave(old))
+  const sent = act(start, 'aiAppeal', ban)
+  assert.deepEqual(act(old, 'aiAppeal', ban), sent)
+  assert.deepEqual(sent.l, start.l)
+  reject(sent, 'aiAppeal', ban)
+  const due = sent.t + 12 * H
+  assert.equal(A.replyAt(A.mail(sent)[0]), due)
+  const before = act({ ...sent, t: due - 30 * 60 - 1 }, 'wait', 30)
+  assert.equal(before.t, due - 1)
+  assert.ok(!A.mail(before)[0].delivered)
+  const reply = act({ ...sent, t: due - 30 * 60 }, 'wait', 30)
+  assert.equal(reply.t, due)
+  assert.equal(A.mail(reply)[0].delivered, true)
+  assert.ok(A.status(reply, 'm').banned)
+  reject(reply, 'aiAppeal', ban)
+  const receipts = (s) => s.history.filter((e) => e.title === '邮件 · Misanthropic')
+  assert.equal(receipts(act(reply, 'wait', 30)).length, 1)
+  const off = act({ ...sent, t: due - 60 }, 'handset', 'off')
+  assert.equal(receipts(off).length, 0)
+  const on = act(off, 'handset', 'on')
+  assert.equal(receipts(on).length, 1)
+  assert.equal(A.replyAt(A.mail(on)[0]), due)
+  const paid = act(sent, 'aiPlan', 'm')
+  reject(paid, 'aiAppeal', ban)
+  const over = act({ ...paid, t: due - 60 }, 'wait', 30)
+  assert.equal(receipts(over).length, 1)
+  assert.ok(A.status(over, 'm').active)
+  const late = act({ ...start, t: 23 * H }, 'aiAppeal', ban)
+  assert.equal(A.replyAt(A.mail(late)[0]), D + 11 * H)
+  const after = act({ ...late, t: D + 11 * H - 60 }, 'wait', 30)
+  assert.equal(receipts(after).length, 1)
+  for (const mail of [
+    [],
+    [{ at: ban - 1 }],
+    [{ at: ban, sent: ban + 1 }],
+    [{ at: ban, sent: ban, delivered: true }],
+    [{ at: ban, text: 'x' }],
+  ]) {
+    assert.ok(!W.validSave({ ...start, aiAccount: { ...start.aiAccount, mail } }))
+  }
+}
+appeals()
 prices()
 requests()
 review()

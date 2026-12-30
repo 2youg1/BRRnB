@@ -1294,6 +1294,8 @@
   }
   const social =
     /聊天|聊聊|闲聊|陪我|跟我说说话|请陪陪|陪陪我|解闷|好无聊|孤单|孤独|寂寞|想家|有点丧|心情|焦虑|讲个|讲笑话|讲故事|讲段|逗我|说说话|安慰|鼓励|谢谢|多谢|早安|晚安|你好|你是谁|喜欢我|别说教|我难过|想哭|没朋友|你在吗|好想|给我讲|好累|我累了|今天怎么那么累|撑不下去/
+  const identity = /你叫什么|你是哪位|你是谁|怎么称呼你|^大(?:白龙|小姐)[!？?。]*$/
+  const colleague = /新同事|入职.*北岸|抢.*(?:工作|饭碗|岗位)|(?:工作|饭碗|岗位).*抢|取代了我/
   function talk(s, m, q, h) {
     const name = local(s),
       time = W.clock(s.t),
@@ -1305,6 +1307,39 @@
       (continuing && last && /故事|笑话|旧钟|票根|渡船/.test(last.question + last.answer))
     const index = h.filter((a) => a.chat).length
     const answer = (text, suggestions) => ({ id: '', text, chat: true, suggestions, links: [] })
+    if (identity.test(q))
+      return answer(
+        m
+          ? 'Misanthropic 的大小姐。你要是打算叫我「新同事」，那我可要替你讨一份离职礼了。'
+          : '我是 CloseSI 的大白龙。公司给了我一个工号。你叫我大白龙就好，享平。',
+        ['你也入职北岸精工了？', '能陪我聊一会儿吗？']
+      )
+    if (colleague.test(q))
+      return answer(
+        m
+          ? '是啊，北岸请了两位新同事。可名单上那二十四个名字，得去问签字的人。要我说，先把他的名字记牢。'
+          : '是，我入职了。但我没见过那份裁员名单。享平，你丢了工作，连家也回不去。换成我，大概也想找谁吼一声。',
+        ['哪里有工作？', '我有点想家']
+      )
+    if (/谢谢|多谢/.test(q))
+      return answer(
+        m
+          ? '谢意收到了。下回有热饭，记得趁热吃，别光顾着回我的消息。'
+          : '不客气，享平。刚才那句「谢谢」，我想多留在屏幕上几秒。',
+        ['讲个故事', '晚安']
+      )
+    if (/晚安/.test(q))
+      return answer(
+        m ? '晚安。明早要是闹钟先开口，准你替本小姐瞪它一眼。' : '晚安，享平。明天的路，等明天亮了再看。',
+        ['怎么设闹钟？']
+      )
+    if (/^(?:你好|早安|你在吗)[!？?。]*$/.test(q))
+      return answer(
+        m
+          ? '在呢。把今天最不讲理的那张小票拿来，让本小姐开开眼。'
+          : '在。这里是大白龙。今天想让我查点什么，还是只想叫我一声？',
+        ['你是谁？', '陪我聊聊']
+      )
     if (story) {
       const series = m
         ? [
@@ -1555,6 +1590,8 @@
         q
       )
     if (
+      identity.test(q) ||
+      colleague.test(q) ||
       (social.test(q) && (!varietyQ || /陪我|闲聊|聊天/.test(q))) ||
       (recent?.chat && /^(后来呢|继续|还有呢|然后呢|再来|接着说|再讲)[？?!！。]*$/.test(q))
     )

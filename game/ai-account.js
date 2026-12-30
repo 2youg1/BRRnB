@@ -4,8 +4,10 @@
   const day = 86400
   const morning = 6 * 3600
   const span = 30 * day
+  const reviewTime = 12 * 3600
+  const closed = 'Your account will remain closed'
   const terms = (k) => (k === 'm' ? '使用记录接受复核。账户停用后，剩余服务不退。' : '')
-  const providers = { c: ['CloseSI', 199], m: ['Misanthropic', 159] }
+  const providers = { c: ['CloseSI', 199, '大白龙'], m: ['Misanthropic', 159, '大小姐'] }
   const slot = (t) => Math.floor((t - morning) / day)
   const member = (k) => typeof k === 'string' && Object.hasOwn(providers, k)
   const label = (k) => providers[k][0] + ' · 30 天'
@@ -28,7 +30,7 @@
         kin: 0,
         reason: '没有这家服务。',
       }
-    const [name, price] = providers[k]
+    const [name, price, persona] = providers[k]
     const r = record(s, k)
     const network = Ledger.network(s)
     const purchaseEnergy = 19 + network.extra
@@ -51,12 +53,82 @@
       banned: !!r?.banned,
       price,
       name,
+      persona,
       reason,
       kin: chats(s),
       purchaseEnergy,
       network: network.text,
       overhang: Math.max(0, (active ? r.until : s.t + span) - 100 * day),
     }
+  }
+  function carry(s) {
+    const at = W.openingMinutes.morning * 60
+    const opening = { at, carried: true, banned: false, last: -1, uses: 0, chats: 0 }
+    s.aiAccount = { c: { ...opening, until: day }, m: { ...opening, until: at + span } }
+  }
+  function suspend(s) {
+    const r = s.aiAccount.m
+    r.banned = true
+    r.until = s.t
+    const box = (s.aiAccount.mail ??= [])
+    box.push({ at: s.t })
+  }
+  function mail(s) {
+    const a = s.aiAccount
+    return a?.mail ?? (a?.m?.banned ? [{ at: a.m.until }] : [])
+  }
+  function canRead(s) {
+    return (
+      (s.mode === 'office' && s.prologue === 'reply') ||
+      (s.mode === 'city' && !s.journey && !s.cooking && !Venues.active(s) && !s.vendor?.shift)
+    )
+  }
+  function appeal(s, at, api) {
+    api.assert(canRead(s) && W.power(s).usable, '现在不能发邮件。')
+    const box = mail(s)
+    const thread = box.at(-1)
+    api.assert(s.aiAccount?.m?.banned && thread?.at === at, '这封停用通知已失效。')
+    api.assert(thread.sent === undefined, '这次申诉已经发出。')
+    thread.sent = s.t
+    s.aiAccount.mail = box
+    api.note(s, '申诉已发送', '给 Misanthropic 的邮件已发出，副本留在手机里。')
+  }
+  const replyAt = (thread) => thread.sent + reviewTime
+  function deliver(s, api) {
+    if (!s.aiAccount?.mail) return
+    for (const thread of s.aiAccount.mail) {
+      if (thread.sent === undefined || thread.delivered || s.t < replyAt(thread)) continue
+      if (!W.power(s).usable) return
+      thread.delivered = true
+      api.note(s, '邮件 · Misanthropic', closed)
+    }
+  }
+  function validMail(s, a, integer) {
+    if (a.mail === undefined) return true
+    const box = a.mail
+    if (!a.m || !Array.isArray(box) || !box.length || box.length > 101) return false
+    if (a.m.carried && (!a.m.banned || box.length !== 1)) return false
+    if (a.m.banned && box.at(-1)?.at !== a.m.until) return false
+    return box.every((thread, i) => {
+      if (!thread || Object.keys(thread).some((k) => !['at', 'sent', 'delivered'].includes(k))) return false
+      const { at, sent, delivered } = thread
+      const current = a.m.banned && i === box.length - 1
+      const last = current ? s.t : a.m.at
+      const previous = box[i - 1]
+      return (
+        integer(at, previous ? (previous.sent ?? previous.at) + 1 : 1, last) &&
+        (sent === undefined || integer(sent, at, last)) &&
+        (delivered === undefined || (delivered === true && sent !== undefined && replyAt(thread) <= s.t))
+      )
+    })
+  }
+  function countdown(s) {
+    const r = s.aiAccount?.c
+    if (!r?.carried || s.t >= r.until) return ''
+    const left = r.until - s.t
+    return [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
+      .map((n) => String(n).padStart(2, '0'))
+      .join(':')
   }
   function subscribe(s, k, api) {
     const q = status(s, k)
@@ -67,6 +139,7 @@
     api.pay(s, label(k), q.price, true)
     const old = current(s, k)
     const a = (s.aiAccount ??= {})
+    if (q.banned) a.mail = mail(s)
     a[k] = {
       at: s.t,
       until: s.t + span,
@@ -148,8 +221,7 @@
     if (r.last < r.at || r.last > nightStartSec || slot(r.last) !== index || a.checked === index) return false
     a.checked = index
     if (api.seedAt(s.seed, 89107 + index, 'assistant.review') / 4294967296 >= 0.05 || r.until <= s.t) return false
-    r.banned = true
-    r.until = s.t
+    suspend(s)
     if (!s.phoneOff)
       api.note(s, providers.m[0] + ' · 账号已封', '昨晚用过的账号已停用，剩余天数作废。若要继续，需重新开通。')
     return true
@@ -163,7 +235,7 @@
       typeof a !== 'object' ||
       Array.isArray(a) ||
       (!a.m && !a.c) ||
-      Object.keys(a).some((k) => !member(k) && k !== 'checked')
+      Object.keys(a).some((k) => !member(k) && k !== 'checked' && k !== 'mail')
     )
       return false
     if (a.checked !== undefined && (!a.m || !integer(a.checked, 0, slot(s.t) - Number(s.t < 100 * day))))
@@ -188,6 +260,25 @@
         return false
       if ((r.last === -1) !== (r.uses === 0) || (r.last !== -1 && r.last < r.at && slot(r.last) !== slot(r.at)))
         return false
+      if (r.carried !== undefined) {
+        const shouted = s.mode !== 'office' || s.prologue === 'reply'
+        const banned = k === 'm' && shouted
+        const moment = W.openingMinutes.reply * 60
+        if (
+          r.carried !== true ||
+          s.scenario === 'ice' ||
+          !a.c ||
+          !a.m ||
+          r.at !== W.openingMinutes.morning * 60 ||
+          (shouted && s.t < moment) ||
+          r.banned !== banned ||
+          r.until !== (k === 'c' ? day : banned ? moment : r.at + span) ||
+          (k === 'm' && a.checked !== undefined) ||
+          (r.last !== -1 && (k === 'm' || s.mode === 'office' || r.last < moment))
+        )
+          return false
+        continue
+      }
       if (
         r.banned
           ? k !== 'm' || r.until > s.t || r.last < r.at || a.checked !== slot(r.last)
@@ -202,7 +293,24 @@
       )
         return false
     }
-    return true
+    return validMail(s, a, integer)
   }
-  globalThis.AIAccount = Object.freeze({ status, subscribe, quote, use, night, valid, terms })
+  globalThis.AIAccount = Object.freeze({
+    status,
+    carry,
+    suspend,
+    mail,
+    canRead,
+    closed,
+    appeal,
+    replyAt,
+    deliver,
+    countdown,
+    subscribe,
+    quote,
+    use,
+    night,
+    valid,
+    terms,
+  })
 })()
