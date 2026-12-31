@@ -1,7 +1,6 @@
-'use strict'
-const { runtime } = require('./game.ts')
-
-const assert = require('node:assert/strict')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
 const { schedule, weekly } = runtime.Incidents
 const types = new Set(['plow', 'tire', 'pipes', 'check', 'grid', 'detour', 'screen', 'spill', 'ramp', 'kitchen'])
 const weeklyTypes = new Set(['van', 'water', 'line', 'lot', 'paper', 'drawer', 'road'])
@@ -25,7 +24,7 @@ for (let seed = 0; seed < seeds; seed++) {
   assert.deepEqual(small, runtime.Incidents.weekly(seed))
   assert.equal(small.length, 14)
   assert.ok(small[0].day >= 2 && small[0].day <= 7)
-  assert.ok(small.at(-1).day >= 94 && small.at(-1).day <= 100)
+  assert.ok(required(small.at(-1)).day >= 94 && required(small.at(-1)).day <= 100)
   weeklyStarts.add(small[0].type)
   for (const offset of [0, 7]) {
     assert.deepEqual(new Set(small.slice(offset, offset + 7).map((row) => row.type)), weeklyTypes)
@@ -41,9 +40,9 @@ for (let seed = 0; seed < seeds; seed++) {
   if (small.some((a) => rows.some((b) => a.day === b.day))) sameDay++
   if (small.some((a) => rows.some((b) => a.day >= b.day && a.day <= b.day + 2))) overlaps++
   assert.ok(rows.length === 8 || rows.length === 9)
-  assert.ok(rows[0].day >= 4 && rows.at(-1).day <= 98)
+  assert.ok(rows[0].day >= 4 && required(rows.at(-1)).day <= 98)
   assert.equal(new Set(rows.map((row) => row.type)).size, rows.length)
-  const mean = (rows.at(-1).day - rows[0].day) / (rows.length - 1)
+  const mean = (required(rows.at(-1)).day - rows[0].day) / (rows.length - 1)
   assert.ok(mean >= 10 && mean <= 15)
   sizes.add(rows.length)
   starts.add(rows[0].type)
@@ -56,7 +55,7 @@ for (let seed = 0; seed < seeds; seed++) {
   for (const [i, { day, type }] of rows.entries()) {
     assert.ok(Number.isInteger(day) && types.has(type))
     const month = new Date(Date.UTC(2030, 10, 11 + day)).getUTCMonth()
-    months.set(month, months.get(month) + 1)
+    months.set(month, required(months.get(month)) + 1)
     if (!i) continue
     const gap = day - rows[i - 1].day
     assert.ok(gap >= 7 && gap <= 17)
@@ -97,23 +96,29 @@ console.log(
 
 const { applies } = runtime.Incidents
 const stories = runtime.Stories
-const unique = new Set()
+const unique = new Set<string>()
+const isType = (k: string): k is Parameters<typeof applies>[1]['type'] => Object.hasOwn(stories, k)
+const sample = runtime.W.create(2030)
 let vehicles = 0
 for (const [type, variants] of Object.entries(stories)) {
   assert.ok(types.has(type) || weeklyTypes.has(type))
+  assert.ok(isType(type))
   for (const [variant, row] of variants.entries()) {
-    const e = { type, variant }
-    assert.ok(applies({}, e))
-    assert.ok(applies({ garage: { type: 'long' } }, e))
+    const e: Parameters<typeof applies>[1] & { variant: number } = { type, variant }
+    delete sample.garage
+    assert.ok(applies(sample, e))
+    assert.ok(applies(Object.assign(sample, { garage: { type: 'long' } }), e))
     const linked = ['plow', 'tire', 'check', 'detour', 'ramp', 'van', 'lot', 'drawer', 'road'].includes(type)
-    assert.equal(applies({ garage: { type: 'none' } }, e), !linked)
+    assert.equal(applies(Object.assign(sample, { garage: { type: 'none' } }), e), !linked)
     if (linked) vehicles++
     assert.ok(!unique.has(row[0]))
     unique.add(row[0])
     if (types.has(type)) {
+      assert.ok(typeof row[3] === 'number' && typeof row[4] === 'number' && typeof row[6] === 'number')
       assert.ok(row[3] > 0 && row[4] > 0 && row[6] > 0)
       assert.equal(row[7], type === 'screen' || type === 'tire')
     } else {
+      assert.ok(typeof row[2] === 'number' && typeof row[3] === 'string' && typeof row[5] === 'number')
       assert.ok(row[2] > 15 && row[2] < 720 && row[5] > 0)
       assert.ok(row[3].length >= 10)
     }

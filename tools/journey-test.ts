@@ -1,23 +1,31 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { transact } = require('./motors-service.ts')
-const { through } = require('./follow-route.ts').default
-const assert = require('node:assert/strict')
+import { required } from './service.ts'
+import { jsonCopy, restored } from './service.ts'
+import { runtime } from './game.ts'
+import { transact } from './motors-service.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import * as useForecourtService from './forecourt-service.ts'
+import * as useDockService from './dock-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { W } = runtime
 const { Journey, Atlas, AtlasArt, Tasks } = runtime
-const ui = Object.fromEntries(
-  ['line', 'row', 'fee', 'note', 'primary'].map((k) => [k, (...args) => args.join(' ')])
-)
-function next(old, ...args) {
-  const result = require('./forecourt-service.ts').step(old, ...args)
-  assert.equal(result.error, undefined, args.join(' ') + ' ' + result.error)
+const join = (...args: (number | string | undefined)[]) => args.join(' ')
+const ui = { line: join, row: join, fee: join, note: join, primary: join, act: join }
+function next(old: State, ...args: Command) {
+  const result = useForecourtService.step(old, ...args)
+  assert.equal(
+    result.error,
+    undefined,
+    args.map((v) => (typeof v === 'object' ? JSON.stringify(v) : v)).join(' ') + ' ' + result.error
+  )
   const { s } = result
   const before = structuredClone(s)
   Journey.prepare(old, s, args)
   assert.deepEqual(s, before)
   return s
 }
-function render(s, key) {
+function render(s: State, key: 'view' | 'curb' | 'loaded' | 'freight') {
   const before = structuredClone(s)
   const html = Journey[key](s, ui)
   assert.deepEqual(s, before)
@@ -47,7 +55,7 @@ for (const base of [start, ice]) {
 
     assert.ok(view.includes(W.zones[z][0]))
     if (W.forecast(base).storm) assert.match(view, /dc-rain/)
-    const saved = JSON.parse(JSON.stringify(moving))
+    const saved = jsonCopy(moving)
     assert.ok(W.validSave(saved))
     const restored = render(saved, 'view')
     assert.doesNotMatch(restored, /dc-pullout/)
@@ -63,27 +71,29 @@ for (const base of [start, ice]) {
 const trip = next(start, 'travel', 9)
 function roadside() {
   const j = trip.journey
-  const arrival = trip.t + j.left * 60
-  const scout = runtime.Parking.scout(trip, j.to, arrival)
+  const arrival = trip.t + required(j).left * 60
+  const scout = runtime.Parking.scout(trip, required(j).to, arrival)
   assert.ok(scout.text)
   const visible = render(trip, 'view')
-  assert.ok(visible.includes(j.via) && visible.includes(scout.text))
+  assert.ok(visible.includes(required(j).via) && visible.includes(scout.text))
   assert.ok(visible.includes(W.clock(arrival) + ' 到'))
   assert.doesNotMatch(visible, /体感\s*-?\d/)
   try {
-    runtime.W = {
-      ...W,
-      weather(s, at, z) {
-        assert.ok(at !== arrival || z !== j.to, '途中不读取抵达时的目的地气象')
-        return W.weather(s, at, z)
+    Object.assign(runtime, {
+      W: {
+        ...W,
+        weather(s: State, at: number, z: number) {
+          assert.ok(at !== arrival || z !== required(j).to, '途中不读取抵达时的目的地气象')
+          return W.weather(s, at, z)
+        },
       },
-    }
+    })
     assert.equal(render(trip, 'view'), visible)
   } finally {
-    runtime.W = W
+    Object.assign(runtime, { W })
   }
   const stuck = structuredClone(trip)
-  stuck.frost.load = 61
+  required(stuck.frost).load = 61
   stuck.packUntil = stuck.t + 13 * 60
   assert.ok(W.validSave(stuck))
   const shoulder = render(stuck, 'view')
@@ -94,9 +104,9 @@ function roadside() {
   assert.ok(W.step(stuck, 'drive', 'on').error)
   const waited = next(stuck, 'drive', 'park')
   assert.equal(waited.t, stuck.t + 30 * 60)
-  assert.ok(waited.packUntil <= waited.t)
+  assert.ok(required(waited.packUntil) <= waited.t)
   assert.ok(W.validSave(waited))
-  assert.deepEqual(next(W.restore(JSON.parse(JSON.stringify(stuck))), 'drive', 'park'), waited)
+  assert.deepEqual(next(restored(jsonCopy(stuck)), 'drive', 'park'), waited)
 }
 roadside()
 const due = structuredClone(start)
@@ -119,8 +129,8 @@ assert.doesNotMatch(render(bus, 'view'), /方向盘摸着冰凉|体感\s*-?\d/)
 assert.doesNotMatch(render(bus, 'view'), /货厢/)
 assert.ok(W.step(bus, 'drive', 'on').error)
 assert.doesNotMatch(render(through(next, bus), 'curb'), /货厢/)
-const job = W.orders(start).find((j) => j.count && j.from === start.loc && !j.pro)
-const loaded = require('./dock-service.ts').finish(next(next(start, 'reserve', job.id), 'load'), next)
+const job = required(W.orders(start).find((j) => j.count && j.from === start.loc && !j.pro))
+const loaded = useDockService.finish(next(next(start, 'reserve', job.id), 'load'), next)
 const cargo = new RegExp('已装' + job.count + '笼')
 assert.match(render(loaded, 'loaded'), /ra-load/)
 assert.match(render(loaded, 'loaded'), cargo)
@@ -134,10 +144,10 @@ while (work.bench) {
   work = next(
     work,
     'task',
-    task.items.findIndex((_, i) => Tasks.grade(task, i).ok)
+    task.items.findIndex((_, i) => required(Tasks.grade(task, i)).ok)
   )
 }
-work = require('./dock-service.ts').finish(work, next)
+work = useDockService.finish(work, next)
 assert.equal(work.loc, job.to)
 assert.equal(work.loaded, false)
 assert.match(render(work, 'curb'), /ra-unload/)

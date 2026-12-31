@@ -1,9 +1,13 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy, restored } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { CabinAir, Exposure, Metabolism, Moisture, Projection } = runtime
-const assert = require('node:assert/strict')
+
 const { W } = runtime
-function step(s, ...args) {
+function step(s: State, ...args: Command) {
   const r = W.step(s, ...args)
   assert.ifError(r.error || undefined)
   assert.ok(W.validSave(r.s))
@@ -16,9 +20,9 @@ assert.equal(start.rows.length, 1)
 let exposed = structuredClone(s)
 for (let hour = 0; hour < 6; hour++) exposed = step(exposed, 'wait', 60)
 assert.equal(exposed.ending, 'frost')
-assert.equal(exposed.t - exposed.heatLog.at(-1).t, 30 * 60)
-assert.equal(Exposure.series(exposed).last, W.when(exposed.heatLog.at(-1).t))
-assert.equal(Exposure.series(exposed).rows.at(-1).t, exposed.t)
+assert.equal(exposed.t - required(required(exposed.heatLog).at(-1)).t, 30 * 60)
+assert.equal(Exposure.series(exposed).last, W.when(required(required(exposed.heatLog).at(-1)).t))
+assert.equal(required(Exposure.series(exposed).rows.at(-1)).t, exposed.t)
 const until = s.t + 8 * W.H
 while (s.t < until) {
   const before = JSON.stringify(s)
@@ -26,17 +30,17 @@ while (s.t < until) {
   assert.equal(after.mode, 'city')
   assert.equal(JSON.stringify(s), before)
   s = after
-  const q = s.heatLog.at(-1)
+  const q = required(required(s.heatLog).at(-1))
   assert.equal(q.t, s.t)
   assert.equal(q.temp, W.weather(s).temp)
   assert.equal(q.feel, W.weather(s).feel)
   assert.equal(q.debt, Math.round(100 * (1 - s.thermalReserve)))
   assert.equal(q.intake, Math.round(100 * Metabolism.thermal(s)))
-  assert.equal(s.heatLog.length, Math.min((s.t - s.started) / W.H, 7))
+  assert.equal(required(s.heatLog).length, Math.min((s.t - s.started) / W.H, 7))
 }
 assert.equal(s.t, until)
-assert.equal(s.heatLog.filter((row) => row.place === '室内').length, 2)
-assert.ok(s.heatLog.at(-1).debt > s.heatLog[0].debt)
+assert.equal(required(s.heatLog).filter((row) => row.place === '室内').length, 2)
+assert.ok(required(required(s.heatLog).at(-1)).debt > required(s.heatLog)[0].debt)
 assert.equal(Exposure.series(s).rows.length, 7)
 const old = structuredClone(s)
 delete old.heatLog
@@ -48,8 +52,8 @@ for (const bad of [
   null,
   {},
   [null],
-  list.concat(list[0]),
-  list.slice().reverse(),
+  required(list).concat(required(list)[0]),
+  required(list).slice().reverse(),
   ...[
     { debt: -1 },
     { thirst: NaN },
@@ -59,15 +63,15 @@ for (const bad of [
     { t: s.t + 3600 },
     { t: s.t - 1 },
     { z: 24 },
-  ].map((diff) => [{ ...list[0], ...diff }]),
+  ].map((diff) => [{ ...required(list)[0], ...diff }]),
 ]) {
-  assert.equal(Exposure.valid({ ...s, heatLog: bad }), false)
+  assert.equal(Exposure.valid(Object.assign({ ...s }, { heatLog: bad })), false)
   assert.equal(W.validSave({ ...s, heatLog: bad }), false)
 }
 const half = step(s, 'wait', 30)
-assert.equal(Exposure.series(half).rows.at(-1).t, half.t)
+assert.equal(required(Exposure.series(half).rows.at(-1)).t, half.t)
 assert.equal(Exposure.series(half).last, W.when(s.t))
-assert.deepEqual(Exposure.series(half), Exposure.series(W.restore(JSON.parse(JSON.stringify(half)))))
+assert.deepEqual(Exposure.series(half), Exposure.series(restored(jsonCopy(half))))
 s = W.begin(2030, 'easy')
 for (const args of [
   ['opening', 'skip'],
@@ -76,68 +80,69 @@ for (const args of [
   ['opening', 'skip'],
   ['subscribe', 'body', 2],
   ['wait', 180],
-])
+] as const)
   s = step(s, ...args)
 assert.equal(W.project(s, 'body'), null)
 s = step(s, 'subscribe', 'body', 3)
 const before = JSON.stringify(s)
-const log = W.project(s, 'body')
+const log = required(W.project(s, 'body'))
 assert.deepEqual(
   log.map((r) => r.t),
   Exposure.series(s).rows.map((r) => r.t)
 )
 assert.ok(log.length >= 3)
-const grades = ['fatigue', 'sleepy', 'chill', 'wet', 'debt', 'thirst', 'intake', 'load']
+const grades = ['fatigue', 'sleepy', 'chill', 'wet', 'debt', 'thirst', 'intake', 'load'] as const
 for (const entry of log) {
   assert.ok(entry.t <= s.t && entry.at === W.when(entry.t))
-  for (const k of grades) assert.ok(Number.isInteger(entry[k]) && entry[k] >= 0 && entry[k] <= 4)
+  for (const k of grades)
+    assert.ok(Number.isInteger(entry[k]) && required(entry[k]) >= 0 && required(entry[k]) <= 4)
   assert.deepEqual(Object.keys(entry), ['t', 'at', 'zone', 'place', 'temp', 'feel', ...grades])
 }
 assert.equal(before, JSON.stringify(s))
 const later = step(s, 'wait', 30)
-const history = W.project(later, 'body')
-assert.equal(history.at(-1).t, later.t)
-assert.equal(history.at(-2).t, later.physio.at)
+const history = required(W.project(later, 'body'))
+assert.equal(required(history.at(-1)).t, later.t)
+assert.equal(required(history.at(-2)).t, required(later.physio).at)
 const gauges = W.measurements(later, 3)
 for (const [label, field] of [
   ['疲劳', 'fatigue'],
   ['困意', 'sleepy'],
   ['日间受寒', 'chill'],
-]) {
-  const gauge = gauges.find((row) => row.name === label)
-  assert.equal(history.at(-1)[field], gauge.level)
-  assert.equal(history.at(-2)[field], gauge.history.at(-1))
+] as const) {
+  const gauge = required(gauges.find((row) => row.name === label))
+  assert.equal(required(history.at(-1))[field], gauge.level)
+  assert.equal(required(history.at(-2))[field], required(gauge.history).at(-1))
 }
 const legacy = structuredClone(later)
 delete legacy.physio
-const partial = W.project(legacy, 'body')
+const partial = required(W.project(legacy, 'body'))
 assert.ok(
   partial
     .slice(0, -1)
     .every((row) => row.fatigue === undefined && row.sleepy === undefined && row.chill === undefined)
 )
-assert.equal(partial.at(-1).t, later.t)
+assert.equal(required(partial.at(-1)).t, later.t)
 delete legacy.heatLog
-assert.equal(W.project(legacy, 'body').length, 1)
-assert.deepEqual(W.project(W.restore(structuredClone(s)), 'body'), log)
+assert.equal(required(W.project(legacy, 'body')).length, 1)
+assert.deepEqual(W.project(restored(structuredClone(s)), 'body'), log)
 s = step(s, 'subscribe', 'info', 2)
 assert.equal(W.project(s, 'info'), null)
 s = step(s, 'subscribe', 'info', 3)
 const parked = structuredClone(s)
-const view = W.project(s, 'info')
+const view = required(W.project(s, 'info'))
 const weather = W.weather(s)
 assert.deepEqual(Object.keys(view), ['at', 'outside', 'inside', 'window', 'vent', 'notice'])
 assert.equal(view.at, W.clock(s.t))
 assert.equal(view.window, Moisture.meter(s).window)
-assert.equal(view.vent, s.cabin.vent)
+assert.equal(view.vent, required(s.cabin).vent)
 for (const [q, temperature, rh] of [
   [view.outside, weather.temp, weather.rh],
-  [view.inside, +s.cabin.temp.toFixed(1), Math.round(Moisture.humidity(s.cabin))],
-]) {
+  [view.inside, +required(s.cabin).temp.toFixed(1), Math.round(Moisture.humidity(required(s.cabin)))],
+] as const) {
   assert.deepEqual(q, { temperature, rh, vapor: ((Moisture.density(temperature) * rh) / 100).toFixed(1) })
 }
 assert.deepEqual(parked, s)
-assert.deepEqual(W.project(W.restore(structuredClone(s)), 'info'), view)
+assert.deepEqual(W.project(restored(structuredClone(s)), 'info'), view)
 for (const change of [
   { cabin: undefined },
   { garage: { type: 'none' } },
@@ -148,7 +153,7 @@ for (const change of [
   { journey: {} },
   { bench: {} },
 ])
-  assert.equal(W.project({ ...s, ...change }, 'info'), null)
+  assert.equal(W.project(Object.assign({ ...s }, change), 'info'), null)
 for (const name of ['info', 'body']) {
   assert.equal(W.project({ ...s, p: { ...s.p, charge: 0 } }, name), null)
   assert.equal(W.project({ ...s, mode: 'end' }, name), null)
@@ -157,10 +162,10 @@ for (const name of ['info', 'body']) {
   assert.deepEqual(W.project(guarded, name), name === 'info' ? view : log)
 }
 const frosted = structuredClone(s)
-frosted.cabin.temp = -43
-frosted.cabin.vapor = Moisture.density(-43) / 2
+required(frosted.cabin).temp = -43
+required(frosted.cabin).vapor = Moisture.density(-43) / 2
 assert.ok(W.validSave(frosted))
-assert.deepEqual(W.project(frosted, 'info').inside, { temperature: -43, rh: 50, vapor: '0.04' })
+assert.deepEqual(required(W.project(frosted, 'info')).inside, { temperature: -43, rh: 50, vapor: '0.04' })
 const alarm = { ...s, cabinAir: { ...s.cabinAir, load: 140 } }
 assert.ok(W.validSave(alarm))
 assert.ok(Projection.view(W.project(alarm, 'info')).includes(CabinAir.warning(alarm)))

@@ -1,13 +1,17 @@
-'use strict'
-const { runtime } = require('./game.ts')
-
-const test = require('node:test')
-const assert = require('node:assert/strict')
-const { credit } = require('../fixtures/winter.json')
+import { required } from './service.ts'
+import { jsonCopy } from './service.ts'
+import winter from '../fixtures/winter.json' with { type: 'json' }
+import { runtime } from './game.ts'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as useRetailService from './retail-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
+const { credit } = winter
 const Ledger = runtime.Ledger
 const day = 86400
 
-test('授信只读此前 21 个完整日的已结毛收入', () => {
+void test('授信只读此前 21 个完整日的已结毛收入', () => {
   for (const row of credit.quotes) {
     const at = (row.day - 1) * day
     const l = Ledger.create()
@@ -27,28 +31,29 @@ test('授信只读此前 21 个完整日的已结毛收入', () => {
   }
 })
 
-test('分笔扣款、到期当秒、重复投递、债务上限', () => {
+void test('分笔扣款、到期当秒、重复投递、债务上限', () => {
   for (const row of credit.settlements) {
     let l = Ledger.create()
     l.maturity = credit.term_days * day
     l.debt = row.debt_fen
     for (const [offset, id, amount] of row.events) {
+      assert.ok(typeof offset === 'number' && typeof id === 'string' && typeof amount === 'number')
       Ledger.earn(l, id, '工资', amount, offset * day)
       Ledger.settle(l, offset * day)
-      l = JSON.parse(JSON.stringify(l))
+      l = jsonCopy(l)
     }
     assert.deepEqual([l.cash, l.debt], row.expected, row.id)
   }
 })
 
-test('签约总息半分向上，结清次日恢复，逾期无滚息', () => {
+void test('签约总息半分向上，结清次日恢复，逾期无滚息', () => {
   const l = Ledger.create(20000)
   assert.equal(Ledger.interest(200, 525), 11)
   assert.equal(Ledger.borrow(l, 'too-much', 60001, 0), false)
   assert.equal(Ledger.borrow(l, 'loan', 60000, 1), true)
   assert.equal(l.debt, 63150)
   assert.equal(Ledger.borrow(l, 'second', 5000, 1), false)
-  assert.equal(l.contract.rate, 525)
+  assert.equal(required(l.contract).rate, 525)
   assert.equal(l.maturity, 28 * day + 1)
   assert.deepEqual(Ledger.nextBill(l), { due: 7 * day + 21600, amount: 7894, arrears: 0 })
   Ledger.earn(l, 'before', '日结', 12000, l.maturity - 1)
@@ -59,14 +64,14 @@ test('签约总息半分向上，结清次日恢复，逾期无滚息', () => {
     [-7894, -7894, -7894, 12000, -3000, 12000, -4800, -7894, -7894]
   )
   assert.equal(l.debt, 55350 - 7894 * 5)
-  assert.equal(l.contract.rate, 525)
+  assert.equal(required(l.contract).rate, 525)
   assert.equal(Ledger.repay(l, 'payoff', 40 * day), true)
   assert.equal(l.debt, 0)
   assert.equal(Ledger.quote(l, 41 * day - 1).available, 0)
   assert.ok(Ledger.quote(l, 41 * day).available > 0)
 })
 
-test('无效交易、重复入账、同一应收的多次快进均不改账', () => {
+void test('无效交易、重复入账、同一应收的多次快进均不改账', () => {
   const l = Ledger.create(800)
   for (const amount of [-801, 0.5, Number.NaN, Infinity]) {
     assert.equal(Ledger.post(l, 'a', '收费', amount, 0), false)
@@ -82,7 +87,7 @@ test('无效交易、重复入账、同一应收的多次快进均不改账', ()
   assert.equal(l.cash, 900)
 })
 
-test('核对期初、现钞和电子余额，未到账与存取款不重复计入', () => {
+void test('核对期初、现钞和电子余额，未到账与存取款不重复计入', () => {
   const l = Ledger.create()
   assert.ok(Ledger.post(l, 'savings', '随身存款', 30000, 0, 10000))
   assert.ok(Ledger.post(l, 'wallet2', '取现', -300, 60, 5000, 'card'))
@@ -94,8 +99,8 @@ test('核对期初、现钞和电子余额，未到账与存取款不重复计�
   assert.ok(Ledger.intact(l, 5))
   assert.equal(Ledger.intact(l, 4), false)
   const short = structuredClone(l)
-  short.entries[1].notes = -5000
-  short.entries[4].notes = 0
+  Object.assign(short.entries[1], { notes: -5000 })
+  Object.assign(short.entries[4], { notes: 0 })
   assert.equal(Ledger.intact(short, 5), false)
   assert.ok(Ledger.borrow(l, 'loan6', 10000, 300))
   Ledger.settle(l, day)
@@ -107,23 +112,23 @@ test('核对期初、现钞和电子余额，未到账与存取款不重复计�
   assert.ok(Ledger.intact(old, 1))
 })
 
-test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可继续付款的备用进度', () => {
+void test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可继续付款的备用进度', () => {
   const { Slot, W } = runtime
   const { Purse } = runtime
   const key = 'shangnanze.2030.game.2'
-  const memory = new Map()
+  const memory = new Map<string, string>()
   const open = () =>
     Slot.open(() => ({
       getItem: (k) => memory.get(k) ?? null,
       setItem: (k, v) => memory.set(k, v),
       removeItem: (k) => memory.delete(k),
     }))
-  const step = (s, ...cmd) => {
-    const result = require('./retail-service.ts').play(s, ...cmd)
+  const step = (s: State, ...cmd: Command) => {
+    const result = useRetailService.play(s, ...cmd)
     assert.equal(result.error, undefined)
     const replay = Slot.read(Slot.exportText(result.s))
     assert.equal(replay.reason, '')
-    return replay.state
+    return required(replay.state)
   }
   const before = step(W.create(2030), 'leave')
   const later = step(before, 'buy', 'gloves')
@@ -132,11 +137,11 @@ test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可�
   assert.ok(slot.write(later))
   const snapshot = new Map(memory)
   for (const change of [
-    (s) => s.l.entries.pop(),
-    (s) => s.l.cash++,
-    (s) => s.l.notes--,
-    (s) => s.seq--,
-    (s) => Ledger.earn(s.l, 'pay' + (s.seq + 1), '待收', 1, s.t + day),
+    (s: State) => s.l.entries.pop(),
+    (s: State) => s.l.cash++,
+    (s: State) => s.l.notes!--,
+    (s: State) => s.seq--,
+    (s: State) => Ledger.earn(s.l, 'pay' + (s.seq + 1), '待收', 1, s.t + day),
   ]) {
     const broken = structuredClone(later)
     change(broken)
@@ -148,17 +153,17 @@ test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可�
   const old = structuredClone(before)
   delete old.l.notes
   for (const entry of old.l.entries) {
-    delete entry.channel
-    delete entry.notes
+    Reflect.deleteProperty(entry, 'channel')
+    Reflect.deleteProperty(entry, 'notes')
   }
-  assert.equal(Slot.read(Slot.exportText(old)).state.l.notes, 0)
+  assert.equal(required(Slot.read(Slot.exportText(old)).state).l.notes, 0)
   assert.ok(Slot.read(Slot.exportText(W.create(2030, 'ice'))).state)
   const bad = structuredClone(later)
   bad.seq--
   memory.set(key, Slot.exportText(bad))
   const recovered = open()
   assert.deepEqual(recovered.value, before)
-  const show = (v) => v
+  const show = (v: string | number) => String(v)
   const ui = { act: show, row: show, note: show, label: show, line: show, cash: show }
   assert.match(Purse.view(recovered.value, ui), /电子余额/)
   assert.deepEqual(step(recovered.value, 'buy', 'gloves'), later)

@@ -1,16 +1,18 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import useFollowRoute from './follow-route.ts'
+import type { WorldCommand as Command } from '../src/core'
 const { Parking, Supply } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 let s = W.create(2030)
 let moves = 0
 const heatDays = []
 
-function act(...args) {
-  const result = require('./follow-route.ts').default(s, ...args)
-  assert.equal(result.error, undefined, [W.when(s.t), ...args, result.error].join(' '))
+function act(...args: Command) {
+  const result = useFollowRoute(s, ...args)
+  assert.equal(result.error, undefined, JSON.stringify([W.when(s.t), ...args, result.error]))
   assert.ok(result.s.t >= s.t)
   s = result.s
   moves++
@@ -26,7 +28,7 @@ act('travel', 1)
 const opening = Supply.shop(s, 'meals').stock
 assert.ok(opening >= 8 && opening < 50)
 for (let i = 0; i < opening; i++) act('buy', 'meals', 'local')
-assert.match(W.step(s, 'buy', 'meals', 'local').error, /卖完/)
+assert.match(required(W.step(s, 'buy', 'meals', 'local').error), /卖完/)
 act('move', 'bed')
 act('travel', 5)
 act('buy', 'heat', 'local')
@@ -42,12 +44,12 @@ while (s.mode !== 'end' && moves < 2100) {
   } else if (hungry >= 24 && !s.meals) {
     act('care', s.l.cash < 900 ? 'aid' : 'snack')
   } else if ((now >= 18 * 60 && now <= 22 * 60 && awake >= 48) || awake > 61) {
-    const heat =
-      W.sleepPlan(s, 'rough').cold &&
-      s.cold >= 3 &&
-      !W.sleepPlan(s, 'heat').cold &&
-      s.heat >= 1 &&
-      s.l.cash >= 1200
+    const cold = (kind: string) => {
+      const plan = W.sleepPlan(s, kind)
+      assert.ok('cold' in plan)
+      return plan.cold
+    }
+    const heat = cold('rough') && s.cold >= 3 && !cold('heat') && s.heat >= 1 && s.l.cash >= 1200
     if (heat) heatDays.push(W.day(s))
     act('sleep', heat ? 'heat' : Parking.impounded(s) ? 'park' : 'rough')
   } else {
@@ -71,6 +73,6 @@ console.log('Idle route', {
 assert.equal(s.mode, 'end')
 assert.deepEqual(s.workDays, [])
 assert.equal(s.workMinutes, 0)
-assert.ok(s.pantry.waste > 0)
+assert.ok(required(s.pantry).waste > 0)
 assert.ok(s.failure, 'The idle route survived a full winter without regular sleep or adequate meals.')
 assert.ok(W.day(s) < 60, 'The idle route should end before day 60.')

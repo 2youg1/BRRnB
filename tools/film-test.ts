@@ -1,7 +1,6 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
 const { Film } = runtime
-const assert = require('node:assert/strict')
 
 const day = Film.profile(720)
 const night = Film.profile(0)

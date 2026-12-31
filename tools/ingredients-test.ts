@@ -1,15 +1,15 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
 const { Ingredients: I } = runtime
 const baseBread = I.of('红豆面包')
 assert.ok(baseBread.红豆 > 0 && baseBread.甜面包 > 0)
-const parts = (ids) => I.of('这份菜叫什么不影响原料', { ingredients: ids })
+const parts = (ids: readonly string[]) => I.of('这份菜叫什么不影响原料', { ingredients: ids })
 const original = Object.freeze(['f48', 'f43', 'f20', 'f14'])
 const cooked = parts(original)
 assert.ok(cooked.大米 > 0 && cooked.豆腐 > 0 && cooked.甜椒 > 0)
 const { Provisions: P, Shangnanze, Metabolism: M } = runtime
-const food = (id) => I.of('', P.item(id))
+const food = (id: string) => I.of('', required(P.item(id)))
 const exceptions = new Set([
   'f32',
   'd41',
@@ -29,7 +29,7 @@ const exceptions = new Set([
   'v61',
   'v62',
 ])
-const gramTotal = (values) => Object.values(values).reduce((sum, g) => sum + g, 0)
+const gramTotal = (values: Record<string, number>) => Object.values(values).reduce((sum, g) => sum + g, 0)
 let count = 0
 for (const e of P.all) {
   const { name, grams, id } = e
@@ -119,7 +119,7 @@ assert.deepEqual(parts(['f35', 'f12', 'f35']), {
   卤汁: food('f12').卤汁,
 })
 assert.deepEqual(parts(['f48', 'v01', 'd44']), food('f48'))
-assert.deepEqual(parts(['???', '__proto__', null]), {})
+assert.deepEqual(parts(Object.assign(['???', '__proto__'], { 2: null })), {})
 assert.deepEqual(I.of('constructor'), {})
 assert.deepEqual(I.of('不存在的食物'), {})
 assert.deepEqual(I.of('大米', { id: 'f48', grams: 0 }), {})

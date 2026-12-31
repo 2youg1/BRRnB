@@ -1,11 +1,13 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { command } from './hawker-service.ts'
 const { Pantry, Provisions, Stalls, Supply } = runtime
-const assert = require('node:assert/strict')
+
 const { W, Slot } = runtime
-const { command } = require('./hawker-service.ts')
+
 const start = W.step(W.create(2030), 'leave').s
-function basket(z, full) {
+function basket(z: number, full: boolean) {
   const s = structuredClone(start)
   s.loc = z
   s.t += W.D
@@ -14,7 +16,7 @@ function basket(z, full) {
   s.lastMeal = s.t - 2 * W.H
   Supply.tick(s)
   Pantry.add(s, 51)
-  for (const id of full ? ['f03', 'v79'] : ['f01', 'n07']) Provisions.receive(s, Provisions.item(id), 1)
+  for (const id of full ? ['f03', 'v79'] : ['f01', 'n07']) Provisions.receive(s, required(Provisions.item(id)), 1)
   assert.equal(Provisions.capacity(s) - Provisions.payload(s), full ? 416 : 417)
   assert(W.validSave(s))
   return s
@@ -25,7 +27,7 @@ for (let z = 0; z < 24; z++) {
   const id = Stalls.local(full).id
   assert.match(Stalls.menu(full).half[3], /腾出 1 克/)
   const refused = W.step(full, ...command(full, 'half', id))
-  assert.match(refused.error, /腾出 1 克/)
+  assert.match(required(refused.error), /腾出 1 克/)
   assert.equal(refused.s, full)
   assert.deepEqual(refused.events, [])
   assert.deepEqual(full, before)
@@ -38,7 +40,7 @@ for (let z = 0; z < 24; z++) {
     assert.equal(args[1], turn)
     const result = W.step(active, ...args)
     assert.ifError(result.error)
-    active = Slot.decode(Slot.exportText(result.s))
+    active = required(Slot.decode(Slot.exportText(result.s)))
     assert(active)
     assert.equal(active.l.cash, room.l.cash - 100 * cost)
   }

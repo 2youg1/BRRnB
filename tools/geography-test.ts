@@ -1,8 +1,8 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 const { W } = runtime
 const { Shangnanze, Faces, Library, Provisions, Nightmail, Stories, Echoes, Blocks, Trades } = runtime
 
@@ -13,7 +13,7 @@ const places = [
   /\b(?:Qingdao|Xiamen|Beijing|Shanghai|Tianjin|Shandong|Dalian|China|Japan|Korea|Tokyo|Seoul|London|Paris|Moscow|New York)\b/i,
 ]
 
-function locate(text) {
+function locate(text: string) {
   const copy = text
     .normalize('NFKC')
     .replace(/商厦门口|船台北门|昨日本人|上海青(?!浦)|刚才输入的是中国文字对吧/gu, '')
@@ -36,13 +36,13 @@ for (const label of [
   assert.equal(locate(label), '')
 for (const label of ['青岛市', '厦门港', '上海青浦', '中国北方', '日本来信', '台北车站', 'Qingdao'])
   assert.ok(locate(label), label)
-const failures = []
-function inspect(origin, content) {
+const failures: string[] = []
+function inspect(origin: string, content: string) {
   const issue = locate(content)
   if (issue) failures.push(origin + ' — ' + issue)
 }
 for (const group of ['game', 'src']) {
-  const root = path.resolve(__dirname, '..', group)
+  const root = path.resolve(import.meta.dirname, '..', group)
   for (const name of fs.readdirSync(root)) {
     if (!/\.(?:js|ts|tsx|css|html)$/.test(name) || name.startsWith('evidence-') || name === 'foley.js') continue
     const lines = fs.readFileSync(path.join(root, name), 'utf8').split('\n')
@@ -71,7 +71,7 @@ for (const [name, data] of Object.entries(collections)) {
 }
 for (let n = 0; n < Nightmail.total; n++) {
   for (const film of [false, true]) {
-    const edition = Nightmail.edition(n, film)
+    const edition = required(Nightmail.edition(n, film))
     assert.ok(edition.text)
     inspect((film ? 'film ' : 'mail ') + n, JSON.stringify(edition))
   }

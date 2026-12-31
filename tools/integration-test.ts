@@ -1,42 +1,46 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy as clone } from './service.ts'
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import * as useTransitService from './transit-service.ts'
+import * as useDockService from './dock-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Blocks, Streetside, Supply, Tasks } = runtime
-const { through } = require('./follow-route.ts').default
 
-const assert = require('node:assert/strict')
 const { W } = runtime
-const clone = (s) => JSON.parse(JSON.stringify(s))
-function step(s, ...args) {
-  const r = args[0] === 'walk' ? require('./transit-service.ts').play(s, ...args) : W.step(s, ...args)
-  assert.equal(r.error, undefined, args.join(' '))
+function step(s: State, ...args: Command) {
+  const r = args[0] === 'walk' ? useTransitService.play(s, ...args) : W.step(s, ...args)
+  assert.equal(r.error, undefined, args.map((v) => (typeof v === 'object' ? JSON.stringify(v) : v)).join(' '))
   assert.ok(W.validSave(clone(r.s)))
   return clone(r.s)
 }
 const initial = step(W.create(2030), 'leave')
-function total(s) {
+function total(s: State) {
   const p = s.supply
-  const onTruck = s.loaded && s.job.type === 'supply' ? s.job.qty : 0
+  const onTruck = s.loaded && required(s.job).type === 'supply' ? required(s.job).qty : 0
   return (
-    p.bins.reduce((a, b) => a + b, 0) +
-    p.transit.reduce((a, r) => a + r.qty, 0) +
-    onTruck +
-    p.waste +
-    p.sold +
-    p.consumed -
-    p.output
+    required(p).bins.reduce((a, b) => a + b, 0) +
+    required(p).transit.reduce((a, r) => a + r.qty, 0) +
+    required(onTruck) +
+    required(p).waste +
+    required(p).sold +
+    required(p).consumed -
+    required(p).output
   )
 }
 const original = total(initial)
-assert.equal(initial.supply.bins.length, W.zones.length * 5)
+assert.equal(required(initial.supply).bins.length, W.zones.length * 5)
 assert.equal(W.zones.length, 24)
 const broken = clone(initial)
-broken.supply.bins.pop()
+required(broken.supply).bins.pop()
 assert.equal(W.validSave(broken), false)
 const issue = W.orders(initial).find((j) => j.type === 'supply')
 assert.ok(issue)
-const stock = (s, z) => Supply.quote(s, issue.key, 30, z)
+const stock = (s: State, z: number) => Supply.quote(s, issue.key, 30, z)
 const bridge = step(initial, 'travel', issue.from)
-assert.equal(bridge.journey.to, issue.from)
+assert.equal(required(bridge.journey).to, issue.from)
 assert.equal(bridge.loc, initial.loc)
 assert.ok(W.step(bridge, 'travel', 2).error)
 assert.equal(through(step, bridge, true).loc, initial.loc)
@@ -50,22 +54,22 @@ let s = step(step(dock, 'reserve', issue.id), 'load')
 assert.equal(stock(s, issue.from).stock, stock(dock, issue.from).stock - issue.qty)
 assert.equal(total(s), original)
 assert.equal(s.l.cash, dock.l.cash - issue.cost * 100)
-s = require('./dock-service.ts').finish(s, step)
+s = useDockService.finish(s, step)
 s = step(s, 'deliver')
 assert.ok(s.bench)
 while (s.bench) {
   s = through(step, s)
-  const task = s.bench.task
+  const task = required(s.bench).task
   s = step(
     s,
     'task',
-    task.items.findIndex((_, i) => Tasks.grade(task, i).ok)
+    task.items.findIndex((_, i) => required(Tasks.grade(task, i)).ok)
   )
   assert.equal(total(s), original)
 }
-s = require('./dock-service.ts').finish(s, step)
+s = useDockService.finish(s, step)
 assert.equal(s.loc, issue.to)
-assert.equal(s.supply.delivered, issue.qty)
+assert.equal(required(s.supply).delivered, issue.qty)
 assert.equal(stock(s, issue.to).stock, stock(dock, issue.to).stock + issue.qty)
 assert.ok(stock(s, issue.to).price < stock(dock, issue.to).price)
 assert.equal(s.l.cash, dock.l.cash + (issue.gross - issue.cost) * 100)
@@ -91,10 +95,15 @@ for (const channel of ['body', 'info']) {
     if (item.tier < 3) assert.equal(W.project(user, channel), null)
     else {
       const before = clone(user)
-      const data = W.project(user, channel)
+      const data = required(W.project(user, channel))
       assert.deepEqual(user, before)
-      if (channel === 'body') assert.equal(data.at(-1).t, user.t)
-      else assert.ok(data.inside && data.outside)
+      if (channel === 'body') {
+        assert.ok(Array.isArray(data))
+        assert.equal(required(data.at(-1)).t, user.t)
+      } else {
+        assert.ok(!Array.isArray(data))
+        assert.ok(data.inside && data.outside)
+      }
       user.p.charge = 0
       assert.equal(W.project(user, channel), null)
     }
@@ -105,9 +114,9 @@ console.log('Instruments: both price ladders, unchanged expiry, current readings
 const deep = W.create(2030, 'ice')
 const heated = step(deep, 'care', 'warm')
 const lastInside = step(heated, 'wait', 60)
-assert.equal(lastInside.t, heated.inside.until)
+assert.equal(lastInside.t, required(heated.inside).until)
 assert.equal(lastInside.inside, null)
-assert.equal(lastInside.heatLog.at(-1).place, '室内')
+assert.equal(required(required(lastInside.heatLog).at(-1)).place, '室内')
 assert.ok(W.phoneTemp(lastInside) >= W.phoneTemp(heated))
 const backOutside = step(lastInside, 'wait', 30)
 assert.equal(backOutside.t, lastInside.t + 30 * 60)
@@ -150,11 +159,11 @@ for (let loc = 0; loc < 24; loc++) {
     [10, '', 45],
     [19, '', 45],
     [10, 'porch', 25],
-  ]) {
+  ] as const) {
     const before = { ...clone(initial), loc, t: hour * W.H, lastMeal: hour * W.H }
     const out = step(before, 'walk', route)
     assert.equal(out.t - before.t, duration * 60)
-    const description = out.history.findLast((row) => row.title.startsWith('出门走走')).text
+    const description = required(out.history.findLast((row) => row.title.startsWith('出门走走'))).text
     assert.ok(description && !description.includes('undefined'))
     seen.add(description)
     assert.ok(W.step(out, 'walk', 'porch').error)

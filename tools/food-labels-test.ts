@@ -1,10 +1,10 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
 const { FoodLabels, Provisions } = runtime
-const item = Provisions.item
-const facts = (id) => item(id).nutrients
-const portion = (entry, nutrients = entry.nutrients) =>
+import { required } from './service.ts'
+const item = (id: string) => required(Provisions.item(id))
+const facts = (id: string) => required(item(id).nutrients)
+const portion = (entry: ReturnType<typeof item>, nutrients = entry.nutrients) =>
   FoodLabels.label(entry.id, entry.name, entry.group, entry.kind, entry.grams, nutrients)
 const labels = Provisions.all.filter((e) => e.nutrients)
 const counts = { meal: 0, food: 0, snack: 0, noodle: 0, daily: 0, drink: 0 }
@@ -19,6 +19,7 @@ for (const entry of Provisions.all) {
   }
   counts[kind]++
   assert.ok(Object.isFrozen(n), id)
+  assert.ok(n)
   const { water, freeSugar, saturatedFat, carbs, fat, protein, fiber } = n
   assert.deepEqual(portion(entry), { freeSugar, saturatedFat, water }, id)
   assert.ok(
@@ -90,7 +91,7 @@ for (const [standard, alternative, key] of [
   ['s07', 's84', 'fat'],
   ['s85', 's87', 'salt'],
   ['n10', 'n30', 'salt'],
-]) {
+] as const) {
   const price = item(alternative).price - item(standard).price
   assert.equal(price, 1, alternative)
   assert.ok(item(alternative).taste < item(standard).taste, alternative)
