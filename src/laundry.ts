@@ -1,5 +1,5 @@
 import type { WorldState, SeedApi } from './state'
-import type { FabricsApi, Wardrobe } from './fabrics'
+import type { FabricsApi } from './fabrics'
 import { Thermal } from './thermal.ts'
 import { D, H, day as today, end } from './calendar.ts'
 import { assertRule as check } from './rejection.ts'
@@ -7,14 +7,7 @@ type Job = 'sock' | 'iron' | 'fold'
 type Steps = { zone: number; at: number; steps: [string, string][] }
 type Self = Steps & { job: 'self'; key: string; drum?: number }
 export type LaundryShift = Self | (Steps & { job: Job; id: string })
-type State = WorldState &
-  Wardrobe & {
-    galleyShift?: unknown
-    access?: { cleanUntil?: number }
-    physio?: { wet: number }
-    warming?: boolean
-    laundryShift?: LaundryShift
-  }
+type State = WorldState
 type Actions = {
   pay(s: State, label: string, fee: number): void
   counter(s: State, label: string, fee: number): void
