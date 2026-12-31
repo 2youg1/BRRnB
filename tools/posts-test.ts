@@ -16,7 +16,7 @@ function step(s: State, ...args: WorldCommand) {
 }
 function at(seed: number, z = 0, day = 6, h = 450, tier = 2) {
   const t = (day - 1) * W.D + h * 60
-  return restoreState({
+  const s: State = {
     ...step(W.create(seed), 'leave'),
     t,
     loc: z,
@@ -27,7 +27,9 @@ function at(seed: number, z = 0, day = 6, h = 450, tier = 2) {
     subs: { jobs: { tier, until: t + W.D } },
     items: { tool: true, jacket: true, gloves: true },
     access: { addressUntil: 100, soil: 0 },
-  })
+  }
+  W.restore(s)
+  return s
 }
 function denied(s: State, z: number | string) {
   const record = JSON.stringify(s)
