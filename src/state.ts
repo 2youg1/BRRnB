@@ -1,3 +1,4 @@
+import type { ProvisionsState } from './provisions'
 import type { Tank } from './energy'
 import type { ForecourtShift, PumpVoucher } from './forecourt'
 import type { GrocerState, PantryState, SupplyState } from './grocer-state'
@@ -130,7 +131,7 @@ export type WorldState = Wardrobe & {
   kitchen?: { boxes: { bowl?: string }[] }
   portableRemainder?: number
   pantry?: PantryState
-  provisions?: { goods: Record<string, { qty: number }>; cells: number }
+  provisions?: ProvisionsState
   odor: number
   door: number
   meals: number
