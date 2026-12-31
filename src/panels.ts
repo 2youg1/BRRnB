@@ -1,3 +1,7 @@
+import type { Catalog } from './shelf'
+import type { VitalsModel } from './vitals'
+import type { WeatherModel } from './weather'
+import { hasApp } from './subscriptions.ts'
 import type { BrowserGame } from './browser'
 import type { PlaySession } from './play-session'
 import type { CityViews } from './city-views'
@@ -42,6 +46,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
     Rhinitis,
     Ribbon,
     Solvency,
+    Shangnanze,
     Study,
     Trades,
     W,
@@ -49,8 +54,8 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
     Icon,
   } = game
   const I = Icon
-  const { when, day, clock, date, power, level, zones, apps, orders, shop, H } = W
-  const { playing, cfg, slot, venueViews, get } = session
+  const { when, day, clock, date, power, level, zones, apps, orders, H } = W
+  const { slot, venueViews } = session
   const {
     area,
     cabinLink,
@@ -70,14 +75,26 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
     supplyLink,
     town,
     ui,
-    battery,
   } = cityViews
   const { card, heroPhoto, incidents } = stages
+  const curbUi = { ...ui, destination }
+  const shared = { ...ui, card, heroPhoto, cash, town }
   function deck() {
-    return { s: session.current, saved: slot.value, cfg, act, row, primary, icon, I, when, storage: slot.notice }
+    return {
+      s: session.current,
+      saved: slot.value,
+      cfg: session.cfg,
+      act,
+      row,
+      primary,
+      icon,
+      I,
+      when,
+      storage: slot.notice,
+    }
   }
   function instrumentLinks(k: 'info' | 'body', source: string) {
-    const s = playing()
+    const s = session.playing()
     const own = k === 'body',
       tier = source ? W.instrument(s, k) : 0
     const warning = s.bench || s.shift || s.mode !== 'city'
@@ -94,20 +111,25 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
               k
             )
           : note('手机没电了。')
+    const projected = !own && tier === 3 ? W.project(s, k) : null
     const action =
       own && s.mode === 'city' && !s.bench && !s.shift && session.path.at(-2) !== 'care'
         ? row('nav:care', '补给与休息', '喝水 · 暖手 · 活动肩背 · 晾衣')
         : ''
     return (
-      (tier === 3 ? (own ? '' : Projection.view(W.project(s, k))) + Library.excerpt(s, k) : '') + action + link
+      (tier === 3
+        ? (own || Array.isArray(projected) ? '' : Projection.view(projected)) + Library.excerpt(s, k)
+        : '') +
+      action +
+      link
     )
   }
-  function instruments(key: string) {
+  function instruments(key: string): { catalog?: Catalog; weather?: WeatherModel; vitals?: VitalsModel } {
     const s = session.current
     if (!s) return {}
     const [view, k] = key.split(':')
     if (view === 'shelf' || view === 'pages') {
-      const catalog = Library.model(s, view === 'pages')
+      const catalog: Catalog = Library.model(s, view === 'pages')
       if (catalog.notes) catalog.clippings = Study.notes(s, ui)
       return { catalog }
     }
@@ -115,6 +137,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
     const tier = k ? W.instrument(s, k) : 0
     if (view === 'vitals') {
       const rows = W.measurements(s, tier)
+      const log = tier === 3 ? W.project(s, 'body') : null
       const tip =
         Frost.alert(s) || (rows[0].level >= 3 ? rows[0].reading + '。' + rows[0].detail : Exposure.status(s))
       return {
@@ -122,7 +145,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
           tier,
           heat: tier >= 2 ? Exposure.series(s) : null,
           photo: heroPhoto(),
-          log: tier === 3 ? W.project(s, 'body') : null,
+          log: Array.isArray(log) ? log : null,
           stamp: when(s.t),
           rows,
           conditions: W.environment(s, tier),
@@ -131,38 +154,34 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       }
     }
     const labelTime = (at: number) => date(at).md.replace('月', '.').replace('日', '') + ' ' + clock(at)
-    const stamp = (p) => ({ ...p, stamp: labelTime(p.at) })
-    return {
-      weather: {
-        tier,
-        current: stamp(W.weather(s)),
-        points:
-          tier === 3
-            ? W.outlook(s, 2).map((p) => ({ ...stamp(p), issuedAt: labelTime(p.issued) }))
-            : tier === 2
-              ? Array.from({ length: Math.min(6, Math.floor(s.t / H)) }, (_, i) =>
-                  stamp(W.weather(s, s.t - (i + 1) * H))
-                )
-              : [],
-        zone: zones[s.loc][0],
-      },
+    const stamp = <T extends { at: number }>(p: T) => ({ ...p, stamp: labelTime(p.at) })
+    const current = stamp(W.weather(s))
+    const zone = zones[s.loc][0]
+    if (tier === 3) {
+      const points = W.outlook(s, 2).map((p) => ({ ...stamp(p), issuedAt: labelTime(p.issued) }))
+      return { weather: { tier, current, zone, points } }
     }
+    if (tier === 2) {
+      const points = Array.from({ length: Math.min(6, Math.floor(s.t / H)) }, (_, i) =>
+        stamp(W.weather(s, s.t - (i + 1) * H))
+      )
+      return { weather: { tier, current, zone, points } }
+    }
+    return { weather: { tier: tier === 1 ? 1 : 0, current, zone, points: [] } }
   }
-  function pane() {
-    const [type, a, b] = get().split(':')
+  const hasTicket = (state: ReturnType<PlaySession['playing']>): state is Parameters<typeof Rhinitis.clip>[0] =>
+    !!state.rhinitis
+  function pane(): string[] {
+    const [type, a, b] = session.get().split(':')
     if (type === 'setup') return ['新的冬天', Benefits.opening(session.openingTerms, ui)]
     if (type === 'settings') return ['游戏设置', ConsoleDeck.settings(deck())]
     if (type === 'credits') return ['BRR&B', ConsoleDeck.credits(deck())]
-    const s = playing()
+    const s = session.playing()
     if (Kitbag.handles(type))
       return Kitbag.view(s, type, a, b, {
-        ...ui,
-        card,
-        heroPhoto,
-        cash,
+        ...shared,
         foodBag,
         cabinLink,
-        town,
         soup,
         shelterRows,
         dealer,
@@ -171,15 +190,11 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       })
     if (Folio.handles(type))
       return Folio.view(s, type, a, b, {
-        ...ui,
-        card,
+        ...shared,
         ribbonLink,
         incidents,
-        town,
         supplyLink,
-        cash,
         money,
-        heroPhoto,
       })
     const venue = venueViews.get(type)
     if (venue) return venue.room.view(s, { ...ui, I, cash })
@@ -193,9 +208,9 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       case 'benefits':
         return ['市民服务', Benefits.view(s, ui)]
       case 'journey':
-        return [s.journey.bus ? '途中' : '驾驶室', Journey.view(s, ui)]
+        return [s.journey?.bus ? '途中' : '驾驶室', Journey.view(s, ui)]
       case 'curb':
-        return ['街口', Journey.curb(s, { ...ui, destination })]
+        return ['街口', Journey.curb(s, curbUi)]
       case 'cat':
         return CatView.view(s, ui, a)
       case 'vet':
@@ -217,7 +232,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       case 'grid':
         return ['城市运行', Gridline.view(s, ui, b === 'info' ? W.instrument(s, 'info') : 0, +a)]
       case 'pantry':
-        return ['食袋与日用', cookLink() + Aisle.bag(s, ui) + Pantry.view(s, ui)]
+        return ['食袋与日用', cookLink() + Aisle.bag(s) + Pantry.view(s, ui)]
       case 'aisle':
         return [
           {
@@ -242,7 +257,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       case 'vitals':
         return ['身体观察', CheckupView.link(s, ui) + Rhinitis.link(s, ui) + instrumentLinks('body', a)]
       case 'ticket':
-        return ['门诊存根', Rhinitis.clip(s, ui)]
+        return ['门诊存根', hasTicket(s) ? Rhinitis.clip(s, ui) : '']
       case 'checkup':
         return ['门诊与化验', CheckupView.view(s, ui)]
       case 'nose':
@@ -250,13 +265,13 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       case 'ribbon':
         return ['行车纸带', Ribbon.view(s, session.windowDays, session.inspectDay || day(s))]
       case 'hub':
-        return [Blocks.hubs[a].name, town.hub(+a, +b)]
+        return [Blocks.hubs[+a].name, town.hub(+a, +b)]
       case 'dispatch':
         return ['劳务与回执', Workdesk.dispatch(s, ui)]
       case 'jobs':
         return ['全城招工纸', Workdesk.jobs(s, ui)]
       case 'trade':
-        return [Trades.all[a].name, Workdesk.trade(s, ui, +a)]
+        return [Trades.all[+a].name, Workdesk.trade(s, ui, +a)]
       case 'academy':
         return ['A·1 学院', Workdesk.academy(s, ui)]
       case 'shift':
@@ -295,7 +310,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       case 'area':
         return [zones[+a][0], area(+a)]
       case 'building':
-        return [C.streets[a][b], area(+a, +b)]
+        return [Shangnanze.streets[+a][+b], area(+a, +b)]
       case 'cargo':
         return ['我的货厢', (car() && !s.parking?.hold ? '' : CatView.link(s, ui)) + cargo()]
       case 'phone':
@@ -303,8 +318,10 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
       case 'plans':
         return ['订阅中心', handset().plans()]
       case 'plan':
+        if (!hasApp(a)) return ['订阅中心', handset().plans()]
         return ['订阅套餐', handset().plan(a, +b)]
       case 'app':
+        if (!hasApp(a)) return ['', handset().phone()]
         return [apps[a][1], power(s).usable ? handset().appPage(a) : handset().phone()]
       case 'battery':
         return ['电池与充电', handset().batteryPage(a, b)]
@@ -313,17 +330,12 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
           '钱包',
           Purse.view(s, { ...ui, cash, links: Solvency.link(s, ui) + carBill() + handset().walletLinks() }),
         ]
-      case 'order':
-        return [
-          '招工单',
-          job(
-            orders(s).find((j) => j.id === a.replaceAll('-', ':')),
-            false,
-            b
-          ),
-        ]
+      case 'order': {
+        const order = orders(s).find((j) => j.id === a.replaceAll('-', ':'))
+        return ['招工单', order ? job(order, false, b) : note('本班已结束。')]
+      }
       case 'job':
-        return ['手上这单', job(s.job, true)]
+        return ['手上这单', s.job ? job(s.job, true) : note('本班已结束。')]
       case 'radio':
         return ['车载电台', (!session.onStreet && Airwave.parked(s) ? AirwaveRoom.link(s) : '') + Radio.render()]
     }

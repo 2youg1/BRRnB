@@ -59,7 +59,8 @@ export function createFolio(services: Services) {
     issues: '街头消息',
     receipts: '收支凭证',
   }
-  const handles = (k: unknown) => typeof k === 'string' && Object.hasOwn(books, k.split(':')[0])
+  const known = (k: string): k is keyof typeof books => Object.hasOwn(books, k)
+  const handles = (k: unknown) => typeof k === 'string' && known(k.split(':')[0])
   const number = (n: number) => String(n).padStart(2, '0')
   const dayOf = (t: number) => Math.floor(t / D) + 1
   const stamp = (n: number, caption: string) =>
@@ -402,7 +403,8 @@ export function createFolio(services: Services) {
         return ''
     }
   }
-  function view(s: State, key: keyof typeof books, a: string, b: string, ui: Ui) {
+  function view(s: State, key: string, a: string, b: string, ui: Ui) {
+    if (!known(key)) return ['', '']
     const face = key === 'person' && services.Faces.identity(s, a)
     return [face ? face.name || '街坊' : books[key], page(s, key, a, b, ui)]
   }

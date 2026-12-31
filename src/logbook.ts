@@ -28,7 +28,8 @@ type Ui = {
   cat: string
   back: boolean
 }
-type Services = { Moisture: { view(s: State, ui: Ui): string } } & Pick<
+type CabinUi = Pick<Ui, 'row' | 'note' | 'label' | 'line' | 'act'>
+type Services = { Moisture: { view(s: State, ui: CabinUi): string } } & Pick<
   SimulationServices,
   'Garage' | 'Parking' | 'Moisture' | 'Fabrics'
 > & {
@@ -37,7 +38,10 @@ type Services = { Moisture: { view(s: State, ui: Ui): string } } & Pick<
     Motorpool: MotorpoolApi
     Cargo: { inspect(s: State): Survey & { layout: { fittedMat?: boolean } } }
     Retrofit: { link(s: State, ui: Ui): string }
-    Kitbag?: { lookup(s: State, ui: Ui, topic: string): string; console(s: State, ui: Ui, open: boolean): string }
+    Kitbag?: {
+      lookup(s: State, ui: CabinUi, topic: string): string
+      console(s: State, ui: CabinUi, open: boolean): string
+    }
   }
 export function createLogbook(services: Services) {
   const rect = (x: number, y: number, w: number, h: number, color: string) =>
@@ -291,7 +295,7 @@ export function createLogbook(services: Services) {
       '</svg>'
     )
   }
-  function cabin(s: State, ui: Ui) {
+  function cabin(s: State, ui: CabinUi) {
     const { label, note, row } = ui
     if (services.Garage.model(s) === 'none')
       return services.Moisture.view(s, ui) + services.Fabrics.wardrobe(s, ui)
