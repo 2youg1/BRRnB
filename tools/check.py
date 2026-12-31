@@ -16,15 +16,16 @@ def check_tree():
     required = {
         "README.md", "AGENTS.md", "LICENSE", "NOTICE", ".editorconfig", ".gitignore", ".gitattributes",
         "docs/ARCHITECTURE.md", "docs/PLAY.md", "docs/PROVENANCE.md", "package.json", "bun.lock",
-        "src/main.ts", "game/index.html", "game/world.js", "native/launcher.ts",
+        "src/main.ts", "src/core.ts", "src/rules.ts", "game/index.html", "game/world.js", "native/launcher.ts",
     }
     relative = {f.relative_to(ROOT).as_posix() for f in files}
     expect(sorted(required - relative), [], "missing files")
     expect(len({s.casefold() for s in relative}), len(relative), "case collision")
     modules = [name for name in relative if name.startswith("game/") and name.endswith(".js")]
-    entry = (ROOT / "src/main.ts").read_text(encoding="utf-8")
-    imports = re.findall(r"""import\s+["']\.\./(game/[\w-]+\.js)["']""", entry)
-    expect(sorted(imports), sorted(modules), "browser module list")
+    main, core, rules = ((ROOT / "src" / f"{name}.ts").read_text(encoding="utf-8") for name in ("main", "core", "rules"))
+    expect(main.splitlines()[0], "import './core'", "core before browser modules")
+    imports = re.findall(r"""import\s+(?:\w+\s+from\s+)?["']\.\./(game/[\w-]+\.js)["']""", main + core + rules)
+    expect(sorted(imports), sorted(modules), "simulation and browser modules")
     assets = web_assets(files)
     print(f"entries: {len(modules)} modules, {len(assets)} web assets")
     source = {".py", ".js", ".ts", ".tsx", ".cpp", ".h", ".hpp", ".cs", ".gd", ".rs", ".html", ".css"}

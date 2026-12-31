@@ -2,9 +2,12 @@
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'atlas-art', 'atlas', 'road-art'])
-  require('../game/' + file + '.js')
-const { W, Energy: E, Ledger, Garage, Motorpool, Frost, Journey, Purse, HousePower } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
+require('../game/road-art.js')
+require('../game/cockpit.js')
+const { Energy: E, Ledger, Garage, Motorpool, Frost, Journey, Purse, HousePower } = globalThis
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const complete = require('./play-work')
 const start = (seed = 2030, savings = 3000) =>

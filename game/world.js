@@ -1,44 +1,8 @@
-;(() => {
+module.exports = (() => {
   'use strict'
-  if (!globalThis.Charging) require('./charging.js')
-  if (!globalThis.StreetCat) require('./street-cat.js')
-  if (!globalThis.WorldSeed) require('./seeds.js')
+  require('../src/rules.ts')
+  const { WorldSeed } = globalThis
 
-  if (!globalThis.Provisions) require('./provisions.js')
-  if (!globalThis.Disruption) require('./disruption.js')
-  if (!globalThis.HousePower) require('./house-power.js')
-  if (!globalThis.Retrofit) require('./retrofit.js')
-  if (!globalThis.AIAccount) require('./ai-account.js')
-  if (!globalThis.Platform) require('./platform.js')
-  if (!globalThis.Expressions) require('./expressions.js')
-  if (!globalThis.Resale) require('./resale.js')
-  if (!globalThis.Vendor) require('./vendor.js')
-  if (!globalThis.Clinic) require('./clinic.js')
-  if (!globalThis.Rhinitis) require('./rhinitis.js')
-  if (!globalThis.Venues) require('./venues.js')
-  if (!globalThis.Kitchen) require('./kitchen.js')
-  if (!globalThis.Motorpool) require('./motorpool.js')
-  if (!globalThis.Benefits) require('./benefits.js')
-  if (!globalThis.Answers) require('./answers.js')
-  if (!globalThis.Energy) require('./energy.js')
-  if (!globalThis.AskDesk) require('./assistant.js')
-  if (!globalThis.Complications) require('./complications.js')
-  if (!globalThis.Solvency) require('./solvency.js')
-  if (!globalThis.Coda) require('./coda.js')
-  if (!globalThis.Repose) require('./repose.js')
-  if (!globalThis.CabinAir) require('./cabin-air.js')
-  if (!globalThis.LocalHeat) require('./local-heat.js')
-  if (!globalThis.Commute) require('./commute.js')
-  if (!globalThis.Grocer) require('./grocer.js')
-  if (!globalThis.Checkout) require('./checkout.js')
-  if (!globalThis.Workload) require('./workload.js')
-  if (!globalThis.Insight) require('./insight.js')
-  if (!globalThis.Pressures) require('./pressures.js')
-  if (!globalThis.Winter) require('./winter.js')
-  if (!globalThis.Stalls) require('./stalls.js')
-  if (!globalThis.Dispatch) require('./dispatch.js')
-  if (!globalThis.Purse) require('./purse.js')
-  if (!globalThis.Thermal) require('./thermal.js')
   const D = 86400
   const H = 3600
   const end = D * 100
@@ -81,28 +45,6 @@
     towel: ['干洗券', '劳务窗口合作店，一次免单。', 6, 'box'],
     flask: ['保温壶', '半壶热水。还能在饮水点续满。', 13, 'box'],
   }
-  if (!globalThis.Shangnanze) require('./city.js')
-  if (!globalThis.Faces) require('./people.js')
-  if (!globalThis.Trades) require('./trades.js')
-  if (!globalThis.Academy) require('./academy.js')
-  if (!globalThis.Market) require('./market.js')
-  if (!globalThis.Library) require('./library.js')
-  if (!globalThis.Projection) require('./projection.js')
-  if (!globalThis.Fabrics) require('./fabrics.js')
-  if (!globalThis.Moisture) require('./moisture.js')
-  if (!globalThis.Climate) require('./climate.js')
-  if (!globalThis.Physiology) require('./physiology.js')
-  if (!globalThis.Exposure) require('./exposure.js')
-  if (!globalThis.Tasks) require('./tasks.js')
-  if (!globalThis.Bench) require('./bench.js')
-  if (!globalThis.Garage) require('./garage.js')
-  if (!globalThis.Parking) require('./parking.js')
-  if (!globalThis.Pantry) require('./pantry.js')
-  if (!globalThis.Supply) require('./supply.js')
-  if (!globalThis.Journey) require('./journey.js')
-  if (!globalThis.Linqin) require('./linqin.js')
-  if (!globalThis.Nightmail) require('./nightmail.js')
-  if (!globalThis.Streetside) require('./streetside.js')
   const C = globalThis.Shangnanze
   const zones = [
     ['北岸工业园', 'factory', 16, 26, '铆机声隔着围墙传出来。厂门对面的巷子，一直通到三号公寓。', '老周汽修'],
@@ -269,7 +211,7 @@
     const notice = [lane, cleared ? '已清雪，少用 ' + cleared + ' 分' : ''].filter(Boolean).join(' · ')
     return Energy.quote(s, i, { ...route, min: route.min + slow + detour - cleared, notice }, loaded)
   }
-  const stories = globalThis.Stories || require('./stories.js')
+  const stories = globalThis.Stories
   const story = (e) => stories[e.type][e.variant ?? 0]
   function schedule(seed) {
     const large = Incidents.schedule(seed).map((e) => ({ ...e, major: true }))
@@ -2083,7 +2025,7 @@
       return { s: state, error: e.message, events: [] }
     }
   }
-  globalThis.W = {
+  return {
     measurements,
     coworkers: Checkout.coworkers,
     begin,
@@ -2169,3 +2111,4 @@
     end,
   }
 })()
+globalThis.W = module.exports

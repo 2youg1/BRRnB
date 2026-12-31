@@ -507,7 +507,7 @@
     '<span class="rs-object">' + (globalThis.Aisle?.art(Provisions.item(q.id), true) || '') + '</span>'
   const racksTitle = ['电器', '炊具', '衣物', '日用', '修卖']
   let feedback = null
-  if (typeof document !== 'undefined')
+  function bind() {
     document.addEventListener(
       'click',
       (event) => {
@@ -542,6 +542,7 @@
       },
       true
     )
+  }
   function view(s, ui) {
     const { act, note, travel } = ui
     feedback = ui.feedback
@@ -724,6 +725,7 @@
     }
   }
   globalThis.Resale = Object.freeze({
+    bind,
     restore,
     settlement,
     seller,

@@ -1,8 +1,12 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'atlas-art', 'atlas', 'road-art'])
-  require('../game/' + file + '.js')
-const { W, Garage: G, Motorpool: M, Ledger: L, Resale } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
+require('../game/road-art.js')
+require('../game/cockpit.js')
+require('../game/curb.js')
+const { Garage: G, Motorpool: M, Ledger: L, Resale } = globalThis
 const ride = require('./follow-route.js')
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const start = (seed = 2030) => W.step(W.create(seed), 'leave').s

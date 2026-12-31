@@ -2,8 +2,6 @@
   'use strict'
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.Driving) require('./driving.js')
-  if (!globalThis.Curb) require('./curb.js')
-  if (!globalThis.Cockpit) require('./cockpit.js')
   function leg(s, min, api, km) {
     s.transit = true
     s.labor = s.journey.bus ? 'inside' : 'drive'
