@@ -1,3 +1,4 @@
+import { cellCm, clearanceCm } from '../game/cargo-space.js'
 import type { Bedding } from './handling'
 
 export type Point = readonly [x: number, y: number, z: number]
@@ -16,6 +17,7 @@ export type Furniture = Readonly<{
   curtain: boolean
 }>
 export interface Builder {
+  cloth(kind: 'cover' | 'pillow', point: Point, size: Point, color: number, standing?: boolean): void
   block(
     x: number,
     y: number,
@@ -30,3 +32,23 @@ export interface Builder {
   beam(a: Point, b: Point, thickness: number, depth: number, color: number): void
   quad(a: Point, b: Point, c: Point, d: Point, color: number): void
 }
+
+export type SceneView = 'home' | 'passage' | 'gate' | 'deck' | 'shed' | 'street' | 'camp'
+export type Carry = { id: number; x: number; z: number; width: number; length: number; scale: number }
+export type Motion = Readonly<{ open: number; mat: number; latch: number; carry?: Carry; lift?: Point }>
+export interface VehicleRenderer {
+  mount(
+    host: HTMLElement,
+    truck: import('./vehicle').Truck,
+    view: SceneView,
+    still: boolean,
+    yard?: import('./dock-view').YardView
+  ): () => void
+  change(next: Motion): void
+  dispose(): void
+}
+export type CabinStage = HTMLElement & { preview?: import('./fit-space').FitItem }
+export type EngineScript = HTMLScriptElement & { buildVehicle?: () => VehicleRenderer }
+
+export const unit = cellCm / 100
+export const cageHeight = clearanceCm / 100

@@ -28,80 +28,16 @@ function fabric(
   }
 }
 
-function headrest(m: Builder, b: Fitting, base: number, cloth: Cloth, bag: boolean) {
-  const x = b.x + 0.265
+function covers(m: Builder, b: Fitting, y: number, cloth: Cloth, bag = false) {
   const z = b.z + b.width / 2
-  const width = bag ? b.width - 0.032 : b.width * 0.78
-  const rings = bag ? [0.93, 1, 0.93, 0.8, 0.69, 0.39] : [0.88, 1, 0.93, 0.75, 0.56, 0.32]
-  const rise = bag ? [0, 0.062, 0.114, 0.13, 0.092, 0.066] : [0, 0.048, 0.085, 0.116, 0.128, 0.117]
-  const curve = (t: number) => (bag ? t : Math.sign(t) * Math.sqrt(Math.abs(t)))
-  const point = (u: number, v: number): Point => {
-    const i = Math.round(u * 5)
-    const a = -Math.PI * 2 * v
-    return [
-      x + 0.235 * rings[i] * curve(Math.cos(a)),
-      base + rise[i] + u * 0.006 * Math.sin(3 * a),
-      z + width * 0.5 * rings[i] * curve(Math.sin(a)),
-    ]
-  }
-  fabric(m, 5, 20, point, (i) =>
-    bag && i < 3 ? (i === 2 ? cloth.trim : cloth.shell) : i === 1 ? cloth.tape : cloth.lining
+  const x = b.x + b.length * 0.18
+  m.cloth('pillow', [x, y + 0.064, z], [b.length * 0.214, 0.136, b.width * 0.73], cloth.lining)
+  m.cloth(
+    'cover',
+    [b.x + b.length * 0.625, y + 0.033, z],
+    [b.length * 0.695, bag ? 0.127 : 0.098, b.width * 0.98],
+    bag ? cloth.shell : 0x93523b
   )
-  const rim = (i: number) => point(1, i / 20)
-  for (let i = 1; i < 19; i += 2) m.quad(rim(0), rim(i), rim(i + 1), rim(i + 2), cloth.lining)
-}
-
-function quilt(m: Builder, b: Fitting, base: number, cloth: Cloth, bag: boolean, upright: boolean) {
-  const rows = bag ? 30 : 21
-  const columns = bag ? 8 : 12
-  const start = upright ? 0.025 : 0.355
-  const span = b.length - start - 0.028
-  const point = (u: number, v: number): Point => {
-    const side = v * 2 - 1
-    const edge = side ** 4
-    const taper = bag ? 0.99 - 0.23 * u ** 2 : 1
-    const half = (b.width / 2 - 0.016) * taper
-    const x = b.x + start + span * u + edge * (0.05 - 0.09 * u) + 0.014 * (1 - u) * Math.sin(5 * v)
-    const z = b.width / 2 + side * half
-    const loft = Math.abs(Math.sin((Math.PI * rows * u) / 3))
-    const crown = bag ? 0.07 * (1 - side ** 2) : 0.025 * Math.abs(Math.sin(3 * Math.PI * v))
-    const rise = (0.056 + 0.047 * loft + crown) * (1 - 0.51 * edge)
-    const y = base + rise * (0.62 + 0.38 * Math.min(1, u * rows, (1 - u) * rows))
-    return upright ? [x, floor + z, y] : [x, y, b.z + z]
-  }
-  fabric(m, rows, columns, point, (i, j) => {
-    if (i < 2) return cloth.lining
-    if (i === 2) return cloth.tape
-    return j === 0 || j === columns - 1 ? cloth.trim : cloth.shell
-  })
-  const seam = (p: Point, up: number): Point => (upright ? [p[0], p[1], base + up] : [p[0], base + up, p[2]])
-  for (const side of [0, 1]) {
-    fabric(
-      m,
-      rows,
-      2,
-      (u, v) => {
-        const p = point(u, side)
-        return v === 1 ? p : seam(p, v * 0.019)
-      },
-      (i, j) => (j ? (i < 2 ? cloth.lining : cloth.trim) : canvas)
-    )
-    fabric(
-      m,
-      columns,
-      1,
-      (v, w) => {
-        const p = point(side, v)
-        return w ? p : seam(p, 0)
-      },
-      () => (side ? cloth.trim : cloth.lining)
-    )
-  }
-  if (bag) {
-    const [x, , z] = point(0.13, 1)
-    m.block(x, base + 0.012, z, 0.043, 0.021, 0.018, brass, 0.004)
-    m.beam([x, base + 0.018, z], [x + 0.077, base + 0.009, z], 0.012, 0.017, 0xca6233)
-  }
 }
 
 function buckle(m: Builder, x: number, y: number, z: number) {
@@ -138,7 +74,7 @@ function boundMattress(m: Builder, b: Fitting, cloth: Cloth) {
   const z = b.z
   m.block(x, floor + 0.4, z + 0.104, b.length - 0.032, 0.8, 0.18, cloth.lining, 0.042)
   m.block(x, floor + 0.4, z + 0.217, b.length - 0.056, 0.74, 0.075, cloth.trim, 0.033)
-  quilt(m, { ...b, width: 0.8 }, z + 0.241, cloth, false, true)
+  m.cloth('cover', [x, floor + 0.41, z + 0.265], [b.length - 0.094, 0.129, 0.743], 0x773929, true)
   for (const offset of [-0.49, 0.49]) {
     const a = x + offset
     m.block(a, floor + 0.403, z + 0.37, 0.054, 0.732, 0.016, leather)
@@ -178,9 +114,16 @@ function foldingBed(m: Builder, b: Fitting, cloth: Cloth, folded: boolean) {
       buckle(m, x + side * 0.42, anchor + 0.411, b.z + 0.165)
     }
   }
-  if (!folded) {
-    headrest(m, b, hinge + 0.104, cloth, false)
-    quilt(m, { ...b, z: b.z + 0.04, width: 0.54 }, hinge + 0.106, cloth, false, false)
+  if (folded) {
+    m.tube([x - 0.769, 0.756, b.z + 0.094], [x + 0.764, 0.756, b.z + 0.094], 0.083, cloth.shell, 16)
+    for (const a of [-0.588, 0.507]) {
+      m.tube([x + a, 0.756, b.z + 0.094], [x + a + 0.055, 0.756, b.z + 0.094], 0.087, leather, 14)
+      buckle(m, x + a + 0.027, 0.762, b.z + 0.182)
+    }
+    m.block(x - 0.312, 0.885, b.z + 0.095, 0.638, 0.129, 0.156, cloth.lining, 0.062)
+    m.block(x - 0.312, 0.881, b.z + 0.095, 0.075, 0.134, 0.167, canvas, 0.026)
+  } else {
+    covers(m, { ...b, z: b.z + 0.04, width: 0.54 }, hinge + 0.106, cloth)
   }
 }
 
@@ -206,8 +149,7 @@ export function bedding(m: Builder, f: Furniture) {
         m.block(x, floor + 0.055, z, b.length - 0.023, 0.019, b.width - 0.023, cloth.tape, 0.008)
       }
       const base = bag ? floor : floor + 0.157
-      headrest(m, b, base, cloth, bag)
-      quilt(m, b, base, cloth, bag, false)
+      covers(m, b, base, cloth, bag)
     }
   }
 }

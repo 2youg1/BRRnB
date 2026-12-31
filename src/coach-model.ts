@@ -25,6 +25,7 @@ export type CoachItem = {
 type Pin = { at: readonly number[]; kind?: string }
 type Link = { pins: readonly Pin[]; rigid?: boolean; feed?: string; fix?: string; gap?: number }
 export type CoachPlan = {
+  boxed?: readonly { id: number }[]
   items: readonly CoachItem[]
   links: Partial<Record<Circuit, Link>>
   pack: boolean
@@ -50,6 +51,8 @@ export type CoachEnergy = {
 }
 type Motion = { piece: CoachItem; turn: number; lift: number; amount: number }
 export type CoachScene = {
+  paint?: { cab: string; box: string }
+  editing?: CoachItem
   current: CoachPlan
   energy?: CoachEnergy
   lines?: readonly CoachLine[]
@@ -62,7 +65,7 @@ export type CoachScene = {
   pouring?: number | null
 }
 export type CoachView = {
-  mode?: 'overview' | 'truck' | 'surface' | 'deck'
+  mode?: 'overview' | 'truck' | 'surface' | 'deck' | 'freight'
   face?: Face
   wallNear?: 'L' | 'R' | null
   frontVisible?: boolean
@@ -112,7 +115,7 @@ export function coachModel(scene: CoachScene, view: CoachView = {}): CoachModel 
     interior = true,
   } = view
   const deck = mode === 'deck'
-  const open = mode !== 'truck'
+  const open = mode !== 'truck' && mode !== 'freight'
   const current = scene.current
   const floor = deck || !interior
   const layout = {
@@ -131,6 +134,12 @@ export function coachModel(scene: CoachScene, view: CoachView = {}): CoachModel 
     cages: interior ? (scene.cages ?? []) : [],
     rolling: interior ? scene.rolling : undefined,
   }
-  const { parts, solids } = buildBody(layout, { leaves, dock, interior })
+  const { parts, solids }: { parts: Record<CoachKind, number[]>; solids: CoachSolid[] } = buildBody(layout, {
+    leaves,
+    dock,
+    interior,
+    chassis: deck,
+    loose: mode === 'freight',
+  })
   return { parts: buffers((kind) => new Float32Array(parts[kind])), solids }
 }

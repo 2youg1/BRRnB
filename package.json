@@ -22,6 +22,7 @@
     "verify": "bun run check && bun run fmt:check && bun run test && bun prototypes/cabin/layout-test.js && bun run replay && bun run build && bun run replay:browser && bun run browser"
   },
   "dependencies": {
+    "@babylonjs/core": "9.40.0",
     "@solidjs/web": "2.0.6",
     "effect": "4.2.3",
     "solid-js": "2.0.6"

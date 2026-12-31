@@ -29,7 +29,10 @@ const steel = '747479',
   ink = '282c37'
 const pale = 'ccc9c1'
 
-export function buildBody(scene, { leaves, active = 'inside', dock: drawDock = false, interior = true }) {
+export function buildBody(
+  scene,
+  { leaves, active = 'inside', dock: drawDock = false, interior = true, chassis = false, loose = false }
+) {
   const parts = shapeBuffers(),
     solids = []
   let transform = null,
@@ -82,7 +85,7 @@ export function buildBody(scene, { leaves, active = 'inside', dock: drawDock = f
       transform = [[0, 0, s * 0.8], s === -1 ? basis : rotY(PI)]
       box(0, 0.91, -0.049, 2.65, 1.825, 0.025, '3c424c', 8)
       ribs(0, 0.906, -0.013, 2.6, 1.79, 16)
-      ribs(0, 0.913, -0.072, 2.6, 1.771, 16, pale, 8)
+      ribs(0, 0.913, -0.072, 2.6, 1.771, 16, scene.paint?.box ?? pale, 8)
       for (const y of [0.059, 1.741]) {
         box(0, y, 0.002, 2.61, 0.101, 0.034, brushed, 6, 0.004)
         box(0, y + (y < 0.1 ? 0.052 : -0.052), 0.006, 2.585, 0.012, 0.027, aluminium, 6, 0.002)
@@ -264,7 +267,7 @@ export function buildBody(scene, { leaves, active = 'inside', dock: drawDock = f
     }
   }
   function truck() {
-    const paint = 'c0bdb2'
+    const paint = scene.paint?.cab ?? 'c0bdb2'
     box(-0.763, -0.241, 0, 3.947, 0.173, 1.289, seal, 0, 0.03)
     box(-0.704, -0.116, 0, 4.087, 0.142, 1.624, '434443', 4, 0.02)
     box(-2.18, -0.025, 0, 1.492, 0.061, 1.76, ink, 4)
@@ -438,8 +441,9 @@ export function buildBody(scene, { leaves, active = 'inside', dock: drawDock = f
   }
 
   if (scene.open) {
+    if (chassis) truck()
     if (scene.overview && scene.frontVisible) accessDoor()
-  } else {
+  } else if (!loose) {
     if (drawDock) dock()
     truck()
     walls()

@@ -152,7 +152,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
       }
     }
   }
-  function luggage(o, v) {
+  function luggage(o, v, closed) {
     const w = v.w * dx,
       h = v.h * dy,
       d = v.d * dz
@@ -179,6 +179,17 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         }
       }
     } else {
+      if (closed) {
+        for (const side of signs) {
+          const x = side * (w / 2 - 0.082)
+          box(x, h / 2 + 0.002, 0, 0.032, 0.008, d - 0.002, '88542c', 21, 0.002)
+          for (const edge of signs) {
+            box(x, 0, (edge * d) / 2, 0.032, h, 0.009, '734222', 21, 0.002)
+            box(x, 0.083, edge * (d / 2 + 0.009), 0.048, 0.058, 0.013, steel, 6, 0.003)
+            box(x, 0.083, edge * (d / 2 + 0.015), 0.036, 0.028, 0.009, '313737', 6)
+          }
+        }
+      }
       box(0, -0.013, 0, w - 0.03, h - 0.028, d - 0.03, '44504f', 6, 0.012)
       for (let i = 0; i < 3; i++)
         box(0, h / 2 - 0.025 - i * 0.039, 0, w - 0.004, i ? 0.01 : 0.047, d - 0.005, '60665b', 6)
@@ -378,7 +389,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         )
       } else {
         pose(c, rotY(theta))
-        luggage(o, { ...v, w: V.types[o.t].size[0], d: V.types[o.t].size[1] })
+        luggage(o, { ...v, w: V.types[o.t].size[0], d: V.types[o.t].size[1] }, scene.current.boxed?.length)
       }
     } else {
       const f = o.f

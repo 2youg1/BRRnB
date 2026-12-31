@@ -39,6 +39,15 @@ try {
   })
   if (!result.success) throw new AggregateError(result.logs, 'Web build failed')
   if (result.outputs.length !== 1) throw new Error('Unexpected bundle count')
+  const vehicle = await Bun.build({
+    entrypoints: ['src/babylon.ts'],
+    target: 'browser',
+    format: 'iife',
+    minify: true,
+  })
+  if (!vehicle.success) throw new AggregateError(vehicle.logs, 'Vehicle build failed')
+  if (vehicle.outputs.length !== 1) throw new Error('Unexpected vehicle bundle count')
+  await Bun.write(join(web, 'vehicle.js'), vehicle.outputs[0])
   const bundle = join(web, 'game.js')
   await Bun.write(bundle, result.outputs[0])
   if (native) {
@@ -52,7 +61,14 @@ try {
   }
   const size = Bun.file(bundle).size
   distribute('publish')
-  console.log('Web build ready', join('dist', 'web'), size, 'bytes of JavaScript')
+  console.log(
+    'Web build ready',
+    join('dist', 'web'),
+    size,
+    'bytes +',
+    vehicle.outputs[0].size,
+    'on-demand vehicle bytes'
+  )
 } finally {
   await rm(target, { recursive: true, force: true })
 }

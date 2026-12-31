@@ -28,6 +28,10 @@ def contents(sources, native):
     for package in PACKAGE_LICENSES:
         files["licenses/" + package.replace("/", "-") + ".txt"] = ROOT / "node_modules" / package / "LICENSE"
     files["licenses/effect-notices.txt"] = ROOT / "node_modules/effect/THIRD_PARTY_NOTICES.md"
+    babylon = ROOT / "node_modules/@babylonjs/core"
+    files["licenses/babylonjs.txt"] = babylon / "license.md"
+    files["licenses/babylonjs-notices.txt"] = babylon / "NOTICE.md"
+    files[WEB + "vehicle.js"] = None
     files.update({"开始游戏.html": None, "先读我.txt": None, WEB + "game.js": None})
     if native:
         files[LAUNCHER] = None
