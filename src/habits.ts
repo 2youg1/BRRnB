@@ -68,7 +68,8 @@ const cocktails = (
     nutrients: nutrients(0, sugar, 0, fat, 0, 0, 0, 0.85, 0, water, alcohol, sugar, fat * 0.75),
   })
 })
-const degree = (v: Drink) => v.proof ?? Math.round(v.alcohol / (v.grams * 0.0079))
+const degree = (v: Pick<Drink, 'proof' | 'alcohol' | 'grams'>) =>
+  v.proof ?? Math.round(v.alcohol / (v.grams * 0.0079))
 const initial = () => ({
   stock: 0,
   firstSmoke: -1,
@@ -176,9 +177,10 @@ function tick(s: State, api: Events) {
     api.note(s, '摸口袋', '没点烟，手指却一直在捻着衣角。')
   }
 }
-function drink(s: Drinker, v: Drink, taste: number) {
-  const h = ensure(s)
+function drink(s: State, v: Drink, taste: number) {
   const p = s.metabolism
+  assertRule(p, '餐牌对不上，请再确认一遍。')
+  const h = ensure(s)
   if (h.firstDrink < 0) h.firstDrink = s.t
   h.drinking = clamp(h.drinking + v.alcohol / 7, 100)
   const chronic = (maturity(s, h.firstDrink) * h.drinking) / 100
