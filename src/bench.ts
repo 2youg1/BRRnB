@@ -48,9 +48,11 @@ type Services = {
   Garage: { drive(s: State, min: number, km: number): void }
   Dispatch: { mark(s: State, note: Api['note'], retire?: boolean): string }
   Exposure: { warning(s: State): string; view(s: State, ui: Ui): string }
-  Workdesk: { handoff(s: State, task: string, status: string, warning: string): string }
+  screens: {
+    Workdesk: Pick<import('./workdesk').WorkdeskApi, 'handoff'>
+    Cockpit: import('./journey').RoadViews['Cockpit']
+  }
   Journey: { freight(s: State): string }
-  Cockpit: { logbook(s: State, freight: string, log: string, urgent: string | false): string }
 }
 const active = (s: State) => {
   const b = s.bench
@@ -403,7 +405,7 @@ export function createBench(services: Services) {
     const pending = reviewing(b)
     const offer = b.command === 'clockout' ? services.Trades.options(s)[Number(b.a)] : null
     const driving = services.Driving.active(s)
-    const urgent = driving && warning
+    const urgent = driving && !!warning
     const status =
       (driving ? '' : line(b.job.name, when(s.t))) +
       '<div class="workline" aria-hidden="true">' +
@@ -425,7 +427,7 @@ export function createBench(services: Services) {
     const rest = services.Exposure.view(s, ui)
     const care = services.Physiology.buttons(s, ui) + row('retire', '提前收工', '放弃本班收入，垫付款不退')
     if (handoff(s))
-      return services.Workdesk.handoff(
+      return services.screens.Workdesk.handoff(
         s,
         warning ? rest : services.Tasks.view(b.task),
         badge + status + note(notice(s)) + (warning ? '' : rest) + care,
@@ -440,7 +442,7 @@ export function createBench(services: Services) {
       (warning || driving ? '' : services.Tasks.view(b.task)) +
       (urgent ? '' : rest) +
       care
-    return driving ? services.Cockpit.logbook(s, services.Journey.freight(s), log, urgent) : log
+    return driving ? services.screens.Cockpit.logbook(s, services.Journey.freight(s), log, urgent) : log
   }
   return {
     handoff,

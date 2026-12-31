@@ -113,7 +113,6 @@ import { createVendor } from './vendor.ts'
 import { createWaterpost } from './waterpost.ts'
 import { createWinter } from './winter.ts'
 import { createWorkload } from './workload.ts'
-import { createWorkdesk } from './workdesk.ts'
 import { createWorkshop } from './workshop.ts'
 import { createWorld } from './world.ts'
 import type { WorldState as State } from './state'
@@ -122,6 +121,7 @@ import type { ForecourtRoomApi } from './forecourt-room'
 import type { PowerBayRoomApi } from './power-bay-room'
 
 export type RuleViews = RoadViews & {
+  Workdesk: Pick<import('./workdesk').WorkdeskApi, 'handoff'>
   Icon: (name: string) => string
   Film: FilmApi
   Logbook: NonNullable<Parameters<typeof createParking>[0]['views']>['Logbook']
@@ -355,7 +355,6 @@ export class Simulation {
   readonly Nightmail: SimulationServices['Nightmail'] = createNightmail(this)
   readonly Insight: SimulationServices['Insight'] = createInsight(this)
   readonly Stalls: SimulationServices['Stalls'] = createStalls(this)
-  readonly Workdesk: ReturnType<typeof createWorkdesk> = createWorkdesk(this)
   readonly W: ReturnType<typeof createWorld> = createWorld(this)
   readonly Slot: ReturnType<typeof createSlot> = createSlot(this)
 }

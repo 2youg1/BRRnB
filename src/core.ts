@@ -19,6 +19,5 @@ export type {
 
 export const simulation = new Simulation()
 export const { W, WorldSeed, Slot } = simulation
-Object.assign(globalThis, simulation)
 export type { OpeningScene } from './calendar'
 export { isWorldCommand, WorldCommandSchema } from './commands.ts'
