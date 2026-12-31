@@ -1,36 +1,39 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy as clone, rawStep, restored } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as useWaterpostService from './waterpost-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Places } = runtime
 
-const assert = require('node:assert/strict')
 const water = runtime.Hydration
 const { W } = runtime
 const { Metabolism: M, Provisions: P } = runtime
-const clone = (s) => JSON.parse(JSON.stringify(s))
 const rest = { base: 95, cold: 0 }
-function step(s, ...args) {
-  const r = require('./waterpost-service.ts').play(s, ...args)
-  assert.equal(r.error, undefined, [W.when(s.t), ...args, r.error].join(' '))
+function step(s: State, ...args: Command) {
+  const r = useWaterpostService.play(s, ...args)
+  assert.equal(r.error, undefined, JSON.stringify([W.when(s.t), ...args, r.error]))
   assert.equal(r.s.failure, '')
   assert.ok(W.validSave(clone(r.s)))
   return r.s
 }
 const city = () => step(step(W.create(2030), 'take', 'cup'), 'leave')
-function rejected(s, ...args) {
+function rejected(s: State, ...args: unknown[]) {
   if (args[0] === 'care' && args[1] === 'water' && !water.gate(s, 5)) {
-    const r = W.step(s, ...args)
+    const r = rawStep(s, ...args)
     assert.ifError(r.error)
     const entry = r.s
     assert.ok(W.validSave(clone(entry)))
     assert.equal(entry.t, s.t)
-    assert.equal(entry.waterpostShift.stage, 'tap')
+    assert.equal(required(entry.waterpostShift).stage, 'tap')
     const filled = step(step(entry, 'waterpost', 'place', 'warm'), 'waterpost', 'pour', '330')
     assert.deepEqual(filled.hydration, s.hydration)
     return rejected(filled, 'waterpost', 'serve')
   }
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
-  assert.match(r.error, /缓一阵/)
+  const r = rawStep(s, ...args)
+  assert.match(required(r.error), /缓一阵/)
   assert.deepEqual(r.events, [])
   assert.deepEqual(r.s, before)
   assert.deepEqual(s, before)
@@ -47,18 +50,18 @@ function validation() {
   assert.equal(water.gate(old, 330), '')
   assert.deepEqual(old, frozen)
   const migrated = step(old, 'care', 'water')
-  assert.ok(migrated.thirst > 50 && migrated.thirst < 60)
-  assert.ok(migrated.hydration.gap > 700 && migrated.hydration.gap < 800)
+  assert.ok(required(migrated.thirst) > 50 && required(migrated.thirst) < 60)
+  assert.ok(required(migrated.hydration).gap > 700 && required(migrated.hydration).gap < 800)
   assert.ok(water.strain(migrated) < 0.02)
-  const resumed = step(W.restore(clone(migrated)), 'wait', 60)
+  const resumed = step(restored(clone(migrated)), 'wait', 60)
   const control = step(migrated, 'wait', 60)
   assert.deepEqual(resumed.hydration, control.hydration)
   assert.equal(resumed.thirst, control.thirst)
   for (const key of ['thirst', 'gap', 'pending', 'recent', 'load']) {
     for (const bad of [NaN, Infinity, null, '0', key === 'gap' ? -451 : -1, 5001]) {
       const s = clone(migrated)
-      if (key === 'thirst') s.thirst = bad
-      else s.hydration[key] = bad
+      if (key === 'thirst') Object.assign(s, { thirst: bad })
+      else Object.assign(required(s.hydration), { [key]: bad })
       assert.ok(!water.valid(s), key)
       assert.ok(!W.validSave(s), key)
     }
@@ -75,8 +78,8 @@ function capacity() {
   let s = city()
   const start = s.t
   for (let i = 0; i < 3; i++) s = step(s, 'care', 'water')
-  assert.equal(M.chart(s).at(-1).water, 990)
-  assert.equal(s.metabolism.stomach, 0)
+  assert.equal(required(M.chart(s).at(-1)).water, 990)
+  assert.equal(required(s.metabolism).stomach, 0)
   assert.ok(water.fullness(s) > 300 && water.fullness(s) <= 420)
   for (let i = 0; i < 24; i++) rejected(s, 'care', 'water')
   const rested = step(s, 'wait', 30)
@@ -87,90 +90,96 @@ function capacity() {
     s = step(step(s, 'wait', 30), 'care', 'water')
   }
   assert.equal(s.t - start, 2 * W.H)
-  assert.equal(M.chart(s).at(-1).water, 1980)
+  assert.equal(required(M.chart(s).at(-1)).water, 1980)
   assert.equal(s.thirst, 0)
-  const edge = { thirst: 90, t: W.D - 60 }
-  M.sip(edge, 500)
+  const edge: Pick<State, 't' | 'thirst'> = { thirst: 90, t: W.D - 60 }
+  const clockEdge = edge as State
+  M.sip(clockEdge, 500)
   assert.equal(water.gate(edge, 500), '')
-  M.sip(edge, 500)
+  M.sip(clockEdge, 500)
   assert.ok(water.gate(edge, 1))
   assert.equal(water.fullness(edge), 420)
   edge.t += 120
-  M.advance(edge, 120)
+  M.advance(clockEdge, 120)
   assert.ok(water.gate(edge, 330))
   assert.deepEqual(
-    M.chart(edge).map((r) => r.water),
+    M.chart(clockEdge).map((r) => r.water),
     [1000, 0]
   )
   edge.t += W.H
-  M.advance(edge, W.H)
-  M.sip(edge, 330)
+  M.advance(clockEdge, W.H)
+  M.sip(clockEdge, 330)
   assert.deepEqual(
-    M.chart(edge).map((r) => r.water),
+    M.chart(clockEdge).map((r) => r.water),
     [1000, 330]
   )
   const full = city()
-  P.receive(full, P.item('v03'), 1)
-  P.receive(full, P.item('d41'), 1)
+  P.receive(full, required(P.item('v03')), 1)
+  P.receive(full, required(P.item('d41')), 1)
   const one = step(full, 'ration', 'v03', 'eat')
   const two = step(one, 'ration', 'v03', 'eat')
   assert.equal(water.intake(one), 500)
   assert.equal(water.intake(two), 1000)
-  assert.equal(M.chart(two).at(-1).water, 1000)
+  assert.equal(required(M.chart(two).at(-1)).water, 1000)
   assert.equal(P.payload(full) - P.payload(two), 1000)
   for (const id of ['v03', 'd41']) rejected(two, 'ration', id, 'eat')
   rejected(two, 'care', 'water')
   const done = step(step(two, 'wait', 60), 'ration', 'v03', 'eat')
   assert.equal(P.qty(done, 'v03'), 0)
-  assert.equal(M.chart(done).at(-1).water, 1500)
+  assert.equal(required(M.chart(done).at(-1)).water, 1500)
   const shake = step(full, 'ration', 'd41', 'eat')
   assert.equal(water.intake(shake), 240)
-  assert.equal(M.chart(shake).at(-1).water, 240)
-  assert.ok(shake.hydration.recent > 200 && shake.hydration.recent < 240)
+  assert.equal(required(M.chart(shake).at(-1)).water, 240)
+  assert.ok(required(shake.hydration).recent > 200 && required(shake.hydration).recent < 240)
 }
+type WaterState = Parameters<typeof water.take>[0]
 function absorption() {
-  const a = { thirst: 80 },
+  const a: WaterState = { t: 0, thirst: 80 },
     b = clone(a),
     c = clone(a)
   water.take(a, 300)
   water.take(b, 300, false, 0)
   water.take(c, 300, true)
   assert.equal(a.thirst, b.thirst)
-  assert.ok(c.thirst > a.thirst)
-  assert.equal(a.hydration.gap, 720)
-  assert.equal(a.hydration.pending, 300)
+  assert.ok(required(c.thirst) > required(a.thirst))
+  assert.equal(required(a.hydration).gap, 720)
+  assert.equal(required(a.hydration).pending, 300)
   assert.equal(water.fullness(b), 0)
   assert.equal(water.fullness(a), water.fullness(c))
   for (const s of [a, b, c]) water.advance(s, 1, rest)
-  assert.equal(a.hydration.gap, b.hydration.gap)
-  assert.ok(a.hydration.gap < 600 && c.hydration.gap > a.hydration.gap)
+  assert.equal(required(a.hydration).gap, required(b.hydration).gap)
+  assert.ok(required(a.hydration).gap < 600 && required(c.hydration).gap > required(a.hydration).gap)
   const d = clone(a)
   water.loss(d, 230)
-  assert.equal(d.hydration.gap - a.hydration.gap, 230)
+  assert.equal(required(d.hydration).gap - required(a.hydration).gap, 230)
   assert.equal(d.thirst, a.thirst)
   const batched = clone(a),
     split = clone(a)
   water.advance(batched, 8, rest)
   for (let i = 0; i < 32; i++) water.advance(split, 0.25, rest)
   assert.deepEqual(batched, split)
-  const clear = { thirst: 0 },
-    loaded = { thirst: 0 }
+  const clear: WaterState = { t: 0, thirst: 0 },
+    loaded: WaterState = { t: 0, thirst: 0 }
   water.take(loaded, 1000)
   for (const s of [clear, loaded]) water.advance(s, 24, rest)
-  assert.ok(loaded.hydration.gap > 0 && loaded.hydration.gap < clear.hydration.gap)
-  assert.ok(clear.hydration.gap - loaded.hydration.gap < 450)
-  const rate = (cost, metabolism) => {
-    const s = { metabolism }
+  assert.ok(required(loaded.hydration).gap > 0 && required(loaded.hydration).gap < required(clear.hydration).gap)
+  assert.ok(required(clear.hydration).gap - required(loaded.hydration).gap < 450)
+  const rate = (cost: typeof rest, metabolism?: Partial<NonNullable<WaterState['metabolism']>>) => {
+    const s: WaterState = { t: 0, metabolism: metabolism ? { salt: 0, protein: 0, ...metabolism } : undefined }
     water.advance(s, 8, cost)
-    return s.hydration.gap
+    return required(s.hydration).gap
   }
   assert.ok(rate(rest) < rate(rest, { protein: 155 }))
   assert.ok(rate(rest) < rate(rest, { salt: 5550 }))
   assert.ok(rate(rest) < rate({ base: 164, cold: 0 }))
   assert.ok(rate({ base: 240, cold: 0 }) < rate({ base: 240, cold: 44 }))
 }
-function season(role, threshold = 40, food = 650, fixed = 0) {
-  const s = { thirst: 0, metabolism: { salt: 2200, protein: 68 } }
+function season(role: string | null, threshold = 40, food = 650, fixed = 0) {
+  const s: WaterState & { failure?: string; thirst: number } = {
+    t: 0,
+    thirst: 0,
+    metabolism: { salt: 2200, protein: 68 },
+  }
   let cups = 0,
     total = 0,
     warnings = 0
@@ -178,7 +187,7 @@ function season(role, threshold = 40, food = 650, fixed = 0) {
   for (let day = 1; day <= 100; day++) {
     for (let t = 0; t < 24; t++) {
       s.t = ((day - 1) * 24 + t) * W.H
-      s.labor = t >= 2 && t < 10 ? role : null
+      Object.assign(s, { labor: t >= 2 && t < 10 ? role : null })
       s.asleep = t >= 16
       if ([0, 6, 12].includes(t)) water.take(s, food / 3, false, 0)
       if (!s.asleep && (fixed ? t % 4 === 0 : s.thirst >= threshold)) {
@@ -228,7 +237,7 @@ function seasons() {
     s.t += W.H
     M.advance(s, W.H)
   }
-  assert.ok(weak.metabolism.stool > fit.metabolism.stool)
+  assert.ok(required(weak.metabolism).stool > required(fit.metabolism).stool)
   const sick = clone(low.s)
   const before = water.strain(sick)
   water.take(sick, 330)
@@ -253,13 +262,13 @@ absorption()
 seasons()
 console.log('Hydration, meal water, repeated cups, work, recovery, rollover and save validation passed.')
 
-function drinkingDay(cups) {
+function drinkingDay(cups: number) {
   const s = { t: 0, thirst: 0 }
   let visits = 0
   for (let tick = 0; tick < 96; tick++) {
     s.t = tick * 900
     if (tick % 4 === 0) water.tick(s)
-    const due = (n) => Math.floor(((n - 20) * cups) / 64)
+    const due = (n: number) => Math.floor(((n - 20) * cups) / 64)
     if (tick >= 20 && tick < 84 && due(tick) !== due(tick - 1)) {
       assert.equal(water.gate(s, 330), '')
       water.take(s, 330)
@@ -282,15 +291,15 @@ for (const n of [5, 6]) assert.deepEqual(drinkingDay(n), { visits: 2, parched: f
 for (const n of [10, 12, 14, 16]) assert.deepEqual(drinkingDay(n), { visits: 4, parched: false })
 for (const n of [0, 2]) assert.deepEqual(drinkingDay(n), { visits: 0, parched: true })
 const onShift = city()
-onShift.hydration.urge = 99
+required(onShift.hydration).urge = 99
 const started = step(onShift, 'clockin', '0')
 assert.equal(water.urge(started), 99)
-const worked = step(started, 'task', started.bench.task.answer)
+const worked = step(started, 'task', required(started.bench).task.answer)
 assert.equal(water.urge(worked), 0)
 assert.equal(worked.l.cash, started.l.cash)
 const pub = { ...onShift, loc: 2, t: 18 * W.H, lastMeal: 18 * W.H }
 const ready = step(pub, 'bar', 'take')
-assert.ok(ready.parking.employer.endsWith('/bar'))
+assert.ok(required(ready.parking).employer.endsWith('/bar'))
 assert.ok(ready.history.some((e) => e.title === '当班临时车位'))
 assert.ok(water.urge(step(ready, 'bar', 'quit')) >= 99)
 const measured = step(ready, 'bar', 'gauge', 'gin.5')
@@ -302,16 +311,16 @@ for (const [loc] of W.zones.entries()) {
   assert.equal(next.t - s.t, 300)
   assert.equal(next.l.cash, s.l.cash - 200)
   assert.equal(water.urge(next), 0)
-  assert.equal(Places.get('toilet-' + loc).zone, loc)
-  assert.deepEqual(Places.directions(s, '本区公厕在哪？').places, ['toilet-' + loc])
+  assert.equal(required(Places.get('toilet-' + loc)).zone, loc)
+  assert.deepEqual(required(Places.directions(s, '本区公厕在哪？')).places, ['toilet-' + loc])
 }
 const paper = clone(onShift)
-P.receive(paper, P.item('d21'), 1)
+P.receive(paper, required(P.item('d21')), 1)
 const done = step(paper, 'ration', 'd21', 'care')
 assert.equal(water.urge(done), 0)
 assert.equal(done.l.cash, paper.l.cash - 200)
 const broke = step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave')
-broke.hydration.urge = 100
+required(broke.hydration).urge = 100
 for (const s of [broke, started, { ...onShift, loaded: true }]) {
   const old = structuredClone(s)
   const r = W.step(s, 'care', 'toilet')
@@ -320,11 +329,11 @@ for (const s of [broke, started, { ...onShift, loaded: true }]) {
   assert.deepEqual(s, old)
 }
 const legacy = city()
-delete legacy.hydration.urge
+delete required(legacy.hydration).urge
 assert.ok(W.validSave(legacy))
 assert.equal(water.urge(legacy), 0)
 const thirsty = step(legacy, 'wait', 60)
-assert.ok(thirsty.thirst > legacy.thirst && water.urge(thirsty) > 0)
+assert.ok(required(thirsty.thirst) > required(legacy.thirst) && water.urge(thirsty) > 0)
 for (const fields of [
   { urge: 101 },
   { urge: -1 },
