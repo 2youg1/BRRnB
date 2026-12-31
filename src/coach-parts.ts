@@ -199,7 +199,8 @@ export function cabinScene(t: Truck, view: CoachView): CoachScene {
     ...grid,
     light: t.portable && !!grid.light,
     heat: grid.heat && power,
-    working: grid.working && t.fan,
+    working: grid.working && t.motor >= 4,
+    spinning: t.motor >= 4,
     strip: t.portable && !!grid.strip,
   }
   const water = { ...initial(), ...current.water }

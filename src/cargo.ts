@@ -1,4 +1,4 @@
-import { clockFace, switchBank, vanMark, miniature } from './cabin-instruments.ts'
+import { meter, switchBank, vanMark, miniature } from './cabin-instruments.ts'
 import type { Order, Survey } from './vehicle'
 import type { Move } from './handling'
 
@@ -53,10 +53,7 @@ export function cargoBay(b: Bay) {
   return `<div class="cg-bay">
     ${vehicleSlot(b.survey, true)}
     <header class="cg-corners">
-      <div class="cg-meter">
-        <div class="cg-clock">${clockFace(b.time)}</div>
-        <div class="cg-station">${b.place}</div>
-      </div>
+      ${meter(b.time, b.place)}
       <div class="cg-exit">
         ${b.back ? '<button type="button" data-go="back" aria-label="返回">↶</button>' : ''}
         <button type="button" data-go="close" aria-label="关闭"><svg viewBox="0 0 26 23" aria-hidden="true" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M15 11H2m6-6-6 6 6 6M12 3h11v17H12"/></svg>下车</button>
@@ -74,6 +71,7 @@ export function cargoBay(b: Bay) {
       </div>
       <div class="cg-pocket-tabs"></div>
     </section>
+    <span class="cg-match" aria-hidden="true" hidden></span>
     <div class="cg-work" hidden></div>
     <div class="cg-pick" role="group" hidden></div>
   </div>`

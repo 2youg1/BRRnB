@@ -1,19 +1,21 @@
 import { onLid } from './luggage'
 import * as V from '../prototypes/cabin/layout.js'
 import { fasteners, wiring } from '../prototypes/cabin/spans.js'
-import { ownedFittings, carriedFasteners, currentPlan, type CabinOwner } from './fitout'
+import { ownedFittings, carriedFasteners, currentPlan } from './fitout'
+import type { WorldState } from './state'
 import { contactSize, type FitItem, type FitCircuit, type FitLink, type FitFace, type FitType } from './fit-space'
 import type { FitCommand } from './fit-command'
 import type { Survey } from './vehicle'
-import { cast, bench, type Search } from './angles'
-import type { CabinStage } from './coachwork'
-import { miniature, handSymbol, dial } from './cabin-instruments'
+import { cast, bench } from './angles'
+import type { CabinStage, ContactPoint, Contact } from './coachwork'
+import { miniature, handSymbol } from './cabin-instruments'
+import { toolRoll, pullTab, type Pocket } from './tool-roll'
+import { actionWheel, type HandAction, type Selection } from './cabin-wheel'
 
 type Run = (cmd: FitCommand) => void
 type Press = () => void
 type Sheet = 'book' | 'tools'
 type Aim = { o: FitItem; added: boolean }
-type Pick = ReturnType<typeof cast>
 const names = V.types
 const label = (o: FitItem) => names[o.t].name + (o.fold ? ' · 已折起' : '')
 const cables = Object.keys(V.circuits) as FitCircuit[]
@@ -21,7 +23,7 @@ let lifetime: AbortController | undefined
 let toolsOpen = false
 export function cabinEditor(
   panels: HTMLElement,
-  s: CabinOwner,
+  s: WorldState,
   read: () => Survey,
   run: Run,
   feedback: (value: string) => void
@@ -39,10 +41,6 @@ export function cabinEditor(
   const stage: CabinStage = find('[data-vehicle]')
   const pick = find('.cg-pick')
   const work = find('.cg-work')
-  const parts = find('.cg-parts')
-  const fixed = find('.cg-fixed')
-  const tabs = find('.cg-pocket-tabs')
-  const moves = find('.cg-moves')
   const tools = find('[data-panel="tools"]')
   const book = find('[data-panel="book"]')
   const panelsByName = { tools, book }
@@ -55,25 +53,36 @@ export function cabinEditor(
     actions.set(k, act)
     return `<button type="button" data-cabin="${k}" class="${style}">${t}</button>`
   }
-  let grip: Pick['at'] | undefined
+  const wheel = actionWheel(stage, pick, signal)
+  const roll = toolRoll(bay, stage, signal)
+  const cancelPull = pullTab(
+    bay,
+    roll,
+    (sheet) => {
+      feedback('coach:' + sheet)
+      open(sheet)
+    },
+    signal
+  )
   let held: Aim | undefined
   const draw = () => {
     stage.preview = held?.o
     if (held) stage.dataset.aim = held.o.f
     else delete stage.dataset.aim
-    stage.dispatchEvent(new Event('coachaim'))
+    stage.view?.aim()
   }
   function clear() {
     if (held) {
       held = undefined
       draw()
     }
-    grip = undefined
+    cancelPull()
+    roll.mark()
+    wheel.hide()
     delete stage.dataset.grasp
     delete stage.dataset.pull
-    pick.hidden = work.hidden = true
+    work.hidden = true
     work.replaceChildren()
-    pick.replaceChildren()
     for (const id of ['tools', 'book'] as const) {
       panelsByName[id].hidden = true
       find('[data-open="' + id + '"]').setAttribute('aria-expanded', 'false')
@@ -100,147 +109,97 @@ export function cabinEditor(
     if (t === 'mat') o.fold = s.bed === 'upright'
     aim({ o, added: true })
   }
-  function locate(handle: string) {
-    const target: Search = { handle }
-    stage.dispatchEvent(new CustomEvent('coachfind', { detail: target }))
-    return target.at
-  }
+  const locate = (handle: string) => stage.view?.face(handle)
   function populate() {
     const spare = (Object.keys(contents) as FitType[]).filter(
       (t) => canPlace && contents[t] && !own(t) && !p.boxed?.some((o) => o.t === t)
     )
-    const item = (t: FitType, name: string) => miniature(t) + '<span>' + name + '</span>'
-    const loose = spare.map((t) => button('add-' + t, item(t, names[t].name), () => install(t)))
-    const mounted = p.items.map((o) =>
-      button('select-' + o.id, item(o.t, label(o) + (o.t === 'bin' && p.boxed ? ' · 已扣' : '')), () =>
-        select(o, locate('obj' + o.id))
-      )
-    )
-    const tags = read().freight.map((v) =>
-      button('freight-' + v.id, v.number + ' 号笼', () => crate(v.id, locate('cage' + v.id)), 'cg-tag')
-    )
-    const haveKit = moves.childElementCount > 0 || loose.length > 0
-    const inUse = mounted.length + tags.length > 0
-    parts.innerHTML = loose.join('') + (!inUse && !haveKit ? '<p>袋里空空的。</p>' : '')
-    fixed.innerHTML = tags.join('') + mounted.join('')
-    function unfold(installed: boolean) {
-      fixed.hidden = !installed
-      parts.hidden = moves.hidden = installed
-      for (const key of tabs.querySelectorAll('button'))
-        key.setAttribute('aria-pressed', String((key.dataset.cabin === 'fitted') === installed))
-      find('.cg-pockets').scrollTop = 0
-    }
-    tabs.innerHTML =
-      haveKit && inUse
-        ? button('spare', '随车物件', () => unfold(false)) + button('fitted', '厢内', () => unfold(true))
-        : ''
-    unfold(!haveKit && inUse)
+    const loose = spare.map((t): Pocket => {
+      const lift = () => install(t)
+      return { key: `add-${t}`, name: names[t].name, icon: t, inspect: lift, lift }
+    })
+    const mounted = p.items.map((o): Pocket => {
+      const handle = 'obj' + o.id
+      return {
+        key: `select-${o.id}`,
+        handle,
+        name: label(o) + (o.t === 'bin' && p.boxed ? ' · 已扣' : ''),
+        icon: o.t,
+        inspect: () => select(o, locate(handle)),
+        lift: canPlace ? () => aim({ o: { ...o }, added: false }) : undefined,
+      }
+    })
+    const tags = read().freight.map((v): Pocket => {
+      const handle = 'cage' + v.id
+      return {
+        key: `freight-${v.id}`,
+        name: v.number + ' 号笼',
+        handle,
+        inspect: () => crate(v.id, locate(handle)),
+      }
+    })
+    roll.populate(loose, [...tags, ...mounted])
   }
 
-  function align() {
-    const w = stage.clientWidth,
-      h = stage.clientHeight
-    const at = grip ?? { x: 0.5, y: 0.5 }
-    const x = w * at.x,
-      y = h * at.y
-    const right = x <= w * 0.52
-    const gap = Math.min(68, Math.max(32, w * 0.048))
-    const pad = 8
-    const clamp = (value: number, extent: number, size: number) =>
-      Math.max(pad, Math.min(extent - size - pad, value))
-    const left = grip
-      ? clamp(right ? x + gap : x - gap - pick.offsetWidth, w, pick.offsetWidth)
-      : (w - pick.offsetWidth) / 2
-    const top = clamp(y - pick.offsetHeight * 0.42, h, pick.offsetHeight)
-    pick.style.left = left + 'px'
-    pick.style.top = top + 'px'
-    pick.style.setProperty('--pivot-x', x - left + 'px')
-    pick.style.setProperty('--pivot-y', y - top + 'px')
-    pick.dataset.side = right ? 'right' : 'left'
-    const tether = pick.querySelector('path[data-tether]')
-    if (tether) {
-      const edge = right ? 4 : pick.offsetWidth - 4
-      const from = x - left,
-        height = y - top
-      const corner = right ? edge - 9 : edge + 9
-      const mark = pick.querySelector('b')!.offsetHeight + 5
-      tether.setAttribute('d', `M${from} ${height} L${corner} ${mark} H${edge}`)
-    }
-  }
-  function show(title: string, options: string, at?: Pick['at'], item?: FitType) {
+  function show(selection: Selection) {
     clear()
-    grip = at
     feedback('coach:hand')
-    pick.setAttribute('aria-label', title)
-    const anchor = at
-      ? '<svg class="cg-lead" aria-hidden="true"><path data-tether/></svg><button type="button" class="cg-grip" data-dismiss aria-label="松手"></button>'
-      : '<button type="button" class="cg-release" data-dismiss>松手</button>'
-    const prop = !at && item ? miniature(item) : ''
-    pick.innerHTML = `<div class="cg-menu">${prop}<b>${title}</b>${options}</div>${anchor}`
-    for (const key of pick.querySelectorAll('button[data-cabin]')) {
-      const name = key.getAttribute('data-cabin')!
-      if (name !== 'heat') key.insertAdjacentHTML('afterbegin', handSymbol(name))
-    }
-    pick.hidden = false
-    align()
-    pick.querySelector('button')?.focus({ preventScroll: true })
+    wheel.show(selection)
   }
-  function crate(id: number, at?: Pick['at']) {
+  function crate(id: number, at?: ContactPoint) {
     const v = read().freight.find((f) => f.id === id)
-    if (v) show(v.number + ' 号笼 · ' + v.tag, v.strapped ? '绑带已扣' : '绑带散着', at)
+    if (v)
+      show({
+        handle: 'cage' + id,
+        title: v.number + ' 号笼 · ' + v.tag,
+        note: v.strapped ? '绑带已扣' : '绑带散着',
+        at,
+        actions: [],
+      })
   }
-  function select(o: FitItem, at?: Pick['at']) {
+  function select(o: FitItem, at?: ContactPoint) {
     const { t, id } = o
     const title = label(o)
-    const where = V.faces[o.f]
-    if (!canPlace) return show(title, where, at, t)
-    const fold =
-      t === 'mat' ? button('fold', o.fold ? '铺开' : '折起', () => run({ _tag: 'Fold', id }), 'cg-action') : ''
-    const switcher =
-      t === 'lamp' || t === 'strip'
-        ? button('switch', V.setting(o) ? '关闭' : '接通', () => run({ _tag: 'Switch', id }))
-        : ''
-    const timer =
-      t === 'heater'
-        ? button(
-            'heat',
-            dial((s.retrofit?.preheatUntil ?? s.t) - s.t),
-            () => run({ _tag: 'Heat', id }),
-            'cg-action'
-          )
-        : ''
-    const wires = cables.filter((c) => V.circuits[c][1] === t)
-    const hook = wires.map((c) => {
-      const name = c === 'duct' ? '风管' : c === 'heat' ? '专线' : '电线'
-      return p.links[c]
-        ? button('detach-' + c, '拔下' + name, () => run({ _tag: 'Unplug', circuit: c }))
-        : button('wire-' + c, '接' + name, () => wire(c))
-    })
+    const actions: HandAction[] = []
+    if (!canPlace) return show({ handle: 'obj' + id, title, item: t, at, note: V.faces[o.f], actions })
+    if (t === 'mat')
+      actions.push({ key: 'fold', label: o.fold ? '铺开' : '折起', run: () => run({ _tag: 'Fold', id }) })
     const bin = own('bin')
-    const stow =
-      bin && p.boxed && t === 'bin'
-        ? button('unpack', '解扣取出', () => run({ _tag: 'Unpack', id }), 'cg-action')
-        : bin && !p.boxed && (t === 'bin' ? p.items.some((i) => onLid(i, bin)) : onLid(o, bin))
-          ? button('pack', '装箱扣带', () => run({ _tag: 'Pack', id: bin.id }), 'cg-action')
-          : ''
-    const put =
-      t === 'mat' || t === 'bin'
-        ? ''
-        : button('put', t === 'cell' ? '搬到副驾' : t === 'heater' ? '装回原位' : '收回', () =>
-            run({ _tag: 'PutAway', id })
-          )
-    show(
-      title,
-      fold +
-        stow +
-        timer +
-        switcher +
-        button('lift', '挪动', () => aim({ o: { ...o }, added: false })) +
-        hook.join('') +
-        put,
-      at,
-      t
-    )
+    if (bin && p.boxed && t === 'bin')
+      actions.push({ key: 'unpack', label: '解扣取出', run: () => run({ _tag: 'Unpack', id }) })
+    else if (bin && !p.boxed && (t === 'bin' ? p.items.some((i) => onLid(i, bin)) : onLid(o, bin)))
+      actions.push({ key: 'pack', label: '装箱扣带', run: () => run({ _tag: 'Pack', id: bin.id }) })
+    if (t === 'heater')
+      actions.push({
+        key: 'heat',
+        remaining: (s.retrofit?.preheatUntil ?? s.t) - s.t,
+        run: () => run({ _tag: 'Heat', id }),
+      })
+    if (t === 'lamp' || t === 'strip')
+      actions.push({
+        key: 'switch',
+        label: V.setting(o) ? '关闭' : '接通',
+        run: () => run({ _tag: 'Switch', id }),
+      })
+    actions.push({ key: 'lift', label: '挪动', run: () => aim({ o: { ...o }, added: false }) })
+    for (const circuit of cables) {
+      if (V.circuits[circuit][1] !== t) continue
+      const name = circuit === 'duct' ? '风管' : circuit === 'heat' ? '专线' : '电线'
+      if (p.links[circuit])
+        actions.push({
+          key: `detach-${circuit}`,
+          label: '拔下' + name,
+          run: () => run({ _tag: 'Unplug', circuit }),
+        })
+      else actions.push({ key: `wire-${circuit}`, label: '接' + name, run: () => wire(circuit) })
+    }
+    if (t !== 'mat' && t !== 'bin')
+      actions.push({
+        key: 'put',
+        label: t === 'cell' ? '搬到副驾' : t === 'heater' ? '装回原位' : '收回',
+        run: () => run({ _tag: 'PutAway', id }),
+      })
+    show({ handle: 'obj' + id, title, item: t, at, actions })
     stage.dataset.grasp = 'obj' + id
   }
   function wire(circuit: FitCircuit) {
@@ -362,7 +321,7 @@ export function cabinEditor(
     update()
     stage.focus({ preventScroll: true })
   }
-  function hit({ handle, u, v, at }: Pick) {
+  function hit({ handle, u, v, at }: Contact) {
     if (held) {
       const o = held.o
       const [w, h] = contactSize(o)
@@ -378,45 +337,66 @@ export function cabinEditor(
     if (item) return select(item, at)
     if (handle === 'bed' || handle === 'locker') {
       const control = tools.querySelector('[data-go="move:' + handle + '"]')
-      if (!control) return show(handle === 'bed' ? '寝具' : '工具箱', '', at)
-      const detail = button(
-        'old-move',
-        control.querySelector('b')!.textContent,
-        () => {
-          if (control instanceof HTMLElement) control.click()
-        },
-        'cg-action'
-      )
-      const installMat =
-        handle === 'bed' && canPlace && contents.mat && !own('mat')
-          ? button('mat', '挪动', () => install('mat'))
-          : ''
-      return show(control.querySelector('span')!.textContent, detail + installMat, at)
+      const title = control?.querySelector('span')?.textContent ?? (handle === 'bed' ? '寝具' : '工具箱')
+      const actions: HandAction[] = []
+      if (control instanceof HTMLElement)
+        actions.push({
+          key: 'old-move',
+          label: control.querySelector('b')!.textContent,
+          run: () => control.click(),
+        })
+      if (handle === 'bed' && canPlace && contents.mat && !own('mat'))
+        actions.push({ key: 'mat', label: '挪动', run: () => install('mat') })
+      return show({ handle, title, at, actions })
     }
     clear()
   }
-  const grasp = () => {
-    if (!stage.dataset.grasp) return
-    feedback('coach:lift')
-    actions.get('lift')?.()
+  stage.hand = {
+    point: hit,
+    project() {
+      wheel.project()
+      roll.project()
+    },
+    hold(point, e) {
+      hit(point)
+      return wheel.start(e)
+    },
+    turn() {
+      if (!pick.hidden || !tools.hidden || !book.hidden) clear()
+    },
+    lift() {
+      if (!stage.dataset.grasp) return
+      feedback('coach:lift')
+      wheel.action('lift')?.()
+    },
   }
-  stage.addEventListener('coachlift', grasp, { signal })
-  type Pull = { id: number; x: number; y: number; take: Press; active: boolean }
+  signal.addEventListener(
+    'abort',
+    () => {
+      delete stage.hand
+    },
+    { once: true }
+  )
+  type Pull = { id: number; x: number; y: number; take: Press; active: boolean; scroll: boolean }
   let pull: Pull | undefined
   bay.addEventListener(
     'pointerdown',
     (e) => {
       if (e.button || !e.isPrimary || !(e.target instanceof Element)) return
-      const button = e.target.closest<HTMLButtonElement>(
-        '.cg-parts button,.cg-fixed [data-cabin^="select-"],.cg-grip,[data-cabin="lift"]'
-      )
+      const button = e.target.closest<HTMLButtonElement>('[data-lift],.cg-grip,[data-cabin="lift"]')
       if (!button) return
       const key = button.dataset.cabin ?? 'lift'
       if (!canPlace || (key === 'lift' && !stage.dataset.grasp)) return
-      const stored = key.startsWith('select-') ? p.items.find((o) => 'select-' + o.id === key) : undefined
-      const take = stored ? () => aim({ o: { ...stored }, added: false }) : actions.get(key)
+      const take = roll.lift(key) ?? wheel.action(key)
       if (!take) return
-      pull = { id: e.pointerId, x: e.clientX, y: e.clientY, take, active: false }
+      pull = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        take,
+        active: false,
+        scroll: e.pointerType === 'touch' && button.hasAttribute('data-lift'),
+      }
       button.setPointerCapture(e.pointerId)
     },
     { signal }
@@ -425,6 +405,10 @@ export function cabinEditor(
     if (!pull || pull.id !== e.pointerId) return
     if (!pull.active) {
       if (Math.hypot(pull.x - e.clientX, pull.y - e.clientY) < 9) return
+      if (pull.scroll && Math.abs(pull.y - e.clientY) > Math.abs(pull.x - e.clientX)) {
+        pull = undefined
+        return
+      }
       pull.active = true
       bay!.setPointerCapture(e.pointerId)
       feedback('coach:lift')
@@ -469,15 +453,8 @@ export function cabinEditor(
       const { open: id, cabin, dismiss, lens } = b.dataset
       if (!b.dataset.go) feedback('coach:' + (id ?? (lens ? 'keys' : (cabin?.split('-')[0] ?? 'hand'))))
       if (id === 'tools' || id === 'book') open(id)
-      else if (cabin) actions.get(cabin)?.()
+      else if (cabin) (wheel.action(cabin) ?? roll.action(cabin) ?? actions.get(cabin))?.()
       else if (dismiss !== undefined || lens) clear()
-    },
-    { signal }
-  )
-  bay.addEventListener(
-    'coachturn',
-    () => {
-      if (!pick.hidden || !tools.hidden || !book.hidden) clear()
     },
     { signal }
   )
@@ -485,19 +462,12 @@ export function cabinEditor(
     'contextmenu',
     (e) => {
       e.preventDefault()
+      if (e instanceof PointerEvent && e.pointerType === 'touch') return
       clear()
       stage.focus({ preventScroll: true })
     },
     { signal }
   )
-  window.addEventListener(
-    'resize',
-    () => {
-      if (!pick.hidden) align()
-    },
-    { signal }
-  )
-  bay.addEventListener('coachpick', (e) => hit((e as CustomEvent<Pick>).detail), { signal })
   document.addEventListener(
     'keydown',
     (e) => {
@@ -508,14 +478,9 @@ export function cabinEditor(
         stage.focus({ preventScroll: true })
         return
       }
-      if (!pick.hidden && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      if (wheel.key(e)) {
         e.preventDefault()
         e.stopPropagation()
-        const all = Array.from(pick.querySelectorAll('button'))
-        const i = all.findIndex((b) => b === document.activeElement)
-        all[(i + all.length + (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1)) % all.length]?.focus({
-          preventScroll: true,
-        })
         return
       }
       if (!held) return

@@ -41,7 +41,7 @@ export type Frame = {
   width: number
   grade: { amount: number; blend: number; frost: number }
   seconds: number
-  fan: number
+  motor: Truck['motor']
 }
 const beamFields = ['keyLightPos', 'keyRight', 'keyTop', 'keyDirection', 'lampRight', 'lampTop', 'lampDirection']
 const white = { r: 1, g: 1, b: 1, a: 1 },
@@ -226,7 +226,7 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     e.setFloat4('dims', w, h, +p.open, p.damp)
     e.setFloat4('lampPos', p.lamp[0], p.lamp[1], p.lamp[2], p.lamp[3])
     e.setFloat4('heaterPos', p.lamp[4], p.lamp[5], p.lamp[6], p.lamp[7])
-    e.setFloat4('motion', p.seconds, p.fan, +p.overview, shadowScale)
+    e.setFloat4('motion', p.seconds, p.motor, +p.overview, shadowScale)
     e.setFloat4('cup', p.cup[0], p.cup[1], p.cup[2], p.cup[3])
     e.setFloat4('wet', p.wet[0], p.wet[1], p.wet[2], p.wet[3])
     e.setFloat4('planar', p.shiftX, p.shiftY, p.background, +p.ortho)

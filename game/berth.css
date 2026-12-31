@@ -1,0 +1,602 @@
+.cp-berth.cp-room {
+  --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right), 2vw);
+  --heel: max(env(safe-area-inset-bottom), 1.8dvh);
+  --switch: clamp(78px, 6.6vw, 103px);
+  --key-h: clamp(65px, 8dvh, 81px);
+  font-size: clamp(15px, 1em, 21px);
+  min-height: 0;
+  background: #081018;
+}
+.cp-berth .cp-scene {
+  width: 100vw;
+  height: 100dvh;
+  min-height: 0;
+  container-type: size;
+}
+.cp-berth .cp-interior,
+.cp-berth .cp-interior canvas,
+.cp-room.cp-berth .cp-controls {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  image-rendering: auto;
+}
+.cp-berth .cp-interior {
+  background: #101419;
+}
+.cp-berth .cp-interior:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0407096e, transparent 14% 70%, #04080bd9);
+  pointer-events: none;
+}
+.cp-berth .cp-controls {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  padding-bottom: calc(var(--heel) + 1.05em);
+  font-family: var(--serif);
+  color: #f6e9d0;
+  --margin: calc(var(--switch) * 2 + 63px + var(--edge));
+}
+.cp-berth .cp-station {
+  width: clamp(217px, 18vw, 266px);
+  position: absolute;
+  inset: var(--stage-top) auto auto var(--edge);
+  pointer-events: none;
+}
+.cp-station .cg-meter {
+  width: 100%;
+  z-index: 1;
+}
+.cp-stub {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  width: 89%;
+  margin: -13% 0 0 6%;
+  aspect-ratio: 2.21;
+  background: url('art/cabin-stub.webp') center/100% 100% no-repeat;
+  transform: rotate(-2.4deg);
+  color: #3d2414;
+  filter: var(--cast) var(--surface);
+}
+.cp-stub b,
+.cp-stub span {
+  position: absolute;
+  font: 700 7.1cqw/1.25 var(--serif);
+  top: 25%;
+  white-space: nowrap;
+}
+.cp-stub span {
+  top: 55%;
+  color: #182634;
+  font:
+    600 5.9cqw/1.35 'Beicang Sans',
+    sans-serif;
+}
+.cp-berth .cp-rail {
+  display: flex;
+  gap: 2px;
+  top: var(--stage-top);
+  right: calc(var(--stage-right) + 53px);
+  align-items: center;
+}
+.cp-berth .cp-rail .cp-handle,
+.cp-berth :is(.cp-cup, .cp-switch, .cp-ear, .cp-lamp, .cp-fold) {
+  --key: url('art/cabin-rocker.webp');
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  inset: auto;
+  isolation: isolate;
+  border: 0;
+  box-shadow: none;
+  color: #ffeece;
+  font: 700 0.95em/1.2 var(--serif);
+  text-shadow: 0 1px 3px #020304;
+  padding: 0 4px 4px;
+  white-space: nowrap;
+}
+.cp-room.cp-berth .cp-rail .cp-handle {
+  position: relative;
+  inset: auto;
+  min-height: 46px;
+  height: clamp(48px, 6vh, 60px);
+  padding: 0 16px 4px;
+  font-size: clamp(14px, 0.89em, 17px);
+}
+.cp-room.cp-berth .cp-rail .cp-leave {
+  --key: url('art/cabin-exit.webp');
+  width: 5.8em;
+  padding-bottom: 0;
+}
+.cp-berth :is(.cp-handle, .cp-cup, .cp-lamp, .cp-fold, .cp-rocker):before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  z-index: -1;
+  background: var(--key) center/100% 100% no-repeat;
+  filter: var(--cast) var(--surface);
+}
+.cp-room.cp-berth
+  button:is(.cp-handle, .cp-cup, .cp-lamp, .cp-fold, .cp-rocker):enabled:is(:hover, :focus-visible) {
+  background: transparent;
+  filter: brightness(1.18);
+}
+.cp-berth button:enabled:active:before {
+  transform: translateY(2px) scale(0.98);
+}
+#panels > .sheet.stage.camp:has(.cp-berth) > .fragment > header .icon-btn {
+  background: url('art/cabin-press.webp') center/100% 100% no-repeat;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 4px black);
+}
+.cp-berth .cp-controls :is(.cp-switch, .cp-ear, .cp-cup, .cp-lamp) {
+  position: absolute;
+  height: var(--key-h);
+  bottom: var(--heel);
+  width: var(--switch);
+  font-size: clamp(14px, min(1em, 1.3vw), 18px);
+}
+.cp-berth .cp-switch {
+  left: var(--edge);
+}
+.cp-berth .cp-ear {
+  left: calc(var(--edge) + var(--switch));
+}
+.cp-berth .cp-controls .cp-cup {
+  --key: url('art/cabin-press.webp');
+  display: grid;
+  place-items: center;
+  left: calc(var(--edge) + 2 * var(--switch) + 7px);
+  bottom: calc(var(--heel) + 0.5 * var(--key-h) - 24px);
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+.cp-berth .cp-cup svg {
+  width: 55%;
+}
+.cp-berth .cp-controls .cp-lamp {
+  --key: url('art/cabin-brake.webp');
+  right: var(--edge);
+  width: clamp(143px, 13vw, 207px);
+  height: calc(var(--key-h) * 1.22);
+  padding: 0 0 11px;
+  color: #201508;
+  font-size: clamp(15px, 1em, 19px);
+  font-weight: 900;
+  text-shadow: 0 1px #f7da926e;
+}
+.cp-berth .cp-controls .cp-lamp[disabled] {
+  color: #211709;
+  filter: saturate(0.38) brightness(0.9);
+}
+.cp-berth .cp-lamp small {
+  font:
+    700 0.84em/1.08 'Beicang Sans',
+    sans-serif;
+  margin-top: 2px;
+}
+.cp-room.cp-berth :is(.cp-message, .cp-thermo) {
+  position: static;
+  translate: none;
+  background: none;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  width: auto;
+  max-width: calc(100% - 2 * var(--margin));
+  text-align: center;
+  color: #ffeace;
+  font-size: 1em;
+  line-height: 1.48;
+  text-shadow:
+    0 1px 4px #050604,
+    0 0 7px #020306,
+    1px 1px 1px black;
+  box-shadow: none;
+}
+.cp-room.cp-berth .cp-thermo {
+  margin: 0 0 4px;
+  font:
+    500 0.87em/1.5 'Beicang Sans',
+    sans-serif;
+  color: #bfccca;
+}
+.cp-berth .cp-thermo b {
+  color: #dfc194;
+  font-weight: 500;
+}
+.cp-room.cp-berth .cp-message {
+  max-height: 4.44em;
+  overflow: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  text-wrap: balance;
+}
+.cp-berth.cp-room .cp-hit {
+  --x: 50%;
+  --y: 58%;
+  left: var(--x);
+  top: var(--y);
+  width: max-content;
+  max-width: 45%;
+  height: auto;
+  min-height: 51px;
+  padding: 0 10px;
+  line-height: 1;
+  font: 700 clamp(14px, 1em, 20px)/1.38 var(--serif);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  outline-offset: 1px;
+  border: none;
+  box-shadow: none;
+  background: none;
+  color: #f6e6c5;
+}
+.cp-room.cp-berth .cp-hit i,
+.cp-room.cp-berth .cp-hit:is(:hover, :focus-visible) i {
+  position: relative;
+  inset: auto;
+  translate: none;
+  font-size: 1em;
+  line-height: 1.3;
+  color: inherit;
+  background: radial-gradient(ellipse closest-side, #13131395, transparent);
+  padding: 2px 6px;
+  border: none;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 7px #100c05,
+    0 0 3px black,
+    0 2px 3px #080600,
+    0 1px #000;
+}
+.cp-room.cp-berth .cp-hit i:before {
+  content: '';
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  left: auto;
+  top: auto;
+  margin: 0 auto 3px;
+  border: 1.5px solid #f6dfa7;
+  box-shadow:
+    0 0 1px 1px #160b04,
+    0 1px 5px #111;
+  background: radial-gradient(circle, #ffe7af 15%, #160f0866 22%, transparent 41%);
+  transition: transform 0.18s var(--snap);
+}
+.cp-room.cp-berth .cp-hit:is([aria-pressed='true'], :hover, :focus-visible) {
+  color: #ffcc7e;
+}
+.cp-room.cp-berth .cp-hit:is([aria-pressed='true'], :hover, :focus-visible) i:before {
+  background: radial-gradient(circle, #ffbd5e 35%, #271708aa 45%, #27170866 66%);
+  border-color: #ffc96d;
+  box-shadow:
+    0 0 2px 1px #140b02,
+    0 0 8px #ea892b;
+}
+.cp-room.cp-berth .cp-hit:is(:hover, :focus-visible) i:before {
+  transform: scale(1.24);
+}
+.cp-room.cp-berth .cp-hook {
+  --x: 77%;
+  --y: 27%;
+}
+.cp-room.cp-berth .cp-heater {
+  --x: 30%;
+  --y: 39%;
+}
+.cp-room.cp-berth .cp-seat {
+  --x: 70%;
+  --y: 46%;
+}
+.cp-room.cp-berth .cp-bed {
+  --x: 50%;
+  --y: 66%;
+}
+.cp-room.cp-berth .cp-front {
+  --x: 59%;
+  --y: 62%;
+}
+.cp-room.cp-berth .cp-rear {
+  --x: 41%;
+  --y: 78%;
+}
+.cp-room.cp-berth .cp-hit[data-anchored] {
+  left: var(--unit-x);
+  top: calc(var(--unit-y) + 11px);
+}
+.cp-berth .cp-panel {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  width: min(96%, 472px, 100dvh);
+  aspect-ratio: 389 / 199;
+  color: #f8e6c4;
+  background: url('art/cabin-thermostat.webp') center/100% 100% no-repeat;
+  filter: drop-shadow(0 13px 14px #070401bd);
+  container-type: inline-size;
+  z-index: 3;
+}
+.cp-panel b,
+.cp-panel samp,
+.cp-panel em,
+.cp-panel .cp-fold {
+  position: absolute;
+  top: 26%;
+  translate: -50% -50%;
+  white-space: nowrap;
+}
+.cp-panel b {
+  left: 54.7%;
+  font: 900 4.33cqw/1.13 var(--serif);
+  color: #382413;
+  text-shadow: 0 1px #ffe9b7;
+}
+.cp-panel samp {
+  left: 24.6%;
+  font:
+    600 6cqw/1 'Zeyin Mono',
+    monospace;
+  text-shadow:
+    0 0 3px #fc9138,
+    0 0 13px #ed7c2682;
+  color: #ffb469;
+}
+.cp-panel:has(em) samp {
+  top: 22.3%;
+  font-size: 4.9cqw;
+}
+.cp-panel em {
+  left: 24.6%;
+  top: 30.6%;
+  font:
+    700 3.32cqw/1 'Beicang Sans',
+    sans-serif;
+  color: #f8c592;
+}
+.cp-berth .cp-panel .cp-fold {
+  position: absolute;
+  width: 18%;
+  height: 22%;
+  top: 26%;
+  left: 79%;
+  font: 700 4cqw/1 var(--serif);
+  padding: 0 0 1%;
+}
+.cp-rockers {
+  position: absolute;
+  inset: 41% 11.5% 16.5%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1%;
+  pointer-events: auto;
+}
+.cp-room.cp-berth .cp-rocker {
+  --key: url('art/cabin-rocker.webp');
+  position: relative;
+  isolation: isolate;
+  padding: 3% 0 0;
+  color: #ded3bd;
+  min-height: 44px;
+  font: 800 clamp(14px, 4.1cqw, 21px)/1.1 var(--serif);
+  text-shadow: 0 1px 2px black;
+  white-space: nowrap;
+}
+.cp-room.cp-berth .cp-rocker:before {
+  filter: brightness(0.93);
+}
+.cp-room.cp-berth .cp-rocker[aria-pressed='true'] {
+  --key: url('art/cabin-pushed.webp');
+  opacity: 1;
+  color: #ffcf82;
+}
+.cp-rocker[aria-pressed='true'] span {
+  position: absolute;
+  left: 33%;
+  top: 12%;
+  width: 34%;
+  height: 4%;
+  border-radius: 2px;
+  background: #ffb854;
+  box-shadow: 0 0 7px #ff942c;
+}
+@media (max-width: 880px) {
+  .cp-berth.cp-room {
+    --switch: 72px;
+    --edge: max(8px,env(safe-area-inset-left),env(safe-area-inset-right));
+    --key-h: 60px;
+  }
+  .cp-berth .cp-station {
+    width: 181px;
+  }
+  .cp-room.cp-berth .cp-rail .cp-handle {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+  .cp-room.cp-berth .cp-rail .cp-leave {
+    width: 72px;
+  }
+  .cp-room.cp-berth .cp-controls .cp-lamp {
+    width: 135px;
+    font-size: 15px;
+  }
+  .cp-room.cp-berth .cp-thermo {
+    font-size: 13px;
+  }
+  .cp-room.cp-berth .cp-message {
+    font-size: clamp(14px, 1em, 17px);
+  }
+  .cp-berth .cp-controls {
+    padding-bottom: calc(var(--heel) + 0.3em);
+  }
+}
+@media (max-width: 710px) and (min-height: 421px) {
+  .cp-berth .cp-controls {
+    --margin: 12px;
+    padding-bottom: calc(var(--heel) + var(--key-h) + 13px);
+  }
+  .cp-room.cp-berth .cp-rear {
+    --x: 35%;
+    --y: 68%;
+  }
+  .cp-room.cp-berth .cp-front {
+    --x: 64%;
+    --y: 55%;
+  }
+  .cp-room.cp-berth .cp-heater {
+    --x: 28%;
+    --y: 42%;
+  }
+  .cp-berth .cp-panel {
+    top: 44%;
+  }
+}
+@media (max-width: 485px) {
+  .cp-berth.cp-room {
+    --switch: 21.8vw;
+    --key-h: clamp(55px,16vw,68px);
+  }
+  .cp-berth .cp-station {
+    width: min(51vw, 204px);
+    left: 2px;
+  }
+  .cp-berth .cp-stub {
+    width: 103%;
+    margin: -14% 0 0 1%;
+  }
+  .cp-berth .cp-rail {
+    flex-direction: column;
+    align-items: flex-end;
+    right: calc(var(--stage-right) + 46px);
+    gap: 0;
+  }
+  .cp-room.cp-berth .cp-rail .cp-again {
+    right: -44px;
+    width: 106px;
+  }
+  .cp-room.cp-berth .cp-hit {
+    font-size: clamp(14px, 0.95em, 17px);
+    padding-inline: 2px;
+  }
+  .cp-room.cp-berth .cp-controls .cp-lamp {
+    width: 36.7vw;
+    font-size: clamp(12px, 4vw, 16px);
+  }
+  .cp-room.cp-berth .cp-controls .cp-cup {
+    width: 44px;
+    height: 44px;
+    left: calc(2 * var(--switch) + var(--edge));
+    bottom: calc(var(--heel) + var(--key-h) / 2 - 22px);
+  }
+  .cp-room.cp-berth .cp-controls :is(.cp-ear, .cp-switch) {
+    font-size: clamp(13px, 4.12vw, 16px);
+  }
+  .cp-room.cp-berth .cp-hook {
+    --x: 77%;
+    --y: 31%;
+  }
+  .cp-room.cp-berth .cp-message {
+    line-height: 1.35;
+    max-height: 4.05em;
+  }
+}
+@media (max-height: 420px) {
+  .cp-berth.cp-room {
+    --edge: max(6px,env(safe-area-inset-left));
+    --switch: 65px;
+    --key-h: 52px;
+    --heel: max(4px, env(safe-area-inset-bottom));
+  }
+  .cp-berth .cp-station {
+    width: 150px;
+    top: 5px;
+    left: 5px;
+    display: flex;
+    align-items: flex-start;
+  }
+  .cp-berth .cp-stub {
+    flex: none;
+    width: 106%;
+    margin: -6px 0 0 -7px;
+    transform: rotate(1deg);
+  }
+  .cp-berth .cg-meter {
+    flex: none;
+  }
+  .cp-berth .cp-controls {
+    --margin: calc(var(--edge) + 160px);
+    padding-bottom: var(--heel);
+  }
+  .cp-room.cp-berth :is(.cp-message, .cp-thermo) {
+    line-height: 1.23;
+    font-size: 13px;
+  }
+  .cp-room.cp-berth .cp-message {
+    max-height: 3.7em;
+  }
+  .cp-room.cp-berth .cp-thermo {
+    margin: 0 0 2px;
+  }
+  .cp-room.cp-berth .cp-controls .cp-lamp {
+    width: 122px;
+    font-size: 13px;
+  }
+  .cp-room.cp-berth .cp-controls .cp-cup {
+    width: 44px;
+    height: 44px;
+    left: calc(2 * var(--switch) + var(--edge));
+    bottom: calc(var(--heel) + 4px);
+  }
+  .cp-room.cp-berth .cp-controls :is(.cp-ear, .cp-switch) {
+    font-size: 13px;
+  }
+  .cp-room.cp-berth .cp-hit {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .cp-room.cp-berth .cp-rear {
+    --x: 37%;
+    --y: 70%;
+  }
+  .cp-room.cp-berth .cp-front {
+    --x: 62%;
+    --y: 56%;
+  }
+  .cp-room.cp-berth .cp-heater {
+    --x: 27%;
+    --y: 43%;
+  }
+  .cp-room.cp-berth .cp-hook {
+    --x: 77%;
+    --y: 32%;
+  }
+  .cp-room.cp-berth .cp-seat {
+    --x: 76%;
+    --y: 52%;
+  }
+  .cp-berth .cp-panel {
+    top: 49%;
+    width: min(88vw, 92dvh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-room.cp-berth .cp-hit i:before {
+    transition: none;
+  }
+}

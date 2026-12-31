@@ -14,12 +14,11 @@ import {
   type FitType,
   type FitPlan,
 } from './fit-space.ts'
-import { installedRail, type BatteryRail, type VehiclePowerState } from './vehicle-power.ts'
+import { installedRail, type BatteryRail } from './vehicle-power.ts'
 import type { Bedding } from './handling'
 import type { WorldState } from './state'
 import { assertRule } from './rejection.ts'
 
-export type CabinOwner = WorldState & Pick<VehiclePowerState, 'retrofit' | 'cabinAir'>
 type Tools = {
   advance(s: WorldState, minutes: number, kind: 'handling'): void
   delay(s: WorldState, action: 'move'): number
@@ -40,11 +39,11 @@ const supplies = {
 const goods = { cell: 'd17', strip: 'd91', mug: 'd32' } as const
 const product = (s: WorldState, id: string) => !!s.provisions?.goods?.[id]?.qty
 
-export function carriedFasteners(s: CabinOwner): FitFix[] {
+export function carriedFasteners(s: WorldState): FitFix[] {
   return (Object.keys(supplies) as FitFix[]).filter((fix) => product(s, supplies[fix]))
 }
 
-export function ownedFittings(s: CabinOwner): Record<FitType, boolean> {
+export function ownedFittings(s: WorldState): Record<FitType, boolean> {
   const fan = !!s.cabinAir && s.cabinAir.fan !== 'none'
   return {
     bin: !!s.pantry?.box,
@@ -70,13 +69,13 @@ export const inUse = (s: WorldState, id: string) =>
     ({ t }) => Object.hasOwn(goods, t) && goods[t as keyof typeof goods] === id
   )
 const foldItem: (item: FitItem) => FitItem = folded
-export function currentPlan(s: CabinOwner): FitPlan {
+export function currentPlan(s: WorldState): FitPlan {
   return s.fitout ?? { ...V.empty(), pack: installedRail(s) === 'wall' }
 }
 
 const fact = (message: string) =>
   message.replace(/[，。](先把|试试|移高|往高处|加密|换个|给固定点).*/, '').replace(/。$/, '')
-function issue(s: CabinOwner, plan: FitPlan, rail = installedRail(s) ?? undefined): string {
+function issue(s: WorldState, plan: FitPlan, rail = installedRail(s) ?? undefined): string {
   const invalid = V.validate(plan)
   if (invalid) return fact(invalid)
   if (plan.pack !== (rail === 'wall')) return '驻车电源座位置不符'
@@ -105,7 +104,7 @@ function issue(s: CabinOwner, plan: FitPlan, rail = installedRail(s) ?? undefine
   return fact(gearConflict('thin', s.bed, s.locker, rail, plan))
 }
 
-export function replaceBedding(s: CabinOwner, bed: Extract<Bedding, 'roll' | 'upright' | 'folded'>) {
+export function replaceBedding(s: WorldState, bed: Extract<Bedding, 'roll' | 'upright' | 'folded'>) {
   if (s.fitout) {
     const mat = s.fitout.items.find((item) => item.t === 'mat')
     const plan = mat ? removeItem(s.fitout, mat.id) : s.fitout
@@ -118,14 +117,14 @@ export function replaceBedding(s: CabinOwner, bed: Extract<Bedding, 'roll' | 'up
   return ''
 }
 
-export function mountIssue(s: CabinOwner, rail: BatteryRail = 'wall') {
+export function mountIssue(s: WorldState, rail: BatteryRail = 'wall') {
   if (!s.fitout) return ''
   if (rail === 'tail' && s.fitout.links.heat) return '暖器专线还接在壁座上。'
   const reason = issue(s, { ...s.fitout, pack: rail === 'wall' }, rail)
   return reason ? reason + '。' : ''
 }
 
-export function validFitout(s: CabinOwner) {
+export function validFitout(s: WorldState) {
   const p = s.fitout
   const remainder = s.portableRemainder
   if (
@@ -142,7 +141,7 @@ export function validFitout(s: CabinOwner) {
 function position(o: FitItem, { f, u, v, z, turn }: Position): FitItem {
   return { ...o, f, u, v, z, turn }
 }
-function place(s: CabinOwner, p: FitPlan, cmd: Position): Work {
+function place(s: WorldState, p: FitPlan, cmd: Position): Work {
   const install = cmd._tag === 'Install'
   const item: FitItem | undefined = install ? V.create(p, cmd.t, cmd.f) : p.items.find((o) => o.id === cmd.id)
   assertRule(item, '手上是空的。')
@@ -168,7 +167,7 @@ function place(s: CabinOwner, p: FitPlan, cmd: Position): Work {
   return { plan: putItem(p, next), receipt, minutes }
 }
 
-function work(s: CabinOwner, p: FitPlan, cmd: LayoutChange): Work {
+function work(s: WorldState, p: FitPlan, cmd: LayoutChange): Work {
   switch (cmd._tag) {
     case 'Install':
     case 'Place':
@@ -242,19 +241,19 @@ function work(s: CabinOwner, p: FitPlan, cmd: LayoutChange): Work {
   }
 }
 
-export function tryFit(s: CabinOwner, cmd: LayoutChange): Result.Result<Work, string> {
+export function tryFit(s: WorldState, cmd: LayoutChange): Result.Result<Work, string> {
   const order = work(s, currentPlan(s), cmd)
   const problem = issue(s, order.plan)
   return problem ? Result.fail(problem) : Result.succeed(order)
 }
-export function applyFit(s: CabinOwner, p: FitPlan) {
+export function applyFit(s: WorldState, p: FitPlan) {
   const mat = p.items.find((i) => i.t === 'mat')
   if (mat) s.bed = mat.fold ? 'upright' : 'mat'
   if (p.items.length) s.fitout = p
   else delete s.fitout
   if (s.retrofit?.preheatUntil && (!p.links.heat || !connections(s).heater)) delete s.retrofit.preheatUntil
 }
-export function arrangeCabin(s: CabinOwner, cmd: FitCommand, tools: Tools) {
+export function arrangeCabin(s: WorldState, cmd: FitCommand, tools: Tools) {
   assertRule((s.garage?.type ?? 'thin') === 'thin', '孔距和车厢对不上。')
   assertRule(!s.loaded, '车里还有货。')
   if (cmd._tag === 'Heat') {
@@ -288,7 +287,7 @@ export function arrangeCabin(s: CabinOwner, cmd: FitCommand, tools: Tools) {
   tools.note(s, '车厢', receipt)
 }
 
-export function moveBedding(s: CabinOwner) {
+export function moveBedding(s: WorldState) {
   const mat = s.fitout?.items.find((o) => o.t === 'mat')
   if (!mat) return false
   const result = tryFit(s, { _tag: 'Fold', id: mat.id })
@@ -296,7 +295,7 @@ export function moveBedding(s: CabinOwner) {
   applyFit(s, result.success.plan)
   return true
 }
-export function checkClearance(s: CabinOwner) {
+export function checkClearance(s: WorldState) {
   if (!s.fitout) return
   const reason = gearConflict('thin', s.bed, s.locker, s.retrofit?.rail, s.fitout)
   assertRule(!reason, reason)

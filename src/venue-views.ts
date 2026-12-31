@@ -5,7 +5,6 @@ import { active, venueKeys, type VenueKey } from './venues.ts'
 type Scene = WorldState & {
   bench?: unknown
   shift?: unknown
-  retrofitShift?: { from: 'air' | 'retrofit' | 'energy' }
   hikeShift?: { from: boolean }
   transitShift?: { kind: string }
   mobileShift?: { plan: string }

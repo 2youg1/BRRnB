@@ -1,202 +1,17 @@
 import { coachPass, engineFor, type Frame } from './coach-pass'
 import { lighting, drinkLight, type CoachModel } from './coach-model'
 import { assemble, cabinScene } from './coach-parts'
-import {
-  visibleGrip,
-  type Search,
-  cast,
-  picture,
-  bench,
-  preset,
-  type Camera,
-  type Orbit,
-  type Lens,
-} from './angles'
+import { visibleGrip, faceGrip, cast, picture, bench, preset, type Camera, type Orbit } from './angles'
 import type { CabinStage, EngineScript, Motion, VehicleRenderer } from './coachwork'
 import { xyz } from '../prototypes/cabin/fittings.js'
 import type { Truck } from './vehicle'
 import { playback, animateScene } from '../prototypes/cabin/motion.js'
 import { putItem } from './fit-space'
 import { pos } from '../prototypes/cabin/layout.js'
+import { alignBerth } from './berth-projection'
+import { control } from './cabin-touch'
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-type Contact = { x: number; y: number; drag: boolean; lift: boolean }
-type Hit = ReturnType<typeof cast>
-const isLens = (key: string | undefined): key is Lens =>
-  key === 'berth' || key === 'rear' || key === 'top' || key === 'home' || key === 'street'
-
-function control(
-  host: HTMLElement,
-  canvas: HTMLCanvasElement,
-  orbit: Orbit,
-  request: () => void,
-  pick: (x: number, y: number) => Hit | undefined,
-  signal: AbortSignal
-) {
-  const buttons = host.closest('.cg-bay')?.querySelectorAll<HTMLButtonElement>('[data-lens]') ?? []
-  const contacts = new Map<number, Contact>()
-  const refresh = () => {
-    host.dataset.camera = orbit.lens
-    for (const b of buttons)
-      if (isLens(b.dataset.lens)) b.setAttribute('aria-pressed', String(b.dataset.lens === orbit.lens))
-  }
-  const look = (lens: Lens) => {
-    Object.assign(orbit, preset(lens))
-    refresh()
-    request()
-  }
-  const turn = () => host.dispatchEvent(new Event('coachturn', { bubbles: true }))
-  const zoom = (factor: number) => {
-    turn()
-    orbit.zoom = clamp(orbit.zoom * factor, 0.72, 2.6)
-    request()
-  }
-  const rotate = (dx: number, dy: number) => {
-    if (orbit.lens === 'top') return
-    turn()
-    orbit.yaw += dx
-    const inVan = orbit.lens === 'berth' || orbit.lens === 'rear'
-    orbit.pitch = clamp(orbit.pitch + dy, inVan ? -1.4 : 0.02, 1.51)
-    request()
-  }
-  const gap = () => {
-    const [a, b] = contacts.values()
-    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
-  }
-  canvas.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (e.button !== 0 || contacts.size >= 2) return
-      canvas.setPointerCapture(e.pointerId)
-      const lift = !!host.dataset.grasp && hit(e)?.handle === host.dataset.grasp
-      contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, drag: false, lift })
-      if (contacts.size === 2)
-        for (const hand of contacts.values()) {
-          hand.drag = true
-          hand.lift = false
-        }
-    },
-    { signal }
-  )
-  canvas.addEventListener(
-    'pointermove',
-    (e) => {
-      const hand = contacts.get(e.pointerId)
-      if (!hand) {
-        if (e.pointerType === 'mouse' && !host.dataset.aim) hover(e)
-        return
-      }
-      const dx = e.clientX - hand.x,
-        dy = e.clientY - hand.y
-      if (!hand.drag && Math.abs(dx) + Math.abs(dy) < 5) return
-      const before = contacts.size === 2 ? gap() : 0
-      hand.drag = true
-      hand.x = e.clientX
-      hand.y = e.clientY
-      if (hand.lift && host.dataset.grasp) {
-        hand.lift = false
-        host.dispatchEvent(new Event('coachlift', { bubbles: true }))
-      }
-      if (host.dataset.aim) {
-        if (!before) tap(e)
-        return
-      }
-      if (before) zoom(gap() / before)
-      else rotate(-dx * 0.007, -dy * 0.007)
-    },
-    { signal }
-  )
-  canvas.addEventListener('lostpointercapture', (e) => contacts.delete(e.pointerId), { signal })
-  let pointer = 0
-  function hover(e: PointerEvent) {
-    if (pointer) return
-    pointer = requestAnimationFrame(() => {
-      pointer = 0
-      if (signal.aborted || contacts.size || host.dataset.aim) return
-      const target = hit(e)
-      const reachable = !!target && /^(obj\d+|cage\d+|bed|locker)$/.test(target.handle)
-      host.toggleAttribute('data-pull', reachable && target.handle === host.dataset.grasp)
-      host.toggleAttribute('data-reach', reachable)
-    })
-  }
-  signal.addEventListener('abort', () => cancelAnimationFrame(pointer), { once: true })
-  function hit(e: PointerEvent) {
-    const b = canvas.getBoundingClientRect()
-    return pick(((e.clientX - b.left) * 2) / b.width - 1, 1 - ((e.clientY - b.top) * 2) / b.height)
-  }
-  function tap(e: PointerEvent) {
-    const target = hit(e)
-    if (target) host.dispatchEvent(new CustomEvent('coachpick', { detail: target, bubbles: true }))
-  }
-  canvas.addEventListener(
-    'pointerup',
-    (e) => {
-      const hand = contacts.get(e.pointerId)
-      contacts.delete(e.pointerId)
-      if (hand && !hand.drag) tap(e)
-    },
-    { signal }
-  )
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      zoom(Math.exp(-clamp(e.deltaY, -180, 180) * 0.0014))
-    },
-    { signal, passive: false }
-  )
-  const keys: Record<string, () => void> = {
-    ArrowLeft: () => rotate(0.14, 0),
-    ArrowRight: () => rotate(-0.14, 0),
-    ArrowUp: () => rotate(0, -0.12),
-    ArrowDown: () => rotate(0, 0.12),
-    Home: () => look('home'),
-    '+': () => zoom(1.16),
-    '=': () => zoom(1.16),
-    '-': () => zoom(1 / 1.16),
-  }
-  host.addEventListener(
-    'keydown',
-    (e) => {
-      if (!Object.hasOwn(keys, e.key) || e.altKey || e.ctrlKey || e.metaKey) return
-      e.preventDefault()
-      e.stopPropagation()
-      keys[e.key]()
-    },
-    { signal }
-  )
-  for (const b of buttons) {
-    const key = b.dataset.lens
-    if (isLens(key)) b.addEventListener('click', () => look(key), { signal })
-    if (key === 'out' || key === 'in')
-      b.addEventListener('click', () => zoom(key === 'in' ? 1.16 : 1 / 1.16), { signal })
-  }
-  refresh()
-}
-
-function alignHeater(host: HTMLElement, truck: Truck, camera: Camera, geometry: CoachModel) {
-  const button = host.parentElement?.querySelector<HTMLElement>('.cp-heater')
-  if (!button) return
-  const unit = truck.fitout?.items.find((item) => item.t === 'heater')
-  const at = visibleGrip(camera, geometry.solids, unit ? 'obj' + unit.id : 'heater')
-  button.removeAttribute('data-anchored')
-  if (!at || host.clientWidth < 650 || host.clientHeight < 440) return
-  const x = host.clientWidth * at.x
-  const y = host.clientHeight * at.y
-  if (x < 90 || x > host.clientWidth - 90 || y < 80 || y > host.clientHeight - 125) return
-  button.style.setProperty('--unit-x', x + 'px')
-  button.style.setProperty('--unit-y', y + 'px')
-  button.dataset.anchored = ''
-  const label = button.getBoundingClientRect()
-  for (const other of host.parentElement?.querySelectorAll('.cp-hit:not(.cp-heater) i') ?? []) {
-    const r = other.getBoundingClientRect()
-    if (r.left < label.right && r.right > label.left && r.bottom > label.top && r.top < label.bottom) {
-      button.removeAttribute('data-anchored')
-      break
-    }
-  }
-}
-
 function createVehicle(): VehicleRenderer {
   const canvas = document.createElement('canvas')
   canvas.className = 'van-canvas'
@@ -249,6 +64,8 @@ function createVehicle(): VehicleRenderer {
       refine = 0
     let geometry: CoachModel | undefined, frame: Frame | undefined, camera: Camera | undefined
     const surface: CabinStage = host
+    let viewportWidth = 0,
+      viewportHeight = 0
     let editing = surface.preview
     let installed: ReturnType<typeof cabinScene> | undefined
     let stamp = 0
@@ -264,15 +81,6 @@ function createVehicle(): VehicleRenderer {
     if (carry) host.dataset.moving = ''
     if (!still && prior?.fitout && t.fitout)
       playback({ current: prior.fitout }, movement, 'fold', performance.now())
-    host.addEventListener(
-      'coachaim',
-      () => {
-        editing = surface.preview
-        stamp++
-        interact()
-      },
-      { signal }
-    )
     function render(now: number) {
       raf = 0
       if (signal.aborted || !host.isConnected || !host.clientWidth || !host.clientHeight || engine.isDisposed)
@@ -357,11 +165,12 @@ function createVehicle(): VehicleRenderer {
           cup: drinkLight(scene),
           wet: boots ? [...xyz(pos(boots) as [number, number, number]), t.dampness] : [0, 0, 0, 0],
           seconds: 0,
-          fan: 0,
+          motor: t.motor,
         }
         signature = id
       }
-      if (live) host.dataset.light = !t.night ? 'day' : frame.lamp[3] > 0 || frame.lamp[7] > 0 ? 'lit' : 'night'
+      if (live || mode === 'camp')
+        host.dataset.light = !t.night ? 'day' : frame.lamp[3] > 0 || frame.lamp[7] > 0 ? 'lit' : 'night'
       camera = aim
       if (!reuse) {
         rendered = undefined
@@ -373,7 +182,12 @@ function createVehicle(): VehicleRenderer {
         }
         if (key) rendered = { key, geometry, frame }
       }
-      if (mode === 'camp' && !moving) alignHeater(host, t, aim, geometry)
+      if (mode === 'camp' && !moving) alignBerth(host, t, aim, geometry)
+      if (live && (w !== viewportWidth || h !== viewportHeight)) {
+        viewportWidth = w
+        viewportHeight = h
+        surface.hand?.project()
+      }
       host.dataset.ready = ''
       if (moving) {
         host.dataset.moving = ''
@@ -416,19 +230,32 @@ function createVehicle(): VehicleRenderer {
         signal
       )
     if (live)
-      host.addEventListener(
-        'coachfind',
-        (e) => {
-          const target = (e as CustomEvent<Search>).detail
-          if (camera && geometry) target.at = visibleGrip(camera, geometry.solids, target.handle)
+      surface.view = {
+        find(handle) {
+          return camera && geometry ? visibleGrip(camera, geometry.solids, handle) : undefined
         },
-        { signal }
-      )
+        face(handle) {
+          if (!camera || !geometry || editing) return
+          const at = visibleGrip(camera, geometry.solids, handle)
+          if (at) return at
+          const target = faceGrip(camera, orbit, geometry.solids, handle)
+          if (!target) return
+          Object.assign(orbit, target)
+          interact()
+          return { x: 0.5, y: 0.5 }
+        },
+        aim() {
+          editing = surface.preview
+          stamp++
+          interact()
+        },
+      }
     const observer = new ResizeObserver(request)
     observer.observe(host)
     request()
     return () => {
       session.abort()
+      delete surface.view
       draw = undefined
       observer.disconnect()
       window.clearTimeout(refine)

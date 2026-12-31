@@ -1,3 +1,7 @@
+import type { Cabin, CabinAir } from './cabin-air-state'
+import type { PlatformState, PickupShift } from './platform-state'
+import type { WorkOrder } from './power-bay-order'
+import type { RetrofitState } from './vehicle-power'
 import type { FitPlan } from './fit-space'
 import type { Bedding, Locker } from './handling'
 import type { OpeningScene } from './calendar'
@@ -104,6 +108,14 @@ export type WorldState = {
   bed: Bedding
   locker: Locker
   fitout?: FitPlan
+  cabin?: Cabin
+  cabinAir?: CabinAir
+  retrofit?: RetrofitState
+  retrofitShift?: WorkOrder
+  platform?: PlatformState
+  pickupShift?: PickupShift
+  grocer?: { day: number; sold: Record<string, number> }
+  soupStubs?: Record<number, number>
   kitchen?: { boxes: { bowl?: string }[] }
   portableRemainder?: number
   pantry?: { box: boolean; bag: boolean }

@@ -31,9 +31,15 @@ def photo(game, name):
     assert clip == dict(x=0, y=0, **page.viewport_size)
     assert not page.locator("#panels > .veil, #panels > [role=dialog]").count()
     assert not page.locator("#world").is_visible()
-    assert stage.locator("canvas").evaluate(
-        "el => el.getContext('2d').getImageData(370,200,1,1).data[3]===255"
-    )
+    interior = stage.locator(".cp-interior")
+    if interior.count():
+        interior.locator("canvas.van-canvas").wait_for()
+        page.locator(".cp-interior[data-ready]").wait_for()
+        assert interior.bounding_box() == clip
+    else:
+        assert stage.locator("canvas").evaluate(
+            "el => el.getContext('2d').getImageData(370,200,1,1).data[3]===255"
+        )
     page.wait_for_timeout(320)
     page.screenshot(path=web["root"] / "local" / ("camp-" + name + ".png"), clip=clip)
     assert page.evaluate("key => W.validSave(JSON.parse(localStorage.getItem(key)))", key)

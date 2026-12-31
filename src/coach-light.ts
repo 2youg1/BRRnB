@@ -76,13 +76,6 @@ void main(){
  vec3 n=tint.w==31.||tint.w==32.?normal/size:normal;
  wear=local/size;
  localPos=local;
- if(tint.w==33.){
-  float c=cos(motion.y),s=sin(motion.y);
-  mat2 turn=mat2(c,s,-s,c);
-  vec2 arm=vec2(.052032,-.017822);
-  local.xy=turn*(local.xy+arm)-arm;
-  n.xy=turn*n.xy;
- }
  worldPos=center.xyz+basis*local;
  axis=basis*n;
  colorTag=tint;

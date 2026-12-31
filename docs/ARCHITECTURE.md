@@ -17,6 +17,8 @@
 
 新规则先写可重放的领域命令，参数从 Effect Schema 推导。[车厢操作](../src/fit-command.ts)展示了如何用带标签的联合类型区分装入、挪动、接线和扣箱。固定值和当地时刻由规则读取，禁止从 DOM 或系统时钟拼出结算数据。增加规则时同步核对[命令行入口](CORE.md)、[存档](SAVES.md)和[整季回放](REPLAY.md)。
 
+[世界状态](../src/state.ts)直接引用[取件单](../src/platform-state.ts)、[施工单](../src/power-bay-order.ts)和[车厢读数](../src/cabin-air-state.ts)的类型。存档形状由各自的 Schema 推导，金额、工序、格口占用等跨字段约束由领域规则核对。直接写 `Schema.Struct` 等成员访问，方便打包器裁掉用不到的解码器。
+
 [拒绝](../src/rejection.ts)表示操作在当前状态下无法开始，由 `W.step` 原样交回玩家进度。已经动过手的结果用规则事件记录。例如[试装](../src/fitout.ts)用 `Result` 区分装好与碰壁，两者都经过[世界时钟](../src/clock.ts)。程序异常沿调用链交给[玩家操作入口](../src/player.ts)上报。文件读取和渲染器等外部资源各自有可取消的 Effect 作用域，避免把句柄和异步任务放进世界存档。
 
 ### 三种容易混淆的边界
@@ -56,6 +58,8 @@
 ## 改动落点
 
 [正式版车厢](CARGO.md)从 [vehicle.ts](../src/vehicle.ts) 读取实物、涂装、光照和运单。首次进车时，[车辆视图](../src/vehicle-view.ts)按需加载 [Babylon.js 渲染器](../src/babylon.ts)，使用 WebGL 2。各场景共用画布与实例缓冲区。离开时先解除输入和尺寸监听，空闲 45 秒后释放引擎。
+
+[手势](../src/cabin-touch.ts)区分环顾、点选、按住和双指缩放。[工具袋](../src/tool-roll.ts)和[物件动作](../src/cabin-wheel.ts)只负责选择与瞄准，实际提交由[车厢操作界面](../src/cabin-editor.ts)发出。[夜宿时](../src/berth-projection.ts)从同一份车内几何投影铺位、暖器和帘子。落点被遮住或与仪表重叠时，保留床边的操作入口。
 
 [车居篇设计提案](CABIN-DESIGN.md)讨论 2D 城市与 3D 车厢的边界、自由镜头、生活与建造、局部保温和制作排期。[独立 WebGPU 样车](../prototypes/cabin/winter.html)沿用开局空短厢。[空间与货运](../prototypes/cabin/layout.js)、[固定与下垂](../prototypes/cabin/spans.js)及[背包用量](../prototypes/cabin/materials.js)独立于渲染。样车可以从玩家选择的导出文件读取五金和储能箱的数量，不写入正式存档。
 

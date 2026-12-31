@@ -169,6 +169,23 @@ function limits() {
   const midnight = wait(bed)
   assert.equal(W.day(midnight), 2)
   assert.equal(station.visit(midnight, go).bedding, 'mat')
+  const trip = require('./follow-route.js')(order(at(), { t01: 1 }), 'travel', 1)
+  assert.ifError(trip.error)
+  const town = order(trip.s, { t01: 1 })
+  assert.deepEqual(
+    P.orders(town).map(({ zone, slot }) => [zone, slot]),
+    [
+      [0, 5],
+      [1, 5],
+    ]
+  )
+  assert.deepEqual(
+    Pickup.local(town).map((q) => q.id),
+    [2]
+  )
+  const old = copy(town)
+  old.platform.orders[1].slot = 6
+  assert.equal(Pickup.local(Slot.decode(JSON.stringify(old)))[0].slot, 6)
   const legacy = order(order(order(at(), { t01: 1 }), { t01: 1 }), { t01: 1 })
   for (const row of legacy.platform.orders) {
     delete row.slot
@@ -177,6 +194,9 @@ function limits() {
   assert.ok(Slot.decode(JSON.stringify(legacy)))
   const doors = P.orders(legacy).map((q) => q.slot)
   assert.equal(new Set(doors).size, 3)
+  const conflict = copy(legacy)
+  for (const row of conflict.platform.orders) row.slot = doors[0]
+  assert.ok(!W.validSave(conflict))
   const dropped = go(legacy, 'platform', 'drop', 1)
   assert.deepEqual(
     P.orders(dropped).map((q) => q.slot),
@@ -212,6 +232,9 @@ function interruptions() {
   assert.equal(P.food(black).length, 2)
   const returning = room(die, 'leave')
   returning.t = first(returning).expires - first(returning).seconds
+  const lastSecond = station.visit({ ...returning, t: returning.t - 1 }, go)
+  assert.equal(lastSecond.t, first(returning).expires - 1)
+  assert.equal(P.food(lastSecond)[0].expires, lastSecond.t + 1)
   refuse(returning, 'pickup', 'open', '1.5')
   const expired = go(returning, 'wait', 30)
   assert.equal(P.orders(expired).length, 0)

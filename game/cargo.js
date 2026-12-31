@@ -15,7 +15,8 @@
       board,
       Motorpool.badgeNumber(s),
       Motorpool.emblem(paint.style),
-      globalThis.Film?.profile(W.minute(s), Film.load()) ?? { amount: 0, blend: 0, frost: 0 }
+      globalThis.Film?.profile(W.minute(s), Film.load()) ?? { amount: 0, blend: 0, frost: 0 },
+      CabinAir.motor(s)
     )
   }
   function own(s) {
