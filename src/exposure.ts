@@ -42,7 +42,7 @@ type Environment = {
   forecast?(s: State): { storm: boolean }
   note?(s: State, title: string, text: string): void
 }
-type Actions = Environment & {
+export type ExposureActions = Environment & {
   note(s: State, title: string, text: string): void
   pay(s: State, title: string, cost: number): void
   advance(s: State, minutes: number): void
@@ -80,7 +80,7 @@ type Dependencies = {
   Waterpost?: { handles(s: State, cmd: string): boolean }
   Admission?: {
     breakPlan(s: State): { open: boolean; fee: number; where: string; text?: string; reason: string }
-    rest(s: State, title: string, api: Actions): void
+    rest(s: State, title: string, api: ExposureActions): void
   }
   Benefits?: { reason(s: State): string; link(s: State, ui: Link): string }
   Purse?: {
@@ -461,7 +461,7 @@ export function createExposure(deps: Dependencies) {
     return list
   }
 
-  function act(s: State, cmd: string, a: string, _b: unknown, api: Actions) {
+  function act(s: State, cmd: string, a: string, _b: unknown, api: ExposureActions) {
     if (cmd !== 'care') return false
     if (a === 'warm' && deps.Admission) {
       const gate = deps.Admission.breakPlan(s)

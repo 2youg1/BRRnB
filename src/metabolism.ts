@@ -409,8 +409,9 @@ export function createMetabolism(deps: Dependencies) {
     Hydration.take(s, ml)
     plainWater(s, ml)
   }
-  const liquid = (entry: Food) => entry.kind === 'drink' || entry.group === '饮料' || entry.group === '冲泡'
-  const milliliters = (entry: Food) =>
+  const liquid = (entry: Pick<Food, 'kind' | 'group'>) =>
+    entry.kind === 'drink' || entry.group === '饮料' || entry.group === '冲泡'
+  const milliliters = (entry: Pick<Food, 'group' | 'water' | 'grams'> & { nutrients?: Nutrients | null }) =>
     entry.group === '冲泡' ? entry.water || 0 : (entry.grams ?? entry.nutrients?.water ?? 0)
   const dairy = (entry: Food) =>
     [

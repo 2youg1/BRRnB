@@ -376,7 +376,7 @@ export function createRepose(deps: Dependencies) {
       wet,
     }
   }
-  function plan(s: State, kind: string, _booked = 0, minutes: number | undefined) {
+  function plan(s: State, kind: string, _booked = 0, minutes?: number) {
     if (!types.includes(kind) || (minutes != null && !presets.includes(minutes)))
       return { issue: '请重新选住处和闹钟。' }
     const q = time(s, kind, minutes)
