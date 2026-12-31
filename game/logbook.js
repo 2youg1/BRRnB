@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { cargoBay } = require('../src/cargo.ts')
   const rect = (x, y, w, h, color) =>
     '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#' + color + '"/>'
   const path = (d, color) => '<path d="' + d + '" fill="#' + color + '"/>'
@@ -28,7 +29,7 @@
     value +
     '</b></div>'
   function cargo(s, ui) {
-    const { car, dealer, cabinLink, foodBag, doorText, odorText, town, row, act, note, primary, timeLeft } = ui
+    const { car, dealer, cabinLink, foodBag, doorText, odorText, town, row, note, primary, timeLeft } = ui
     if (s.parking?.hold) return '<div class="lb">' + Parking.claim(s, ui) + foodBag() + '</div>'
     if (!car())
       return (
@@ -41,12 +42,11 @@
         foodBag() +
         '</div>'
       )
-    const count = s.loaded ? s.job.count : 0
+    const count = s.job?.count || 0
     const cost = 10 + W.delay(s, 'move')
     const model = Garage.model(s)
-    const capacity = (bed = s.bed, locker = s.locker) =>
-      Cargo.plan(bed, locker, 0, model, s.retrofit?.rail).capacity
-    const plan = Cargo.plan(s.bed, s.locker, count, model, s.retrofit?.rail)
+    const arrange = (bed, locker) => Cargo.plan(bed, locker, count, model, s.retrofit?.rail)
+    const plan = arrange(s.bed, s.locker)
     const due = Object.keys(W.apps).filter((k) => W.level(s, k) && s.subs[k].until <= s.t + cost * 60)
     const conflict =
       !s.loaded && (s.bed !== 'removed' || s.locker !== 'none') && due.length
@@ -57,66 +57,53 @@
               '。'
           )
         : ''
-    const field = repeat(
-      plan.capacity,
-      (i) => '<i class="' + (i < count ? 'lb-occupied' : s.job && i < s.job.count ? 'lb-await' : '') + '"></i>'
-    )
-    const wait = s.job && !s.loaded ? s.job.count : 0
-    const missing = Math.max(0, wait - plan.capacity)
-    const layout = '<div class="lb-plan">' + Cargo.own(s, count) + '</div>'
-    const stage =
-      '<div class="lb-space"><span>已装 / 可直推货笼</span><b>' +
-      count +
-      ' / ' +
-      plan.capacity +
-      ' 笼</b></div><div class="lb-bays" aria-hidden="true">' +
-      field +
-      '</div>'
-    const truck =
-      '<div class="lb-panel">' +
-      plate(s, Garage.name(s), plan.length * 20 + ' × ' + plan.width * 20 + ' cm') +
-      layout +
-      stage +
-      (plan.rack ? note('尾架占去 40 × 40 cm，斜线处推不进货笼。工坊可改到壁轨。') : '') +
-      (wait
-        ? '<div class="lb-load">' +
-          (missing
-            ? '运单要 ' + wait + ' 笼，差 ' + missing + ' 个货位'
-            : '待装 ' + wait + ' 笼 · 可以从尾门直推') +
-          '</div>'
-        : '') +
-      '</div>'
-    const move = (key, title, desc, n) => {
-      const delta = n - plan.capacity
-      const diff = delta ? (delta > 0 ? '＋' : '−') + Math.abs(delta) + ' 笼' : '余量不变'
-      return act(
-        'move:' + key,
-        '<span><small>' +
-          title +
-          '</small><b>' +
-          desc +
-          '</b></span><em><b>' +
-          diff +
-          '</b><small>' +
-          timeLeft(cost) +
-          '</small></em>',
-        'lb-move'
-      )
+    const freight = s.loaded && s.job?.stow ? Dock.manifest(s) : null
+    const boxes = s.loaded ? freight?.boxes || plan.cages : []
+    const frame = Cargo.frame(s.bed, s.locker, plan, model, boxes, Motorpool.paintwork(s), true)
+    const rear = s.locker === 'rear'
+    const moves = []
+    if (!s.loaded && plan.bed) {
+      const next = W.folds[s.bed]
+      const layout = arrange(next, s.locker)
+      const sprite = Cargo.bedding(next, layout.bed.w * frame.tile, layout.bed.h * frame.tile)
+      moves.push({
+        key: 'bed',
+        name: htmlText(W.bedName(s)),
+        action: W.spread(s.bed) ? '收起铺盖' : '铺开过夜',
+        layout,
+        sprite,
+      })
     }
-    const to = s.locker === 'rear' ? 'front' : 'rear'
+    if (!s.loaded && plan.locker) {
+      moves.push({
+        key: 'locker',
+        name: '工具箱 · ' + (rear ? '尾门' : '车头'),
+        action: rear ? '靠车头放' : '移到尾门',
+        layout: arrange(s.bed, rear ? 'front' : 'rear'),
+        sprite: Cargo.toolbox(),
+      })
+    }
+    const minute = W.minute(s)
+    const truck = cargoBay({
+      frame,
+      layout: plan,
+      plate: plate(s, Garage.name(s), frame.dimensions),
+      night: minute >= 1080 || minute < 360,
+      snow: W.forecast(s).sky.includes('雪'),
+      order: count
+        ? { name: htmlText(s.job.name), count, loaded: s.loaded, destination: W.zones[s.job.to][0] }
+        : null,
+      tags: freight?.plan.load.map((item, i) => ({ number: item.number, box: boxes[i] })) || [],
+      moves,
+      both: moves.length === 2 ? arrange(W.folds[s.bed], rear ? 'front' : 'rear') : null,
+      duration: timeLeft(cost),
+      conflict,
+    })
     const controls = s.loaded
-      ? row('nav:job', s.job.name, '出车单夹在遮阳板上')
-      : (s.bed === 'removed'
-          ? note('空地板，车里没有寝具。')
-          : move('bed', W.bedName(s), W.spread(s.bed) ? '收起铺盖' : '铺开过夜', capacity(W.folds[s.bed]))) +
-        (s.locker === 'none'
-          ? ''
-          : move(
-              'locker',
-              '工具箱 · ' + (to === 'rear' ? '靠车头' : '在尾门旁'),
-              to === 'rear' ? '移到尾门' : '靠车头放',
-              capacity(s.bed, to)
-            ))
+      ? row('nav:job', count ? '查看出车单' : htmlText(s.job.name), '出车单夹在遮阳板上')
+      : !plan.bed
+        ? note('空地板，车里没有寝具。')
+        : ''
     const condition =
       '<div class="lb-exam"><p class="' +
       (s.door >= 4 ? 'lb-fault' : '') +
@@ -146,7 +133,6 @@
     return (
       '<div class="lb">' +
       truck +
-      conflict +
       controls +
       (s.job && !s.loaded ? primary('nav:job', '返回运单') : '') +
       condition +

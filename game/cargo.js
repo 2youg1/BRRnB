@@ -96,22 +96,28 @@
     return truck
   }
 
-  function floorGrid(layout) {
+  function floorGrid(layout, hatch = true) {
     const w = layout.length * tile
     const h = layout.width * tile
     let deck = rect(0, 0, w, h, '#294152')
-    for (let y = 0; y < h; y += tile) {
-      deck +=
-        rect(0, y, w, 1, '#526778') +
-        rect(0, y + 1, w, 1, '#1b3042') +
-        rect(0, y + 6, w, 1, '#243a4b') +
-        rect(0, y + 7, w, 1, '#304858')
+    for (const [offset, color] of [
+      [0, '#526778'],
+      [1, '#1b3042'],
+      [6, '#243a4b'],
+      [7, '#304858'],
+    ]) {
+      let seams = ''
+      for (let y = offset; y < h; y += tile) seams += `M0 ${y}h${w}v1H0Z`
+      deck += path(seams, color)
     }
+    let seams = ''
+    let bolts = ''
     for (let x = 0; x < w; x += tile) {
-      deck += rect(x, 0, 1, h, '#445d6e')
-      for (let y = 0; y < h; y += tile) deck += rect(x, y, 1, 1, '#7991a1')
+      seams += `M${x} 0h1v${h}h-1Z`
+      for (let y = 0; y < h; y += tile) bolts += `M${x} ${y}h1v1h-1Z`
     }
-    if (layout.locker?.x > 0) {
+    deck += path(seams, '#445d6e') + path(bolts, '#7991a1')
+    if (hatch && layout.locker?.x > 0) {
       const top = layout.locker.y * tile
       const right = layout.locker.x * tile
       deck += '<g><title>尾门这边被工具箱挡住了。</title>' + rect(0, top, right, h - top, '#08213166')
@@ -237,15 +243,12 @@
     return box
   }
 
-  function view(mode, position, count = 0, vehicle = 'thin', placed, paint, rail) {
-    const layout = plan(mode, position, count, vehicle, rail)
-    if (vehicle === 'none') return '<p class="note">车已交割。寄存物品随下次提车取回。</p>'
+  function frame(mode, position, layout, vehicle, cages, paint, detailed = false) {
     const { bed, locker, length, width } = layout
-    const cages = placed || layout.cages
     const dx = (length - shortVan[0]) * tile
     const dy = Math.max(0, width - shortVan[1]) * tile
     const top = (116 + dy - width * tile) / 2
-    let deck = floorGrid(layout)
+    let deck = ''
     const labels = ['货厢俯视图，尾门在右', '净长' + length * cellCm + '厘米，净宽' + width * cellCm + '厘米']
     function place({ x, y, w, h }, label, art) {
       const size = `${w * cellCm} × ${h * cellCm} 厘米`
@@ -270,8 +273,10 @@
     }
     if (layout.rack) {
       const { x } = layout.rack
-      deck += rect(0, 0, x * tile, 24, '#efaa4833')
-      for (let i = 0; i < x * tile - 7; i += 8) deck += path('M' + i + ' 24l6 -24h2l-6 24Z', '#e8bd6470')
+      if (!detailed) {
+        deck += rect(0, 0, x * tile, 24, '#efaa4833')
+        for (let i = 0; i < x * tile - 7; i += 8) deck += path('M' + i + ' 24l6 -24h2l-6 24Z', '#e8bd6470')
+      }
       deck += at(
         x * tile,
         0,
@@ -285,11 +290,29 @@
     }
     for (const cage of cages) place(cage, '货笼', crate(cage.w * tile, cage.h * tile))
     labels.push('已装' + cages.length + '笼')
+    return {
+      width: 220 + dx,
+      height: 116 + dy,
+      x: 44,
+      y: top,
+      tile,
+      dimensions: `${length * cellCm} × ${width * cellCm} cm`,
+      label: labels.join('，'),
+      shell: chassis(dx, dy, vehicle === 'insulated', paint),
+      floor: floorGrid(layout, !detailed),
+      contents: deck,
+    }
+  }
+
+  function view(mode, position, count = 0, vehicle = 'thin', placed, paint, rail) {
+    const layout = plan(mode, position, count, vehicle, rail)
+    if (vehicle === 'none') return '<p class="note">车已交割。寄存物品随下次提车取回。</p>'
+    const f = frame(mode, position, layout, vehicle, placed || layout.cages, paint)
     return `<div class="cargo-cutaway">
-      <svg viewBox="0 0 ${220 + dx} ${116 + dy}" role="img" aria-label="${labels.join('，')}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
-        ${chassis(dx, dy, vehicle === 'insulated', paint)}${at(44, top, deck)}
+      <svg viewBox="0 0 ${f.width} ${f.height}" role="img" aria-label="${f.label}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+        ${f.shell}${at(f.x, f.y, f.floor + f.contents)}
       </svg>
-      <div aria-hidden="true"><span>车头</span><span>${length / 5} m × ${width / 5} m</span><span>尾门</span></div>
+      <div aria-hidden="true"><span>车头</span><span>${layout.length / 5} m × ${layout.width / 5} m</span><span>尾门</span></div>
     </div>`
   }
 
@@ -298,5 +321,5 @@
     return view(s.bed, s.locker, count, Garage.model(s), boxes, Motorpool.paintwork(s), s.retrofit?.rail)
   }
 
-  globalThis.Cargo = { plan, view, own, floorGrid, bedding, toolbox }
+  globalThis.Cargo = { plan, view, own, frame, floorGrid, bedding, toolbox }
 })()

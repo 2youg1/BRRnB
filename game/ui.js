@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { previewCargo, dropPreview, cargoMoved } = require('../src/cargo.ts')
   const $ = (s) => document.querySelector(s)
   const root = $('#scene'),
     panels = $('#panels'),
@@ -1490,8 +1491,6 @@
       $('#notice').classList.contains('rejected')
     )
       $('#notice').className = ''
-    const moving = args[1] === 'locker' ? 'locker' : 'bed'
-    const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
     applyStep(r.s, r.events)
     Journey.prepare?.(old, s, args)
@@ -1596,33 +1595,7 @@
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
     if (s.mode === 'city' && !Venues.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
-    if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
-      const item = $('.cargo-cutaway .' + moving)
-      const rect = item?.getBoundingClientRect()
-      if (rect) {
-        item.style.transformOrigin = '0 0'
-        item.style.transformBox = 'fill-box'
-        const x =
-          ((oldRect.left - rect.left) * $('.cargo-cutaway>svg').viewBox.baseVal.width) /
-          $('.cargo-cutaway>svg').getBoundingClientRect().width
-        item.animate(
-          [
-            {
-              transform:
-                'translateX(' +
-                x +
-                'px) scale(' +
-                oldRect.width / rect.width +
-                ',' +
-                oldRect.height / rect.height +
-                ')',
-            },
-            { transform: 'translate(0,0) scale(1,1)' },
-          ],
-          { duration: 365, easing: 'cubic-bezier(.37,.05,.22,1)' }
-        )
-      }
-    }
+    if (args[0] === 'move' && oldPanel === 'cargo' && get() === 'cargo') cargoMoved(panels, args[1], cfg.still)
     const last = r.events.find((e) =>
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
@@ -2276,6 +2249,14 @@
         )
         break
       }
+      case 'cargo-clear':
+        if (get() === 'cargo') dropPreview(panels)
+        break
+      case 'cargo-try':
+      case 'cargo-icon':
+      case 'cargo-add':
+        if (get() === 'cargo') previewCargo(panels, a)
+        break
       case 'record':
       case 'listen':
       case 'move':
@@ -2452,6 +2433,7 @@
     if (e.key === 'Escape') {
       e.preventDefault()
       if (accountAlert.firstChild) return clearBan()
+      if (!pending && get() === 'cargo' && dropPreview(panels)) return
       if (pending || get()) clicked('back')
       else if (onStreet) clicked('depart')
       else nav('settings')
