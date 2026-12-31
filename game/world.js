@@ -390,8 +390,8 @@ module.exports = (() => {
       history: [],
       failure: '',
       first: true,
+      pressureTable: Pressures.draw(seed, seedAt),
     }
-    s.pressureTable = Pressures.draw(seed, seedAt)
     if (ice) Benefits.restore(s)
     else Benefits.open(s, settings ?? (scenario === 'easy' ? { savings: 7200, months: 0 } : {}))
     if (ice) {
