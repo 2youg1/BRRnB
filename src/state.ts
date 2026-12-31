@@ -1,3 +1,4 @@
+import type { HydrationState } from './hydration'
 import type { Cabin, CabinAir } from './cabin-air-state'
 import type { PlatformState, PickupShift } from './platform-state'
 import type { WorkOrder } from './power-bay-order'
@@ -130,6 +131,10 @@ export type WorldState = {
   started: number
   warmUntil: number
   brightAt: number
+  pages?: Record<string, number>
+  reading?: boolean
+  thirst?: number
+  hydration?: HydrationState
   blue: number
   cold: number
   chill?: number

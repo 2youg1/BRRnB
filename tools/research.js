@@ -1,9 +1,7 @@
 'use strict'
 
-require('../game/library.js')
+const { catalog, articles, related } = require('../src/catalogue.ts')
 const assert = require('node:assert/strict')
-const { catalog } = Sources
-const { articles } = Library
 const index = new Set(articles.map((a) => a.id))
 const unique = new Set(catalog.map((x) => x.url))
 assert.equal(catalog.length, unique.size)
@@ -16,7 +14,7 @@ const paragraphs = sections.map((section) => {
   return [
     heading,
     ...rows.map((x) => {
-      const sources = Sources.related(x.id)
+      const sources = related(x.id)
       const refs = sources.map((r) => '[' + r.title + '](' + r.url + ')')
       return (
         '**' + x.id.toUpperCase() + '　' + x.title + '**　' + (refs.join(' · ') || '馆内随笔，未单独附研究索引')
@@ -25,7 +23,7 @@ const paragraphs = sections.map((section) => {
   ].join('\n\n')
 })
 const words = articles.reduce((n, a) => n + Array.from(a.text).length, 0)
-const linked = articles.filter((a) => Sources.related(a.id).length).length
+const linked = articles.filter((a) => related(a.id).length).length
 const intro = [
   '# 西山馆 · 研究索引',
   '共 ' +

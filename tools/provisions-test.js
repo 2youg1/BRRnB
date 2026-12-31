@@ -1,6 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { W } = require('../src/core.ts')
+const { MealEvidence } = require('../src/citations/meals.ts')
 const { Provisions: P, Metabolism: M, Library, Sources } = globalThis
 const template = W.step(W.create(2030), 'leave').s
 const clone = (s) => JSON.parse(JSON.stringify(s))

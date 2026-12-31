@@ -32,7 +32,7 @@
 
 - [九种影调](../prototypes/film/index.html)与[昼夜试映室](../prototypes/film/cycle.html)使用游戏已有的港口、车站、城区和办公室原画，以及样车在[空厢](../prototypes/film/stills/empty-bay.png)、[过夜](../prototypes/film/stills/cabin-midnight.png)、[朝外](../prototypes/film/stills/open-door.png)、[枕边](../prototypes/film/stills/from-bed.png)和[车尾](../prototypes/film/stills/ajar-van.png)的实机画面。试验用查找表由[项目代码](../prototypes/film/grades.js)生成。电影名称只标示色彩参考，未引入电影素材或外部查找表。源码随附 [MPL 声明](../prototypes/film/LICENSE)。
 
-- [图书馆、夜校与社区书屋](STUDY.md)的阅览室、师生、书架、旧地图和猫由项目内[像素绘图代码](../game/study-art.js)绘制，书脊、票签与纸笔由[交互代码](../game/study-room.js)和[样式](../game/study.css)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景、字体及[翻纸、脚步、铅笔拟音](../game/foley.js)。街坊剪报为本作新写，馆藏选句取自[冬日文库](../game/library.js)。
+- [图书馆、夜校与社区书屋](STUDY.md)的阅览室、师生、书架、旧地图和猫由项目内[像素绘图代码](../game/study-art.js)绘制，书脊、票签与纸笔由[交互代码](../game/study-room.js)和[样式](../game/study.css)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景、字体及[翻纸、脚步、铅笔拟音](../game/foley.js)。街坊剪报为本作新写，馆藏选句取自[冬日文库](../src/library.ts)。
 
 - [街边公厕与公共饮水点](WATERPOST.md)的亭子、闸杆、水台、挎包、双手、老冯和麻雀由项目内[场景画笔](../game/waterpost-art.js)和[交互代码](../game/waterpost-room.js)绘制。沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图、缝合像素字体和[拟音](../game/foley.js)。
 
