@@ -212,6 +212,9 @@ function interruptions() {
   assert.equal(P.food(black).length, 2)
   const returning = room(die, 'leave')
   returning.t = first(returning).expires - first(returning).seconds
+  const lastSecond = station.visit({ ...returning, t: returning.t - 1 }, go)
+  assert.equal(lastSecond.t, first(returning).expires - 1)
+  assert.equal(P.food(lastSecond)[0].expires, lastSecond.t + 1)
   refuse(returning, 'pickup', 'open', '1.5')
   const expired = go(returning, 'wait', 30)
   assert.equal(P.orders(expired).length, 0)
