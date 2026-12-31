@@ -10,7 +10,6 @@ const natural = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const plain = Schema.makeFilter(
   (v: object) => Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null
 )
-const { mutableKey, optional } = Schema
 const line = Schema.Struct({
   id: Schema.String,
   price: integer(1, 5000),
@@ -47,34 +46,36 @@ const order = Schema.Struct({
   rider: natural,
   platform: natural,
   total: positive,
-  plate: optional(Schema.String),
-  slot: mutableKey(optional(integer(1, 9))),
-  arrived: mutableKey(optional(Schema.Literal(true))),
-  checked: mutableKey(optional(integer(0, 24))),
-  lifted: mutableKey(optional(Schema.Literal(true))),
+  plate: Schema.optional(Schema.String),
+  slot: Schema.mutableKey(Schema.optional(integer(1, 9))),
+  arrived: Schema.mutableKey(Schema.optional(Schema.Literal(true))),
+  checked: Schema.mutableKey(Schema.optional(integer(0, 24))),
+  lifted: Schema.mutableKey(Schema.optional(Schema.Literal(true))),
 }).check(plain)
 const sku = Schema.String.check(Schema.isPattern(/^t([0-9]|1[0-9]|2[0-3])[0-4]$/))
 export const menuId = Schema.is(sku)
 const box = Schema.Struct({
   id: serial,
   sku,
-  qty: mutableKey(integer(1, 8)),
-  at: optional(natural),
-  arrived: optional(natural),
-  reheated: optional(natural),
+  qty: Schema.mutableKey(integer(1, 8)),
+  at: Schema.optional(natural),
+  arrived: Schema.optional(natural),
+  reheated: Schema.optional(natural),
   expires: positive,
   hotUntil: positive,
 }).check(plain)
 const platform = Schema.Struct({
-  serial: mutableKey(integer(0, end)),
-  orders: mutableKey(Schema.mutable(Schema.Array(order)).check(Schema.isMaxLength(3))),
-  food: mutableKey(Schema.mutable(Schema.Array(box)).check(Schema.isMaxLength(256))),
-  halves: mutableKey(optional(Schema.Record(Schema.String, mutableKey(positive)).check(plain))),
+  serial: Schema.mutableKey(integer(0, end)),
+  orders: Schema.mutableKey(Schema.mutable(Schema.Array(order)).check(Schema.isMaxLength(3))),
+  food: Schema.mutableKey(Schema.mutable(Schema.Array(box)).check(Schema.isMaxLength(256))),
+  halves: Schema.mutableKey(
+    Schema.optional(Schema.Record(Schema.String, Schema.mutableKey(positive)).check(plain))
+  ),
 }).check(plain)
 const shift = Schema.Struct({
   id: serial,
   zone,
-  stage: mutableKey(Schema.Literals(['open', 'bench'])),
+  stage: Schema.mutableKey(Schema.Literals(['open', 'bench'])),
 }).check(plain)
 
 export type PlatformState = typeof platform.Type
