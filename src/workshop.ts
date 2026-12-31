@@ -874,7 +874,7 @@ export function createWorkshop(deps: Dependencies) {
       size = draw(3)
     const snag = owner && (p.door >= 4 || draw(3) === 0)
     const extra = owner && draw(3) === 0 ? draw(3) : -1
-    const invoice = owner
+    const invoice: [string, number][] = owner
       ? [
           ['尾门隔垫', 18],
           ['合页和锁扣工时', garage(s).price - 18],

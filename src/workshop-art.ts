@@ -1,6 +1,7 @@
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import { minute } from './calendar.ts'
-import type { GarageState as State } from './garage-state'
+import type { GarageState } from './garage-state'
+type State = Omit<GarageState, 'workshopShift'>
 import type { MotorpoolApi } from './motorpool'
 import type { GarageApi } from './garage'
 type Dependencies = { Motorpool: MotorpoolApi; Garage: GarageApi }
