@@ -15,7 +15,6 @@ type State = WorldState & {
   thirst?: number
   walking?: string
   reading?: boolean
-  warming?: boolean
   parked?: boolean
   freezing?: boolean
   barShift?: { phase?: string; id?: string }

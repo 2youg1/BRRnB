@@ -9,7 +9,6 @@ type State = WorldState & {
   hydration?: HydrationState
   parked?: boolean
   lodging?: string
-  warming?: boolean
   freezing?: boolean
   outfit?: { until?: Record<string, number> }
   metabolism?: { salt: number; protein: number; spice: number }
@@ -51,7 +50,7 @@ type Dependencies = {
   icon(id: string): string
 }
 const limit = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
-function initial(s: State, time: number, legacy: boolean) {
+function initial(s: { noseNote?: boolean }, time: number, legacy: boolean) {
   return {
     at: time,
     scene: legacy ? 0 : 1,

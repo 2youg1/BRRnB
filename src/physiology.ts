@@ -14,7 +14,6 @@ type State = WorldState & {
   thirst?: number
   sleepDebt?: number
   pauseUntil?: number
-  warming?: boolean
   sleepQuality?: number
   conditioning?: ConditioningState
   walking?: string
@@ -68,8 +67,9 @@ const relax = (x: number, target: number, rate: number) => target + (x - target)
 const rank = (x: number, a: number, b: number, c: number, d: number) =>
   x >= d ? 4 : x >= c ? 3 : x >= b ? 2 : x >= a ? 1 : 0
 const grade = (x: number) => rank(x, 20, 40, 65, 85)
-const elapsed = (s: State, key: 'lastRest' | 'lastMeal') => Math.max(0, (s.t - (s[key] ?? s.t)) / H)
-const initial = (s: State, offset = 0) => ({
+type Baseline = { t: number; lastMeal: number; lastRest: number; sleepDebt?: number }
+const elapsed = (s: Baseline, key: 'lastRest' | 'lastMeal') => Math.max(0, (s.t - (s[key] ?? s.t)) / H)
+const initial = (s: Baseline, offset = 0) => ({
   at: -1,
   pressure: relax(12, 100, Math.max(0, elapsed(s, 'lastRest') - offset) / 18.2),
   debt: bound((s.sleepDebt || 0) * 1.5),

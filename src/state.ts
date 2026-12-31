@@ -1,3 +1,7 @@
+import type { MetabolismState } from './metabolism'
+import type { ConditioningState } from './conditioning'
+import type { PhysiologyState, SleepCycle } from './physiology'
+import type { RhinitisState } from './rhinitis'
 import type { EncounterRecord } from './people'
 import type { ProvisionsState } from './provisions'
 import type { Tank } from './energy'
@@ -147,6 +151,18 @@ export type WorldState = Wardrobe & {
   reading?: boolean
   thirst?: number
   hydration?: HydrationState
+  conditioning?: ConditioningState
+  metabolism?: MetabolismState
+  physio?: PhysiologyState
+  rhinitis?: RhinitisState
+  noseNote?: boolean
+  sleepCycle?: SleepCycle
+  sleepStart?: number
+  sleepQuality?: number
+  sleepDebt?: number
+  recline?: boolean
+  restored?: number
+  pauseUntil?: number
   phoneUse?: PhoneUse
   handset?: Handset
   borrowedPower?: BorrowedPower
