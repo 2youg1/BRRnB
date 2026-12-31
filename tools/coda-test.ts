@@ -80,7 +80,6 @@ const poor: WorldState = {
   ...base,
   mode: 'end' as const,
   t: 68 * W.D,
-  garage: { ...required(base.garage), type: 'none' },
   l: {
     ...base.l,
     cash: 37,
@@ -89,6 +88,7 @@ const poor: WorldState = {
     debt: 73000,
   },
 }
+Reflect.set(poor, 'garage', { ...base.garage, type: 'none' })
 const money = C.balances(poor)
 assert(money.unpaid > 0)
 assert.equal(money.total, 37 + 450 - 73000 - money.unpaid)
