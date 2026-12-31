@@ -604,7 +604,7 @@ export function createOutpatient(deps: Dependencies) {
         s.t !== p.at + (p.min - (p.stage === 'desk' ? minutes[p.kind] : 0)) * 60
       )
         return false
-      if (p.stage === 'receipt') return Object.keys(p).every((k) => fields.includes(k)) && receipt(s, p)
+      if (p.stage === 'receipt') return Object.keys(p).every((k) => fields.includes(k)) && !!receipt(s, p)
     }
     const before = { ...s, t: p.at }
     if (!options(before).includes(p.kind) && !(p.kind === 'burn' && paid)) return false

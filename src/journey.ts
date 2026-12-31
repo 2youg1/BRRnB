@@ -6,11 +6,7 @@ import type { SeedApi } from './state'
 import type { MeteredRoute, EnergyApi, TravelActions } from './energy'
 
 type ActionKey = string | number | null | undefined
-interface State extends DrivingState {
-  transit?: boolean
-
-  dockShift?: { trip: number; start: number }
-}
+type State = DrivingState
 type Actions = TravelActions & {
   timed(s: State, key: 'travelMinutes', min: number): void
   index(a: ActionKey): number

@@ -322,7 +322,14 @@ export function createWinter(deps: Services) {
       minutes < 0 ||
       minutes > 1440
     ) {
-      return { open: false as const, reason: '请核对住处和时间。', covered: false, fee: 0, rate: 0 }
+      return {
+        open: false as const,
+        reason: '请核对住处和时间。',
+        covered: false as const,
+        fee: 0,
+        rate: 0,
+        zone: z,
+      }
     }
     const booking = held(s)
     const match = booking?.kind === kind && booking.zone === z

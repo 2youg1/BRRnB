@@ -913,9 +913,16 @@ export function createMotorpool(deps: Dependencies) {
     type === 'none'
       ? undefined
       : {
-          thin: { type, style: 5, cab: 'd6a362', box: 'bda989', stripe: '8c614b', drive: 'petrol' },
-          long: { type, style: 9, cab: 'aa6954', box: 'e1ce9f', stripe: '87605a', drive: 'petrol' },
-          insulated: { type, style: 15, cab: '95c0ca', box: 'ccd6dd', stripe: '547a98', drive: 'petrol' },
+          thin: { type, style: 5, cab: 'd6a362', box: 'bda989', stripe: '8c614b', drive: 'petrol' as const },
+          long: { type, style: 9, cab: 'aa6954', box: 'e1ce9f', stripe: '87605a', drive: 'petrol' as const },
+          insulated: {
+            type,
+            style: 15,
+            cab: '95c0ca',
+            box: 'ccd6dd',
+            stripe: '547a98',
+            drive: 'petrol' as const,
+          },
         }[type]
   function paintwork(s: State) {
     const p = card(s, current(s)) || batch(deps.Garage.model(s))

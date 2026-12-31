@@ -16,7 +16,7 @@ type State = WorldState & {
 type Events = { note?(s: State, title: string, text: string): void }
 type Dependencies = {
   seedAt: SeedApi['at']
-  active(s: State, kind: string, at: number): boolean
+  active(s: State, kind: 'recovery' | 'followup', at: number): boolean
   treat(s: State, api: Events): void
 }
 type Spans = Record<keyof typeof axes, number>
@@ -88,7 +88,8 @@ function record(p: ConditioningState, at: number, mask: number) {
   if (trim) a.splice(0, trim)
 }
 export function createConditioning(deps: Dependencies) {
-  const therapy = (s: State, kind: string, at = s.t) => !!s.clinic?.care && deps.active(s, kind, at)
+  const therapy = (s: State, kind: 'recovery' | 'followup', at = s.t) =>
+    !!s.clinic?.care && deps.active(s, kind, at)
   const loss = (s: State) => s.conditioning?.loss || 0
   const healing = (s: State) =>
     clip(

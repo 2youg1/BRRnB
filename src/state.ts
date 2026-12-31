@@ -118,6 +118,7 @@ type Meal = { readonly at: number; readonly label: string; groups?: number; full
 import type { Incident } from './incidents'
 export type { Incident }
 export type WorldState = Wardrobe & {
+  dockShift?: import('./dock-state').DockShift
   schema_version: 1
   hero: string
   seed: Seed
