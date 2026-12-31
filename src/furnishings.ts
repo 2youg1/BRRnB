@@ -28,13 +28,13 @@ function fabric(
   }
 }
 
-function covers(m: Builder, b: Fitting, y: number, cloth: Cloth, bag = false) {
+function covers(m: Builder, b: Fitting, y: number, cloth: Cloth, bag = false, rear = false) {
   const z = b.z + b.width / 2
-  const x = b.x + b.length * 0.18
+  const x = b.x + b.length * (rear ? 0.82 : 0.18)
   m.cloth('pillow', [x, y + 0.064, z], [b.length * 0.214, 0.136, b.width * 0.73], cloth.lining)
   m.cloth(
     'cover',
-    [b.x + b.length * 0.625, y + 0.033, z],
+    [b.x + b.length * (rear ? 0.375 : 0.625), y + 0.033, z],
     [b.length * 0.695, bag ? 0.127 : 0.098, b.width * 0.98],
     bag ? cloth.shell : 0x93523b
   )
@@ -84,7 +84,7 @@ function boundMattress(m: Builder, b: Fitting, cloth: Cloth) {
   }
 }
 
-function foldingBed(m: Builder, b: Fitting, cloth: Cloth, folded: boolean) {
+function foldingBed(m: Builder, b: Fitting, cloth: Cloth, folded: boolean, rear: boolean) {
   const x = b.x + b.length / 2
   const hinge = 0.234
   const pivot = 0.097
@@ -123,7 +123,7 @@ function foldingBed(m: Builder, b: Fitting, cloth: Cloth, folded: boolean) {
     m.block(x - 0.312, 0.885, b.z + 0.095, 0.638, 0.129, 0.156, cloth.lining, 0.062)
     m.block(x - 0.312, 0.881, b.z + 0.095, 0.075, 0.134, 0.167, canvas, 0.026)
   } else {
-    covers(m, { ...b, z: b.z + 0.04, width: 0.54 }, hinge + 0.106, cloth)
+    covers(m, { ...b, z: b.z + 0.04, width: 0.54 }, hinge + 0.106, cloth, false, rear)
   }
 }
 
@@ -138,7 +138,7 @@ export function bedding(m: Builder, f: Furniture) {
       return boundMattress(m, b, cloth)
     case 'folded':
     case 'flat':
-      return foldingBed(m, b, cloth, f.bed === 'folded')
+      return foldingBed(m, b, cloth, f.bed === 'folded', f.head === 'rear')
     case 'mat':
     case 'bag': {
       const bag = f.bed === 'bag'
@@ -149,7 +149,7 @@ export function bedding(m: Builder, f: Furniture) {
         m.block(x, floor + 0.055, z, b.length - 0.023, 0.019, b.width - 0.023, cloth.tape, 0.008)
       }
       const base = bag ? floor : floor + 0.157
-      covers(m, b, base, cloth, bag)
+      covers(m, b, base, cloth, bag, f.head === 'rear')
     }
   }
 }
@@ -259,7 +259,11 @@ function curtains(m: Builder, width: number) {
 }
 
 export function equipment(m: Builder, f: Furniture) {
-  if (f.curtain) curtains(m, f.width)
+  if (f.curtain) {
+    m.handle = 'curtain'
+    curtains(m, f.width)
+    m.handle = ''
+  }
   const x = f.rack ? f.rack.x + f.rack.length / 2 : f.length * 0.65
   if (f.rack || f.battery !== 'none') power(m, f.rack, f.battery, x)
   if (f.heater !== 'none') {
@@ -272,6 +276,8 @@ export function equipment(m: Builder, f: Furniture) {
         m.tube([x, 0.246, 0.024], [x, 0.246, f.rack.z + 0.11], 0.01, iron)
       }
     }
+    m.handle = 'heater'
     heater(m, h, f.heater === 'on')
+    m.handle = ''
   }
 }

@@ -153,7 +153,7 @@ export type WorldState = {
   forecourtShift?: { at: number; service: string; route?: unknown }
   mobileShift?: { plan: string }
   transitShift?: unknown
-  campShift?: unknown
+  campShift?: { kind: string; minutes?: number; rest?: '' | 'seat' | 'bed'; head?: '' | 'front' | 'rear' }
   hawkerShift?: { kind: string }
   missedJobs?: string[]
   inside?: { zone: number; floor: number; until?: number } | null

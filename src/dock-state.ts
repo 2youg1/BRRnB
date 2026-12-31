@@ -125,10 +125,6 @@ export type DockApi = {
   sign(s: DockState, trip: number): void
 }
 export type DockServices = {
-  space: {
-    cage(this: void, x: number, y: number, turn: DockTurn): DockBox
-    blocks(this: void, box: DockBox, obstacle?: DockBox | null): boolean | null | undefined
-  }
   stream(seed: Seed, channel: 'dock.tags', id: string, to: number): (size: number) => number
   vehicle(s: DockState): DockVehicle
   plate(s: DockState): string

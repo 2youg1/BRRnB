@@ -1,4 +1,5 @@
 import { end } from './calendar.ts'
+import { cage as shape, blocks } from './cargo-space.ts'
 import { dockActions } from './dock-state.ts'
 import type {
   DockBoard,
@@ -144,7 +145,6 @@ function isStep(row: unknown): row is DockStep {
 
 type Result = [minutes: number, reply: string]
 export function createDockRules(services: DockServices) {
-  const { cage: shape, blocks } = services.space
   function makePlan(s: DockState, gear: Gear, vehicle: DockVehicle): DockPlan {
     const j = s.job
     guard(j)

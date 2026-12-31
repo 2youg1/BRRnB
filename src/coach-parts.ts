@@ -185,6 +185,14 @@ function cart(length: number, width: number) {
 
 export function cabinScene(t: Truck, view: CoachView): CoachScene {
   const current: FitPlan = t.fitout ?? { items: [], links: {}, pack: false, serial: 0 }
+  const bedding = t.head
+    ? {
+        ...current,
+        items: current.items.map((item) =>
+          item.t === 'mat' && !item.fold ? { ...item, turn: t.head === 'rear' ? 2 : 0 } : item
+        ),
+      }
+    : current
   const grid = condition(current, view.leaves ? [...view.leaves] : [0, 0, 0])
   const power = t.heater === 'on' && t.battery === 'pack'
   const energy = {
@@ -195,7 +203,7 @@ export function cabinScene(t: Truck, view: CoachView): CoachScene {
     strip: t.portable && !!grid.strip,
   }
   const water = { ...initial(), ...current.water }
-  return { current, paint: t.paint, water, energy }
+  return { current: bedding, paint: t.paint, water, energy }
 }
 
 function dimensions(model: CoachModel, t: Truck) {

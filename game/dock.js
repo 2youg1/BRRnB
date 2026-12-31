@@ -3,7 +3,6 @@
 
   const { createDock } = require('../src/dock.ts')
   globalThis.Dock = createDock({
-    space: require('./cargo-space.js'),
     stream: (seed, channel, id, to) => WorldSeed.stream(seed, channel, id, to),
     vehicle: (s) => Garage.model(s),
     plate: (s) => Motorpool.current(s),

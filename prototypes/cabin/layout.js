@@ -1,4 +1,4 @@
-import { arrange, cellCm, clearanceCm, shortSide, shortVan } from '../../game/cargo-space.js'
+import { arrange, cellCm, clearanceCm, shortSide, shortVan } from './clearance.js'
 import { validWater, personal, sizes, initial, tickWater, drink } from './routine.js'
 import { span, fasteners, wiring } from './spans.js'
 export const faces = { F: '地板', L: '左壁', R: '右壁', T: '厢顶' }

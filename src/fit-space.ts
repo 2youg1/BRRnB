@@ -1,4 +1,4 @@
-import { interior, plan } from '../game/cargo-space.js'
+import { interior, plan } from './cargo-space.ts'
 import {
   cargoFloor,
   circuits,

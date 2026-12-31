@@ -1,4 +1,4 @@
-import { cellCm, clearanceCm } from '../game/cargo-space.js'
+import { cellCm, clearanceCm } from './cargo-space.ts'
 import type { Bedding } from './handling'
 
 export type Point = readonly [x: number, y: number, z: number]
@@ -8,6 +8,7 @@ export type Furniture = Readonly<{
   width: number
   height: number
   bed: Bedding
+  head?: 'front' | 'rear'
   bedding: Fitting | null
   locker: Fitting | null
   rack: Fitting | null
@@ -17,6 +18,7 @@ export type Furniture = Readonly<{
   curtain: boolean
 }>
 export interface Builder {
+  handle: string
   cloth(kind: 'cover' | 'pillow', point: Point, size: Point, color: number, standing?: boolean): void
   block(
     x: number,

@@ -1,7 +1,7 @@
 ;(() => {
   'use strict'
 
-  const { interior, plan } = require('./cargo-space.js')
+  const { interior, plan } = require('../src/cargo-space.ts')
   const { survey, truck } = require('../src/vehicle.ts')
   const { vehicleSlot } = require('../src/cargo.ts')
   const manifest = (s) => (s.dockShift ? Dock.board(s) : s.loaded && s.job?.count ? Dock.manifest(s) : null)

@@ -12,7 +12,6 @@ type Scene = WorldState & {
   outpatientShift?: { origin: string }
   havenShift?: { focus: number }
   airwaveShift?: { from: 'radio' | 'cabin' }
-  campShift?: { kind: string; minutes?: number }
 }
 
 type Clock = (ms: number) => WorldState | boolean

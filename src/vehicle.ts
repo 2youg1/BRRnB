@@ -5,7 +5,7 @@ import type { DockBoard, DockBox, DockDeck, DockKit, DockVehicle } from './dock-
 import { slack } from './dock-rules.ts'
 import { installedRail, mountedPack, type VehiclePowerState } from './vehicle-power.ts'
 import { fitDeck, type FitPlan } from './fit-space.ts'
-import { cellCm } from '../game/cargo-space.js'
+import { cellCm } from './cargo-space.ts'
 
 type Vehicle = Exclude<DockVehicle, 'none'>
 export type Paint = Readonly<{
@@ -117,6 +117,7 @@ export function truck(
   const parts = s.retrofit?.installed
   return {
     ...weather,
+    head: s.campShift?.rest === 'bed' ? s.campShift.head || undefined : undefined,
     fitout: s.fitout,
     grade,
     dampness: Math.min(1, (s.cabin?.water ?? 0) / 100),
