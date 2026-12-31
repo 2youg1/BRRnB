@@ -26,7 +26,9 @@
 
 ## 游戏素材
 
-- [空货厢 WebGPU 样车](../prototypes/cabin/winter.html)是项目原创界面试作。车体、压筋、车门、驾驶室、铺位、用电和通风设备、货笼与线管由程序几何和 WGSL 绘制。背包复用[游戏货架](../game/aisle.js)按商品编号绘制的图标，其他试装件使用[原创像素图形](../prototypes/cabin/bag.js)。港口远景取自项目已有的[上南泽原画](../game/art/title-empty.png)，保留原图，只在着色器内选择可见区域。使用系统字体，没有外部模型或录音。源码随附 [MPL 声明](../prototypes/cabin/LICENSE)，原画仍按下文的生成素材说明处理。样车不进入现版游戏包。
+- [空货厢 WebGPU 样车](../prototypes/cabin/winter.html)是项目原创界面试作。车体、压筋、车门、驾驶室、铺位、用电和通风设备、货笼与线管由程序几何和 WGSL 绘制。背包复用[游戏货架](../game/aisle.js)按商品编号绘制的图标，其他试装件使用[原创像素图形](../prototypes/cabin/bag.js)。港口远景取自项目已有的[上南泽原画](../game/art/title-empty.png)，保留原图，只在着色器内选择可见区域。使用系统字体，没有外部模型或录音。源码随附 [MPL 声明](../prototypes/cabin/LICENSE)，原画仍按下文的生成素材说明处理。发行包使用其中的几何、尺寸和安装规则，独立的 WebGPU 试验页面留在源码里。
+- [三维车厢](../src/babylon.ts)使用项目原创的[车体和装具](../src/coach-parts.ts)、[寝具与设备](../src/furnishings.ts)和从样车移植的 [GLSL 材质](../src/coach-material.ts)。照明、阴影和后处理由[车辆渲染器](../src/coach-pass.ts)生成。
+- [车内界面](../src/cabin-instruments.ts)使用 `game/art/cabin-*.webp` 共 17 张原创素材。工具袋、缝边、口袋、行车簿和纸页、钟表底座、拨键、旋钮、方向键与尺带由 Codex 在 Blender 4.3.2 中程序建模和渲染。物件小样图集同样为项目制作。未引入外部模型、贴图或字体。
 
 - [九种影调](../prototypes/film/index.html)与[昼夜试映室](../prototypes/film/cycle.html)使用游戏已有的港口、车站、城区和办公室原画，以及样车在[空厢](../prototypes/film/stills/empty-bay.png)、[过夜](../prototypes/film/stills/cabin-midnight.png)、[朝外](../prototypes/film/stills/open-door.png)、[枕边](../prototypes/film/stills/from-bed.png)和[车尾](../prototypes/film/stills/ajar-van.png)的实机画面。试验用查找表由[项目代码](../prototypes/film/grades.js)生成。电影名称只标示色彩参考，未引入电影素材或外部查找表。源码随附 [MPL 声明](../prototypes/film/LICENSE)。
 
@@ -37,7 +39,7 @@
 - [交班小摊](HAWKER.md)的摊车、摊主、候餐人、灯笼、轮轴、饮水机、锅火与盒饭由项目内[像素绘图代码](../game/hawker-art.js)和[实物交互](../game/hawker-room.js)绘制，沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图和[拟音](../game/foley.js)。
 
 - [站棚、两侧公交、车厢、读卡机、旅客和过街路口](../game/transit-art.js)由项目内[像素画笔](../game/camp-pixel.js)绘制。车窗与街口远景取自本作各街区的街景图。车号和时刻表依照游戏路网生成。脚步、刷卡、车门和停车铃复用项目已有[拟音](../game/foley.js)。
-- [街口车辆](../game/road-art.js)、[货厢俯视图](../game/cargo.js)和[货厢实景](../src/cargo.ts)使用本项目的原创像素绘图代码。停车位、车辙、厢灯、水印和笼签均由程序绘制。车漆与旧厂徽取自[虚构车源](../game/motorpool.js)，公交保留独立涂装。
+- [街口车辆](../game/road-art.js)使用本项目的原创像素绘图代码。车内的厢灯、水印和笼签由程序绘制。车漆与旧厂徽取自[虚构车源](../game/motorpool.js)，公交保留独立涂装。
 - [街口步道](../game/curb.js)的积雪、铺砖、行人、停车表、路障、指路牌、钥匙、货笼和面摊由本项目用 SVG 按像素绘制。远处街景沿用各区原有街道图。
 
 - 游戏逻辑、SVG 地标、街景组件、车厢、界面与调频噪声在本项目中编写。游戏离线运行，地图、音乐与字体均随游戏提供。
@@ -61,7 +63,7 @@
 
 - 两家洗衣店和劳务合作点由项目内的[像素绘图](../game/laundry-art.js)和[操作台](../game/laundry-bench.js)绘制。洗护员、顾客、机具、工具、窗外列车、刺绣和布艺均为本项目原创。窗景沿用对应的街区像素画，声音沿用项目拟音。
 
-- [货棚、装卸工、猫和货车](../game/dock-yard.js)、[货物、推车、织带与棘轮](../game/dock-cases.js)以及[装卸现场](../game/dock-art.js)都由项目内原创像素绘图代码生成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../game/cargo-space.js)和已有[拟音](../game/foley.js)。
+- [货棚与装卸工](../game/dock-yard.js)、[推车与棘轮](../game/dock-cases.js)等沿用项目内原创像素绘图。[装卸现场](../game/dock-art.js)把三维车辆与场地合成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../src/cargo-space.ts)和已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车、寝具和左壁电暖器。[暖器拨片](../game/camp-room.js)和[电量表](../game/camp.css)用 HTML 与 CSS 绘制。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、拨动暖器开关、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
 - [街角自提柜](PICKUP.md)的骑手、电动车、柜门、封条、隔板和取件联由项目内[像素绘图](../game/pickup-art.js)和[场景](../game/pickup-room.js)原创。远景沿用所在街区，实物沿用[货架图样](../game/aisle.js)，通知、拉锁与拆包沿用项目[拟音](../game/foley.js)。
@@ -91,4 +93,4 @@
 
 ## 运行依赖
 
-编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval、Seroval Plugins 和 [Effect](https://github.com/Effect-TS/effect) 的声明由[构建步骤](../tools/distribution.py)复制到发行包 licenses 目录。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。
+编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval、Seroval Plugins 和 [Effect](https://github.com/Effect-TS/effect) 的声明由[构建步骤](../tools/distribution.py)复制到发行包 licenses 目录。[Babylon.js](https://github.com/BabylonJS/Babylon.js) 使用 Apache-2.0 许可，发行包随附 `licenses/babylonjs.txt` 和 `licenses/babylonjs-notices.txt`。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。
