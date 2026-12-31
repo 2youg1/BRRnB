@@ -39,7 +39,7 @@ type Session = {
   memory: Partial<Record<Provider, Draft>>
   more?: Reply | null
 }
-type Item = { name: string; kind: string }
+type Item = import('./grocer-state').Good
 type Dependencies = {
   Answers: { answer(s: State, k: Provider, id: string, text: string, history: Chat[]): Reply }
   W: {
@@ -53,10 +53,10 @@ type Dependencies = {
   }
   AIAccount: AIAccountApi
   Ledger: LedgerApi
-  views?: { Aisle?: { art(item: Item | null): string } }
+  views?: { Aisle?: { art(item: Item): string } }
   Provisions: { item(id: string): Item | null }
   Rhinitis: { learn(s: State): void }
-  Places: { get: (id: string) => { zone: number; id: string; name: string; district: string } | null }
+  Places: Pick<import('./places').PlacesApi, 'get'>
   Expressions?: { looks: string[] }
   htmlText(text: string): string
 }
@@ -271,13 +271,12 @@ export function createAskDesk(deps: Dependencies) {
       '</div>'
     )
   }
-  const chip = (x: string) =>
-    x
-      ? '<span class="qd-subject">' +
-        (x !== 'nose' && deps.views?.Aisle ? deps.views?.Aisle.art(deps.Provisions.item(x)) : '') +
-        deps.htmlText(label(x)) +
-        '</span>'
-      : ''
+  function chip(id: string) {
+    if (!id) return ''
+    const entry = id === 'nose' ? null : deps.Provisions.item(id)
+    const art = entry ? (deps.views?.Aisle?.art(entry) ?? '') : ''
+    return '<span class="qd-subject">' + art + deps.htmlText(label(id)) + '</span>'
+  }
   const banPicture = () =>
     '<figure class="qd-meme"><img alt="大小姐从门边探头，眯起眼睛" src="art/assistant-ban.png"><figcaption>喂喂喂，你这家伙，<br>刚才输入的是中国文字对吧？</figcaption></figure>'
   const suspended = 'Your account has been suspended'

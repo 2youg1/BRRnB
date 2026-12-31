@@ -17,22 +17,7 @@ type Dependencies = {
     weather(s: State): { sky: string; temp: number; storm: boolean }
   }
   Benefits: { eligible(s: State): boolean }
-  Transit: {
-    service(
-      s: State,
-      trip: {
-        from: number
-        to: number
-        plan: number
-        at: number
-        started: number
-        side: number
-        run: string
-        ride: number
-        price: number
-      }
-    ): { number: string; destination: string; depart: number; side: number }
-  }
+  Transit: Pick<import('./transit').TransitApi, 'service'>
   htmlText(text: string): string
 }
 
@@ -186,7 +171,17 @@ export function createPostRoom(deps: Dependencies) {
   function busLine() {
     const list = deps.Dispatch.desk(s)[5].filter((z) => z !== s.loc)
     const to = list[bus % list.length]
-    const main = { from: s.loc, to, plan: 0, at: 0, started: s.t, side: 0, run: 'main', ride: 0, price: 0 }
+    const main = {
+      from: s.loc,
+      to,
+      plan: 0,
+      at: 0,
+      started: s.t,
+      side: 0,
+      run: 'main' as const,
+      ride: 0,
+      price: 0,
+    }
     const route = deps.Transit.service(s, main)
     const r = deps.Transit.service(s, { ...main, side: route.side })
     return r.number + ' 路　' + r.destination + '　' + clock(r.depart)

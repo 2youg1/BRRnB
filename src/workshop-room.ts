@@ -24,7 +24,7 @@ type Dependencies = {
   WorkshopArt: WorkshopArtApi
   Garage: { name(s: State): string }
   W: { weather(s: State): Weather; zones: readonly (readonly [string, ...unknown[]])[] }
-  Faces: { all: readonly { parcel: string; id: string }[] }
+  Faces: Pick<import('./people').FacesApi, 'all'>
   Foreman: {
     load(): Promise<unknown>
     paint(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, frame: number): unknown
@@ -64,8 +64,10 @@ export function createWorkshopRoom(deps: Dependencies) {
     lift: ['液压杆抬高一截，车底下露出一排白色粉笔印。', '滴油盘里有一颗螺母。扳手架上也少了个十号。'],
   }
   const nightChatter = '老周的字条夹在扳手架上。早班按工单接车，八点我来。'
-  const brass = (s: State) =>
-    s.faces?.[deps.Faces.all.find((p) => p.parcel === '黄铜刻的黑马')?.id ?? '']?.[0]?.status === 'done'
+  function brass(s: State) {
+    const sender = deps.Faces.all.find((p) => p.kind === 'errand' && p.parcel === '黄铜刻的黑马')
+    return !!sender && s.faces?.[sender.id]?.[0]?.status === 'done'
+  }
   const calls = [
     {
       trade: '补胎师傅',

@@ -53,6 +53,23 @@ type Bus = Base & {
   homeZone?: number
   returnMin?: number
 }
+type ServiceQuery = Pick<
+  Bus,
+  | 'from'
+  | 'to'
+  | 'started'
+  | 'ride'
+  | 'price'
+  | 'plan'
+  | 'at'
+  | 'run'
+  | 'side'
+  | 'shuttle'
+  | 'lost'
+  | 'station'
+  | 'lostZone'
+  | 'homeZone'
+> & { reached?: boolean }
 export type TransitShift = Stroll | Walk | Bus
 interface State extends WorldState {
   transitShift?: TransitShift
@@ -131,11 +148,13 @@ export function createTransit(deps: Dependencies) {
     n !== undefined && Number.isSafeInteger(n) && n >= a && n <= b
   const startState = (s: State, u: Pick<Base, 'started'>) => ({ ...s, t: u.started, journey: undefined })
   const roads = (s: State, u: Pick<Base, 'started'>) => deps.network(deps.W.forecast(startState(s, u)).storm)
-  const path = (s: State, u: TransitShift) => deps.Shangnanze.itinerary(roads(s, u), u.from, u.to)
-  const half = (_s: State, u: Bus) => Math.ceil((u.lost === 'wrong' ? 3 : u.shuttle && !u.plan ? 5 : u.price) / 2)
+  const path = (s: State, u: Pick<Base, 'from' | 'to' | 'started'>) =>
+    deps.Shangnanze.itinerary(roads(s, u), u.from, u.to)
+  const half = (_s: State, u: ServiceQuery) =>
+    Math.ceil((u.lost === 'wrong' ? 3 : u.shuttle && !u.plan ? 5 : u.price) / 2)
   const id = (z: number, n: number) => 11 + 24 * Math.min(z, n) + Math.max(z, n)
   const via = (list: number[], grid: Grid) => list.slice(1).reduce((m, z, i) => m + grid[list[i]][z].min, 0)
-  function options(s: State, u = bus(s)) {
+  function options(s: State, u: ServiceQuery = bus(s)) {
     const grid = roads(s, u),
       direct = path(s, u),
       last = direct.length - 1
@@ -162,7 +181,7 @@ export function createTransit(deps: Dependencies) {
     }
     return alternate ? [regular, alternate] : [regular]
   }
-  function service(s: State, u = bus(s)) {
+  function service(s: State, u: ServiceQuery = bus(s)) {
     const route = options(s, u)[u.plan]
     const { list, change, express } = route
     const end = u.at === 0 ? change : list.length - 1

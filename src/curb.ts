@@ -370,7 +370,7 @@ export function createCurb(deps: Dependencies) {
     )
     const slip = appointed
       ? deps.Garage.visit(s, {
-          row: (id, title, detail, val) => post(id, val, title + '　' + detail, keys(), 'cb-keys'),
+          row: (id, title, detail = '', val = '') => post(id, val, title + '　' + detail, keys(), 'cb-keys'),
         })
       : ''
     const job = s.job?.from === zone ? post('nav:job', '去报到', s.job.name, parcel(), 'cb-package') : ''

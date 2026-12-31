@@ -16,7 +16,7 @@ import { AtlasArt as A, type Point } from './atlas-art.ts'
 import { minute, hm, clock, when } from './calendar.ts'
 import { element, closest } from './room-elements.ts'
 import type { WorkRoad } from './work-state'
-type Road = WorkRoad & { via: string; km: number; bus?: boolean; walk?: boolean }
+type Road = WorkRoad
 type Dependencies = {
   Winter: WinterApi
   Dispatch: DispatchApi
@@ -25,7 +25,7 @@ type Dependencies = {
   Supply: SupplyApi
   Trades: TradesApi
   Lottery: LotteryApi
-  Faces: { all: readonly { to?: number }[] }
+  Faces: Pick<import('./people').FacesApi, 'all'>
   Parking: { nightRate(s: State): number }
   W: {
     zones: readonly Zone[]
@@ -33,7 +33,7 @@ type Dependencies = {
     road(s: State, from: number, to: number, loaded: boolean): Road
     daylight(s: State): boolean
     winter: WinterApi['status']
-    visitPlan(s: State, z: number, i: number): { open: boolean; fee: number; title: string } | null
+    visitPlan(s: State, z: number, i: number): { open: boolean; fee: number; title: string } | undefined
     bowlPrice(s: State, n: number): number
     instrument(s: State, name: string): number
   }
@@ -66,8 +66,11 @@ export function createAtlas(deps: Dependencies) {
   const fee = (n: number) => '¥' + n
   const fare = (r: Road) => (r.energy ? '折 ' + fee(r.energy.total) : fee(r.fee))
   const here = (s: State, n: number) => s.loc === n
-  const target = (s: State) =>
-    s.job ? (s.loaded ? s.job.to : s.job.from) : s.parcel ? deps.Faces.all[s.parcel.id]?.to : null
+  function target(s: State) {
+    if (s.job) return s.loaded ? s.job.to : s.job.from
+    const sender = s.parcel && deps.Faces.all[s.parcel.id]
+    return sender?.kind === 'errand' ? sender.to : null
+  }
   const camera = { x: 0, y: 0, k: 1 }
   let active: Active | null = null
   let layer = 0

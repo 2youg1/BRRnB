@@ -27,7 +27,7 @@ type Dependencies = {
   Energy: EnergyApi
   Motorpool: MotorpoolApi
   W: { zones: readonly (readonly [string, ...unknown[]])[]; temperature(s: State): number; seedAt: SeedApi['at'] }
-  Vendor: { offer(s: State, id: string): { q: { base: number } } }
+  Vendor: { offer(s: State, id: 'freight'): { q: { base: number } } | null }
   Metabolism: { intoxicated(s: State): boolean }
   Habits: { sensation(s: State): string }
 }
@@ -60,7 +60,7 @@ export function createForecourtRoom(deps: Dependencies) {
     p.service === 'load'
       ? required(s.job).cost
       : p.service === 'freight'
-        ? (required(s.forecourtShift).booking?.q.base ?? deps.Vendor.offer(s, 'freight').q.base)
+        ? (required(s.forecourtShift).booking?.q.base ?? required(deps.Vendor.offer(s, 'freight')).q.base)
         : 0
   let scene: Scene,
     speech: string,

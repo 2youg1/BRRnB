@@ -42,7 +42,7 @@ type Dependencies = {
   Benefits: {
     monthly: number
     counterTime(s: State): number
-    status(s: State): { next: number; auto: boolean; balance: number }
+    status(s: State): { next?: number; auto: boolean; balance: number }
   }
   htmlText: (value: string) => string
 }
