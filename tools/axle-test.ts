@@ -9,7 +9,8 @@ import { rawStep, required, jsonCopy } from './service.ts'
 
 const { W, Slot } = runtime
 const { Driving, Bench } = runtime
-const reload = (s: WorldState) => required(Slot.read(Slot.exportText(s)).state)
+const readSlot = (s: WorldState) => Slot.read(Slot.exportText(s)).state
+const reload = (s: WorldState) => required(readSlot(s))
 const copy = jsonCopy
 function base(h: number) {
   const s = W.step(W.create(2030, 'easy'), 'leave').s
@@ -95,12 +96,12 @@ for (const patch of [
 ]) {
   const bad = copy(speed)
   Object.assign(required(bad.journey?.cab?.axle), patch)
-  assert.equal(reload(bad), null, JSON.stringify(patch))
+  assert.equal(readSlot(bad), null, JSON.stringify(patch))
 }
 for (const name of ['axle', 'series']) {
   const bad = copy(out)
   Reflect.deleteProperty(required(bad.journey?.cab), name)
-  assert.equal(reload(bad), null)
+  assert.equal(readSlot(bad), null)
 }
 const fence = drive(out, 'gas', 'gas', 'gas', 'gas')
 assert.equal(required(fence.journey?.cab).report, 'fence')
