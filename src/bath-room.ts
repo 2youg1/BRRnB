@@ -5,7 +5,7 @@ import type { Weather } from './climate'
 type Dependencies = {
   Bath: BathApi
   BathArt: BathArtApi
-  W: { weather(s: State): Weather; clock(t: number): string; zones: readonly (readonly string[])[] }
+  W: { weather(s: State): Weather; clock(t: number): string; zones: readonly (readonly [string, ...unknown[]])[] }
   htmlText: (t: string) => string
 }
 export function createBathRoom(deps: Dependencies) {
