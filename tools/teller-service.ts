@@ -5,10 +5,11 @@ function handles(s: State, ...[cmd, a]: Command) {
   return (
     (cmd === 'wallet' && ['draw', 'deposit'].includes(a)) ||
     (cmd === 'civic' && a === 'desk') ||
-    (['borrow', 'repay'].includes(cmd) && ['desk', 'local'].includes(a))
+    ((cmd === 'borrow' || cmd === 'repay') && ['desk', 'local'].includes(a))
   )
 }
 function command(s: State, ...[cmd, a, b]: Command): Command {
+  if (cmd !== 'wallet' && cmd !== 'borrow' && cmd !== 'repay' && cmd !== 'civic') throw Error('没有这项柜台服务')
   const p = s.tellerShift
   const input = (k: string, n?: number | string): Command =>
     n === undefined ? ['teller', k] : ['teller', k, String(n)]
@@ -37,6 +38,7 @@ function command(s: State, ...[cmd, a, b]: Command): Command {
       )
     }
   }
+  if (p.entry !== undefined) throw Error('交易已经完成')
   const { online, picked, target, usingCoins } = Teller.count(s, p)
   if (online && !p.scanned && picked === target) return input('scan')
   if (usingCoins && !p.coins) return input('coins')

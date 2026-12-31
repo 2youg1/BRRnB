@@ -7,7 +7,7 @@ import type { SeedApi } from './state'
 import type { VendorTicket as Ticket } from './vendor-state'
 import type { VendorApi } from './vendor'
 type Work = { q: Ticket; picks: number[] }
-type State = StallWorld & { vendor?: { shift?: Work } }
+type State = StallWorld & { vendor?: { shift?: Work | null } }
 type Wok = Extract<HawkerShift, { kind: 'wok' }>
 type Drink = { kind: string; seated?: true; juice?: number; hot?: number }
 type Stalls = ReturnType<typeof createStalls>

@@ -2,8 +2,8 @@
 const { runtime } = require('./game.ts')
 const { CabinAir, Camp, Ledger, Retrofit, W } = runtime
 const assert = require('node:assert/strict')
-const { lastOrder, step } = require('./last-order-service.js')
-const { gesture } = require('./camp-driver.js')
+const { lastOrder, step } = require('./last-order-service.ts')
+const { gesture } = require('./camp-driver.ts')
 
 function refuse(s, ...args) {
   const before = structuredClone(s)

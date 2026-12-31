@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { repair } = require('./play-service.js')
-const { dine } = require('./play-service.js')
-const { launder } = require('./play-service.js')
+const { repair } = require('./play-service.ts')
+const { dine } = require('./play-service.ts')
+const { launder } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -48,7 +48,7 @@ for (let seed = 0; seed < seeds; seed++) {
 assert.ok(overlaps > 0)
 
 function act(s, ...args) {
-  const { s: next, error } = require('./play-work.js')(s, ...args)
+  const { s: next, error } = require('./play-work.ts').default(s, ...args)
   assert.equal(error, undefined, [...args, error].join(' '))
   return next
 }
@@ -127,9 +127,9 @@ for (const [type, rows] of Object.entries(Stories)) {
     assert.equal(solved.l.cash, s.l.cash - e.price * 100)
     assert.equal(solved.t - s.t, e.min * 60)
     assert.equal(W.extra(solved, type), 0)
-    assert.ok(require('./play-work.js')(solved, 'resolve', type, 'cash').error)
+    assert.ok(require('./play-work.ts').default(solved, 'resolve', type, 'cash').error)
     if (major && row[7]) {
-      assert.ok(require('./play-work.js')(s, 'resolve', type, 'self').error)
+      assert.ok(require('./play-work.ts').default(s, 'resolve', type, 'self').error)
       if (type === 'tire') {
         const tools = { ...s, items: { tool: true } }
         assert.ok(W.step(tools, 'resolve', type, 'self').error)

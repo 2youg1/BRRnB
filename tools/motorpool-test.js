@@ -4,7 +4,7 @@ const { Cargo, Journey } = runtime
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Garage: G, Motorpool: M, Ledger: L, Resale } = runtime
-const ride = require('./follow-route.js')
+const ride = require('./follow-route.ts').default
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const start = (seed = 2030) => W.step(W.create(seed), 'leave').s
 const ui = {
@@ -43,7 +43,7 @@ function run(s, ...args) {
   assert(W.validSave(clone(res.s)), args.join(' '))
   return res.s
 }
-const call = (s, a, b) => require('./motors-service.js').transact(s, a, b, run)
+const call = (s, a, b) => require('./motors-service.ts').transact(s, a, b, run)
 function rejected(s, a, b) {
   const r = W.step(s, 'garage', a, b)
   assert(r.error, 'unexpectedly accepted ' + a + ' ' + b)

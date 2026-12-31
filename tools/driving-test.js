@@ -1,9 +1,9 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { transact } = require('./motors-service.js')
+const { transact } = require('./motors-service.ts')
 
 const assert = require('node:assert/strict')
-const ride = require('./follow-route.js')
+const ride = require('./follow-route.ts').default
 const { W, Slot } = runtime
 const { Driving, Energy, Garage } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
@@ -15,7 +15,7 @@ const at = (hour = 10, seed = 2030) => {
 }
 function step(s, ...args) {
   const before = structuredClone(s)
-  const result = require('./forecourt-service.js').step(s, ...args)
+  const result = require('./forecourt-service.ts').step(s, ...args)
   assert.equal(result.error, undefined, args.join('/') + ' ' + result.error)
   assert.deepEqual(s, before)
   const save = read(result.s)
@@ -261,7 +261,7 @@ console.log(
 )
 
 function freight() {
-  const unload = (s) => require('./dock-service.js').finish(s, step)
+  const unload = (s) => require('./dock-service.ts').finish(s, step)
   const answer = (s) => step(s, 'task', s.bench.task.answer)
   const run = W.orders(base).find((j) => j.type === 'lock' && j.from === base.loc && !j.pro)
   const reserved = step(base, 'reserve', run.id)
@@ -327,7 +327,7 @@ function freight() {
   delete erased.job.stow
   delete erased.job.rig
   assert.ok(read(erased))
-  const oldTruck = require('./play-work.js')(read(erased), 'task', erased.bench.task.answer).s
+  const oldTruck = require('./play-work.ts').default(read(erased), 'task', erased.bench.task.answer).s
   assert.equal(oldTruck.loc, run.to)
   assert.equal(oldTruck.workMinutes - depart.workMinutes, duration)
   const paidHeat = step(depart, 'drive', 'warm')

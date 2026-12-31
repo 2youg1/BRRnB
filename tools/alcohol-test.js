@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Ledger } = runtime
-const { transact } = require('./motors-service.js')
-const { through } = require('./follow-route.js')
+const { transact } = require('./motors-service.ts')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Hydration, Metabolism, Journey, Provisions } = runtime
@@ -25,7 +25,7 @@ function tipsy(dose, seed = 2030, hour = 18, loc = 2) {
 }
 function step(s, ...args) {
   const before = structuredClone(s)
-  const r = require('./camp-driver.js').play(s, ...args)
+  const r = require('./camp-driver.ts').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
   assert.deepEqual(s, before)
   assert.ok(saved(r.s), args.join(' ') + ' ' + W.when(r.s.t))

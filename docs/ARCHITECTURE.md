@@ -92,13 +92,13 @@
 | 桌面 Web | `bun run build:test` 后运行 [`python -B tools/haven-test.py`](../tools/haven-test.py) | 需要 Python Playwright 和 Chromium。按场所单独运行，补充 [web-test](../tools/web-test.py)、[town-test](../tools/town-test.py) 和[存档测试](../tools/save-test.py)。 |
 | 行为改动 | [`bun run verify`](../package.json) | 检查、排版、规则测试、构建和指定的浏览器套件。场所专用的 Python 脚本要核对是否包含在 `browser` 中。 |
 
-用[整季模拟](../tools/season-study.js)检查跨日变化。下例每个模拟日结束时回读一次，标准输出为 JSON，进度写入标准错误。前两个种子在同一策略下应产生相同记录。模拟策略可以使用固定时刻和测试状态，评估玩家体验仍要实玩。
+用[整季模拟](../tools/season-study.ts)检查跨日变化。下例每个模拟日结束时回读一次，标准输出为 JSON，进度写入标准错误。前两个种子在同一策略下应产生相同记录。模拟策略可以使用固定时刻和测试状态，评估玩家体验仍要实玩。
 
 ```sh
-node tools/season-study.js --seeds=上南泽,BRR-6B5E-631B-B073-51F7,BRR-0-2030 --policies=prepared,frugal --restoreEvery=1 --json
+node tools/season-study.ts --seeds=上南泽,BRR-6B5E-631B-B073-51F7,BRR-0-2030 --policies=prepared,frugal --restoreEvery=1 --json
 ```
 
-[馆藏目录](../src/catalogue.ts)按编号关联 `src/books/` 中的章节和 `src/citations/` 中的出处。用 `node tools/research.js` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
+[馆藏目录](../src/catalogue.ts)按编号关联 `src/books/` 中的章节和 `src/citations/` 中的出处。用 `node tools/research.ts` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
 
 ## 构建与发布
 

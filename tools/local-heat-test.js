@@ -13,13 +13,13 @@ const markup = {
 }
 function run(s, ...args) {
   const old = structuredClone(s)
-  const retail = require('./retail-service.js')
-  const clinic = require('./outpatient-service.js')
+  const retail = require('./retail-service.ts')
+  const clinic = require('./outpatient-service.ts')
   const play = clinic.handles(s, ...args)
     ? clinic.play
     : retail.handles(s, ...args)
       ? retail.play
-      : require('./camp-driver.js').play
+      : require('./camp-driver.ts').play
   const r = play(s, ...args)
   assert.equal(r.error, undefined, args.join('/') + ' · ' + r.error)
   assert.equal(r.s.failure, '')

@@ -2,7 +2,7 @@
 const { runtime } = require('./game.ts')
 const { Benefits, Purse, Supply } = runtime
 const assert = require('node:assert/strict')
-const bank = require('./teller-service.js')
+const bank = require('./teller-service.ts')
 const { W } = runtime
 const { Teller: R, Ledger: L } = runtime
 const { D, H } = W
@@ -54,7 +54,7 @@ function digits(s, mode, text) {
 function secondhand() {
   const start = go(go(W.create(2030), 'take', 'tool'), 'leave')
   start.loc = 4
-  const sold = require('./salvage-service.js').visit(start, 'tool', 'tool', go)
+  const sold = require('./salvage-service.ts').visit(start, 'tool', 'tool', go)
   const bill = sold.l.entries.at(-1)
   assert.equal(bill.amount, 9000)
   assert.deepEqual(bill.pieces, [0, 0, 0, 9])

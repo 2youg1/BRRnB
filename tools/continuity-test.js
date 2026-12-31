@@ -1,6 +1,6 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -10,7 +10,7 @@ const copy = (v) => JSON.parse(JSON.stringify(v))
 const read = (s) => W.restore(copy(s))
 const ui = Object.fromEntries(['row', 'label', 'line', 'note'].map((k) => [k, (...v) => v.join('|')]))
 const act = (s, ...cmd) => {
-  const r = require('./camp-driver.js').play(s, ...cmd)
+  const r = require('./camp-driver.ts').play(s, ...cmd)
   assert.equal(r.error, undefined, [W.when(s.t), ...cmd, r.error].join(' '))
   assert.ok(W.validSave(copy(r.s)), cmd.join('/'))
   assert.deepEqual(read(r.s), copy(r.s), cmd.join('/'))

@@ -1,11 +1,11 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Bench, Frost, Hydration, Ledger, Metabolism, Supply, Tasks } = runtime
-const { dine } = require('./play-service.js')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const Exposure = runtime.Exposure
-const complete = require('./play-work.js')
+const complete = require('./play-work.ts').default
 const { W } = runtime
 const H = 3600
 const clone = (s) => JSON.parse(JSON.stringify(s))
@@ -211,7 +211,7 @@ console.log('Care, indoor recovery, labor, zero-cash fallback, sleep and split-t
 
 function integrated() {
   const step = (state, ...args) => {
-    const result = require('./waterpost-service.js').play(state, ...args)
+    const result = require('./waterpost-service.ts').play(state, ...args)
     assert.equal(result.error, undefined, [W.when(state.t), ...args, result.error].join(' '))
     assert.equal(result.s.failure, '')
     return result.s

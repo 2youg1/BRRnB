@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Aisle, Stove, Supply } = runtime
-const stove = require('./stove-service.js')
-const produce = require('./produce-service.js')
+const stove = require('./stove-service.ts')
+const produce = require('./produce-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = runtime
@@ -221,7 +221,7 @@ function kitchen() {
   assert.equal(wait(boxed, 30).kitchen.boxes.length, 0)
   return now
 }
-const station = require('./pickup-service.js')
+const station = require('./pickup-service.ts')
 const book = (s, items, express = false) => act(s, 'platform', 'takeout', station.meal(s, items, express))
 const ready = (s) => act(s, 'platform', 'wait', 1)
 const get = (s) => station.visit(s, act)

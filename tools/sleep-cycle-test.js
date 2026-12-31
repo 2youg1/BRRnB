@@ -16,7 +16,7 @@ function night(day, minute = 1200, seed = 2030) {
 function sleep(s, minutes, kind = 'park') {
   assert.ok(W.validSave(s))
   const before = structuredClone(s)
-  const r = require('./camp-driver.js').play(s, 'sleep', kind, minutes)
+  const r = require('./camp-driver.ts').play(s, 'sleep', kind, minutes)
   assert.equal(r.error, undefined)
   assert.deepEqual(s, before)
   assert.ok(W.validSave(r.s))

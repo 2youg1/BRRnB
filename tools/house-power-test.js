@@ -1,9 +1,9 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Disruption, PowerBayRoom, Purse } = runtime
-const bay = require('./power-bay-service.js')
-const { transact } = require('./motors-service.js')
-const { through } = require('./follow-route.js')
+const bay = require('./power-bay-service.ts')
+const { transact } = require('./motors-service.ts')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = runtime

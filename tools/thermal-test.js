@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Ledger, Repose } = runtime
-const { launder } = require('./play-service.js')
+const { launder } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const Thermal = runtime.Thermal
@@ -209,7 +209,7 @@ for (const { attire, cold, danger, expected, peril, severe } of cohorts) {
 console.log('Curtain checks passed for replay, accumulation, delayed effects, indoor stays and recovery.')
 
 function act(state, ...cmd) {
-  const result = require('./follow-route.js')(state, ...cmd)
+  const result = require('./follow-route.ts').default(state, ...cmd)
   assert.equal(result.error, undefined, [W.when(state.t), ...cmd, result.error].join(' '))
   return result.s
 }

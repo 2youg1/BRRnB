@@ -1,8 +1,12 @@
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
-import { type Step, required } from './service.ts'
+import { type TryStep, required } from './service.ts'
 import { runtime } from './game.ts'
 const { Grocer, Pickup, Platform } = runtime
-const ticket = (s: State, q: Parameters<typeof Platform.ticket>[1]) => Platform.ticket(s, q, Pickup.plate(s.loc))
+type Cart = ReturnType<typeof Platform.basket> | ReturnType<typeof Grocer.basket>
+function ticket(s: State, q: Cart) {
+  if (!('delivery' in q)) throw Error(q.reason || '没有送达信息')
+  return Platform.ticket(s, q, Pickup.plate(s.loc))
+}
 const meal = (s: State, items: Record<string, number>, express = false) =>
   ticket(s, Platform.basket(s, items, express))
 const mart = (s: State, items: Record<string, number>, express = false, coupon = false) =>
@@ -16,9 +20,11 @@ function command(s: State, id = 1): Command {
   if (Pickup.covered(q)) return go('lift')
   return q.checked === q.lines.length ? go('sign') : go('pack', id + '.' + q.lines[q.checked].id)
 }
-function visit(s: State, step: Step, id = 1) {
+function visit(s: State, step: TryStep, id = 1) {
   for (let n = 0; n < 30; n++) {
-    s = step(s, ...command(s, id))
+    const next = step(s, ...command(s, id))
+    if (!next) return next
+    s = next
     if (s.mode !== 'city' || !s.pickupShift) return s
   }
   throw new Error('自提柜未能收尾')

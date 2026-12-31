@@ -1,9 +1,9 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const ride = require('./follow-route.js')
-const station = require('./forecourt-service.js')
-const dock = require('./dock-service.js')
+const ride = require('./follow-route.ts').default
+const station = require('./forecourt-service.ts')
+const dock = require('./dock-service.ts')
 const { W, Slot } = runtime
 const { Driving, Bench } = runtime
 const reload = (s) => Slot.read(Slot.exportText(s)).state
@@ -159,7 +159,7 @@ assert.equal(h(slide).v, 0)
 assert.equal(ride.through(move, drive(slide, 'reverse')).t - ride.through(move, icy).t, 240)
 
 function replace(s, id) {
-  const car = require('./fleet-service.js')(s, id, move)
+  const car = require('./fleet-service.ts').default(s, id, move)
   return car.loc === 0 ? car : ride.through(move, move(car, 'travel', 0))
 }
 const long = replace(replace(move(W.create(2030), 'leave'), 'm02'), 'm13')

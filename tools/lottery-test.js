@@ -1,12 +1,12 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Garage, Grocer, Ledger, Supply } = runtime
-const { transact } = require('./motors-service.js')
+const { transact } = require('./motors-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Lottery: L } = runtime
-const travel = require('./follow-route.js')
-const { play, mark, next } = require('./lottery-service.js')
+const travel = require('./follow-route.ts').default
+const { play, mark, next } = require('./lottery-service.ts')
 const copy = structuredClone
 const initial = W.step(W.create(2030), 'leave').s
 const at = (hour = 10, minute = 0) => ({ ...copy(initial), loc: L.zone, t: hour * W.H + minute * 60 })

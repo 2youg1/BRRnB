@@ -18,7 +18,7 @@ const ui = {
 }
 const start = W.step(W.step(W.create(2030), 'take', 'tool').s, 'leave').s
 function run(s, ...a) {
-  const r = require('./play-work.js')(s, ...a)
+  const r = require('./play-work.ts').default(s, ...a)
   assert.equal(r.error, undefined)
   assert(W.validSave(JSON.parse(JSON.stringify(r.s))))
   return r.s

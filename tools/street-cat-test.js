@@ -2,7 +2,7 @@
 const { runtime } = require('./game.ts')
 const { CatStories, Places } = runtime
 const assert = require('node:assert/strict')
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const { W, Slot } = runtime
 const { StreetCat: Cat, Provisions: P, Grocer } = runtime
 const { H, D } = W
@@ -19,7 +19,7 @@ function saved(s) {
 }
 function go(s, ...args) {
   const before = copy(s)
-  const r = require('./retail-service.js').play(s, ...args)
+  const r = require('./retail-service.ts').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ': ' + r.error)
   assert.deepEqual(s, before)
   assert.ok(W.validSave(r.s), JSON.stringify(r.s.cat))

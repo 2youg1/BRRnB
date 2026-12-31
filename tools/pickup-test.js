@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const { Grocer, Ledger, Pickup, Supply } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
-const station = require('./pickup-service.js')
+const station = require('./pickup-service.ts')
 const { Platform: P, Provisions: I } = runtime
 const { H, D } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
@@ -171,7 +171,7 @@ function limits() {
   const midnight = wait(bed)
   assert.equal(W.day(midnight), 2)
   assert.equal(station.visit(midnight, go).bedding, 'mat')
-  const trip = require('./follow-route.js')(order(at(), { t01: 1 }), 'travel', 1)
+  const trip = require('./follow-route.ts').default(order(at(), { t01: 1 }), 'travel', 1)
   assert.ifError(trip.error)
   const town = order(trip.s, { t01: 1 })
   assert.deepEqual(

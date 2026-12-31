@@ -4,11 +4,11 @@ const { CabinAir } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { PowerBay: P, Cargo, Dock, Motorpool, HousePower, Energy, Garage, Ledger, Supply } = runtime
-const service = require('./power-bay-service.js')
-const dock = require('./dock-service.js')
-const { transact } = require('./motors-service.js')
-const { through } = require('./follow-route.js')
-const exchange = require('./fleet-service.js')
+const service = require('./power-bay-service.ts')
+const dock = require('./dock-service.ts')
+const { transact } = require('./motors-service.ts')
+const { through } = require('./follow-route.ts').default
+const exchange = require('./fleet-service.ts').default
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const read = (s) => {
   const result = Slot.read(JSON.stringify(s))

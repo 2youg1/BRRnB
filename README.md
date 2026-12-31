@@ -126,7 +126,7 @@ bun run build
 | 格式化或检查排版 | `bun run fmt` 或 `bun run fmt:check` |
 | 类型、目录、忽略规则与代码质量 | `bun run check` 和 `bun run lint` |
 | 模拟回归，或只跑一个模块 | `bun run test` 或 `node tools/charging-test.js` |
-| 无界面模拟两个冬天 | `node tools/season-study.js --seeds=上南泽 --policies=prepared,frugal --restoreEvery=1` |
+| 无界面模拟两个冬天 | `node tools/season-study.ts --seeds=上南泽 --policies=prepared,frugal --restoreEvery=1` |
 | [跨版本回放](docs/REPLAY.md) | `bun run replay`，`bun run build:test` 后用 `bun run replay:browser` 和 Chromium 对照 |
 | 网页操作与自动保存 | `bun run build:test` 后运行 `bun run browser`，需要 Python Playwright 和 Chromium |
 | 全套检查与构建 | `bun run verify` |

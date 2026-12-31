@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Frost } = runtime
-const { launder } = require('./play-service.js')
+const { launder } = require('./play-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = runtime
@@ -13,10 +13,10 @@ function at(loc, h, m = 0, d = h < 10 ? 2 : 1) {
 function act(s, ...args) {
   const r =
     args[0] === 'wallet'
-      ? require('./teller-service.js').play(s, ...args)
+      ? require('./teller-service.ts').play(s, ...args)
       : args[0] === 'walk'
-        ? require('./transit-service.js').play(s, ...args)
-        : require('./retail-service.js').play(s, ...args)
+        ? require('./transit-service.ts').play(s, ...args)
+        : require('./retail-service.ts').play(s, ...args)
   assert.equal(r.error, undefined, [s.loc, W.when(s.t), ...args, r.error].join(' '))
   assert.equal(r.s.failure, '')
   assert.ok(Admission.valid(r.s))
@@ -37,7 +37,7 @@ function reload(s) {
   return state
 }
 const enter = (s, id) => act(s, 'floor', id)
-const read = (s, k) => require('./study-service.js').visit(s, act, Library.articles[k].id)
+const read = (s, k) => require('./study-service.ts').visit(s, act, Library.articles[k].id)
 function reading() {
   const source = at(8, 10)
   const t = enter(source, 4)
@@ -269,7 +269,7 @@ function approvals() {
   const coat = act(slope, 'buy', 'jacket')
   assert.deepEqual(missing(Trades.plan(coat, 9).review), ['防护手套'])
   refused(coat, 'clockin', 9)
-  const trip = require('./follow-route.js')
+  const trip = require('./follow-route.ts').default
   const outbound = trip(coat, 'travel', 0)
   assert.ok(!outbound.error, outbound.error)
   const equipped = act(outbound.s, 'buy', 'gloves')
@@ -293,7 +293,7 @@ function approvals() {
   delete legacy.shift.attendance
   assert.ok(W.validSave(legacy))
   assert.ok(Bench.hiring(legacy, 0).tests.some((t) => t[1]))
-  const answers = require('./play-work.js')
+  const answers = require('./play-work.ts').default
   const finished = answers(
     legacy,
     'task',

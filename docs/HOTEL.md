@@ -23,4 +23,4 @@
 
 [现场](../src/inn-room.ts)负责手势和按键，[像素画布](../src/inn-art.ts)与[样式](../game/inn.css)绘制整间旅店。用触摸或鼠标拖动物件，也可以直接点位置。键盘用 Tab 在物件间移动，按回车操作。窄屏下能横移视角。World 的 inn 命令把当前所在位置存到 innShift，把房号、床铺、门窗、电器、临停车位和存水存到 innRoom。留念簿从住宿小票的 innStamp 读取盖章时间。旅店外仍保留有效房间。有效期与押金以账本和退房记录交叉核对。
 
-运行 `node tools/hotel-test.js` 检查规则和重放。执行 `bun run build:test` 后运行 `python -B tools/hotel-test.py`，用桌面和触屏浏览器检查入住、整理、起夜、退房和读档。[模拟玩家](../tools/hotel-service.js)通过同一组命令理床、摆枕头、定闹钟。
+运行 `node tools/hotel-test.js` 检查规则和重放。执行 `bun run build:test` 后运行 `python -B tools/hotel-test.py`，用桌面和触屏浏览器检查入住、整理、起夜、退房和读档。[模拟玩家](../tools/hotel-service.ts)通过同一组命令理床、摆枕头、定闹钟。

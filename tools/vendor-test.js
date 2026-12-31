@@ -30,7 +30,7 @@ function tick(s, wrong = false) {
   fail(s, 'vendor', 'choose', String(V.challenge(s).right))
   const first = Hawker.replay(s)
   for (let i = 0; i < 120; i++) {
-    const cmd = require('./hawker-service.js').cook(s, wrong)
+    const cmd = require('./hawker-service.ts').cook(s, wrong)
     const r = W.step(s, ...cmd)
     assert.ifError(r.error)
     s = r.s

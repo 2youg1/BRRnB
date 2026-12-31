@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Cargo, Ledger, Moisture, Power, Thermal } = runtime
-const { dine } = require('./play-service.js')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -51,7 +51,7 @@ function act(s, a, b) {
       s.garage.review.funds === s.l.cash &&
       s.garage.review.cash + s.l.cash >= 0)
   )
-    require('./motors-service.js').unit(s, a, b, api)
+    require('./motors-service.ts').unit(s, a, b, api)
   else G.act(s, 'garage', a, b, api)
   assert.equal(G.valid(clone(s)), true)
   assert.equal(Moisture.valid(s), true)
@@ -372,7 +372,7 @@ assert.equal(resaleCases.size, 5)
 console.log('garage: 384 round trips, all five offer bands, independent debts and inventory OK')
 
 if (process.argv.includes('--integrated')) {
-  const complete = require('./play-work.js')
+  const complete = require('./play-work.ts').default
   let s = start()
   const run = (...args) => {
     const r = complete(s, ...args)
@@ -384,9 +384,9 @@ if (process.argv.includes('--integrated')) {
   const trade = (a, b) => {
     run('garage', 'review', b ? a + '-' + b : a)
     s = clone(s)
-    s = require('./motors-service.js').transact(s, a, b)
+    s = require('./motors-service.ts').transact(s, a, b)
   }
-  s = require('./motors-service.js').transact(s, 'list')
+  s = require('./motors-service.ts').transact(s, 'list')
   trade('sell')
   assert.equal(G.model(s), 'none')
   assert.equal(s.l.cash, 208000)

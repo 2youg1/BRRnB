@@ -4,7 +4,7 @@ const { Benefits, Clinic, Conditioning, Ledger, LocalHeat, Outpatient, Places, R
   runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
-const { command, play } = require('./outpatient-service.js')
+const { command, play } = require('./outpatient-service.ts')
 const O = Outpatient
 function patient(loc = 19, seed = 2036) {
   const s = W.step(W.create(seed, 'easy'), 'leave').s

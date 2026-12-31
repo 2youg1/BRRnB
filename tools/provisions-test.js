@@ -227,7 +227,7 @@ function books() {
   })) {
     const e = P.item(key)
     assert.equal(P.tip(seat, e), '')
-    const read = require('./study-service.js').play(seat, id)
+    const read = require('./study-service.ts').play(seat, id)
     assert.equal(read.error, undefined, id)
     assert.equal(read.s.t - seat.t, W.H)
     assert.equal(read.s.l.cash, seat.l.cash)

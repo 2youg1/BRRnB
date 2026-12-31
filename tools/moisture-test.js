@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { CabinAir } = runtime
-const { launder } = require('./play-service.js')
+const { launder } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -23,7 +23,7 @@ function sample(day = 60, h = 18, loc = 2) {
   return s
 }
 function step(s, ...args) {
-  const r = require('./mobile-service.js').play(s, ...args)
+  const r = require('./mobile-service.ts').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + String(r.error))
   assert.ok(M.valid(r.s))
   return r.s

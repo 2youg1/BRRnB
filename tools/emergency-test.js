@@ -19,8 +19,8 @@ function step(s, ...cmd) {
   const before = JSON.stringify(s)
   const r =
     cmd[0] === 'travel'
-      ? require('./transit-service.js').play(s, ...cmd)
-      : require('./camp-driver.js').play(s, ...cmd)
+      ? require('./transit-service.ts').play(s, ...cmd)
+      : require('./camp-driver.ts').play(s, ...cmd)
   assert.ifError(r.error)
   assert.equal(JSON.stringify(s), before)
   const out = Slot.read(JSON.stringify(r.s))

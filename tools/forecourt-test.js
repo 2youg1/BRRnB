@@ -4,8 +4,8 @@ const { Benefits, ForecourtRoom, Hydration, Purse, Solvency } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Energy: E, Forecourt: F, Ledger, Vendor, Power } = runtime
-const { command, finish } = require('./forecourt-service.js')
-const { through } = require('./follow-route.js')
+const { command, finish } = require('./forecourt-service.ts')
+const { through } = require('./follow-route.ts').default
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const boot = (seed = 2030) => W.step(W.create(seed, 'start', false, { savings: 3000, months: 0 }), 'leave').s
 const empty = () => ({ ...boot(), tank: { id: 'thin-0', raw: 0, prime: 0, last: -1 } })
@@ -29,7 +29,7 @@ function read(s) {
 }
 function next(s, ...args) {
   const before = structuredClone(s)
-  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.ts').play(s, ...args) : W.step(s, ...args)
   assert.ifError(r.error)
   assert.deepEqual(s, before)
   return read(r.s)
@@ -382,7 +382,7 @@ for (let i = 0; i < 3; i++) van = next(van, 'vendor', 'choose', String(Vendor.ch
 assert.equal(van.loc, q.to)
 assert.equal(van.tank.raw, pickedUp.tank.raw)
 assert.equal(van.t - licensed.t, 60 * q.stages.reduce((a, b) => a + b))
-const ev = require('./electric-fixture.js')(boot(), next)
+const ev = require('./electric-fixture.ts').default(boot(), next)
 const outlet = clone(ev)
 outlet.tender = 'paper'
 outlet.retrofit = {
@@ -404,7 +404,7 @@ assert.match(E.view(socket, panel), /nav:retrofit/)
 assert.match(E.view(socket, panel), /转出 0.5 kWh/)
 ForecourtRoom.enter()
 let sent = next(socket, 'energy', 'cabin')
-while (sent.retrofitShift) sent = next(sent, ...require('./power-bay-service.js').command(sent))
+while (sent.retrofitShift) sent = next(sent, ...require('./power-bay-service.ts').command(sent))
 assert.equal(sent.tank.raw, E.status(socket).raw - 500)
 assert.equal(sent.retrofit.power, 1800)
 assert.equal(sent.t - socket.t, 22 * 60)

@@ -1,13 +1,13 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Blocks, Streetside, Supply, Tasks } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 
 const assert = require('node:assert/strict')
 const { W } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function step(s, ...args) {
-  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.ts').play(s, ...args) : W.step(s, ...args)
   assert.equal(r.error, undefined, args.join(' '))
   assert.ok(W.validSave(clone(r.s)))
   return clone(r.s)
@@ -50,7 +50,7 @@ let s = step(step(dock, 'reserve', issue.id), 'load')
 assert.equal(stock(s, issue.from).stock, stock(dock, issue.from).stock - issue.qty)
 assert.equal(total(s), original)
 assert.equal(s.l.cash, dock.l.cash - issue.cost * 100)
-s = require('./dock-service.js').finish(s, step)
+s = require('./dock-service.ts').finish(s, step)
 s = step(s, 'deliver')
 assert.ok(s.bench)
 while (s.bench) {
@@ -63,7 +63,7 @@ while (s.bench) {
   )
   assert.equal(total(s), original)
 }
-s = require('./dock-service.js').finish(s, step)
+s = require('./dock-service.ts').finish(s, step)
 assert.equal(s.loc, issue.to)
 assert.equal(s.supply.delivered, issue.qty)
 assert.equal(stock(s, issue.to).stock, stock(dock, issue.to).stock + issue.qty)

@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Grocer, Hydration, Metabolism, Resale, Stove } = runtime
-const stove = require('./stove-service.js')
+const stove = require('./stove-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Kitchen: K, Provisions: I } = runtime
@@ -18,12 +18,12 @@ function base(ids = [], z = 0, d = 1) {
 }
 function action(s, ...args) {
   const old = clone(s)
-  const r = require('./retail-service.js').play(s, ...args)
+  const r = require('./retail-service.ts').play(s, ...args)
   assert.equal(r.error, undefined, args.join('/') + ' ' + r.error)
   assert.equal(r.s.failure, '')
   assert.ok(K.valid(r.s))
   assert.ok(W.validSave(clone(r.s)), args.join('/'))
-  assert.deepEqual(clone(require('./retail-service.js').play(W.restore(old), ...args).s), clone(r.s))
+  assert.deepEqual(clone(require('./retail-service.ts').play(W.restore(old), ...args).s), clone(r.s))
   assert.deepEqual(clone(s), old)
   return r.s
 }
@@ -207,9 +207,9 @@ function fire() {
   const used = base(['f13', 'f40'], 4, 5)
   const listing = Resale.offers(used).find((q) => q.id === 'd14')
   const contacted = action(used, 'resale', 'contact', listing.key)
-  const seen = require('./salvage-service.js').visit(contacted, 'inspect', listing.key, action)
+  const seen = require('./salvage-service.ts').visit(contacted, 'inspect', listing.key, action)
   const pot = Resale.offers(seen).find((q) => q.id === 'd14')
-  const bought = require('./salvage-service.js').visit(seen, 'buy', pot.key, action)
+  const bought = require('./salvage-service.ts').visit(seen, 'buy', pot.key, action)
   for (const id of ['d15', 'd16']) I.receive(bought, I.item(id), 1)
   bought.loc = 5
   const result = cook(bought, 'pan', ids)

@@ -1,6 +1,6 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { dine } = require('./play-service.js')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -9,7 +9,7 @@ const restore = (state) => JSON.parse(JSON.stringify(state))
 const zones = Object.keys(Blocks.hubs).map(Number)
 
 function act(s, ...args) {
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.equal(result.error, undefined, [W.when(s.t), s.loc, ...args, result.error].join(' '))
   assert.equal(result.s.failure, '')
   const instant = args[0] === 'reserve' || (args[0] === 'load' && !s.job.count)
@@ -21,7 +21,7 @@ function act(s, ...args) {
 
 function denied(s, ...args) {
   const old = structuredClone(s)
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.ok(result.error, 'unreported refusal or unexpected success: ' + args.join(' '))
   assert.doesNotMatch(result.error, /undefined|Cannot read|not a function/)
   assert.deepEqual(result.events, [])
@@ -339,7 +339,7 @@ function boundaries() {
   denied(other, 'clockin', 4)
   const stool = act(at(1, 11), 'floor', 1)
   for (const value of ['01', '1.0', '+1', '0x1', true, [1]]) {
-    const result = require('./play-work.js')(stool, 'tenant', value)
+    const result = require('./play-work.ts').default(stool, 'tenant', value)
     if (!result.error) {
       assert.equal(result.s.stubs['1-1'], W.day(stool))
       denied(result.s, 'tenant', value)

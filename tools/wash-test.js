@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Laundry: L, Ledger, Hydration } = runtime
-const { next } = require('./laundry-service.js')
+const { next } = require('./laundry-service.ts').default
 const { H, D } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 function base(loc = 2, t = 11 * H, seed = 2030) {

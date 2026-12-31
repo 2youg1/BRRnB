@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Ledger, Library, Study: R, Venues, Shangnanze } = runtime
 const { H, D } = W
-const { visit } = require('./study-service.js')
+const { visit } = require('./study-service.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const reload = (s, shared = false) => Slot.read(Slot.exportText(s, shared)).state
 function ready(loc, hour = 10, day = 1, setup) {

@@ -5,8 +5,8 @@ const { Garage } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Produce: P, Grocer: G, Pantry, Provisions: I, Supply } = runtime
-const helper = require('./produce-service.js')
-const { transact } = require('./motors-service.js')
+const helper = require('./produce-service.ts')
+const { transact } = require('./motors-service.ts')
 const { H, D } = W
 const start = W.step(W.create(2030), 'leave').s
 const copy = (s) => JSON.parse(JSON.stringify(s))

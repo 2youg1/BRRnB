@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Metabolism, Palate, Tasks } = runtime
-const { dine } = require('./play-service.js')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const P = runtime.Physiology

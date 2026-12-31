@@ -4,7 +4,7 @@ const { CabinAir, Power, Supply } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { mirrorReadings, guideRails } = require('../src/parking.ts')
-const { play, gesture } = require('./camp-driver.js')
+const { play, gesture } = require('./camp-driver.ts')
 const { Camp, Parking, Moisture, Energy, Garage, Metabolism } = runtime
 const json = (s) => JSON.parse(JSON.stringify(s))
 function night(seed = 2030, loc = 2, day = 1, hour = 22) {
@@ -250,7 +250,7 @@ assert.equal(Energy.status(somewhere).raw, Energy.status(second).raw - Energy.re
 assert.ok(!somewhere.campBay)
 const travel = step(paid, 'travel', 3)
 deny(travel, 'drive', 'on')
-const arrived = require('./follow-route.js').through(step, saved(travel))
+const arrived = require('./follow-route.ts').default.through(step, saved(travel))
 assert.equal(arrived.loc, 3)
 assert.ok(!arrived.campBay && !arrived.journey)
 const day = night(2030, 2, 1, 16)

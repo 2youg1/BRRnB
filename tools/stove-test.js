@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const { Kitchen, Provisions, Stove, Venues } = runtime
 const assert = require('node:assert/strict')
 const { W } = runtime
-const service = require('./stove-service.js')
+const service = require('./stove-service.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function base(...ids) {
   const s = W.step(W.create(2030), 'leave').s

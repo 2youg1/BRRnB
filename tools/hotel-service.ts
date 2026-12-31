@@ -10,6 +10,7 @@ function handles(s: State, ...[cmd, a, b]: Command) {
   )
 }
 function visit(start: State, step: TryStep, ...[cmd, a, b]: Command) {
+  if (cmd !== 'winter' && cmd !== 'room' && cmd !== 'sleep') return false
   const rent = cmd === 'winter'
   let s = start
   const act = (action: string, value: string | number = '') => {
@@ -29,7 +30,7 @@ function visit(start: State, step: TryStep, ...[cmd, a, b]: Command) {
     if (rent) return true
     const p = Inn.profileHere(s)
     if (!act('door', p.num)) return false
-    if (cmd === 'room') return act('page', 'glass') && act('sit', a)
+    if (cmd === 'room') return act('page', 'glass') && act('sit', a ?? '')
     if (!required(s.innRoom).sealed && !(act('page', 'glass') && act('seal'))) return false
     if (!act('page', 'bed')) return false
     if (!required(s.innRoom).inspected && !act('inspect')) return false

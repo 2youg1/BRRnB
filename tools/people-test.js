@@ -10,14 +10,14 @@ const long = all.filter((p) => p.kind === 'long')
 const shorts = all.filter((p) => p.kind === 'short')
 const tasks = all.filter((p) => p.kind === 'errand')
 const start = () => {
-  const s = require('./follow-route.js')(W.create(), 'leave').s
+  const s = require('./follow-route.ts').default(W.create(), 'leave').s
   s.schedule = []
   s.items = { cup: true, gloves: true, tool: true }
   return s
 }
 
 function act(s, ...args) {
-  const r = require('./follow-route.js')(s, ...args)
+  const r = require('./follow-route.ts').default(s, ...args)
   assert.equal(r.error, undefined, [W.when(s.t), s.loc, ...args, r.error].join(' '))
   assert.equal(r.s.failure, '')
   return r.s
@@ -25,7 +25,7 @@ function act(s, ...args) {
 
 function denied(s, ...args) {
   const old = structuredClone(s)
-  const r = require('./follow-route.js')(s, ...args)
+  const r = require('./follow-route.ts').default(s, ...args)
   assert.ok(r.error, 'unexpected success ' + args.join(' '))
   assert.deepEqual(r.s, old)
   assert.deepEqual(s, old)

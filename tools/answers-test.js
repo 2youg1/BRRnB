@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Charging, Clinic, Conditioning, Grocer, Kitchen, Library, Metabolism, Platform, Winter } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Answers: A, Provisions: I } = runtime
@@ -120,7 +120,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   }
   assert.deepEqual(s, old)
   const step = (state, ...a) => {
-    const result = require('./mobile-service.js').play(state, ...a)
+    const result = require('./mobile-service.ts').play(state, ...a)
     assert.equal(result.error, undefined)
     assert.ok(!result.s.failure && W.validSave(result.s))
     return result.s
@@ -184,7 +184,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     const book = Library.articles.find((a) => a.id === id)
     assert.match(book.text, pattern)
     assert.doesNotMatch(book.text, /d83|mAh|\d+ W|电池页/)
-    const read = require('./study-service.js').visit(seat, step, id)
+    const read = require('./study-service.ts').visit(seat, step, id)
     assert.equal(read.t, seat.t + W.H)
     assert.equal(Library.reference(read, id).go, 'nav:leaf:' + id)
   }
@@ -488,7 +488,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     assert.doesNotMatch(r.text, /mmol|mmHg|\d+\.\d/)
   }
   const p = { ...s, loc: 3 }
-  const seen = require('./outpatient-service.js').play(p, 'checkup', 'take').s
+  const seen = require('./outpatient-service.ts').play(p, 'checkup', 'take').s
   const r = seen.clinic.reports[0]
   for (const [name, field] of [
     ['血压', 'bp'],
@@ -510,13 +510,13 @@ function record(s, question, id = '', history = [], k = 'm') {
   const paid = ask(seen, '体检多少钱？')
   for (const q of Clinic.sites(s)) assert.ok(paid.text.includes('¥' + q.price))
   assert.match(ask(seen, '白塔医院几点开门？').text, /08:00–17:00/)
-  const current = require('./outpatient-service.js').play(seen, 'checkup', 'visit').s
+  const current = require('./outpatient-service.ts').play(seen, 'checkup', 'visit').s
   const bill = Clinic.quote(current, 'lab')
   const invoice = ask(current, '我手上这张检查单能改吗？').text
   assert.ok(invoice.includes('¥' + bill.price) && invoice.includes(bill.min + ' 分钟'))
   let partial = current
   for (const k of ['glucose', 'a1c', 'ldl', 'tg']) partial = W.step(partial, 'checkup', 'drop', k).s
-  partial = require('./outpatient-service.js').play(partial, 'checkup', 'lab').s
+  partial = require('./outpatient-service.ts').play(partial, 'checkup', 'lab').s
   assert.match(ask(partial, '这张单的血糖是多少？').text, /没记这一项/)
   assert.ok(ask(partial, '我血糖是多少？').text.includes(W.when(r.t)))
   const compare = ask(partial, '最近血压有什么变化？').text

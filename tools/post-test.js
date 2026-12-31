@@ -4,7 +4,7 @@ const { Ledger, Places, Supply } = runtime
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Post: P, Dispatch: D } = runtime
-const { command } = require('./post-service.js')
+const { command } = require('./post-service.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const start = W.step(W.create(2030), 'leave').s
 function at(day = 1, minute = 600, loc = 0, seed = 2030) {

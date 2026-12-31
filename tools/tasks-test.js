@@ -317,7 +317,7 @@ const initial = run(W.create(2030, 'easy'), 'leave')
 for (const local of [true, false]) {
   const j = W.orders(initial).find((j) => j.from === initial.loc && !j.pro && (local ? !j.count : !!j.count))
   const staged = run(run(initial, 'reserve', j.id), 'load')
-  const start = run(require('./dock-service.js').finish(staged, run), 'deliver')
+  const start = run(require('./dock-service.ts').finish(staged, run), 'deliver')
   assert.equal(start.bench.job.edition, 2)
   const old = structuredClone(start)
   delete old.bench.job.edition
@@ -328,7 +328,7 @@ for (const local of [true, false]) {
     const bad = structuredClone(first)
     bad.bench.task.answer = (bad.bench.task.answer + 1) % bad.bench.task.items.length
     assert.equal(W.validSave(bad), false)
-    const { through } = require('./follow-route.js')
+    const { through } = require('./follow-route.ts').default
     const ready = through(run, first)
     const wrong = run(ready, 'task', (solve(first.bench.task) + 1) % first.bench.task.items.length)
     const right = run(ready, 'task', solve(first.bench.task))
@@ -338,10 +338,10 @@ for (const local of [true, false]) {
     const paused = JSON.parse(JSON.stringify(first))
     let s = paused
     while (s.bench) s = run(through(run, s), 'task', solve(s.bench.task))
-    s = require('./dock-service.js').finish(s, run)
+    s = require('./dock-service.ts').finish(s, run)
     assert.ok(!s.loaded && !s.job)
     assert.equal(s.loc, j.to)
-    assert.deepEqual(require('./play-work.js')(ready, 'task', solve(first.bench.task)).s, s)
+    assert.deepEqual(require('./play-work.ts').default(ready, 'task', solve(first.bench.task)).s, s)
     const quit = run(first, 'retire')
     assert.equal(quit.loaded, false)
     assert.ok(!quit.bench && !quit.job)

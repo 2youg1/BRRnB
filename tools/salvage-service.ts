@@ -6,7 +6,7 @@ const go = (a: string, b: string | number = ''): Command => ['salvage', a, Strin
 function command(s: State, action: string, ref: string) {
   const v = s.salvageShift
   if (!v) return go('fetch', ref)
-  if (v.receipt || (action === 'inspect' && v.checked)) return go('back')
+  if (v.receipt !== undefined || (action === 'inspect' && v.checked)) return go('back')
   if (!v.unpacked) return go('unpack')
   const q = required(Salvage.find(s, ref))
   const m = Salvage.marks(s, q)
@@ -22,7 +22,7 @@ function command(s: State, action: string, ref: string) {
       return go('wipe', [0, 1, 2].filter((i) => !(v.clean & (1 << i))).join(''))
     }
     if (action === 'inspect' || action === 'repair') return go('ticket', action)
-    return go('bid', q.key ? q.asking : q.offer)
+    return go('bid', 'key' in q ? q.asking : q.offer)
   }
   if (v.slip === 'repair' && v.fix !== 7) {
     const i = [0, 1, 2].find((i) => !(v.fix & (1 << i)))

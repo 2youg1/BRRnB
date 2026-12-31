@@ -9,8 +9,8 @@ const restore = (s) => W.restore(JSON.parse(JSON.stringify(s)))
 function step(s, ...args) {
   const result =
     args[0] === 'walk'
-      ? require('./transit-service.js').play(s, ...args)
-      : require('./mobile-service.js').play(s, ...args)
+      ? require('./transit-service.ts').play(s, ...args)
+      : require('./mobile-service.ts').play(s, ...args)
   assert.equal(result.error, undefined, args.join(' ') + ' ' + result.error)
   assert.ok(W.validSave(restore(result.s)), args.join(' ') + ' invalid after ' + W.clock(s.t))
   return result.s
@@ -27,7 +27,7 @@ const charge = (s, n) => ({ ...s, p: { ...s.p, charge: n } })
 const city = step(step(W.create(2030), 'take', 'jacket'), 'leave')
 const subscribed = step(step(city, 'subscribe', 'shop', 1), 'subscribe', 'fun', 1)
 const store = step({ ...subscribed, t: 18 * H }, 'open', 'shop')
-const station = require('./pickup-service.js')
+const station = require('./pickup-service.ts')
 const ready = charge(step(store, 'platform', 'takeout', station.meal(store, { t01: 1 })), 732)
 const opened = step(ready, 'open', 'fun')
 assert.equal(opened.p.charge, 700)
@@ -142,7 +142,7 @@ for (const extra of [0, 1, 2, 1801, 3600]) {
     assert.equal(slip.replyBy, Math.min(900 + extra, 2700))
   }
 }
-const { play } = require('./camp-driver.js')
+const { play } = require('./camp-driver.ts')
 let sleeper = W.create(2030, 'easy')
 for (const args of [
   ['leave'],

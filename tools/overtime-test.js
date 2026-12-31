@@ -5,7 +5,7 @@ const { Ledger } = runtime
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Trades, Bench, Dispatch, Tasks, Frost } = runtime
-const play = require('./play-work.js')
+const play = require('./play-work.ts').default
 const clone = (s) => JSON.parse(JSON.stringify(s))
 
 function run(step, s, ...args) {

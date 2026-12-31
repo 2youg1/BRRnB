@@ -2,8 +2,8 @@
 const { runtime } = require('./game.ts')
 const { Outfit, Supply } = runtime
 const assert = require('node:assert/strict')
-const { visit, command } = require('./salvage-service.js')
-const retail = require('./retail-service.js')
+const { visit, command } = require('./salvage-service.ts')
+const retail = require('./retail-service.ts')
 const { W } = runtime
 const { Provisions: I, Resale: R } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
@@ -361,7 +361,7 @@ function orders() {
   const s = at(5)
   Supply.tick(s)
   s.subs.shop = { tier: 2, until: s.t + W.D }
-  const station = require('./pickup-service.js')
+  const station = require('./pickup-service.ts')
   const channel = step(s, 'grocer', 'online', station.mart(s, { d13: 1, d06: 1 }))
   assert.equal(I.has(channel, 'd13'), false)
   assert.match(offer(channel, 'd13').reason, /在路上/)

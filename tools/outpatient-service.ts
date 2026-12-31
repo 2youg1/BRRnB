@@ -25,14 +25,18 @@ function command(s: State): Command {
   if (p.kind === 'fill') {
     const packages = Outpatient.parcels(s)
     for (const [i, parcel] of packages.entries()) {
-      if (!(p.turned & (1 << i))) return action('reverse', i)
-      if (!(p.packed & (1 << i)) && !parcel.damaged && parcel.tag === Outpatient.call(s).code)
+      if (!((p.turned ?? 0) & (1 << i))) return action('reverse', i)
+      if (
+        !((p.packed ?? 0) & (1 << i)) &&
+        !('damaged' in parcel && parcel.damaged) &&
+        parcel.tag === Outpatient.call(s).code
+      )
         return action('pack', i)
     }
   }
   if (Outpatient.numbered(p)) {
     const strip = Outpatient.strip(s)
-    if (strip.cells[p.mark] !== strip.tag) return action('mark', strip.cells.indexOf(strip.tag))
+    if (strip.cells[Number(p.mark)] !== strip.tag) return action('mark', strip.cells.indexOf(strip.tag))
     if (p.kind === 'nose') return action('memory', 'wind')
     if (p.kind === 'burn') return action('unwrap')
     return action('length', Outpatient.count(s))

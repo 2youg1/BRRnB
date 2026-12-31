@@ -228,7 +228,7 @@ function wash(s, key, manual = false) {
   reject(s, 'coin')
   reject(s, 'collect')
   s = step(s, 'bag', dark)
-  const next = require('./laundry-service.js').next
+  const next = require('./laundry-service.ts').default.next
   const stage = () => L.machine(s, s.laundryShift).stage
   while (stage() === 'rub') s = step(s, ...next(s))
   reject(s, 'load', '000')

@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Repose, Supply } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -422,11 +422,11 @@ console.log(
 )
 function act(s, ...cmd) {
   const before = copy(s)
-  const r = require('./camp-driver.js').play(s, ...cmd)
+  const r = require('./camp-driver.ts').play(s, ...cmd)
   assert.equal(r.error, undefined, cmd + ' ' + r.error)
   assert.deepEqual(before, copy(s))
   assert.ok(W.validSave(copy(r.s)), cmd.join('/'))
-  assert.deepEqual(copy(require('./camp-driver.js').play(W.restore(before), ...cmd).s), copy(r.s))
+  assert.deepEqual(copy(require('./camp-driver.ts').play(W.restore(before), ...cmd).s), copy(r.s))
   return r.s
 }
 function fixture(seed) {

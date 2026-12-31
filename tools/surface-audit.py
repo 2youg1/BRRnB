@@ -48,8 +48,8 @@ night.t+=12*W.H
 const blocked={...structuredClone(city),t:night.t,loc:2,lastMeal:night.t,lastRest:night.t}
 blocked.p.charge=0
 Supply.tick(blocked)
-const walk=require('./tools/motors-service.js').hand(city,'sell')
-const checked=require('./tools/shelter-service.js').play({...structuredClone(city),loc:2},'winter','register').s
+const walk=require('./tools/motors-service.ts').hand(city,'sell')
+const checked=require('./tools/shelter-service.ts').play({...structuredClone(city),loc:2},'winter','register').s
 const helpful=step(step(city,'aiPlan','c'),'ask','c',{id:'n01',text:'在哪能泡这碗面？'})
 const frank=step(step(city,'aiPlan','m'),'ask','m',{text:'下班了，陪我说会儿话。'})
 const scenes={office,city,resold,member,school,queue,tasks,journey,clinic,ticket,neighbor,lottery:resold,kit:city,night,blocked,walk,checked,assistant:city,helpful,frank}

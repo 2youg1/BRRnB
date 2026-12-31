@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const { Pantry, Provisions, Stalls, Supply } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
-const { command } = require('./hawker-service.js')
+const { command } = require('./hawker-service.ts')
 const start = W.step(W.create(2030), 'leave').s
 function basket(z, full) {
   const s = structuredClone(start)

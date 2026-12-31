@@ -9,7 +9,7 @@ let moves = 0
 const heatDays = []
 
 function act(...args) {
-  const result = require('./follow-route.js')(s, ...args)
+  const result = require('./follow-route.ts').default(s, ...args)
   assert.equal(result.error, undefined, [W.when(s.t), ...args, result.error].join(' '))
   assert.ok(result.s.t >= s.t)
   s = result.s

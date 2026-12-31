@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Blocks, Workdesk, Workload } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Trades: T, Dispatch: D } = runtime

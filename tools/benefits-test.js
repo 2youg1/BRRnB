@@ -8,9 +8,9 @@ const { H, D } = W
 const dates = [28, 59, 90].map((n) => n * D)
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const bills = (s) => s.l.entries.filter((r) => r.id.startsWith('city/'))
-const post = require('./post-service.js')
-const haven = require('./shelter-service.js')
-const teller = require('./teller-service.js')
+const post = require('./post-service.ts')
+const haven = require('./shelter-service.ts')
+const teller = require('./teller-service.ts')
 const play = (s, ...args) =>
   (post.handles(s, ...args) ? post : haven.handles(s, ...args) ? haven : teller).play(s, ...args)
 function step(s, ...cmd) {
@@ -229,7 +229,7 @@ function service() {
   const seated = step(paid, 'floor', 4)
   const inquiry = civic(seated, 'call')
   assert.deepEqual(inquiry.inside, seated.inside)
-  const read = require('./study-service.js').visit(inquiry, step, 'n05')
+  const read = require('./study-service.ts').visit(inquiry, step, 'n05')
   assert.ok(Library.has(read, 'n05'))
   const cold = at()
   cold.frost.load = 64
@@ -249,7 +249,7 @@ function service() {
     blocked(patient, 'rhinitis', 'visit')
     const ok = civic(patient, 'online')
     let seen = step(ok, 'rhinitis', 'visit')
-    while (seen.outpatientShift) seen = step(seen, ...require('./outpatient-service.js').command(seen))
+    while (seen.outpatientShift) seen = step(seen, ...require('./outpatient-service.ts').command(seen))
     assert.equal(ok.l.cash - seen.l.cash, (z === 9 ? 46 : 68) * 100)
   }
   const hungry = at(undefined, 0, 1000)

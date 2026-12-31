@@ -1,13 +1,13 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = runtime
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const start = () => W.step(W.create(2030), 'leave').s
 function step(s, ...cmd) {
-  const next = require('./forecourt-service.js').step(s, ...cmd)
+  const next = require('./forecourt-service.ts').step(s, ...cmd)
   assert.equal(next.error, undefined, [...cmd, next.error].join(' '))
   assert.ok(W.validSave(copy(next.s)))
   return next.s

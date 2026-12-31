@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Avenue, RoadArt } = runtime
-const { repair } = require('./play-service.js')
-const { dine } = require('./play-service.js')
+const { repair } = require('./play-service.ts')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -13,7 +13,7 @@ const drive = (s, n) => (s.loc === n ? s : act(s, 'travel', n))
 const outer = (j) => j.type !== 'supply' && j.count && (j.from >= 6 || j.to >= 6)
 
 function act(s, ...args) {
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.equal(result.error, undefined, [W.when(s.t), s.loc, ...args, result.error].join(' '))
   assert.equal(result.s.failure, '')
   return result.s
@@ -21,7 +21,7 @@ function act(s, ...args) {
 
 function denied(s, ...args) {
   const before = structuredClone(s)
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.ok(result.error, 'unexpected success: ' + args.join(' '))
   assert.deepEqual(result.events, [])
   assert.deepEqual(result.s, before)
@@ -182,7 +182,7 @@ function overnightAndRepairs() {
         assert.ok(Ledger.post(funded.l, 'room-fund', '测试补存', room.fee * 100, funded.t))
       } else assert.equal(room.fee, rooms[n])
       const sleep = (state) => {
-        const result = require('./hotel-service.js').play(state, 'sleep', 'hotel')
+        const result = require('./hotel-service.ts').play(state, 'sleep', 'hotel')
         assert.equal(result.error, undefined)
         assert.equal(result.s.failure, '')
         return result
@@ -291,9 +291,9 @@ function visits() {
         role === 'meal'
           ? dine(open, 'local')
           : role === 'bath'
-            ? require('./bath-service.js').visit(open, act)
+            ? require('./bath-service.ts').visit(open, act)
             : role === 'read'
-              ? require('./study-service.js').visit(open, act)
+              ? require('./study-service.ts').visit(open, act)
               : act(open, 'visit', String(n), String(i))
       assert.equal(next.l.cash, open.l.cash - plan.fee * 100)
       assert.equal(next.t, t + plan.min * 60)
@@ -315,7 +315,7 @@ function visits() {
       }
     }
   }
-  const read = require('./study-service.js').visit(drive(base, 8), act)
+  const read = require('./study-service.ts').visit(drive(base, 8), act)
   const lunch = dine(act(read, 'wait', 60), 'local')
   assert.ok(W.visitPlan(lunch, 8, 4).open)
   denied(lunch, 'visit', 8, 4)

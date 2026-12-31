@@ -1,11 +1,11 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Driving, Fabrics, Habits, Kitchen, Ledger, Metabolism, Provisions } = runtime
-const stove = require('./stove-service.js')
+const stove = require('./stove-service.ts')
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Dock, Cargo, Hydration, Tasks, Garage } = runtime
-const { command, finish } = require('./dock-service.js')
+const { command, finish } = require('./dock-service.ts')
 const V = require('../src/cabin/layout.ts')
 const { fitDeck, gearConflict } = require('../src/fit-space.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
@@ -41,7 +41,7 @@ const act = (s, key, v = '') => step(s, 'dock', key, v)
 function arrival(s) {
   let r = step(s, 'deliver')
   while (r.bench) {
-    r = require('./follow-route.js').through(step, r)
+    r = require('./follow-route.ts').default.through(step, r)
     const task = r.bench.task
     r = step(
       r,

@@ -9,7 +9,7 @@ const { Metabolism: M, Provisions: P } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const rest = { base: 95, cold: 0 }
 function step(s, ...args) {
-  const r = require('./waterpost-service.js').play(s, ...args)
+  const r = require('./waterpost-service.ts').play(s, ...args)
   assert.equal(r.error, undefined, [W.when(s.t), ...args, r.error].join(' '))
   assert.equal(r.s.failure, '')
   assert.ok(W.validSave(clone(r.s)))

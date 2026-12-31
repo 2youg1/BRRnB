@@ -4,7 +4,7 @@ const { Garage, Ledger, Parking, Purse, Supply } = runtime
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Salvage: S, Resale: R, Provisions: I } = runtime
-const { visit, command } = require('./salvage-service.js')
+const { visit, command } = require('./salvage-service.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function at(day = 5, zone = 4, minute = 600) {
   const s = W.step(W.create(2030), 'leave').s
@@ -324,9 +324,9 @@ function refusedOld(s, id) {
 function pedestrian() {
   const base = at(9, 0)
   const a = run(base, 'garage', 'review', 'sell')
-  const sold = require('./motors-service.js').transact(a, 'sell', undefined, run)
+  const sold = require('./motors-service.ts').transact(a, 'sell', undefined, run)
   let passenger = run(sold, 'travel', 14)
-  while (passenger.transitShift) passenger = run(passenger, ...require('./transit-service.js').command(passenger))
+  while (passenger.transitShift) passenger = run(passenger, ...require('./transit-service.ts').command(passenger))
   assert.equal(passenger.loc, 14)
   const box = R.offers(passenger).find((v) => v.id === 'd17')
   assert.match(box.reason, /车不在身边/)

@@ -1,11 +1,15 @@
 import type { WorldState as State, WorldEvent, WorldCommand as Command } from '../src/core'
+import { required } from './service.ts'
 import { runtime } from './game.ts'
 const { Hawker, Stalls, W } = runtime
 const handles = (_s: State, ...[cmd]: Command) => cmd === 'stall'
 const go = (a: string, b: string | number = ''): Command => ['hawker', a, String(b)]
 function command(s: State, kind: string, id?: string | number | null) {
   const p = s.hawkerShift
-  if (!p) return go('order', [kind, id, Stalls.menu(s)[kind]?.[1]].join('.'))
+  if (!p) {
+    if (kind !== 'hot' && kind !== 'half' && kind !== 'cup' && kind !== 'flask') throw Error('没有这份餐点')
+    return go('order', [kind, id, Stalls.menu(s)[kind][1]].join('.'))
+  }
   if (p.kind === 'wok') return cook(s)
   if (p.kind === 'half') {
     if (!p.open) return go('sleeve')
@@ -22,7 +26,7 @@ function command(s: State, kind: string, id?: string | number | null) {
 }
 function cook(s: State, burn = false) {
   const r = Hawker.replay(s)
-  const g = Hawker.need(r)
+  const g = required(Hawker.need(r))
   const { pan, box, fire } = r
   if (box) {
     if (box.herb !== g.herb) return go('herb')

@@ -4,7 +4,7 @@ const { Garage, Places } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Ledger, Venues, Shangnanze, Parking, Hydration, Bath: B } = runtime
-const { visit, command, handles } = require('./bath-service.js')
+const { visit, command, handles } = require('./bath-service.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const round = (s) => Slot.read(JSON.stringify(s)).state
 function ready(loc = 2, hour = 11, day = 1, seed = 2030) {
@@ -272,7 +272,7 @@ function hands() {
 }
 function cold() {
   const from = W.step(W.create(2030, 'start', false, { savings: 680, months: 0 }), 'leave').s
-  const foot = require('./motors-service.js').transact(from, 'sell')
+  const foot = require('./motors-service.ts').transact(from, 'sell')
   Object.assign(foot, { loc: 2, t: 12 * W.H })
   Parking.arrive(foot)
   assert.equal(Garage.model(foot), 'none')

@@ -97,7 +97,7 @@ assert.throws(() => plan('folded', 'rear', 1, 'unknown'), RangeError)
 console.log(`Cargo: 27 reference layouts, ${verified} load attempts, 21 truck diagrams passed.`)
 function fittedCabin() {
   const { W, Slot } = runtime
-  const service = require('./power-bay-service.js')
+  const service = require('./power-bay-service.ts')
   const { wiring } = require('../src/cabin/spans.ts')
   const { Provisions, Fabrics, Retrofit, HousePower, Supply, Exposure } = runtime
   let s = W.create(2030, 'easy')

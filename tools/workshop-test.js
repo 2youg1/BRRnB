@@ -327,7 +327,7 @@ for (let i = 0; i < 320; i++) {
     }
   }
 }
-const nextAction = require('./workshop-service.js')
+const nextAction = require('./workshop-service.ts').default
 const proceed = (s) => step(s, ...nextAction(s))
 function quoted(s) {
   const trace = proceed(s)

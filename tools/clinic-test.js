@@ -18,7 +18,7 @@ function base(loc = 9, seed = 2030) {
 }
 function success(s, a, b) {
   const before = structuredClone(s)
-  const r = require('./outpatient-service.js').play(s, 'checkup', a, b)
+  const r = require('./outpatient-service.ts').play(s, 'checkup', a, b)
   assert.equal(r.error, undefined, [W.when(s.t), a, b, r.error].join(' '))
   assert.deepEqual(s, before)
   assert.equal(r.s.failure, '')

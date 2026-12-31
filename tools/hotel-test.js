@@ -450,7 +450,7 @@ function locked() {
   const fresh = ready(2030, 2, 23)
   fresh.tank = { id: 'thin-0', raw: 0, last: -1, prime: 0 }
   assert.ok(Ledger.post(fresh.l, 'short', '花光积蓄', -fresh.l.cash, fresh.t, -fresh.l.notes))
-  const result = require('./camp-driver.js').play(fresh, 'sleep', 'lot', 360)
+  const result = require('./camp-driver.ts').play(fresh, 'sleep', 'lot', 360)
   assert.ifError(result.error)
   const lot = result.s
   const due = Parking.due(lot)

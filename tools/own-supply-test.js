@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const stove = require('./stove-service.js')
-const bay = require('./power-bay-service.js')
-const { transact } = require('./motors-service.js')
+const stove = require('./stove-service.ts')
+const bay = require('./power-bay-service.ts')
+const { transact } = require('./motors-service.ts')
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Power, CabinAir, Charging, HousePower, Supply, Kitchen, Provisions, Garage } = runtime
@@ -10,7 +10,7 @@ const clone = (s) => JSON.parse(JSON.stringify(s))
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...args) {
   const before = clone(s)
-  const r = args[0] === 'charge' ? require('./mobile-service.js').play(s, ...args) : bay.play(s, ...args)
+  const r = args[0] === 'charge' ? require('./mobile-service.ts').play(s, ...args) : bay.play(s, ...args)
   assert.equal(r.error, undefined, [...args, r.error].join(' '))
   assert.deepEqual(clone(s), before)
   const file = Slot.read(Slot.exportText(r.s))

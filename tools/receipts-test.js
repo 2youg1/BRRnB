@@ -4,9 +4,9 @@ const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Garage, Motors, Solvency, Forecourt, Energy, Inn } = runtime
-const { through } = require('./follow-route.js')
-const { command, finish } = require('./forecourt-service.js')
-const { transact } = require('./motors-service.js')
+const { through } = require('./follow-route.ts').default
+const { command, finish } = require('./forecourt-service.ts')
+const { transact } = require('./motors-service.ts')
 
 function step(s, ...cmd) {
   const before = JSON.stringify(s)

@@ -1,6 +1,6 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Library, Sources } = runtime
@@ -35,7 +35,7 @@ function read(s, id) {
     Library.model(s, true).rows.some((r) => r.id === id),
     false
   )
-  const next = require('./study-service.js').visit(s, turn, id)
+  const next = require('./study-service.ts').visit(s, turn, id)
   assert.equal(next.t - s.t, W.H)
   assert.equal(next.pages[id], next.t)
   assert.equal(next.l.cash, s.l.cash)
@@ -77,7 +77,7 @@ const weak = structuredClone(seat)
 weak.empty = 47
 Object.assign(weak.metabolism, { bank: -2400, kcalTrend: 500, delta: -7.7 })
 assert.ok(W.validSave(weak))
-const lost = require('./study-service.js').play(weak, 'k13').s
+const lost = require('./study-service.ts').play(weak, 'k13').s
 assert.equal(lost.ending, 'hunger')
 assert.ok(lost.t > weak.t && lost.t < weak.t + W.H)
 assert.equal(Library.has(lost, 'k13'), false)

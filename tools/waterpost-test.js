@@ -4,7 +4,7 @@ const { Ledger, Places, Purse, Supply, Winter } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Waterpost: R, Hydration: Y, Provisions: P } = runtime
-const helper = require('./waterpost-service.js')
+const helper = require('./waterpost-service.ts')
 const { H, D } = W
 const save = (s) => Slot.decode(JSON.stringify(s))
 function step(s, ...args) {
@@ -92,7 +92,7 @@ const icyCup = move(mixedIcy, 'serve')
 assert.equal(Y.intake(icyCup), 330)
 assert.equal(icyCup.t - ice.t, 60 * (10 + Winter.utility(ice).delay))
 const sample = at(2)
-const noVan = require('./motors-service.js').transact(
+const noVan = require('./motors-service.ts').transact(
   step(at(0, 10 * H), 'garage', 'review', 'sell'),
   'sell',
   undefined,

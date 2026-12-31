@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { transact } = require('./motors-service.js')
-const { through } = require('./follow-route.js')
+const { transact } = require('./motors-service.ts')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Journey, Atlas, AtlasArt, Tasks } = runtime
@@ -9,7 +9,7 @@ const ui = Object.fromEntries(
   ['line', 'row', 'fee', 'note', 'primary'].map((k) => [k, (...args) => args.join(' ')])
 )
 function next(old, ...args) {
-  const result = require('./forecourt-service.js').step(old, ...args)
+  const result = require('./forecourt-service.ts').step(old, ...args)
   assert.equal(result.error, undefined, args.join(' ') + ' ' + result.error)
   const { s } = result
   const before = structuredClone(s)
@@ -120,7 +120,7 @@ assert.doesNotMatch(render(bus, 'view'), /货厢/)
 assert.ok(W.step(bus, 'drive', 'on').error)
 assert.doesNotMatch(render(through(next, bus), 'curb'), /货厢/)
 const job = W.orders(start).find((j) => j.count && j.from === start.loc && !j.pro)
-const loaded = require('./dock-service.js').finish(next(next(start, 'reserve', job.id), 'load'), next)
+const loaded = require('./dock-service.ts').finish(next(next(start, 'reserve', job.id), 'load'), next)
 const cargo = new RegExp('已装' + job.count + '笼')
 assert.match(render(loaded, 'loaded'), /ra-load/)
 assert.match(render(loaded, 'loaded'), cargo)
@@ -137,7 +137,7 @@ while (work.bench) {
     task.items.findIndex((_, i) => Tasks.grade(task, i).ok)
   )
 }
-work = require('./dock-service.js').finish(work, next)
+work = require('./dock-service.ts').finish(work, next)
 assert.equal(work.loc, job.to)
 assert.equal(work.loaded, false)
 assert.match(render(work, 'curb'), /ra-unload/)

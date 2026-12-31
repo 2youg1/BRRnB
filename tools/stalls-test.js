@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Shangnanze } = runtime
-const counter = require('./hawker-service.js')
-const { dine } = require('./play-service.js')
+const counter = require('./hawker-service.ts')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime

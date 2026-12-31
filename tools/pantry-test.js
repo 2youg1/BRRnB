@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const { Metabolism, Moisture } = runtime
 
 const assert = require('node:assert/strict')
-const ride = require('./follow-route.js')
+const ride = require('./follow-route.ts').default
 const { W } = runtime
 const { Pantry: P, Supply } = runtime
 const { D, H } = W
@@ -17,7 +17,7 @@ function setup() {
 }
 
 function step(s, ...args) {
-  const r = require('./retail-service.js').play(s, ...args)
+  const r = require('./retail-service.ts').play(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' · ' + r.error)
   assert.ok(P.valid(r.s))
   return r.s

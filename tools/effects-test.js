@@ -1,15 +1,15 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Ledger, Trades } = runtime
-const { repair } = require('./play-service.js')
-const { dine } = require('./play-service.js')
+const { repair } = require('./play-service.ts')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
 const restore = (s) => JSON.parse(JSON.stringify(s))
 
 function act(s, ...args) {
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.equal(result.error, undefined, [...args, result.error].join(' '))
   assert.equal(
     result.s.l.cash,
@@ -20,7 +20,7 @@ function act(s, ...args) {
 
 function reject(s, ...args) {
   const before = restore(s)
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.ok(result.error)
   assert.deepEqual(result.events, [])
   assert.deepEqual(result.s, before)

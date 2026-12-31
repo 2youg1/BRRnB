@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const dine = require('./galley-service.js')
+const dine = require('./galley-service.ts').default
 const { W, Slot, WorldSeed } = runtime
 const { Galley: G, Winter } = runtime
 const { H, D } = W

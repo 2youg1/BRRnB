@@ -1,9 +1,9 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { PowerBayRoom } = runtime
-const post = require('./post-service.js')
-const power = require('./power-bay-service.js')
-const teller = require('./teller-service.js')
+const post = require('./post-service.ts')
+const power = require('./power-bay-service.ts')
+const teller = require('./teller-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -15,7 +15,7 @@ const ui = Object.fromEntries(
 )
 function act(s, ...args) {
   const before = copy(s)
-  const haven = require('./shelter-service.js')
+  const haven = require('./shelter-service.ts')
   const { play } = post.handles(s, ...args)
     ? post
     : haven.handles(s, ...args)

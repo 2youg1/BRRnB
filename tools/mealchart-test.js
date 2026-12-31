@@ -1,6 +1,6 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { dine } = require('./play-service.js')
+const { dine } = require('./play-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Answers, MealChart, Metabolism: M, Provisions: P, Winter, Grocer, Kitchen } = runtime
@@ -228,7 +228,7 @@ for (const kind of ['hotel', 'berth']) {
   const a = ask(s, kind === 'hotel' ? '这边的公寓怎么收费？' : '集体宿舍怎么收费？').text
   assert.ok(a.includes(q.name) && a.includes('24 小时 ¥' + q.fee) && a.includes(W.when(q.until)), a)
   assert.doesNotMatch(a, /每晚|住一晚/)
-  const rent = (kind === 'berth' ? require('./shelter-service.js') : require('./hotel-service.js')).play(
+  const rent = (kind === 'berth' ? require('./shelter-service.ts') : require('./hotel-service.ts')).play(
     s,
     'winter',
     'rent',

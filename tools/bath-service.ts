@@ -1,19 +1,19 @@
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
-import { type Step } from './service.ts'
+import { type TryStep, required } from './service.ts'
 import { runtime } from './game.ts'
 const handles = (s: State, ...[cmd, z, site]: Command) =>
   cmd === 'visit' && s.loc === Number(z) && runtime.Shangnanze.roles[s.loc]?.[Number(site)] === 'bath'
 function command(s: State): Command {
   const B = runtime.Bath,
-    q = B.profile(s),
+    q = required(B.profile(s)),
     m = B.current(s, q)
   const step = (a: string, b?: string | number): Command => ['bath', a, String(b ?? '')]
+  if (!('tag' in m))
+    return step(
+      'tag',
+      [0, 1, 2].find((i) => i !== q.blocked)
+    )
   switch (m.stage) {
-    case 'entry':
-      return step(
-        'tag',
-        [0, 1, 2].find((i) => i !== q.blocked)
-      )
     case 'ticket':
       return step('punch', m.tag)
     case 'shoes':
@@ -39,7 +39,7 @@ function command(s: State): Command {
     case 'pool':
       for (let red = 1; red <= 4; red++)
         for (let blue = 1; blue <= 4; blue++) {
-          if (red + blue < 3 || red + blue > 5 || B.grade(B.spring(q, { red, blue })) !== '温和') continue
+          if (red + blue < 3 || red + blue > 5 || B.grade(B.spring(q, { ...m, red, blue })) !== '温和') continue
           if (red !== m.red) return step('red', red)
           if (blue !== m.blue) return step('blue', blue)
           return step('dip')
@@ -55,9 +55,11 @@ function command(s: State): Command {
   }
   throw Error('请核对浴室水温与水量')
 }
-function visit(s: State, step: Step) {
+function visit(s: State, step: TryStep) {
   do {
-    s = step(s, ...command(s))
+    const next = step(s, ...command(s))
+    if (!next) return next
+    s = next
   } while (s?.mode === 'city' && s.bathShift)
   return s
 }

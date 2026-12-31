@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { transact } = require('./motors-service.js')
-const { through } = require('./follow-route.js')
+const { transact } = require('./motors-service.ts')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Commute: C, Dispatch, Supply, Laundry, Ledger, Disruption, Pressures } = runtime

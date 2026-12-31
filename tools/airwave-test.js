@@ -5,8 +5,8 @@ const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Airwave: R, Nightmail, Driving, Venues } = runtime
 const { D, H } = W
-const route = require('./follow-route.js')
-const lottery = require('./lottery-service.js')
+const route = require('./follow-route.ts').default
+const lottery = require('./lottery-service.ts')
 const clone = structuredClone
 const base = W.step(W.create(2030), 'leave').s
 function fixture(hour = 22, loc = 0, day = 1) {

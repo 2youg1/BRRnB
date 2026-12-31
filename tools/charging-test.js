@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Supply } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { cashflow } = require('./season-bot.ts')
 const { W, Charging, Power, Slot, Ledger } = runtime
@@ -13,7 +13,7 @@ const restore = (s, share = false) => {
 }
 function step(s, ...args) {
   const before = clone(s)
-  const next = require('./mobile-service.js').play(s, ...args)
+  const next = require('./mobile-service.ts').play(s, ...args)
   assert.equal(next.error, undefined, [...args, next.error].join('/'))
   assert.deepEqual(clone(s), before)
   assert.deepEqual(restore(next.s), clone(next.s))

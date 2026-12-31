@@ -1,7 +1,7 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Admission, Streetside } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { AskDesk, Answers, AIAccount } = runtime
@@ -233,7 +233,7 @@ assert.ok(!before.noseNote)
 assert.match(AskDesk.view(before, {}), /data-go="nav:checkup"/)
 let measured = step(before, 'checkup', 'take')
 while (measured.outpatientShift)
-  measured = step(measured, ...require('./outpatient-service.js').command(measured))
+  measured = step(measured, ...require('./outpatient-service.ts').command(measured))
 const paper = measured.clinic.reports[0]
 const known = exchange(measured, 'c', '上次血糖是多少？')
 assert.ok(known.chats.c.at(-1).answer.includes(paper.glucose.toFixed(1) + ' mmol/L'))

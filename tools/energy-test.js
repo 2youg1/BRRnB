@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Admission, Benefits, Vendor } = runtime
-const { transact } = require('./motors-service.js')
-const { through } = require('./follow-route.js')
+const { transact } = require('./motors-service.ts')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Energy: E, Ledger, Garage, Motorpool, Frost, Journey, Purse, HousePower } = runtime
@@ -13,7 +13,7 @@ const start = (seed = 2030, savings = 3000) =>
 const dummy = (...xs) => xs.join(' ')
 const ui = { act: dummy, note: dummy, row: dummy, label: dummy, fee: dummy, line: dummy, primary: dummy }
 function next(s, ...args) {
-  const r = require('./forecourt-service.js').step(s, ...args)
+  const r = require('./forecourt-service.ts').step(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
   assert(W.validSave(clone(r.s)), args.join('/'))
   return r.s
@@ -218,7 +218,7 @@ for (const change of [
 }
 const j = W.orders(empty).find((a) => a.count && a.from === empty.loc && !a.pro)
 const held = next(empty, 'reserve', j.id)
-const loaded = require('./dock-service.js').finish(next(held, 'load'), next)
+const loaded = require('./dock-service.ts').finish(next(held, 'load'), next)
 const cost = W.road(held, j.from, j.to, true)
 assert(cost.fee > 0)
 assert.deepEqual(loaded.job.route, cost)

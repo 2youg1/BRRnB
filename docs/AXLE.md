@@ -37,7 +37,7 @@ node tools/axle-test.js
 node tools/driving-test.js
 node tools/journey-test.js
 node tools/alcohol-test.js
-node tools/season-study.js --seeds=BRR-0-2030 --policies=rotate,prepared --restoreEvery=1
+node tools/season-study.ts --seeds=BRR-0-2030 --policies=rotate,prepared --restoreEvery=1
 bun run build:test
 python -B tools/axle-test.py
 python -B tools/driving-test.py
@@ -45,4 +45,4 @@ python -B tools/tasks-browser.py
 python -B tools/alcohol-test.py
 ```
 
-[车轮规则测试](../tools/axle-test.js)覆盖路段内存读、紧急制动、街口倒车、旧档与工时。[实机测试](../tools/axle-test.py)按可见线索开过夜路、让行、刹停、近路与冰面，检查按住与取消、历史页面冻结和恢复、换车涂装及窄屏。季节模拟通过[输入助手](../tools/follow-route.js)操作同一面镜子、方向盘和踏板，逐次进入世界逻辑。
+[车轮规则测试](../tools/axle-test.js)覆盖路段内存读、紧急制动、街口倒车、旧档与工时。[实机测试](../tools/axle-test.py)按可见线索开过夜路、让行、刹停、近路与冰面，检查按住与取消、历史页面冻结和恢复、换车涂装及窄屏。季节模拟通过[输入助手](../tools/follow-route.ts)操作同一面镜子、方向盘和踏板，逐次进入世界逻辑。

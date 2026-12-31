@@ -1,9 +1,9 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Dock, Exposure, Hydration, Ledger, LocalHeat, Physiology, Winter } = runtime
-const { repair } = require('./play-service.js')
-const { dine } = require('./play-service.js')
-const { launder } = require('./play-service.js')
+const { repair } = require('./play-service.ts')
+const { dine } = require('./play-service.ts')
+const { launder } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
@@ -18,7 +18,7 @@ const restore = (s) => JSON.parse(JSON.stringify(s))
 const order = (s, type) => W.orders(s).find((j) => j.type === type && !j.pro)
 
 function act(s, ...args) {
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.equal(result.error, undefined, [W.when(s.t), ...args, result.error].join(' '))
   assert.ok(result.s.t >= s.t && result.s.t <= W.end)
   assert.ok(result.s.l.cash >= 0)
@@ -27,7 +27,7 @@ function act(s, ...args) {
 
 function refused(s, ...args) {
   const before = restore(s)
-  const result = require('./play-work.js')(s, ...args)
+  const result = require('./play-work.ts').default(s, ...args)
   assert.ok(result.error, 'unexpected success: ' + args.join(' '))
   assert.deepEqual(result.events, [])
   assert.deepEqual(result.s, before)
@@ -213,7 +213,7 @@ function restAndSupplies() {
   let rested = act(stocked, 'travel', 8)
   rested = act(rested, 'heatkit', 'liner', 'on')
   let chilly = 0
-  assert.ok(!require('./camp-driver.js').play(rested, 'sleep', 'heat', 90).error)
+  assert.ok(!require('./camp-driver.ts').play(rested, 'sleep', 'heat', 90).error)
   for (let i = 0; i < 7; i++) {
     rested = act(rested, 'eat', 'meals')
     if (Winter.current(rested)) refused(rested, 'permit')
@@ -373,7 +373,7 @@ function coldAndPhone() {
   assert.equal(W.bills(start), 72000)
   refused(start, 'wash')
   refused(start, 'sell')
-  const sold = require('./salvage-service.js').visit(start, 'tool', 'tool', act)
+  const sold = require('./salvage-service.ts').visit(start, 'tool', 'tool', act)
   assert.equal(sold.l.cash, start.l.cash + 9000)
   refused(sold, 'fix', 'self')
   let pending = {

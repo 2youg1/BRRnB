@@ -1,8 +1,8 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Hydration, PowerBayRoom } = runtime
-const { transact } = require('./motors-service.js')
-const { repair } = require('./play-service.js')
+const { transact } = require('./motors-service.ts')
+const { repair } = require('./play-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = runtime
@@ -13,7 +13,7 @@ const ui = Object.fromEntries(
 )
 const pieces = ['floor', 'seal', 'pane', 'liner', 'cell', 'unit']
 function go(s, ...cmd) {
-  const next = require('./camp-driver.js').play(s, ...cmd)
+  const next = require('./camp-driver.ts').play(s, ...cmd)
   const detail = [W.when(s.t), ...cmd, next.error, next.s.failure].join(' ')
   assert.equal(next.error, undefined, detail)
   assert.ok(!next.s.failure, detail)
@@ -128,7 +128,7 @@ function guards(raw) {
   assert.deepEqual(Retrofit.plan(peak, 'heat', 480, true), Retrofit.plan(peak, 'park', 480, false))
   reject(noPatch, 'sleep', 'heat', 480)
   reject(noPatch, 'buy', 'heat')
-  const restocked = require('./retail-service.js').visit(noPatch, go, 'buy', 'heat')
+  const restocked = require('./retail-service.ts').visit(noPatch, go, 'buy', 'heat')
   assert(!restocked.retailShift)
   assert.equal(restocked.heat, 3)
   assert.equal(restocked.l.cash, noPatch.l.cash - W.localPrice(noPatch, 'heat') * 100)
@@ -169,7 +169,7 @@ function guards(raw) {
     const q = sleep(v)
     assert.equal(q.draw, 0)
     assert.ok(q.peril)
-    const failed = require('./camp-driver.js').play(v, 'sleep', 'park', 480)
+    const failed = require('./camp-driver.ts').play(v, 'sleep', 'park', 480)
     assert.equal(failed.error, undefined)
     assert.equal(failed.s.ending, 'frost')
     assert.equal(failed.s.retrofit.power, v.retrofit.power)

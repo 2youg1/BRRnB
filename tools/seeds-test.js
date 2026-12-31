@@ -64,7 +64,7 @@ let first = W.begin(privateName),
 assert.ok(!Slot.exportText(first).includes(privateName))
 const plan = [['opening', 'skip'], ['take', 'cup'], ['leave'], ['opening', 'skip'], ['walk', 'porch']]
 for (const args of plan) {
-  const play = args[0] === 'walk' ? require('./transit-service.js').play : W.step
+  const play = args[0] === 'walk' ? require('./transit-service.ts').play : W.step
   first = play(first, ...args).s
   assert.ok(W.validSave(first))
   const before = Slot.exportText(second)

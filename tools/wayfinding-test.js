@@ -5,7 +5,7 @@ const { W } = runtime
 const { Places, Answers, AskDesk, Kitbag, Provisions, Metabolism } = runtime
 function step(s, ...args) {
   const before = structuredClone(s)
-  const r = require('./waterpost-service.js').play(s, ...args)
+  const r = require('./waterpost-service.ts').play(s, ...args)
   assert.ifError(r.error)
   assert.deepEqual(s, before)
   assert.ok(W.validSave(r.s))

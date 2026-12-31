@@ -1,11 +1,11 @@
 'use strict'
 const { runtime } = require('./game.ts')
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 const assert = require('node:assert/strict')
 require('./season-bot.ts')
 const { W, WorldSeed, Answers, AskDesk, Library, Slot } = runtime
 function step(s, ...args) {
-  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.ts').play(s, ...args) : W.step(s, ...args)
   assert.equal(r.error, undefined, args.join('/') + ' ' + r.error)
   assert.ok(W.validSave(r.s), args.join('/'))
   return r.s
@@ -70,11 +70,11 @@ function visit(s) {
   assert.equal(hall.inside.floor, 4)
   return hall
 }
-const free = require('./study-service.js').visit(visit(initial), step, 'k15')
+const free = require('./study-service.ts').visit(visit(initial), step, 'k15')
 assert.equal(AskDesk.sources(free, 'glass').note.go, 'nav:leaf:k15')
 refuse(free, /订阅/, 'ask', 'c', question)
 const hall = visit(asked)
-const read = require('./study-service.js').visit(hall, step, 'k15')
+const read = require('./study-service.ts').visit(hall, step, 'k15')
 assert.equal(read.t - hall.t, 3600)
 assert.equal(read.l.cash, hall.l.cash)
 assert.equal(read.pages.k15, read.t)
@@ -120,7 +120,7 @@ for (const [topic, text, id, expected] of [
     id
   )
   assert.equal(Library.model(log, true).count, 0)
-  const known = require('./study-service.js').visit(hall, step, id)
+  const known = require('./study-service.ts').visit(hall, step, id)
   assert.equal(AskDesk.sources(known, topic).note.go, 'nav:leaf:' + id)
   const follow = Answers.answer(known, 'c', '', text, known.chats.c)
   assert.ok(

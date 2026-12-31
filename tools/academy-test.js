@@ -1,11 +1,11 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Exposure, Frost, Metabolism } = runtime
-const { dine } = require('./play-service.js')
+const { dine } = require('./play-service.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
-const play = require('./play-work.js')
+const play = require('./play-work.ts').default
 const { Academy, Blocks, Trades, Ledger, Tasks } = runtime
 const restore = (s) => JSON.parse(JSON.stringify(s))
 const zone = 8

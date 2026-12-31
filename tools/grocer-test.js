@@ -25,7 +25,7 @@ function at(z = 0, d = 1, h = 10) {
 function online(s, tier = 2) {
   return { ...s, subs: { shop: { tier, until: s.t + W.D } } }
 }
-const station = require('./pickup-service.js')
+const station = require('./pickup-service.ts')
 function collect(s) {
   const order = Platform.orders(s)[0]
   assert.ok(order)
@@ -56,7 +56,7 @@ function buy(s, id, items, coupon = false) {
   assert.equal(q.reason, '', JSON.stringify([id, items, q.reason]))
   const before = clone(s)
   const req = id === 'online' ? station.ticket(s, q) : { items, coupon }
-  const r = require('./retail-service.js').play(s, 'grocer', id, req)
+  const r = require('./retail-service.ts').play(s, 'grocer', id, req)
   assert.equal(r.error, undefined, r.error)
   assert.equal(r.s.failure, '')
   assert.equal(r.s.t - s.t, (id === 'online' ? 2 : q.min) * 60)
@@ -66,7 +66,7 @@ function buy(s, id, items, coupon = false) {
   for (const [key, n] of Object.entries(items)) assert.equal(P.qty(taken, key), P.qty(s, key) + n, key)
   assert.ok(G.valid(r.s) && Supply.valid(r.s) && W.validSave(clone(r.s)))
   assert.deepEqual(clone(s), before)
-  assert.deepEqual(clone(require('./retail-service.js').play(clone(s), 'grocer', id, req).s), clone(r.s))
+  assert.deepEqual(clone(require('./retail-service.ts').play(clone(s), 'grocer', id, req).s), clone(r.s))
   return taken
 }
 function refused(s, id, items, coupon = false) {
@@ -201,7 +201,7 @@ function channels() {
   for (const [id, [s, channel]] of purchases) {
     const items = topUp(s, channel, id)
     const req = channel === 'online' ? station.mart(s, items) : { items, coupon: false }
-    const r = require('./retail-service.js').play(s, 'grocer', channel, req)
+    const r = require('./retail-service.ts').play(s, 'grocer', channel, req)
     assert.equal(r.error, undefined, id + ' ' + r.error)
     assert.equal(P.qty(channel === 'online' ? collect(r.s) : r.s, id), P.qty(s, id) + 1, id)
     assert.ok(W.validSave(clone(r.s)), id)

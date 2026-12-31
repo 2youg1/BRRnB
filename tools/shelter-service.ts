@@ -10,6 +10,7 @@ function handles(s: State, ...[cmd, a, b]: Command) {
   )
 }
 function visit(start: State, next: TryStep, ...[cmd, a, b]: Command) {
+  if (cmd !== 'winter' && cmd !== 'sleep' && cmd !== 'room') return false
   let s = start
   const take = (k: string, v: string | number = '') => {
     if (s.mode !== 'city') return false
@@ -21,7 +22,7 @@ function visit(start: State, next: TryStep, ...[cmd, a, b]: Command) {
   const run = () => {
     if (cmd === 'winter' && a === 'rent' && Winter.held(s)) return false
     const kind = cmd === 'room' ? Haven.own(s)?.kind : a === 'quilt' || a === 'rent' ? 'berth' : a
-    if (!take('enter') || !take('queue', kind)) return false
+    if (!take('enter') || !take('queue', kind ?? '')) return false
     if (required(s.havenShift).stage === 'queue') {
       const q = Haven.ticket(s)
       if (!take('lane', q.lane) || !take('stamp', q.room)) return false
@@ -29,8 +30,8 @@ function visit(start: State, next: TryStep, ...[cmd, a, b]: Command) {
       if (!take('pay', Haven.invoice(s).fee)) return false
     }
     if (cmd === 'winter') return true
-    if (cmd === 'room') return take('timer', a) && take('sit')
-    const bed = Haven.cot(s)
+    if (cmd === 'room') return take('timer', a ?? '') && take('sit')
+    const bed = required(Haven.cot(s))
     if (!bed.rolled && !take('spread')) return false
     if (!bed.plugged && !take('blind', bed.gap)) return false
     if ((a === 'quilt') !== required(s.havenShift).patch && !take('patch')) return false

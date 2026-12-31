@@ -1,10 +1,10 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Benefits, Solvency } = runtime
-const { transact } = require('./motors-service.js')
+const { transact } = require('./motors-service.ts')
 
 const assert = require('node:assert/strict')
-const { play } = require('./teller-service.js')
+const { play } = require('./teller-service.ts')
 const { W } = runtime
 const { Ledger: L, Garage: G } = runtime
 const { D, H } = W

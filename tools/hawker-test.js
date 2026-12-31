@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const { Hawker, Hydration, Stalls, Supply, Vendor } = runtime
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
-const counter = require('./hawker-service.js')
+const counter = require('./hawker-service.ts')
 const clone = structuredClone
 function doIt(s, ...args) {
   const result = W.step(s, ...args)
@@ -104,7 +104,7 @@ for (const type of ['cup', 'flask']) {
       }
       let plain = doIt(p, 'care', 'refill')
       assert.equal(plain.waterpostShift.kind, 'refill')
-      while (plain.waterpostShift) plain = doIt(plain, ...require('./waterpost-service.js').command(plain))
+      while (plain.waterpostShift) plain = doIt(plain, ...require('./waterpost-service.ts').command(plain))
       assert.deepEqual(plain.flask, { sips: 2, filled: plain.t })
       const sip = doIt(plain, 'care', 'sip')
       assert.equal(Hydration.intake(sip), 825)

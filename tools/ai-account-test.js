@@ -23,7 +23,7 @@ const api = {
 }
 function act(s, ...cmd) {
   const before = copy(s)
-  const r = require('./camp-driver.js').play(s, ...cmd)
+  const r = require('./camp-driver.ts').play(s, ...cmd)
   assert.equal(r.error, undefined, [...cmd, r.error].join(' '))
   assert.deepEqual(before, copy(s))
   assert.ok(W.validSave(copy(r.s)), cmd.join(' '))

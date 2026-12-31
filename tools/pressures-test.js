@@ -85,7 +85,7 @@ delta('docks', (s) => W.labor(s, 1).remaining, -1)
 delta('tariff', (s) => W.planPrice(s, 'info', 2), 3)
 delta('lease', (s) => Dispatch.benefit(s, 'mail')[1], 22)
 delta('permits', (s) => Parking.hours(s), -4)
-delta('permits', (s) => require('./camp-driver.js').play(s, 'permit').s.parking.local[0].permit, -4 * H)
+delta('permits', (s) => require('./camp-driver.ts').play(s, 'permit').s.parking.local[0].permit, -4 * H)
 delta(
   'stubs',
   (s) => {
@@ -230,14 +230,14 @@ Supply.tick(lock)
 for (const k of ['meals', 'heat']) {
   assert.match(W.step(lock, 'buy', k, 'online').error, /邻里购/)
   const items = k === 'meals' ? { b01: 2, d14: 1 } : { d06: 3, d14: 1 }
-  const r = W.step(lock, 'grocer', 'online', require('./pickup-service.js').mart(lock, items))
+  const r = W.step(lock, 'grocer', 'online', require('./pickup-service.ts').mart(lock, items))
   assert.equal(r.error, undefined)
   const again = JSON.parse(JSON.stringify(r.s))
   assert.ok(Supply.valid(again))
   const second = W.step(again, 'grocer', 'online', { items })
   assert.match(second.error, /限额/)
   assert.deepEqual(second.s.supply, again.supply)
-  const local = require('./retail-service.js').play(again, 'buy', k, 'local')
+  const local = require('./retail-service.ts').play(again, 'buy', k, 'local')
   assert.equal(local.error, undefined)
   assert.equal(balance(local.s), balance(lock))
   assert.equal(local.s.supply.sold, lock.supply.sold + 2)

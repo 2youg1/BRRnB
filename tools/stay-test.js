@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
 const { W } = runtime
-const route = require('./follow-route.js')
+const route = require('./follow-route.ts').default
 const { Winter, Ledger, Benefits, Supply, Shangnanze } = runtime
 const { H, D } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))

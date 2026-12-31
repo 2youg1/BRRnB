@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Mobile, Charging, Purse, Power, Moisture, Ledger } = runtime
-const { command } = require('./mobile-service.js')
+const { command } = require('./mobile-service.ts')
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function check(s) {
   const old = copy(s)

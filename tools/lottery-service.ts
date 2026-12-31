@@ -14,10 +14,10 @@ function next(s: State, slot: number, kind: string): [string, string?] {
   const q = s.lottery?.open
   if (!stage) return q ? ['unclip'] : ['choose', String(slot)]
   if (stage === 'choose') return ['pay', kind]
-  if (stage === 'feed' || stage === 'table') assert.ok(q)
-  if (stage === 'feed') return q.change ? ['change'] : ['spread']
+  if (!q && (stage === 'feed' || stage === 'table')) throw Error('找不到票面')
+  if (stage === 'feed') return q?.change ? ['change'] : ['spread']
   if (stage === 'table') {
-    if (!q.tool) return ['tool', 'coin']
+    if (!q?.tool) return ['tool', 'coin']
     if (!Lottery.numbers(s).ready) return ['rub', '1,9;32,9;63,9;94,9']
     if (q.mark !== +mark(s)) return ['mark', mark(s)]
     return ['claim']

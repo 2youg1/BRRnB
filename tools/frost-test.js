@@ -1,10 +1,10 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Bench, Ledger, LocalHeat, Parking, Physiology, Repose, Supply, Tasks, Winter } = runtime
-const { through } = require('./follow-route.js')
+const { through } = require('./follow-route.ts').default
 
 const assert = require('node:assert/strict')
-const ride = require('./follow-route.js')
+const ride = require('./follow-route.ts').default
 const Exposure = runtime.Exposure
 const { W } = runtime
 const { Frost: F } = runtime
@@ -198,7 +198,7 @@ function chronic() {
 }
 
 function step(s, ...args) {
-  const result = require('./camp-driver.js').play(s, ...args)
+  const result = require('./camp-driver.ts').play(s, ...args)
   assert.equal(result.error, undefined, args.join(' '))
   assert.ok(W.validSave(copy(result.s)))
   return result.s

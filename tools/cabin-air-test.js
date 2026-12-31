@@ -1,12 +1,12 @@
 'use strict'
 const { runtime } = require('./game.ts')
 const { Cargo } = runtime
-const { transact } = require('./motors-service.js')
+const { transact } = require('./motors-service.ts')
 const assert = require('node:assert/strict')
 const { W } = runtime
 const { CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = runtime
 const { D, H } = W
-const actionResult = require('./follow-route.js')
+const actionResult = require('./follow-route.ts').default
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const action = (s, id) => Air.panel(s).actions.find((row) => row.go === 'air:' + id)
 const metric = (s, name) => Air.panel(s).metrics.find((row) => row.name === name).value
@@ -365,7 +365,7 @@ assert.equal(Energy.relocation(ill).blocked, true)
 assert.match(Energy.relocation(ill).text, /头痛/)
 const unsafe = W.sleepPlan(alarm, 'park', 0, 480)
 assert.ok(unsafe.airRisk)
-const ignored = require('./camp-driver.js').play(alarm, 'sleep', 'park', 480)
+const ignored = require('./camp-driver.ts').play(alarm, 'sleep', 'park', 480)
 assert.equal(ignored.error, undefined)
 assert.equal(ignored.s.mode, 'end')
 assert.equal(ignored.s.ending, 'air')
@@ -374,6 +374,6 @@ assert.ok(W.validSave(clone(ignored.s)))
 assert.deepEqual(W.restore(clone(ignored.s)), clone(ignored.s))
 const open = step(alarm, 'air', 'vent')
 assert.match(Air.cookIssue(open), /故障/)
-const stillUnsafe = require('./camp-driver.js').play(open, 'sleep', 'park', 480)
+const stillUnsafe = require('./camp-driver.ts').play(open, 'sleep', 'park', 480)
 assert.equal(stillUnsafe.s.ending, 'air')
 console.log('车内气体与冷凝、排风和结霜、充放电、交车旧档、空车与住宿、货棚预告和离场对照通过')

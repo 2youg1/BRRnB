@@ -12,7 +12,7 @@ function base(loc = 2, hour = 18, savings = 3000, seed = 2030) {
 }
 function step(s, ...args) {
   const before = JSON.stringify(s)
-  const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
+  const r = args[0] === 'walk' ? require('./transit-service.ts').play(s, ...args) : W.step(s, ...args)
   assert.equal(r.error, undefined, args.join(' ') + ': ' + r.error)
   assert.equal(JSON.stringify(s), before)
   const restored = Slot.read(JSON.stringify(r.s))

@@ -5,11 +5,13 @@ const { Laundry, W } = runtime
 
 function next(s: State): [string, (string | number)?] {
   const order = required(s.laundryShift)
+  if (order.job !== 'self') throw Error('当前工单不是自助洗衣')
   const start = { ...s, t: order.at }
-  const m = Laundry.machine(s, order)
+  const m = required(Laundry.machine(s, order))
   const key = m.key
   const step = m.stage
   if (step === 'bag') return [step, Laundry.dark(start, key)]
+  if (!m.tags) return [step]
   if (step === 'rub') {
     const r = m.grit.find((k) => !k.tool && k.left) || m.grit.find((k) => k.left)
     if (!r) throw Error('没有待洗的污点')
@@ -27,7 +29,7 @@ function next(s: State): [string, (string | number)?] {
   if (step === 'collect') return [step, m.number]
   return [step]
 }
-export default function service(s: State, key: string) {
+function service(s: State, key: string) {
   const events: WorldEvent[] = []
   let result = W.step(s, 'laundry', 'use', key)
   events.push(...result.events)
@@ -39,4 +41,4 @@ export default function service(s: State, key: string) {
   return { ...result, events }
 }
 export { next }
-Object.assign(service, { next })
+export default Object.assign(service, { next })

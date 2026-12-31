@@ -1,5 +1,5 @@
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
-import { type TryStep, playVisit } from './service.ts'
+import { type TryStep, playVisit, required } from './service.ts'
 import { runtime } from './game.ts'
 const { Produce, Provisions, W } = runtime
 
@@ -15,14 +15,15 @@ function command(s: State, order: ReturnType<typeof plan>): Command {
   if (p.stage === 'pack') {
     if (p.side && !p.lines.length) return go('side', order.key)
     if (p.held >= 0) {
-      const i = p.side ? 0 : Number(Produce.wet(Provisions.item(p.lines[p.held].id)))
+      const i = p.side ? 0 : Number(Produce.wet(required(Provisions.item(p.lines[p.held].id))))
       if (Produce.fit(p, p.held, i) && !p.lined[i]) return go('line', i)
       return go('bag', i)
     }
     const pending = p.lines.map((l, i) => ({ l, i })).filter(({ i }) => Produce.packed(p, i) === -1)
     if (pending.length) {
       const first =
-        pending.find(({ l }) => Produce.bulk(l) && !Produce.fragile(Provisions.item(l.id))) || pending[0]
+        pending.find(({ l }) => Produce.bulk(l) && !Produce.fragile(required(Provisions.item(l.id)))) ||
+        pending[0]
       return go('hold', first.i)
     }
     const tie = p.bags.findIndex((b, i) => b.length && !p.tied[i])
@@ -31,12 +32,12 @@ function command(s: State, order: ReturnType<typeof plan>): Command {
     return go('pay', Produce.quote(s).total)
   }
   if (p.stage === 'beam') {
-    const b = p.beam
+    const b = required(p.beam)
     const m = Produce.beam(s)
     if (b.qty !== order.items[b.id]) return go('qty', b.qty + 1)
     if (b.sample < 0) return go('pick', 0)
     if (!(b.turned & (1 << b.sample))) return go('flip')
-    if (m.item.mark && b.sample < 2) return go('pick', b.sample + 1)
+    if (required(m.item).mark && b.sample < 2) return go('pick', b.sample + 1)
     if (!b.tared) return go('zero')
     if (!b.pan) return go('pan')
     if (b.poise !== m.position) return go('slide', m.position)
@@ -59,7 +60,7 @@ function visit(s: State, step: TryStep, ...args: Command) {
     if (
       s.mode !== 'city' ||
       !s.produceShift ||
-      (!s.produceShift.side && s.produceShift.stage !== 'paid' && !Produce.shop(s).open && input[1] !== 'enter')
+      (!s.produceShift.side && s.produceShift.stage !== 'paid' && !Produce.shop(s)?.open && input[1] !== 'enter')
     )
       return s
   }

@@ -16,12 +16,12 @@ function base(seed = 2030) {
 }
 function step(s, key) {
   const snapshot = clone(s)
-  const r = require('./outpatient-service.js').play(s, 'rhinitis', key)
+  const r = require('./outpatient-service.ts').play(s, 'rhinitis', key)
   assert.equal(r.error, undefined, key)
   assert.ok(!r.s.failure && R.valid(r.s) && W.validSave(clone(r.s)))
   assert.deepEqual(clone(s), snapshot)
   assert.deepEqual(
-    clone(require('./outpatient-service.js').play(W.restore(snapshot), 'rhinitis', key).s),
+    clone(require('./outpatient-service.ts').play(W.restore(snapshot), 'rhinitis', key).s),
     clone(r.s)
   )
   return r.s

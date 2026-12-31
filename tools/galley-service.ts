@@ -4,13 +4,18 @@ import { runtime } from './game.ts'
 const { Galley } = runtime
 export default function dine(state: State, key = 'soup') {
   let s = state
+  const queue = () => {
+    const order = required(s.galleyShift)
+    if (!('bill' in order)) throw Error('现在不是取餐时间')
+    return Galley.queue(order)
+  }
   const events: WorldEvent[] = []
   for (const action of ['order', 'cook', 'collect', 'seat', 'eat']) {
     const value =
       action === 'order'
         ? key
         : action === 'collect'
-          ? Galley.queue(required(s.galleyShift))
+          ? queue()
           : action === 'seat'
             ? required(Galley.seats(s).find((t) => !t.occupied)).key
             : ''
