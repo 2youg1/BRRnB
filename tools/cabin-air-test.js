@@ -123,6 +123,42 @@ assert.equal(Air.panel(ready).supply, '70% 可用')
 assert.equal(metric(ready, '可用电量'), '6.30 kWh')
 assert.equal(metric(ready, 'CO₂'), '420 ppm')
 assert.equal(metric(ready, 'CO'), '低于量程')
+{
+  const { wiring } = require('../prototypes/cabin/spans.js')
+  const { Provisions } = globalThis
+  let box = clone(fitted)
+  for (const id of ['d17', 'd92', 'd100']) Provisions.receive(box, Provisions.item(id), 1)
+  for (const [t, f, u, v] of [
+    ['cell', 'F', 43, 3],
+    ['fan', 'L', 26, 23],
+    ['inlet', 'L', 42, 5],
+    ['vent', 'L', 37, 27],
+  ])
+    box = step(box, 'fitout', { _tag: 'Install', t, f, u, v, z: 0, turn: 0 })
+  assert.equal(metric(box, 'CO'), '无供电')
+  box = step(box, 'fitout', { _tag: 'Wire', circuit: 'motor', ...wiring('motor') })
+  box = step(box, 'air', 'high')
+  assert.match(Air.panel(box).notice, /摸不到风/)
+  box = step(box, 'fitout', { _tag: 'Wire', circuit: 'duct', ...wiring('duct') })
+  assert.equal(metric(box, '排风电源'), '储能箱')
+  assert.equal(metric(box, 'CO₂'), '420 ppm')
+  assert.equal(Air.fan(box), 12)
+  const vented = step(box, 'air', 'vent')
+  assert.equal(box.provisions.cells - vented.provisions.cells, 1)
+  assert.equal(vented.portableRemainder, box.portableRemainder)
+  const warning = Air.copy(box)
+  warning.cabinAir.co = 35
+  warning.parked = true
+  elapsed(warning, 1)
+  assert.match(warning.airWake, /报警/)
+  const dry = { ...clone(ready), fitout: box.fitout, provisions: { ...box.provisions, cells: 0 } }
+  assert.ok(Air.reserve(dry) > 0)
+  assert.equal(metric(dry, 'CO₂'), '无供电')
+  assert.match(action(dry, 'high').reason, /储能箱/)
+  refuse(dry, 'air', 'high')
+  dry.cabinAir.co = 35
+  assert.match(Air.warning(dry), /残留/)
+}
 const high = step(ready, 'air', 'high')
 const low = step(ready, 'air', 'low')
 const off = step(ready, 'air', 'off')
