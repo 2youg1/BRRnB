@@ -1,10 +1,14 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy as copy } from './service.ts'
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import ride from './follow-route.ts'
+import * as useCampDriver from './camp-driver.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Bench, Ledger, LocalHeat, Parking, Physiology, Repose, Supply, Tasks, Winter } = runtime
-const { through } = require('./follow-route.ts').default
 
-const assert = require('node:assert/strict')
-const ride = require('./follow-route.ts').default
 const Exposure = runtime.Exposure
 const { W } = runtime
 const { Frost: F } = runtime
@@ -13,13 +17,21 @@ const winter = { temp: -26, feel: -39, rh: 72, precip: 0, gust: 10 }
 const peak = { temp: -50, feel: -64, rh: 54, precip: 0, gust: 11 }
 const damp = { temp: 2, feel: -5, rh: 98, precip: 1.5, gust: 10 }
 const mild = { temp: 14, feel: 14, rh: 52, precip: 0, gust: 1 }
-const ui = { row: (id, ...t) => [id, ...t].join(' '), note: (t) => t, label: (t) => t }
+const ui = {
+  row: (id: string, ...t: (string | undefined)[]) => [id, ...t].join(' '),
+  note: (t: string) => t,
+  label: (t: string) => t,
+}
 const fresh = (labor = 'outside') => ({ ...W.create(2030, 'ice'), labor })
-const api = (w) => ({ weather: () => w, note: (s, title, text) => s.history.push({ at: s.t, title, text }) })
-const almost = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, [a, b].join(' / '))
-const copy = (s) => JSON.parse(JSON.stringify(s))
+const conditions = W.weather(W.create())
+const api = (w: typeof winter) => ({
+  temperature: () => w.temp,
+  weather: () => ({ ...conditions, ...w }),
+  note: (s: State, title: string, text: string) => s.history.push({ at: s.t, title, text }),
+})
+const almost = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, [a, b].join(' / '))
 
-function advance(s, mins, w, turn = true) {
+function advance(s: State & { freezing?: boolean }, mins: number, w: typeof winter, turn = true) {
   const services = api(w)
   const end = s.t + mins * 60
   if (turn) F.turn(s)
@@ -53,9 +65,9 @@ function controls() {
   const partial = advance(s, 15, winter)
   const repeated = advance(partial, 15, winter)
   const half = advance(fresh(), 30, winter)
-  almost(repeated.frost.load, half.frost.load)
-  almost(repeated.frost.numb, half.frost.numb)
-  assert.ok(half.frost.load > 0)
+  almost(required(repeated.frost).load, required(half.frost).load)
+  almost(required(repeated.frost).numb, required(half.frost).numb)
+  assert.ok(required(half.frost).load > 0)
   const invalid = {
     at: half.t + 1,
     load: 101,
@@ -68,13 +80,13 @@ function controls() {
     flare: half.t,
   }
   for (const [k, v] of Object.entries(invalid))
-    assert.equal(F.valid({ ...half, frost: { ...half.frost, [k]: v } }), false, k)
-  assert.equal(F.valid({ ...half, frost: null }), false)
+    assert.equal(F.valid({ ...half, frost: { ...required(half.frost), [k]: v } }), false, k)
+  assert.equal(F.valid(Object.assign({ ...half }, { frost: null })), false)
   assert.deepEqual(advance(copy(half), 30, winter), advance(half, 30, winter))
 }
 
 function compare() {
-  const sample = (mode, w, patch = {}) => advance(Object.assign(fresh(mode), patch), 60, w)
+  const sample = (mode: string, w: typeof winter, patch = {}) => advance(Object.assign(fresh(mode), patch), 60, w)
   const bare = sample('outside', winter)
   const drive = sample('drive', winter)
   const office = sample('inside', peak)
@@ -85,40 +97,42 @@ function compare() {
   const dry = sample('outside', winter, { items: { jacket: true }, attire: 'down' })
   const wet = copy(dry)
   Physiology.tick(wet, api(winter))
-  wet.physio.wet = 85
+  required(wet.physio).wet = 85
   const again = advance(wet, 60, winter)
   const hungry = sample('outside', winter, { empty: 30 })
   const spent = sample('outside', winter, { thermalReserve: 0.08 })
   const debt = fresh()
   Physiology.tick(debt, api(winter))
-  debt.physio.debt = 70
+  required(debt.physio).debt = 70
   const tired = advance(debt, 60, winter)
   const lowest = sample('outside', peak)
-  assert.equal(office.frost.load, 0)
+  assert.equal(required(office.frost).load, 0)
   assert.ok(
-    bare.frost.load > foot.frost.load &&
-      foot.frost.load === street.frost.load &&
-      street.frost.load > drive.frost.load
+    required(bare.frost).load > required(foot.frost).load &&
+      required(foot.frost).load === required(street.frost).load &&
+      required(street.frost).load > required(drive.frost).load
   )
-  assert.ok(lowest.frost.load > bare.frost.load * 3)
-  assert.ok(bare.frost.load > dry.frost.load)
-  assert.ok(again.frost.load - dry.frost.load > dry.frost.load)
-  assert.ok(hungry.frost.load > bare.frost.load)
-  assert.ok(spent.frost.load > bare.frost.load)
-  assert.ok(tired.frost.load > bare.frost.load && tired.physio.reserve < 96)
-  assert.equal(awake.frost.load, bare.frost.load)
-  assert.ok(gloved.frost.numb < bare.frost.numb && gloved.chill < bare.chill)
-  assert.ok(lowest.frost.bite > 0)
-  assert.equal(sample('outside', mild).frost.load, 0)
+  assert.ok(required(lowest.frost).load > required(bare.frost).load * 3)
+  assert.ok(required(bare.frost).load > required(dry.frost).load)
+  assert.ok(required(again.frost).load - required(dry.frost).load > required(dry.frost).load)
+  assert.ok(required(hungry.frost).load > required(bare.frost).load)
+  assert.ok(required(spent.frost).load > required(bare.frost).load)
+  assert.ok(required(tired.frost).load > required(bare.frost).load && required(tired.physio).reserve < 96)
+  assert.equal(required(awake.frost).load, required(bare.frost).load)
+  assert.ok(
+    required(gloved.frost).numb < required(bare.frost).numb && required(gloved.chill) < required(bare.chill)
+  )
+  assert.ok(required(lowest.frost).bite > 0)
+  assert.equal(required(sample('outside', mild).frost).load, 0)
   const car = sample('drive', peak, { cabin: { temp: 13 } })
-  assert.ok(car.frost.load < sample('drive', peak, { cabin: { temp: -44 } }).frost.load)
+  assert.ok(required(car.frost).load < required(sample('drive', peak, { cabin: { temp: -44 } }).frost).load)
   const rows = { office, drive, street, foot, dry, gloved, bare, lowest }
   console.table(
     Object.entries(rows).map(([caseName, x]) => ({
       caseName,
-      load: +x.frost.load.toFixed(1),
-      numb: +x.frost.numb.toFixed(1),
-      injury: +x.frost.bite.toFixed(1),
+      load: +required(x.frost).load.toFixed(1),
+      numb: +required(x.frost).numb.toFixed(1),
+      injury: +required(x.frost).bite.toFixed(1),
     }))
   )
 }
@@ -130,38 +144,38 @@ function acute() {
   assert.match(F.alert(s), /没了实感/)
   assert.match(F.banner(s, ui), /care:shelter/)
   assert.match(Exposure.view(s, ui), /care:shelter/)
-  assert.ok(s.frost.bite > 0 && !s.frost.seen && !s.frost.pernio)
+  assert.ok(required(s.frost).bite > 0 && !required(s.frost).seen && !required(s.frost).pernio)
   assert.match(F.condition(s)[1].reading, /冻伤/)
   assert.match(F.alert(s), /像是冻伤|疑似冻伤/)
   assert.doesNotMatch(F.alert(s), /估算|\d+\s*\//)
   assert.deepEqual(
     F.condition(s).map((row) => row.score),
-    [s.frost.load, s.frost.bite, s.frost.damp]
+    [required(s.frost).load, required(s.frost).bite, required(s.frost).damp]
   )
   for (const row of F.condition(s)) assert.ok(!('value' in row))
   const fatal = advance(copy(s), 5, peak)
   assert.match(fatal.failure, /寒意/)
   const short = advance({ ...copy(s), labor: 'inside' }, 35, peak)
-  assert.ok(short.frost.load < s.frost.load && F.level(short) >= 3)
-  assert.ok(!short.failure && short.frost.bite && !short.frost.seen)
+  assert.ok(required(short.frost).load < required(s.frost).load && F.level(short) >= 3)
+  assert.ok(!short.failure && required(short.frost).bite && !required(short.frost).seen)
   const safe = advance({ ...copy(s), warming: 'shelter' }, 120, peak)
   F.shelter(safe)
-  assert.ok(!safe.failure && safe.frost.seen && safe.frost.bite > 0)
+  assert.ok(!safe.failure && required(safe.frost).seen && required(safe.frost).bite > 0)
   assert.ok(F.level(safe) < 2)
-  assert.equal(safe.frost.numb, 0)
+  assert.equal(required(safe.frost).numb, 0)
   assert.match(F.summary(safe), /恢复中/)
   const healing = advance({ ...copy(safe), labor: 'inside', warming: false }, 12 * 60, peak)
   const relapse = advance({ ...copy(healing), labor: 'outside' }, 45, peak)
-  assert.equal(relapse.frost.seen, false)
-  assert.ok(relapse.frost.bite > healing.frost.bite)
+  assert.equal(required(relapse.frost).seen, false)
+  assert.ok(required(relapse.frost).bite > required(healing.frost).bite)
   delete safe.warming
   safe.labor = 'inside'
   advance(safe, 7 * 24 * 60, peak)
-  assert.equal(safe.frost.bite, 0)
+  assert.equal(required(safe.frost).bite, 0)
   assert.equal(F.level(safe), 0)
   const coldBed = advance({ ...copy(s), asleep: true, freezing: true, cold: 2 }, 10 * 60, winter)
   const hotel = advance({ ...copy(s), asleep: true, freezing: false, lodging: 'hotel' }, 10 * 60, peak)
-  assert.ok(coldBed.frost.load > hotel.frost.load && !coldBed.failure && !hotel.failure)
+  assert.ok(required(coldBed.frost).load > required(hotel.frost).load && !coldBed.failure && !hotel.failure)
   const unsafe = advance({ ...copy(s), asleep: true, freezing: true, cold: 2 }, 60, peak)
   assert.match(unsafe.failure, /没能醒来/)
 }
@@ -169,37 +183,37 @@ function acute() {
 function chronic() {
   const s = fresh()
   Physiology.tick(s, api(winter))
-  s.physio.wet = 80
+  required(s.physio).wet = 80
   const gloved = copy(s)
   gloved.items.gloves = true
   advance(s, 180, damp)
   advance(gloved, 180, damp)
-  assert.ok(s.frost.flare > s.t && !s.frost.pernio && !s.frost.bite)
-  assert.ok(!gloved.frost.flare)
+  assert.ok(required(s.frost).flare > s.t && !required(s.frost).pernio && !required(s.frost).bite)
+  assert.ok(!required(gloved.frost).flare)
   assert.match(F.condition(s)[2].reading, /潮冷/)
   assert.doesNotMatch(F.summary(s), /冻疮|红斑|肿痛/)
   assert.doesNotMatch(F.condition(s)[2].detail, /小时|钟头|红斑/)
   const indoors = advance({ ...copy(s), labor: 'inside' }, 179, damp)
-  assert.equal(indoors.frost.pernio, 0)
+  assert.equal(required(indoors.frost).pernio, 0)
   advance(indoors, 1, damp)
-  assert.ok(indoors.frost.pernio)
+  assert.ok(required(indoors.frost).pernio)
   assert.ok(!F.canShelter(indoors))
   assert.match(F.alert(indoors), /冻疮/)
   const worse = advance({ ...copy(indoors), labor: 'outside' }, 360, damp)
-  assert.ok(worse.frost.pernio > indoors.frost.pernio && worse.frost.bite === 0)
+  assert.ok(required(worse.frost).pernio > required(indoors.frost).pernio && required(worse.frost).bite === 0)
   assert.ok(F.hand(worse) > F.hand(indoors))
   const dry = copy(indoors)
-  dry.physio.wet = 0
+  required(dry.physio).wet = 0
   advance(dry, 24 * 60, mild)
   advance(indoors, 24 * 60, mild)
-  assert.ok(indoors.frost.pernio > dry.frost.pernio && dry.frost.pernio > 0)
+  assert.ok(required(indoors.frost).pernio > required(dry.frost).pernio && required(dry.frost).pernio > 0)
   advance(dry, 6 * 24 * 60, mild)
-  assert.equal(dry.frost.pernio, 0)
+  assert.equal(required(dry.frost).pernio, 0)
 }
 
-function step(s, ...args) {
-  const result = require('./camp-driver.ts').play(s, ...args)
-  assert.equal(result.error, undefined, args.join(' '))
+function step(s: State, ...args: Command) {
+  const result = useCampDriver.play(s, ...args)
+  assert.equal(result.error, undefined, JSON.stringify(args))
   assert.ok(W.validSave(copy(result.s)))
   return result.s
 }
@@ -208,8 +222,8 @@ function city() {
   const legacy = W.create(2030, 'ice')
   assert.ok(W.validSave(legacy))
   const street = step(legacy, 'wait', 30)
-  assert.equal(street.frost.at, street.t)
-  assert.ok(street.frost.load > 0)
+  assert.equal(required(street.frost).at, street.t)
+  assert.ok(required(street.frost).load > 0)
   assert.equal(W.validSave({ ...street, frost: { ...street.frost, load: 101 } }), false)
   const cold = advance(fresh(), 85, peak)
   delete cold.labor
@@ -226,19 +240,21 @@ function city() {
   assert.equal(safe.t - restored.t, F.shelterTime * 60)
   assert.equal(safe.l.cash, 0)
   assert.equal(safe.chill, 0)
-  assert.ok(safe.frost.seen && safe.frost.bite && !warm.frost.seen)
+  assert.ok(required(safe.frost).seen && required(safe.frost).bite && !required(warm.frost).seen)
   assert.ok(!F.canShelter(safe))
   assert.ok(W.step(safe, 'care', 'shelter').error)
   assert.ok(W.step(legacy, 'care', 'shelter').error)
-  assert.ok(warm.frost.load > safe.frost.load)
+  assert.ok(required(warm.frost).load > required(safe.frost).load)
   assert.deepEqual(step(copy(restored), 'care', 'shelter'), safe)
   const shift = step({ ...legacy, loc: 6 }, 'clockin', 6)
-  assert.equal(Bench.environment(shift.bench), 'outside')
-  const answer = shift.bench.task.items.findIndex((_, i) => Tasks.grade(shift.bench.task, i).ok)
+  assert.equal(Bench.environment(required(shift.bench)), 'outside')
+  const answer = required(shift.bench).task.items.findIndex(
+    (_, i) => required(Tasks.grade(required(shift.bench).task, i)).ok
+  )
   const worked = step(shift, 'task', answer)
-  assert.ok(worked.frost.load > street.frost.load)
+  assert.ok(required(worked.frost).load > required(street.frost).load)
   const paused = step(worked, 'care', 'warm')
-  assert.ok(paused.frost.load < worked.frost.load)
+  assert.ok(required(paused.frost).load < required(worked.frost).load)
   assert.deepEqual(paused.bench, worked.bench)
   assert.equal(paused.workMinutes, worked.workMinutes)
   const exposed = advance({ ...copy(shift), labor: 'outside' }, 85, peak)
@@ -246,8 +262,8 @@ function city() {
   const rescue = step(copy(exposed), 'care', 'shelter')
   assert.deepEqual(rescue.bench, shift.bench)
   assert.equal(rescue.workMinutes, shift.workMinutes)
-  assert.ok(rescue.frost.seen && !F.canShelter(rescue))
-  const stocked = {
+  assert.ok(required(rescue.frost).seen && !F.canShelter(rescue))
+  const stocked: State = {
     ...legacy,
     meals: 14,
     heat: 14,
@@ -257,7 +273,7 @@ function city() {
     items: { ...legacy.items, jacket: true },
   }
   assert.ok(Ledger.post(stocked.l, 'saved', '积蓄', 990000, stocked.t))
-  function prepare(s) {
+  function prepare(s: State) {
     let rest = step(s, 'eat', 'meals')
     if (!rest.localHeat?.liner) rest = step(rest, 'heatkit', 'liner', 'on')
     if (Parking.canBuy(rest)) rest = step(rest, 'permit')
@@ -269,17 +285,17 @@ function city() {
     return rest
   }
   const parked = prepare(stocked)
-  assert.ok(W.sleepPlan(parked, 'heat').peril)
+  assert.ok(sleepPlan(parked, 'heat').peril)
   const lost = step(parked, 'sleep', 'heat')
   assert.equal(lost.mode, 'end')
   assert.match(lost.failure, /没能醒来/)
   let rest = through(step, step(stocked, 'travel', 8))
   for (let i = 0; i < 7; i++) {
     const ready = prepare(rest)
-    const plan = W.sleepPlan(ready, 'berth')
+    const plan = sleepPlan(ready, 'berth')
     rest = step(ready, 'sleep', 'berth')
     if (!plan.fallen) {
-      assert.equal(rest.dream.reason, 'insomnia')
+      assert.equal(required(rest.dream).reason, 'insomnia')
       assert.equal(rest.nights, i)
       assert.equal(rest.t - ready.t, plan.late * 60)
       rest = step(rest, 'sleep', 'berth')
@@ -299,7 +315,7 @@ function lateNights() {
     const t = (Winter.windows(s).peak - 1) * W.D + minute * 60
     const night = { ...copy(s), t, loc: 5, lastMeal: t, lastRest: t, schedule: [] }
     Supply.tick(night)
-    const plan = W.sleepPlan(night, 'park')
+    const plan = sleepPlan(night, 'park')
     assert.ok(plan.peril)
     assert.equal(plan.wake, Repose.drive(night).wish)
     assert.ok(plan.cold && plan.comfort < -17)
@@ -308,8 +324,8 @@ function lateNights() {
       assert.equal(lost.ending, 'frost')
       assert.match(lost.failure, /没能醒来/)
     } else {
-      assert.equal(lost.dream.reason, 'noise')
-      assert.ok(lost.dream.minutes < plan.wake && lost.frost.load > 0)
+      assert.equal(required(lost.dream).reason, 'noise')
+      assert.ok(required(lost.dream).minutes < plan.wake && required(lost.frost).load > 0)
     }
     assert.ok(lost.t - night.t <= (plan.wake + plan.late) * 60)
   }
@@ -327,9 +343,9 @@ function districts() {
       F.advance(x, W, H)
       assert.ok(F.valid(x))
     }
-    assert.equal(indoor.frost.load, 0)
-    assert.ok(s.frost.load > indoor.frost.load)
-    readings.add(s.frost.load)
+    assert.equal(required(indoor.frost).load, 0)
+    assert.ok(required(s.frost).load > required(indoor.frost).load)
+    readings.add(required(s.frost).load)
   }
   assert.ok(readings.size > 1)
   console.log('district weather coverage', W.zones.length, 'districts,', readings.size, 'distinct exposures')
@@ -353,7 +369,7 @@ function road() {
   const aided = step(copy(cold), 'care', 'shelter')
   assert.deepEqual(aided.journey, cold.journey)
   assert.equal(aided.travelMinutes, cold.travelMinutes)
-  assert.ok(!F.canShelter(aided) && aided.frost.load < cold.frost.load)
+  assert.ok(!F.canShelter(aided) && required(aided.frost).load < required(cold.frost).load)
   assert.equal(through(step, aided).loc, 5)
 }
 
@@ -368,3 +384,9 @@ road()
 console.log(
   'frost: protection, peak cold, cumulative exposure, delayed skin effects, shelter, save/reload, shifts and heated rest passed'
 )
+
+function sleepPlan(...args: Parameters<typeof W.sleepPlan>) {
+  const plan = W.sleepPlan(...args)
+  assert.ok('kind' in plan, plan.issue)
+  return plan
+}
