@@ -117,7 +117,7 @@ export function createDispatch(deps: Dependencies) {
   const title = (p: Punch) => (trade(p) ? deps.Trades.all[p.zone].name : kinds[crew(p)])
   const stamps = (s: State) => s.punches || []
   const titles = (s: State) => [...new Set(stamps(s).map(title))]
-  const desk = (s: State) => brokers[s.loc]
+  const desk = (s: Pick<State, 'loc'>) => brokers[s.loc]
   const clean = (s: State) => (s.access?.cleanUntil ?? 0) > s.t
   const hasAddress = (s: State, d = dayOf(s)) => (s.access?.addressUntil ?? 14) >= d
   const licensed = (s: State, z: number, d: number) =>
