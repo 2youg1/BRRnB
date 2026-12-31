@@ -124,7 +124,7 @@ assert.equal(metric(ready, '可用电量'), '6.30 kWh')
 assert.equal(metric(ready, 'CO₂'), '420 ppm')
 assert.equal(metric(ready, 'CO'), '低于量程')
 {
-  const { wiring } = require('../prototypes/cabin/spans.js')
+  const { wiring } = require('../src/cabin/spans.ts')
   const { Provisions } = globalThis
   let box = clone(fitted)
   for (const id of ['d17', 'd92', 'd100']) Provisions.receive(box, Provisions.item(id), 1)

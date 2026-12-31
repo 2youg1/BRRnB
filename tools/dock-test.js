@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { W, Slot } = require('../src/core.ts')
 const { Dock, Cargo, Hydration, Tasks, Garage } = globalThis
 const { command, finish } = require('./dock-service.js')
-const V = require('../prototypes/cabin/layout.js')
+const V = require('../src/cabin/layout.ts')
 const { fitDeck, gearConflict } = require('../src/fit-space.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const restore = (s) => {

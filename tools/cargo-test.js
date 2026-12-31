@@ -99,7 +99,7 @@ console.log(`Cargo: 27 reference layouts, ${verified} load attempts, 21 truck di
 function fittedCabin() {
   const { W, Slot } = require('../src/core.ts')
   const service = require('./power-bay-service.js')
-  const { wiring } = require('../prototypes/cabin/spans.js')
+  const { wiring } = require('../src/cabin/spans.ts')
   const { Provisions, Fabrics, Retrofit, HousePower, Supply, Exposure } = globalThis
   let s = W.create(2030, 'easy')
   function act(...action) {
