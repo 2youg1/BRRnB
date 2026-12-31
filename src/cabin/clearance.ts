@@ -1,22 +1,28 @@
+type Rectangle = { x: number; y: number; w: number; h: number }
 export const cellCm = 20
 export const clearanceCm = 110
 const longSide = 6
 export const shortSide = 4
-export const shortVan = Object.freeze([13, 8])
+export const shortVan = Object.freeze([13, 8] as const)
 
-export const cage = (x, y, turn) => ({
+export const cage = (x: number, y: number, turn: number | boolean) => ({
   x,
   y,
   w: turn ? shortSide : longSide,
   h: turn ? longSide : shortSide,
 })
 
-export function blocks(c, r) {
+export function blocks(c: Rectangle, r?: Rectangle | null) {
   return !!r && r.x + r.w > c.x && r.y < c.y + c.h && c.y < r.y + r.h
 }
 
-export function arrange(length, width, obstacles, onBlock) {
-  const candidates = []
+export function arrange<T extends Rectangle>(
+  length: number,
+  width: number,
+  obstacles: readonly T[],
+  onBlock?: (r: T) => void
+) {
+  const candidates: Rectangle[] = []
   for (let x = 0; x <= length - shortSide; x++) {
     for (let y = 0; y <= width - shortSide; y++) {
       for (let turn = 0; turn <= 1; turn++) {
@@ -33,11 +39,11 @@ export function arrange(length, width, obstacles, onBlock) {
       }
     }
   }
-  let best = []
-  const placed = []
+  let best: Rectangle[] = []
+  const placed: Rectangle[] = []
   const footprint = longSide * shortSide
   const choices = [candidates]
-  function load(depth) {
+  function load(depth: number) {
     if (depth > best.length) best = placed.slice(0, depth)
     const options = choices[depth]
     const remaining = (choices[depth + 1] ??= [])

@@ -1,9 +1,9 @@
 import '../../game/plain-text.js'
 import '../../game/aisle.js'
-import { personal, dryLabel, sipLabel } from './routine.js'
+import { personal, dryLabel, sipLabel } from '../../src/cabin/routine.ts'
 import { icon } from './hud.js'
-import * as V from './layout.js'
-import { fasteners, profile } from './spans.js'
+import * as V from '../../src/cabin/layout.ts'
+import { fasteners, profile } from '../../src/cabin/spans.ts'
 import { shopIds, fastenerIds, roll, supplies } from './materials.js'
 
 const drawings = {}

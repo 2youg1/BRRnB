@@ -1,3 +1,6 @@
+import type { FitCircuit, FitLink, FitItem } from './layout'
+import { distance } from './routine.ts'
+type Surface = { items: readonly FitItem[] }
 export const fasteners = {
   tape: { name: '普通胶带', load: 36, qty: 24 },
   electric: { name: '电工胶带', load: 56, qty: 20 },
@@ -8,7 +11,7 @@ export const fasteners = {
   bracket: { name: '管托架', load: 2500, qty: 8 },
   screw: { name: '螺钉', load: 1600, qty: 36 },
 }
-export function wiring(key) {
+export function wiring(key: FitCircuit): FitLink {
   const duct = key === 'duct'
   return {
     pins: [],
@@ -18,21 +21,22 @@ export function wiring(key) {
     gap: key === 'supply' ? 0 : duct ? 12 : 10,
   }
 }
-export function profile(key, rigid) {
-  const [mass, radius, flex, name] = {
-    light: [64, 0.13, 0.14, '细灯线'],
-    motor: [94, 0.17, 0.16, '风机软线'],
-    supply: [180, 0.21, 0.18, '插排软线'],
-    heat: [255, 0.24, 0.21, '粗护套线'],
-    duct: [810, 0.84, 0.23, '波纹软管'],
-  }[key]
+export function profile(key: FitCircuit, rigid: boolean) {
+  const [mass, radius, flex, name] = (
+    {
+      light: [64, 0.13, 0.14, '细灯线'],
+      motor: [94, 0.17, 0.16, '风机软线'],
+      supply: [180, 0.21, 0.18, '插排软线'],
+      heat: [255, 0.24, 0.21, '粗护套线'],
+      duct: [810, 0.84, 0.23, '波纹软管'],
+    } as const
+  )[key]
   return rigid
     ? { mass: mass + 250, radius: radius + 0.14, flex: 0, name: key === 'duct' ? '硬风管' : '硬线槽' }
     : { mass, radius, flex, name }
 }
-const distance = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]))
-const dotAt = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f)
-function covered(s, [x, y, z]) {
+const dotAt = (a: readonly number[], b: readonly number[], f: number) => a.map((x, i) => x + (b[i] - x) * f)
+function covered(s: Surface, [x, y, z]: readonly number[]) {
   return s.items.some((o) => {
     if (
       o.t !== 'quilt' ||
@@ -48,11 +52,24 @@ function covered(s, [x, y, z]) {
     return x > o.u && x < o.u + (o.turn % 2 ? o.b : o.a) && v > o.v && v < o.v + (o.turn % 2 ? o.a : o.b)
   })
 }
-export function span(s, key, choice, bends, tension = 1) {
+export function span(
+  s: Surface,
+  key: FitCircuit,
+  choice: FitLink,
+  bends: readonly (readonly number[])[],
+  tension = 1
+) {
   const { rigid, fix, gap, pins } = choice
   const spec = profile(key, rigid)
   const anchors = [bends[0]]
-  const clamps = [],
+  const clamps: {
+      at: readonly number[]
+      kind: keyof typeof fasteners
+      load: number
+      issue: string
+      pinIndex: number
+      axis: number[]
+    }[] = [],
     pts = [bends[0]]
   let length = 0,
     drop = 0,
@@ -76,13 +93,13 @@ export function span(s, key, choice, bends, tension = 1) {
       const t = j / n,
         p = dotAt(a, b, t)
       p[2] -= 4 * t * (1 - t) * sag
-      length += distance(pts.at(-1), p)
+      length += distance(pts[pts.length - 1], p)
       pts.push(p)
     }
     if (i === anchors.length - 1) continue
     const pinIndex = pins.findIndex((p) => distance(p.at, b) < 0.01)
     const pin = pins[pinIndex]
-    const kind = rigid ? 'screw' : pin?.fix || fix
+    const kind: keyof typeof fasteners = rigid ? 'screw' : pin?.fix || fix
     const holder = fasteners[kind]
     const load = Math.ceil(((len + distance(b, anchors[i + 1])) / 40) * spec.mass * (b[2] === 34 ? 1.5 : 1))
     const tape = ['tape', 'electric', 'cloth'].includes(kind)

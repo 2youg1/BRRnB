@@ -12,8 +12,8 @@ import type { Builder, Point, Motion } from './coachwork'
 import type { FitPlan } from './fit-space'
 import type { Truck, Load } from './vehicle'
 import type { YardView } from './dock-view'
-import { condition, volume } from '../prototypes/cabin/layout.js'
-import { initial } from '../prototypes/cabin/routine.js'
+import { condition, volume } from './cabin/layout.ts'
+import { initial } from './cabin/routine.ts'
 import { dx, dz } from '../prototypes/cabin/fittings.js'
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]

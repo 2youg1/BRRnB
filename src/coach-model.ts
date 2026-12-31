@@ -1,7 +1,7 @@
 import { buildBody } from '../prototypes/cabin/body.js'
 import { lighting as fixtures, drinkLight as cup } from '../prototypes/cabin/fittings.js'
-import { condition, type circuits, type faces, type types } from '../prototypes/cabin/layout.js'
-import { initial } from '../prototypes/cabin/routine.js'
+import { condition, type circuits, type faces, type FitItem, type Layout } from './cabin/layout.ts'
+import { initial } from './cabin/routine.ts'
 import { kinds, type buildGeometry } from '../prototypes/cabin/shapes.js'
 
 type Face = keyof typeof faces
@@ -9,28 +9,8 @@ type Circuit = keyof typeof circuits
 type Point = readonly [number, number, number]
 type Leaves = readonly [left: number, right: number, front: number]
 
-export type CoachItem = {
-  id: number
-  t: keyof typeof types
-  f: Face
-  u: number
-  v: number
-  z: number
-  turn: number
-  fold: boolean
-  a?: number
-  b?: number
-  mode?: number
-}
-type Pin = { at: readonly number[]; kind?: string }
-type Link = { pins: readonly Pin[]; rigid?: boolean; feed?: string; fix?: string; gap?: number }
-export type CoachPlan = {
-  boxed?: readonly { id: number }[]
-  items: readonly CoachItem[]
-  links: Partial<Record<Circuit, Link>>
-  pack: boolean
-  serial?: number
-}
+export type CoachItem = FitItem
+export type CoachPlan = Layout
 export type CoachCage = { x: number; y: number; z?: number; w: number; d: number; h: number; travel?: number }
 export type CoachLine = {
   key: Circuit
@@ -38,7 +18,7 @@ export type CoachLine = {
   spec?: { radius: number }
   error?: string
   short?: number
-  clamps?: readonly (Pin & { kind: string; axis: readonly number[]; issue?: string })[]
+  clamps?: readonly { at: readonly number[]; kind: string; axis: readonly number[]; issue?: string }[]
 }
 export type CoachEnergy = {
   lines?: readonly CoachLine[]

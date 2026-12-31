@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import '../../game/cargo.js'
-import * as V from './layout.js'
-import { wiring, span } from './spans.js'
+import * as V from '../../src/cabin/layout.ts'
+import { wiring, span } from '../../src/cabin/spans.ts'
 
 const add = (s, t, f = 'L', props = {}) => V.put(s, { ...V.create(s, t, f), ...props })
 const make = (...types) => types.reduce((s, t) => add(s, t), V.empty())
@@ -201,8 +201,8 @@ assert.equal(bill(blank, null, [], used).byId.d92.left, 20 - used.electric)
 assert.deepEqual(scrap({}, V.routes(wire(intake, 'duct')), []), {})
 console.log('背包通过库存、损耗、插排线长与回弹检查')
 
-import { folded, foldPath, foldFrame, foldRoom, hinge, animateScene, playback } from './motion.js'
-import { initial, drink, validWater, center, distance } from './routine.js'
+import { folded, foldPath, foldFrame, foldRoom, hinge, animateScene, playback } from '../../src/cabin/motion.ts'
+import { initial, drink, validWater, center, distance } from '../../src/cabin/routine.ts'
 const setMode = (s, t, mode) => V.put(s, { ...V.one(s, t), mode })
 const cut = setMode(built, 'strip', 0)
 assert.equal(V.condition(cut).light, false)

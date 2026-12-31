@@ -1,20 +1,44 @@
-import * as V from './layout.js'
-export const ease = (t) => {
+import type { FitItem, Layout } from './layout'
+import type { Volume } from './routine'
+type Path = NonNullable<ReturnType<typeof foldPath>>
+type Frame = ReturnType<typeof actionFrame>
+type Cage = Pick<Volume, 'x' | 'y' | 'w' | 'd' | 'h'> & { z?: number; travel?: number }
+type Clip = {
+  start: number
+  duration: number
+  pour?: boolean
+  before?: Layout
+  path?: Path
+  reverse?: boolean
+  cargo?: readonly Cage[]
+}
+export type Movement = {
+  current?: Layout
+  open: boolean
+  status?: string
+  cages?: readonly Cage[]
+  clip?: Clip
+  pouring?: number
+  moving?: Map<number, Frame>
+  rolling?: Cage[]
+}
+import * as V from './layout.ts'
+export const ease = (t: number) => {
   const k = V.limit(t, 0, 1)
   return k * k * (3 - 2 * k)
 }
-export function folded(o, fold = !o.fold) {
+export function folded(o: FitItem, fold = !o.fold) {
   if (fold === o.fold) return { ...o }
   return V.bound({ ...o, fold, u: o.u + (o.turn === 2 ? (fold ? 24 : -24) : 0) })
 }
-export function actionFrame(from, dest, t) {
+export function actionFrame(from: FitItem, dest: FitItem, t: number) {
   const change = dest.fold !== from.fold
   const open = dest.fold ? from : dest
   const closed = dest.fold ? dest : from
   const corner = change ? folded(open, true) : dest
   const travelled = from.u !== dest.u || from.v !== dest.v || from.z !== dest.z || from.turn !== dest.turn
-  const carry = (o) => o.u !== closed.u || o.v !== closed.v || o.z !== closed.z || o.turn !== closed.turn
-  const blend = (a, b, u) => a + (b - a) * u
+  const carry = (o: FitItem) => o.u !== closed.u || o.v !== closed.v || o.z !== closed.z || o.turn !== closed.turn
+  const blend = (a: number, b: number, u: number) => a + (b - a) * u
   const fraction = dest.fold ? t : 1 - t
   const split = carry(corner) ? 0.64 : 1
   const u = change ? (split === 1 ? 0 : ease((fraction - split) / (1 - split))) : ease(t)
@@ -30,10 +54,10 @@ export function actionFrame(from, dest, t) {
     travelled,
   }
 }
-export function hinge(i, fraction) {
+export function hinge(i: number, fraction: number) {
   const w = 0.568,
     h = 0.097
-  const arc = (x, y, a, u, v) => [
+  const arc = (x: number, y: number, a: number, u: number, v: number) => [
     u + (x - u) * Math.cos(a) - (y - v) * Math.sin(a),
     v + (x - u) * Math.sin(a) + (y - v) * Math.cos(a),
   ]
@@ -52,7 +76,7 @@ export function hinge(i, fraction) {
   }
   return { x, y, rot }
 }
-export function foldPath(first, last) {
+export function foldPath(first: Layout, last: Layout) {
   const before = V.one(first, 'mat'),
     after = V.one(last, 'mat')
   if (!before || !after || before.id !== after.id || before.fold === after.fold) return
@@ -61,7 +85,7 @@ export function foldPath(first, last) {
   if (!lane) return null
   return { open, lane, closed: before.fold ? before : after, reverse: before.fold }
 }
-export function foldFrame(path, t) {
+export function foldFrame(path: Path, t: number) {
   const { open, lane, closed, reverse } = path
   const f = reverse ? 1 - t : t
   if (lane.v === open.v) return actionFrame(open, closed, f)
@@ -70,7 +94,7 @@ export function foldFrame(path, t) {
   if (f < 0.78) return actionFrame(lane, packed, (f - 0.18) / 0.6)
   return actionFrame(packed, closed, (f - 0.78) / 0.22)
 }
-export function animateScene(scene, now) {
+export function animateScene(scene: Movement, now: number) {
   const clip = scene.clip
   if (!clip) return false
   if (clip.pour) {
@@ -84,7 +108,7 @@ export function animateScene(scene, now) {
     return false
   }
   const t = V.limit((now - clip.start) / clip.duration, 0, 1)
-  for (const o of scene.current.items) {
+  for (const o of scene.current?.items ?? []) {
     const from = clip.before && V.item(clip.before, o.id)
     if (from && V.movable(o.t) && from.t === o.t) {
       const shift = clip.path && clip.duration > 1300
@@ -92,13 +116,14 @@ export function animateScene(scene, now) {
       const progress = shift ? (o.t === 'mat' ? V.limit(u / 0.73, 0, 1) : ease((u - 0.69) / 0.31)) : u
       const p = clip.path?.reverse ? 1 - progress : progress
       const m = o.t === 'mat' && clip.path ? foldFrame(clip.path, p) : actionFrame(from, o, p)
-      if (m.travelled || o.fold !== from.fold) scene.moving.set(o.id, m)
+      if (m.travelled || o.fold !== from.fold) scene.moving?.set(o.id, m)
     }
   }
-  if (clip.cargo) {
-    scene.rolling = clip.cargo
+  const cargo = clip.cargo
+  if (cargo) {
+    scene.rolling = cargo
       .map((c, i) => {
-        const u = ease((clip.reverse ? 1 - t : t) * (1 + 0.58 * (clip.cargo.length - 1)) - 0.58 * i)
+        const u = ease((clip.reverse ? 1 - t : t) * (1 + 0.58 * (cargo.length - 1)) - 0.58 * i)
         return { ...c, x: c.x + (1 - u) * (53 - c.x), travel: u * (53 - c.x) }
       })
       .filter((c) => c.x < 52.8)
@@ -106,10 +131,10 @@ export function animateScene(scene, now) {
   if (t < 1) return true
   delete scene.clip
   delete scene.rolling
-  scene.moving.clear()
+  scene.moving?.clear()
   return false
 }
-export function playback(a, b, key, now) {
+export function playback(a: Pick<Movement, 'current' | 'cages'> | null, b: Movement, key: string, now: number) {
   if (
     !a ||
     !b.open ||
@@ -119,10 +144,11 @@ export function playback(a, b, key, now) {
     return
   if (key === 'load' || key === 'unload') {
     const cargo = key === 'load' ? b.cages : a.cages
-    if (!cargo.length) return
+    if (!cargo?.length) return
     b.clip = { cargo, reverse: key === 'unload', start: now, duration: 605 + 340 * (cargo.length - 1) }
   } else {
     const before = a.current
+    if (!before || !b.current) return
     if (
       !b.current.items.some((o) => {
         const old = V.item(before, o.id)
@@ -142,7 +168,7 @@ export function playback(a, b, key, now) {
   b.moving = new Map()
 }
 
-function obstructs(mat, obstacles, hits) {
+function obstructs(mat: FitItem, obstacles: (Volume & { id: number })[], hits?: Set<number>) {
   const m = V.volume(mat)
   const flip = mat.turn === 2 ? -1 : 1
   const head = m.x + (flip > 0 ? 6 : 30)
@@ -177,7 +203,7 @@ function obstructs(mat, obstacles, hits) {
   }
   return false
 }
-export function foldRoom(plan, mat, hits) {
+export function foldRoom(plan: Layout, mat: FitItem, hits?: Set<number>) {
   const obstacles = plan.items
     .filter((p) => p.id !== mat.id && p.t !== 'quilt')
     .map((o) => ({ ...V.volume(o), id: o.id }))

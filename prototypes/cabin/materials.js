@@ -1,4 +1,4 @@
-import { one, routes, stock } from './layout.js'
+import { one, routes, stock } from '../../src/cabin/layout.ts'
 
 export const supplies = {
   d10: ['保温瓶', '只', null, 1],

@@ -1,11 +1,11 @@
-import { playback, folded, foldPath, foldRoom } from './motion.js'
-import { personal, initial, drink, center, distance, dryLabel, sipLabel } from './routine.js'
+import { playback, folded, foldPath, foldRoom } from '../../src/cabin/motion.ts'
+import { personal, initial, drink, center, distance, dryLabel, sipLabel } from '../../src/cabin/routine.ts'
 import { shopIds } from './materials.js'
 import { controls, icon } from './hud.js'
 import { tray } from './bag.js'
 import { bill, readInventory, scrap } from './materials.js'
-import * as V from './layout.js'
-import { wiring } from './spans.js'
+import * as V from '../../src/cabin/layout.ts'
+import { wiring } from '../../src/cabin/spans.ts'
 const $ = (id) => document.getElementById(id)
 const btn = (code, text, cl = '') =>
   '<button data-do="' + code + '" class="' + cl + '">' + icon(code) + text + '</button>'

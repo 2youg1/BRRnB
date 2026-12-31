@@ -1,6 +1,16 @@
-import { arrange, cellCm, clearanceCm, shortSide, shortVan } from './clearance.js'
-import { validWater, personal, sizes, initial, tickWater, drink } from './routine.js'
-import { span, fasteners, wiring } from './spans.js'
+import { arrange, cellCm, clearanceCm, shortSide, shortVan } from './clearance.ts'
+import {
+  type Volume,
+  type Water,
+  type Contents,
+  validWater,
+  personal,
+  sizes,
+  initial,
+  tickWater,
+  drink,
+} from './routine.ts'
+import { span, fasteners, wiring } from './spans.ts'
 export const faces = { F: '地板', L: '左壁', R: '右壁', T: '厢顶' }
 export const types = {
   quilt: { name: '隔热毯', size: [16, 12], faces: 'LRFT', limit: 24 },
@@ -24,25 +34,72 @@ export const circuits = {
   motor: ['cell', 'fan', '风机电线', 150],
   heat: ['pack', 'heater', '暖器专线', 120],
   duct: ['fan', 'vent', '排风管', 88],
+} as const
+export type FitType = keyof typeof types
+export type FitFace = keyof typeof faces
+export type FitCircuit = keyof typeof circuits
+export type FitFix = Exclude<keyof typeof fasteners, 'screw'>
+export type FitPin = { at: [number, number, number]; fix: FitFix }
+export type FitLink = {
+  feed: 'strip' | 'cell'
+  rigid: boolean
+  gap: number
+  fix: FitFix
+  pins: FitPin[]
 }
-export const names = Object.keys(types)
-export const height = (f) => (f === 'F' || f === 'T' ? 32 : 34)
-export const limit = (n, a, b) => Math.max(a, Math.min(b, n))
-export const one = (s, t) => s.items.find((o) => o.t === t)
-export const item = (s, id) => s.items.find((o) => o.id === id)
-export const wall = (f) => f === 'L' || f === 'R'
-export const movable = (t) => ['mat', 'cell', 'bin', ...personal].includes(t)
+export type FitItem = {
+  id: number
+  t: FitType
+  f: FitFace
+  u: number
+  v: number
+  z: number
+  a: number
+  b: number
+  fold: boolean
+  turn: number
+  mode?: number
+}
+export type FitWater = Water
+export type PackedThing = { id: number; t: 'mug' | 'flask'; u: number; v: number; turn: number }
+export type FitPlan = {
+  boxed?: PackedThing[]
+  items: FitItem[]
+  links: Partial<Record<FitCircuit, FitLink>>
+  serial: number
+  pack: boolean
+  water?: FitWater
+}
+export type Layout = Pick<FitPlan, 'items' | 'links' | 'pack' | 'boxed'>
+type Modes = Partial<Record<FitType, number>>
+type Actions = Record<number, { doors?: number[]; modes?: Modes; drinks?: string[] }>
+type Point = readonly number[]
+type Obstacle = Volume & { id?: number; name: string }
+type Wire = Pick<ReturnType<typeof span>, 'error' | 'pts' | 'length'> &
+  Partial<Pick<ReturnType<typeof span>, 'clamps' | 'spec' | 'drop'>> & {
+    name: string
+    key: FitCircuit
+    short?: number
+  }
+export const names = Object.keys(types) as FitType[]
+export const height = (f: FitFace) => (f === 'F' || f === 'T' ? 32 : 34)
+export const limit = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
+export const one = (s: Layout, t: FitType) => s.items.find((o) => o.t === t)
+export const item = (s: Layout, id: number) => s.items.find((o) => o.id === id)
+export const wall = (f: FitFace) => f === 'L' || f === 'R'
+export const movable = (t: FitType) => ['mat', 'cell', 'bin', ...personal].includes(t)
 export const levels = { lamp: 1, strip: 1, fan: 1, heater: 2 }
-export const setting = (o) => o?.mode ?? levels[o?.t]
-export const cycle = (type, mode) => (mode > 0 ? mode - 1 : levels[type])
-export const title = (o) => types[o.t].name + (o.fold ? ' · 折好' : '')
-export const empty = () => ({ items: [], links: {}, pack: false, serial: 0 })
-const inside = (a, b, x, w) => a >= x && a + b <= x + w
-const overlaps = (a, b, c, d) => a < c + d && c < a + b
-export function hits(a, b) {
+const hasLevel = (t: FitType): t is keyof typeof levels => Object.hasOwn(levels, t)
+export const setting = (o: FitItem | undefined) => o?.mode ?? (o && hasLevel(o.t) ? levels[o.t] : undefined)
+export const cycle = (type: keyof typeof levels, mode: number) => (mode > 0 ? mode - 1 : levels[type])
+export const title = (o: FitItem) => types[o.t].name + (o.fold ? ' · 折好' : '')
+export const empty = (): FitPlan => ({ items: [], links: {}, pack: false, serial: 0 })
+const inside = (a: number, b: number, x: number, w: number) => a >= x && a + b <= x + w
+const overlaps = (a: number, b: number, c: number, d: number) => a < c + d && c < a + b
+export function hits(a: Volume, b: Volume) {
   return overlaps(a.x, a.w, b.x, b.w) && overlaps(a.y, a.d, b.y, b.d) && overlaps(a.z, a.h, b.z, b.h)
 }
-export function dimensions(o) {
+export function dimensions(o: FitItem) {
   let [w, d] = types[o.t].size
   if (o.t === 'quilt' || o.t === 'deck') {
     w = o.a
@@ -52,7 +109,8 @@ export function dimensions(o) {
   if (o.turn % 2) [w, d] = [d, w]
   return [w, d]
 }
-export function volume(o) {
+const depth: Modes = { quilt: 0, strip: 1, lamp: 2, fan: 3, inlet: 1, vent: 1, heater: 3 }
+export function volume(o: FitItem): Volume {
   const [w, d] = dimensions(o)
   const l = o.f === 'L'
   if (o.t === 'deck') return { x: o.u, y: l ? 0 : 32 - d, z: o.v, w, d, h: 1 }
@@ -63,24 +121,35 @@ export function volume(o) {
       z: o.z,
       w,
       d,
-      h: o.t === 'mat' ? (o.fold ? 6 : 2) : o.t === 'cell' ? 9 : o.t === 'bin' ? 7 : sizes[o.t] || 0,
+      h:
+        o.t === 'mat'
+          ? o.fold
+            ? 6
+            : 2
+          : o.t === 'cell'
+            ? 9
+            : o.t === 'bin'
+              ? 7
+              : o.t === 'boots' || o.t === 'mug' || o.t === 'flask'
+                ? sizes[o.t]
+                : 0,
     }
-  const n = { quilt: 0, strip: 1, lamp: 2, fan: 3, inlet: 1, vent: 1, heater: 3 }[o.t]
+  const n = depth[o.t] ?? 0
   if (o.f === 'T') return { x: o.u, y: o.v, z: 34 - n, w, d, h: n }
   return { x: o.u, y: l ? 0 : 32 - n, z: o.v, w, d: n, h: d }
 }
-export function footprint(o) {
+export function footprint(o: FitItem) {
   const [w, d] = dimensions(o)
   return [w, o.t === 'deck' ? 1 : d]
 }
-export function bound(o) {
+export function bound(o: FitItem) {
   const [w, h] = footprint(o)
   o.u = limit(Math.round(o.u), 0, Math.max(0, 52 - w))
   o.v = limit(Math.round(o.v), o.t === 'deck' ? 3 : 0, Math.max(0, height(o.f) - h))
   return o
 }
-const top = (v) => v.z + v.h
-export function supports(s, o) {
+const top = (v: Volume) => v.z + v.h
+export function supports(s: Layout, o: FitItem) {
   if (!movable(o.t)) return [0]
   const b = volume(o),
     levels = [0]
@@ -91,7 +160,7 @@ export function supports(s, o) {
     }
   return [...new Set(levels)].sort((a, b) => a - b)
 }
-export function create(s, t, f) {
+export function create(s: FitPlan, t: FitType, f: FitFace): FitItem {
   const [a, b] = types[t].size
   const [u, v] = {
     mat: [5, 1],
@@ -112,7 +181,7 @@ export function create(s, t, f) {
   return {
     t,
     id: s.serial + 1,
-    f: types[t].faces.includes(f) ? f : types[t].faces[0],
+    f: types[t].faces.includes(f) ? f : (types[t].faces[0] as FitFace),
     u,
     v,
     a,
@@ -122,7 +191,7 @@ export function create(s, t, f) {
     turn: 0,
   }
 }
-export function put(s, o) {
+export function put(s: FitPlan, o: FitItem) {
   const p = structuredClone(s),
     i = p.items.findIndex((x) => x.id === o.id)
   if (i === -1) {
@@ -137,6 +206,7 @@ export function put(s, o) {
       const moving = new Set([o.id])
       while (stack.length) {
         const r = stack.pop()
+        if (!r) break
         for (const x of p.items)
           if (!moving.has(x.id) && movable(x.t)) {
             const v = volume(x)
@@ -154,24 +224,27 @@ export function put(s, o) {
   }
   return p
 }
-export function remove(s, id) {
+export function remove(s: FitPlan, id: number) {
   const p = structuredClone(s),
     obj = item(p, id)
   p.items = p.items.filter((o) => o.id !== id)
   if (obj)
-    for (const [key, [from, to]] of Object.entries(circuits))
+    for (const key of Object.keys(circuits) as FitCircuit[]) {
+      const [from, to] = circuits[key]
       if ((p.links[key]?.feed === 'strip' ? 'strip' : from) === obj.t || to === obj.t) delete p.links[key]
+    }
   return p
 }
-export const area = (s) => s.items.filter((x) => x.t === 'quilt').reduce((v, o) => v + o.a * o.b, 0)
-export const facePoint = (f, u, v) =>
+export const area = (s: Layout) => s.items.filter((x) => x.t === 'quilt').reduce((v, o) => v + o.a * o.b, 0)
+export const facePoint = (f: FitFace, u: number, v: number) =>
   f === 'F' ? [u, v, 0] : f === 'T' ? [u, v, 34] : [u, f === 'L' ? 0 : 32, v]
-export const pos = (o) => {
+export const pos = (o: FitItem) => {
   const [w, d] = dimensions(o)
   return facePoint(o.f, o.u + w / 2, o.v + d / 2)
 }
 const socket = { x: 3, y: 0, z: 12, w: 4, d: 1, h: 3 }
-export function validate(s) {
+const validFix = (k: string): k is FitFix => k !== 'screw' && Object.hasOwn(fasteners, k)
+export function validate(s: FitPlan) {
   if (
     !s ||
     (s.water !== undefined && !validWater(s.water)) ||
@@ -185,8 +258,8 @@ export function validate(s) {
     s.items.length > 45
   )
     return '布置记录有误'
-  const seen = new Set(),
-    counts = {}
+  const seen = new Set<number>(),
+    counts: Partial<Record<FitType, number>> = {}
   for (const o of s.items) {
     if (
       !o ||
@@ -207,12 +280,13 @@ export function validate(s) {
       return '物件姿态无效'
     if (
       o.mode !== undefined &&
-      (!Object.hasOwn(levels, o.t) || !Number.isInteger(o.mode) || o.mode < 0 || o.mode > levels[o.t])
+      (!hasLevel(o.t) || !Number.isInteger(o.mode) || o.mode < 0 || o.mode > levels[o.t])
     )
       return '开关状态无效'
     seen.add(o.id)
-    counts[o.t] = (counts[o.t] || 0) + 1
-    if (counts[o.t] > types[o.t].limit) return '没有多余的' + title(o)
+    const total = (counts[o.t] ?? 0) + 1
+    counts[o.t] = total
+    if (total > types[o.t].limit) return '没有多余的' + title(o)
     if (o.t === 'quilt' && (o.a < 2 || o.b < 2 || o.a > 52 || o.b > 52)) return '毯片每边至少 10 厘米'
     if (o.t === 'deck' && (o.a < 8 || o.a > 44 || o.b < 5 || o.b > 16 || o.v < 3))
       return '层板尺寸或高度超出支架范围'
@@ -251,15 +325,14 @@ export function validate(s) {
       typeof v.rigid !== 'boolean' ||
       !['strip', 'cell'].includes(v.feed) ||
       (v.feed === 'strip' && !['light', 'motor'].includes(key)) ||
-      !Object.hasOwn(fasteners, v.fix) ||
-      v.fix === 'screw' ||
+      !validFix(v.fix) ||
       !Number.isInteger(v.gap) ||
       v.gap < 0 ||
       v.gap > 60 ||
       !Array.isArray(v.pins) ||
       v.pins.length > 14 ||
       v.pins.some((pin) => {
-        if (!pin || !Object.hasOwn(fasteners, pin.fix) || pin.fix === 'screw') return true
+        if (!pin || !validFix(pin.fix)) return true
         const p = pin.at
         return (
           !Array.isArray(p) ||
@@ -281,7 +354,7 @@ export function validate(s) {
 }
 
 const ring = 132
-function at(i) {
+function at(i: number) {
   const x = i % 53,
     r = Math.floor(i / 53)
   if (r < 32) return [x, r, 0]
@@ -289,13 +362,13 @@ function at(i) {
   if (r < 98) return [x, 98 - r, 34]
   return [x, 0, 132 - r]
 }
-let surface
+let surface: number[][] | undefined
 const grid = () => (surface ??= Array.from({ length: 53 * ring }, (_, i) => at(i)))
-function number([x, y, z]) {
+function number([x, y, z]: Point) {
   const r = z === 0 ? y : y === 32 ? 32 + z : z === 34 ? 98 - y : 132 - z
   return (r % ring) * 53 + x
 }
-export function anchor(s, t) {
+export function anchor(s: Layout, t: FitType | 'pack') {
   if (t === 'pack') return s.pack ? [5, 0, 13] : null
   const o = one(s, t)
   if (!o) return null
@@ -306,7 +379,7 @@ export function anchor(s, t) {
   }
   return pos(o)
 }
-function blocked(s, key, a, b) {
+function blocked(s: Layout, key: FitCircuit, a: FitType | 'pack', b: FitType) {
   const lattice = grid()
   const objects = s.items.filter((o) => o.t !== 'quilt' && o.t !== a && o.t !== b).map(volume)
   if (s.pack && a !== 'pack') objects.push(socket)
@@ -322,7 +395,7 @@ function blocked(s, key, a, b) {
   }
   return forbidden
 }
-function path(a, b, off) {
+function path(a: Point, b: Point, off: Uint8Array) {
   const lattice = grid()
   const start = number(a),
     end = number(b)
@@ -341,7 +414,7 @@ function path(a, b, off) {
   for (let i = 0; i < n && prev[end] < 0; i++) {
     const h = queue[i],
       x = h % 53
-    const add = (j) => {
+    const add = (j: number) => {
       if (!off[j] && prev[j] === -1) {
         prev[j] = h
         queue[n++] = j
@@ -360,35 +433,37 @@ function path(a, b, off) {
   }
   return result.reverse()
 }
-function compact(coords) {
-  const pts = []
+function compact(coords: Point[]) {
+  const pts: Point[] = []
   for (const p of coords) {
     const a = pts.at(-2),
       b = pts.at(-1)
     if (b && b.every((q, i) => p[i] === q)) continue
-    if (a && p.every((q, i) => (b[i] - a[i]) * (q - b[i]) >= 0 && (b[i] === a[i]) === (q === b[i]))) pts.pop()
+    if (a && b && p.every((q, i) => (b[i] - a[i]) * (q - b[i]) >= 0 && (b[i] === a[i]) === (q === b[i])))
+      pts.pop()
     pts.push(p)
   }
   return pts
 }
-const meters = (n) => (n / 20).toFixed(2) + ' 米'
-export function route(s, key, choice = wiring(key)) {
+const meters = (n: number) => (n / 20).toFixed(2) + ' 米'
+export function route(s: Layout, key: FitCircuit, choice = wiring(key)): Wire {
   const [from, b, name, max] = circuits[key],
     a = choice.feed === 'strip' ? 'strip' : from
   const pins = choice.pins.map((p) => p.at)
   const start = anchor(s, a),
     end = anchor(s, b)
-  const bad = (error, pts = [], length = 0) => ({ error, pts, length, name, key })
+  const bad = (error: string, pts: Point[] = [], length = 0) => ({ error, pts, length, name, key })
   if (!start || !end)
     return bad('先放好' + (!start ? (a === 'pack' ? '驻车电池' : types[a].name) : types[b].name))
   const direct = key === 'supply' && !pins.length && !choice.gap
   const off = direct ? null : blocked(s, key, a, b)
   if (pins.some((p, i) => p.every((x, j) => x === (pins[i - 1] || start)[j]) || p.every((x, j) => x === end[j])))
     return bad('固定点已在接头或上一处固定点上')
-  const pts = []
-  let last = start
+  const pts: Point[] = []
+  let last: Point = start
   if (direct) {
     const cell = one(s, 'cell')
+    if (!cell) return bad('先放好储能箱')
     const [x, y] = [
       [2, 7],
       [1, 2],
@@ -397,7 +472,9 @@ export function route(s, key, choice = wiring(key)) {
     ][cell.turn]
     pts.push([cell.u + x, cell.v + y, cell.z + 9], end)
   } else if (a === 'cell') {
-    const v = volume(one(s, a))
+    const cell = one(s, a)
+    if (!cell) return bad('先放好储能箱')
+    const v = volume(cell)
     const port = [start[0], start[1] === 0 ? v.y : v.y + v.d, start[2]]
     if (port[1] !== start[1]) {
       const lead = {
@@ -413,11 +490,11 @@ export function route(s, key, choice = wiring(key)) {
       pts.push(port)
     }
   }
-  if (!direct)
+  if (off)
     for (const p of [...pins, end]) {
       const part = path(last, p, off)
       if (!part) return bad('固定扣被挡住或管路不通，换个位置', compact([...pts, last, p, end]))
-      pts.push(...compact(part).slice(pts.length && pts.at(-1).every((v, i) => v === last[i]) ? 1 : 0))
+      pts.push(...compact(part).slice(pts.length && pts[pts.length - 1].every((v, i) => v === last[i]) ? 1 : 0))
       last = p
     }
   let result = span(s, key, choice, pts)
@@ -456,26 +533,34 @@ export function route(s, key, choice = wiring(key)) {
   }
   return { ...result, name, key, error, short: short > 1e-6 ? short : 0 }
 }
-export function stock(lines) {
-  const counts = {}
+export function stock(lines: Wire[]) {
+  const counts: Partial<Record<keyof typeof fasteners, number>> = {}
   for (const l of lines) for (const p of l.clamps || []) counts[p.kind] = (counts[p.kind] || 0) + 1
-  const short = Object.keys(counts).find((k) => counts[k] > fasteners[k].qty)
+  const short = (Object.keys(counts) as (keyof typeof fasteners)[]).find(
+    (k) => (counts[k] ?? 0) > fasteners[k].qty
+  )
   return { counts, error: short ? fasteners[short].name + '不够，试试挪近设备或改道' : '' }
 }
-export const routes = (s) => Object.keys(s.links).map((k) => route(s, k, s.links[k]))
-export function boxForRun(a, b, r = 0.12) {
+export const routes = (s: Layout) => (Object.keys(s.links) as FitCircuit[]).map((k) => route(s, k, s.links[k]))
+export function boxForRun(a: Point, b: Point, r = 0.12) {
   const v = a.map((x, i) => Math.min(x, b[i]) - r),
     d = a.map((x, i) => Math.abs(x - b[i]) + r * 2)
   return { x: v[0], y: v[1], z: v[2], w: d[0], d: d[1], h: d[2] }
 }
-export function condition(s, leaves = [0, 0, 0], fumes = 'none', modes = {}, lines = routes(s)) {
-  const level = (t) => modes[t] ?? setting(one(s, t))
-  const linked = (k) =>
+export function condition(
+  s: Layout,
+  leaves: readonly number[] = [0, 0, 0],
+  fumes = 'none',
+  modes: Modes = {},
+  lines = routes(s)
+) {
+  const level = (t: FitType) => modes[t] ?? setting(one(s, t)) ?? 0
+  const linked = (k: FitCircuit): boolean =>
     lines.some((l) => l.key === k && !l.error) &&
-    (s.links[k].feed !== 'strip' || (level('strip') > 0 && linked('supply')))
+    (s.links[k]?.feed !== 'strip' || (level('strip') > 0 && linked('supply')))
   const intake = one(s, 'inlet'),
     outlet = one(s, 'vent')
-  const jam = (o) =>
+  const jam = (o: FitItem | undefined) =>
     o &&
     s.items.some((t) => {
       if (t.id === o.id || t.t === 'quilt') return false
@@ -489,7 +574,7 @@ export function condition(s, leaves = [0, 0, 0], fumes = 'none', modes = {}, lin
       }
       return hits(b, volume(t))
     })
-  const covered = (o) => o && wall(o.f) && o.u + 4 > 37 && leaves[o.f === 'L' ? 1 : 0] > 0.94
+  const covered = (o: FitItem | undefined) => o && wall(o.f) && o.u + 4 > 37 && leaves[o.f === 'L' ? 1 : 0] > 0.94
   const outside = fumes !== 'none' && ((intake && intake.f === fumes) || leaves[fumes === 'L' ? 1 : 0] > 0.15)
   const near =
     intake && outlet && intake.f === outlet.f && Math.hypot(outlet.u - intake.u, outlet.v - intake.v) < 10
@@ -531,7 +616,7 @@ export function condition(s, leaves = [0, 0, 0], fumes = 'none', modes = {}, lin
     load: (light ? 6 : 0) + (working ? 18 : 0),
   }
 }
-export function night(s, fumes = 'none', actions = {}) {
+export function night(s: FitPlan, fumes = 'none', actions: Actions = {}) {
   const b = one(s, 'mat'),
     p = condition(s, [0, 0, 0], fumes)
   if (!b || b.fold) return { error: '先找块能躺下的地方，把床垫铺平。' }
@@ -567,9 +652,9 @@ export function night(s, fumes = 'none', actions = {}) {
   const hours = [],
     timeline = [],
     steps = [],
-    modes = {}
+    modes: Modes = {}
   const water = { ...(s.water || initial()) }
-  const things = Object.fromEntries(
+  const things: Contents = Object.fromEntries(
     s.items.filter((o) => personal.includes(o.t) || ['heater', 'mat'].includes(o.t)).map((o) => [o.t, volume(o)])
   )
   if (things.mug && things.mug.z === 0) {
@@ -659,8 +744,8 @@ export function night(s, fumes = 'none', actions = {}) {
   }
 }
 
-export function cargoObstacles(s, lines = routes(s)) {
-  const obstacles = s.items
+export function cargoObstacles(s: Layout, lines = routes(s)) {
+  const obstacles: Obstacle[] = s.items
     .filter((o) => o.t !== 'quilt')
     .map((o) => ({ ...volume(o), name: title(o), id: o.id }))
   if (s.pack) obstacles.push({ ...socket, name: '驻车电源座' })
@@ -679,7 +764,7 @@ export function cargoObstacles(s, lines = routes(s)) {
 
 const unit = cellCm / 5
 const clearance = clearanceCm / 5
-export function cargoFloor(s, lines = routes(s)) {
+export function cargoFloor(s: Layout, lines = routes(s)) {
   return cargoObstacles(s, lines)
     .filter((o) => o.x < shortVan[0] * unit && o.z < clearance && o.z + o.h > 0)
     .map((o) => ({
@@ -693,10 +778,10 @@ export function cargoFloor(s, lines = routes(s)) {
     }))
 }
 
-export function cargo(s, lines = routes(s)) {
+export function cargo(s: Layout, lines = routes(s)) {
   const [length, width] = shortVan
   const floor = cargoFloor(s, lines)
-  const blocks = new Map()
+  const blocks = new Map<number | string, { id?: number; name: string; tail: boolean }>()
   const tail = length - shortSide
   const cells = arrange(length, width, floor, (o) => {
     blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: o.x + o.w > tail })
@@ -715,9 +800,9 @@ export function cargo(s, lines = routes(s)) {
     blockers: [...blocks.values()].sort((a, b) => Number(b.tail) - Number(a.tail)),
   }
 }
-export function stow(s) {
+export function stow(s: FitPlan) {
   const base = structuredClone(s)
-  for (const key of ['light', 'motor', 'heat', 'supply']) delete base.links[key]
+  for (const key of ['light', 'motor', 'heat', 'supply'] as const) delete base.links[key]
   const loose = base.items
     .filter((o) => movable(o.t) && o.z === 0)
     .sort((a, b) => Number(b.t === 'mat') - Number(a.t === 'mat'))
@@ -727,7 +812,7 @@ export function stow(s) {
   let best = null
   for (const reverse of [false, true])
     for (const elevated of [true, false]) {
-      let plan = base
+      let plan: FitPlan | null = base
       for (const source of move) {
         const o = { ...source, turn: 0, fold: source.t === 'mat' }
         const [w, d] = dimensions(o)

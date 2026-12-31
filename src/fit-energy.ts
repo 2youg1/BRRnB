@@ -1,4 +1,4 @@
-import { condition } from '../prototypes/cabin/layout.js'
+import { condition } from './cabin/layout.ts'
 import { fitStamp, type FitPlan } from './fit-space.ts'
 import type { WorldState } from './state'
 import type { VehiclePowerState } from './vehicle-power'

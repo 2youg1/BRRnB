@@ -103,12 +103,23 @@ dialog button,#retry{margin-top:20px;border:1px solid #dfbb8b;color:#ffd49c}
  <h2 id="headline">上南泽　·　第一天</h2><p id="progress">正在打开货厢…</p><small id="errorcode"></small>
  <button id="retry" hidden onclick="location.reload()">重新打开</button>
 </div></div>
+<script type="importmap">
+{
+  "imports": {
+    "../../src/cabin/clearance.ts": "../../.cache/cabin/clearance.js",
+    "../../src/cabin/layout.ts": "../../.cache/cabin/layout.js",
+    "../../src/cabin/motion.ts": "../../.cache/cabin/motion.js",
+    "../../src/cabin/routine.ts": "../../.cache/cabin/routine.js",
+    "../../src/cabin/spans.ts": "../../.cache/cabin/spans.js"
+  }
+}
+</script>
 <script type="module">
 import {cabinFilm} from './film.js'
 let film
 import {acoustics} from './acoustics.js'
 import {vaporShader} from './effects.js'
-import {animateScene} from './motion.js'
+import {animateScene} from '../../src/cabin/motion.ts'
 import {fabricShader} from './textiles.js'
 import {shadowShader,shadows} from './lighting.js'
 import {stretch} from './pull.js'
@@ -116,7 +127,7 @@ import {createWorkshop} from './workshop.js'
 import {buildGeometry,kinds,clamp,vec,sub,dot,norm,cross,yAxis} from './shapes.js'
 import {buildBody} from './body.js'
 import {lighting,drinkLight,xyz,dx as gridX,dz as gridZ,dy as gridY,base} from './fittings.js'
-import * as V from './layout.js'
+import * as V from '../../src/cabin/layout.ts'
 const $=id=>document.getElementById(id)
 const canvas=$('view')
 const sound=acoustics($('ambience'))

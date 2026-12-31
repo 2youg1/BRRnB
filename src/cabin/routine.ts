@@ -1,19 +1,27 @@
+export type Volume = { x: number; y: number; z: number; w: number; d: number; h: number }
+export type Water = ReturnType<typeof initial>
+export type Contents = Partial<Record<'mug' | 'flask' | 'heater' | 'boots' | 'mat', Volume>> & {
+  insulated?: boolean
+}
 export const personal = ['mug', 'flask', 'boots']
 export const sizes = { mug: 2, flask: 6, boots: 5 }
 export const initial = () => ({ left: 500, serving: 0, heat: 74, tea: 0, wet: 82, melt: 100, byBed: 0 })
-export const dryLabel = (n) => (n > 58 ? '靴里湿透' : n > 25 ? '靴里还潮' : n > 5 ? '鞋面半干' : '靴子干了')
-export const sipLabel = (w) =>
+export const dryLabel = (n: number) =>
+  n > 58 ? '靴里湿透' : n > 25 ? '靴里还潮' : n > 5 ? '鞋面半干' : '靴子干了'
+export const sipLabel = (w: Water) =>
   w.serving ? (w.tea < 0.5 ? '结了冰' : w.tea > 56 ? '烫手' : w.tea > 33 ? '暖手' : '凉了') : '空碗'
-export function validWater(w) {
+export function validWater(w: Water) {
   return (
     w &&
     [0, 250, 500].includes(w.left) &&
     [0, 125, 250].includes(w.serving) &&
     w.serving + w.left <= 500 &&
-    ['heat', 'tea', 'wet', 'melt', 'byBed'].every((k) => Number.isFinite(w[k]) && w[k] >= 0 && w[k] <= 100)
+    (['heat', 'tea', 'wet', 'melt', 'byBed'] as const).every(
+      (k) => Number.isFinite(w[k]) && w[k] >= 0 && w[k] <= 100
+    )
   )
 }
-export function drink(w, action) {
+export function drink(w: Water, action: string) {
   if (action === 'fill') {
     if (w.serving) return '碗里还有水'
     if (w.left < 250) return '保温瓶空了'
@@ -29,11 +37,12 @@ export function drink(w, action) {
   }
   return ''
 }
-export const center = (b) => [b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2]
-export const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
-export function tickWater(w, things, temp, watts, fan) {
+export const center = (b: Volume) => [b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2]
+export const distance = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]))
+export function tickWater(w: Water, things: Contents, temp: number, watts: number, fan: boolean) {
   const { mug, boots, heater, mat, flask } = things
-  const warm = (o) => (heater && watts ? watts / 210 / (1 + (distance(center(o), center(heater)) / 17) ** 2) : 0)
+  const warm = (o: Volume) =>
+    heater && watts ? watts / 210 / (1 + (distance(center(o), center(heater)) / 17) ** 2) : 0
   if (flask) w.heat = Math.max(0, w.heat - 0.0045 * (w.heat - temp))
   let moisture = 0
   if (mug && w.serving) {

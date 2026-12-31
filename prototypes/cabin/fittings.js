@@ -1,7 +1,7 @@
 import { possessions } from './effects.js'
-import { personal } from './routine.js'
-import { hinge, ease } from './motion.js'
-import * as V from './layout.js'
+import { personal } from '../../src/cabin/routine.ts'
+import { hinge, ease } from '../../src/cabin/motion.ts'
+import * as V from '../../src/cabin/layout.ts'
 export const dx = 0.0474,
   dz = 0.048,
   dy = 0.0496,
