@@ -1,4 +1,5 @@
 import { D, H, day, end, officeStart, officeClosing, openingMinutes } from './calendar.ts'
+import { isIncident } from './incidents.ts'
 import { validFitout } from './fitout.ts'
 import { validContact } from './freight-call.ts'
 import type { LedgerState, SeedApi, TrailEntry, WorldState } from './state'
@@ -22,7 +23,6 @@ type SaveRules = {
   plans: Record<string, readonly unknown[]>
   terms: readonly { days: number }[]
   offices: object
-  stories: Record<string, readonly unknown[]>
   power: (s: WorldState) => { usable: number }
   issues: Probe
   orders: Probe
@@ -88,7 +88,7 @@ function validFields(s: WorldState) {
 }
 
 export function createSaveRules(rules: SaveRules) {
-  const { zones, plans, terms, offices, stories, Garage, Bench, Blocks, Faces, Academy } = rules
+  const { zones, plans, terms, offices, Garage, Bench, Blocks, Faces, Academy } = rules
 
   function validSubscriptions(s: WorldState) {
     return Object.entries(s.subs).every(
@@ -198,22 +198,7 @@ export function createSaveRules(rules: SaveRules) {
               ['meet', 'work', 'drive', 'rest', 'life'].includes(r.kind)
           ))) &&
       Array.isArray(s.schedule) &&
-      s.schedule.every(
-        (e) =>
-          e &&
-          Object.hasOwn(stories, e.type) &&
-          Number.isInteger(e.variant ?? 0) &&
-          !!stories[e.type][e.variant ?? 0] &&
-          typeof e.major === 'boolean' &&
-          Number.isInteger(e.at) &&
-          e.at >= 0 &&
-          e.at < end &&
-          Number.isInteger(e.until) &&
-          e.until > e.at &&
-          e.until <= end + D &&
-          typeof e.key === 'string' &&
-          /^[0-9]+-[a-z]+$/.test(e.key)
-      ) &&
+      s.schedule.every(isIncident) &&
       Array.isArray(s.cleared) &&
       s.cleared.every((k) => typeof k === 'string')
     )

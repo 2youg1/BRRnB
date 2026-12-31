@@ -2,11 +2,7 @@ import { bodyLog } from './body-log.ts'
 import { density, humidity as humidityOf } from './moisture-model.ts'
 import type { WorldState } from './state'
 import type { MoistureApi } from './moisture'
-interface State extends WorldState {
-  parking?: { zone?: number; hold?: unknown }
-  workZone?: number
-  transit?: boolean
-}
+type State = WorldState
 type Dependencies = {
   Garage: { model(s: State): string }
   Moisture: Pick<MoistureApi, 'pane'>

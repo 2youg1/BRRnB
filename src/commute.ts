@@ -4,7 +4,6 @@ import type { LedgerEntry, WorldState } from './state'
 import type { DisruptionApi } from './disruption'
 interface State extends WorldState {
   access?: NonNullable<WorldState['access']> & { cuff?: string }
-  laundryShift?: { key: string }
 }
 type Actions = { note(s: State, title: string, message: string): void }
 type Display = {
@@ -136,7 +135,8 @@ export function createCommute(deps: Dependencies) {
     return {
       name: washName,
       label: washCharge,
-      running: s.loc === 11 && !outage && (hours || s.laundryShift?.key === 'cuff'),
+      running:
+        s.loc === 11 && !outage && (hours || (s.laundryShift?.job === 'self' && s.laundryShift.key === 'cuff')),
       fee,
       min: cleaning,
       until: s.t + (cleaning + 120) * 60,

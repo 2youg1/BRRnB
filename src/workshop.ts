@@ -14,7 +14,6 @@ export type WorkshopShift = Owner | Roadside | Bench
 type Bill = LedgerEntry & { roadside?: string }
 interface State extends WorldState {
   garage?: NonNullable<WorldState['garage']> & { lot?: number }
-  laundryShift?: unknown
   l: Omit<LedgerState, 'entries' | 'pending'> & {
     entries: Bill[]
     pending: (LedgerState['pending'][number] & { roadside?: string })[]

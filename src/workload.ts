@@ -80,7 +80,8 @@ function motion(s: State, key: string) {
   if (key === 'travelMinutes') return s.garage?.type === 'none' ? [0.2, 0.06, 0.14] : commute
   if (s.labor === 'drive') return drive
   if (s.labor === 'outside' && s.job?.count) return handling(s.job.count)
-  if (s.bench || s.shift) return target(s.bench?.job || s.shift)
+  if (s.bench) return target(s.bench.job)
+  if (s.shift) return target(s.shift)
   return s.job?.type === 'local' ? local : [0.58, 0.43, 0.5]
 }
 export function createWorkload(deps: Dependencies) {

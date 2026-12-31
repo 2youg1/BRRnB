@@ -19,6 +19,7 @@ export type {
   WorldState,
 } from './state'
 
+Object.assign(globalThis, { W })
 export { W }
 export type { OpeningScene } from './calendar'
 export { isWorldCommand, WorldCommandSchema } from './commands.ts'

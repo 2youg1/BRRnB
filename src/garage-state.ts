@@ -86,7 +86,6 @@ export interface GarageState extends WorldState {
   tank?: Tank
   shortSince?: number
   transit?: boolean
-  laundryShift?: unknown
 }
 export interface Actions {
   assert(condition: unknown, reason: string): asserts condition

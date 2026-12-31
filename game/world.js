@@ -200,99 +200,15 @@ module.exports = (() => {
     const notice = [lane, cleared ? '已清雪，少用 ' + cleared + ' 分' : ''].filter(Boolean).join(' · ')
     return Energy.quote(s, i, { ...route, min: route.min + slow + detour - cleared, notice }, loaded)
   }
-  const stories = globalThis.Stories
-  const story = (e) => stories[e.type][e.variant ?? 0]
-  function schedule(seed) {
-    const large = Incidents.schedule(seed).map((e) => ({ ...e, major: true }))
-    const decks = {}
-    return large
-      .concat(Incidents.weekly(seed))
-      .map((e, i) => {
-        const at = (e.day - 1) * D
-        const span = e.major ? 2 + (seedAt(seed, e.day + 209, 'incidents.duration') % 2) : 1
-        const deck = (decks[e.type] ??= stories[e.type].map((_, i) => i))
-        const [variant] = deck.splice(seedAt(seed, i + 500, 'incidents.variant') % deck.length, 1)
-        return { key: e.day + '-' + e.type, type: e.type, variant, major: !!e.major, at, until: at + span * D }
-      })
-      .sort((a, b) => a.at - b.at)
-  }
-  const active = (s, e) => e.at <= s.t && s.t < e.until && !s.cleared.includes(e.key) && Incidents.applies(s, e)
-  function issues(s) {
-    return s.schedule
-      .filter((e) => active(s, e))
-      .map((e) => {
-        if (e.major) {
-          const [title, body, remedy, price, min, result, extra, repairable] = story(e)
-          return {
-            ...e,
-            title,
-            body,
-            remedy,
-            price,
-            min,
-            result,
-            extra,
-            tool: repairable && e.type !== 'tire' && !!s.items.tool,
-          }
-        }
-        const [title, cmd, delay, body, remedy, price] = story(e)
-        return {
-          ...e,
-          title,
-          cmd,
-          delay,
-          body,
-          remedy,
-          price,
-          min: 15,
-          result: '已经安排妥当，今天不用再等这一趟。',
-        }
-      })
-  }
-  const current = (s, type) => s.schedule.find((e) => e.type === type && active(s, e))
-  const affected = (s, type) => !!current(s, type)
-  function extra(s, type) {
-    const e = current(s, type)
-    return e ? story(e)[e.major ? 6 : 2] : 0
-  }
-  function delayFor(s, cmd, a, b) {
-    if (cmd === 'galley' && a === 'order' && b === 'soup') return delayFor(s, 'eat', 'hot')
-    if (cmd === 'charge' && a === 'return') return null
-    if (cmd === 'dock' && a === 'move') return delayFor(s, 'move', b)
-    if (cmd === 'camp' && a === 'bed' && b === 'lay') return delayFor(s, 'move', 'bed')
-    if (cmd === 'clockin') return Incidents.paper(s)
-    if (
-      (cmd === 'eat' && a !== 'hot') ||
-      (cmd === 'sleep' && a !== 'park') ||
-      (cmd === 'deliver' && !s.job?.count)
-    )
-      return null
-    return issues(s).find((e) => e.cmd === cmd)
-  }
-  const delay = (s, cmd, a) => delayFor(s, cmd, a)?.delay || 0
-  function resolve(s, key, how) {
-    const e = issues(s).find((v) => v.key === key)
-    assert(e, '这件事已经过去了。')
-    assert(e.type !== 'tire', '联系流动师傅，核对维修单。')
-    const self = how === 'self'
-    if (self) assert(e.tool)
-    else pay(s, e.remedy, e.price)
-    s.cleared.push(e.key)
-    advance(s, self ? 155 : e.min)
-    note(s, e.title, self ? '工具箱里的旧零件刚好用上了。手上沾了一层油。' : e.result)
-  }
-  function afterAction(s, e) {
-    if (!e || s.mode === 'end') return
-    s.cleared.push(e.key)
-
-    note(
-      s,
-      e.title,
-      e.cmd === 'clockin'
-        ? '工牌上的核验时间算进前半班，多留 ' + e.delay + ' 分钟。'
-        : '忙了 ' + e.delay + ' 分钟，事情总算过去了。'
-    )
-  }
+  const {
+    drawIncidents: schedule,
+    issues,
+    extra,
+    affected,
+    delayFor,
+    delay,
+    createResolution,
+  } = require('../src/incidents.ts')
   const bowlPrice = (s, z = s.loc) =>
     (s.items.cup ? 12 : 14) + (affected(s, 'pipes') ? 8 : 0) + Winter.kitchen(s, z).price
   const chargingTime = (s, percent) => Charging.short(s, percent).duration
@@ -760,7 +676,6 @@ module.exports = (() => {
     },
     {
       issues,
-      story,
       extra,
       power,
       receiveCall: (s, cost) => Power.spend(s, 'call', cost, phoneTemp(s)),
@@ -798,6 +713,7 @@ module.exports = (() => {
       AIAccount,
     }
   )
+  const { resolve, afterAction } = createResolution({ pay, advance, note })
   const { create, begin, officeAction } = createOpening({
     physical,
     note,
@@ -1236,7 +1152,6 @@ module.exports = (() => {
     plans,
     terms,
     offices,
-    stories,
     power,
     issues,
     orders,
@@ -1412,4 +1327,3 @@ module.exports = (() => {
     end,
   }
 })()
-globalThis.W = module.exports

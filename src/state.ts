@@ -1,3 +1,9 @@
+import type { FeedProgress } from './linqin'
+import type { Pressure } from './pressures'
+import type { WorkShift, WorkPunch, BenchState, Freight } from './work-state'
+import type { Chats } from './assistant'
+import type { Accounts } from './ai-account'
+import type { LaundryShift } from './laundry'
 import type { InnRoom, InnShift, InnEntry } from './inn'
 import type { LotteryState, LotteryShift } from './lottery'
 import type { VendorState } from './vendor-state'
@@ -34,7 +40,7 @@ import type { LocalHeatState } from './local-heat'
 import type { OutfitState } from './outfit'
 import type { HeatFrame } from './exposure'
 import type { TransitShift } from './transit'
-import type { JourneyRecord, Cab } from './driving'
+import type { JourneyRecord } from './driving'
 import type { KitchenState, Cooking } from './kitchen-state'
 import type { MetabolismState } from './metabolism'
 import type { ConditioningState } from './conditioning'
@@ -100,24 +106,8 @@ export type LedgerState = {
   entries: LedgerEntry[]
 }
 type Meal = { readonly at: number; readonly label: string; groups?: number; full?: boolean; batch?: number }
-type Job = {
-  id: string
-  name: string
-  from: number
-  to: number
-  count: number
-  deadline: number
-  callAt?: number
-  replyBy?: number
-}
-export type Incident = Readonly<{
-  key: string
-  type: string
-  variant?: number
-  major: boolean
-  at: number
-  until: number
-}>
+import type { Incident } from './incidents'
+export type { Incident }
 export type WorldState = Wardrobe & {
   schema_version: 1
   hero: string
@@ -140,20 +130,11 @@ export type WorldState = Wardrobe & {
   packingCarry?: number
   firstMorning?: boolean
   done: string[]
-  aiAccount?: { c?: { carried?: boolean }; m?: { carried?: boolean } }
+  aiAccount?: Accounts
   curtain?: { hung: boolean; damp: number }
   flask?: { apple?: boolean; sips: number; filled: number; pulp?: number }
-  shift?: { zone: number; day: number; academy?: boolean }
-  bench?: {
-    step: number
-    segments: number
-    duration: number
-    command: string
-    job: { zone: number }
-    started: number
-    task: unknown
-    cab?: Cab
-  }
+  shift?: WorkShift | null
+  bench?: BenchState | null
   parcel?: { id: number; until: number } | null
   faces?: Record<string, EncounterRecord[]>
   t: number
@@ -185,7 +166,7 @@ export type WorldState = Wardrobe & {
   meals: number
   heat: number
   liner: boolean
-  job: Job | null
+  job: Freight | null
   loaded: boolean
   started: number
   warmUntil: number
@@ -230,10 +211,10 @@ export type WorldState = Wardrobe & {
   trail: readonly TrailEntry[]
   schedule: Incident[]
   cleared: string[]
-  pressureTable: Readonly<{ key: string; at: number; until: number; permanent: boolean }>[]
+  pressureTable: Pressure[]
   eaten: Meal[]
   readings: Meal[]
-  punches: Readonly<{ zone: number; day: number; at: number; gross: number; hit?: boolean }>[]
+  punches: WorkPunch[]
   sleep: Readonly<{ d: number; text: string; at: number }>[]
   palate?: readonly Readonly<{ at: number; parts: Readonly<Record<string, number>>; kcal: number }>[]
   waypoint?: string
@@ -305,6 +286,14 @@ export type WorldState = Wardrobe & {
   lotteryShift?: LotteryShift
   innShift?: InnShift
   shortMark?: number
+  laundryShift?: LaundryShift
+  chats?: Chats
+  badge?: boolean
+  workZone?: number
+  linqin?: FeedProgress
+  lodging?: string
+  refueling?: boolean
+  parked?: boolean
   failure: string
   ending?: string
 }

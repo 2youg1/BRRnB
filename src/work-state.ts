@@ -1,7 +1,9 @@
 import type { WorldState, SeedApi } from './state'
 import type { TaskJob, Task } from './tasks'
 import type { StoreUi } from './grocer-state'
-import type { DockStep } from './dock-state'
+import type { Cab } from './driving'
+import type { MeteredRoute, TripEnergy } from './energy'
+import type { DockStamp, DockStep } from './dock-state'
 export type Attendance = { start: number; work: number; shelter: number }
 type Shift = { zone: number; day: number; stage?: number; attendance?: Attendance }
 export type AcademyShift = Shift & { academy: true; pay: number; episode: number; weather: number; pick?: 0 | 1 }
@@ -16,11 +18,26 @@ export type TradeShift = Shift & {
   hit?: boolean
 }
 export type WorkShift = AcademyShift | TradeShift
-type Punch = { zone: number; day: number; at: number; gross: number; pick?: number }
+type Punch = { job?: string; zone: number; day: number; at: number; gross: number; pick?: number }
 export type AcademyPunch = Punch & { academy: true; episode: number }
 export type WorkPunch = AcademyPunch | (Punch & { academy?: false; hit?: boolean })
-export type WorkRoad = { min: number; fee: number; energy?: { total: number; to: number } }
-export type Freight = NonNullable<WorldState['job']> & {
+export type WorkRoad = { min: number; fee: number; energy?: TripEnergy }
+export type Freight = {
+  id: string
+  name: string
+  from: number
+  to: number
+  count: number
+  deadline: number
+  close: number
+  duration: number
+  desc: string
+  pro: boolean
+  callAt?: number
+  replyBy?: number
+  pumpTicket?: string
+  bay?: number
+  rig?: DockStamp & { budget: number }
   attendance?: Attendance
   cost: number
   gross: number
@@ -28,12 +45,14 @@ export type Freight = NonNullable<WorldState['job']> & {
   open: number
   type: string
   stow?: 'sealed' | DockStep[]
-  route?: WorkRoad
+  route?: MeteredRoute
   roadSpent?: number
   loadSpent?: number
+  key?: import('./grocer-state').SupplyKey
+  priority?: number
   qty?: number
 }
-export type WorkCab = { done?: boolean; axle?: { paid?: number } }
+export type WorkCab = Cab
 export type BenchState = {
   command: string
   a: string | number | null
@@ -49,21 +68,7 @@ export type BenchState = {
   cabVersion?: 1
   cab?: WorkCab
 }
-export type WorkState = Omit<WorldState, 'punches' | 'shift' | 'bench' | 'job'> & {
-  shift?: WorkShift | null
-  job: Freight | null
-  punches: WorkPunch[]
-  bench?: BenchState | null
-  access?: { placement?: unknown }
-  indoor?: Record<number, { staff?: unknown }>
-  badge?: boolean
-  tank?: { raw: number; prime: number; last: number }
-  supply?: { waste: number }
-  frost?: { numb: number }
-  thirst?: number
-  physio?: { eyes?: number; stiff?: number; wet?: number; reserve?: number; debt?: number }
-  transit?: boolean
-}
+export type WorkState = WorldState
 export type Listing = { open: boolean; notice: string; remaining: number; end: number }
 export type Review = { reason: string; energy: number; open: boolean }
 export type WorkUi = Omit<StoreUi, 'row'> & {

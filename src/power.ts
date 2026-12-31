@@ -10,7 +10,6 @@ interface State extends WorldState {
   phoneUse?: PhoneUse
   handset?: Handset
   borrowedPower?: BorrowedPower
-  linqin?: { seconds: number; at: number }
   recline?: boolean
   parked?: boolean
   reading?: boolean

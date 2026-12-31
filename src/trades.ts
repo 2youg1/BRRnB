@@ -16,10 +16,11 @@ type Position = { zone: number; need: string; start: number; finish: number }
 type Site = Position & { listing: Listing; allowed: boolean; inside: boolean; until: number }
 type Market = ReturnType<typeof createMarket>
 type Services = WorkServices & {
+  Energy: Pick<import('./energy').EnergyApi, 'atDestination'>
   W: {
     tired(s: State): boolean
     loadMin(s: State, j: Freight): number
-    haulMinutes(s: State, j: Freight): number
+    haulMinutes(s: State, j: Omit<Freight, 'route'> & { route: WorkRoad }): number
   }
   Market: { quote(s: State, z: number, pay: number): ReturnType<Market['quote']> }
   Dispatch: {
@@ -486,9 +487,7 @@ export function createTrades(services: Services) {
     const loaded = held && s.loaded
     const road = services.W.road(s, s.loc, j.from)
     const wait = loaded ? 0 : Math.max(0, j.open * 60 - minute(s) - road.min)
-    const at = road.energy
-      ? { ...s, loc: j.from, tank: { ...s.tank, raw: road.energy.to, prime: 0, last: s.t - wait * 60 } }
-      : s
+    const at = road.energy ? services.Energy.atDestination(s, j.from, road.energy, wait) : s
     const haul = j.route || services.W.road(at, j.from, j.to, true)
     const load = loaded ? 0 : services.W.loadMin(s, j)
     const drive = services.W.haulMinutes(s, { ...j, route: haul })

@@ -2,7 +2,7 @@ import type { WorldState } from './state'
 import type { Chat, Reply } from './assistant'
 import type { createPlatform } from './platform'
 import type { MoistureApi } from './moisture'
-import type { ChargingApi, BorrowedPower } from './charging'
+import type { ChargingApi } from './charging'
 import type { EnergyReading } from './energy'
 import type { LedgerApi } from './ledger'
 import { when, clock, hm, day as dayOf, date as calendarDate, minute, D } from './calendar.ts'
@@ -79,14 +79,7 @@ type Box = {
   entry: { kind: string }
   reheat?: { fee: number; name: string; min: number; reason: string }
 }
-interface State extends WorldState {
-  pantry?: NonNullable<WorldState['pantry']> & { lots?: Lot[] }
-  borrowedPower?: BorrowedPower
-  outfit?: { cells: number }
-  rhinitis?: Nose
-  dream?: { at: number; minutes: number; reason: string }
-  vendor?: { shift?: unknown; book?: { k: string; drop?: boolean; end: number; amount: number }[] }
-}
+type State = WorldState
 type Dependencies = {
   W: {
     power(s: State): { usable: number; locked: number }

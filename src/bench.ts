@@ -92,7 +92,7 @@ export function createBench(services: Services) {
   }
   function hiring(s: State, job: Hiring) {
     const [task, checks] = typeof job === 'number' ? duties[job] : specific[job]
-    const p = s.physio || {}
+    const p = s.physio
     const wear = services.Outfit.effects(s)
     const care = 'nav:care'
     const tests: [string, string, string][] = []
@@ -119,7 +119,7 @@ export function createBench(services: Services) {
     for (const key of checks.split(' ')) {
       switch (key) {
         case 'eyes':
-          add('辨读细字', (p.eyes ?? 0) >= 68, task + '要看清细节。先停下望远，再试一次。')
+          add('辨读细字', (p?.eyes ?? 0) >= 68, task + '要看清细节。先停下望远，再试一次。')
           break
         case 'hands':
           add(
@@ -129,15 +129,15 @@ export function createBench(services: Services) {
           )
           break
         case 'dry':
-          add('干燥衣袖', (p.wet ?? 0) >= 58, task + '怕沾水。借门厅晾干袖口。')
+          add('干燥衣袖', (p?.wet ?? 0) >= 58, task + '怕沾水。借门厅晾干袖口。')
           break
         case 'back':
-          add('弯腰抬臂', (p.stiff || 0) * wear.knee >= 74, task + '得转得动身。先活动肩背。')
+          add('弯腰抬臂', (p?.stiff || 0) * wear.knee >= 74, task + '得转得动身。先活动肩背。')
           break
         case 'meal':
           add(
             '班前进食',
-            s.t - (s.lastMeal ?? s.t) >= 18 * H || (p.reserve ?? 100) < 15,
+            s.t - (s.lastMeal ?? s.t) >= 18 * H || (p?.reserve ?? 100) < 15,
             task + '不能硬撑。先吃些东西，没缓过来就休息。'
           )
           break
@@ -151,7 +151,7 @@ export function createBench(services: Services) {
         case 'alert':
           add(
             '能保持清醒',
-            (p.debt || 0) >= 63 || services.Physiology.fatigue(s).sleepy >= 83,
+            (p?.debt || 0) >= 63 || services.Physiology.fatigue(s).sleepy >= 83,
             task + '容不得走神。先歇一阵，困意重就睡一觉。'
           )
           break

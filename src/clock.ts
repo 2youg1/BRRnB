@@ -1,5 +1,6 @@
 import { D, H, date, end, minute, period } from './calendar.ts'
 import { tickContact } from './freight-call.ts'
+import { Stories } from './stories.ts'
 import type { Incident, LedgerEntry, LedgerState, WorldState } from './state'
 
 type Motion = readonly [back: number, hand: number, focus: number]
@@ -26,7 +27,6 @@ type Completion = 'Parking' | 'Platform' | 'Resale' | 'Kitchen'
 
 type ClockRules<P> = Record<Hourly | Completion, { tick: Tick<P> }> & {
   issues: (s: WorldState) => (Incident & { title: string; body: string })[]
-  story: (event: Incident) => readonly [string, ...unknown[]]
   extra: (s: WorldState, type: string) => number
   power: (s: WorldState) => { usable: number }
   receiveCall: (s: WorldState, cost: number) => boolean
@@ -71,7 +71,7 @@ const future = (value: number | undefined, now: number) => (value !== undefined 
 export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) {
   const { L, note, soreness, temperature } = base
   const physical = { ...base, advance, settle }
-  const { issues, story, extra, power } = rules
+  const { issues, extra, power } = rules
 
   function settle(s: WorldState) {
     const rows = L.settle(s.l, s.t, (at, id, net) => rules.Garage.withhold(s, physical, at, id, net))
@@ -163,7 +163,7 @@ export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) 
         !s.cleared.includes(e.key) &&
         s.workshopShift?.key !== e.key
       )
-        note(s, story(e)[0], '这几天的不便总算过去了。')
+        note(s, Stories[e.type][e.variant ?? 0][0], '这几天的不便总算过去了。')
     }
     rules.Pantry.expire(s, physical)
     rules.Parking.tick(s, physical)

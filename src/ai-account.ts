@@ -17,10 +17,7 @@ export type Subscription = {
   carried?: boolean
 }
 export type Accounts = Partial<Record<Provider, Subscription>> & { mail?: Thread[]; checked?: number }
-export interface AccountState extends WorldState {
-  aiAccount?: Accounts
-  physio?: { eyes: number }
-}
+export type AccountState = WorldState
 type State = AccountState
 export type AccountActions = {
   assert(ok: unknown, reason: string): asserts ok

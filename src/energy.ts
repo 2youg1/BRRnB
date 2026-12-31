@@ -106,6 +106,11 @@ export function createEnergy(deps: Dependencies) {
     return { id: order(s, p), raw: start, last: -1, prime: 0 }
   }
   const tank = (s: State, p: VehicleProfile) => s.tank || initial(s, p)
+  function atDestination(s: State, loc: number, energy: TripEnergy, wait: number): State {
+    const p = deps.Motorpool.profile(s)
+    if (!p) reject('请核对车辆和挪车次数。')
+    return { ...s, loc, tank: { id: order(s, p), raw: energy.to, prime: 0, last: s.t - wait * 60 } }
+  }
   function write(s: State) {
     if (s.tank) return s.tank
     const profile = deps.Motorpool.profile(s)
@@ -522,6 +527,7 @@ export function createEnergy(deps: Dependencies) {
     priceOf,
     write,
     quote,
+    atDestination,
     relocation,
     reposition,
     burn,
