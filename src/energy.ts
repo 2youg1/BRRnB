@@ -4,10 +4,19 @@ import { capacity as houseCapacity, issue as houseIssue } from './vehicle-power.
 import { spareCharge, spacing } from './power-bay-order.ts'
 import type { SeedApi, WorldState } from './state'
 import type { DisruptionApi } from './disruption'
+export type Movement = {
+  count: number
+  km: number
+  used: number
+  blocked: boolean
+  text: string
+  from: number
+  unit: string
+}
 export type Tank = { id: string; raw: number; last: number; prime: number }
 export type VehicleProfile = {
   id: string
-  drive: string
+  drive: 'petrol' | 'electric'
   health: number
   wear: number
   heatpump: boolean
@@ -52,8 +61,8 @@ export type TravelActions = {
   note(s: State, title: string, message: string): void
   pay(s: State, title: string, fee: number): void
 }
-type Actions = TravelActions
-type Display = { row(...parts: string[]): string }
+type Actions = import('./forecourt').ForecourtActions
+type Display = { row(...parts: string[]): string; act(...parts: string[]): string; note(text: string): string }
 type Dependencies = {
   W: {
     seedAt: SeedApi['at']
@@ -74,7 +83,7 @@ type Dependencies = {
     begin(s: State, key: string, mode: unknown, api: Actions): void
     act(s: State, key: string, mode: unknown, api: Actions): void
   }
-  PowerBay: { start(s: State, key: string, api: Actions, from: string): void }
+  PowerBay: { start(s: State, key: 'cabin', from: 'energy'): void }
   view(s: State, ui: Display): string
 }
 
@@ -242,7 +251,9 @@ export function createEnergy(deps: Dependencies) {
     const notice = [route.notice, extra, toll ? '路桥 ¥' + toll : ''].filter(Boolean).join(' · ')
     return { ...route, min: route.min + delay, fee, energy, ...(notice ? { notice } : {}) }
   }
-  function relocation(s: State, count = 1) {
+  function relocation(s: State): Movement
+  function relocation(s: State, count: number): Movement | null
+  function relocation(s: State, count = 1): Movement | null {
     if (!count) return null
     const v = status(s)
     if (!v || !int(count, 1, 4)) reject('请核对车辆和挪车次数。')
@@ -257,7 +268,7 @@ export function createEnergy(deps: Dependencies) {
       : '挪车 ' + km + ' 公里，用掉 ' + units(used, v) + '。'
     return { count, km, used, blocked, text, from: v.raw, unit: v.unit }
   }
-  function reposition(s: State, movement: ReturnType<typeof relocation>) {
+  function reposition(s: State, movement: Movement | null) {
     if (!movement || movement.blocked) return
     const t = write(s)
     if (t.raw !== movement.from || movement.used > t.raw) reject('车辆余量已变，请重新找位。')
@@ -265,7 +276,7 @@ export function createEnergy(deps: Dependencies) {
     t.prime = 0
     deps.Garage.drive(s, 2 * movement.count, movement.km)
   }
-  function burn(s: State, q: MeteredRoute, api: Actions) {
+  function burn(s: State, q: MeteredRoute, api: TravelActions) {
     const unfit = deps.CabinAir.driveIssue(s)
     api.assert(!unfit, unfit)
     const e = q.energy
@@ -297,7 +308,7 @@ export function createEnergy(deps: Dependencies) {
         (q.fee ? '实付 ¥' + q.fee + '。' : '用车里剩的，未扣款。')
     )
   }
-  function auxiliary(s: State, units: number, api: Actions) {
+  function auxiliary(s: State, units: number, api: TravelActions) {
     const v = status(s)
     api.assert(v && int(units, 1, v.usable), '这一趟的油电已经留好，表底没有余量。')
     write(s).raw -= units
@@ -504,9 +515,9 @@ export function createEnergy(deps: Dependencies) {
     const q = offer(s, key, mode)
     api.assert(q && !q.reason, q?.reason || '没有这个补给项目。')
     if (key !== 'cabin') return deps.Forecourt.begin(s, key, mode, api)
-    return deps.PowerBay.start(s, 'cabin', api, 'energy')
+    return deps.PowerBay.start(s, 'cabin', 'energy')
   }
-  function link(s: State, ui: Display) {
+  function link(s: State, ui: Pick<Display, 'row'>) {
     const v = status(s)
     return v
       ? ui.row(

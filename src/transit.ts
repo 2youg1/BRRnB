@@ -85,8 +85,8 @@ type Dependencies = {
     zones: readonly (readonly [string, unknown, number, ...unknown[]])[]
     forecast(s: State): { storm: boolean }
     weather(s: State, t: number, z: number): { temp: number; storm: boolean }
-    delayFor(s: State, key: string): { key: string } | null
-    issues(s: State): { key: string; title: string; delay: number }[]
+    delayFor(s: State, key: string): { key: string } | null | undefined
+    issues(s: State): { key: string; title: string; delay?: number }[]
   }
   network(storm: boolean): Grid
   Shangnanze: {
@@ -296,7 +296,7 @@ export function createTransit(deps: Dependencies) {
     s.transitShift = u
     streetTrip(u, 'stroll', min, min > 30 ? 2 : 1)
   }
-  function start(s: State, to: number, route: Road, api: Actions) {
+  function start(s: State, to: number, route: import('./work-state').WorkRoad, api: Actions) {
     if (route.walk) {
       const u: Walk = { ...shift(s, 'hold', to), detour: route.min - 12 * route.km, phase: 'street' }
       s.transitShift = u
@@ -335,7 +335,7 @@ export function createTransit(deps: Dependencies) {
       first,
       wait,
       left: route.min - first,
-      bridge: route.bridge,
+      bridge: !!route.bridge,
       km: route.km,
       via: route.via,
     }
@@ -445,7 +445,7 @@ export function createTransit(deps: Dependencies) {
     const bridge = legs.some((r) => r.bridge)
     const km = legs.reduce((n, r) => n + r.km, 0)
     const route = { ...grid[u.from][to], bridge, km }
-    const road = { ...old.journey, to, bridge, km, via: route.via, route }
+    const road = { ...present(old.journey), to, bridge, km, via: route.via, route }
     const was = km ? (back ? 1 : (km - legs[legs.length - 1].km) / km) : 0
     return { road, back, stops, bridge, was }
   }

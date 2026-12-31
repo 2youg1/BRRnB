@@ -28,23 +28,27 @@ interface State extends EnergyState {
   pumpVoucher?: PumpVoucher
   vendor?: EnergyState['vendor'] & { cards?: { freight?: string } }
 }
-type Actions = TravelActions & {
-  advance(s: State, min: number): void
-  timed(s: State, field: 'workMinutes' | 'travelMinutes', min: number): void
-  confirmJob(job: TravelJob): void
-  loadTruck(s: State, route: MeteredRoute, api: Actions): void
-  L: {
-    post(
-      l: LedgerState,
-      id: string,
-      title: string,
-      amount: number,
-      at: number,
-      notes: number,
-      channel: string
-    ): boolean
+type Vendor = ReturnType<typeof import('./vendor').createVendor>
+type FreightApi = Parameters<Vendor['bookTruck']>[2]
+export type ForecourtActions = import('./journey').JourneyActions &
+  FreightApi & {
+    advance(s: State, min: number): void
+    timed(s: State, field: 'workMinutes' | 'travelMinutes', min: number): void
+    confirmJob(job: TravelJob): void
+    loadTruck(s: State, route: MeteredRoute, api: Actions): void
+    L: {
+      post(
+        l: LedgerState,
+        id: string,
+        title: string,
+        amount: number,
+        at: number,
+        notes: number,
+        channel: string
+      ): boolean
+    }
   }
-}
+type Actions = ForecourtActions
 type Dependencies = {
   Energy: EnergyApi
   CabinAir: { driveIssue(s: State): string }
@@ -53,10 +57,15 @@ type Dependencies = {
     zones: readonly (readonly [string, ...unknown[]])[]
     jobIssue(s: State, job: TravelJob | null): string
     temperature(s: State): number
-    road(s: State, from: number, to: number, loaded: boolean): MeteredRoute
+    road(
+      s: State,
+      from: number,
+      to: number,
+      loaded: boolean
+    ): { km: number; fee: number; via?: string; bridge?: boolean }
   }
   Vendor: {
-    offer(s: State, key: string): { reason: string; q: Booking['q'] }
+    offer(s: State, key: 'freight'): { reason: string; q: Booking['q'] } | null
     bookTruck(s: State, route: MeteredRoute, api: Actions): Booking
     collectTruck(s: State, api: Actions): void
   }
@@ -138,7 +147,7 @@ export function createForecourt(deps: Dependencies) {
     s: State,
     service: Service,
     mode: unknown,
-    api: Actions,
+    api: TravelActions,
     to = s.loc,
     route: MeteredRoute | null = null
   ) {
@@ -169,7 +178,7 @@ export function createForecourt(deps: Dependencies) {
         : '站员指了指地上的两条白线。'
     )
   }
-  function trip(s: State, service: Service, to: number, route: MeteredRoute, api: Actions) {
+  function trip(s: State, service: Service, to: number, route: MeteredRoute, api: TravelActions) {
     const issue = deps.CabinAir.driveIssue(s)
     guard(!issue, issue)
     const cost = service === 'load' ? load(s).cost : 0
@@ -520,7 +529,9 @@ export function createForecourt(deps: Dependencies) {
     if (p.auth) return ''
     if (p.service === 'load') return deps.W.jobIssue(s, s.job)
     if (p.service === 'freight') {
-      const { reason, q } = deps.Vendor.offer(s, 'freight')
+      const offer = deps.Vendor.offer(s, 'freight')
+      if (!offer) return '平台已换单。'
+      const { reason, q } = offer
       return reason || (q.to !== active(s).to || p.route?.fee !== q.fuel ? '平台已换单。' : '')
     }
     return ''

@@ -7,11 +7,15 @@ import type { MeteredRoute, EnergyApi, TravelActions } from './energy'
 
 type ActionKey = string | number | null | undefined
 type State = DrivingState
-type Actions = TravelActions & {
+export type JourneyActions = TravelActions & {
+  temperature(s: State): number
+  eat(s: State, title: string): void
+  pleasant(s: State): void
   timed(s: State, key: 'travelMinutes', min: number): void
   index(a: ActionKey): number
   advance(s: State, min: number): void
 }
+type Actions = JourneyActions
 type Ui = {
   row(this: void, ...parts: string[]): string
   note(this: void, text: string): string
@@ -34,16 +38,7 @@ type Cut = {
   depart?: boolean
   points?: Point[]
 }
-type Surface = {
-  bus?: boolean
-  walk?: boolean
-  fee: number
-  km: number
-  min: number
-  bridge?: boolean
-  via: string
-  notice?: string
-}
+type Surface = import('./work-state').WorkRoad
 export type RoadViews = {
   AtlasArt: { places: readonly Point[]; link(from: number, to: number): Point[] }
   Atlas: {
@@ -86,13 +81,13 @@ type Dependencies = {
     issues(s: State): { type: string; cmd?: string; title: string }[]
   }
   Energy: Pick<EnergyApi, 'burn'>
-  Forecourt: { trip(s: State, key: string, to: number, route: MeteredRoute, api: Actions): void }
+  Forecourt: { trip(s: State, key: 'travel', to: number, route: MeteredRoute, api: Actions): void }
   CabinAir: { driveIssue(s: State): string }
   Frost: {
     impaired(s: State): boolean
     summary(s: State): string
     banner(s: State, ui: Pick<Ui, 'note' | 'row'>): string
-    alert(s: State): boolean
+    alert(s: State): string
     sensation(s: State, api: { weather(): RoadWeather }): number
   }
   Garage: { drive(s: State, min: number, km?: number): void; model(s: State): string }

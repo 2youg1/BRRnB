@@ -1,8 +1,7 @@
 import { assertRule } from './rejection.ts'
 import type { SeedApi, WorldState } from './state'
-import type { Cabin } from './cabin-air-state'
-import type { EnergyState, TravelActions, EnergyApi } from './energy'
-import type { ForecourtShift } from './forecourt'
+import type { Cabin, CabinClock, CabinWeather } from './cabin-air-state'
+import type { TravelActions, EnergyApi } from './energy'
 export type Axle = {
   z: number
   x: number
@@ -51,19 +50,11 @@ export type JourneyRecord = {
 }
 type Freight = Pick<JourneyRecord, 'from' | 'to' | 'started' | 'km'> & { freight: true; cab: Cab }
 type Drive = JourneyRecord | Freight
-export interface DrivingState extends EnergyState {
-  journey?: JourneyRecord
-  forecourtShift?: ForecourtShift
-  job: (NonNullable<EnergyState['job']> & { attendance?: { start: number } }) | null
-  bench?: NonNullable<WorldState['bench']> & {
-    cab?: Cab
-    cabVersion?: number
-    job: { zone: number; kind?: string }
-  }
-}
+export type DrivingState = WorldState
 type State = DrivingState
 export type RoadWeather = {
   storm: boolean
+  feel: number
   temp: number
   sky: string
   precip: number
@@ -73,7 +64,7 @@ export type RoadWeather = {
 export type TravelMap = readonly (readonly { km: number; via: string; bridge: boolean }[])[]
 export type RoadWorld = {
   zones: readonly (readonly [string, ...unknown[]])[]
-  weather(s: State, t: number, z: number): RoadWeather
+  weather(s: State, t?: number, z?: number): RoadWeather & CabinWeather
   daylight(s: State): boolean
   forecast(s: State): { storm: boolean }
 }
@@ -84,7 +75,7 @@ type Dependencies = {
   WorldSeed: Pick<SeedApi, 'stream'>
   Garage: { model(s: State): string }
   Energy: Pick<EnergyApi, 'status' | 'auxiliary'>
-  Moisture: { ensure(s: State, w: RoadWorld): Cabin; wipe(c: Cabin, n: number): void }
+  Moisture: { ensure(s: State, w: CabinClock): Cabin; wipe(c: Cabin, n: number): void }
   Metabolism: { intoxicated(s: State): boolean }
 }
 type Actions = TravelActions
