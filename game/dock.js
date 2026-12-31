@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   const { blocks, cage: shape, plan: cargoPlan } = require('./cargo-space.js')
+  const { canRearrange, relocate, handlingMinutes } = require('../src/handling.ts')
   const { reject } = require('../src/rejection.ts')
 
   const tags = ['一卸', '二卸', '三卸']
@@ -65,7 +66,7 @@
     }
     return kits[j.type] || kits.supply
   }
-  function plan(s) {
+  function plan(s, gear = s) {
     const j = s.job
     guard(j && [2, 3].includes(j.count))
     const draw = WorldSeed.stream(s.seed, 'dock.tags', j.id, j.to)
@@ -83,7 +84,7 @@
       ring: draw(3),
       lid: (i + offset) % j.count,
     }))
-    const deck = cargoPlan(s.bed, s.locker, j.count, Garage.model(s), s.retrofit?.rail)
+    const deck = cargoPlan(gear.bed, gear.locker, j.count, Garage.model(s), s.retrofit?.rail)
     const wet = j.rig?.wet ?? false
     return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
   }
@@ -91,15 +92,18 @@
     const r = p.boxes[i]
     return p.boxes.findIndex((b) => b && b.x >= r.x + r.w && blocks(r, b))
   }
+  function inside({ length, width }, r) {
+    return r.x >= 0 && r.y >= 0 && r.x + r.w <= length && r.y + r.h <= width
+  }
   function fit(p, r) {
-    const { length, width, bed, locker } = p.plan
-    if (r.x < 0 || r.y < 0 || r.x + r.w > length || r.y + r.h > width) return '有一角还在车外。'
+    const { bed, locker } = p.plan
+    if (!inside(p.plan, r)) return '有一角还在车外。'
     const stops = (b) => blocks(r, b)
     if (stops(bed)) return '这边蹭着寝具了。'
-    if (stops(p.plan.rack)) return '电源尾架挡着，往另一侧让一让。'
+    if (stops(p.plan.rack)) return '笼角撞在电源尾架上。'
     if (stops(locker)) return '这条线上有工具箱，推不过去。'
     const index = p.boxes.findIndex(stops)
-    return index < 0 ? '' : p.plan.load[index].number + ' 号笼挡着。先把靠车头的推进去。'
+    return index < 0 ? '' : p.plan.load[index].number + ' 号笼挡着。'
   }
   function positions(p, turn) {
     const spots = []
@@ -136,11 +140,22 @@
     if (p.boxes.includes(null)) return 'push'
     return p.bands.includes(-1) || (p.ratchet && p.teeth.includes(-1)) ? 'tie' : finish
   }
-  function change(p, action, value) {
+  function change(p, action, value, delay) {
     const step = stage(p)
     const { load } = p.plan
     const count = load.length
     guard(typeof value === 'string' && value.length <= 12)
+    if (action === 'move') {
+      guard(canRearrange(p, step), '这会儿腾不出手。')
+      guard(nat(delay) && (delay === 0 || Stories.drawer.some((story) => story[2] === delay)))
+      const gear = relocate(p.gear, value)
+      const deck = cargoPlan(gear.bed, gear.locker, count, p.vehicle, p.rail)
+      Object.assign(p.plan, deck)
+      p.gear = gear
+      const moved =
+        value === 'bed' ? W.beds[gear.bed] : '工具箱搬到了' + (gear.locker === 'front' ? '车头' : '尾门')
+      return [handlingMinutes(delay), moved + '。']
+    }
     if (action === 'open') {
       guard(!value && step === 'gate', step === 'jam' ? '有东西抵住了锁舌。' : '门已经掀到头了。')
       p.open = true
@@ -149,7 +164,7 @@
     if (action === 'wipe' || action === 'scrape') {
       const peel = action === 'scrape'
       guard(p.damp && step === (peel ? 'scrape' : 'mat'), '垫布下面没有积水。')
-      guard(value === String(p.plan.stain), '这边是干的。看看哪道钢轨旁有水光。')
+      guard(value === String(p.plan.stain), '刮板上没沾到水。')
       p.damp = false
       return peel ? [4, '撬开贴住的布角，把底下的水刮出车厢。'] : [1, '刮水板推到车外，鞋跟踩上去不打滑了。']
     }
@@ -200,8 +215,9 @@
     if (action === 'push') {
       guard(step === 'push' && !p.boxes[i] && turn <= 1, '还没腾出位置。')
       const r = shape(x, y, turn)
+      guard(inside(p.plan, r), '有一角还在车外。')
       const why = fit(p, r)
-      guard(!why, why)
+      if (why) return [2, why + '货笼又退回了台边。']
       p.boxes[i] = r
       return [4, name + '推入货厢，' + (turn ? '横' : '纵') + '向落脚。']
     }
@@ -259,7 +275,7 @@
     }
     if (p.boxes[i]) {
       const front = blocked(p, i)
-      guard(front < 0, (load[front]?.number || '') + ' 号挡在外边，先挪它。')
+      guard(front < 0, (load[front]?.number || '') + ' 号挡在外边。')
     }
     if (action === 'land') {
       const due = load.find((b) => b.rank === p.landed)
@@ -274,7 +290,7 @@
   function play(p, steps) {
     guard(Array.isArray(steps) && steps.length <= W.end / 60)
     for (const row of steps) {
-      guard(Array.isArray(row) && row.length === 2 && !p.done)
+      guard(Array.isArray(row) && row.length === (row[0] === 'move' ? 3 : 2) && !p.done)
       const [span, reply] = change(p, ...row)
       p.spent += span
       p.reply = reply
@@ -282,9 +298,14 @@
     return p
   }
   function fresh(s) {
-    const cfg = plan(s)
+    const { bed, locker } = s.job.rig || s
+    const gear = { bed, locker }
+    const cfg = plan(s, gear)
     const n = cfg.load.length
     return {
+      gear,
+      vehicle: Garage.model(s),
+      rail: s.retrofit?.rail,
       plan: cfg,
       boxes: Array(n).fill(null),
       tops: Array(n).fill(false),
@@ -305,13 +326,12 @@
   }
   function manifest(s) {
     const p = fresh(s)
-    guard(p.plan.fits)
     if (s.job.stow !== undefined && s.job.stow !== 'sealed') {
       play(p, s.job.stow)
       guard(p.done && nat(s.job.loadSpent) && p.spent <= s.job.loadSpent)
       if (p.ratchet) guard(s.job.loadSpent === s.job.rig.budget + p.spent - handling(s.job.count))
     } else {
-      guard(!p.ratchet)
+      guard(!p.ratchet && p.plan.fits)
       p.plan.cages.forEach((r, i) => {
         const index = p.plan.load.findIndex((b) => b.rank === p.boxes.length - 1 - i)
         p.boxes[index] = r
@@ -319,13 +339,16 @@
         p.tops[index] = true
       })
     }
+    guard(p.plan.fits && matchesGear(s, p))
     return p
+  }
+  function matchesGear(s, p) {
+    return p.gear.bed === s.bed && p.gear.locker === s.locker
   }
   function board(s) {
     const q = s.dockShift
     const drop = q.trip > 0
     const p = drop ? manifest(s) : fresh(s)
-    guard(p.plan.fits)
     if (drop) {
       p.drop = true
       p.jam = snag(p)
@@ -334,7 +357,9 @@
       p.spent = 0
       p.reply = ''
     }
-    return play(p, q.steps)
+    play(p, q.steps)
+    guard(matchesGear(s, p))
+    return p
   }
   function dispatch(s) {
     const j = s.job
@@ -346,15 +371,15 @@
     }
     manifest(s)
   }
-  function stamp(s) {
+  function stamp(s, initial = s) {
     const j = s.job
     const w = W.weather(s, j.attendance.start, j.from)
     return {
       id: j.id,
       count: j.count,
       plate: Motorpool.current(s) || Garage.model(s),
-      bed: s.bed,
-      locker: s.locker,
+      bed: initial.bed,
+      locker: initial.locker,
       ...(s.retrofit?.rail === 'tail' ? { rack: true } : {}),
       wet: !s.liner && (w.storm || w.precip > 0 || w.sky === '小雪'),
       to: j.to,
@@ -384,7 +409,7 @@
             s.loaded &&
             attendance
         )
-        guard((j.from === j.to || j.route) && Object.entries(stamp(s)).every(([k, v]) => v === rig[k]))
+        guard((j.from === j.to || j.route) && Object.entries(stamp(s, rig)).every(([k, v]) => v === rig[k]))
         if (q?.trip === 0)
           guard(q.work === attendance.work + rig.budget - handling(j.count) && j.loadSpent === rig.budget)
         else if (s.mode !== 'end') {
@@ -449,8 +474,10 @@
         delete s.workZone
       }
     }
-    const [span, reply] = change(p, key, value)
-    q.steps.push([key, value])
+    const step = key === 'move' ? [key, value, W.delay(s, 'move')] : [key, value]
+    const [span, reply] = change(p, ...step)
+    q.steps.push(step)
+    if (key === 'move') Object.assign(s, p.gear)
     s.labor = 'outside'
     if (p.drop) s.workZone = s.job.to
     if (['push', 'pull', 'park', 'land'].includes(key)) Physiology.lift(s, 1)

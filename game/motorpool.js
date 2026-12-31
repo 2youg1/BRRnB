@@ -946,9 +946,9 @@
       stat('厢内', p.odor >= 2 ? '积味' : p.trim >= 52 || p.odor ? '发潮' : '干爽', p.odor || p.trim >= 52) +
       '</div><div class="gr-units"><span>' +
       stats(p) +
-      '</span><b>当前 ' +
-      Cargo.plan(s.bed, s.locker, 0, p.type, s.retrofit?.rail).capacity +
-      ' 笼</b></div></div>'
+      '</span><b>' +
+      body[p.type] +
+      '</b></div></div>'
     )
   }
   function banner(s, ui) {
@@ -965,19 +965,11 @@
     )
   }
   function forecast(s, p) {
-    const fold = { bag: 'roll', mat: 'upright', flat: 'folded' }
-    const spread = { roll: 'bag', upright: 'mat', folded: 'flat' }
-    const ready = fold[s.bed] || s.bed
-    const bed = spread[s.bed] || s.bed
-    const rail = p.id === 'mine' ? s.retrofit?.rail : undefined
-    const parked = Cargo.plan(bed, s.locker, 0, p.type, rail),
-      driving = Cargo.plan(ready, s.locker, 0, p.type, rail)
+    const deck = Cargo.interior('removed', 'none', p.type, p.id === 'mine' ? s.retrofit?.rail : undefined)
     const room = {
-      bed,
-      parked: parked.capacity,
-      driving: driving.capacity,
-      length: driving.length * 20,
-      width: driving.width * 20,
+      rack: !!deck.rack,
+      length: deck.length * 20,
+      width: deck.width * 20,
     }
     if (!show(p)) return room
     const own = p.id === 'mine'
@@ -1108,12 +1100,12 @@
       '<div class="mp-night"><span>' + name + '</span><strong>' + value + '</strong></div>'
     const shelf =
       '<div class="mp-quick">' +
-      statusLine('跑货 · 收铺', q.driving + ' 笼') +
-      statusLine('铺开后', q.bed === 'removed' ? '没铺盖' : q.parked + ' 笼') +
-      statusLine('厢内 cm', q.length + '×' + q.width) +
+      statusLine('厢内净长', q.length + ' cm') +
+      statusLine('厢内净宽', q.width + ' cm') +
+      statusLine('电源尾架', q.rack ? '40×40 cm' : '无') +
       '</div>'
     const thermal = show(p) ? line('关上尾门', seam(p)) + line('压一压内衬', lining(p)) : ''
-    const sheet = '<small>' + (show(p) ? '按随车铺盖量取。改装件另计。' : '车门、内衬需到场查验。') + '</small>'
+    const sheet = '<small>' + (show(p) ? '尺寸取自车身铭牌。改装件另计。' : '车门、内衬需到场查验。') + '</small>'
     return (
       '<div class="mp-thermal">' + title + shelf + '<p>' + hints[p.type] + '</p>' + thermal + sheet + '</div>'
     )
@@ -1196,8 +1188,8 @@
           pair('每公里', (p, q) => known(p, routeCost(q)))
         : '')
     const room =
-      pair('收铺', (p, q) => q.driving + ' 笼') +
-      pair('铺开', (p, q) => (q.bed === 'removed' ? '没铺盖' : q.parked + ' 笼')) +
+      pair('厢内净长', (p, q) => q.length + ' cm') +
+      pair('厢内净宽', (p, q) => q.width + ' cm') +
       pair('尾门', (p) => known(p, seam(p))) +
       pair('积味', (p) => known(p, p.odor ? '有' : '无')) +
       pair('内衬', (p) => known(p, lining(p)))

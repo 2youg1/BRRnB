@@ -1,5 +1,3 @@
-import { cellCm, shortSide } from '../game/cargo-space.js'
-
 type Box = { x: number; y: number; w: number; h: number }
 type Layout = {
   length: number
@@ -7,8 +5,6 @@ type Layout = {
   bed: Box | null
   locker: Box | null
   rack?: Box
-  cages: Box[]
-  capacity: number
 }
 type Frame = {
   width: number
@@ -21,13 +17,7 @@ type Frame = {
   floor: string
   contents: string
 }
-type Move = {
-  key: 'bed' | 'locker'
-  name: string
-  action: string
-  layout: Layout
-  sprite: string
-}
+type Move = { name: string; action: string } & ({ key: 'bed' } | { key: 'locker'; sprite: string })
 type Bay = {
   frame: Frame
   layout: Layout
@@ -36,17 +26,8 @@ type Bay = {
   plate: string
   order: { name: string; count: number; loaded: boolean; destination: string } | null
   tags: { number: number; box: Box }[]
-  duration: string
-  conflict: string
+  damp: boolean
   moves: Move[]
-  both: Layout | null
-}
-type Preview = { key: Move['key'] | 'current' | 'both'; layout: Layout; moves: Move[] }
-function projections(b: Bay) {
-  const views: Preview[] = [{ key: 'current', layout: b.layout, moves: [] }]
-  for (const move of b.moves) views.push({ key: move.key, layout: move.layout, moves: [move] })
-  if (b.both) views.push({ key: 'both', layout: b.both, moves: b.moves })
-  return views
 }
 
 const left = 10
@@ -145,42 +126,6 @@ function apron({ frame: f, night, snow }: Bay) {
   )
 }
 
-function corners(w: number, h: number, c: string) {
-  return path(c, `M0 0h8v2H2v6H0ZM${w} 0h-8v2h6v6h2ZM0 ${h}h8v-2H2v-6H0ZM${w} ${h}h-8v-2h6v-6h2Z`)
-}
-
-function gap(layout: Layout) {
-  const { capacity, width, length, bed, rack, locker } = layout
-  if (capacity) return null
-  const lo = width - (locker?.x ? locker.h : 0)
-  const high = rack?.h || 0
-  const door = lo - high < shortSide
-  const hi = door ? high : Math.max(high, bed?.h || 0)
-  const x = door ? length - 1 : Math.max(4, (bed?.w || length) - 2)
-  const span = lo - hi
-  if (span <= 0 || span >= shortSide) return null
-  return { x, hi, span }
-}
-
-function measure(layout: Layout, tile: number) {
-  const pinch = gap(layout)
-  if (!pinch) return ''
-  const { x, hi, span } = pinch
-  const h = span * tile
-  return at(
-    x * tile,
-    hi * tile,
-    path('fcca7d', rect(-4, 0, 9, 2) + rect(-4, h - 2, 9, 2) + rect(0, 1, 1, h - 2) + rect(-6, h / 2, 7, 1)) +
-      at(
-        -28,
-        h / 2,
-        path('112033', rect(-21, -8, 42, 17)) +
-          path('eaa856', rect(-21, -8, 2, 17)) +
-          `<text fill="#ffdf9e" text-anchor="middle" font-size="10" y="4">${span * cellCm} cm</text>`
-      )
-  )
-}
-
 function shade(layout: Layout, tile: number) {
   const w = layout.length * tile
   const h = layout.width * tile
@@ -200,57 +145,21 @@ function shade(layout: Layout, tile: number) {
   )
 }
 
-function stencil({ x, y, w, h }: Box, tile: number) {
-  const a = w * tile - 4
-  const b = h * tile - 4
-  return at(
-    x * tile + 2,
-    y * tile + 2,
-    path('50d9b227', rect(0, 0, a, b)) +
-      `<rect x="1" y="1" width="${a - 2}" height="${b - 2}" stroke="#83dbc9" stroke-dasharray="3 3" fill="none"/>` +
-      corners(a, b, 'adffe1') +
-      at(a / 2 - 6, b / 2 - 5, path('83d5bd', 'M0 4h2V2h2V0h3v2H5v2H3v2h2v2h2v2H4V8H2V6H0ZM5 4h8v2H5Z'))
-  )
-}
-
-function hatch(box: Box, tile: number) {
-  const w = box.x * tile
-  const h = box.h * tile
-  const stripes = repeat(Math.ceil((w + h) / 8), (i) => {
-    const x = i * 8 - h
-    const x1 = Math.max(x, 0)
-    const x2 = Math.min(x + h, w)
-    return `M${x1} ${h + x - x1}L${x2} ${h + x - x2}v2L${x1} ${h + x - x1 + 2}Z`
+function wear(w: number, h: number, damp: boolean) {
+  const tracks = repeat(12, (i) => {
+    const x = w - 20 - ((i * 31) % (w - 26))
+    const y = 6 + ((i * 29) % (h - 14))
+    return rect(x, y, 4 + (i % 5), 1) + rect(x + 9, y + 1, 2, 1)
   })
-  return at(0, box.y * tile, path('181b27a1', rect(0, 0, w, h)) + path('f1a65d82', stripes))
-}
-
-function marks(b: Bay, { layout, key }: Preview) {
-  const tile = b.frame.tile
-  const { locker, rack, cages } = layout
-  return (
-    `<g data-plan="${key}">` +
-    (locker?.x ? hatch(locker, tile) : '') +
-    (rack ? hatch(rack, tile) : '') +
-    shade(layout, tile) +
-    (b.order?.loaded ? '' : cages.map((c) => stencil(c, tile)).join('')) +
-    measure(layout, tile) +
-    '</g>'
+  const scuffs = path('8aa5a84c', tracks)
+  if (!damp) return scuffs
+  const water = at(
+    w - 56,
+    h - 38,
+    path('0c2438ad', 'M1 9h6V7h9V5h14v3h6v2h7v2h-4v2h-9v3H12v-2H4v-2H1ZM33 4h7v2h-7ZM45 8h5v2h-5Z') +
+      path('88c2cc99', 'M5 12h6v1H5ZM16 15h8v1h-8ZM26 8h4v1h-4ZM46 8h2v1h-2Z')
   )
-}
-
-function projected({ frame: { tile }, moves }: Bay) {
-  return moves
-    .map(({ key, layout, sprite }) => {
-      const slot = layout[key]
-      if (!slot) return ''
-      return (
-        `<g class="cg-alt-${key}">` +
-        at(slot.x * tile, slot.y * tile, sprite + corners(slot.w * tile, slot.h * tile, 'ffe39a')) +
-        '</g>'
-      )
-    })
-    .join('')
+  return scuffs + water
 }
 
 function labels({ tags, frame: { tile } }: Bay) {
@@ -267,21 +176,8 @@ function labels({ tags, frame: { tile } }: Bay) {
     .join('')
 }
 
-function target({ frame: f, layout }: Bay, move: Move) {
-  const box = layout[move.key]
-  const to = move.layout[move.key]
-  if (!box || !to) return ''
-  const pos = (r: Box, prefix: string) => {
-    const x = left + f.x + (r.x + r.w / 2) * f.tile
-    const y = top + f.y + (r.y + r.h / 2) * f.tile
-    return `--${prefix}x:${(100 * x) / width(f)}%;--${prefix}y:${(100 * y) / height(f)}%;--${prefix}w:${(100 * r.w * f.tile) / width(f)}%;--${prefix}h:${(100 * r.h * f.tile) / height(f)}%`
-  }
-  const title = `试摆 · ${move.action}`
-  return `<button type="button" class="cg-target" data-go="cargo-try:${move.key}" data-shift="${(to.x - box.x) * f.tile}" style="${pos(box, '')};${pos(to, 'to-')}" aria-pressed="false" aria-label="${title}" title="${title}"></button>`
-}
-
-function scene(b: Bay, views: Preview[]) {
-  const { frame: f, moves } = b
+function scene(b: Bay) {
+  const { frame: f } = b
   const length = b.layout.length * f.tile
   const span = b.layout.width * f.tile
   const lamp = b.night
@@ -296,48 +192,22 @@ function scene(b: Bay, views: Preview[]) {
         repeat(13, (i) => rect(105 + i * 7, 4 + (i % 2), 2 + (i % 4), 1))
       )
     : ''
-  const floor = f.floor + lamp + views.map((v) => marks(b, v)).join('')
-  const deck = at(f.x, f.y, floor + f.contents + projected(b) + labels(b))
+  const floor = f.floor + wear(length, span, b.damp) + lamp + shade(b.layout, f.tile)
+  const deck = at(f.x, f.y, floor + f.contents + labels(b))
   const truck = at(left, top, f.shell + frost + deck)
   return `<div class="cargo-cutaway cg-map">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width(f)} ${height(f)}" shape-rendering="crispEdges" role="img" aria-label="${describe(b, views[0])}">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width(f)} ${height(f)}" shape-rendering="crispEdges" role="img" aria-label="${f.label}">
       ${apron(b)}${truck}
     </svg>
-    ${moves.map((m) => target(b, m)).join('')}
   </div>`
 }
 
-function clearance({ locker, rack, capacity }: Layout) {
-  if (!capacity) return `货笼窄边 ${shortSide * cellCm} cm`
-  if (rack && locker?.x) return '尾门两侧受阻'
-  if (rack) return '电源尾架挡住一侧'
-  if (locker?.x) return '工具箱挡住一侧'
-  return '尾门畅通'
-}
-
-function describe(b: Bay, { layout, moves }: Preview) {
-  const pinch = gap(layout)
-  const base = moves.length
-    ? '试摆，' + moves.map((m) => m.action).join('，') + '，' + clearance(layout)
-    : b.frame.label
-  return base + (pinch ? '，通道净宽' + pinch.span * cellCm + '厘米' : '')
-}
-
-function ticket(b: Bay, view: Preview) {
-  const { key, layout, moves } = view
-  const { order } = b
-  const need = order && !order.loaded ? order.count : 0
-  const missing = Math.max(0, need - layout.capacity)
-  const title =
-    key === 'both' ? '试摆 · 两件' : moves.length ? '试摆 · ' + moves[0].action : order ? order.name : '空车'
-  const info = order && !order.loaded && !moves.length ? `<span> · ${order.count} 笼</span>` : ''
-  const status = missing ? '差 ' + missing + ' 个货位' : need ? '货位够用' : ''
-  const label = order?.loaded ? '已装 ' + order.count + ' 笼' : '可直推 ' + layout.capacity + ' 笼'
-  const detail = order?.loaded ? '送往' + order.destination : clearance(layout)
-  return `<div class="cg-ticket" data-plan="${key}" data-description="${describe(b, view)}">
-    <div><b>${title}</b>${info}<small>${detail}</small></div>
-    <div${missing || !layout.capacity ? ' class="cg-short"' : ''}><b>${label}</b><small>${status}</small></div>
-  </div>`
+function ticket({ order, layout }: Bay) {
+  const name = order?.name || '空车'
+  const status = order ? (order.loaded ? '已装' : '留单') + ' · ' + order.count + ' 笼' : ''
+  const route = order ? '<small>送往' + order.destination + '</small>' : ''
+  const rack = layout.rack ? '<small>电源尾架 · 40 × 40 cm</small>' : ''
+  return `<div class="cg-ticket"><div><b>${name}</b>${route}</div><div><b>${status}</b>${rack}</div></div>`
 }
 
 const quilt =
@@ -350,86 +220,42 @@ const quilt =
   path('bde3ce', 'M2 10h20v2H2ZM3 13h1v6H3Z') +
   path('43767a', 'M8 12h1v8H8ZM15 12h1v8h-1Z')
 
-function control(m: Move, b: Bay) {
-  const icon = `<svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">${m.key === 'bed' ? quilt : m.sprite}</svg>`
-  const capacity = m.layout.capacity
-  const same = capacity === b.layout.capacity
-  const room = capacity ? (same ? '仍可装' : '可装') + ' ' + capacity + ' 笼' : '装不下'
-  const insufficient = b.both && b.order && b.both.capacity < b.order.count
-  const combined = b.both
-    ? `<button class="lb-move cg-add${insufficient ? ' cg-short' : ''}" data-go="cargo-add:${m.key}">
-    <span><small>${m.action}</small><b>一起试摆</b></span><em><b>共 ${b.both.capacity} 笼</b></em>
+function control(m: Move) {
+  const icon = m.key === 'bed' ? quilt : m.sprite
+  return `<button type="button" class="lb-move" data-go="move:${m.key}">
+    <svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">${icon}</svg>
+    <span>${m.name}</span><b>${m.action}</b>
   </button>`
-    : ''
-  return `<div class="cg-move">
-    <button class="cg-icon" data-go="cargo-icon:${m.key}" aria-pressed="false" aria-label="试摆 · ${m.action}">${icon}<small>试摆</small><small>复位</small></button>
-    <button class="lb-move" data-go="move:${m.key}">
-      <span><small>${m.name}</small><b><i>先</i>${m.action}</b></span>
-      <em><b>${room}</b><small>${b.duration}</small></em>
-    </button>
-    ${combined}
-  </div>`
 }
 
 export function cargoBay(b: Bay) {
-  const note = b.layout.rack ? '<div class="cg-rack">电源尾架占了 40 × 40 cm，工坊可改到壁轨。</div>' : ''
-  const views = projections(b)
-  const tickets = views.map((v) => ticket(b, v)).join('')
-  const controls = b.moves.map((m) => control(m, b)).join('')
-  return `<div class="cg-bay"><div class="lb-panel">${b.plate}${scene(b, views)}
-    <div class="cg-orders" role="status">${tickets}</div>${note}
-  </div>${b.conflict}${controls}
-  <button type="button" class="cg-cancel" data-go="cargo-clear">取消试摆</button></div>`
+  return `<div class="cg-bay"><div class="lb-panel">${b.plate}${scene(b)}${ticket(b)}</div>
+    ${b.moves.map(control).join('')}</div>`
 }
 
-function selectView(bay: HTMLElement, view: Preview['key']) {
-  if (view === 'current') delete bay.dataset.preview
-  else bay.dataset.preview = view
-  for (const target of bay.querySelectorAll<HTMLButtonElement>('[aria-pressed]')) {
-    const key = target.dataset.go?.split(':')[1]
-    target.setAttribute('aria-pressed', String(view === 'both' || view === key))
+export function captureCargoMove(panels: HTMLElement, key: Move['key']) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const item = () => panels.querySelector<SVGGElement>(key === 'locker' ? '.cg-map .locker' : '.cg-map .bed')
+  const before = item()
+  if (!before) return
+  const x = (el: SVGGElement) => {
+    const group = el.parentNode
+    return group instanceof SVGGElement && group.transform.baseVal.numberOfItems
+      ? group.transform.baseVal.getItem(0).matrix.e
+      : 0
   }
-  const ticket = bay.querySelector<HTMLElement>(`.cg-ticket[data-plan="${view}"]`)
-  if (ticket?.dataset.description)
-    bay.querySelector('.cg-map svg')?.setAttribute('aria-label', ticket.dataset.description)
-}
-
-export function dropPreview(panels: HTMLElement) {
-  const bay = panels.querySelector<HTMLElement>('.cg-bay[data-preview]')
-  if (!bay) return false
-  const target = bay.querySelector<HTMLButtonElement>('.cg-target[aria-pressed="true"]')
-  selectView(bay, 'current')
-  target?.focus({ preventScroll: true })
-  target?.scrollIntoView({ block: 'nearest' })
-  return true
-}
-
-export function previewCargo(panels: HTMLElement, key: string) {
-  const bay = panels.querySelector<HTMLElement>('.cg-bay')
-  if (!bay || (key !== 'bed' && key !== 'locker')) return
-  const active = bay.dataset.preview
-  if (active === key) return dropPreview(panels)
-  const other = key === 'bed' ? 'locker' : 'bed'
-  selectView(bay, active === 'both' ? other : active ? 'both' : key)
-  const first = active === 'both' ? other : active || key
-  const button = bay.querySelector<HTMLButtonElement>(`[data-go="move:${first}"]`)
-  button?.focus({ preventScroll: true })
-  button?.scrollIntoView({ block: 'nearest' })
-}
-
-export function cargoMoved(panels: HTMLElement, key: string, still: boolean) {
-  const bay = panels.querySelector<HTMLElement>('.cg-bay')
-  if (!bay || still || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const moved = bay.querySelector<SVGGElement>(key === 'locker' ? '.locker' : '.bed')
-  if (!moved) return
-  const target = bay.querySelector<HTMLButtonElement>(`[data-go="cargo-try:${key}"]`)
-  const x = Number(target?.dataset.shift || 0)
-  moved.animate(
-    [
-      { transform: `translate(${x}px,0)` },
-      { transform: `translate(${x * 0.6}px,-4px)` },
-      { transform: 'translate(0,0)' },
-    ],
-    { duration: 320, easing: 'steps(8,end)' }
-  )
+  const from = x(before)
+  return () => {
+    const moved = item()
+    if (!moved) return
+    const travel = from - x(moved)
+    moved.animate(
+      [
+        { transform: `translate(${travel}px,0)` },
+        { transform: `translate(${travel * 0.6}px,-4px)` },
+        { transform: 'translate(0,0)' },
+      ],
+      { duration: 320, easing: 'steps(8,end)' }
+    )
+  }
 }

@@ -104,23 +104,11 @@
           : '点「联系卖家」，按约定的时间去摊位看货。验货另收费，看好再交接。',
     ]
   }
-  function arrange(s, pick, choice) {
-    const spread = pick !== 'roll'
-    const bed = spread ? 'bag' : 'roll'
-    const capacity = Cargo.plan(bed, 'front').capacity
+  function arrange(s) {
     return [
-      (s.bed === 'removed' ? '借你一只睡袋演示。' : '你的铺盖带上了。') +
-        '卸完货再挪工具箱、铺床。想加隔热层或暖器，去看「驻车改造」。',
-      '<div class="fn-van">' +
-        Cargo.view(bed, 'front') +
-        '</div><div class="fn-fold">' +
-        choice('bed', '铺开过夜') +
-        choice('roll', '收起铺盖') +
-        '</div>',
-      '这辆示例车能装 ' +
-        capacity +
-        ' 笼。' +
-        (spread ? '收起来试试，还有几个货位？' : '留单前先数一数，晚上再铺开。'),
+      '从「我的货厢」看车。图左是车头，右边是尾门。',
+      '<div class="fn-van">' + Cargo.own(s, 0) + '</div>',
+      '地板上的一道刻线是二十厘米。',
     ]
   }
   function sleep(s, pick, choice) {

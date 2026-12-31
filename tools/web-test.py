@@ -558,7 +558,9 @@ def run(browser, base, work):
             button.click()
             assert_page()
         if index == 6:
-            assert '能装 3 笼' in pg.locator('.fn-demo').inner_text()
+            assert '能装' not in pg.locator('.fn-demo').inner_text()
+            assert pg.locator('.fn-demo .cargo-cutaway').count() == 1
+            assert not pg.locator('.fn-demo .fn-pick').count()
         assert data() == before
     go('close')
     assert game.button('nav:phone').last.is_visible()

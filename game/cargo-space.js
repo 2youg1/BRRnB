@@ -69,23 +69,27 @@ const beds = {
   bag: [10, 3],
   roll: [2, 2],
 }
-export function plan(mode, position, count = 0, vehicle = 'thin', rail) {
+export function interior(mode, position, vehicle = 'thin', rail) {
   if (
     !Object.hasOwn(vehicles, vehicle) ||
     !Object.hasOwn(beds, mode) ||
-    !['front', 'rear', 'none'].includes(position) ||
-    !Number.isSafeInteger(count) ||
-    count < 0
+    !['front', 'rear', 'none'].includes(position)
   )
     throw new RangeError('货厢配置无效')
   const [length, width] = vehicles[vehicle]
-  if (vehicle === 'none')
-    return { length, width, bed: null, locker: null, cages: [], free: 0, capacity: 0, fits: count === 0 }
+  if (vehicle === 'none') return { length, width, bed: null, locker: null }
   const [w, h] = beds[mode]
   const bed = w ? { x: 0, y: 0, w, h } : null
   const locker =
     position === 'none' ? null : { x: position === 'front' ? 0 : length - 2, y: width - 2, w: 2, h: 2 }
   const rack = rail === 'tail' ? { x: length - 2, y: 0, w: 2, h: 2 } : null
+  return { length, width, bed, locker, ...(rack ? { rack } : {}) }
+}
+
+export function plan(mode, position, count = 0, vehicle = 'thin', rail) {
+  if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('货笼数量无效')
+  const deck = interior(mode, position, vehicle, rail)
+  const { length, width, bed, locker, rack } = deck
   const key = [vehicle, mode, position, !!rack].join('/')
   if (!layouts.has(key)) layouts.set(key, arrange(length, width, [bed, locker, rack].filter(Boolean)))
   const layout = layouts.get(key)
@@ -94,11 +98,7 @@ export function plan(mode, position, count = 0, vehicle = 'thin', rail) {
   const free =
     length * width - area(bed) - area(locker) - area(rack) - cages.reduce((sum, cage) => sum + area(cage), 0)
   return {
-    length,
-    width,
-    bed,
-    locker,
-    ...(rack ? { rack } : {}),
+    ...deck,
     cages,
     free,
     capacity,

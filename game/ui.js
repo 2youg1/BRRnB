@@ -1,6 +1,6 @@
 ;(() => {
   'use strict'
-  const { previewCargo, dropPreview, cargoMoved } = require('../src/cargo.ts')
+  const { captureCargoMove } = require('../src/cargo.ts')
   const $ = (s) => document.querySelector(s)
   const root = $('#scene'),
     panels = $('#panels'),
@@ -1491,6 +1491,8 @@
     )
       $('#notice').className = ''
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
+    const animateCargo =
+      args[0] === 'move' && oldPanel === 'cargo' && !cfg.still ? captureCargoMove(panels, args[1]) : undefined
     applyStep(r.s, r.events)
     Journey.prepare?.(old, s, args)
     const shift = Venues.active(s)
@@ -1545,7 +1547,7 @@
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
     if (s.mode === 'city' && !venueViews.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
-    if (args[0] === 'move' && oldPanel === 'cargo' && get() === 'cargo') cargoMoved(panels, args[1], cfg.still)
+    animateCargo?.()
     const last = r.events.find((e) =>
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
@@ -2199,14 +2201,6 @@
         )
         break
       }
-      case 'cargo-clear':
-        if (get() === 'cargo') dropPreview(panels)
-        break
-      case 'cargo-try':
-      case 'cargo-icon':
-      case 'cargo-add':
-        if (get() === 'cargo') previewCargo(panels, a)
-        break
       case 'record':
       case 'listen':
       case 'move':
@@ -2230,7 +2224,7 @@
               (fare ? '，出车 ¥' + fare : '') +
               '。装货约 ' +
               loadMin(s, s.job) +
-              ' 分钟。未通过不扣款，中途交班不退。',
+              ' 分钟。开工后交班不退。',
             route.energy?.add ? '先去补给站核单' : '付 ¥' + (s.job.cost + fare) + ' · 领货',
             ['load'],
             'job'
@@ -2383,7 +2377,6 @@
     if (e.key === 'Escape') {
       e.preventDefault()
       if (accountAlert.firstChild) return clearBan()
-      if (!pending && get() === 'cargo' && dropPreview(panels)) return
       if (pending || get()) clicked('back')
       else if (onStreet) clicked('depart')
       else nav('settings')

@@ -118,8 +118,7 @@ module.exports = (() => {
     flat: '侧翻床 · 平放',
     folded: '侧翻床 · 收起',
   }
-  const folds = { bag: 'roll', roll: 'bag', flat: 'folded', folded: 'flat', mat: 'upright', upright: 'mat' }
-  const spread = (b) => ['flat', 'bag', 'mat'].includes(b)
+  const { folds, spread, arrangeGear } = require('../src/handling.ts')
   const bills = (s) => s.l.pending.reduce((n, b) => n + b.amount, 0)
   const level = (s, k) => (s.subs[k]?.until > s.t ? s.subs[k].tier : 0)
   const seedAt = WorldSeed.at
@@ -250,6 +249,7 @@ module.exports = (() => {
   function delayFor(s, cmd, a, b) {
     if (cmd === 'galley' && a === 'order' && b === 'soup') return delayFor(s, 'eat', 'hot')
     if (cmd === 'charge' && a === 'return') return null
+    if (cmd === 'dock' && a === 'move') return delayFor(s, 'move', b)
     if (cmd === 'camp' && a === 'bed' && b === 'lay') return delayFor(s, 'move', 'bed')
     if (cmd === 'clockin') return Incidents.paper(s)
     if (
@@ -1004,24 +1004,7 @@ module.exports = (() => {
       advance(s, 15)
       note(s, '吃过了', s.eaten.at(-1).label + '。胃里暖了一会儿。')
     } else if (cmd === 'move') {
-      assert(!s.loaded, '货笼正压着，不好挪动。')
-      if (a === 'locker') {
-        assert(s.locker !== 'none')
-        s.locker = s.locker === 'front' ? 'rear' : 'front'
-      } else {
-        assert(folds[s.bed])
-        s.bed = folds[s.bed]
-      }
-      advance(s, 10 + delay(s, 'move'), 'handling')
-      const damp = a !== 'locker' && s.odor > 0 ? '挪动时，手指碰到了湿漉漉的垫布。' : ''
-      note(
-        s,
-        '重新摆放',
-        bedName(s) +
-          '。' +
-          damp +
-          (s.locker === 'none' ? '' : '工具箱在' + (s.locker === 'front' ? '车头。' : '尾门边。'))
-      )
+      arrangeGear(s, a, { advance, delay, bedName, note })
     } else if (cmd === 'sell') {
       fail('工具箱要到东站回收站当面点清。')
     } else if (cmd === 'air') {

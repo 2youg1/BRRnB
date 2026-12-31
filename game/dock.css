@@ -454,3 +454,15 @@ body.large .dk-room {
   color: #ffdaa1;
   background: #79382e;
 }
+
+.dk-room .dk-gear {
+  min-height: 42px;
+  cursor: pointer;
+}
+.dk-room .dk-gear span {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ac9773;
+  font-size: 0.9em;
+  padding: 0.3em;
+}

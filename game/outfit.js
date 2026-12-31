@@ -341,7 +341,7 @@
       add('ice', '冷柜换冰', 8 + q.delay, activeReason(s, id), 3 + q.fee)
     } else if (id === 'd87' || id === 'd88') nav('kitchen', id === 'd87' ? '带餐具去开伙' : '带开罐器去开伙')
     else if (id === 'd96') {
-      const { length, width } = Cargo.plan(s.bed, s.locker, 0, Garage.model(s))
+      const { length, width } = Cargo.interior(s.bed, s.locker, Garage.model(s))
       nav('cargo', length ? '看货位 · ' + length * 20 + ' × ' + width * 20 + ' 厘米' : '看货位')
     } else if (['d91', 'd92', 'd99'].includes(id)) nav('battery', '查看自备电源')
     else if (Provisions.item(id).group === '五金' && vehicle(s)) nav('retrofit', '查看驻车改造')

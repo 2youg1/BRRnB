@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { moveLabel } = require('../src/handling.ts')
   const { cargoBay } = require('../src/cargo.ts')
   const rect = (x, y, w, h, color) =>
     '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#' + color + '"/>'
@@ -29,7 +30,7 @@
     value +
     '</b></div>'
   function cargo(s, ui) {
-    const { car, dealer, cabinLink, foodBag, doorText, odorText, town, row, note, primary, timeLeft } = ui
+    const { car, dealer, cabinLink, foodBag, doorText, odorText, town, row, note, primary } = ui
     if (s.parking?.hold) return '<div class="lb">' + Parking.claim(s, ui) + foodBag() + '</div>'
     if (!car())
       return (
@@ -43,50 +44,35 @@
         '</div>'
       )
     const count = s.job?.count || 0
-    const cost = 10 + W.delay(s, 'move')
     const model = Garage.model(s)
-    const arrange = (bed, locker) => Cargo.plan(bed, locker, count, model, s.retrofit?.rail)
-    const plan = arrange(s.bed, s.locker)
-    const due = Object.keys(W.apps).filter((k) => W.level(s, k) && s.subs[k].until <= s.t + cost * 60)
-    const conflict =
-      !s.loaded && (s.bed !== 'removed' || s.locker !== 'none') && due.length
-        ? note(
-            due.map((k) => W.apps[k][0] + ' ' + W.clock(s.subs[k].until) + ' 到期').join('，') +
-              '。现在挪东西要忙到 ' +
-              W.clock(s.t + cost * 60) +
-              '。'
-          )
-        : ''
+    const layout = Cargo.interior(s.bed, s.locker, model, s.retrofit?.rail)
     const freight = s.loaded && s.job?.stow ? Dock.manifest(s) : null
-    const boxes = s.loaded ? freight?.boxes || plan.cages : []
-    const frame = Cargo.frame(s.bed, s.locker, plan, model, boxes, Motorpool.paintwork(s), true)
+    const boxes = s.loaded
+      ? freight?.boxes || Cargo.plan(s.bed, s.locker, count, model, s.retrofit?.rail).cages
+      : []
+    const frame = Cargo.frame(s.bed, s.locker, layout, model, boxes, Motorpool.paintwork(s))
     const rear = s.locker === 'rear'
     const moves = []
-    if (!s.loaded && plan.bed) {
-      const next = W.folds[s.bed]
-      const layout = arrange(next, s.locker)
-      const sprite = Cargo.bedding(next, layout.bed.w * frame.tile, layout.bed.h * frame.tile)
+    if (!s.loaded && layout.bed) {
       moves.push({
         key: 'bed',
         name: htmlText(W.bedName(s)),
-        action: W.spread(s.bed) ? '收起铺盖' : '铺开过夜',
-        layout,
-        sprite,
+        action: moveLabel(s, 'bed'),
       })
     }
-    if (!s.loaded && plan.locker) {
+    if (!s.loaded && layout.locker) {
       moves.push({
         key: 'locker',
         name: '工具箱 · ' + (rear ? '尾门' : '车头'),
-        action: rear ? '靠车头放' : '移到尾门',
-        layout: arrange(s.bed, rear ? 'front' : 'rear'),
+        action: moveLabel(s, 'locker'),
         sprite: Cargo.toolbox(),
       })
     }
     const minute = W.minute(s)
     const truck = cargoBay({
       frame,
-      layout: plan,
+      layout,
+      damp: s.odor > 0,
       plate: plate(s, Garage.name(s), frame.dimensions),
       night: minute >= 1080 || minute < 360,
       snow: W.forecast(s).sky.includes('雪'),
@@ -95,13 +81,10 @@
         : null,
       tags: freight?.plan.load.map((item, i) => ({ number: item.number, box: boxes[i] })) || [],
       moves,
-      both: moves.length === 2 ? arrange(W.folds[s.bed], rear ? 'front' : 'rear') : null,
-      duration: timeLeft(cost),
-      conflict,
     })
     const controls = s.loaded
       ? row('nav:job', count ? '查看出车单' : htmlText(s.job.name), '出车单夹在遮阳板上')
-      : !plan.bed
+      : !layout.bed
         ? note('空地板，车里没有寝具。')
         : ''
     const condition =
@@ -119,7 +102,7 @@
     const service = s.loaded
       ? ''
       : (s.odor
-          ? row('air', '开门通风', s.odor > 1 ? '关门还会返味，需洗车。' : '地板的水印能吹散。', '30 分钟')
+          ? row('air', '开门通风', s.odor > 1 ? '关了门，腥味又漫上来。' : '地板上留着水印。', '30 分钟')
           : '') +
         (s.door
           ? [0, 6].includes(s.loc)

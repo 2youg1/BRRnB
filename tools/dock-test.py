@@ -193,7 +193,7 @@ def touch(browser, url, _work):
     game.reload()
     go("nav:settings", "large", "close", "nav:area:4", "nav:order:1-move-4:local", "reserve:1-move-4:local", "nav:dock")
     inspect(game, "blocked-320")
-    assert game.button("load").is_disabled()
+    assert game.button("load").is_enabled()
     go("nav:cargo", "move:bed", "nav:job", "nav:dock", "load", "yes")
     assert page.locator(".dk-room").evaluate("el=>!el.getAnimations({subtree:true}).length")
     inspect(game, "gate-320")

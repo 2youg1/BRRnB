@@ -1,6 +1,6 @@
 ;(() => {
   'use strict'
-  const { cellCm, plan, shortVan } = require('./cargo-space.js')
+  const { cellCm, interior, plan, shortVan } = require('./cargo-space.js')
 
   const labelsByMode = {
     flat: '侧翻床',
@@ -96,7 +96,7 @@
     return truck
   }
 
-  function floorGrid(layout, hatch = true) {
+  function floorGrid(layout) {
     const w = layout.length * tile
     const h = layout.width * tile
     let deck = rect(0, 0, w, h, '#294152')
@@ -117,20 +117,6 @@
       for (let y = 0; y < h; y += tile) bolts += `M${x} ${y}h1v1h-1Z`
     }
     deck += path(seams, '#445d6e') + path(bolts, '#7991a1')
-    if (hatch && layout.locker?.x > 0) {
-      const top = layout.locker.y * tile
-      const right = layout.locker.x * tile
-      deck += '<g><title>尾门这边被工具箱挡住了。</title>' + rect(0, top, right, h - top, '#08213166')
-      for (let x = -24; x < right; x += 8) {
-        const leftX = Math.max(x, 0)
-        const rightX = Math.min(x + 24, right)
-        deck += path(
-          `M${leftX} ${h + x - leftX}L${rightX} ${h + x - rightX}v1L${leftX} ${h + x - leftX + 1}Z`,
-          '#b99b6a77'
-        )
-      }
-      deck += '</g>'
-    }
     return deck
   }
 
@@ -243,7 +229,7 @@
     return box
   }
 
-  function frame(mode, position, layout, vehicle, cages, paint, detailed = false) {
+  function frame(mode, position, layout, vehicle, cages, paint) {
     const { bed, locker, length, width } = layout
     const dx = (length - shortVan[0]) * tile
     const dy = Math.max(0, width - shortVan[1]) * tile
@@ -269,14 +255,10 @@
     }
     if (locker) {
       place(locker, '工具箱', toolbox())
-      labels.push(position === 'rear' ? '工具箱靠尾门，斜线处无法直推' : '工具箱靠车头')
+      labels.push(position === 'rear' ? '工具箱靠尾门' : '工具箱靠车头')
     }
     if (layout.rack) {
       const { x } = layout.rack
-      if (!detailed) {
-        deck += rect(0, 0, x * tile, 24, '#efaa4833')
-        for (let i = 0; i < x * tile - 7; i += 8) deck += path('M' + i + ' 24l6 -24h2l-6 24Z', '#e8bd6470')
-      }
       deck += at(
         x * tile,
         0,
@@ -286,7 +268,7 @@
           rect(5, 6, 14, 12, '#438f84') +
           path('M12 6h4l-4 5h4l-5 7 1-5H8Z', amber)
       )
-      labels.push('驻车电源尾架挡住斜线处')
+      labels.push('驻车电源尾架靠尾门上侧')
     }
     for (const cage of cages) place(cage, '货笼', crate(cage.w * tile, cage.h * tile))
     labels.push('已装' + cages.length + '笼')
@@ -299,7 +281,7 @@
       dimensions: `${length * cellCm} × ${width * cellCm} cm`,
       label: labels.join('，'),
       shell: chassis(dx, dy, vehicle === 'insulated', paint),
-      floor: floorGrid(layout, !detailed),
+      floor: floorGrid(layout),
       contents: deck,
     }
   }
@@ -321,5 +303,5 @@
     return view(s.bed, s.locker, count, Garage.model(s), boxes, Motorpool.paintwork(s), s.retrofit?.rail)
   }
 
-  globalThis.Cargo = { plan, view, own, frame, floorGrid, bedding, toolbox }
+  globalThis.Cargo = { interior, plan, view, own, frame, toolbox }
 })()

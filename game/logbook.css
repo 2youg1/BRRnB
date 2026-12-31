@@ -36,7 +36,6 @@
 }
 .lb-band b,
 .lb-band small,
-.lb-move small,
 .lb-move b,
 .lb-values small,
 .lb-values b,
@@ -45,7 +44,6 @@
   display: block;
 }
 .lb-band small,
-.lb-move small,
 .lb-values small,
 .lb-park .lb-rate small {
   font-size: 0.82em;
@@ -74,14 +72,6 @@
   padding: 8px 14px 8px 11px;
   color: #edf4f8;
   margin: 0;
-}
-.lb-move em {
-  text-align: right;
-  font-style: normal;
-  white-space: nowrap;
-}
-.lb-move em b {
-  color: var(--lamp);
 }
 .lb .lb-move:active {
   transform: translateY(2px);

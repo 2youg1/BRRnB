@@ -386,7 +386,7 @@
       if (m.lid === i && !hold) square(p, up, gold)
       const over = d?.over === 'dock:stack:' + i
       crate(p, m, down.x, down.y, down.w, down.h, i, done, true)
-      if (over) square(p, down, d.index >= 0 && q.load[d.index].lid === i ? teal : red, true)
+      if (over) square(p, down, paper, true)
       const { x } = mid(down)
       stencil(p, x, down.y + down.h * 0.69, b.number + ' ' + q.kit[0], ink, paper, 12)
       stencil(p, x, down.y + down.h + 8, done ? '已配齐' : b.tag, done ? teal : gold)
@@ -462,13 +462,9 @@
       }
       if (w > h * 1.52) bevel(p, x + 3, y + 2, Math.min(24, w * 0.2), Math.max(h - 7, 3), paper, 1)
       for (const i of [x + w * 0.26, x + w * 0.75]) p.rect(i, y, 3, h, navy)
-      if (w > 50) stencil(p, x + w / 2, y + h / 2, '寝具', paper, '#24324dea', 10)
     }
     if (q.rack) {
       const { x, y, w, h } = m.area(q.rack)
-      const start = q.bed ? m.area(q.bed).x + m.area(q.bed).w : m.deck.x
-      for (let a = start; a < x - 7; a += 7) p.line(a, y + h - 1, a + 6, y + 1, '#f7b64f72', 2)
-      if (x - start > 82) stencil(p, x - 44, y + h / 2, '尾架挡道', paper, '#643320', 10)
       bevel(p, x, y, w, h - 1, '#25616a', 1)
       p.rect(x + 3, y + 3, w - 6, h - 7, '#182c43')
       for (const dx of [4, w - 8]) bevel(p, x + dx, y + 4, 4, 4, tin, 1)
@@ -598,6 +594,13 @@
       }
     }
     rails(p, m)
+    for (const { item, label } of m.moves) {
+      const r = m.area(q[item])
+      const u = item === 'bed' ? r.x + Math.min(39, r.w * 0.5) : r.x + r.w * 0.5
+      const v = item === 'bed' ? r.y + 6 : r.y + r.h - 8
+      const a = item === 'locker' && r.x > x ? Math.min(u - 22, x + m.deck.w - 69) : Math.max(u + 20, x + 38)
+      zone(m, 'dock:move:' + item, (item === 'locker' ? '工具箱 · ' : '') + label, a, v, 65, 41, 'dk-gear', label)
+    }
     if (mat) {
       const { w: dx, h: dy } = m.deck
       const b = what === 'mat',
@@ -916,16 +919,8 @@
     if (ghost) {
       const cursor = d?.cursor || m.cursor
       const r = m.area(cursor)
-      const problem = Dock.fit(state, cursor)
-      const c = problem ? '#ff7350' : teal
-      const end = m.deck.x + m.deck.w
-      for (const j of [r.y, r.y + r.h]) p.line(r.x, j, end, j, c, 2, 4)
-      p.rect(r.x, r.y, end - r.x, r.h, c + '44')
-      p.ctx.globalAlpha = 0.72
-      crate(p, m, r.x + 1, r.y + 2, r.w - 2, r.h - 3, id, true)
-      p.ctx.globalAlpha = 1
-      square(p, r, c)
-      stencil(p, mid(r).x, mid(r).y, (problem ? '受阻' : '推入') + q.load[id].number, ink, c, 11)
+      square(p, r, paper)
+      stencil(p, mid(r).x, mid(r).y, '推入 ' + q.load[id].number, ink, paper, 11)
     }
     for (const [i, b] of q.load.entries()) {
       const slot = state.boxes[i]

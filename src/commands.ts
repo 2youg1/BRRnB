@@ -1,3 +1,4 @@
+import { isMove } from './handling.ts'
 import type { VenueKey } from './venues'
 
 type Field<T> = (value: unknown) => value is T
@@ -143,7 +144,7 @@ const commands = {
   cabin: action,
   air: [optional(text), optional(scalar)],
   heatkit: action,
-  move: [text],
+  move: [isMove],
   curtain: [text],
   shelter: [text],
   room: [optional(scalar)],

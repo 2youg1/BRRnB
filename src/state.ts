@@ -1,3 +1,4 @@
+import type { Bedding, Locker } from './handling'
 import type { OpeningScene } from './calendar'
 
 export type Seed = number | string
@@ -90,8 +91,8 @@ export type WorldState = {
   p: { capacity: number; charge: number; cycles: number; fullCharges: number; remainder: number }
   subs: Record<string, { tier: number; until: number; days?: number }>
   items: Record<string, boolean>
-  bed: string
-  locker: string
+  bed: Bedding
+  locker: Locker
   odor: number
   door: number
   meals: number

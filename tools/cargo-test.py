@@ -24,19 +24,32 @@ def prepare(game, *, rack=False, still=True, big=False):
     }""", [save_key, rack, still, big])
     game.reload()
     game.go('nav:area:4', 'nav:order:1-move-4:local', 'reserve:1-move-4:local', 'nav:dock')
-    assert game.button('load').is_disabled()
+    assert game.button('load').is_enabled()
     game.go('nav:cargo')
 
 
-def inspect(game, name, capacity, preview=None):
+def shot(page, name):
+    if os.environ.get('CARGO_SHOTS'):
+        path = Path(os.environ['CARGO_SHOTS'])
+        path.mkdir(parents=True, exist_ok=True)
+        page.mouse.move(2, 2)
+        page.screenshot(path=path / ('cargo-' + name + '.png'))
+
+
+def inspect(game, name, capacity):
     page = game.page
     game.layout()
-    assert page.locator('.cg-bay').get_attribute('data-preview') == preview
-    visible = page.locator('.cg-ticket:visible')
-    assert visible.count() == 1
+    bay = page.locator('.cg-bay')
+    assert not bay.locator('[data-preview],[data-plan],[aria-pressed]').count()
+    assert bay.locator('.cg-ticket:visible').count() == 1
+    assert all(hint not in bay.inner_html() for hint in ('直推', '还差', '试摆', '货位', '斜线', '忙到'))
     if capacity is not None:
-        assert '可直推 ' + str(capacity) + ' 笼' in visible.inner_text()
-        assert bool(visible.locator('.cg-short').count()) == (capacity < 3)
+        assert page.evaluate("""s => Cargo.plan(s.bed, s.locker, s.job.count, Garage.model(s), s.retrofit?.rail).capacity""",
+                             game.data()) == capacity
+        assert not bay.locator('svg text').count()
+        assert '留单 · 3 笼' in bay.inner_text()
+    else:
+        assert '已装 · 3 笼' in bay.inner_text()
     problems = page.locator('.cg-bay').evaluate("""el=>{
         const contents=el.querySelector('.cg-map')
         const {left,right}=contents.getBoundingClientRect()
@@ -50,11 +63,7 @@ def inspect(game, name, capacity, preview=None):
         return invalid
     }""")
     assert not problems, (name, problems)
-    if os.environ.get('CARGO_SHOTS'):
-        path = Path(os.environ['CARGO_SHOTS'])
-        path.mkdir(parents=True, exist_ok=True)
-        page.mouse.move(2, 2)
-        page.screenshot(path=path / ('cargo-' + name + '.png'))
+    shot(page, name)
 
 
 def keyboard(browser, url, _work):
@@ -63,36 +72,19 @@ def keyboard(browser, url, _work):
     prepare(game)
     before = game.data()
     inspect(game, 'blocked', 0)
-    assert page.locator('.cg-map text:visible').text_content() == '60 cm'
-    assert '80 cm' in page.locator('.cg-ticket:visible').inner_text()
-    assert page.evaluate("""s=>{
-        const snapshot=JSON.stringify(s)
-        const result=W.step(s,'load')
-        return !!result.error && !result.events.length && result.s===s && snapshot===JSON.stringify(s)
-    }""", before)
-    for _ in range(8):
-        if page.evaluate("document.activeElement?.dataset.go") == 'cargo-try:bed':
-            break
-        page.keyboard.press('Tab')
-    assert page.evaluate("document.activeElement?.dataset.go") == 'cargo-try:bed'
-    page.keyboard.press('Enter')
-    inspect(game, 'try-bed', 2, 'bed')
-    assert page.evaluate("document.activeElement?.dataset.go") == 'move:bed'
-    assert '共 3 笼' in hit('cargo-add:locker').inner_text()
-    hit('cargo-add:locker').press('Enter')
-    inspect(game, 'try-both', 3, 'both')
+    assert page.locator('.cg-map .locker').count() == page.locator('.cg-map .bed').count() == 1
+    assert '工具箱靠尾门' in page.locator('.cg-map svg').get_attribute('aria-label')
+    page.locator('.cg-map .locker').click()
     assert game.data() == before
-    page.keyboard.press('Escape')
-    inspect(game, 'reset', 0)
-    assert page.evaluate("document.activeElement?.dataset.go") == 'cargo-try:bed'
-    go('cargo-icon:locker')
-    inspect(game, 'try-locker', 1, 'locker')
     game.reload()
-    assert game.data() == before
     page.keyboard.press('c')
     inspect(game, 'restored', 0)
-    go('cargo-icon:bed', 'cargo-add:locker')
-    hit('move:bed').press('Enter')
+    for _ in range(8):
+        if page.evaluate("document.activeElement?.dataset.go") == 'move:bed':
+            break
+        page.keyboard.press('Tab')
+    assert page.evaluate("document.activeElement?.dataset.go") == 'move:bed'
+    page.keyboard.press('Enter')
     folded = game.data()
     assert folded['bed'] == 'roll' and folded['locker'] == 'rear'
     assert folded['t'] == before['t'] + 600
@@ -112,7 +104,7 @@ def keyboard(browser, url, _work):
     assert loaded['job']['stow']
     go('close', 'nav:cargo')
     inspect(game, 'loaded', None)
-    assert not page.locator('.cg-move,.cg-target').count()
+    assert not page.locator('.cg-bay button').count()
     assert page.locator('.cg-map .crate').count() == 3
     tags = page.evaluate('s=>Dock.manifest(s).plan.load.map(x=>String(x.number))', loaded)
     assert page.locator('.cg-map text').all_text_contents() == tags
@@ -157,13 +149,7 @@ def touch(browser, url, _work):
     prepare(game, still=False, big=True)
     before = game.data()
     inspect(game, 'big', 0)
-    hit('cargo-try:locker').tap()
-    inspect(game, 'big-locker', 1, 'locker')
-    hit('cargo-try:bed').tap()
-    inspect(game, 'big-both', 3, 'both')
-    hit('cargo-icon:locker').tap()
-    inspect(game, 'big-bed', 2, 'bed')
-    hit('cargo-clear').tap()
+    page.locator('.cg-map .bed').tap()
     assert game.data() == before
     hit('move:bed').tap()
     assert not page.locator('.cg-bay').evaluate("el=>el.getAnimations({subtree:true}).length")
@@ -174,15 +160,18 @@ def touch(browser, url, _work):
     page.set_viewport_size({'width': 390, 'height': 844})
     prepare(game, rack=True)
     inspect(game, 'rack', 0)
-    assert '40 × 40' in page.locator('.cg-rack').inner_text()
-    hit('cargo-try:bed').tap()
-    hit('cargo-add:locker').tap()
-    inspect(game, 'rack-both', 2, 'both')
+    assert '40 × 40' in page.locator('.cg-ticket').inner_text()
     hit('move:locker').tap()
     hit('move:bed').tap()
     inspect(game, 'rack-ready', 2)
     game.go('nav:job', 'nav:dock')
-    assert hit('load').is_disabled()
+    assert hit('load').is_enabled()
+    before = game.data()
+    game.go('load', 'yes')
+    paid = game.data()
+    assert paid['l']['cash'] == before['l']['cash'] - 2800
+    game.go('dock:quit', 'yes')
+    assert not game.data()['job'] and game.data()['l']['cash'] == paid['l']['cash']
     page.emulate_media(reduced_motion='no-preference')
     prepare(game, still=False)
     animation = page.evaluate("""()=>{
@@ -195,6 +184,59 @@ def touch(browser, url, _work):
     game.close()
 
 
+def dock_rework(browser, url, _work):
+    game = web['Game'](browser, url, 320, 568, touch=True)
+    page, go, hit = game.page, game.go, game.button
+    prepare(game, big=True)
+    go('nav:job', 'nav:dock')
+    before = game.data()
+    go('load', 'yes', 'dock:open')
+    paid = game.data()
+    assert paid['l']['cash'] == before['l']['cash'] - 2800
+    assert not page.locator('[data-go^="cargo-"]').count()
+    shot(page, 'dock-mat')
+    go('dock:mat')
+    tags = page.evaluate('s=>Dock.board(s).plan.load', game.data())
+    for i, tag in enumerate(tags):
+        lid = next(k for k, item in enumerate(tags) if item['lid'] == i)
+        go(f'dockview:lid:{lid}', f'dock:stack:{i}')
+    for w, h in ((320, 568), (568, 320), (1280, 800), (390, 844)):
+        page.set_viewport_size({'width': w, 'height': h})
+        page.wait_for_function('w => document.querySelector(".dk-room").offsetWidth === w', arg=w)
+        page.evaluate('()=>new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        shot(page, f'dock-{w}')
+        game.layout()
+        for control in ('dock:move:bed', 'dock:move:locker'):
+            hit(control).click(trial=True)
+            assert hit(control).bounding_box()['height'] >= 42
+    previous = game.data()
+    go('dockview:select:0')
+    hit('dock:push').focus()
+    page.keyboard.press('Home')
+    assert all(v not in page.locator('.dk-talk').inner_text() for v in ('受阻', '挡', '蹭', '不下'))
+    shot(page, 'dock-aim')
+    page.keyboard.press('Enter')
+    collision = game.data()
+    assert collision['workMinutes'] == previous['workMinutes'] + 2
+    assert '寝具' in page.locator('.dk-talk').inner_text()
+    shot(page, 'dock-hit')
+    game.reload()
+    assert game.data() == collision
+    hit('dock:move:bed').tap()
+    moved = game.data()
+    assert moved['bed'] == 'roll' and moved['t'] == collision['t'] + 600
+    hit('dock:move:locker').press('Enter')
+    assert game.data()['locker'] == 'front' and game.data()['t'] == moved['t'] + 600
+    finish_dock(page, keyboard=True)
+    loaded = game.data()
+    assert loaded['job']['loadSpent'] == 67
+    assert loaded['t'] == before['t'] + 67 * 60
+    assert loaded['l']['cash'] == paid['l']['cash']
+    game.reload()
+    assert game.data() == loaded
+    game.close()
+
+
 if __name__ == '__main__':
-    web['check'](keyboard, touch)
-    print('货厢通过键盘、触屏、大字、减动、无耗时试摆、货位实装、尾架受阻和刷新检查。')
+    web['check'](keyboard, touch, dock_rework)
+    print('货厢通过键盘、触屏、大字、减动、实装笼签、受阻返工、垫付交班和刷新检查。')

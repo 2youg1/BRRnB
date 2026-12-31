@@ -909,7 +909,7 @@
       if (g.type === type) continue
       const v = fleet[type]
       const sample = stock(s, type)
-      const layout = Cargo.plan(s.bed, s.locker, 0, type)
+      const layout = Cargo.interior(s.bed, s.locker, type)
       const checked = g.checked.includes(type)
       html +=
         '<div class="gr-inventory">' +
@@ -920,7 +920,6 @@
         amount(sample.price) +
         '</b></div></div>' +
         line('净长 × 宽', layout.length * 20 + ' × ' + layout.width * 20 + ' 厘米') +
-        line('按现有摆法', layout.capacity + ' 笼') +
         note(v.use) +
         (x?.id === type ? '' : request(s, type, ui))
       if (checked)
