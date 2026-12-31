@@ -9,36 +9,7 @@
     waterCup = 250,
     maxDose = 120
   const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
-  const pack = (
-    groups,
-    carbs,
-    protein,
-    fat,
-    fiber,
-    vitamin,
-    salt,
-    speed = 0.76,
-    drink = 0,
-    water = 0,
-    alcohol = 0,
-    freeSugar = 0,
-    saturatedFat = 0
-  ) =>
-    Object.freeze({
-      groups,
-      carbs,
-      protein,
-      fat,
-      fiber,
-      vitamin,
-      salt,
-      speed,
-      drink,
-      water,
-      freeSugar,
-      saturatedFat,
-      kcal: Math.round(carbs * 4 + protein * 4 + fat * 9 + fiber * 2 + alcohol * 7),
-    })
+  const { pack } = require('../src/nutrition.ts')
   const filling = (kcal, carbs) => kcal >= 350 && (carbs >= 30 || kcal >= 455)
   const regular = {
     炒面: [3, 91, 21, 25, 5, 9, 1340, 0.69, 0, 221, 0, 6, 6],
