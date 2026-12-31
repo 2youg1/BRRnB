@@ -48,9 +48,9 @@ function deny(s: State, ...args: unknown[]) {
   assert.deepEqual(r.events, [])
   rejects++
 }
-function tainted(s: State, mutate: (s: State, o: NonNullable<State['forecourtShift']>) => unknown) {
+function tainted(s: State, mutate: (s: State, o: State['forecourtShift']) => unknown) {
   const bad = clone(s)
-  mutate(bad, required(bad.forecourtShift))
+  mutate(bad, bad.forecourtShift)
   assert(!W.validSave(bad), String(mutate))
   rejects++
 }
@@ -82,8 +82,8 @@ for (const cmd of [
   ['forecourt', 'flow', '2.100'],
 ])
   deny(yard, ...cmd)
-tainted(yard, (_, o) => o.raw++)
-tainted(yard, (_, o) => o.steps.push(['read', '123']))
+tainted(yard, (_, o) => required(o).raw++)
+tainted(yard, (_, o) => required(o).steps.push(['read', '123']))
 tainted(yard, (s: State) => (s.t += 60))
 const wrong = act(
   yard,
@@ -145,8 +145,8 @@ for (const [a, b] of [
   ['flow', Array<string>(15).fill('2.2').join(',')],
 ] as const)
   refuse(paid, a, b)
-tainted(paid, (_, o) => (required(o.steps.at(-1))[1] = '27'))
-tainted(paid, (_, o) => (o.txn = 'pay999'))
+tainted(paid, (_, o) => (required(required(o).steps.at(-1))[1] = '27'))
+tainted(paid, (_, o) => (required(o).txn = 'pay999'))
 const quarter = act(paid, 'flow', '2.25')
 assert.equal(required(quarter.tank).raw, v.raw + 1000)
 tainted(quarter, (s: State) => required(s.tank).raw++)
@@ -275,8 +275,8 @@ try {
 const dry = empty()
 const line = next(dry, 'travel', '1')
 assert(!line.journey)
-tainted(line, (_, o) => required(required(o.route).energy).to++)
-tainted(line, (_, o) => (o.to = 2))
+tainted(line, (_, o) => required(required(required(o).route).energy).to++)
+tainted(line, (_, o) => (required(o).to = 2))
 const auth = reach(line, 'flow')
 const zero = finish(act(auth, 'stop'), next)
 assert.equal(zero.l.cash, dry.l.cash)
@@ -355,7 +355,7 @@ assert(!job.loaded && !job.dockShift)
 assert.equal(Solvency.position(job).liquid, reserved.l.cash)
 assert.equal(job.workMinutes - reserved.workMinutes, required(E.status(reserved)).queue + 6)
 assert.equal(job.l.cash, reserved.l.cash - (id.cost + priceTag.fee) * 100)
-tainted(job, (_, o) => delete o.loadPay)
+tainted(job, (_, o) => delete required(o).loadPay)
 const returned = finish(act(job, 'stop'), next)
 assert.equal(returned.l.cash, reserved.l.cash)
 assert(!returned.loaded && required(returned.job).id === id.id)
@@ -382,7 +382,7 @@ const freight = reach(next(licensed, 'vendor', 'start', 'freight'), 'flow')
 assert(!required(freight.vendor).shift)
 assert.equal(Solvency.position(freight).liquid, licensed.l.cash)
 assert.equal(freight.l.cash, licensed.l.cash - q.fee * 100)
-tainted(freight, (_, o) => required(o.booking).q.to++)
+tainted(freight, (_, o) => required(required(o).booking).q.to++)
 const rejected = finish(act(freight, 'stop'), next)
 assert.equal(rejected.l.cash, licensed.l.cash)
 const pickedUp = finish(freight, next)
