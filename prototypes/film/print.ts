@@ -1,4 +1,18 @@
-import { tables, n, looks } from './grades.js'
+import { tables, n, looks } from './grades.ts'
+declare const GPUBufferUsage: Readonly<
+  Record<'UNIFORM' | 'COPY_DST' | 'STORAGE' | 'COPY_SRC', GPUBufferUsageFlags>
+>
+declare const GPUTextureUsage: Readonly<Record<'TEXTURE_BINDING' | 'COPY_DST', GPUTextureUsageFlags>>
+type PrintOptions = {
+  k: number
+  amount?: number
+  grid?: 0 | 1 | 2
+  split?: number
+  glow?: boolean
+  grain?: boolean
+  adapt?: boolean
+  quiet?: boolean
+}
 const shader = `
 struct Settings {
  wh:vec2f, grid:f32,wipe:f32,
@@ -114,7 +128,7 @@ fn random(pos:vec2f)->f32{
  return vec4f(mix(raw,color,f.strength),1.);
 }
 `
-export async function printing(device, format) {
+export async function printing(device: GPUDevice, format: GPUTextureFormat) {
   const module = device.createShaderModule({ code: shader })
   const error = (await module.getCompilationInfo()).messages.find((e) => e.type === 'error')
   if (error) throw Error(error.lineNum + ' ' + error.message)
@@ -142,11 +156,11 @@ export async function printing(device, format) {
     { bytesPerRow: n * 8, rowsPerImage: n },
     [n, n, n * looks.length]
   )
-  let source,
-    graphics,
-    compute,
+  let source: GPUTextureView | undefined,
+    graphics: GPUBindGroup,
+    compute: GPUBindGroup,
     last = 0
-  function input(view) {
+  function input(view: GPUTextureView) {
     if (view === source) return
     source = view
     const base = [
@@ -168,11 +182,11 @@ export async function printing(device, format) {
     })
   }
   return (
-    encoder,
-    canvas,
-    ctx,
-    view,
-    { k, amount = 1, grid = 0, split = 0, glow = true, grain = true, adapt = true, quiet = false }
+    encoder: GPUCommandEncoder,
+    canvas: HTMLCanvasElement,
+    ctx: GPUCanvasContext,
+    view: GPUTextureView,
+    { k, amount = 1, grid = 0, split = 0, glow = true, grain = true, adapt = true, quiet = false }: PrintOptions
   ) => {
     input(view)
     const now = performance.now() * 0.001

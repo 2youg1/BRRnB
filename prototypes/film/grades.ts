@@ -8,17 +8,17 @@ export const looks = [
   ['07', '夜驶', '亡命驾驶', 'Freeway'],
   ['08', '锈蓝', '疯狂的麦克斯：狂暴之路', 'Oxide'],
   ['09', '银盐', '奥本海默', 'Silver'],
-]
+] as const
 export const n = 33
-const saturate = (x) => Math.max(0, Math.min(x, 1))
-const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
-const srgb = (x) => (x < 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)
-const mix = (a, b, t) => a + (b - a) * t
-const ramp = (a, b, t) => {
+const saturate = (x: number) => Math.max(0, Math.min(x, 1))
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
+const srgb = (x: number) => (x < 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const ramp = (a: number, b: number, t: number) => {
   const x = saturate((t - a) / (b - a))
   return x * x * (3 - 2 * x)
 }
-const curve = (x, p) => {
+const curve = (x: number, p: readonly number[]) => {
   const scaled = saturate(x) * (p.length - 1),
     i = Math.min(p.length - 2, Math.floor(scaled)),
     t = scaled - i
@@ -39,7 +39,7 @@ const scales = [
   [0.05, 0.123, 0.234, 0.371, 0.533, 0.703, 0.832, 0.912, 0.973],
   [0.018, 0.114, 0.241, 0.357, 0.491, 0.66, 0.811, 0.93, 0.991],
 ]
-function grade(r, g, b, k) {
+function grade(r: number, g: number, b: number, k: number) {
   r = lin(r)
   g = lin(g)
   b = lin(b)
@@ -62,8 +62,8 @@ function grade(r, g, b, k) {
   const warmLight = ramp(0.024, 0.125, c) * ramp(0.45, 0.83, light)
   const pale = ramp(0.77, 1, light)
   let l = base,
-    u = a,
-    v = c
+    u: number,
+    v: number
   if (k === 0) {
     const chroma = 0.475 + 0.266 * fire - 0.109 * cold
     l += 0.012 * sky + 0.022 * warmLight - 0.009 * earth + 0.006 * dark
@@ -131,23 +131,22 @@ function grade(r, g, b, k) {
     u = 0
     v = 0
   }
-  let result
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; ; i++) {
     const p = (l + 0.3963377774 * u + 0.2158037573 * v) ** 3
     const q = (l - 0.1055613458 * u - 0.0638541728 * v) ** 3
     const t = (l - 0.0894841775 * u - 1.291485548 * v) ** 3
-    result = [
+    const result = [
       4.0767416621 * p - 3.3077115913 * q + 0.2309699292 * t,
       -1.2684380046 * p + 2.6097574011 * q - 0.3413193965 * t,
       -0.0041960863 * p - 0.7034186147 * q + 1.707614701 * t,
     ]
-    if (Math.min(...result) >= 0 && Math.max(...result) <= 1) break
+    if (i === 13 || (Math.min(...result) >= 0 && Math.max(...result) <= 1))
+      return result.map((x) => saturate(srgb(x)))
     u *= 0.86
     v *= 0.86
   }
-  return result.map((x) => saturate(srgb(x)))
 }
-let data
+let data: Float32Array | undefined
 export function tables() {
   if (!data) {
     data = new Float32Array(n * n * n * 4 * looks.length)
@@ -163,7 +162,7 @@ export function tables() {
   }
   return data
 }
-export function cube(k, amount = 1) {
+export function cube(k: number, amount = 1) {
   const N = n ** 3,
     offset = N * 4 * k,
     t = tables()

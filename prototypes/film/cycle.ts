@@ -1,30 +1,33 @@
-import '../../game/film.js'
-import '../../game/film-gpu.js'
-import { frames, titles } from './frames.js'
-const $ = (id) => document.getElementById(id)
-const all = (q) => Array.from(document.querySelectorAll(q))
-const figs = all('figure')
-const main = document.querySelector('main')
-const clock = document.querySelector('time')
-const mark = (el, on) => el.setAttribute('aria-pressed', String(on))
+import { Film } from '../../src/film.ts'
+import { FilmGPU } from '../../src/film-gpu.ts'
+import { frames, element as $, tag, frameButtons, configure, upload, message } from './frames.ts'
+
+type Mode = 'time' | 'intensity' | 'solo' | 'wipe'
+type Pane = { canvas: HTMLCanvasElement; ctx: GPUCanvasContext; key?: string }
+type Renderer = { device: GPUDevice; panes: Pane[]; draw: Awaited<ReturnType<typeof FilmGPU.create>> }
+const figs = [...document.querySelectorAll('figure')]
+const main = tag('main')
+const clock = tag('time')
+const time = tag('input')
+const modes = document.querySelectorAll<HTMLButtonElement>('button[data-mode]')
+const mark = (el: Element, on: boolean) => el.setAttribute('aria-pressed', String(on))
 const prefs = Film.load()
 let current = 0,
-  mode = matchMedia('(min-width:1000px)').matches ? 'time' : 'solo',
+  mode: Mode = matchMedia('(min-width:1000px)').matches ? 'time' : 'solo',
   minute = 1080,
   wiping = 0.5,
   run = false
-let device,
-  src,
-  view,
-  panes,
-  stamp = 0,
+let renderer: Renderer | undefined
+let source: { texture: GPUTexture; view: GPUTextureView } | undefined
+let stamp = 0,
   queued = false,
   busy = false,
   dirty = false,
   serial = 0
 const center = () => mode !== 'time' && mode !== 'intensity'
 function size() {
-  if (!src) return
+  if (!source) return
+  const src = source.texture
   const stack = getComputedStyle(main).flexDirection === 'column'
   const cols = !stack && !center() ? 3 : 1,
     rows = stack && !center() ? 3 : 1
@@ -36,12 +39,13 @@ function size() {
     el.hidden = center() && i !== 1
     el.style.width = w + 'px'
     el.style.height = Math.round(w / r) + 'px'
-    el.querySelector('figcaption').hidden = center()
+    tag('figcaption', el).hidden = center()
   })
 }
 function paint() {
   queued = false
-  if (!src || busy || !dirty || document.hidden) return
+  if (!source || !renderer || busy || !dirty || document.hidden) return
+  const { device, draw, panes } = renderer
   dirty = false
   const base = Film.profile(minute, prefs)
   const original = Film.profile(minute, { day: 0, night: 0 })
@@ -57,21 +61,21 @@ function paint() {
       mode === 'time'
         ? ['12:00  暗红', Film.timeLabel(minute) + '  试映', '22:00  雪线'][i]
         : ['原画', '当前设置', '满强度'][i]
-    const caption = figs[i].querySelector('figcaption')
+    const caption = tag('figcaption', figs[i])
     caption.innerHTML = '<b>' + name + '</b> ' + pct
     const pane = panes[i]
     const split = mode === 'wipe' ? wiping : 0
     const key = [serial, p.blend, p.amount, split].join('/')
     if (key === pane.key) continue
     const cmd = device.createCommandEncoder()
-    pane.draw(cmd, view, pane.ctx.getCurrentTexture().createView(), p, { split })
+    draw(cmd, source.view, pane.ctx.getCurrentTexture().createView(), p, { split })
     device.queue.submit([cmd.finish()])
     sent = true
     pane.key = key
   }
   if (sent) {
     busy = true
-    device.queue.onSubmittedWorkDone().then(() => {
+    void device.queue.onSubmittedWorkDone().then(() => {
       busy = false
       if (dirty) request()
     }, fail)
@@ -87,18 +91,18 @@ function request() {
 function update() {
   const p = Film.profile(minute, prefs)
   clock.textContent = Film.timeLabel(minute)
-  $('time').value = minute
-  $('time').setAttribute('aria-valuetext', clock.textContent)
+  time.value = String(minute)
+  time.setAttribute('aria-valuetext', clock.textContent)
   $('amount').textContent = '强度 ' + Math.round(p.amount * 100) + '%'
-  $('wipe').setAttribute('aria-valuenow', Math.round(wiping * 100))
-  $('wipe').querySelector('i').style.left = wiping * 100 + '%'
+  $('wipe').setAttribute('aria-valuenow', String(Math.round(wiping * 100)))
+  tag('i', wipe).style.left = wiping * 100 + '%'
   request()
 }
-function show(m) {
+function show(m: Mode) {
   mode = m
   main.classList.toggle('multi', !center())
   $('wipe').hidden = mode !== 'wipe'
-  all('nav button').forEach((b) => mark(b, b.dataset.mode === m))
+  modes.forEach((b) => mark(b, b.dataset.mode === m))
   size()
   update()
 }
@@ -110,12 +114,12 @@ function pause() {
   mark($('auto'), false)
   $('auto').textContent = '播放一天'
 }
-function set(m) {
+function set(m: number) {
   pause()
   minute = (1440 + m) % 1440
   update()
 }
-function play(now) {
+function play(now: number) {
   if (!run) return
   const dt = Math.max(0, Math.min(0.2, (now - stamp) / 1000))
   stamp = now
@@ -134,10 +138,10 @@ $('auto').onclick = () => {
   $('auto').textContent = '暂停'
   requestAnimationFrame(play)
 }
-$('time').oninput = (e) => set(+e.target.value)
+time.oninput = () => set(time.valueAsNumber)
 $('faders').innerHTML = Film.controls(prefs)
 $('faders').oninput = (e) => {
-  if (Film.adjust(e.target, prefs)) update()
+  if (e.target instanceof HTMLInputElement && Film.adjust(e.target, prefs)) update()
 }
 $('reset').onclick = () => {
   Object.assign(prefs, Film.defaults)
@@ -146,14 +150,19 @@ $('reset').onclick = () => {
   wiping = 0.5
   set(1080)
 }
-for (const b of all('[data-t]')) b.onclick = () => set(+b.dataset.t)
-for (const b of all('[data-mode]')) b.onclick = () => show(b.dataset.mode)
-function slide(n) {
+for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-t]'))
+  b.onclick = () => set(Number(b.dataset.t))
+for (const b of modes)
+  b.onclick = () => {
+    const next = b.dataset.mode
+    if (next === 'time' || next === 'intensity' || next === 'solo' || next === 'wipe') show(next)
+  }
+function slide(n: number) {
   wiping = Math.max(0, Math.min(1, n))
   update()
 }
 const wipe = $('wipe')
-function position(e) {
+function position(e: PointerEvent) {
   const rect = wipe.getBoundingClientRect()
   slide((e.clientX - rect.left) / rect.width)
 }
@@ -166,12 +175,12 @@ wipe.onpointermove = (e) => {
 }
 wipe.ondblclick = () => slide(0.5)
 window.onkeydown = (e) => {
-  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (e.target instanceof HTMLInputElement || e.ctrlKey || e.altKey || e.metaKey) return
   if (e.key === 'Escape') {
     show('solo')
     pause()
   }
-  if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
+  if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault()
     $('auto').click()
   }
@@ -182,59 +191,48 @@ window.onkeydown = (e) => {
     e.preventDefault()
   }
 }
-async function scene(i) {
-  if (!panes) return
+async function scene(i: number) {
+  if (!renderer) return
   const token = ++serial
   const img = new Image()
-  img.src = frames[i]
+  img.src = frames[i].src
   await img.decode()
   if (token !== serial) return
-  src?.destroy()
-  const size = [img.naturalWidth, img.naturalHeight]
-  src = device.createTexture({
-    size,
-    format: 'rgba8unorm',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-  })
-  device.queue.copyExternalImageToTexture({ source: img }, { texture: src }, size)
-  view = src.createView()
-  panes.forEach((p) => {
-    p.canvas.width = src.width
-    p.canvas.height = src.height
-    p.key = null
+  const texture = upload(renderer.device, img)
+  source?.texture.destroy()
+  source = { texture, view: texture.createView() }
+  renderer.panes.forEach((p) => {
+    p.canvas.width = texture.width
+    p.canvas.height = texture.height
+    p.key = undefined
   })
   current = i
-  all('#views button').forEach((b, k) => mark(b, k === i))
+  buttons.forEach((b, k) => mark(b, k === i))
   $('status').hidden = true
   show(mode)
 }
-function fail(e) {
+function fail(e: unknown) {
   pause()
   $('status').hidden = false
-  $('status').textContent = '请使用支持 WebGPU 的浏览器。' + String(e?.message || e).slice(0, 150)
+  $('status').textContent = '请使用支持 WebGPU 的浏览器。' + message(e).slice(0, 150)
 }
 async function start() {
   const adapter = await navigator.gpu?.requestAdapter()
   if (!adapter) throw Error('需要 WebGPU。')
-  device = await adapter.requestDevice()
+  const device = await adapter.requestDevice()
   const format = navigator.gpu.getPreferredCanvasFormat()
-  device.onuncapturederror = (e) => fail(e.error)
-  device.lost.then(fail)
+  device.addEventListener('uncapturederror', (e) => fail(e.error))
+  void device.lost.then(fail)
   const draw = await FilmGPU.create(device, format)
-  panes = figs.map((el) => {
-    const canvas = el.querySelector('canvas')
-    const ctx = canvas.getContext('webgpu')
-    ctx.configure({ device, format, alphaMode: 'opaque' })
-    return { canvas, ctx, draw }
+  const panes = figs.map((el) => {
+    const canvas = tag('canvas', el)
+    return { canvas, ctx: configure(canvas, device, format) }
   })
+  renderer = { device, draw, panes }
   await scene(current)
   new ResizeObserver(size).observe(main)
 }
-for (const [i, t] of titles.entries()) {
-  const b = document.createElement('button')
-  b.innerHTML = '<span>' + t + '</span>'
-  b.style.backgroundImage = 'url(' + frames[i] + ')'
-  b.onclick = () => scene(i).catch(fail)
-  $('views').append(b)
-}
-start().catch(fail)
+const buttons = frameButtons($('views'), (i) => {
+  void scene(i).catch(fail)
+})
+void start().catch(fail)
