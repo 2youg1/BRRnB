@@ -1,7 +1,10 @@
+import type { WorldState as State } from './state'
+import type { Issue } from './incidents'
+import { missedCall } from './freight-call.ts'
 import type { BrowserGame } from './browser'
 import type { PlaySession } from './play-session'
 import type { CityViews } from './city-views'
-import { cash, fee, act, icon, row, tag, line, note, label, primary, money, timeLeft } from './ui-kit.ts'
+import { cash, fee, act, icon, row, tag, line, note, label, primary, timeLeft } from './ui-kit.ts'
 export function createStageViews(game: BrowserGame, session: PlaySession, cityViews: CityViews) {
   const {
     AIAccount,
@@ -22,24 +25,23 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
     Rhinitis,
     Trades,
     W,
-    Icon,
+    Icon: I,
   } = game
-  const I = Icon
-  const { when, day, clock, date, power, holidays, hm } = W
-  const { playing, cfg, slot } = session
+  const { when, day, clock, date, power, hm } = W
+  const holidays: Readonly<Partial<Record<number, string>>> = W.holidays
+  const { cfg, slot } = session
   const { ui, town, ribbonLink, battery } = cityViews
   const heroPhoto = (id?: number, role?: Parameters<typeof Expressions.photo>[2]) =>
-    Expressions.photo(playing(), id, role)
+    Expressions.photo(session.playing(), id, role)
   function card() {
-    const s = playing()
+    const s = session.playing()
+    const observation =
+      s.rhinitis && s.rhinitis.burden >= 33 && Frost.sensation(s) < 3
+        ? Rhinitis.symptom(s.rhinitis)
+        : Exposure.status(s)
     return act(
       'nav:vitals',
-      heroPhoto() +
-        '<span><b>享平　·　' +
-        clock(s.t) +
-        '　身体观察</b><small>' +
-        (s.rhinitis?.burden >= 33 && Frost.sensation(s) < 3 ? Rhinitis.symptom(s.rhinitis) : Exposure.status(s)) +
-        '</small></span>',
+      heroPhoto() + '<span><b>享平　·　' + clock(s.t) + '　身体观察</b><small>' + observation + '</small></span>',
       'mood'
     )
   }
@@ -52,8 +54,8 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
       Masthead.view(slot.value, { act, I })
     )
   }
-  function hud() {
-    const s = playing()
+  function hud(s: State) {
+    const today = day(s)
     const m = date(s.t),
       w = W.weather(s)
     return (
@@ -66,9 +68,9 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
       ' ' +
       m.week +
       '<br>第 ' +
-      day(s) +
+      today +
       ' 天 ' +
-      (holidays[day(s)] || '') +
+      (holidays[today] || '') +
       '</span>' +
       (s.mode === 'office' ? '</button>' : '</div>') +
       act(
@@ -91,7 +93,7 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
     )
   }
   function porch() {
-    const s = playing()
+    const s = session.playing()
     if (s.prologue) return Arrival.view(s, ui, heroPhoto)
     return (
       '<div class="porch-line">' +
@@ -101,9 +103,9 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
     )
   }
   function office() {
-    const s = playing()
+    const s = session.playing()
     return (
-      hud() +
+      hud(s) +
       Desk.view(s, ui) +
       Arrival.scene(s, heroPhoto, Object.keys(s.items)) +
       '<div class="leave">' +
@@ -114,52 +116,72 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
   }
   const stationIcon =
     '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="currentColor"><path d="M3 9h3v7H3zM8 4h3v17H8zM13 7h3v11h-3zM18 10h3v5h-3z"/></svg>'
-  function incidents(list = W.issues(playing())) {
-    const s = playing()
+  function incident(s: State, e: Issue) {
+    let text = e.body
+    if (!e.major) {
+      const checkIn = e.type === 'paper' ? Incidents.paper(s) : null
+      text += checkIn
+        ? ' 首次装货或理货多等 ' + e.delay + ' 分钟，持工牌签到只需 ' + checkIn.delay + ' 分钟。'
+        : ' 额外用时 ' + e.delay + ' 分钟。'
+    }
+    const remedy =
+      e.type === 'tire'
+        ? row('workshop:call:' + e.key, e.remedy, '联系流动师傅 · 共 ' + e.min + ' 分钟', fee(e.price), 'tool')
+        : row('resolve:' + e.key + ':cash', e.remedy, e.min + ' 分钟', fee(e.price))
+    const repair =
+      e.major && e.tool ? row('resolve:' + e.key + ':self', '自己动手修理', '工具箱 · 155 分钟', '', 'tool') : ''
+    return (
+      '<article>' +
+      label(e.title) +
+      tag(e.major ? date(e.at).md + ' 起' : '今天') +
+      note(text) +
+      remedy +
+      repair +
+      '</article>'
+    )
+  }
+  function incidents(list?: readonly Issue[]) {
+    const s = session.playing()
     return (
       Pressures.view(s, ui) +
-      list
-        .map(
-          (e) =>
-            '<article>' +
-            label(e.title) +
-            tag(e.major ? date(e.at).md + ' 起' : '今天') +
-            note(
-              e.body +
-                (e.major
-                  ? ''
-                  : e.type === 'paper'
-                    ? ' 首次装货或理货多等 ' +
-                      e.delay +
-                      ' 分钟，持工牌签到只需 ' +
-                      Incidents.paper(s).delay +
-                      ' 分钟。'
-                    : ' 额外用时 ' + e.delay + ' 分钟。')
-            ) +
-            (e.type === 'tire'
-              ? row(
-                  'workshop:call:' + e.key,
-                  e.remedy,
-                  '联系流动师傅 · 共 ' + e.min + ' 分钟',
-                  fee(e.price),
-                  'tool'
-                )
-              : row('resolve:' + e.key + ':cash', e.remedy, e.min + ' 分钟', fee(e.price))) +
-            (e.tool ? row('resolve:' + e.key + ':self', '自己动手修理', '工具箱 · 155 分钟', '', 'tool') : '') +
-            '</article>'
-        )
-        .join('') +
+      (list ?? W.issues(s)).map((e) => incident(s, e)).join('') +
       primary('close', '先这样过')
     )
   }
+  function currentTask(s: State) {
+    if (s.bench || s.shift) {
+      const name = s.bench?.job.name || (s.shift?.academy ? Academy.plan(s).name : Trades.all[s.loc].name)
+      return act('nav:shift', I('clock') + name + ' · 继续当班' + I('arrow'), 'activejob')
+    }
+    if (s.job) {
+      const instruction = s.loaded
+        ? '去交付'
+        : missedCall(s, power(s).usable)
+          ? '未接来电'
+          : hm(s.job.close * 60) + ' 前到场'
+      return act('nav:job', I('box') + s.job.name + '　' + instruction + I('arrow'), 'activejob')
+    }
+    if (s.parcel) {
+      const face = Faces.all[s.parcel.id]
+      if (face?.kind === 'errand')
+        return act(
+          'nav:person:' + s.parcel.id,
+          I('box') + face.parcel + ' · ' + when(s.parcel.until) + ' 前',
+          'activejob'
+        )
+    }
+    return CatView.map(s, ui)
+  }
   function city() {
-    const s = playing()
-    const job = s.job
+    const s = session.playing()
     const left = !s.phoneOff && power(s).usable && AIAccount.countdown(s)
-    const news = W.pressures(s).concat(W.issues(s))
-    const unread = Pressures.recent(s, Math.max(0, s.t - W.D)) || news.some((e) => e.at > s.t - W.D)
+    const since = s.t - W.D
+    const unread =
+      Pressures.recent(s, Math.max(0, since)) ||
+      W.pressures(s).some((e) => e.at > since) ||
+      W.issues(s).some((e) => e.at > since)
     return (
-      hud() +
+      hud(s) +
       '<div class="field-tools">' +
       Kitbag.feelings(s, { act, I }) +
       Atlas.key('pin') +
@@ -167,36 +189,7 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
       '</div>' +
       Atlas.view(s) +
       '<div class="bottom">' +
-      (s.bench || s.shift
-        ? act(
-            'nav:shift',
-            I('clock') +
-              (s.bench?.job.name || (s.shift.academy ? Academy.plan(s).name : Trades.all[s.loc].name)) +
-              ' · 继续当班' +
-              I('arrow'),
-            'activejob'
-          )
-        : job
-          ? act(
-              'nav:job',
-              I('box') +
-                job.name +
-                '　' +
-                (s.loaded
-                  ? '去交付'
-                  : missedCall(s, power(s).usable)
-                    ? '未接来电'
-                    : hm(job.close * 60) + ' 前到场') +
-                I('arrow'),
-              'activejob'
-            )
-          : s.parcel
-            ? act(
-                'nav:person:' + s.parcel.id,
-                I('box') + Faces.all[s.parcel.id].parcel + ' · ' + when(s.parcel.until) + ' 前',
-                'activejob'
-              )
-            : CatView.map(s, ui)) +
+      currentTask(s) +
       '<div class="dock">' +
       [
         ['area:' + s.loc, 'street', '街边'],
@@ -237,8 +230,8 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
     )
   }
   function ending() {
-    const s = playing()
-    return Coda.view(s, { act, primary, row, line, I, cash, timeLeft, town, ribbonLink, note })
+    const s = session.playing()
+    return Coda.view(s, { act, line, I, cash, timeLeft, town, ribbonLink, note })
   }
   return { card, city, ending, heroPhoto, incidents, office, porch, title }
 }
