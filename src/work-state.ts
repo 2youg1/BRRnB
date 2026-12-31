@@ -90,7 +90,6 @@ export type BenchState = {
 }
 export type WorkState = WorldState
 export type Listing = { open: boolean; notice: string; remaining: number; end: number }
-export type Review = { reason: string; energy: number; open: boolean }
 export type WorkUi = Omit<StoreUi, 'row'> & {
   row(this: void, action: string, title: string, text?: string, value?: string, icon?: string): string
   timeLeft(this: void, minutes: number): string

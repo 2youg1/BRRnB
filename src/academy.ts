@@ -138,8 +138,6 @@ export function createAcademy(services: Services) {
       finish,
       listing,
       academy: true,
-      allowed: true,
-      requirement: '当天登记',
       until: day * D + 6.5 * H,
     })
     return {
