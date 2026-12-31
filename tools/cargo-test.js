@@ -3,9 +3,12 @@
 const assert = require('node:assert/strict')
 const { layout } = require('../fixtures/winter.json')
 require('../game/cargo.js')
+require('../game/dock.js')
+const { Dock } = globalThis
 const { plan, view } = globalThis.Cargo
 
-function checkLoading({ length, width, bed, locker, cages, free }) {
+function checkLoading(deck) {
+  const { length, width, bed, locker, rack, cages, free } = deck
   const occupied = new Set()
   function mark({ x, y, w, h }, sliding) {
     assert.ok(x >= 0 && y >= 0 && x + w <= length && y + h <= width)
@@ -19,7 +22,13 @@ function checkLoading({ length, width, bed, locker, cages, free }) {
   }
   if (bed) mark(bed, false)
   if (locker) mark(locker, false)
+  if (rack) mark(rack, false)
+  const p = { plan: { ...deck, load: cages.map((_, number) => ({ number })) }, boxes: [] }
   for (const cage of cages) {
+    assert.equal(Dock.fit(p, cage), '')
+    assert.ok(Dock.positions(p, Number(cage.w < cage.h)).some(({ x, y }) => x === cage.x && y === cage.y))
+    p.boxes.push(cage)
+    assert.match(Dock.fit(p, cage), /号笼挡着/)
     assert.deepEqual([cage.w, cage.h].sort(), [...layout.cargo].sort())
     mark(cage, true)
   }
@@ -35,14 +44,17 @@ for (const { id, floor, expected } of layout.vehicles) {
       const empty = plan(mode, locker, 0, id)
       assert.deepEqual([empty.length, empty.width], floor)
       if (i < baseline.length) assert.equal(empty.capacity, expected[i][j], [id, mode, locker].join('/'))
-      const full = plan(mode, locker, empty.capacity, id)
-      for (let n = 0; n <= empty.capacity + 1; n++) {
-        const loaded = plan(mode, locker, n, id)
-        assert.equal(loaded.fits, n <= empty.capacity)
-        assert.equal(loaded.cages.length, Math.min(n, empty.capacity))
-        assert.deepEqual(loaded.cages, full.cages.slice(0, n))
-        checkLoading(loaded)
-        verified++
+      for (const rail of ['wall', 'tail']) {
+        const full = plan(mode, locker, empty.capacity, id, rail)
+        assert.ok(full.capacity <= empty.capacity)
+        for (let n = 0; n <= full.capacity + 1; n++) {
+          const loaded = plan(mode, locker, n, id, rail)
+          assert.equal(loaded.fits, n <= full.capacity)
+          assert.equal(loaded.cages.length, Math.min(n, full.capacity))
+          assert.deepEqual(loaded.cages, full.cages.slice(0, n))
+          checkLoading(loaded)
+          verified++
+        }
       }
       if (id === 'thin') {
         const rendered = view(mode, locker, empty.capacity)
@@ -61,6 +73,18 @@ assert.equal(plan('folded', 'rear', 2).fits, true)
 assert.equal(plan('bag', 'rear', 1).fits, false)
 assert.equal(plan('roll', 'rear', 1).fits, true)
 
+const tail = { plan: plan('roll', 'rear', 2, 'thin', 'tail'), boxes: [] }
+assert.match(Dock.fit(tail, Dock.shape(8, 2, 0)), /车外/)
+assert.match(Dock.fit(tail, Dock.shape(0, 1, 0)), /寝具/)
+assert.match(Dock.fit(tail, Dock.shape(2, 1, 0)), /尾架/)
+assert.match(Dock.fit(tail, Dock.shape(2, 3, 0)), /工具箱/)
+assert.equal(Dock.fit(tail, Dock.shape(0, 2, 0)), '')
+assert.equal(Dock.fit(tail, Dock.shape(7, 2, 0)), '')
+assert.deepEqual(plan('roll', 'front', 3).cages, [
+  { x: 0, y: 2, w: 6, h: 4 },
+  { x: 6, y: 0, w: 6, h: 4 },
+  { x: 6, y: 4, w: 6, h: 4 },
+])
 const temporary = plan('flat', 'front', 2)
 temporary.cages[0].x = -1
 checkLoading(plan('flat', 'front', 2))

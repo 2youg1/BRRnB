@@ -1,3 +1,4 @@
+import { arrange, cellCm, clearanceCm, shortSide, shortVan } from '../../game/cargo-space.js'
 import { validWater, personal, sizes, initial, tickWater, drink } from './routine.js'
 import { span, fasteners, wiring } from './spans.js'
 export const faces = { F: '地板', L: '左壁', R: '右壁', T: '厢顶' }
@@ -670,37 +671,25 @@ export function cargo(s, lines = routes(s)) {
         obstacles.push({ ...boxForRun(a, b, hose ? 0.75 : 0.1), name: line.name })
       }
     }
-  const candidates = [],
-    blocks = new Map()
-  for (let x = 0; x <= 36; x += 4)
-    for (let y = 0; y <= 16; y += 4)
-      for (const [w, d] of [
-        [24, 16],
-        [16, 24],
-      ]) {
-        if (x + w > 52 || y + d > 32) continue
-        const c = { x, y, w, d, z: 0, h: 22 }
-        const clear = { ...c, w: 52 - x }
-        let ok = true
-        for (const o of obstacles)
-          if (hits(o, clear)) {
-            blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: o.x + o.w > 36 })
-            ok = false
-          }
-        if (ok) candidates.push(c)
-      }
-  let cages = []
-  function fit(chosen, next) {
-    if (chosen.length > cages.length) cages = chosen
-    for (let i = 0; i < next.length && cages.length < 4 && chosen.length + next.length - i > cages.length; i++) {
-      const c = next[i]
-      fit(
-        [...chosen, c],
-        next.slice(i + 1).filter((other) => !hits(c, other))
-      )
-    }
-  }
-  fit([], candidates)
+  const unit = cellCm / 5
+  const h = clearanceCm / 5
+  const [length, width] = shortVan
+  const floor = obstacles
+    .filter((o) => o.x < length * unit && o.z < h && o.z + o.h > 0)
+    .map((o) => ({ x: o.x / unit, y: o.y / unit, w: o.w / unit, h: o.d / unit, source: o }))
+  const blocks = new Map()
+  const tail = length - shortSide
+  const cells = arrange(length, width, floor, ({ source: o, x, w }) => {
+    blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: x + w > tail })
+  })
+  const cages = cells.map((c) => ({
+    x: c.x * unit,
+    y: c.y * unit,
+    w: c.w * unit,
+    d: c.h * unit,
+    z: 0,
+    h,
+  }))
   return {
     cages,
     capacity: cages.length,
