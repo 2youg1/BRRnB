@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import * as Schema from 'effect/Schema'
 import baseline from '../fixtures/season-replay.json' with { type: 'json' }
 import project from '../package.json' with { type: 'json' }
-import { isWorldCommand, Slot, W, WorldSeed } from '../src/core.ts'
+import { Slot, W, WorldSeed, WorldCommandSchema } from '../src/core.ts'
 import type { Seed, StepResult, WorldCommand, WorldState } from '../src/core.ts'
 
 const bot = createRequire(import.meta.url)('./season-bot.js') as {
@@ -23,7 +23,6 @@ const bot = createRequire(import.meta.url)('./season-bot.js') as {
 
 const natural = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
-const command = Schema.declare<WorldCommand>(isWorldCommand)
 const outcome = Schema.Tuple([Schema.NullOr(Schema.String), natural, natural, Schema.Int, natural, natural])
 const point = Schema.Struct({
   day: natural,
@@ -38,7 +37,7 @@ const trace = Schema.Struct({
   commit: Schema.String,
   version: Schema.String,
   node: Schema.String,
-  commands: Schema.NonEmptyArray(Schema.Tuple([command, outcome])),
+  commands: Schema.NonEmptyArray(Schema.Tuple([WorldCommandSchema, outcome])),
   ends: Schema.Record(Schema.String, point),
   summary: Schema.Struct({
     days: natural,

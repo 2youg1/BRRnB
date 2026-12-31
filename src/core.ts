@@ -21,5 +21,5 @@ export type {
 
 export { W }
 export type { OpeningScene } from './calendar'
-export { isWorldCommand } from './commands.ts'
+export { isWorldCommand, WorldCommandSchema } from './commands.ts'
 export const { WorldSeed, Slot } = globalThis as typeof globalThis & { WorldSeed: SeedApi; Slot: SlotApi }

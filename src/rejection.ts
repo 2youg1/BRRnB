@@ -1,7 +1,14 @@
-export class RuleRejection extends Error {}
+import * as Data from 'effect/Data'
+
+export class RuleRejection extends Data.TaggedError('RuleRejection')<{ message: string }> {
+  static from(cause: unknown) {
+    if (cause instanceof RuleRejection) return cause
+    throw cause
+  }
+}
 
 export function reject(reason?: string): never {
-  throw new RuleRejection(reason || '这项服务暂不可用。')
+  throw new RuleRejection({ message: reason || '这项服务暂不可用。' })
 }
 
 export function assertRule(condition: unknown, reason?: string): asserts condition {

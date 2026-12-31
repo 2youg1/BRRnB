@@ -1,3 +1,4 @@
+import * as Result from 'effect/Result'
 import { end } from './calendar.ts'
 import { notifyRelease } from './freight-call.ts'
 import type { WorldCommand } from './commands'
@@ -134,13 +135,16 @@ export function createStep<P, Delay>(rules: StepRules<P, Delay>) {
   }
 
   return function step(state: WorldState, ...args: WorldCommand): StepResult {
-    const s = fork(state)
-    try {
-      turn(state, s, args)
-    } catch (error) {
-      if (!(error instanceof RuleRejection)) throw error
-      return { s: state, error: error.message, events: [] }
-    }
-    return commit(state, s, args)
+    const next = Result.try({
+      try: () => {
+        const draft = fork(state)
+        turn(state, draft, args)
+        return draft
+      },
+      catch: RuleRejection.from,
+    })
+    return Result.isSuccess(next)
+      ? commit(state, next.success, args)
+      : { s: state, error: next.failure.message, events: [] }
   }
 }

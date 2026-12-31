@@ -1,58 +1,30 @@
+import * as Schema from 'effect/Schema'
+import * as Option from 'effect/Option'
 import { isMove } from './handling.ts'
 import type { VenueKey } from './venues'
 
-type Field<T> = (value: unknown) => value is T
-type ArgumentsOf<T extends readonly Field<unknown>[]> = T extends readonly [
-  Field<infer Head>,
-  ...infer Tail extends readonly Field<unknown>[],
-]
-  ? undefined extends Head
-    ? [Head?, ...ArgumentsOf<Tail>]
-    : [Head, ...ArgumentsOf<Tail>]
-  : []
-
-type Numeric = number | `${number}`
-type Scalar = string | number
-type Ticket = {
-  items: Record<string, number>
-  coupon?: boolean
-  express?: boolean
-  plate?: string
-  stamp?: string
-}
-
-const text = (v: unknown): v is string => typeof v === 'string'
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
-const numeric = (v: unknown): v is Numeric =>
-  finite(v) || (text(v) && /^-?\d+$/.test(v) && Number.isFinite(Number(v)))
-const scalar = (v: unknown): v is Scalar => text(v) || finite(v)
-const optional =
-  <T>(check: Field<T>) =>
-  (v: unknown): v is T | null | undefined =>
-    v == null || check(v)
-const record = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype
-const question = (v: unknown): v is { text: string; id?: string } =>
-  record(v) &&
-  text(v.text) &&
-  (v.id === undefined || text(v.id)) &&
-  Object.keys(v).every((k) => k === 'text' || k === 'id')
-const ticket = (v: unknown): v is Ticket =>
-  record(v) &&
-  record(v.items) &&
-  Object.values(v.items).every(finite) &&
-  (v.coupon === undefined || typeof v.coupon === 'boolean') &&
-  (v.express === undefined || typeof v.express === 'boolean') &&
-  (v.plate === undefined || text(v.plate)) &&
-  (v.stamp === undefined || text(v.stamp)) &&
-  Object.keys(v).every((k) => ['items', 'coupon', 'express', 'plate', 'stamp'].includes(k))
-const order = (v: unknown): v is Ticket | Scalar => scalar(v) || ticket(v)
-const subscription = (v: unknown): v is Numeric | { tier: Numeric; days?: number } =>
-  numeric(v) ||
-  (record(v) &&
-    numeric(v.tier) &&
-    (v.days === undefined || finite(v.days)) &&
-    Object.keys(v).every((k) => k === 'tier' || k === 'days'))
+const text = Schema.String
+const finite = Schema.Finite
+const integerText = Schema.declare<`${number}`>(
+  (v): v is `${number}` => typeof v === 'string' && /^-?\d+$/.test(v) && Number.isFinite(Number(v))
+)
+const numeric = Schema.Union([finite, integerText])
+const scalar = Schema.Union([text, finite])
+const optional = <T extends Schema.Top>(field: T) => Schema.optional(Schema.NullOr(field))
+const plain = Schema.makeFilter((v: object) => Object.getPrototypeOf(v) === Object.prototype)
+const question = Schema.Struct({ text, id: Schema.optional(text) }).check(plain)
+const ticket = Schema.Struct({
+  items: Schema.Record(text, finite).check(plain),
+  coupon: Schema.optional(Schema.Boolean),
+  express: Schema.optional(Schema.Boolean),
+  plate: Schema.optional(text),
+  stamp: Schema.optional(text),
+}).check(plain)
+const order = Schema.Union([scalar, ticket])
+const subscription = Schema.Union([
+  numeric,
+  Schema.Struct({ tier: numeric, days: Schema.optional(finite) }).check(plain),
+])
 
 const action = [text, optional(scalar)] as const
 const selection = [numeric, optional(scalar)] as const
@@ -144,7 +116,7 @@ const commands = {
   cabin: action,
   air: [optional(text), optional(scalar)],
   heatkit: action,
-  move: [isMove],
+  move: [Schema.declare(isMove)],
   curtain: [text],
   shelter: [text],
   room: [optional(scalar)],
@@ -174,12 +146,20 @@ const commands = {
 
 export type CommandName = keyof typeof commands
 export type WorldCommand = {
-  [K in CommandName]: [command: K, ...args: ArgumentsOf<(typeof commands)[K]>]
+  [K in CommandName]: [command: K, ...args: Schema.Tuple<(typeof commands)[K]>['Type']]
 }[CommandName]
 
+const decoders = new Map(
+  Object.entries(commands).map(
+    ([name, fields]) =>
+      [name, Schema.decodeUnknownOption(Schema.Tuple(fields), { onExcessProperty: 'error' })] as const
+  )
+)
+
 export function isWorldCommand(value: unknown): value is WorldCommand {
-  if (!Array.isArray(value) || !text(value[0]) || !Object.hasOwn(commands, value[0])) return false
-  const fields = commands[value[0] as CommandName]
-  if (value.length > fields.length + 1) return false
-  return fields.every((check, i) => check(value[i + 1]))
+  if (!Array.isArray(value) || typeof value[0] !== 'string') return false
+  const decode = decoders.get(value[0])
+  return !!decode && Option.isSome(decode(value.slice(1)))
 }
+
+export const WorldCommandSchema = Schema.declare<WorldCommand>(isWorldCommand)
