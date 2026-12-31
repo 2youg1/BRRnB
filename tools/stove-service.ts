@@ -20,9 +20,12 @@ function first(s: State, ...[cmd, a, b]: Command) {
     [mode, ...ids.map((id) => s.pantry?.lots.find((l) => l.key === id && l.until > s.t)?.id || 0)].join('-')
   )
 }
-function command(s: State, ...args: Command) {
+function command(s: State, ...args: Command | []) {
   const q = s.cooking
-  if (!q) return first(s, ...args)
+  if (!q) {
+    if (!args.length) throw new Error('没有可继续的烹饪任务')
+    return first(s, ...args)
+  }
   const p = Stove.replay(q)
   if (p.cell) return p.fed ? go('seal', q.id) : p.plugged ? go('feed', q.id) : go('plug')
   if (p.wash) {
@@ -61,7 +64,7 @@ function command(s: State, ...args: Command) {
   if (!p.fire) return go('flame', p.tap ? 1 : 2)
   return go('stir')
 }
-function visit(s: State, step: TryStep, ...args: Command) {
+function visit(s: State, step: TryStep, ...args: Command | []) {
   for (let i = 0; i < 100; i++) {
     const action = command(s, ...args)
     const after = step(s, ...action)

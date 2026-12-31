@@ -39,3 +39,9 @@ export function playVisit(visit: (next: TryStep) => void) {
   })
   return { ...required(last), events }
 }
+
+export function sleepPlan(...args: Parameters<typeof runtime.W.sleepPlan>) {
+  const plan = runtime.W.sleepPlan(...args)
+  if (!('kind' in plan)) throw new Error(plan.issue)
+  return plan
+}
