@@ -15,6 +15,7 @@ type Dependencies = {
   Metabolism: { locked(s: State): boolean }
   Solvency: { deadline(s: State): number }
 }
+const milkVan = 'm15'
 type Detail = Record<string, [string, string, string[], boolean] | [string, string]>
 
 type Settlement = Pick<Actions, 'assert' | 'note' | 'L'>
@@ -126,7 +127,8 @@ export function createMotors(deps: Dependencies) {
         noise !== 'quiet',
       ],
     }
-    return { p, plate, hooks, key, side, seam, patch, code, noise, details }
+    const sticker = id === milkVan && (!s.garage?.milkSticker || s.motorsShift?.tool?.sticker === true)
+    return { p, plate, hooks, key, side, seam, patch, code, noise, details, sticker }
   }
   const spots = { plate: [33, 48], tyre: [23, 72], paint: [56, 44], seam: [89, 53], lining: [72, 30] }
   const fields = ['tyre', 'paint', 'seam', 'lining']
@@ -602,7 +604,17 @@ export function createMotors(deps: Dependencies) {
       u.reply = tools[spot][0]
       return
     }
-    if (a === 'probe') return examine(u, b, details, api)
+    if (a === 'probe') {
+      examine(u, b, details, api)
+      if (u.id === milkVan && u.spot === 'lining' && !s.garage?.milkSticker) {
+        const tool = required(u.tool)
+        if (reveal(u.spot, tool)) {
+          required(s.garage).milkSticker = true
+          tool.sticker = true
+        }
+      }
+      return
+    }
     if (a === 'match') {
       api.assert(
         u.spot === 'plate' && reveal(u.spot, required(u.tool)) && ['0', '1', '2'].includes(b),
@@ -686,6 +698,7 @@ export function createMotors(deps: Dependencies) {
   }
   function validChecks(s: State) {
     const g = s.garage
+    if (g?.milkSticker !== undefined && g.milkSticker !== true) return false
     if (g?.seep !== undefined) {
       const bill = recentPurchase(s.l.entries)
       if (
@@ -828,6 +841,12 @@ export function createMotors(deps: Dependencies) {
           !int(u.tool.y, 0, 100) ||
           !int(u.tool.progress, 0, tools[u.spot][3])
         : u.tool !== null) ||
+      (u.tool?.sticker !== undefined &&
+        (u.tool.sticker !== true ||
+          !s.garage.milkSticker ||
+          u.id !== milkVan ||
+          u.spot !== 'lining' ||
+          !reveal('lining', u.tool))) ||
       !unique(u.shots, Object.keys(frames)) ||
       u.target !== '' ||
       u.peeled !== undefined ||

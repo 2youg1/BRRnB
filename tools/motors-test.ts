@@ -1,4 +1,5 @@
 import type { WorldState as State, WorldCommand } from '../src/core'
+import { onMilkRoute } from '../src/milk-route.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import { transact, drive as around, probe } from './motors-service.ts'
@@ -195,6 +196,47 @@ function sort(s: State) {
   deny(ok, 'ink', '11.43/42.56/61.27/85.67')
   corrupt(ok, (x) => (required(x.motorsShift).ink = '0.0'))
   return ok
+}
+{
+  const id = 'm15'
+  const meet = go(visit(id), 'meet', id)
+  assert.equal(Y.vehicle(meet, id).name, '白桦 52')
+  const inspect = (s: State) => go(s, 'light', Y.spots.lining.join('.'))
+  const first = inspect(meet)
+  const part = go(first, 'probe', '49.82/49.51')
+  assert.equal(part.garage?.milkSticker, undefined)
+  assert.ok(Y.detail(part, id).sticker)
+  deny(part, 'probe', '49.32/100.111')
+  const found = go(part, 'probe', '49.32')
+  assert.equal(found.garage?.milkSticker, true)
+  assert.ok(Y.detail(found, id).sticker)
+  assert.equal(found.t, first.t)
+  assert.deepEqual(found.l, first.l)
+  const another = go(inspect(found), 'probe', probe.lining)
+  assert.ok(!Y.detail(another, id).sticker)
+  assert.equal(another.motorsShift?.reply, found.motorsShift?.reply)
+  const left = go(found, 'leave')
+  assert.ok(left.garage?.milkSticker)
+  const count = W.zones.length
+  for (const day of [1, 2, 100]) {
+    let visits = 0
+    for (let hour = 0; hour < 24; hour++) {
+      const t = (day - 1) * W.D + hour * W.H
+      for (const zone of W.zones.keys()) {
+        const before = onMilkRoute({ seed: first.seed, t }, zone, count)
+        if (before) visits++
+        assert.equal(onMilkRoute({ seed: first.seed, t: t + W.H - 1 }, zone, count), before)
+        assert.equal(onMilkRoute({ seed: left.seed, garage: left.garage, t }, zone, count), false)
+      }
+    }
+    assert.equal(visits, 2)
+  }
+  corrupt(found, (x) => {
+    delete required(x.garage).milkSticker
+  })
+  corrupt(left, (x) => {
+    Reflect.set(required(x.garage), 'milkSticker', 'true')
+  })
 }
 const base = city()
 deny(base, 'meet', 'm00')
