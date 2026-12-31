@@ -1,9 +1,9 @@
 import { onLid } from './luggage'
-import * as V from '../prototypes/cabin/layout.js'
-import { fasteners, wiring } from '../prototypes/cabin/spans.js'
+import * as V from './cabin/layout.ts'
+import { fasteners, wiring } from './cabin/spans.ts'
 import { ownedFittings, carriedFasteners, currentPlan } from './fitout'
 import type { WorldState } from './state'
-import { contactSize, type FitItem, type FitCircuit, type FitLink, type FitFace, type FitType } from './fit-space'
+import { contactSize, type FitItem, type FitCircuit, type FitFace, type FitType } from './fit-space'
 import type { FitCommand } from './fit-command'
 import type { Survey } from './vehicle'
 import { cast, bench } from './angles'
@@ -23,7 +23,7 @@ let lifetime: AbortController | undefined
 let toolsOpen = false
 export function cabinEditor(
   panels: HTMLElement,
-  s: WorldState,
+  state: WorldState | null,
   read: () => Survey,
   run: Run,
   feedback: (value: string) => void
@@ -31,10 +31,11 @@ export function cabinEditor(
   lifetime?.abort()
   lifetime = undefined
   const bay = panels.querySelector<HTMLElement>('.cg-bay')
-  if (!bay) {
+  if (!bay || !state) {
     toolsOpen = false
     return
   }
+  const s = state
   lifetime = new AbortController()
   const { signal } = lifetime
   const find = (query: string) => bay.querySelector<HTMLElement>(query)!
@@ -204,7 +205,7 @@ export function cabinEditor(
   }
   function wire(circuit: FitCircuit) {
     clear()
-    const config = wiring(circuit) as FitLink
+    const config = wiring(circuit)
     const link = V.circuits[circuit]
     const choices = carriedFasteners(s)
     if (!choices.length) config.gap = 0
@@ -214,7 +215,7 @@ export function cabinEditor(
     const endpoint = (t: FitType | 'pack') =>
       t === 'pack' ? handSymbol('wire') + '驻车电源座' : miniature(t) + names[t].name
     function refresh(focus?: string) {
-      const from = endpoint(config.feed === 'strip' ? 'strip' : (link[0] as FitType | 'pack'))
+      const from = endpoint(config.feed === 'strip' ? 'strip' : link[0])
       const feed =
         alternate && own('cell')
           ? button('feed', from, () => {
@@ -236,7 +237,7 @@ export function cabinEditor(
         : ''
       const ends = button('connect', '接上', () => run({ _tag: 'Wire', circuit, ...config }), 'cg-action')
       work.innerHTML = `<div class="cg-wiring" data-circuit="${circuit}">
-        ${feed}<b>${link[2]}</b><span>${endpoint(link[1] as FitType)}</span>
+        ${feed}<b>${link[2]}</b><span>${endpoint(link[1])}</span>
       </div><div class="cg-keys"><button type="button" data-dismiss>松手</button>${gap}${mount}${ends}</div>`
       work.hidden = false
       work

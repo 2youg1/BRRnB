@@ -1,5 +1,5 @@
 import * as Schema from 'effect/Schema'
-import { types, faces, circuits } from '../prototypes/cabin/layout.js'
+import { types, faces, circuits } from './cabin/layout.ts'
 
 const keys = <K extends string>(record: Record<K, unknown>) => Schema.Literals(Object.keys(record) as [K, ...K[]])
 const integer = Schema.Int

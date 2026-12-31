@@ -1,14 +1,14 @@
 # 让同一辆车再过一次冬
 
-[整季脚本](../tools/season-bot.js)只为测试安排操作。回放从新局开始，把每条输入原样交给 [W.step](../src/core.ts)。它不会读玩家目录，也不用当前设备的旧存档。浏览器测试使用临时端口和新建的浏览器上下文。
+[整季脚本](../tools/season-bot.ts)只为测试安排操作。回放从新局开始，把每条输入原样交给 [W.step](../src/core.ts)。它不会读玩家目录，也不用当前设备的旧存档。浏览器测试使用临时端口和新建的浏览器上下文。
 
 ## 复查一个改动
 
-准备 Node.js 24、Bun 1.5 和 Python 3.12。先在仓库根目录执行 `bun install --frozen-lockfile`。快速定位用 `node tools/replay-test.js`。完整复查用以下命令。
+准备 Node.js 24、Bun 1.5 和 Python 3.12。先在仓库根目录执行 `bun install --frozen-lockfile`。快速定位用 `node tools/replay-test.ts`。完整复查用以下命令。
 
 ```sh
 bun run replay
-bun run build
+bun run build:test
 python -m pip install playwright==1.62.0
 python -m playwright install chromium
 bun run replay:browser

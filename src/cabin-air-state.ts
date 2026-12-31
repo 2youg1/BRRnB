@@ -68,8 +68,6 @@ export const isCabinAir = Schema.is(air)
 type Entry = PowerEntry & { airKit?: { lot: number; zone: number } }
 export interface CabinState extends VehiclePowerState {
   l: Omit<VehicleLedger, 'entries'> & { entries: Entry[] }
-  parking?: { hold?: unknown; zone: number }
-  campBay?: unknown
   lodging?: string
   recline?: boolean
   transit?: boolean

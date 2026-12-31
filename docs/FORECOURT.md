@@ -40,13 +40,13 @@
 
 ## 规则与复测
 
-[站内动作与结算](../game/forecourt.js) · [车道和枪架](../game/forecourt-art.js) · [站场布置](../game/forecourt-room.js) · [指针和键盘](../game/forecourt-control.js) · [路耗与电表](ENERGY.md) · [驾驶室](DRIVING.md)
+[站内动作与结算](../src/forecourt.ts) · [车道和枪架](../src/forecourt-art.ts) · [站场布置](../src/forecourt-room.ts) · [指针和键盘](../src/forecourt-control.ts) · [路耗与电表](ENERGY.md) · [驾驶室](DRIVING.md)
 
 电流档位、泡沫、接枪顺序和联供凭条都是游戏规则。现实操作请遵循车辆和站内指引。
 
 ```sh
-node tools/forecourt-test.js
-node tools/energy-test.js
-bun run build
+node tools/forecourt-test.ts
+node tools/energy-test.ts
+bun run build:test
 python -B tools/forecourt-test.py
 ```

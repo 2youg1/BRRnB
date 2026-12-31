@@ -6,9 +6,9 @@
 
 ## 三个边界
 
-- [Slot](../game/slot.js) 管理一份可玩的进度。每次动作成功立即调用 `write`，包括花费为零、模拟时刻不变的动作。读取完整世界用 `Slot.open().value`，生成可移植文件用 `Slot.exportText(state)`。不要直接复制浏览器里的单个键作为备份。
+- [Slot](../src/slot.ts) 管理一份可玩的进度。每次动作成功立即调用 `write`，包括花费为零、模拟时刻不变的动作。读取完整世界用 `Slot.open().value`，生成可移植文件用 `Slot.exportText(state)`。不要直接复制浏览器里的单个键作为备份。
 - [历史编码](../src/save-journal.ts) 只处理本机数据。日记 `history`、行程 `trail` 和流水 `l.entries` 共计不足 1,536 行时直接写完整世界。长局将三列已有记录放进只读历史，主记录写入当前世界及三列的新增部分。每次写入都与独立保存的记录逐行核对，连同嵌套内容和字段顺序。旧行有变、列缩短或累计新增超过 256 行时重新生成历史。可变的世界对象与对照记录不共享引用。
-- [存储事务](../src/save-store.ts) 仅使用同步的本机存储。先写入新历史并确认内容，再用一次 `setItem` 替换主记录，最后轮换备用副本。主备使用各自的历史，正常保留两份，换代时可能短暂多一份。回读时先核对历史编号、长度和校验值，再拼回三列，最后通过 [世界](../game/world.js)、[账目](../game/ledger.js)和[充电](../game/charging.js)校验。校验值用于发现意外损坏，不能证明内容可信。
+- [存储事务](../src/save-store.ts) 仅使用同步的本机存储。先写入新历史并确认内容，再用一次 `setItem` 替换主记录，最后轮换备用副本。主备使用各自的历史，正常保留两份，换代时可能短暂多一份。回读时先核对历史编号、长度和校验值，再拼回三列，最后通过 [世界](../src/world.ts)、[账目](../src/ledger.ts)和[充电](../src/charging.ts)校验。校验值用于发现意外损坏，不能证明内容可信。
 
 ## 恢复与隐私
 
@@ -29,17 +29,17 @@
 ## 复现
 
 ```sh
-node tools/slot-test.js
-node tools/slot-archive-test.js
-node tools/slot-archive-test.js --bench
-bun run build
+node tools/slot-test.ts
+node tools/slot-archive-test.ts
+node tools/slot-archive-test.ts --bench
+bun run build:test
 python -B tools/save-test.py
 bun run replay:browser --paced
 ```
 
-[存档测试](../tools/slot-test.js)检查旧档、手工导入、回滚和窗口竞争。[长局测试](../tools/slot-archive-test.js)在历史换代的每个存储变更点截取副本模拟中断，另测主档提交后备份尚未轮换时再损坏一片、两份容量、权限变化和零时间操作。[浏览器测试](../tools/save-test.py)覆盖窄屏大字、静音减动、键盘标记、双窗口、重开后完整导出与分享、用文件在独立浏览器环境继续、损坏恢复和放弃清理。
+[存档测试](../tools/slot-test.ts)检查旧档、手工导入、回滚和窗口竞争。[长局测试](../tools/slot-archive-test.ts)在历史换代的每个存储变更点截取副本模拟中断，另测主档提交后备份尚未轮换时再损坏一片、两份容量、权限变化和零时间操作。[浏览器测试](../tools/save-test.py)覆盖窄屏大字、静音减动、键盘标记、双窗口、重开后完整导出与分享、用文件在独立浏览器环境继续、损坏恢复和放弃清理。
 
-可选的 `--bench` 在 Node 24.22.3 上用数字种子 2030 与 [prepared 策略](../tools/season-bot.js)推进整季，每个成功动作写入内存中的存储替身，每个日末重新打开并比较完整导出。V0.2.0 路线共 11,467 个成功动作，其中 6,903 个未改变模拟时刻。下表累计每次传给 `setItem` 的值长度，单位为 UTF-16 代码单元。旧方案按同一输入逐次序列化、跳过重复状态、累计新旧两份完整值计算。
+可选的 `--bench` 在 Node 24.22.3 上用数字种子 2030 与 [prepared 策略](../tools/season-bot.ts)推进整季，每个成功动作写入内存中的存储替身，每个日末重新打开并比较完整导出。V0.2.0 路线共 11,467 个成功动作，其中 6,903 个未改变模拟时刻。下表累计每次传给 `setItem` 的值长度，单位为 UTF-16 代码单元。旧方案按同一输入逐次序列化、跳过重复状态、累计新旧两份完整值计算。
 
 | 范围 | 双完整快照 | 分段存档 | 写入量减少 |
 | --- | ---: | ---: | ---: |

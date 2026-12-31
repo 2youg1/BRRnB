@@ -1,9 +1,9 @@
 import { connections, timerSeconds } from './fit-energy.ts'
 import { onLid, pack, unpack, packedCorrectly } from './luggage.ts'
 import * as Result from 'effect/Result'
-import * as V from '../prototypes/cabin/layout.js'
-import { folded, foldRoom } from '../prototypes/cabin/motion.js'
-import { fasteners } from '../prototypes/cabin/spans.js'
+import * as V from './cabin/layout.ts'
+import { folded, foldRoom } from './cabin/motion.ts'
+import { fasteners } from './cabin/spans.ts'
 import type { FitCommand } from './fit-command'
 import {
   putItem,

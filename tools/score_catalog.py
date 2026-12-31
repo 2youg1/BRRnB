@@ -88,7 +88,9 @@ def main():
         m3u.extend([f"#EXTINF:{t['duration']:.3f},{t['id']:02d} · {t['title']}", Path(t['src']).name])
     write(args.dest / 'game' / 'ost' / '上南泽.m3u8', '\n'.join(m3u) + '\n')
     write(args.dest / 'fixtures' / 'audio-checks.json', dump(checks))
-    write(args.dest / 'game' / 'tracks.js', 'globalThis.Tracks = ' + dump(tracks))
+    catalog = args.dest / 'src' / 'tracks.ts'
+    write(catalog, "import type { Track } from './track'\n\nexport const Tracks: readonly Track[] = " + dump(tracks))
+    subprocess.run(['bun', 'fmt', '--no-script', str(catalog)], cwd=ROOT, check=True)
     print(len(tracks), 'tracks', round(sum(t['duration'] for t in tracks), 3), 's including MP3 padding')
     print(round(sum(c['duration'] for c in checks), 6), 's decoded', sum(c['bytes'] for c in checks), 'bytes')
 

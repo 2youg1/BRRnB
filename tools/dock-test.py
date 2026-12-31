@@ -249,7 +249,7 @@ def touch(browser, url, _work):
 
 
 def fleet(browser, url, work):
-    saves = json.loads(subprocess.check_output(["node", str(Path(__file__).with_name("fleet-service.js"))]))
+    saves = json.loads(subprocess.check_output(["node", str(Path(__file__).with_name("fleet-service.ts"))]))
     game = Game(browser, url, 1440, 864)
     page, go, hit = game.page, game.go, game.button
     page.evaluate("window.sameDock = true")

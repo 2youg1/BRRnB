@@ -3,11 +3,11 @@ import { lighting, drinkLight, type CoachModel } from './coach-model'
 import { assemble, cabinScene } from './coach-parts'
 import { visibleGrip, faceGrip, cast, picture, bench, preset, type Camera, type Orbit } from './angles'
 import type { CabinStage, EngineScript, Motion, VehicleRenderer } from './coachwork'
-import { xyz } from '../prototypes/cabin/fittings.js'
+import { xyz } from './cabin/fittings.ts'
 import type { Truck } from './vehicle'
-import { playback, animateScene } from '../prototypes/cabin/motion.js'
+import { playback, animateScene, type Movement } from './cabin/motion.ts'
 import { putItem } from './fit-space'
-import { pos } from '../prototypes/cabin/layout.js'
+import { pos } from './cabin/layout.ts'
 import { alignBerth } from './berth-projection'
 import { control } from './cabin-touch'
 
@@ -71,11 +71,7 @@ function createVehicle(): VehicleRenderer {
     let stamp = 0
     let signature = '',
       fast = false
-    const movement: {
-      current: Truck['fitout']
-      open: boolean
-      moving?: import('./coach-model').CoachScene['moving']
-    } = { current: t.fitout, open: true }
+    const movement: Movement = { current: t.fitout, open: true }
     const carry = !still && prior?.locker && t.locker ? prior.locker.x - t.locker.x : 0
     const startTime = performance.now()
     if (carry) host.dataset.moving = ''
@@ -163,7 +159,7 @@ function createVehicle(): VehicleRenderer {
           damp: t.dampness,
           lamp: lighting(scene, view.leaves),
           cup: drinkLight(scene),
-          wet: boots ? [...xyz(pos(boots) as [number, number, number]), t.dampness] : [0, 0, 0, 0],
+          wet: boots ? [...xyz(pos(boots)), t.dampness] : [0, 0, 0, 0],
           seconds: 0,
           motor: t.motor,
         }

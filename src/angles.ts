@@ -1,5 +1,5 @@
 import type { FitItem } from './fit-space'
-import { dx, dy, dz, base } from '../prototypes/cabin/fittings.js'
+import { dx, dy, dz, base } from './cabin/fittings.ts'
 import type { Frame } from './coach-pass'
 import type { YardView } from './dock-view'
 import type { CoachView, CoachSolid } from './coach-model'

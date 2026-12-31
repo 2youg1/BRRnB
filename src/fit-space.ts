@@ -1,53 +1,21 @@
 import { interior, plan } from './cargo-space.ts'
-import {
-  cargoFloor,
-  circuits,
-  put,
-  remove,
-  dimensions,
-  footprint,
-  type faces,
-  type types,
-} from '../prototypes/cabin/layout.js'
-import type { fasteners } from '../prototypes/cabin/spans.js'
+import { cargoFloor, circuits, put, remove, dimensions, footprint } from './cabin/layout.ts'
 import type { DockBox, DockDeck, DockRail, DockVehicle } from './dock-state'
 import type { Bedding, Locker } from './handling'
 
-export type FitType = keyof typeof types
-export type FitFace = keyof typeof faces
-export type FitCircuit = keyof typeof circuits
-export type FitFix = Exclude<keyof typeof fasteners, 'screw'>
-export type FitPin = { at: [number, number, number]; fix: FitFix }
-export type FitLink = {
-  feed: 'strip' | 'cell'
-  rigid: boolean
-  gap: number
-  fix: FitFix
-  pins: FitPin[]
-}
-export type FitItem = {
-  id: number
-  t: FitType
-  f: FitFace
-  u: number
-  v: number
-  z: number
-  a: number
-  b: number
-  fold: boolean
-  turn: number
-  mode?: number
-}
-export type FitWater = Record<'left' | 'serving' | 'heat' | 'tea' | 'wet' | 'melt' | 'byBed', number>
-export type PackedThing = { id: number; t: 'mug' | 'flask'; u: number; v: number; turn: number }
-export type FitPlan = {
-  boxed?: PackedThing[]
-  items: FitItem[]
-  links: Partial<Record<FitCircuit, FitLink>>
-  serial: number
-  pack: boolean
-  water?: FitWater
-}
+export type {
+  FitType,
+  FitFace,
+  FitCircuit,
+  FitFix,
+  FitPin,
+  FitLink,
+  FitItem,
+  FitWater,
+  PackedThing,
+  FitPlan,
+} from './cabin/layout'
+import type { FitPlan, FitItem, FitCircuit } from './cabin/layout'
 export type FitObstacle = DockBox & Readonly<{ name: string; id?: number; baseCm: number }>
 
 type Layout = Pick<DockDeck, 'obstacles' | 'fittedMat'>

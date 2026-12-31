@@ -5,7 +5,7 @@ type Ramp = ReturnType<typeof shape>
 type Contact = 'stop' | 'left' | 'right' | 'lane' | ''
 type Motion = { car: Pose; bump: Contact }
 
-function shape(truck: Vehicle, slot: Bay) {
+function shape<T extends Bay>(truck: Vehicle, slot: T) {
   const { sign, turn, ticks, lead } = slot
   const angle = sign * turn * 0.16
   const head = truck.front + 74
@@ -87,7 +87,7 @@ function roll(g: Ramp, p: Pose, input: number): Motion {
   }
   return { car, bump: '' }
 }
-export function trackVehicle(vehicle: Vehicle, slot: Bay, moves: readonly number[]) {
+export function trackVehicle<T extends Bay>(vehicle: Vehicle, slot: T, moves: readonly number[]) {
   const g = shape(vehicle, slot)
   let result: Motion = { car: g.initial, bump: '' }
   for (const input of moves) result = roll(g, result.car, input)

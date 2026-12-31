@@ -1,6 +1,4 @@
-import W from '../game/world.js'
-import '../game/slot.js'
-import type { SeedApi, SlotApi } from './state'
+import { Simulation } from './rules.ts'
 
 export type { CommandName, WorldCommand } from './commands'
 export type {
@@ -19,7 +17,7 @@ export type {
   WorldState,
 } from './state'
 
-export { W }
+export const simulation = new Simulation()
+export const { W, WorldSeed, Slot } = simulation
 export type { OpeningScene } from './calendar'
 export { isWorldCommand, WorldCommandSchema } from './commands.ts'
-export const { WorldSeed, Slot } = globalThis as typeof globalThis & { WorldSeed: SeedApi; Slot: SlotApi }

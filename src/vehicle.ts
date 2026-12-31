@@ -1,6 +1,6 @@
 import type { CabinAirApi } from './cabin-air'
 import { boxOnline, heating } from './fit-energy.ts'
-import { types } from '../prototypes/cabin/layout.js'
+import { types } from './cabin/layout.ts'
 import { unit, type Fitting, type Furniture } from './coachwork.ts'
 import type { DockBoard, DockBox, DockDeck, DockKit, DockVehicle } from './dock-state'
 import { slack } from './dock-rules.ts'

@@ -2,16 +2,16 @@ import { readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 
 const suites = readdirSync('tools')
-  .filter((file) => file.endsWith('-test.js'))
+  .filter((file) => file.endsWith('-test.ts'))
   .sort()
 for (const file of suites) {
   const flags = [
-    'thermal-test.js',
-    'physiology-test.js',
-    'garage-test.js',
-    'exposure-test.js',
-    'pantry-test.js',
-    'frost-test.js',
+    'thermal-test.ts',
+    'physiology-test.ts',
+    'garage-test.ts',
+    'exposure-test.ts',
+    'pantry-test.ts',
+    'frost-test.ts',
   ].includes(file)
     ? ['--integrated']
     : []

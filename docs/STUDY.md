@@ -23,6 +23,6 @@
 
 用世界编号 `BRR-0-2030`。第一天 10:00 在西山大学城从街区进入图书馆，搭客梯上五楼，在冬日文库搜 T01。试错架，再取《隔夜重了多少》。翻页后刷新，续抄到随车本，再按旧票背面看北岸。当天 18:00 到夜校，取 J01，试着取消付款再重来。
 
-- `node tools/study-test.js` 检查[规则](../game/study.js)、375 篇的书架与选句、11 处阅览台、少一分钱、读档、饥饿中断、跨日与第 100 天。
-- `bun run build` 后运行 `python -B tools/study-test.py`。Chromium 覆盖桌面鼠标和键盘、320 × 568 大字触摸模拟、667 × 375 横屏、静音和减动。设置 `STUDY_STILLS` 为截图目录可保存实机画面。
+- `node tools/study-test.ts` 检查[规则](../src/study.ts)、375 篇的书架与选句、11 处阅览台、少一分钱、读档、饥饿中断、跨日与第 100 天。
+- `bun run build:test` 后运行 `python -B tools/study-test.py`。Chromium 覆盖桌面鼠标和键盘、320 × 568 大字触摸模拟、667 × 375 横屏、静音和减动。设置 `STUDY_STILLS` 为截图目录可保存实机画面。
 - 设置 `CHROMIUM` 为支持前进后退缓存的 Chrome 可执行文件路径，设 `STUDY_HISTORY=1` 后重跑浏览器专项。抽书或翻页拖到一半离开页面，后退并松手，书和付款状态应保持原样。

@@ -33,7 +33,7 @@
 
 ```sh
 python -B tools/atlas-paint.py
-node tools/atlas-test.js
+node tools/atlas-test.ts
 python -B tools/atlas-browser.py --web dist/web --out local/atlas-review
 ```
 

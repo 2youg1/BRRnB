@@ -4,13 +4,14 @@ import type { WorldState } from './state'
 
 type First = WorldCommand[1]
 type Second = WorldCommand[2]
-type Dispatch<Api> = (s: WorldState, cmd: CommandName, a: First, b: Second, api: Api) => void
+type Argument<C extends CommandName> = Extract<WorldCommand, [C, ...unknown[]]>[2]
+type Dispatch<Api, C extends CommandName> = (s: WorldState, cmd: C, a: string, b: Argument<C>, api: Api) => void
 type Interaction<Api> = { act(s: WorldState, a: First, b: Second, api: Api): void }
 type ActiveTask<Api> = { act(s: WorldState, cmd: CommandName, a: First, api: Api): void }
 
 type ActionRules<Api> = {
   officeAction(s: WorldState, cmd: CommandName, a: First): void
-  cityAction: Dispatch<Api>
+  cityAction(s: WorldState, args: WorldCommand, api: Api): void
   Venues: {
     active(s: WorldState): string | undefined
     get(name: string): { stop: string; rules: Interaction<Api> } | undefined
@@ -31,7 +32,7 @@ type ActionRules<Api> = {
     eligible(s: WorldState): boolean
     denied: string
   }
-  Physiology: { care: Dispatch<Api> }
+  Physiology: { care: Dispatch<Api, 'tend'> }
   Waterpost: {
     handles(s: WorldState, action: string): boolean
     start(s: WorldState, action: string, api: Api): void
@@ -40,15 +41,15 @@ type ActionRules<Api> = {
     begin(s: WorldState, action: string): void
     attended(s: WorldState, action: string, api: Api): void
   }
-  Exposure: { act: Dispatch<Api> }
-  Kitchen: { act: Dispatch<Api> }
-  Platform: { act: Dispatch<Api> }
+  Exposure: { act: Dispatch<Api, 'care'> }
+  Kitchen: { act: Dispatch<Api, 'kitchen'> }
+  Platform: { act: Dispatch<Api, 'platform'> }
   Provisions: Interaction<Api>
   Resale: { use(s: WorldState, a: string, api: Api, b: Second): void }
   Bench: ActiveTask<Api> & { protect(s: WorldState, minutes: number): void }
 }
 
-export function createAction<Api>(api: Api, rules: ActionRules<Api>) {
+export function createAction<Api>(api: Api, rules: ActionRules<NoInfer<Api>>) {
   const { Venues, Admission, Metabolism, Driving, Benefits, Waterpost, Complications, Bench } = rules
 
   function prepare(s: WorldState, [cmd, a, b]: WorldCommand) {
@@ -75,7 +76,7 @@ export function createAction<Api>(api: Api, rules: ActionRules<Api>) {
       reject(Metabolism.stop(s))
   }
 
-  function care(s: WorldState, a: string, b: Second) {
+  function care(s: WorldState, a: string, b: Argument<'care'>) {
     if (Waterpost.handles(s, a)) return Waterpost.start(s, a, api)
     if (a === 'shelter' || a === 'aid') assertRule(Benefits.eligible(s), Benefits.denied)
     const before = s.t
@@ -124,6 +125,6 @@ export function createAction<Api>(api: Api, rules: ActionRules<Api>) {
     )
     const venue = Venues.get(cmd)
     if (venue) return venue.rules.act(s, a, b, api)
-    return rules.cityAction(s, cmd, a, b, api)
+    return rules.cityAction(s, args, api)
   }
 }

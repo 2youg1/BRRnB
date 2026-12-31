@@ -18,4 +18,4 @@
 
 保留北岸的 B2 取件联，开到渔港市场再下单。两个街区可以各有一个 B2，回到原街区才能取相应的货。读旧档按取件联上的柜号开门，同一自提点不能把一格同时发给两单。
 
-[平台规则](../src/platform.ts)负责报价、通知和签收入袋，[现场规则](../src/pickup.ts)分配格口并记录清点进度，[读档时](../src/platform-order.ts)按门牌和格口核对取件联。执行 `node tools/platform-test.js` 和 `node tools/pickup-test.js`。网页构建后执行 `python -B tools/pickup-test.py`，截图在 `local/`。该专项随 `bun run browser` 和 `bun run verify` 执行。
+[平台规则](../src/platform.ts)负责报价、通知和签收入袋，[现场规则](../src/pickup.ts)分配格口并记录清点进度，[读档时](../src/platform-order.ts)按门牌和格口核对取件联。执行 `node tools/platform-test.ts` 和 `node tools/pickup-test.ts`。网页构建后执行 `python -B tools/pickup-test.py`，截图在 `local/`。该专项随 `bun run browser` 和 `bun run verify` 执行。

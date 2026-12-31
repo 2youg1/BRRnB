@@ -1,42 +1,43 @@
+import type { Send } from './room-elements'
 import type { WorldCommand } from './commands'
 import type { WorldEvent, WorldState } from './state'
 import { active, venueKeys, type VenueKey } from './venues.ts'
 
-type Scene = WorldState & {
-  bench?: unknown
-  shift?: unknown
-  hikeShift?: { from: boolean }
-  transitShift?: { kind: string }
-  mobileShift?: { plan: string }
-  outpatientShift?: { origin: string }
-  havenShift?: { focus: number }
-  airwaveShift?: { from: 'radio' | 'cabin' }
+export function roomText(value: WorldCommand[1] | WorldCommand[2]) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }
-
-type Clock = (ms: number) => WorldState | boolean
-type Dispatch = (action: string) => void
+type VenueUi = Pick<
+  typeof import('./ui-kit'),
+  'act' | 'cash' | 'row' | 'note' | 'line' | 'label' | 'timeLeft' | 'fee' | 'primary'
+> & {
+  travel(zone: number): string
+  I: typeof import('./icons').Icon
+}
+export type VenuePage = [title: string, content: string]
+export type Confirmation = [title: string, message: string, button: string] | null
+export type VenueClock = (elapsed: number | string) => WorldState | boolean
 interface Controller {
   enter(state: WorldState): void
-  view(state: WorldState, ui: unknown): [string, string]
-  mount(same: boolean, still: boolean, clock: Clock, send: Dispatch): void
+  view(state: WorldState, ui: VenueUi): VenuePage
+  mount(same: boolean, still: boolean, clock: VenueClock, send: Send): void
   pause?(): void
   after(previous: WorldState, state: WorldState, args: WorldCommand, events: WorldEvent[]): void
   select(state: WorldState, action: string, value: string): void
-  confirm?(state: WorldState, action: string, value: string): [string, string, string] | null
+  confirm?(state: WorldState, action: string, value: string): Confirmation
   value?(state: WorldState, action: string, value: string): string
   reject?(reason: string): boolean
   readonly continuous?: boolean
 }
 type RoomName = `${Capitalize<Exclude<VenueKey, 'kitchen' | 'retrofit'>> | 'Stove' | 'PowerBay'}Room`
 type Host = Record<RoomName, Controller> & {
-  Study: { exit(s: Scene, where: unknown): string[] }
-  Hike: { urgent(s: Scene): boolean }
-  Airwave: { parked(s: Scene): boolean }
-  Mobile: { service(shift: { plan: string }): boolean }
+  Study: { exit(s: WorldState, where: unknown): string[] }
+  Hike: { urgent(s: WorldState): boolean }
+  Airwave: { parked(s: WorldState): boolean }
+  Mobile: { service(shift: NonNullable<WorldState['mobileShift']>): boolean }
   Camp: { ticket(kind: string): boolean }
 }
 
-type Leaving = { old: Scene; state: Scene; args: WorldCommand; area: string }
+type Leaving = { old: WorldState; state: WorldState; args: WorldCommand; area: string }
 type Exit = (turn: Leaving) => string[] | undefined
 type Descriptor = {
   room: Controller
@@ -167,7 +168,7 @@ export function createVenueViews(host: Host) {
     registry.set(key, Object.freeze({ skin: key, ...panel }))
   }
   const get = (key: string | undefined) => (key === undefined ? undefined : registry.get(key))
-  function destination(old: Scene, state: Scene, args: WorldCommand) {
+  function destination(old: WorldState, state: WorldState, args: WorldCommand) {
     const from = get(active(old))
     const turn = { old, state, args, area: 'area:' + state.loc }
     const target = from?.exit?.(turn)
@@ -187,8 +188,8 @@ export function createVenueViews(host: Host) {
     same: boolean,
     still: boolean,
     blocked: boolean,
-    clock: Clock,
-    send: Dispatch
+    clock: VenueClock,
+    send: Send
   ) {
     const token = ++revision
     panel.room.mount(

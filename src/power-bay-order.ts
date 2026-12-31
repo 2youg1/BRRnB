@@ -60,7 +60,6 @@ export type Job = WorkOrder['a']
 export type Site = typeof site.Type
 export type Ticket = Pick<WorkOrder, 'a' | 'at' | 'loc' | 'lot'> & Partial<Pick<WorkOrder, 'paid' | 'side'>>
 export interface BayState extends VehiclePowerState {
-  tank?: { raw: number }
   refueling?: boolean
   airCharging?: boolean
 }

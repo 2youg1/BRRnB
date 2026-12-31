@@ -10,7 +10,7 @@ web = runpy.run_path(str(Path(__file__).with_name('web-test.py')))
 
 
 def prepare(game):
-    raw = subprocess.check_output(['node', 'tools/last-order-service.js'], cwd=web['root'])
+    raw = subprocess.check_output(['node', 'tools/last-order-service.ts'], cwd=web['root'])
     s = json.loads(raw)
     game.page.evaluate("""([key,s])=>{
         if(!W.validSave(s))throw Error('末单存档无效')

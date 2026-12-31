@@ -29,7 +29,7 @@ type OpeningRules<P> = {
     leave(s: WorldState, note: Note): void
   }
   Pressures: { draw(seed: Seed, draw: SeedApi['at']): WorldState['pressureTable'] }
-  Checkout: { missing(s: WorldState, item: string): { name: string } | null }
+  Checkout: { missing(s: WorldState, item: string): { name: string } | null | undefined }
   AIAccount: { carry(s: WorldState): void; suspend(s: WorldState): void }
   Parking: { arrive(s: WorldState, zone: number | null, physical: P): void }
   Supply: { tick(s: WorldState): void }

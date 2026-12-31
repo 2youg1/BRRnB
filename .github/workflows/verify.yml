@@ -42,14 +42,14 @@ jobs:
           bun run check
           bun run fmt:check
           bun run test
-          bun prototypes/cabin/layout-test.js
+          bun prototypes/cabin/layout-test.ts
       - name: Compare winter outcomes and restored checkpoints
         if: matrix.suite == 'replay'
         run: bun run replay
       - name: Build the offline game and install Chromium
         if: matrix.suite != 'rules'
         run: |
-          bun run build
+          bun run build:test
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
           python - <<'PY' >> "$GITHUB_ENV"

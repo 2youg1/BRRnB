@@ -49,6 +49,6 @@
 
 ## 规则与回归
 
-[规则](../game/laundry.js)按世界种子、日期、街区和工种派件。进行中保留 `laundryShift`，载入时核对工序、时间和付款记录。已落下的工序自动保存，尚未确认的夹子、喷头和旋钮选择在重载时复位。旧单按原规则重放已经做完的部分，再从当前工序接手。新单用 `laundryShift.drum` 记录新工序从第几步开始。工钱用地点、日期和工种组成唯一流水号。失物夹从工钱流水恢复。[南湾签到联](../game/commute.js)在贴票时把快洗扣款编号写入 `access.cuff`，读档时核对付款与出票时间。旧版的快洗流水仍按原时点认票。现场见[柜台](../game/laundry-room.js)、[工作台](../game/laundry-bench.js)、[像素绘图](../game/laundry-art.js)和[样式](../game/laundry.css)。
+[规则](../src/laundry.ts)按世界种子、日期、街区和工种派件。进行中保留 `laundryShift`，载入时核对工序、时间和付款记录。已落下的工序自动保存，尚未确认的夹子、喷头和旋钮选择在重载时复位。旧单按原规则重放已经做完的部分，再从当前工序接手。新单用 `laundryShift.drum` 记录新工序从第几步开始。工钱用地点、日期和工种组成唯一流水号。失物夹从工钱流水恢复。[南湾签到联](../src/commute.ts)在贴票时把快洗扣款编号写入 `access.cuff`，读档时核对付款与出票时间。旧版的快洗流水仍按原时点认票。现场见[柜台](../src/laundry-room.ts)、[工作台](../src/laundry-bench.ts)、[像素绘图](../src/laundry-art.ts)和[样式](../game/laundry.css)。
 
-运行 `node tools/laundry-test.js` 覆盖两店、跨日代收、兑券、打烊、逐步读档和百日图案可解性。`node tools/commute-test.js` 验证早班快洗、停机、弃单、旧票、到期边界和赶车签到。构建后运行 `python3 -B tools/laundry-test.py` 检查 Chromium 中的拖动、键盘、静音、减动、刷新、转场和 320×568 大字布局。`node tools/wash-test.js` 另查厢垫、误操作、账目、旧单和衣物配方。`python3 -B tools/wash-test.py` 用实际触摸事件和鼠标检查搓洗、偏载、拖动中断、浏览器回退、错领及跨场景往返。可用 `GAME_WEB` 指定网页构建目录。
+运行 `node tools/laundry-test.ts` 覆盖两店、跨日代收、兑券、打烊、逐步读档和百日图案可解性。`node tools/commute-test.ts` 验证早班快洗、停机、弃单、旧票、到期边界和赶车签到。构建后运行 `python3 -B tools/laundry-test.py` 检查 Chromium 中的拖动、键盘、静音、减动、刷新、转场和 320×568 大字布局。`node tools/wash-test.ts` 另查厢垫、误操作、账目、旧单和衣物配方。`python3 -B tools/wash-test.py` 用实际触摸事件和鼠标检查搓洗、偏载、拖动中断、浏览器回退、错领及跨场景往返。可用 `GAME_WEB` 指定网页构建目录。

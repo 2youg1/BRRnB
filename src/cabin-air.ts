@@ -47,7 +47,7 @@ import {
 } from './cabin-air-model.ts'
 import type { MoistureApi } from './moisture'
 
-type Trip = { used: number; blocked: boolean; text: string; from: number; count: number; km: number }
+type Trip = ReturnType<import('./energy').EnergyApi['relocation']>
 type Dependencies = {
   world: CabinClock
   moisture: Pick<MoistureApi, 'tick' | 'summary' | 'use'>
@@ -58,7 +58,7 @@ type Dependencies = {
   retrofitTick(s: State): void
   relocate(s: State): Trip
   reposition(s: State, trip: Trip): void
-  start(s: State, api: CabinActions): void
+  start(s: State): void
 }
 
 const outside = { active: false, high: false, start: 0, end: 0, source: 0 }
@@ -548,7 +548,7 @@ export function createCabinAir(deps: Dependencies) {
     assertRule(action, '没有这项车厢操作。')
     assertRule(!action.reason, action.reason)
     if (action.id === 'vent') return deps.moisture.use(s, 'cabin', 'vent', null, api)
-    if (action.id === 'fit') return deps.start(s, api)
+    if (action.id === 'fit') return deps.start(s)
     if (action.id === 'clear') {
       api.advance(s, 15)
       if (ended(s)) return
@@ -588,7 +588,7 @@ export function createCabinAir(deps: Dependencies) {
     fit,
     kit(s: State) {
       if (noCar(s) || read(s).fan !== 'none') return null
-      return { ...rig, a: 'fan', detail: kitDetail, reason: fitIssue(s, workIssue(s)) }
+      return { ...rig, a: 'fan' as const, detail: kitDetail, reason: fitIssue(s, workIssue(s)) }
     },
     coldTransfer,
     cookIssue,

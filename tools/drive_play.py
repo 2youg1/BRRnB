@@ -1,20 +1,8 @@
-from pathlib import Path
-
-road_inputs = Path(__file__).with_name("follow-route.js").read_text(encoding="utf-8")
-
-
-transit_inputs = Path(__file__).with_name("transit-service.js").read_text(encoding="utf-8")
-
-
 def road_action(page):
-    return page.evaluate("""()=>{const module={};
-    const require = () => {const module={};
-    """ + transit_inputs + """
-    return module.exports}
-    """ + road_inputs + """
+    return page.evaluate("""()=>{
     const state=JSON.parse(localStorage.getItem('shangnanze.2030.game.2'))
     return state.mode==='city' && (state.transitShift || state.journey || (Driving.active(state) && !Exposure.warning(state))) ?
-        module.exports.next(state).join(':') : ''
+        drivingInput(state).join(':') : ''
     }""")
 
 

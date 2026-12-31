@@ -16,7 +16,7 @@ shots.mkdir(exist_ok=True)
 @lru_cache(maxsize=1)
 def charged_car():
     run = subprocess.run(
-        ["node", str(Path(__file__).with_name("electric-fixture.js"))],
+        ["node", str(Path(__file__).with_name("electric-fixture.ts"))],
         capture_output=True, text=True, check=True
     )
     return json.loads(run.stdout)

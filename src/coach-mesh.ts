@@ -1,8 +1,6 @@
-import { tessellate } from '../prototypes/cabin/shapes.js'
+import { tessellate, type Corner } from './cabin/shapes.ts'
 import type { CoachKind } from './coach-model'
-import type { Point } from './coachwork'
 
-type Corner = readonly [position: Point, normal: Point]
 type Mesh = {
   vertices: Float32Array
   indices: Uint16Array | Uint32Array

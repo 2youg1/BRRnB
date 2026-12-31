@@ -4,6 +4,8 @@ import { transform } from '@solidjs/compiler'
 import { spawnSync } from 'node:child_process'
 
 const native = process.argv.includes('--native')
+const test = process.argv.includes('--test')
+if (test && native) throw new Error('Test fixtures cannot be packaged')
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 await mkdir('.cache', { recursive: true })
 if (!(await lstat('.cache')).isDirectory()) throw new Error('Expected a local cache directory')
@@ -20,7 +22,7 @@ function distribute(action: 'prepare' | 'publish') {
 try {
   distribute('prepare')
   const result = await Bun.build({
-    entrypoints: ['src/main.ts'],
+    entrypoints: [test ? 'tools/browser.ts' : 'src/main.ts'],
     target: 'browser',
     format: 'iife',
     minify: true,
@@ -58,6 +60,21 @@ try {
       { stdio: 'inherit' }
     )
     if (res.status !== 0) throw new Error('AOT compilation failed')
+  }
+  if (!native) {
+    for (const dir of ['cabin', 'film']) {
+      const assets = join('.cache', dir)
+      await mkdir(assets, { recursive: true })
+      if (!(await lstat(assets)).isDirectory()) throw new Error('Expected a local preview directory')
+    }
+    const previews = await Bun.build({
+      entrypoints: ['prototypes/cabin/winter.ts', 'prototypes/film/viewer.ts', 'prototypes/film/cycle.ts'],
+      target: 'browser',
+      format: 'esm',
+      root: 'prototypes',
+      outdir: '.cache',
+    })
+    if (!previews.success) throw new AggregateError(previews.logs, 'Preview build failed')
   }
   const size = Bun.file(bundle).size
   distribute('publish')

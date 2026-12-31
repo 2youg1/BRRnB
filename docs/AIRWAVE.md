@@ -21,4 +21,4 @@
 - 车辆在保管点时，车载电台和寝具页都不再提供旧票夹入口。巡查中途代管车辆时，未完成的录音或发信不会记为成功。办好取车手续后可接着用原票。
 - 在固定频道选环线的第一首，听到约 24 秒时进入票夹，转到 96.8 再转回 92.4。收票离座后应从进入前的进度继续播放。
 
-规则检查运行 `node tools/nightmail-test.js`、`node tools/score-test.js` 和 `node tools/airwave-test.js`。构建后用 `python -B tools/airwave-test.py` 检查浏览器里的实际操作。该专项随 `bun run browser` 和 `bun run verify` 执行。触控使用 Chromium 模拟。
+规则检查运行 `node tools/nightmail-test.ts`、`node tools/score-test.ts` 和 `node tools/airwave-test.ts`。构建后用 `python -B tools/airwave-test.py` 检查浏览器里的实际操作。该专项随 `bun run browser` 和 `bun run verify` 执行。触控使用 Chromium 模拟。

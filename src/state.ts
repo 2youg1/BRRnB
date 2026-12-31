@@ -1,3 +1,64 @@
+import type { Berth, StayReceipt } from './winter'
+import type { StreetCatState } from './street-cat'
+import type { FeedProgress } from './linqin'
+import type { Pressure } from './pressures'
+import type { WorkShift, WorkPunch, BenchState, Freight } from './work-state'
+import type { Chats } from './assistant'
+import type { Accounts } from './ai-account'
+import type { LaundryShift } from './laundry'
+import type { InnRoom, InnShift, InnEntry } from './inn'
+import type { LotteryState, LotteryShift } from './lottery'
+import type { VendorState } from './vendor-state'
+import type { Radio, AirwaveShift } from './airwave'
+import type { PostShift } from './post'
+import type { MobileShift, TopUp } from './mobile'
+import type { HikePhoto, HikeShift } from './hike'
+import type { BathShift } from './bath'
+import type { Tender } from './purse'
+import type { CashPacket, TellerShift } from './teller'
+import type { WeeklyBill, LoanPosting } from './ledger'
+import type { ResaleState, SalvageShift } from './resale-state'
+import type { WaterpostShift } from './waterpost'
+import type { HavenShift, HavenCot, ColdRoute } from './haven'
+import type { WorkshopShift } from './workshop'
+import type { OutpatientShift } from './outpatient'
+import type { BarShift } from './mixology'
+import type { DispatchReport, Access } from './dispatch'
+import type { CivicState } from './benefits'
+import type { StudyNote, StudyShift } from './study'
+import type { ComplicationsState } from './complications'
+import type { ClinicState } from './clinic'
+import type { StallsState, HawkerShift } from './stalls'
+import type { IndoorPermit } from './admission'
+import type { RetailShift } from './retail'
+import type { ProduceShift } from './produce'
+import type { Dream } from './repose'
+import type { FrostState } from './frost'
+import type { GarageData, MotorsShift, DealerFields } from './garage-state'
+import type { GalleyShift } from './galley'
+import type { ParkingState, RestBay } from './parking-rules'
+import type { CampBay, CampShift } from './camp'
+import type { LocalHeatState } from './local-heat'
+import type { OutfitState } from './outfit'
+import type { HeatFrame } from './exposure'
+import type { TransitShift } from './transit'
+import type { JourneyRecord } from './driving'
+import type { KitchenState, Cooking } from './kitchen-state'
+import type { MetabolismState } from './metabolism'
+import type { ConditioningState } from './conditioning'
+import type { PhysiologyState, SleepCycle } from './physiology'
+import type { RhinitisState } from './rhinitis'
+import type { EncounterRecord } from './people'
+import type { ProvisionsState } from './provisions'
+import type { Tank } from './energy'
+import type { ForecourtShift, PumpVoucher } from './forecourt'
+import type { GrocerState, PantryState, SupplyState } from './grocer-state'
+import type { WorkloadState } from './workload'
+import type { HabitsState } from './habits'
+import type { Wardrobe } from './fabrics'
+import type { BorrowedPower } from './charging'
+import type { PhoneUse, Handset } from './power'
+import type { HydrationState } from './hydration'
 import type { Cabin, CabinAir } from './cabin-air-state'
 import type { PlatformState, PickupShift } from './platform-state'
 import type { WorkOrder } from './power-bay-order'
@@ -9,7 +70,7 @@ import type { OpeningScene } from './calendar'
 export type Seed = number | string
 export type Scenario = 'start' | 'easy' | 'ice'
 export type StartSettings = { savings?: number; months?: number }
-export type WorldEvent = Readonly<{ at: number; title: string; text: string }>
+export type WorldEvent = Readonly<{ at: number; title: string; text: string }> & { workshopReturn?: string }
 export type TrailEntry = Readonly<{
   start: number
   end: number
@@ -28,8 +89,20 @@ export type LedgerEntry = Readonly<
     notes?: number
     channel?: string
   } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
->
+> &
+  DealerFields &
+  LoanPosting &
+  CashPacket &
+  InnEntry & {
+    stay?: StayReceipt
+    restBay?: RestBay
+    roadside?: string
+    began?: number
+    station?: number
+    topUp?: TopUp
+  }
 export type LedgerState = {
+  vehiclePrincipal?: number
   cash: number
   notes?: number
   debt: number
@@ -37,30 +110,15 @@ export type LedgerState = {
   remainder: number
   closedAt: number | null
   contract: { id: string; principal: number; interest: number; rate: number; at: number } | null
-  bill?: { next: number; portion: number; retry: number; arrears: number } | null
+  bill?: WeeklyBill | null
   pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
   entries: LedgerEntry[]
 }
-type Meal = Readonly<{ at: number; label: string }>
-type Job = {
-  id: string
-  name: string
-  from: number
-  to: number
-  count: number
-  deadline: number
-  callAt?: number
-  replyBy?: number
-}
-export type Incident = Readonly<{
-  key: string
-  type: string
-  variant?: number
-  major: boolean
-  at: number
-  until: number
-}>
-export type WorldState = {
+type Meal = { readonly at: number; readonly label: string; groups?: number; full?: boolean; batch?: number }
+import type { Incident } from './incidents'
+export type { Incident }
+export type WorldState = Wardrobe & {
+  dockShift?: import('./dock-state').DockShift
   schema_version: 1
   hero: string
   seed: Seed
@@ -75,29 +133,20 @@ export type WorldState = {
   sent: Record<string, number>
   labor?: string
   gear?: Record<string, boolean>
-  access?: { soil: number; addressUntil?: number }
-  berth?: { zone: number; at: number; paid: number; ready: number; notified: boolean }
-  civic?: { since: number; auto: boolean; settled: number; savings?: number; months?: number }
+  access?: Access
+  berth?: Berth
+  civic?: CivicState
   legacyPacked?: number
   packingCarry?: number
   firstMorning?: boolean
   done: string[]
-  aiAccount?: { c?: { carried?: boolean }; m?: { carried?: boolean } }
+  aiAccount?: Accounts
   curtain?: { hung: boolean; damp: number }
-  flask?: { apple?: boolean; sips: number; filled: number }
-  shift?: { zone: number; day: number; academy?: boolean }
-  bench?: {
-    step: number
-    segments: number
-    duration: number
-    command: string
-    job: { zone: number }
-    started: number
-    task: unknown
-    cab?: unknown
-  }
+  flask?: { apple?: boolean; sips: number; filled: number; pulp?: number }
+  shift?: WorkShift | null
+  bench?: BenchState | null
   parcel?: { id: number; until: number } | null
-  faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
+  faces?: Record<string, EncounterRecord[]>
   t: number
   loc: number
   seq: number
@@ -114,22 +163,45 @@ export type WorldState = {
   retrofitShift?: WorkOrder
   platform?: PlatformState
   pickupShift?: PickupShift
-  grocer?: { day: number; sold: Record<string, number> }
+  grocer?: GrocerState
+  supply?: SupplyState
+  warming?: boolean | 'lobby' | 'shelter'
   soupStubs?: Record<number, number>
-  kitchen?: { boxes: { bowl?: string }[] }
+  kitchen?: KitchenState
   portableRemainder?: number
-  pantry?: { box: boolean; bag: boolean }
-  provisions?: { goods: Record<string, { qty: number }>; cells: number }
+  pantry?: PantryState
+  provisions?: ProvisionsState
   odor: number
   door: number
   meals: number
   heat: number
   liner: boolean
-  job: Job | null
+  job: Freight | null
   loaded: boolean
   started: number
   warmUntil: number
   brightAt: number
+  pages?: Record<string, number>
+  reading?: boolean
+  thirst?: number
+  hydration?: HydrationState
+  conditioning?: ConditioningState
+  metabolism?: MetabolismState
+  physio?: PhysiologyState
+  rhinitis?: RhinitisState
+  noseNote?: boolean
+  sleepCycle?: SleepCycle
+  sleepStart?: number
+  sleepQuality?: number
+  sleepDebt?: number
+  recline?: boolean
+  restored?: number
+  pauseUntil?: number
+  phoneUse?: PhoneUse
+  handset?: Handset
+  borrowedPower?: BorrowedPower
+  workload?: WorkloadState
+  habits?: HabitsState
   blue: number
   cold: number
   chill?: number
@@ -149,32 +221,93 @@ export type WorldState = {
   trail: readonly TrailEntry[]
   schedule: Incident[]
   cleared: string[]
-  pressureTable: Readonly<{ key: string; at: number; until: number; permanent: boolean }>[]
+  pressureTable: Pressure[]
   eaten: Meal[]
   readings: Meal[]
-  punches: Readonly<{ zone: number; day: number; at: number; gross: number; hit?: boolean }>[]
+  punches: WorkPunch[]
   sleep: Readonly<{ d: number; text: string; at: number }>[]
   palate?: readonly Readonly<{ at: number; parts: Readonly<Record<string, number>>; kcal: number }>[]
   waypoint?: string
-  parking?: { hold?: unknown }
-  journey?: { ticket?: unknown }
-  cooking?: unknown
-  vendor?: { shift?: unknown }
-  barShift?: { customer?: unknown }
+  parking?: ParkingState
+  journey?: JourneyRecord
+  cooking?: Cooking
+  vendor?: VendorState
+  barShift?: BarShift
   phoneOff?: boolean
-  forecourtShift?: { at: number; service: string; route?: unknown }
-  mobileShift?: { plan: string }
-  transitShift?: unknown
-  campShift?: { kind: string; minutes?: number; rest?: '' | 'seat' | 'bed'; head?: '' | 'front' | 'rear' }
-  hawkerShift?: { kind: string }
+  mobileShift?: MobileShift
+  transitShift?: TransitShift
+  campShift?: CampShift
+  hawkerShift?: HawkerShift
   missedJobs?: string[]
-  inside?: { zone: number; floor: number; until?: number } | null
-  innRoom?: { until: number }
+  inside?: { zone: number; floor: number; until?: number; direct?: boolean } | null
+  innRoom?: InnRoom
   asleep?: boolean
   streaming?: boolean
-  workshopShift?: { key: string }
+  workshopShift?: WorkshopShift
   missedCall?: number
-  garage?: { review?: unknown; type?: string }
+  tank?: Tank
+  forecourtShift?: ForecourtShift
+  pumpVoucher?: PumpVoucher
+  pumpShift?: number
+  garage?: GarageData
+  reliefAt?: number
+  heatAt?: number
+  heatLog?: HeatFrame[]
+  outfit?: OutfitState
+  campBay?: CampBay
+  localHeat?: LocalHeatState
+  packUntil?: number
+  galleyShift?: GalleyShift
+  docks?: Record<number, number>
+  stubs?: Record<string, number>
+  motorsShift?: MotorsShift
+  shortSince?: number
+  transit?: boolean
+  frost?: FrostState
+  dream?: Dream
+  produceShift?: ProduceShift
+  retailShift?: RetailShift
+  indoor?: Record<number, IndoorPermit>
+  stalls?: StallsState
+  reports?: Record<number, DispatchReport>
+  breakDay?: number
+  studyShift?: StudyShift
+  studyNotes?: StudyNote[]
+  clinic?: ClinicState
+  complications?: ComplicationsState
+  outpatientShift?: OutpatientShift
+  waterpostShift?: WaterpostShift
+  havenShift?: HavenShift
+  havenCot?: HavenCot
+  coldRoute?: ColdRoute
+  bedPatch?: boolean
+  resale?: ResaleState
+  salvageShift?: SalvageShift
+  tender?: Tender
+  tellerShift?: TellerShift
+  bathShift?: BathShift
+  hikeShift?: HikeShift
+  hikeAlbum?: HikePhoto[]
+  postShift?: PostShift
+  airwave?: Radio
+  airwaveShift?: AirwaveShift
+  nightmail?: number[]
+  lottery?: LotteryState
+  lotteryShift?: LotteryShift
+  innShift?: InnShift
+  shortMark?: number
+  laundryShift?: LaundryShift
+  chats?: Chats
+  badge?: boolean
+  workZone?: number
+  linqin?: FeedProgress
+  lodging?: string
+  tailgateOpen?: boolean
+  refueling?: boolean
+  parked?: boolean
+  cat?: StreetCatState
+  oldRegister?: number
+  refuges?: number[]
   failure: string
   ending?: string
 }
@@ -208,5 +341,5 @@ export interface SeedApi {
   code(seed: Seed): string
   valid(value: unknown): value is Seed
   at: (seed: Seed, index: number, channel?: string, ...keys: Seed[]) => number
-  stream(seed: Seed, channel: string, ...keys: Seed[]): (size: number) => number
+  stream: (seed: Seed, channel: string, ...keys: Seed[]) => (size: number) => number
 }

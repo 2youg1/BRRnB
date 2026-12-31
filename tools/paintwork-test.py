@@ -9,7 +9,7 @@ web = station['suite']
 
 
 def snapshots():
-    return json.loads(subprocess.check_output(['node', str(tools / 'fleet-service.js')]))
+    return json.loads(subprocess.check_output(['node', str(tools / 'fleet-service.ts')]))
 
 
 def paintwork(browser, url, work):

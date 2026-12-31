@@ -1,3 +1,4 @@
+import type { ExposureActions } from './exposure'
 import type { FitObstacle, FitPlan } from './fit-space'
 import type { Bedding, Gear, Move } from './handling'
 import type { Seed, WorldState } from './state'
@@ -117,7 +118,7 @@ export type DockState = WorldState & {
 }
 
 type Note = (s: DockState, title: string, body: string) => void
-export type DockApi = {
+export type DockApi = ExposureActions & {
   arriveTrip(s: DockState): string
   note: Note
   timed(s: DockState, field: 'workMinutes', span: number): void

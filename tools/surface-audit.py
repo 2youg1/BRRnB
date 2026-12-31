@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright, Error as BrowserError
 
 root = pathlib.Path(__file__).resolve().parents[1]
 fixture = """
-for (const id of ['power','cargo','ledger','incidents','world']) require('./game/'+id+'.js')
+const { W, Supply, Rhinitis, Workload } = require('./tools/game.ts').runtime
 const step=(s,...cmd)=>{
  const r=W.step(s,...cmd)
  if(r.error)throw Error(cmd+' '+r.error)
@@ -48,8 +48,8 @@ night.t+=12*W.H
 const blocked={...structuredClone(city),t:night.t,loc:2,lastMeal:night.t,lastRest:night.t}
 blocked.p.charge=0
 Supply.tick(blocked)
-const walk=require('./tools/motors-service.js').hand(city,'sell')
-const checked=require('./tools/shelter-service.js').play({...structuredClone(city),loc:2},'winter','register').s
+const walk=require('./tools/motors-service.ts').hand(city,'sell')
+const checked=require('./tools/shelter-service.ts').play({...structuredClone(city),loc:2},'winter','register').s
 const helpful=step(step(city,'aiPlan','c'),'ask','c',{id:'n01',text:'在哪能泡这碗面？'})
 const frank=step(step(city,'aiPlan','m'),'ask','m',{text:'下班了，陪我说会儿话。'})
 const scenes={office,city,resold,member,school,queue,tasks,journey,clinic,ticket,neighbor,lottery:resold,kit:city,night,blocked,walk,checked,assistant:city,helpful,frank}
@@ -121,19 +121,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def inventory():
-    folder = root/"game"
-    ui = (folder/"ui.js").read_text()
-    chunk = ui[ui.index('function pane('):ui.index("function drawPanel(")]
-    cases = re.findall(r"case '([^']+)':", chunk)
-    for module, table in (("Kitbag","titles"),("Folio","books")):
-        if module+".handles(type)" in chunk:
-            names = re.search(r"const "+table+r"\s*=\s*\{([^}]*)\}",(folder/(module.lower()+".js")).read_text())
-            cases.extend(re.findall(r"(?:^|,)\s*([a-zA-Z0-9]+):",names[1]))
+    folder = root / "src"
+    panels = (folder / "panels.ts").read_text()
+    chunk = panels[panels.index("function pane("):]
+    cases = re.findall(r"(?:case\s+|type\s*===\s*)'(\w+)'", chunk)
+    ui = (folder / "ui.ts").read_text()
+    nav = ui[ui.index("const nav ="):ui.index("const ask =")]
+    cases.extend(re.findall(r"\bk\s*===\s*'(\w+)'", nav))
+    for module, table in (("Kitbag", "titles"), ("Folio", "books")):
+        if module + ".handles(type)" in chunk:
+            source = (folder / (module.lower() + ".ts")).read_text()
+            names = re.search(r"const " + table + r"\s*=\s*\{([^}]*)\}", source)
+            if not names:
+                raise ValueError(f"找不到 {module}.{table} 的页面清单")
+            cases.extend(re.findall(r"(?:^|,)\s*(\w+):", names[1]))
+    if "venueViews.get(type)" in chunk:
+        venues = (folder / "venues.ts").read_text()
+        cases.extend(re.findall(r"^\s+(\w+):\s*\{\s*module:", venues, re.MULTILINE))
     callers = {}
-    for path in sorted(folder.glob("*.js")):
-        for key in set(re.findall(r"nav:([a-zA-Z0-9]+)", path.read_text())):
+    for path in sorted(folder.glob("*.ts")):
+        source = path.read_text()
+        targets = set(re.findall(r"nav:(\w+)", source))
+        if path.name == "stage-views.ts":
+            dock = source.partition('<div class="dock">')[2].partition(".map(")[0]
+            targets.update(re.findall(r"\['(\w+)(?:'|:)", dock))
+        for key in targets:
             callers.setdefault(key, []).append(path.name)
-    return {key:callers.get(key, []) for key in cases}
+    return {key: callers.get(key, []) for key in cases}
 
 
 def run(args):

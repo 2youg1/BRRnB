@@ -24,6 +24,6 @@
 
 ## 复核
 
-[早市进度](../game/produce.js)写入 `produceShift`，记下摊位、看过的背面、议定的价差、秤砣、篮子、袋内次序、用券和已付小票。[门店](../game/grocer.js)和[食袋](../game/pantry.js)在付款时核对库存、余量和实际支付能力。压伤、霜斑和冰水记在新批次的 `blemish`，会影响口味和能放的时间，包装印字照旧。市场小票不送卖场热水。
+[早市进度](../src/produce.ts)写入 `produceShift`，记下摊位、看过的背面、议定的价差、秤砣、篮子、袋内次序、用券和已付小票。[门店](../src/grocer.ts)和[食袋](../src/pantry.ts)在付款时核对库存、余量和实际支付能力。压伤、霜斑和冰水记在新批次的 `blemish`，会影响口味和能放的时间，包装印字照旧。市场小票不送卖场热水。
 
-运行 `node tools/produce-test.js` 核对议价、打烊、装袋、付款和存档。构建后用 `python -B tools/produce-test.py` 从街区进门，试连续调秤、拖到一半切走、触摸取消和取货。
+运行 `node tools/produce-test.ts` 核对议价、打烊、装袋、付款和存档。构建后用 `python -B tools/produce-test.py` 从街区进门，试连续调秤、拖到一半切走、触摸取消和取货。

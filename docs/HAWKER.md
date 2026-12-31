@@ -31,6 +31,6 @@
 
 ## 读档与回放
 
-[摊车规则](../game/hawker.js)用 `hawkerShift` 保存正在交接的车次、购买流水及杯中配比，或保存面档工序。前台供给与销量沿用 [Stalls](../game/stalls.js)。面档的领料单和回单留在 [Vendor](../game/vendor.js)。旧版在手工单保留已经过的工时与差错，回到灶前继续。整批新旧差错合计最多记三次。锅台的工序按原样重放。长时间来回拨阀、折返兑饮留下的相同状态会合并，最多留 512 步，灶牌写满仍能交回。既有拒绝测试仍从 [W.step](../game/world.js) 进入。
+[摊车规则](../src/hawker.ts)用 `hawkerShift` 保存正在交接的车次、购买流水及杯中配比，或保存面档工序。前台供给与销量沿用 [Stalls](../src/stalls.ts)。面档的领料单和回单留在 [Vendor](../src/vendor.ts)。旧版在手工单保留已经过的工时与差错，回到灶前继续。整批新旧差错合计最多记三次。锅台的工序按原样重放。长时间来回拨阀、折返兑饮留下的相同状态会合并，最多留 512 步，灶牌写满仍能交回。既有拒绝测试仍从 [W.step](../src/world.ts) 进入。
 
-用 `node tools/hawker-test.js` 检查费用、杯壶浓度、寄存饮品、封顶工时、旧档恢复与焦壳补救。另跑 `node tools/stalls-test.js` 和 `node tools/vendor-test.js` 复核百日站次及平台工种。构建之后，运行 `python -B tools/hawker-test.py` 走一趟街口、接餐和掌锅。
+用 `node tools/hawker-test.ts` 检查费用、杯壶浓度、寄存饮品、封顶工时、旧档恢复与焦壳补救。另跑 `node tools/stalls-test.ts` 和 `node tools/vendor-test.ts` 复核百日站次及平台工种。构建之后，运行 `python -B tools/hawker-test.py` 走一趟街口、接餐和掌锅。

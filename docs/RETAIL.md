@@ -1,6 +1,6 @@
 # 零下七度，超市里暖和
 
-[食袋里的日期](PANTRY.md) · [进货簿](STOCKTAKING.md) · [卖场规则](../game/retail.js)
+[食袋里的日期](PANTRY.md) · [进货簿](STOCKTAKING.md) · [卖场规则](../src/retail.ts)
 
 从街区选便利店、超市或门市提货。玻璃外能看见街景，门板上有营业时间。小卖部和大卖场按本区来货上架，门市部全天能看工具、寝具和成组的货。街区里点商品名、从猫窝找口粮，也要自己进店挑。进门看看右手边的东西。便利店水炉边能查本区热水，超市票机上能看领券规则，五金仓有样品。
 
@@ -20,6 +20,6 @@
 
 ## 复核
 
-[在店进度](../game/retail.js)记在 `retailShift`，包含柜台、所在货架、所取批次、是否用券、条码朝向、扫描和装袋次序、已结小票。[门店](../game/grocer.js)在当天的 `grocer.marked` 记录售出的红签批次。扣款走同一份账本，交付使用已有食袋和供销规则。暂停不会走钟。
+[在店进度](../src/retail.ts)记在 `retailShift`，包含柜台、所在货架、所取批次、是否用券、条码朝向、扫描和装袋次序、已结小票。[门店](../src/grocer.ts)在当天的 `grocer.marked` 记录售出的红签批次。扣款走同一份账本，交付使用已有食袋和供销规则。暂停不会走钟。
 
-执行 `node tools/retail-test.js` 检查拿取、售罄、错袋、读档和结账边界。`node tools/retail-receipt-test.js` 单独检查门市收据的行金额和交付件数。构建后用 `python -B tools/retail-test.py` 从街区实际购物。
+执行 `node tools/retail-test.ts` 检查拿取、售罄、错袋、读档和结账边界。`node tools/retail-receipt-test.ts` 单独检查门市收据的行金额和交付件数。构建后用 `python -B tools/retail-test.py` 从街区实际购物。

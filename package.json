@@ -2,10 +2,12 @@
   "name": "@2youg1/brrnb",
   "version": "0.2.0",
   "private": true,
+  "type": "module",
   "license": "MPL-2.0",
   "packageManager": "bun@1.5.0",
   "scripts": {
     "build": "bun tools/build.ts",
+    "build:test": "bun tools/build.ts --test",
     "build:native": "bun tools/build.ts --native",
     "package": "bun run check && bun run build:native && python -B tools/package_build.py",
     "package:npm": "bun tools/npm-pack.ts",
@@ -16,10 +18,10 @@
     "browser:town": "python -B tools/web-test.py && python -B tools/town-test.py && python -B tools/save-test.py && python -B tools/transfer-test.py && python -B tools/pickup-test.py",
     "browser": "bun run browser:town && bun run browser:life",
     "browser:life": "python -B tools/cargo-test.py && python -B tools/last-order-test.py && python -B tools/cabin-test.py && python -B tools/charging-test.py && python -B tools/alcohol-test.py && python -B tools/cat-test.py && python -B tools/airwave-test.py",
-    "lint": "bun lint --no-script --type-aware --deny-warnings src native tools game && python -B tools/check.py && bun tools/ui-lint.js",
-    "fmt": "bun fmt --no-script src native/*.ts tools/*.ts tools/*.mts tools/*.js game/*.js game/*.css game/index.html package.json tsconfig.json",
+    "lint": "bun lint --no-script --type-aware --deny-warnings src native tools prototypes && python -B tools/check.py && bun tools/ui-lint.ts",
+    "fmt": "bun fmt --no-script src native/*.ts tools/*.ts tools/*.mts prototypes/cabin/*.ts prototypes/film/*.ts game/*.css game/index.html package.json tsconfig.json",
     "fmt:check": "bun run fmt --check",
-    "verify": "bun run check && bun run fmt:check && bun run test && bun prototypes/cabin/layout-test.js && bun run replay && bun run build && bun run replay:browser && bun run browser"
+    "verify": "bun run check && bun run fmt:check && bun run test && bun prototypes/cabin/layout-test.ts && bun run replay && bun run build:test && bun run replay:browser && bun run browser"
   },
   "dependencies": {
     "@babylonjs/core": "9.40.0",

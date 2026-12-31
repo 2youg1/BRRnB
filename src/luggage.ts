@@ -1,4 +1,4 @@
-import { create, hits, volume as bounds } from '../prototypes/cabin/layout.js'
+import { create, hits, volume as bounds } from './cabin/layout.ts'
 import { itemSize, type FitItem, type FitPlan, type PackedThing } from './fit-space.ts'
 import { assertRule } from './rejection.ts'
 import type { WorldState } from './state'

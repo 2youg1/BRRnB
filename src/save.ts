@@ -1,4 +1,5 @@
 import { D, H, day, end, officeStart, officeClosing, openingMinutes } from './calendar.ts'
+import { isIncident } from './incidents.ts'
 import { validFitout } from './fitout.ts'
 import { validContact } from './freight-call.ts'
 import type { LedgerState, SeedApi, TrailEntry, WorldState } from './state'
@@ -22,7 +23,6 @@ type SaveRules = {
   plans: Record<string, readonly unknown[]>
   terms: readonly { days: number }[]
   offices: object
-  stories: Record<string, readonly unknown[]>
   power: (s: WorldState) => { usable: number }
   issues: Probe
   orders: Probe
@@ -32,7 +32,7 @@ type SaveRules = {
   Places: { get(id: string): unknown }
   Ledger: { restore(ledger: LedgerState, at: number): void }
   Benefits: Migration
-  Garage: Migration & { model(s: WorldState): string }
+  Garage: Migration & { model(s: WorldState): import('./dock-state').DockVehicle }
   Parking: { impounded(s: LegacySave): boolean }
   Bench: Migration & {
     segments(duration: number): number
@@ -40,10 +40,10 @@ type SaveRules = {
   }
   Hawker: Migration
   Winter: { restore(s: LegacySave): unknown }
-  Cargo: { plan(bed: string, locker: string, count: number, model: string): unknown }
+  Cargo: Pick<typeof import('./cargo-space'), 'plan'>
   Blocks: { hubs: Record<number, { floors: readonly unknown[] }> }
   Academy: { plan(s: WorldState): { zone: number }; valid(shift: Shift): boolean }
-  Faces: { all: Record<string, { kind?: string; chapters?: { choices: unknown[] }[] }> }
+  Faces: Pick<import('./people').FacesApi, 'all'>
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -88,7 +88,7 @@ function validFields(s: WorldState) {
 }
 
 export function createSaveRules(rules: SaveRules) {
-  const { zones, plans, terms, offices, stories, Garage, Bench, Blocks, Faces, Academy } = rules
+  const { zones, plans, terms, offices, Garage, Bench, Blocks, Faces, Academy } = rules
 
   function validSubscriptions(s: WorldState) {
     return Object.entries(s.subs).every(
@@ -198,22 +198,7 @@ export function createSaveRules(rules: SaveRules) {
               ['meet', 'work', 'drive', 'rest', 'life'].includes(r.kind)
           ))) &&
       Array.isArray(s.schedule) &&
-      s.schedule.every(
-        (e) =>
-          e &&
-          Object.hasOwn(stories, e.type) &&
-          Number.isInteger(e.variant ?? 0) &&
-          !!stories[e.type][e.variant ?? 0] &&
-          typeof e.major === 'boolean' &&
-          Number.isInteger(e.at) &&
-          e.at >= 0 &&
-          e.at < end &&
-          Number.isInteger(e.until) &&
-          e.until > e.at &&
-          e.until <= end + D &&
-          typeof e.key === 'string' &&
-          /^[0-9]+-[a-z]+$/.test(e.key)
-      ) &&
+      s.schedule.every(isIncident) &&
       Array.isArray(s.cleared) &&
       s.cleared.every((k) => typeof k === 'string')
     )
@@ -355,15 +340,15 @@ export function createSaveRules(rules: SaveRules) {
     }
     for (const [id, actions] of Object.entries(state.faces || {})) {
       if (!known(id)) return false
-      const p = Faces.all[id]
-      if (!Array.isArray(actions) || actions.length > (p.chapters?.length || 1)) return false
+      const p = Faces.all[Number(id)]
+      if (!Array.isArray(actions) || actions.length > ('chapters' in p ? p.chapters.length : 1)) return false
       if (
         actions.some(
           (entry, j) =>
             !recorded(entry.at) ||
             !Number.isInteger(entry.index) ||
             entry.index < 0 ||
-            entry.index >= (p.chapters?.[j].choices.length || 2) ||
+            entry.index >= ('chapters' in p ? p.chapters[j].choices.length : 2) ||
             typeof entry.reply !== 'string'
         )
       )
@@ -372,7 +357,7 @@ export function createSaveRules(rules: SaveRules) {
     return true
   }
 
-  function validSave(raw: unknown): boolean {
+  function validSave(raw: unknown): raw is WorldState {
     try {
       if (!versionOne(raw)) return false
       const state = raw as WorldState

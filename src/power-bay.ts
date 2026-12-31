@@ -61,7 +61,7 @@ export function createPowerBay(deps: Services) {
   const bench = createBench(deps)
   const { quote, stage, stock, length, wiring, route, span, marks } = bench
   const valid = (s: State) => validOrder(s, bench, deps)
-  function start(s: State, a: unknown, _api: Transactions, from: WorkOrder['from'] = 'retrofit', cm = 0) {
+  function start(s: State, a: unknown, from: WorkOrder['from'] = 'retrofit', cm = 0) {
     check(isJob(a), '先到柜台选件。')
     check(available(s), '手上的活还没交。')
     check(!s.parking?.hold, held)
@@ -191,7 +191,7 @@ export function createPowerBay(deps: Services) {
         check(q && !q.reason, q?.reason || '没有装暖器。')
         return deps.retrofit.complete(s, cmd)
       }
-      if (cmd === 'pick') return start(s, value, api)
+      if (cmd === 'pick') return start(s, value)
       reject(quote(s, cmd)?.reason || '先量车、核对铭牌和工单。')
     }
     if (cmd === 'leave' && empty) {
@@ -206,7 +206,7 @@ export function createPowerBay(deps: Services) {
     switch (cmd) {
       case 'pick':
         check(fits(value))
-        return start(s, value, api, p.from, p.cm)
+        return start(s, value, p.from, p.cm)
       case 'tape':
         p.cm = integer(value, 360)
         return

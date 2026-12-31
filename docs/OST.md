@@ -1,6 +1,6 @@
 # BRR&B · 上南泽电台
 
-[整碟播放列表](../game/ost/上南泽.m3u8) · [曲名、频道与分章](../game/tracks.js) · [音源与编排清单](../fixtures/score.json) · [逐曲检测](../fixtures/audio-checks.json)
+[整碟播放列表](../game/ost/上南泽.m3u8) · [曲名、频道与分章](../src/tracks.ts) · [音源与编排清单](../fixtures/score.json) · [逐曲检测](../fixtures/audio-checks.json)
 
 十个频道共 81 首，按 MP3 容器时长相加为 **4 小时 15 分 45.768 秒**。解码音频合计 4 小时 15 分 43.057 秒，差额来自编码帧与填充。独立片头和拟音不计入专辑。
 
@@ -24,8 +24,8 @@
 
 ## 素材与核查
 
-短笺取材于曲目的编排与分段说明，借上南泽的街景写听感。文案只在[音源与编排清单](../fixtures/score.json)每行第三项的 `liner` 字段维护。[曲目生成器](../tools/score_catalog.py)将它和曲名、时长、频道、分章、频谱一起写入[曲目表](../game/tracks.js)。更换录音时一并复核短笺。[原声测试](../tools/score-test.js)逐曲核对制作页、曲目表和清单。
+短笺取材于曲目的编排与分段说明，借上南泽的街景写听感。文案只在[音源与编排清单](../fixtures/score.json)每行第三项的 `liner` 字段维护。[曲目生成器](../tools/score_catalog.py)将它和曲名、时长、频道、分章、频谱一起写入[曲目表](../src/tracks.ts)。更换录音时一并复核短笺。[原声测试](../tools/score-test.ts)逐曲核对制作页、曲目表和清单。
 
-[专辑](../game/ost/上南泽.m3u8)和[片头](../game/art/winter.mp3)由 Sound 为游戏创作。开门、封箱、翻纸和验车等声响来自[本地拟音](../game/art/foley/paper.mp3)，由 [Foley](../game/foley.js) 截取、配时和混合。手动跨台的调谐声由[电台](../game/radio.js)现场合成。游戏离线播放，无需流媒体，工程不含原始 WAV。
+[专辑](../game/ost/上南泽.m3u8)和[片头](../game/art/winter.mp3)由 Sound 为游戏创作。开门、封箱、翻纸和验车等声响来自[本地拟音](../game/art/foley/paper.mp3)，由 [Foley](../src/foley.ts) 截取、配时和混合。手动跨台的调谐声由[电台](../src/radio.ts)现场合成。游戏离线播放，无需流媒体，工程不含原始 WAV。
 
-`node tools/score-test.js` 核对文件校验值、曲序、分章、响度记录和播放切换。逐曲综合响度 −18.5 至 −17.9 LUFS，最高真峰值 −1.5 dBTP。全部曲号做过片段抽听，另复听分章连接处和语音活动扫描标出的疑点，未听到可辨歌词或对白。抽听未覆盖每一秒，器乐中的类人声长音可能触发检测。
+`node tools/score-test.ts` 核对文件校验值、曲序、分章、响度记录和播放切换。逐曲综合响度 −18.5 至 −17.9 LUFS，最高真峰值 −1.5 dBTP。全部曲号做过片段抽听，另复听分章连接处和语音活动扫描标出的疑点，未听到可辨歌词或对白。抽听未覆盖每一秒，器乐中的类人声长音可能触发检测。

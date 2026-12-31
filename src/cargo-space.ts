@@ -1,4 +1,4 @@
-import * as floor from '../prototypes/cabin/clearance.js'
+import * as floor from './cabin/clearance.ts'
 import type { DockBox, DockDeck, DockRail, DockTurn, DockVehicle } from './dock-state'
 import type { Bedding, Locker } from './handling'
 

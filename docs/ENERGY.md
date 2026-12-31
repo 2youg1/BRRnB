@@ -27,9 +27,9 @@
 
 在[暖风工坊](POWER-BAY.md)量厢、选件、签工单和试机。电源座位置会改变装卸台能直推的货笼数量。
 
-[电源座](../game/house-power.js)只提供接口。新电池、租用电池额定 9 kWh，翻新电池 7.2 kWh，领取时都带七成电。旧档中随电源座附送的整组电池保留原容量。租期按交付完成后 30 天算，期满停止供电。租约不能覆盖预约休息时段时，暖器不启动。其余设备按实际时间供电至到期。
+[电源座](../src/house-power.ts)只提供接口。新电池、租用电池额定 9 kWh，翻新电池 7.2 kWh，领取时都带七成电。旧档中随电源座附送的整组电池保留原容量。租期按交付完成后 30 天算，期满停止供电。租约不能覆盖预约休息时段时，暖器不启动。其余设备按实际时间供电至到期。
 
-- [电暖器](../game/retrofit.js)按当地气温分 300、330 和 375 W 三档。模型把 46% 热量计入空气，其余供铺位附近的局部热感。暖贴不参与电路。局部暖风的分配和舒适分属于游戏假设。[不列颠哥伦比亚省电动车指南](https://www2.gov.bc.ca/assets/gov/environment/climate-change/cng/resources/basic_guide_to_electric_vehicles.pdf#page=7)举例的整舱空气加热功率为 3 至 5 kW，不能用小功率设备推断整车已暖。
+- [电暖器](../src/retrofit.ts)按当地气温分 300、330 和 375 W 三档。模型把 46% 热量计入空气，其余供铺位附近的局部热感。暖贴不参与电路。局部暖风的分配和舒适分属于游戏假设。[不列颠哥伦比亚省电动车指南](https://www2.gov.bc.ca/assets/gov/environment/climate-change/cng/resources/basic_guide_to_electric_vehicles.pdf#page=7)举例的整舱空气加热功率为 3 至 5 kW，不能用小功率设备推断整车已暖。
 - [排风和气体探头](MOISTURE.md)共用驻车电池。每时片用瓦数乘实际秒数，电表按每格 18,000 焦耳记账。已付未耗的零头保留到下次，经常切换档位不会多扣整格。更换电池或充满时清账。滤芯只随暖器用电磨耗。
 - 游戏用缓慢跟随舱温的电芯温度计算可用量，也近似计入工作时电池附近的余热。20°C 及以上按额定容量，0°C 按八成，−20°C 按五成，更冷时保护停机。暂时不可用的容量仍在电表上。数值参考[一款磷酸铁锂电池的数据表](https://www.victronenergy.com/media/pg/Lithium_Battery_Smart/en/technical-data.html)，曲线、热惯性和可用量换算都做了简化。
 - 驻车桩可以先回温，工单列明时间和收费，电表已满但过冷时也可单独回温。接桩补电或从车辆转充时，设备暂时断开。转充不会把电芯直接回温到 20°C。寒潮期间，13 个设有驻车桩的街区可能出现局部检修。检修公告标明停供时间和临时接待点。
@@ -37,9 +37,9 @@
 
 ## 行程与结算
 
-[路网](../game/city.js)按行程用时选路，逐段累加公里数。冻雨会给部分过桥和山路增加 45 分钟与 ¥9 路桥费，限行等城市事件还可能另加时间或费用。[行车](../game/journey.js)出发一次结清全程用量，途中折返按相同总距离处理，补给和排队不再算第二次。[驾驶室](DRIVING.md)的前窗除雾、暖风和错路绕行另耗车上余量，不重复扣原定路费。无车时走公交票价，返程另计。
+[路网](../src/city.ts)按行程用时选路，逐段累加公里数。冻雨会给部分过桥和山路增加 45 分钟与 ¥9 路桥费，限行等城市事件还可能另加时间或费用。[行车](../src/journey.ts)出发一次结清全程用量，途中折返按相同总距离处理，补给和排队不再算第二次。[驾驶室](DRIVING.md)的前窗除雾、暖风和错路绕行另耗车上余量，不重复扣原定路费。无车时走公交票价，返程另计。
 
-[接货](../game/world.js)在装车时锁定行程并扣一次，卸货只按锁定的时间和里程交割。运货途中开暖风、除雾和走错出口绕行，当场从余量里扣除，原定路线的用量不变。自车[平台快运](../game/vendor.js)将路费垫款和其他前置支出分开扣。平台提供的出租车和骑手车辆不动私人油箱。估算单笔收益用路耗，能否垫得起只看当下实际要拿出的钱。
+[接货](../src/world.ts)在装车时锁定行程并扣一次，卸货只按锁定的时间和里程交割。运货途中开暖风、除雾和走错出口绕行，当场从余量里扣除，原定路线的用量不变。自车[平台快运](../src/vendor.ts)将路费垫款和其他前置支出分开扣。平台提供的出租车和骑手车辆不动私人油箱。估算单笔收益用路耗，能否垫得起只看当下实际要拿出的钱。
 
 行车途中手指僵到开不了车，可以停靠、吃随车食物、用取暖包或求医。服务区门廊和借座每趟各一次。欠保时保留自费诊所。若短停后仍开不了车、公共救助又暂停，可在车里等 30 分钟，托换班司机顺带到前方街口，七天一次。车里照常结算取暖包到期和失温，等车也可能撑不过去。
 
@@ -49,23 +49,23 @@
 
 [美国能源部的低温对照](https://www.energy.gov/cmei/vehicles/articles/fotw-1164-december-14-2020-effect-cold-temperatures-fuel-economy)中，20°F（约 −7°C）下市内汽油车燃油经济性较 77°F（25°C）低约 15%，纯电车低温能效下降接近 40%。单位能源能跑的距离下降 15%，每公里消耗并不会恰好增加 15%。这里仅用来把握方向和量级。[爱达荷国家实验室对纽约电动出租车的观察](https://inl.gov/feature-story/electric-vehicles/)支持低温下快充耗时增加，[美国能源部冬季电车说明](https://www.energy.gov/articles/winterizing-your-electric-vehicle)谈到接电时预热的作用。
 
-[能源模块](../game/energy.js)以整数毫升或瓦时记账。起步单列，载货让行驶部分多耗 15%。健康度影响实际电池容量，车况、里程、温度、热泵与余温影响耗用，低温暂锁比例上限 43%。这些系数是玩法参数。−50°C 附近的曲线属于虚构寒潮设计，不能用来预测现实车辆能否启动、续航或安全过夜。
+[能源模块](../src/energy.ts)以整数毫升或瓦时记账。起步单列，载货让行驶部分多耗 15%。健康度影响实际电池容量，车况、里程、温度、热泵与余温影响耗用，低温暂锁比例上限 43%。这些系数是玩法参数。−50°C 附近的曲线属于虚构寒潮设计，不能用来预测现实车辆能否启动、续航或安全过夜。
 
 ## 复测
 
 在项目根目录运行以下命令。覆盖行车前后存量、临时补能与折返、装卸和平台结算、换车与预热前后对照、严寒停驶、零余额救急、短停上限及等车中取暖包失效。
 
 ```sh
-node tools/energy-test.js
-node tools/forecourt-test.js
-node tools/house-power-test.js
-node tools/retrofit-test.js
-node tools/cabin-air-test.js
-node tools/network-test.js
-node tools/city-test.js
-node tools/journey-test.js
-node tools/frost-test.js
-node tools/garage-test.js
-node tools/motorpool-test.js
-node tools/vendor-test.js
+node tools/energy-test.ts
+node tools/forecourt-test.ts
+node tools/house-power-test.ts
+node tools/retrofit-test.ts
+node tools/cabin-air-test.ts
+node tools/network-test.ts
+node tools/city-test.ts
+node tools/journey-test.ts
+node tools/frost-test.ts
+node tools/garage-test.ts
+node tools/motorpool-test.ts
+node tools/vendor-test.ts
 ```
