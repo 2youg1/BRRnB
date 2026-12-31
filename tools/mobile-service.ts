@@ -1,15 +1,25 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Mobile, W } = runtime
-const handles = (_s, cmd, a) =>
+import type { WorldCommand, WorldEvent, WorldState, StepResult } from '../src/core'
+import { runtime } from './game.ts'
+const { W, Mobile } = runtime
+export const handles = (_s: WorldState, ...[cmd, a]: WorldCommand) =>
   cmd === 'charge' ||
   cmd === 'replace' ||
   (cmd === 'wallet' && a === 'boost') ||
   (cmd === 'cabin' && a === 'repair')
-const go = (a, b = '') => ['mobile', a, String(b)]
-function command(s, cmd, a) {
+const go = (a: string, b: string | number = ''): WorldCommand => ['mobile', a, String(b)]
+export function command(s: WorldState, ...[cmd, a]: WorldCommand | []): WorldCommand {
   const p = s.mobileShift
-  if (!p) return go('door', cmd === 'replace' ? 'cell' : cmd === 'cabin' ? 'port' : a)
+  if (!p)
+    return go(
+      'door',
+      cmd === 'replace'
+        ? 'cell'
+        : cmd === 'cabin'
+          ? 'port'
+          : typeof a === 'number' || typeof a === 'string'
+            ? a
+            : ''
+    )
   switch (p.phase) {
     case 'intake':
       return go('hand')
@@ -32,6 +42,7 @@ function command(s, cmd, a) {
     case 'offer':
       return go('pay', Mobile.quote(s).fee)
     case 'timing':
+      if (!p.bill) throw Error('充电柜没有账单')
       return go('stop', p.bill.minutes)
     case 'reel':
       return go('reel')
@@ -48,12 +59,12 @@ function command(s, cmd, a) {
       throw Error('充电柜没有下一步')
   }
 }
-function play(s, ...args) {
+export function play(s: WorldState, ...args: WorldCommand): StepResult {
   if (!handles(s, ...args) || s.mobileShift) return W.step(s, ...args)
-  const events = []
+  const events: WorldEvent[] = []
   for (let count = 0; count < 12; count++) {
     const r = W.step(s, ...command(s, ...args))
-    if (r.error) {
+    if (r.error !== undefined) {
       if (!s.mobileShift || Mobile.sealed(s.mobileShift)) return r
       const out = W.step(s, 'mobile', 'leave')
       if (out.error) throw Error(out.error)
@@ -65,4 +76,3 @@ function play(s, ...args) {
   }
   throw Error('手机还没收好')
 }
-module.exports = { handles, command, play }

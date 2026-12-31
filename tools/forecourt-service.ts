@@ -1,10 +1,12 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Forecourt, W } = runtime
-
-function command(s) {
+import type { WorldCommand, WorldState } from '../src/core'
+import type { Step } from './service'
+import { runtime } from './game.ts'
+import * as mobile from './mobile-service.ts'
+import * as bay from './power-bay-service.ts'
+const { W, Forecourt } = runtime
+export function command(s: WorldState): WorldCommand {
   const p = Forecourt.board(s)
-  const go = (key, v = '') => ['forecourt', key, String(v)]
+  const go = (key: string, v: string | number = ''): WorldCommand => ['forecourt', key, String(v)]
   switch (p.phase) {
     case 'sort':
       return go('sort', p.sorted[p.picked].bin)
@@ -49,17 +51,15 @@ function command(s) {
       throw Error('补给站没有下一步')
   }
 }
-function finish(s, next) {
+export function finish(s: WorldState, next: Step) {
   for (let i = 0; s.mode === 'city' && s.forecourtShift; i++) {
     if (i > 400) throw Error('补给站未结束')
     s = next(s, ...command(s))
   }
   return s
 }
-function step(s, ...args) {
-  const mobile = require('./mobile-service.js')
+export function step(s: WorldState, ...args: WorldCommand) {
   if (mobile.handles(s, ...args)) return mobile.play(s, ...args)
-  const bay = require('./power-bay-service.js')
   if (bay.handles(s, ...args)) return bay.play(s, ...args)
   let r = W.step(s, ...args)
   if (r.error || !r.s.forecourtShift || args[0] === 'forecourt') return r
@@ -72,4 +72,3 @@ function step(s, ...args) {
   }
   return { ...r, events }
 }
-module.exports = { command, finish, step }

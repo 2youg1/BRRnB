@@ -1,23 +1,21 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { HousePower } = runtime
-const assert = require('node:assert/strict')
-const { W } = runtime
-const { play } = require('./camp-driver.js')
-const { through } = require('./follow-route.js')
-const { dine } = require('./play-service.js')
-
-function step(s, ...args) {
+import type { WorldCommand, WorldState } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { play } from './camp-driver.ts'
+import { through } from './follow-route.ts'
+import { dine } from './play-service.ts'
+const { W, HousePower } = runtime
+export function step(s: WorldState, ...args: WorldCommand) {
   const result = play(s, ...args)
-  const label = [W.when(s.t), ...args, result.error, result.s.failure].join(' ')
+  const label = [W.when(s.t), JSON.stringify(args), result.error, result.s.failure].join(' ')
   assert.equal(result.error, undefined, label)
   assert.equal(result.s.mode === 'end', false, label)
   return result.s
 }
 
-function lastOrder() {
+export function lastOrder() {
   let s = W.begin(2030, 'start', { savings: 3000, months: 2 })
-  const act = (...args) => (s = step(s, ...args))
+  const act = (...args: WorldCommand) => (s = step(s, ...args))
   const eat = () => {
     s = dine(s)
     act('care', 'water')
@@ -45,7 +43,8 @@ function lastOrder() {
     }
     night()
   }
-  assert.ok(s.t >= HousePower.status(s).order.ready)
+  const order = HousePower.status(s).order
+  assert.ok(order && s.t >= order.ready)
   eat()
   act('charge', 100)
   act('retrofit', 'collect')
@@ -58,5 +57,4 @@ function lastOrder() {
   return s
 }
 
-if (require.main === module) process.stdout.write(JSON.stringify(lastOrder()))
-module.exports = { lastOrder, step }
+if (import.meta.main) process.stdout.write(JSON.stringify(lastOrder()))

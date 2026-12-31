@@ -1,24 +1,27 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Garage, Motorpool, Motors, TestTrack, W } = runtime
-const assert = require('node:assert/strict')
-function run(s, ...args) {
+import type { WorldCommand, WorldState } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import type { Actions } from '../src/garage-state'
+const { W, Motors, Motorpool, Garage, TestTrack } = runtime
+type VehicleAction = (s: WorldState, cmd: 'garage' | 'motors', action: string, id?: string) => WorldState
+function run(s: WorldState, ...args: WorldCommand) {
   const r = W.step(s, ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   return r.s
 }
-function drive(read, go) {
+export function drive(read: () => WorldState, go: (cmd: string, id?: string) => void) {
   go('gear', 'D')
   for (let i = 0; i < 140; i++) {
     const { motorsShift: u } = read()
     if (!u) return
     const { side } = Motors.route(read(), u.id)
-    const t = u.trial,
-      c = t.car
+    const t = u.trial
+    assert(t?.car)
+    const c = t.car
     assert(!c.hit && !c.faults, JSON.stringify(c))
     if (!c.speed && TestTrack.parked(c)) {
       go('gear', 'P')
-      assert.equal(read().motorsShift?.trial.road ?? 4, 4)
+      assert.equal(read().motorsShift?.trial?.road ?? 4, 4)
       return
     }
     const target = t.road === 0 ? side * TestTrack.lane : t.road === 3 ? 0 : -side * TestTrack.lane
@@ -37,22 +40,24 @@ function drive(read, go) {
   }
   assert.fail('试车没有入位')
 }
-const probe = {
+export const probe = {
   plate: '26.47/40.47/54.47/63.47/71.47',
   tyre: '28.55/42.53/55.49/70.48',
   paint: '20.46/51.46',
   seam: '70.28/68.65',
   lining: '49.82/52.26',
 }
-function transact(s, a, b, next = run) {
-  const go = (cmd, id = '') => {
+const isProbe = (k: string): k is keyof typeof probe => Object.hasOwn(probe, k)
+export function transact(s: WorldState, a: string, b?: string, next: VehicleAction = run) {
+  const go = (cmd: string, id = '') => {
     s = next(s, 'motors', cmd, id)
   }
-  const seek = (key) => {
+  const seek = (key: keyof typeof probe) => {
     go('light', Motors.spots[key].join('.'))
     go('probe', probe[key])
   }
-  const photo = (key) => go('photo', Motors.frames[key].join('.') + (key === 'side' ? '.100' : '.160'))
+  const photo = (key: keyof typeof Motors.frames) =>
+    go('photo', Motors.frames[key].join('.') + (key === 'side' ? '.100' : '.160'))
   const exit = () => {
     if (s.motorsShift) go('leave')
     return s
@@ -78,46 +83,47 @@ function transact(s, a, b, next = run) {
     seek('plate')
     go('match', String(key))
     if (['check', 'papers', 'inspect'].includes(a)) {
-      if (!p.checked && !Motors.depot(s, b).paper) go('ticket', plate)
+      if (!p.checked && !Motors.depot(s, b)?.paper) go('ticket', plate)
       if (a === 'papers') return exit()
       for (const k of Motors.fields) {
+        assert(isProbe(k))
         seek(k)
-        go('mark', String(+details[k][3]))
+        go('mark', String(Number(details[k][3])))
       }
       go('borrow')
       go('brake')
       go('turn', '1')
       go('turn', '2')
-      go('listen', String(+details.motor[3]))
+      go('listen', String(Number(details.motor[3])))
       drive(() => s, go)
       go('return')
-      if (s.motorsShift && (p.claim - p.actual >= 10 || !Motorpool.is(b))) {
+      if (s.motorsShift && (('claim' in p && p.claim - p.actual >= 10) || !Motorpool.is(b))) {
         const issue = [...Motors.fields, 'motor'].find((k) => details[k][3])
         if (issue) go('point', issue)
         go('point', 'report')
         go('bid', '990')
         const v = Motors.depot(s, b)
-        if (v.counter) go('bid', String(v.counter / 100))
+        if (v?.counter) go('bid', String(v.counter / 100))
       }
       return exit()
     }
   } else go(a)
   go('review', a)
   const u = s.motorsShift
+  assert(u)
   for (const [i, [, box]] of Motors.parcels(s, u).entries()) go('sort', i + '.' + Motors.bins.indexOf(box))
   go('ink', '11.43/42.56/61.27/85.67')
   go('sign', u.order)
   return s
 }
-function hand(s, a, b) {
+export function hand(s: WorldState, a: string, b?: string) {
   const paper = run(s, 'garage', 'review', a + (b ? '-' + b : ''))
   return transact(paper, a, b)
 }
-function unit(s, a, b, api) {
+export function unit(s: WorldState, a: string, b: string | undefined, api: Actions) {
   return transact(s, a, b, (current, cmd, op, id) => {
     if (cmd === 'garage') Garage.act(current, cmd, op, id, api)
-    else Motors.act(current, op, id, api)
+    else Motors.act(current, op, id ?? '', api)
     return current
   })
 }
-module.exports = { transact, hand, unit, drive, probe }
