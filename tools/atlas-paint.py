@@ -8,8 +8,7 @@ repo = Path(__file__).resolve().parents[1]
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=which('chromium'))
     page = browser.new_page()
-    mount(page, 'atlas-art')
-    page.add_script_tag(path=repo / 'tools/atlas-paint.js')
+    mount(page, '../tools/atlas-paint')
     url = page.evaluate('''() => {
         const canvas = document.createElement("canvas")
         drawAtlas(canvas)

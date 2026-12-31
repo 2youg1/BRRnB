@@ -1,7 +1,6 @@
-'use strict'
+import assert from 'node:assert/strict'
+import { catalog, articles, related } from '../src/catalogue.ts'
 
-const { catalog, articles, related } = require('../src/catalogue.ts')
-const assert = require('node:assert/strict')
 const index = new Set(articles.map((a) => a.id))
 const unique = new Set(catalog.map((x) => x.url))
 assert.equal(catalog.length, unique.size)
@@ -36,6 +35,6 @@ const intro = [
     unique.size +
     ' 个不同网址。每条题名都是馆员写的中文导读，原作者和篇名请见链接。引用包含论文、综述、标准和机构材料，部分全文需要机构访问。游戏离线可以读导言与摘记。',
   '多篇馆藏会引向同一研究。每个网址只计一次，未逐篇复核全文。各地区的物价、绝对风险、病程速度、人体量表和电池响应均按游戏节奏设定。方向性依据无法给出享平个人的医学结论。没有实现每个常数十篇独立研究的覆盖。',
-  '运行 `node tools/research.js` 从游戏数据重建本页。新增条目须有可回查的地址，引用的条目编号必须存在。',
+  '运行 `node tools/research.ts` 从游戏数据重建本页。新增条目须有可回查的地址，引用的条目编号必须存在。',
 ]
 console.log([...intro, ...paragraphs].join('\n\n'))

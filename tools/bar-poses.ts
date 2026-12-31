@@ -1,6 +1,6 @@
-'use strict'
-const { path, rect, dot, ink, shine, ice, repeat, parts, gold, beats } = require('../src/bar-art.ts')
-const shots = [
+import { path, rect, dot, ink, shine, ice, repeat, parts, gold, beats } from '../src/bar-art.ts'
+type Shot = [x: number, y: number, tilt: number, tinX: number, tinY: number, angle: number]
+const shots: Shot[] = [
   [0, 0, 0, 13, 38, 0],
   [0, 6, -2, 11, 32, -4],
   [-3, -9, 2, 8, -6, 1],
@@ -27,12 +27,12 @@ const shots = [
   [0, 0, 0, 0, 0, 0],
 ]
 if (shots.length !== beats.length) throw new Error('bar frames out of sync')
-const use = (id) => '<use href="#br-' + id + '"/>'
-const pose = (id, x, y, a, scale = 1) =>
+const use = (id: string) => '<use href="#br-' + id + '"/>'
+const pose = (id: string, x: number, y: number, a: number, scale = 1) =>
   '<use href="#br-' + id + '" transform="translate(' + x + ' ' + y + ') rotate(' + a + ') scale(' + scale + ')"/>'
-const line = (d, c, w) =>
+const line = (d: string, c: string, w: number) =>
   '<path fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" d="' + d + '"/>'
-function atlas(roof) {
+function atlas(roof: boolean) {
   const { face, uniform, paw, blue, light } = parts(roof)
   const fur =
     path(
@@ -57,7 +57,7 @@ function atlas(roof) {
       .map(([id, shape]) => '<g id="br-' + id + '">' + shape + '</g>')
       .join('') +
     '</defs>'
-  function frame([x, y, a, tx, ty, angle], i) {
+  function frame([x, y, a, tx, ty, angle]: Shot, i: number) {
     const [px, py, pa, u, v, b] = shots[Math.max(0, i - 1)]
     const landing = i === shots.length - 1
     const fast = i >= 2 && i < shots.length - 2
@@ -65,7 +65,7 @@ function atlas(roof) {
     const turn = (angle * Math.PI) / 180
     const dx = Math.round(Math.sin(turn) * 20)
     const dy = Math.round(Math.cos(turn) * 20)
-    function arm(side) {
+    function arm(side: -1 | 1) {
       const grab = angle < -20 ? -side : side
       const hx = tx + grab * dx + side * 4
       const hy = ty - grab * dy
