@@ -289,7 +289,8 @@ function at(i) {
   if (r < 98) return [x, 98 - r, 34]
   return [x, 0, 132 - r]
 }
-const lattice = Array.from({ length: 53 * ring }, (_, i) => at(i))
+let surface
+const grid = () => (surface ??= Array.from({ length: 53 * ring }, (_, i) => at(i)))
 function number([x, y, z]) {
   const r = z === 0 ? y : y === 32 ? 32 + z : z === 34 ? 98 - y : 132 - z
   return (r % ring) * 53 + x
@@ -306,6 +307,7 @@ export function anchor(s, t) {
   return pos(o)
 }
 function blocked(s, key, a, b) {
+  const lattice = grid()
   const objects = s.items.filter((o) => o.t !== 'quilt' && o.t !== a && o.t !== b).map(volume)
   if (s.pack && a !== 'pack') objects.push(socket)
   const forbidden = new Uint8Array(lattice.length)
@@ -321,6 +323,7 @@ function blocked(s, key, a, b) {
   return forbidden
 }
 function path(a, b, off) {
+  const lattice = grid()
   const start = number(a),
     end = number(b)
   if (
@@ -656,7 +659,7 @@ export function night(s, fumes = 'none', actions = {}) {
   }
 }
 
-export function cargo(s, lines = routes(s)) {
+export function cargoObstacles(s, lines = routes(s)) {
   const obstacles = s.items
     .filter((o) => o.t !== 'quilt')
     .map((o) => ({ ...volume(o), name: title(o), id: o.id }))
@@ -671,16 +674,24 @@ export function cargo(s, lines = routes(s)) {
         obstacles.push({ ...boxForRun(a, b, hose ? 0.75 : 0.1), name: line.name })
       }
     }
-  const unit = cellCm / 5
-  const h = clearanceCm / 5
+  return obstacles
+}
+
+const unit = cellCm / 5
+const clearance = clearanceCm / 5
+export function cargoFloor(s, lines = routes(s)) {
+  return cargoObstacles(s, lines)
+    .filter((o) => o.x < shortVan[0] * unit && o.z < clearance && o.z + o.h > 0)
+    .map((o) => ({ x: o.x / unit, y: o.y / unit, w: o.w / unit, h: o.d / unit, name: o.name, id: o.id }))
+}
+
+export function cargo(s, lines = routes(s)) {
   const [length, width] = shortVan
-  const floor = obstacles
-    .filter((o) => o.x < length * unit && o.z < h && o.z + o.h > 0)
-    .map((o) => ({ x: o.x / unit, y: o.y / unit, w: o.w / unit, h: o.d / unit, source: o }))
+  const floor = cargoFloor(s, lines)
   const blocks = new Map()
   const tail = length - shortSide
-  const cells = arrange(length, width, floor, ({ source: o, x, w }) => {
-    blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: x + w > tail })
+  const cells = arrange(length, width, floor, (o) => {
+    blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: o.x + o.w > tail })
   })
   const cages = cells.map((c) => ({
     x: c.x * unit,
@@ -688,7 +699,7 @@ export function cargo(s, lines = routes(s)) {
     w: c.w * unit,
     d: c.h * unit,
     z: 0,
-    h,
+    h: clearance,
   }))
   return {
     cages,

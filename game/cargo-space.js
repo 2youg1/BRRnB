@@ -57,6 +57,7 @@ export function arrange(length, width, obstacles, onBlock) {
 }
 
 const layouts = new Map()
+const fitted = new WeakMap()
 const area = (r) => (r ? r.w * r.h : 0)
 export const shortVan = Object.freeze([13, 8])
 const vehicles = { thin: shortVan, insulated: [14, 7], long: [16, 9], none: [0, 0] }
@@ -86,17 +87,54 @@ export function interior(mode, position, vehicle = 'thin', rail) {
   return { length, width, bed, locker, ...(rack ? { rack } : {}) }
 }
 
-export function plan(mode, position, count = 0, vehicle = 'thin', rail) {
+function occupied(length, width, obstacles) {
+  const swept = obstacles.slice().sort((a, b) => a.y - b.y)
+  const edges = new Set()
+  for (const r of swept) {
+    edges.add(Math.max(0, r.x))
+    edges.add(Math.min(length, r.x + r.w))
+  }
+  let previous = 0
+  let total = 0
+  for (const x of [...edges].sort((a, b) => a - b)) {
+    let end = 0
+    for (const r of swept) {
+      if (r.x >= x || r.x + r.w <= previous) continue
+      const start = Math.max(end, r.y)
+      const stop = Math.min(width, r.y + r.h)
+      if (stop <= start) continue
+      total += (stop - start) * (x - previous)
+      end = stop
+      if (end === width) break
+    }
+    previous = x
+  }
+  return total
+}
+
+function plansFor(obstacles) {
+  if (!obstacles?.length) return layouts
+  if (!Object.isFrozen(obstacles)) return new Map()
+  if (!fitted.has(obstacles)) fitted.set(obstacles, new Map())
+  return fitted.get(obstacles)
+}
+
+export function plan(mode, position, count = 0, vehicle = 'thin', rail, obstacles) {
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('货笼数量无效')
   const deck = interior(mode, position, vehicle, rail)
   const { length, width, bed, locker, rack } = deck
   const key = [vehicle, mode, position, !!rack].join('/')
-  if (!layouts.has(key)) layouts.set(key, arrange(length, width, [bed, locker, rack].filter(Boolean)))
-  const layout = layouts.get(key)
+  const cache = plansFor(obstacles)
+  if (!cache.has(key)) {
+    const stops = [bed, locker, rack].filter(Boolean)
+    if (obstacles?.length) stops.push(...obstacles)
+    const used = obstacles?.length ? occupied(length, width, stops) : area(bed) + area(locker) + area(rack)
+    cache.set(key, { layout: arrange(length, width, stops), used })
+  }
+  const { layout, used } = cache.get(key)
   const capacity = layout.length
   const cages = layout.slice(0, count).map((cage) => ({ ...cage }))
-  const free =
-    length * width - area(bed) - area(locker) - area(rack) - cages.reduce((sum, cage) => sum + area(cage), 0)
+  const free = length * width - used - cages.reduce((sum, cage) => sum + area(cage), 0)
   return {
     ...deck,
     cages,

@@ -16,6 +16,7 @@ import type {
   DockTurn,
   DockVehicle,
 } from './dock-state'
+import { deckConflict, fitDeck, refitDeck } from './fit-space.ts'
 import { canRearrange, handlingMinutes, isMove, relocate } from './handling.ts'
 import type { Gear } from './handling'
 import { reject } from './rejection.ts'
@@ -61,6 +62,7 @@ const kits: Record<string, DockKit> = {
   supply: ['补货箱', '周转筐', 'box', '批发库的大箱在下，小筐在上。按柜号交。'],
 }
 function kit(j: DockJob): DockKit {
+  if (j.type === 'print') return ['印刷品纸箱', '防雨套', 'cover', '纸箱一碰水就塌。雨套的口得朝下。']
   if (j.type === 'icebox') return kits.fish
   if (j.type === 'move' && j.from === 3) return ['纸箱', '防雨套', 'cover', '纸箱一碰水就塌。雨套的口得朝下。']
   if (j.type === 'outer') {
@@ -83,7 +85,7 @@ function kit(j: DockJob): DockKit {
   return Object.hasOwn(kits, j.type) ? kits[j.type] : kits.supply
 }
 
-type Floor = Pick<DockDeck, 'length' | 'width' | 'bed' | 'locker' | 'rack'>
+type Floor = Pick<DockDeck, 'length' | 'width' | 'bed' | 'locker' | 'rack' | 'obstacles'>
 type Placement = {
   boxes: readonly (DockBox | null)[]
   plan: Floor & { load: readonly Pick<DockTag, 'number'>[] }
@@ -133,7 +135,8 @@ export function stage(p: DockBoard): DockStage {
 const known = new Set<string>(dockActions)
 function isStep(row: unknown): row is DockStep {
   if (!Array.isArray(row)) return false
-  const [action, value, delay]: readonly unknown[] = row
+  const fields: readonly unknown[] = row
+  const [action, value, delay] = fields
   if (typeof value !== 'string' || value.length > 12) return false
   if (action === 'move') return row.length === 3 && isMove(value) && nat(delay)
   return row.length === 2 && typeof action === 'string' && known.has(action)
@@ -141,10 +144,13 @@ function isStep(row: unknown): row is DockStep {
 
 type Result = [minutes: number, reply: string]
 export function createDockRules(services: DockServices) {
-  const { cage: shape, blocks, plan: cargoPlan } = services.space
+  const { cage: shape, blocks } = services.space
   function makePlan(s: DockState, gear: Gear, vehicle: DockVehicle): DockPlan {
     const j = s.job
-    guard(j && [2, 3].includes(j.count))
+    guard(j)
+    if (j.type === 'print')
+      guard(j.from === 4 && j.to === 3 && j.count === 1 && /^(?:[1-9]\d?|100):print:4$/.test(j.id))
+    else guard(j.count === 2 || j.count === 3)
     const draw = services.stream(s.seed, 'dock.tags', j.id, j.to)
     const start = 10 + draw(74)
     const rank = Array.from({ length: j.count }, (_, i) => i)
@@ -160,7 +166,9 @@ export function createDockRules(services: DockServices) {
       ring: draw(3),
       lid: (i + offset) % j.count,
     }))
-    const deck = cargoPlan(gear.bed, gear.locker, j.count, vehicle, s.retrofit?.rail)
+    const deck = fitDeck(vehicle, gear.bed, gear.locker, j.count, s.retrofit?.rail, s.fitout)
+    const conflict = deckConflict(deck)
+    guard(!conflict, conflict)
     const wet = j.rig?.wet ?? false
     return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
   }
@@ -171,6 +179,7 @@ export function createDockRules(services: DockServices) {
     const vehicle = services.vehicle(s)
     const cfg = makePlan(s, gear, vehicle)
     const n = cfg.load.length
+    if (n === 1 || cfg.obstacles) guard(s.job.rig)
     return {
       gear,
       vehicle,
@@ -201,10 +210,11 @@ export function createDockRules(services: DockServices) {
   }
 
   function obstacle(p: Placement, r: DockBox) {
-    const { bed, locker, rack, load } = p.plan
+    const { bed, locker, rack, obstacles, load } = p.plan
     if (blocks(r, bed)) return '这边蹭着寝具了。'
     if (blocks(r, rack)) return '笼角撞在电源尾架上。'
     if (blocks(r, locker)) return '这条线上有工具箱，推不过去。'
+    if (obstacles) for (const stop of obstacles) if (blocks(r, stop)) return '笼角碰到了' + stop.name + '。'
     const index = p.boxes.findIndex((box) => blocks(r, box))
     return index < 0 ? '' : load[index].number + ' 号笼挡着。'
   }
@@ -244,8 +254,11 @@ export function createDockRules(services: DockServices) {
     if (action === 'move') {
       guard(canRearrange(p, step), '这会儿腾不出手。')
       guard(delay === 0 || services.drawerDelay(delay))
+      guard(value !== 'bed' || !p.plan.fittedMat, '三折床垫得回车厢里挪。')
       const gear = relocate(p.gear, value)
-      const deck = cargoPlan(gear.bed, gear.locker, count, p.vehicle, p.rail)
+      const deck = refitDeck(p.vehicle, gear.bed, gear.locker, count, p.rail, p.plan)
+      const conflict = deckConflict(deck)
+      guard(!conflict, conflict)
       Object.assign(p.plan, deck)
       p.gear = gear
       const moved =
@@ -257,7 +270,7 @@ export function createDockRules(services: DockServices) {
     if (action === 'open') {
       guard(!value && step === 'gate', step === 'jam' ? '有东西抵住了锁舌。' : '门已经掀到头了。')
       p.open = true
-      return [p.drop ? 4 * count - 6 : 2, '尾门撑住了。两根气撑里有一根慢半拍。']
+      return [p.drop && count > 1 ? 4 * count - 6 : 2, '尾门撑住了。两根气撑里有一根慢半拍。']
     }
     if (action === 'wipe' || action === 'scrape') {
       const peel = action === 'scrape'
@@ -277,7 +290,7 @@ export function createDockRules(services: DockServices) {
     if (action === 'roll') {
       guard(!value && step === 'roll', '还有货压着垫布。')
       p.mat = false
-      return [3, '把布角从锁眼旁抽了出来，卷回门边。']
+      return [count === 1 ? 1 : 3, '把布角从锁眼旁抽了出来，卷回门边。']
     }
     if (action === 'shut') {
       guard(!value && step === 'shut', p.drop ? '货还没有交清。' : '还有货没固定好。')
@@ -378,7 +391,7 @@ export function createDockRules(services: DockServices) {
       guard(box === due, '收货人正等 ' + due.number + ' 号。别的先放黄线里。')
       p.landed++
       p.boxes[i] = null
-      return [6, name + '交到收货台，' + (p.landed === count ? '最后一笼了。' : '换下一张签。')]
+      return [count === 1 ? 4 : 6, name + '交到收货台，' + (p.landed === count ? '最后一笼了。' : '换下一张签。')]
     }
     p.boxes[i] = null
     return [4, name + (p.drop ? '拉到黄线内暂放。' : '拉回推车。')]

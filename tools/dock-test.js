@@ -4,6 +4,8 @@ const assert = require('node:assert/strict')
 const { W, Slot } = require('../src/core.ts')
 const { Dock, Cargo, Hydration, Tasks, Garage } = globalThis
 const { command, finish } = require('./dock-service.js')
+const V = require('../prototypes/cabin/layout.js')
+const { fitDeck, gearConflict } = require('../src/fit-space.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const restore = (s) => {
   const saved = Slot.read(JSON.stringify(s))
@@ -57,6 +59,51 @@ function replay(s) {
   }
   return s
 }
+function printRun() {
+  const offer = job(4, 'print', 'removed', 'front')
+  Fabrics.buy(offer, 'mat')
+  const blank = V.empty()
+  const mat = { ...V.create(blank, 'mat', 'F'), u: 40, v: 18, fold: true }
+  offer.fitout = V.put(blank, mat)
+  const deck = fitDeck('thin', offer.bed, offer.locker, 1, undefined, offer.fitout)
+  assert.equal(deck.bed, null)
+  assert.equal(deck.free, 13 * 8 - 3 * 3.5 - 4 - 24)
+  assert.match(gearConflict('thin', 'upright', 'rear', undefined, offer.fitout), /工具箱/)
+  assert.match(gearConflict('thin', 'upright', 'none', 'tail', V.put(blank, { ...mat, v: 0 })), /尾架/)
+  assert.deepEqual(
+    fitDeck('long', 'upright', 'front', 1, undefined, offer.fitout),
+    Cargo.plan('upright', 'front', 1, 'long')
+  )
+  const start = step(offer, 'load')
+  const opened = act(start, 'open')
+  assert.match(reject(opened, 'dock', 'move', 'bed'), /三折床垫/)
+  assert.match(reject(opened, 'dock', 'move', 'locker'), /工具箱/)
+  const altered = clone(opened)
+  altered.fitout.items[0].u--
+  assert.equal(Dock.valid(altered), false)
+  delete altered.fitout
+  assert.equal(Dock.valid(altered), false)
+  const ordered = clone(opened)
+  ordered.fitout.items[0] = Object.fromEntries(Object.entries(mat).reverse())
+  assert.ok(Dock.valid(ordered))
+  let ready = opened
+  while (Dock.stage(Dock.board(ready)) !== 'push') ready = step(ready, ...command(ready))
+  const board = Dock.board(ready)
+  assert.match(Dock.fit(board, Dock.shape(2, 4, 0)), /三折床垫/)
+  assert.ok(!Dock.positions(board, 0).some((r) => r.x === 2 && r.y === 4))
+  const bump = restore(act(ready, 'push', '0.2.4.0'))
+  assert.equal(bump.t - ready.t, 120)
+  assert.equal(Dock.board(bump).boxes[0], null)
+  assert.match(Dock.board(bump).reply, /三折床垫/)
+  const loaded = replay(bump)
+  assert.equal(loaded.job.loadSpent, W.loadMin(offer, offer.job) + 2)
+  const unloading = arrival(loaded)
+  const done = replay(unloading)
+  assert.equal(done.workMinutes - unloading.workMinutes, 12)
+  assert.equal(done.t - unloading.t, 12 * 60)
+}
+
+printRun()
 const original = job(0, 'lock')
 reject(original, 'dock', 'open')
 reject(original, 'deliver')

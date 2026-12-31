@@ -1,3 +1,4 @@
+import type { FitObstacle, FitPlan } from './fit-space'
 import type { Bedding, Gear, Move } from './handling'
 import type { Seed, WorldState } from './state'
 
@@ -12,6 +13,8 @@ export type DockDeck = {
   bed: DockBox | null
   locker: DockBox | null
   rack?: DockBox
+  obstacles?: readonly FitObstacle[]
+  fittedMat?: boolean
   cages: DockBox[]
   free: number
   capacity: number
@@ -85,6 +88,7 @@ export type DockStamp = Gear &
     count: number
     plate: string
     rack?: true
+    fitout?: string
     wet: boolean
     to: number
     cost: number
@@ -108,6 +112,7 @@ export type DockJob = NonNullable<WorldState['job']> & {
 export type DockState = WorldState & {
   job: DockJob | null
   dockShift?: DockShift
+  fitout?: FitPlan
   workZone?: number
   retrofit?: { rail?: DockRail }
 }
@@ -121,9 +126,8 @@ export type DockApi = {
 }
 export type DockServices = {
   space: {
-    cage(x: number, y: number, turn: DockTurn): DockBox
-    blocks(box: DockBox, obstacle?: DockBox | null): boolean | null | undefined
-    plan(bed: Bedding, locker: Gear['locker'], count: number, vehicle: DockVehicle, rail?: DockRail): DockDeck
+    cage(this: void, x: number, y: number, turn: DockTurn): DockBox
+    blocks(this: void, box: DockBox, obstacle?: DockBox | null): boolean | null | undefined
   }
   stream(seed: Seed, channel: 'dock.tags', id: string, to: number): (size: number) => number
   vehicle(s: DockState): DockVehicle

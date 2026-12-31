@@ -1,6 +1,7 @@
 import { end } from './calendar.ts'
 import { createDockRules, guard, handling, marks, nat, slack, snag, stage, tension } from './dock-rules.ts'
 import type { DockApi, DockJob, DockServices, DockStamp, DockState } from './dock-state'
+import { fitStamp } from './fit-space.ts'
 import type { Gear } from './handling'
 
 const unloading = (count: number) => 12 * count
@@ -76,6 +77,7 @@ export function createDock(services: DockServices) {
       plate: services.plate(s) || services.vehicle(s),
       bed: initial.bed,
       locker: initial.locker,
+      ...(s.fitout && services.vehicle(s) === 'thin' ? { fitout: fitStamp(s.fitout) } : {}),
       ...(s.retrofit?.rail === 'tail' ? { rack: true } : {}),
       wet: !s.liner && (w.storm || w.precip > 0 || w.sky === '小雪'),
       to: j.to,
@@ -105,7 +107,8 @@ export function createDock(services: DockServices) {
           s.loaded &&
           attendance
       )
-      guard((j.from === j.to || j.route) && matches(stamp(s, j, rig), rig))
+      const expected = stamp(s, j, rig)
+      guard((j.from === j.to || j.route) && expected.fitout === rig.fitout && matches(expected, rig))
       if (q?.trip === 0) {
         guard(q.work === attendance.work + rig.budget - handling(j.count) && j.loadSpent === rig.budget)
       } else if (s.mode !== 'end') {
