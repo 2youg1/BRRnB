@@ -3,14 +3,12 @@ import type { LedgerState, SeedApi, WorldState } from './state'
 
 type LegacySave = Omit<WorldState, 'prologue'> & {
   prologue?: string | true
-  packingCarry?: number
   photos?: unknown
   photoDay?: number
   metabolism?: { waterAt?: number; dose: number; drinkAt: number; ban: number }
   hydration?: { urge?: number }
   airwave?: unknown
   airwaveShift?: unknown
-  legacyPacked?: number
   claimed?: unknown
 }
 type Shift = NonNullable<WorldState['shift']>
@@ -235,7 +233,7 @@ export function createSaveRules(rules: SaveRules) {
       state.prologue !== undefined &&
       (!Object.hasOwn(openingMinutes, state.prologue) ||
         !state.firstMorning ||
-        state.t !== openingMinutes[state.prologue as keyof typeof openingMinutes] * 60)
+        state.t !== openingMinutes[state.prologue] * 60)
     )
       return false
     if (state.firstMorning !== undefined && (state.firstMorning !== true || state.mode !== 'office')) return false

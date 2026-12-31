@@ -40,3 +40,4 @@ export const openingMinutes = Object.freeze({
   call: 624,
   reply: 625,
 })
+export type OpeningScene = keyof typeof openingMinutes
