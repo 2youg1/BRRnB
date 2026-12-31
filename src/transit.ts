@@ -58,7 +58,6 @@ interface State extends WorldState {
   journey?: JourneyRecord
   parking?: WorldState['parking'] & { zone: number }
   transit?: boolean
-  warming?: boolean
   walking?: string
   workZone?: number
 }

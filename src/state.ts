@@ -1,3 +1,8 @@
+import type { OutfitState } from './outfit'
+import type { HeatFrame } from './exposure'
+import type { TransitShift } from './transit'
+import type { JourneyRecord, Cab } from './driving'
+import type { KitchenState, Cooking } from './kitchen-state'
 import type { MetabolismState } from './metabolism'
 import type { ConditioningState } from './conditioning'
 import type { PhysiologyState, SleepCycle } from './physiology'
@@ -109,7 +114,7 @@ export type WorldState = Wardrobe & {
     job: { zone: number }
     started: number
     task: unknown
-    cab?: unknown
+    cab?: Cab
   }
   parcel?: { id: number; until: number } | null
   faces?: Record<string, EncounterRecord[]>
@@ -133,7 +138,7 @@ export type WorldState = Wardrobe & {
   supply?: SupplyState
   warming?: true | 'lobby' | 'shelter'
   soupStubs?: Record<number, number>
-  kitchen?: { boxes: { bowl?: string }[] }
+  kitchen?: KitchenState
   portableRemainder?: number
   pantry?: PantryState
   provisions?: ProvisionsState
@@ -195,13 +200,13 @@ export type WorldState = Wardrobe & {
   palate?: readonly Readonly<{ at: number; parts: Readonly<Record<string, number>>; kcal: number }>[]
   waypoint?: string
   parking?: { hold?: unknown }
-  journey?: { ticket?: unknown }
-  cooking?: unknown
+  journey?: JourneyRecord
+  cooking?: Cooking
   vendor?: { shift?: unknown }
   barShift?: { customer?: unknown }
   phoneOff?: boolean
   mobileShift?: { plan: string }
-  transitShift?: unknown
+  transitShift?: TransitShift
   campShift?: { kind: string; minutes?: number; rest?: '' | 'seat' | 'bed'; head?: '' | 'front' | 'rear' }
   hawkerShift?: { kind: string }
   missedJobs?: string[]
@@ -216,6 +221,10 @@ export type WorldState = Wardrobe & {
   pumpVoucher?: PumpVoucher
   pumpShift?: number
   garage?: { review?: unknown; type?: string }
+  reliefAt?: number
+  heatAt?: number
+  heatLog?: HeatFrame[]
+  outfit?: OutfitState
   failure: string
   ending?: string
 }

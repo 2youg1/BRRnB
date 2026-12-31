@@ -8,10 +8,6 @@ import type { MeteredRoute, EnergyApi, TravelActions } from './energy'
 type ActionKey = string | number | null | undefined
 interface State extends DrivingState {
   transit?: boolean
-  reliefAt?: number
-  warming?: boolean
-  metabolism?: { dose: number }
-  thirst?: number
 
   dockShift?: { trip: number; start: number }
 }

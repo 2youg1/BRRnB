@@ -26,7 +26,6 @@ type State = WorldState & {
   hydration?: HydrationState
   physio?: PhysiologyState
   frost?: { load: number; bite: number }
-  warming?: boolean | string
   bedComfort?: number
   lodging?: string
   sleepQuality?: number

@@ -14,10 +14,7 @@ import {
 import type { Order } from './platform-state'
 import type { SeedApi, WorldState } from './state'
 import type { createSupply } from './supply'
-type State = Omit<StoreState, 'eaten' | 'kitchen'> & {
-  eaten: { at: number; label: string; groups?: number; full?: boolean; batch?: number }[]
-  kitchen?: { boxes: FoodBox[] }
-}
+type State = StoreState
 type Weather = { temp: number; rh: number }
 type Trace = { warm?: number; frost?: number; blemish?: string; reheated?: number }
 type Services = {
