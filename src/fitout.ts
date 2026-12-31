@@ -39,6 +39,10 @@ const supplies = {
 const goods = { cell: 'd17', strip: 'd91', mug: 'd32' } as const
 const product = (s: WorldState, id: string) => !!s.provisions?.goods?.[id]?.qty
 
+export function carriedFasteners(s: CabinOwner): FitFix[] {
+  return (Object.keys(supplies) as FitFix[]).filter((fix) => product(s, supplies[fix]))
+}
+
 export function ownedFittings(s: CabinOwner): Record<FitType, boolean> {
   const fan = !!s.cabinAir && s.cabinAir.fan !== 'none'
   return {

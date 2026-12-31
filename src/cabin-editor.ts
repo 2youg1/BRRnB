@@ -1,13 +1,13 @@
 import { onLid } from './luggage'
 import * as V from '../prototypes/cabin/layout.js'
 import { fasteners, wiring } from '../prototypes/cabin/spans.js'
-import { ownedFittings, currentPlan, type CabinOwner } from './fitout'
+import { ownedFittings, carriedFasteners, currentPlan, type CabinOwner } from './fitout'
 import { contactSize, type FitItem, type FitCircuit, type FitLink, type FitFace, type FitType } from './fit-space'
 import type { FitCommand } from './fit-command'
 import type { Survey } from './vehicle'
 import { cast, bench, type Search } from './angles'
 import type { CabinStage } from './coachwork'
-import { miniature, handSymbol } from './cabin-instruments'
+import { miniature, handSymbol, dial } from './cabin-instruments'
 
 type Run = (cmd: FitCommand) => void
 type Press = () => void
@@ -17,7 +17,6 @@ type Pick = ReturnType<typeof cast>
 const names = V.types
 const label = (o: FitItem) => names[o.t].name + (o.fold ? ' · 已折起' : '')
 const cables = Object.keys(V.circuits) as FitCircuit[]
-const choices = Object.keys(fasteners).filter((k) => k !== 'screw') as FitLink['fix'][]
 let lifetime: AbortController | undefined
 let toolsOpen = false
 export function cabinEditor(
@@ -70,6 +69,8 @@ export function cabinEditor(
       draw()
     }
     grip = undefined
+    delete stage.dataset.grasp
+    delete stage.dataset.pull
     pick.hidden = work.hidden = true
     work.replaceChildren()
     pick.replaceChildren()
@@ -147,23 +148,38 @@ export function cabinEditor(
     const pad = 8
     const clamp = (value: number, extent: number, size: number) =>
       Math.max(pad, Math.min(extent - size - pad, value))
-    const left = clamp(right ? x + gap : x - gap - pick.offsetWidth, w, pick.offsetWidth)
+    const left = grip
+      ? clamp(right ? x + gap : x - gap - pick.offsetWidth, w, pick.offsetWidth)
+      : (w - pick.offsetWidth) / 2
     const top = clamp(y - pick.offsetHeight * 0.42, h, pick.offsetHeight)
     pick.style.left = left + 'px'
     pick.style.top = top + 'px'
     pick.style.setProperty('--pivot-x', x - left + 'px')
     pick.style.setProperty('--pivot-y', y - top + 'px')
     pick.dataset.side = right ? 'right' : 'left'
+    const tether = pick.querySelector('path[data-tether]')
+    if (tether) {
+      const edge = right ? 4 : pick.offsetWidth - 4
+      const from = x - left,
+        height = y - top
+      const corner = right ? edge - 9 : edge + 9
+      const mark = pick.querySelector('b')!.offsetHeight + 5
+      tether.setAttribute('d', `M${from} ${height} L${corner} ${mark} H${edge}`)
+    }
   }
-  function show(title: string, options: string, at?: Pick['at']) {
+  function show(title: string, options: string, at?: Pick['at'], item?: FitType) {
     clear()
     grip = at
     feedback('coach:hand')
     pick.setAttribute('aria-label', title)
-    pick.innerHTML = `<div class="cg-menu"><b>${title}</b>${options}</div><button type="button" class="cg-grip" data-dismiss aria-label="松手"></button>`
+    const anchor = at
+      ? '<svg class="cg-lead" aria-hidden="true"><path data-tether/></svg><button type="button" class="cg-grip" data-dismiss aria-label="松手"></button>'
+      : '<button type="button" class="cg-release" data-dismiss>松手</button>'
+    const prop = !at && item ? miniature(item) : ''
+    pick.innerHTML = `<div class="cg-menu">${prop}<b>${title}</b>${options}</div>${anchor}`
     for (const key of pick.querySelectorAll('button[data-cabin]')) {
       const name = key.getAttribute('data-cabin')!
-      key.insertAdjacentHTML('afterbegin', handSymbol(name))
+      if (name !== 'heat') key.insertAdjacentHTML('afterbegin', handSymbol(name))
     }
     pick.hidden = false
     align()
@@ -177,7 +193,7 @@ export function cabinEditor(
     const { t, id } = o
     const title = label(o)
     const where = V.faces[o.f]
-    if (!canPlace) return show(title, where, at)
+    if (!canPlace) return show(title, where, at, t)
     const fold =
       t === 'mat' ? button('fold', o.fold ? '铺开' : '折起', () => run({ _tag: 'Fold', id }), 'cg-action') : ''
     const switcher =
@@ -188,7 +204,7 @@ export function cabinEditor(
       t === 'heater'
         ? button(
             'heat',
-            s.retrofit?.preheatUntil ? '关掉预热' : '拧到 15 分',
+            dial((s.retrofit?.preheatUntil ?? s.t) - s.t),
             () => run({ _tag: 'Heat', id }),
             'cg-action'
           )
@@ -222,36 +238,51 @@ export function cabinEditor(
         button('lift', '挪动', () => aim({ o: { ...o }, added: false })) +
         hook.join('') +
         put,
-      at
+      at,
+      t
     )
+    stage.dataset.grasp = 'obj' + id
   }
   function wire(circuit: FitCircuit) {
     clear()
     const config = wiring(circuit) as FitLink
     const link = V.circuits[circuit]
-    const source = (k: FitType) => names[k].name
-    const toggleFeed = (circuit === 'light' || circuit === 'motor') && own('strip')
-    const toggleFix = () => {
-      config.fix = choices[(choices.indexOf(config.fix) + 1) % choices.length]
-      refresh()
-    }
-    function refresh() {
-      const current =
-        config.feed === 'strip' ? source('strip') : link[0] === 'pack' ? '驻车电源座' : source(link[0] as FitType)
-      const feed = toggleFeed
-        ? button('feed', current, () => {
-            config.feed = config.feed === 'cell' ? 'strip' : 'cell'
-            refresh()
+    const choices = carriedFasteners(s)
+    if (!choices.length) config.gap = 0
+    else if (!choices.includes(config.fix)) config.fix = choices[0]
+    const alternate = (circuit === 'light' || circuit === 'motor') && own('strip')
+    if (alternate && !own('cell')) config.feed = 'strip'
+    const endpoint = (t: FitType | 'pack') =>
+      t === 'pack' ? handSymbol('wire') + '驻车电源座' : miniature(t) + names[t].name
+    function refresh(focus?: string) {
+      const from = endpoint(config.feed === 'strip' ? 'strip' : (link[0] as FitType | 'pack'))
+      const feed =
+        alternate && own('cell')
+          ? button('feed', from, () => {
+              config.feed = config.feed === 'cell' ? 'strip' : 'cell'
+              refresh('feed')
+            })
+          : '<span>' + from + '</span>'
+      const gap = choices.length
+        ? button('gap', config.gap ? '间隔 ' + config.gap * 5 + ' cm' : '散线', () => {
+            config.gap = config.gap === 0 ? 6 : config.gap >= 18 ? 0 : config.gap + 2
+            refresh('gap')
           })
-        : current
-      const gap = button('gap', config.gap ? config.gap * 5 + ' cm' : '散线', () => {
-        config.gap = config.gap === 0 ? 6 : config.gap >= 18 ? 0 : config.gap + 2
-        refresh()
-      })
-      const mount = config.gap ? button('fastener', fasteners[config.fix].name, toggleFix) : ''
+        : '<span>散线</span>'
+      const mount = config.gap
+        ? button('fastener', fasteners[config.fix].name, () => {
+            config.fix = choices[(choices.indexOf(config.fix) + 1) % choices.length]
+            refresh('fastener')
+          })
+        : ''
       const ends = button('connect', '接上', () => run({ _tag: 'Wire', circuit, ...config }), 'cg-action')
-      work.innerHTML = `<div class="cg-wiring"><b>${link[2]}</b><span>${feed}　→　${source(link[1] as FitType)}</span><span>固定间隔　${gap}${mount}</span>${ends}<button type="button" data-dismiss>松手</button></div>`
+      work.innerHTML = `<div class="cg-wiring" data-circuit="${circuit}">
+        ${feed}<b>${link[2]}</b><span>${endpoint(link[1] as FitType)}</span>
+      </div><div class="cg-keys"><button type="button" data-dismiss>松手</button>${gap}${mount}${ends}</div>`
       work.hidden = false
+      work
+        .querySelector<HTMLElement>(focus ? '[data-cabin="' + focus + '"]' : 'button[data-cabin]')
+        ?.focus({ preventScroll: true })
     }
     refresh()
   }
@@ -324,7 +355,9 @@ export function cabinEditor(
     )
       .map(([ch, x, y]) => button('nudge-' + ch, ch, () => adjust(x, y)))
       .join('')
-    work.innerHTML = `<div class="cg-tape"><b>${label(o)}</b><output></output><button type="button" class="cg-dismiss" data-dismiss aria-label="松手">×</button></div><div class="cg-hands"><div>${arrows}</div><div>${face}${twist}${height}${button('place', '放下', commit, 'cg-action')}</div></div>`
+    work.innerHTML = `<div class="cg-pad">${arrows}</div>
+      <div class="cg-tape"><b>${names[o.t].name}</b><output></output></div>
+      <div class="cg-keys"><button type="button" data-dismiss>松手</button>${face}${twist}${height}${button('place', '放下', commit, 'cg-action')}</div>`
     work.hidden = false
     update()
     stage.focus({ preventScroll: true })
@@ -362,17 +395,28 @@ export function cabinEditor(
     }
     clear()
   }
-  type Pull = { id: number; x: number; y: number; button: string; active: boolean }
+  const grasp = () => {
+    if (!stage.dataset.grasp) return
+    feedback('coach:lift')
+    actions.get('lift')?.()
+  }
+  stage.addEventListener('coachlift', grasp, { signal })
+  type Pull = { id: number; x: number; y: number; take: Press; active: boolean }
   let pull: Pull | undefined
   bay.addEventListener(
     'pointerdown',
     (e) => {
       if (e.button || !e.isPrimary || !(e.target instanceof Element)) return
-      const button = e.target.closest<HTMLButtonElement>('.cg-parts button,.cg-grip')
+      const button = e.target.closest<HTMLButtonElement>(
+        '.cg-parts button,.cg-fixed [data-cabin^="select-"],.cg-grip,[data-cabin="lift"]'
+      )
       if (!button) return
       const key = button.dataset.cabin ?? 'lift'
-      if (key === 'lift' && !pick.querySelector('[data-cabin="lift"]')) return
-      pull = { id: e.pointerId, x: e.clientX, y: e.clientY, button: key, active: false }
+      if (!canPlace || (key === 'lift' && !stage.dataset.grasp)) return
+      const stored = key.startsWith('select-') ? p.items.find((o) => 'select-' + o.id === key) : undefined
+      const take = stored ? () => aim({ o: { ...stored }, added: false }) : actions.get(key)
+      if (!take) return
+      pull = { id: e.pointerId, x: e.clientX, y: e.clientY, take, active: false }
       button.setPointerCapture(e.pointerId)
     },
     { signal }
@@ -384,7 +428,7 @@ export function cabinEditor(
       pull.active = true
       bay!.setPointerCapture(e.pointerId)
       feedback('coach:lift')
-      actions.get(pull.button)?.()
+      pull.take()
     }
     if (!held) return
     const rect = stage.getBoundingClientRect()

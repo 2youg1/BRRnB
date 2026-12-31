@@ -1,3 +1,7 @@
+import { timerSeconds } from './fit-energy.ts'
+import type { FitType } from './fit-space'
+import type { Move } from './handling'
+
 const digits = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg']
 const bars = {
   a: '2 1 4 0H14L16 1 14 3H4Z',
@@ -49,9 +53,6 @@ export function switchBank() {
   </div>`
 }
 
-import type { FitType } from './fit-space'
-import type { Move } from './handling'
-
 const atlas = {
   quilt: 0,
   mat: 1,
@@ -75,6 +76,19 @@ export function miniature(name: FitType | Move) {
   return `<i class="cg-prop" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / 3}%"></i>`
 }
 
+const heatTicks = Array.from(
+  { length: 16 },
+  (_, i) => `<path transform="rotate(${16 * i - 120} 40 40)" d="M40 11v${i % 5 ? 3 : 6}"/>`
+).join('')
+
+export function dial(remaining: number) {
+  const degrees = Math.round(240 * Math.min(1, Math.max(0, remaining / timerSeconds)) - 120)
+  return `<span class="cg-dial" aria-hidden="true" style="--angle:${degrees}deg">
+    <svg viewBox="0 0 80 68" fill="currentColor"><g stroke="currentColor" stroke-width="1.5">${heatTicks}</g>
+    <text x="8" y="61">0</text><text x="18" y="16">5</text><text x="55" y="16">10</text><text x="64" y="61">15</text></svg>
+    <i></i></span>${remaining > 0 ? '回零' : '拧到 15 分'}`
+}
+
 export const vanMark =
   '<svg aria-hidden="true" viewBox="0 0 68 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 13h14m40 0h14M17 17V9l5-5h6v13h12m5 0h5V2H28M17 17h4m3-10v4h-6M32 6h14m-14 4h14"/><circle cx="23" cy="18" r="3"/><circle cx="43" cy="18" r="3"/></svg>'
 
@@ -85,7 +99,6 @@ const glyphs: Record<string, string> = {
   unpack: 'M4 12v12h20V12M9 6 4 12H1l4-6h4M19 6l5 6h3l-4-6h-4M14 17V2m-5 5 5-5 5 5',
   put: 'M3 12v12h22V12M1 11h7l3 4h6l3-4h7M14 1v10m-4-5 4 5 4-5',
   switch: 'M14 2v12M8 6A10 10 0 1 0 20 6',
-  heat: 'M8 4a11 11 0 1 0 12 0M14 15l7-8M14 2v3M5 9l3 1m15 6-3-1M13 15a1 1 0 1 1 2 0 1 1 0 1 1-2 0',
   wire: 'M9 2v8m10-8v8M5 10h18v2a9 9 0 0 1-18 0zM14 21v5',
   detach: 'M9 2v7m10-7v7M6 9h16v1a8 8 0 0 1-16 0zM14 23v4M7 22h14',
   move: 'M3 14h22M19 8l6 6-6 6M9 8l-6 6 6 6',
