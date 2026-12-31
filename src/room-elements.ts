@@ -14,3 +14,13 @@ export function closest(target: EventTarget | null, selector: string) {
 export type RoomCommand = readonly [string, ...(string | number)[]]
 export type Send = (command: string) => void
 export type Box = { x: number; y: number; w: number; h: number }
+
+export const listener =
+  (signal: AbortSignal) =>
+  <K extends keyof HTMLElementEventMap>(
+    el: HTMLElement,
+    key: K,
+    fn: (event: HTMLElementEventMap[K]) => void,
+    capture = false
+  ) =>
+    el.addEventListener(key, fn, { signal, capture })
