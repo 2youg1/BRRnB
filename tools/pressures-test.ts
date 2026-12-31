@@ -1,21 +1,28 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { WorldState as State } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as campDriver from './camp-driver.ts'
+import * as pickupService from './pickup-service.ts'
+import * as retailService from './retail-service.ts'
+import { jsonCopy, required } from './service.ts'
+
 const { Dispatch, Market, Parking, Pressures, Supply, Winter } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
+type Key = keyof typeof Pressures.types
 const P = Pressures,
   { D, H } = W,
-  keys = Object.keys(P.types)
+  keys = Object.keys(P.types).filter((k): k is Key => Object.hasOwn(P.types, k))
 assert.equal(keys.length, 24)
 const clean = W.step(W.create(2030), 'leave').s
 clean.pressureTable = []
-const event = (key, at = 6 * H) => {
+const event = (key: Key, at = 6 * H) => {
   const days = P.types[key][1]
   return { key, at, until: days ? at + days * D : 100 * D, permanent: !days }
 }
-const on = (key) => ({ ...structuredClone(clean), pressureTable: [event(key)] })
-const delta = (key, read, n) => assert.equal(read(on(key)) - read(structuredClone(clean)), n, key)
+const on = (key: Key) => ({ ...structuredClone(clean), pressureTable: [event(key)] })
+const delta = (key: Key, read: (s: State) => number, n: number) =>
+  assert.equal(read(on(key)) - read(structuredClone(clean)), n, key)
 const seedCount = 10000
 const frequencies = Object.fromEntries(keys.map((k) => [k, 0]))
 const counts = [0, 0, 0, 0]
@@ -35,9 +42,9 @@ for (let i = 0; i < seedCount; i++) {
   for (const e of list) frequencies[e.key]++
 }
 assert.ok(Object.values(frequencies).every((n) => n > 0))
-assert.ok(P.valid({}))
-assert.equal(P.recent({}, 0), null)
-assert.ok(!P.valid({ pressureTable: [null] }))
+assert.ok(Reflect.apply(P.valid, P, [{}]))
+assert.equal(Reflect.apply(P.recent, P, [{}, 0]), null)
+assert.ok(!Reflect.apply(P.valid, P, [{ pressureTable: [null] }]))
 assert.ok(!P.valid({ pressureTable: [event('rent'), event('rent')] }))
 const time = 10 * D + 6 * H
 for (const key of keys) {
@@ -48,35 +55,40 @@ for (const key of keys) {
   for (const t of [e.at - 2 * D, e.at, e.until]) {
     s.t = t
     const hit = P.recent(s, t - 1)
-    const notes = []
+    const notes: { title: string; text: string }[] = []
     P.tick(s, { note: (_, name, text) => notes.push({ title: name, text }) })
     if (e.permanent && t === e.until) {
       assert.equal(hit, null)
       continue
     }
-    assert.equal(hit.title, title)
+    assert.equal(required(hit).title, title)
     assert.deepEqual(notes, [hit])
     assert.equal(P.recent(s, t), null)
     assert.deepEqual(P.recent({ ...s, t: t + H }, t - H), hit)
   }
   s.t = time
-  const html = P.view(s, { note: (t) => t, tag: (t) => t, label: (t) => t, line: (a, b) => a + b })
+  const html = P.view(s, {
+    note: (t: string) => t,
+    tag: (t) => t,
+    label: (t: string) => t,
+    line: (a: string, b: string) => a + b,
+  })
   assert.ok(html.includes(title))
   assert.doesNotMatch(html, /任务|奖励|类别|data-go|button/i)
 }
 const overlapState = { ...clean, t: time, pressureTable: [event('stubs', time + 2 * D), event('rent', time)] }
-assert.equal(P.recent(overlapState, time - H).title, P.types.rent[2])
+assert.equal(required(P.recent(overlapState, time - H)).title, P.types.rent[2])
 delta('lanes', (s) => W.road(s, 0, 2).min, 14)
 delta('lanes', (s) => W.road(s, 0, 2).fee, 3)
 delta('lanes', (s) => W.road(s, 0, 1).min, 0)
 delta('overnight', (s) => Parking.nightRate(s), 7)
 delta('catering', (s) => Supply.quote(s, 'veg', 100).price, 40)
 delta('catering', (s) => Supply.quote(s, 'fruit', 100).price, 40)
-delta('checks', (s) => W.orders(s).find((j) => j.type === 'fish').delay, 2)
-delta('checks', (s) => W.orders(s).find((j) => j.type === 'local').delay, 0)
+delta('checks', (s) => required(W.orders(s).find((j) => j.type === 'fish')).delay, 2)
+delta('checks', (s) => required(W.orders(s).find((j) => j.type === 'local')).delay, 0)
 delta('reroute', (s) => Number(W.labor({ ...s, access: { soil: 70 } }, 0).clothes), 1)
 delta('rent', (s) => W.lodging(s, 2).price, 38)
-delta('station', (s) => W.chargeFee(s), 4)
+delta('station', (s) => W.chargeFee(s, 100), 4)
 delta('station', (s) => W.chargingTime(s, 80), 25)
 delta('coldchain', (s) => Supply.quote(s, 'heat', 100).price, 25)
 delta('linen', (s) => W.washTime(s), 50)
@@ -85,7 +97,7 @@ delta('docks', (s) => W.labor(s, 1).remaining, -1)
 delta('tariff', (s) => W.planPrice(s, 'info', 2), 3)
 delta('lease', (s) => Dispatch.benefit(s, 'mail')[1], 22)
 delta('permits', (s) => Parking.hours(s), -4)
-delta('permits', (s) => require('./camp-driver.ts').play(s, 'permit').s.parking.local[0].permit, -4 * H)
+delta('permits', (s) => required(campDriver.play(s, 'permit').s.parking).local[0].permit, -4 * H)
 delta(
   'stubs',
   (s) => {
@@ -108,32 +120,34 @@ const yardSeed = Array.from({ length: 150 }, (_, i) => i).find(
     Parking.plan({ ...clean, seed }, 'rough').text.includes('空地')
 )
 assert.notEqual(yardSeed, undefined)
-assert.ok(!Parking.plan({ ...on('yards'), seed: yardSeed }, 'rough').text.includes('空地'))
-function refill(s) {
+assert.ok(!Parking.plan({ ...on('yards'), seed: required(yardSeed) }, 'rough').text.includes('空地'))
+function refill(s: State) {
   s.t = D + H * 6
-  s.supply.day = 1
-  s.supply.bins.fill(0)
-  s.supply.transit = []
+  required(s.supply).day = 1
+  required(s.supply).bins.fill(0)
+  required(s.supply).transit = []
   Supply.tick(s)
   assert.ok(Supply.valid(s))
-  return s.supply
+  return required(s.supply)
 }
 const normal = refill(structuredClone(clean))
-const sent = (ledger, key) => ledger.transit.filter((e) => e.key === key).reduce((sum, e) => sum + e.qty, 0)
+const sent = (ledger: ReturnType<typeof refill>, key: string) =>
+  ledger.transit.filter((e) => e.key === key).reduce((sum, e) => sum + e.qty, 0)
 assert.ok(sent(refill(on('preorders')), 'meals') < sent(normal, 'meals'))
 assert.ok(sent(refill(on('catering')), 'veg') < sent(normal, 'veg'))
-const eggs = (s) => {
+const eggs = (s: State) => {
   s.t = D + H * 6
-  s.supply.day = 1
-  s.supply.transit = []
-  s.supply.bins.fill(20)
+  required(s.supply).day = 1
+  required(s.supply).transit = []
+  required(s.supply).bins.fill(20)
   Supply.tick(s)
-  return s.supply.waste
+  return required(s.supply).waste
 }
 assert.ok(eggs(on('cracked')) > eggs(structuredClone(clean)))
-for (const key of ['relay', 'coldchain']) {
+for (const key of ['relay', 'coldchain'] as const) {
   const changed = refill(on(key))
-  const shifts = changed.transit.map((trip, i) => trip.due - normal.transit[i].due)
+  assert(changed != null)
+  const shifts = changed.transit.map((trip, i) => trip.due - required(normal).transit[i].due)
   assert.ok(shifts.includes(1) && shifts.includes(0))
   for (const [n, trip] of changed.transit.entries())
     if (shifts[n]) assert.ok((key === 'coldchain' ? ['heat'] : ['veg', 'fruit', 'egg']).includes(trip.key))
@@ -144,7 +158,7 @@ delta(
   'weigh',
   (s) => {
     refill(s)
-    return Supply.assignment(s).duration
+    return required(Supply.assignment(s)).duration
   },
   35
 )
@@ -159,22 +173,23 @@ delta('scales', (s) => Market.freight(s, 1, 5, 300, true).gross, 0)
 const held = on('checks')
 held.pressureTable[0] = event('checks', held.t + H)
 const original = W.orders(held).find((j) => j.type === 'lock' && j.from === 0)
+assert(original != null)
 const result = W.step(held, 'reserve', original.id, 'local')
 assert.ok(!result.error)
 result.s.t += 2 * H
-assert.equal(result.s.job.delay, original.delay)
-assert.equal(W.orders(result.s).find((j) => j.id === original.id).delay, original.delay + 2)
+assert.equal(required(result.s.job).delay, original.delay)
+assert.equal(required(W.orders(result.s).find((j) => j.id === original.id)).delay, original.delay + 2)
 console.log(JSON.stringify({ seedCount, counts, overlap, permanent, frequencies }))
 
-function balance(s) {
+function balance(s: State) {
   const p = s.supply
   return (
-    p.bins.reduce((n, v) => n + v, 0) +
-    p.transit.reduce((n, r) => n + r.qty, 0) +
-    p.waste +
-    p.consumed +
-    p.sold -
-    p.output
+    required(p).bins.reduce((n, v) => n + v, 0) +
+    required(p).transit.reduce((n, r) => n + r.qty, 0) +
+    required(p).waste +
+    required(p).consumed +
+    required(p).sold -
+    required(p).output
   )
 }
 const supplyDays = [0, 0, 0]
@@ -194,7 +209,7 @@ for (let seed = 0; seed < totalDays; seed++) {
     if (day < peak - 7) continue
     supplyDays[level]++
     let total = 0
-    for (const key of ['heat', 'meals', 'veg']) {
+    for (const key of ['heat', 'meals', 'veg'] as const) {
       const available = W.zones.filter((_, z) => {
         const q = Supply.local(s, key, z)
         return q.soldHere && q.stock > 0
@@ -203,7 +218,7 @@ for (let seed = 0; seed < totalDays; seed++) {
       total += available
     }
     stores[level] += total
-    if (level === 2) assert.ok(s.supply.transit.every((v) => v.due > day))
+    if (level === 2) assert.ok(required(s.supply).transit.every((v) => v.due > day))
     if (level)
       for (const k of ['heat', 'meals']) {
         const q = Supply.shop(s, k, true)
@@ -216,7 +231,7 @@ for (let seed = 0; seed < totalDays; seed++) {
         assert.throws(() => Supply.remove(s, k, 5, 1, 'sold', true), /限额/)
         assert.equal(balance(s), initial)
       }
-    if (!level) assert.ok(!s.supply.online)
+    if (!level) assert.ok(!required(s.supply).online)
   }
 }
 assert.equal(supplyDays[1] + supplyDays[2], totalDays * 9)
@@ -228,18 +243,18 @@ lock.p.charge = 4000
 lock.loc = 5
 Supply.tick(lock)
 for (const k of ['meals', 'heat']) {
-  assert.match(W.step(lock, 'buy', k, 'online').error, /邻里购/)
-  const items = k === 'meals' ? { b01: 2, d14: 1 } : { d06: 3, d14: 1 }
-  const r = W.step(lock, 'grocer', 'online', require('./pickup-service.ts').mart(lock, items))
+  assert.match(required(W.step(lock, 'buy', k, 'online').error), /邻里购/)
+  const items: Record<string, number> = k === 'meals' ? { b01: 2, d14: 1 } : { d06: 3, d14: 1 }
+  const r = W.step(lock, 'grocer', 'online', pickupService.mart(lock, items))
   assert.equal(r.error, undefined)
-  const again = JSON.parse(JSON.stringify(r.s))
+  const again = jsonCopy(r.s)
   assert.ok(Supply.valid(again))
   const second = W.step(again, 'grocer', 'online', { items })
-  assert.match(second.error, /限额/)
+  assert.match(required(second.error), /限额/)
   assert.deepEqual(second.s.supply, again.supply)
-  const local = require('./retail-service.ts').play(again, 'buy', k, 'local')
+  const local = retailService.play(again, 'buy', k, 'local')
   assert.equal(local.error, undefined)
   assert.equal(balance(local.s), balance(lock))
-  assert.equal(local.s.supply.sold, lock.supply.sold + 2)
+  assert.equal(required(local.s.supply).sold, required(lock.supply).sold + 2)
 }
 console.log(JSON.stringify({ supplyDays, stores }))

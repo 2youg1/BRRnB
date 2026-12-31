@@ -1,24 +1,26 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Repose, Supply } = runtime
-const { through } = require('./follow-route.ts').default
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import * as campDriver from './camp-driver.ts'
+import { restored as restoreState, jsonCopy as copy, required, sleepPlan } from './service.ts'
 
-const assert = require('node:assert/strict')
+const { Repose, Supply } = runtime
+
 const { W } = runtime
 const { Parking: P, Shangnanze: C, Energy } = runtime
 const { D, H } = W
 const districts = C.parking.length
-const copy = (x) => JSON.parse(JSON.stringify(x))
 const api = {
-  assert: (ok, text) => assert.ok(ok, text),
-  note: (s, title, text) => s.history.push({ at: s.t, title, text }),
+  assert: (ok: unknown, text: string) => assert.ok(ok, text),
+  note: (s: State, title: string, text: string) => s.history.push({ at: s.t, title, text }),
   forecast: () => ({ storm: false }),
-  pay(s, label, cost) {
+  pay(s: State, label: string, cost: number) {
     assert.ok(s.l.cash >= cost * 100, '余额不足')
     s.l.cash -= cost * 100
-    s.l.entries.push({ label, amount: -cost * 100, at: s.t })
+    s.l.entries.push({ id: 'test/' + s.l.entries.length, kind: 'cash', label, amount: -cost * 100, at: s.t })
   },
-  advance(s, min) {
+  advance(s: State, min: number) {
     const end = s.t + min * 60
     while (s.t < end) {
       s.t = Math.min(end, (Math.floor(s.t / H) + 1) * H)
@@ -27,11 +29,11 @@ const api = {
   },
 }
 const ui = {
-  label: (s) => s,
-  line: (a, b) => a + b,
-  fee: (x) => '¥' + x,
-  note: (s) => s,
-  row: (key, title, desc, tag) => [key, title, desc, tag].join(' '),
+  label: (s: string) => s,
+  line: (a: string, b: string) => a + b,
+  fee: (x: number) => '¥' + x,
+  note: (s: string) => s,
+  row: (key: string, title: string, desc: string, tag: string) => [key, title, desc, tag].join(' '),
 }
 function state(loc = 5, t = 10 * H) {
   const s = W.create(2030)
@@ -39,11 +41,11 @@ function state(loc = 5, t = 10 * H) {
   P.arrive(s, null, api)
   return s
 }
-function advance(s, minutes) {
+function advance(s: State, minutes: number) {
   api.advance(s, minutes)
   assert.equal(P.valid(s), true)
 }
-function transfer(s, z) {
+function transfer(s: State, z: number) {
   const from = s.loc
   s.loc = z
   P.arrive(s, from, api)
@@ -60,7 +62,7 @@ function ticket() {
       assert.ok(p.fee > 0 && !p.loss && !p.broken && p.quality === 1 && p.late === 0)
     }
     assert.equal(P.plan(s, 'hotel').fee, 0)
-    assert.equal(W.sleepPlan(s, 'hotel').fee, C.rooms[z] || 0)
+    assert.equal(sleepPlan(s, 'hotel').fee, C.rooms[z] || 0)
     assert.match(P.view(s, ui), /permit/)
     assert.match(P.summary(s), /无登记偷停.*10 分结账/)
     assert.deepEqual(s, original)
@@ -77,6 +79,7 @@ function ticket() {
     transfer(s, z)
     assert.match(P.summary(s), /日票/)
     advance(s, 11 * 60)
+    assert(s.parking != null)
     assert.equal(s.parking.delay, 0)
     advance(s, 54)
     assert.ok(s.parking.delay > 0)
@@ -95,7 +98,7 @@ function receipts() {
   P.pass(s, 'hot', 14)
   assert.equal(P.plan(s, 'heat').fee, base - 3)
   advance(s, 180)
-  assert.equal(s.parking.moves, 0)
+  assert.equal(required(s.parking).moves, 0)
   transfer(s, 5)
   assert.equal(P.plan(s, 'park').fee, C.parking[5])
   P.pass(s, 'liner', 70)
@@ -122,19 +125,21 @@ function patrol() {
   const s = state(10)
   const charged = copy(s)
   advance(charged, 10)
+  assert(charged.parking != null)
   assert.equal(charged.parking.delay, 0)
   P.pass(charged, 'meals', 32)
   advance(charged, 30)
   assert.equal(charged.parking.delay, 0)
   const expired = copy(s)
   advance(expired, 11)
-  assert.ok(expired.parking.delay > 0)
+  assert.ok(required(expired.parking).delay > 0)
   transfer(s, 5)
   assert.doesNotMatch(P.summary(s), /结账/)
   transfer(s, 10)
   assert.doesNotMatch(P.summary(s), /结账/)
   const cash = s.l.cash
   advance(s, 1)
+  assert(s.parking != null)
   assert.equal(s.parking.moves, 1)
   assert.equal(s.parking.delay, 45)
   assert.equal(s.chill, 14)
@@ -146,7 +151,7 @@ function patrol() {
   for (const flags of [{ asleep: true }, { transit: true }, { labor: 'drive' }]) {
     const sheltered = { ...copy(s), ...flags }
     advance(sheltered, 180)
-    assert.equal(sheltered.parking.moves, 1)
+    assert.equal(required(sheltered.parking).moves, 1)
   }
   for (const flags of [
     { loaded: true },
@@ -154,15 +159,16 @@ function patrol() {
     { shift: { zone: 10 } },
     { bench: { job: { kind: 'trade' } } },
   ]) {
-    const unattended = { ...copy(s), ...flags }
+    const unattended = Object.assign(copy(s), flags)
     advance(unattended, 180)
-    assert.ok(unattended.parking.delay > 45)
+    assert.ok(required(unattended.parking).delay > 45)
   }
   for (const kind of ['trade', 'local', 'academy']) {
     const working = state(10)
     working.labor = 'inside'
-    working.bench = { job: { kind } }
+    Object.assign(working, { bench: { job: { kind } } })
     advance(working, 120)
+    assert(working.parking != null)
     assert.equal(working.parking.delay, 0)
     assert.ok(working.history.some((x) => x.title === '当班临时车位'))
     assert.match(P.summary(working), /雇主/)
@@ -176,7 +182,7 @@ function patrol() {
   advance(long, 300)
   for (let i = 0; i < 10; i++) advance(split, 30)
   assert.deepEqual(split.parking, long.parking)
-  assert.equal(long.parking.delay, 90)
+  assert.equal(required(long.parking).delay, 90)
   transfer(long, 5)
   assert.equal(P.plan(long, 'heat').late, 90)
   P.enter(long, 'heat', api)
@@ -185,7 +191,7 @@ function patrol() {
 function roads() {
   const outcomes = new Set()
   const observed = [new Set(), new Set()]
-  const cases = { move: [20, 8], tow: [45, 14], quiet: [5, 0], yard: [8, 0] }
+  const cases: Record<string, [number, number]> = { move: [20, 8], tow: [45, 14], quiet: [5, 0], yard: [8, 0] }
   for (let z = 0; z < 24; z++)
     for (let d = 0; d < 12; d++) {
       const enRoute = state((z + 1) % districts, d * D + 8 * H)
@@ -215,11 +221,12 @@ function roads() {
       P.act(enRoute, 'stealth', api)
       P.act(replay, 'stealth', api)
       assert.deepEqual(replay, enRoute)
+      assert(enRoute.parking != null)
       const id = enRoute.parking.position
       const [min, cold] = cases[id]
       outcomes.add(id)
       observed[Number(here.high)].add(id)
-      assert.ok(enRoute.history.at(-1).text.includes('已用 ' + min + ' 分钟'))
+      assert.ok(required(enRoute.history.at(-1)).text.includes('已用 ' + min + ' 分钟'))
       assert.equal(enRoute.t, arrival + min * 60)
       assert.equal(enRoute.chill, cold)
       assert.equal(enRoute.l.cash, 0)
@@ -257,7 +264,7 @@ function nights() {
       P.enter(s, 'rough', api)
       s.t += D
       const again = P.plan(s, 'rough')
-      assert.ok(again.patrols >= 1)
+      assert.ok(required(again.patrols) >= 1)
       assert.ok(again.quality < r.quality)
       assert.equal(s.l.cash, 0)
       assert.equal(P.valid(s), true)
@@ -265,42 +272,44 @@ function nights() {
   assert.equal(modes.size, 3)
   const s = vacant
   for (let i = 0; i < 10; i++) {
-    P.enter(s, 'rough', api)
-    s.t += D
-    transfer(s, (s.loc + 1) % districts)
+    P.enter(required(s), 'rough', api)
+    required(s).t += D
+    transfer(required(s), (required(s).loc + 1) % districts)
   }
-  const tough = P.plan(s, 'rough')
-  assert.ok(tough.patrols >= 3 && tough.quality <= 0.15 && tough.loss === 4)
-  const paid = P.plan(s, 'heat')
+  const tough = P.plan(required(s), 'rough')
+  assert.ok(required(tough.patrols) >= 3 && tough.quality <= 0.15 && tough.loss === 4)
+  const paid = P.plan(required(s), 'heat')
   assert.equal(paid.quality, 1)
   assert.equal(paid.loss, 0)
-  s.t += 7 * D
-  assert.ok(P.plan(s, 'rough').quality > tough.quality)
+  required(s).t += 7 * D
+  assert.ok(P.plan(required(s), 'rough').quality > tough.quality)
 }
 function movement() {
-  const dry = (s) => ({ ...copy(s), tank: { id: 'thin-0', raw: 0, last: -1, prime: 0 } })
+  const dry = (s: State) => ({ ...copy(s), tank: { id: 'thin-0', raw: 0, last: -1, prime: 0 } })
   const spots = Array.from({ length: 24 }, (_, z) => state(z))
   const base = spots.find((s) => {
     const v = copy(s)
     P.act(v, 'stealth', api)
-    return v.parking.position === 'move'
+    return required(v.parking).position === 'move'
   })
   assert.ok(base)
   const before = copy(base)
   const cost = Energy.relocation(before)
   const meter = Energy.status(before)
   assert.equal(cost.km, 0.5)
+  assert(meter != null)
   assert.equal(cost.used, meter.start + Math.ceil(meter.rate / 2))
   const manual = copy(base)
   P.act(manual, 'stealth', api)
-  assert.equal(manual.tank.raw, meter.raw - cost.used)
-  assert.equal(manual.garage.distance, 0.5)
+  assert.equal(required(manual.tank).raw, meter.raw - cost.used)
+  assert.equal(required(manual.garage).distance, 0.5)
   assert.equal(manual.l.cash, base.l.cash)
   const automatic = copy(base)
   const due = Energy.relocation({ ...automatic, t: automatic.t + H })
   advance(automatic, 60)
-  assert.equal(automatic.parking.position, 'move')
-  assert.equal(automatic.tank.raw, meter.raw - due.used)
+  assert.equal(required(automatic.parking).position, 'move')
+  assert.equal(required(automatic.tank).raw, meter.raw - due.used)
+  assert(automatic.garage != null)
   assert.equal(automatic.garage.distance, 0.5)
   assert.equal(automatic.l.cash, base.l.cash)
   P.tick(automatic, api)
@@ -308,24 +317,24 @@ function movement() {
   const low = dry(base)
   assert.throws(() => P.act(low, 'stealth', api), /挪车/)
   advance(low, 60)
-  assert.equal(low.parking.position, 'impound')
-  assert.equal(low.parking.delay, 45)
+  assert.equal(required(low.parking).position, 'impound')
+  assert.equal(required(low.parking).delay, 45)
   assert.equal(low.chill, 14)
   assert.equal(low.tank.raw, 0)
   assert.equal(low.garage?.distance || 0, 0)
   assert.equal(low.l.cash, base.l.cash)
-  assert.ok(low.history.at(-1).text.includes('余油不够'))
+  assert.ok(required(low.history.at(-1)).text.includes('余油不够'))
   const heldCost = P.plan(low, 'park')
   assert.equal(heldCost.storage, P.dayRate(low))
   assert.equal(heldCost.fee, P.dayRate(low) + P.nightRate(low))
   assert.equal(P.canStealth(low), false)
-  assert.match(P.plan(low, 'rough').issue, /保管点/)
+  assert.match(required(P.plan(low, 'rough').issue), /保管点/)
   assert.ok(P.impounded(low))
   const custody = copy(low)
   P.pass(custody, '热汤面', 12)
   advance(custody, 180)
   assert.ok(P.impounded(custody))
-  assert.equal(custody.parking.delay, 45)
+  assert.equal(required(custody.parking).delay, 45)
   assert.equal(custody.history.length, low.history.length)
   assert.equal(custody.l.cash, low.l.cash)
   P.buy(custody, api)
@@ -339,27 +348,29 @@ function movement() {
   exact.tank.raw = due.used
   advance(exact, 60)
   assert.equal(exact.tank.raw, 0)
-  assert.equal(exact.garage.distance, 0.5)
-  assert.equal(exact.parking.position, 'move')
+  assert.equal(required(exact.garage).distance, 0.5)
+  assert.equal(required(exact.parking).position, 'move')
   const guarded = spots.map((s) => ({ ...copy(s), t: 21 * H })).find((s) => P.plan(s, 'rough').patrols)
   const overnight = copy(guarded)
-  const plan = P.plan(overnight, 'rough')
+  const plan = P.plan(required(overnight), 'rough')
+  assert(plan.movement != null)
   assert.equal(plan.movement.count, 1)
-  P.enter(overnight, 'rough', api)
-  assert.equal(Energy.status(overnight).raw, plan.movement.from)
-  assert.equal(overnight.garage?.distance || 0, 0)
-  Energy.reposition(overnight, plan.movement)
-  P.wake(overnight, 'rough', api, 'relocate')
-  assert.equal(overnight.tank.raw, plan.movement.from - plan.movement.used)
-  assert.equal(overnight.garage.distance, 0.5)
-  assert.equal(overnight.parking.next, overnight.t + H)
-  const stranded = dry(guarded)
+  P.enter(required(overnight), 'rough', api)
+  assert.equal(required(Energy.status(required(overnight))).raw, plan.movement.from)
+  assert.equal(required(overnight).garage?.distance || 0, 0)
+  Energy.reposition(required(overnight), plan.movement)
+  P.wake(required(overnight), 'rough', api, 'relocate')
+  assert(overnight != null)
+  assert.equal(required(overnight.tank).raw, plan.movement.from - plan.movement.used)
+  assert.equal(required(overnight.garage).distance, 0.5)
+  assert.equal(required(overnight.parking).next, overnight.t + H)
+  const stranded = dry(required(guarded))
   const fallback = P.plan(stranded, 'rough')
-  assert.ok(fallback.movement.blocked)
-  assert.match(fallback.issue, /挪车/)
-  assert.match(W.sleepPlan(stranded, 'rough').parkingIssue, /挪车/)
+  assert.ok(required(fallback.movement).blocked)
+  assert.match(required(fallback.issue), /挪车/)
+  assert.match(sleepPlan(stranded, 'rough').parkingIssue, /挪车/)
   assert.throws(() => P.enter(stranded, 'rough', api), /挪车/)
-  assert.match(W.step(stranded, 'sleep', 'rough').error, /挪车/)
+  assert.match(required(W.step(stranded, 'sleep', 'rough').error), /挪车/)
   assert.equal(stranded.tank.raw, 0)
   assert.equal(stranded.garage?.distance || 0, 0)
   assert.deepEqual(before, base)
@@ -369,23 +380,24 @@ function saves() {
   P.enter(s, 'rough', api)
   assert.equal(P.valid(copy(s)), true)
   assert.equal(P.valid({ ...s, parking: undefined }), true)
-  for (const mutate of [
+  const mutations: ((p: NonNullable<State['parking']>) => void)[] = [
     (p) => p.history.push({ zone: 24, at: 0 }),
     (p) => (p.at = s.t + 1),
     (p) => (p.local[0].permit = 3 * D),
     (p) => (p.local[4].credit = 100),
     (p) => p.local.pop(),
     (p) => (p.delay = 91),
-    (p) => (p.position = 'invalid'),
+    (p) => Object.assign(p, { position: 'invalid' }),
     (p) => (p.moves = -1),
-    (p) => (p.type = 'invalid'),
+    (p) => Object.assign(p, { type: 'invalid' }),
     (p) => (p.tick = 148),
-  ]) {
+  ]
+  for (const mutate of mutations) {
     const q = copy(s)
-    mutate(q.parking)
+    mutate(required(q.parking))
     assert.ok(!P.valid(q))
   }
-  s.garage = { type: 'none', lot: 0 }
+  s.garage = { ...runtime.Garage.ensure({ ...s }), type: 'none', lot: 0 }
   const sold = copy(s)
   assert.equal(P.view(s, ui), '')
   assert.equal(P.summary(s), '')
@@ -398,10 +410,10 @@ function saves() {
   assert.deepEqual(s, sold)
   transfer(s, 8)
   assert.equal(P.plan(s, 'hotel').fee, 0)
-  assert.equal(W.sleepPlan(s, 'hotel').fee, C.rooms[8])
-  s.garage = { type: 'long', lot: 1 }
+  assert.equal(sleepPlan(s, 'hotel').fee, C.rooms[8])
+  s.garage = { ...runtime.Garage.ensure({ ...s }), type: 'long', lot: 1 }
   P.arrive(s, 8, api)
-  assert.equal(s.parking.history.length, 0)
+  assert.equal(required(s.parking).history.length, 0)
   assert.ok(P.valid(s))
 }
 ticket()
@@ -420,18 +432,19 @@ console.log(
     24 * 12 +
     ' route previews, receipts, transit, patrols and vehicle handovers.'
 )
-function act(s, ...cmd) {
+function act(s: State, ...cmd: WorldCommand) {
   const before = copy(s)
-  const r = require('./camp-driver.ts').play(s, ...cmd)
-  assert.equal(r.error, undefined, cmd + ' ' + r.error)
+  const r = campDriver.play(s, ...cmd)
+  assert.equal(r.error, undefined, JSON.stringify(cmd) + ' ' + r.error)
   assert.deepEqual(before, copy(s))
-  assert.ok(W.validSave(copy(r.s)), cmd.join('/'))
-  assert.deepEqual(copy(require('./camp-driver.ts').play(W.restore(before), ...cmd).s), copy(r.s))
+  assert.ok(W.validSave(copy(r.s)), JSON.stringify(cmd))
+  assert.deepEqual(copy(campDriver.play(restoreState(before), ...cmd).s), copy(r.s))
   return r.s
 }
-function fixture(seed) {
+function fixture(seed: number) {
   let s = W.begin(seed, 'start', { savings: 3000, months: 2 })
-  for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip'], ['travel', 5]]) s = act(s, ...cmd)
+  for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip'], ['travel', 5]] as const)
+    s = act(s, ...cmd)
   s = through(act, s)
   s.t = 21 * H
   s.lastMeal = s.t
@@ -441,7 +454,7 @@ function fixture(seed) {
 function clocks() {
   const s = state(0, 6 * H)
   P.buy(s, api)
-  assert.equal(s.parking.local[0].permit, 18 * H)
+  assert.equal(required(s.parking).local[0].permit, 18 * H)
   assert.equal(P.plan(s, 'park', 715).fee, 0)
   assert.ok(P.plan(s, 'park', 716).fee > 0)
   assert.equal(P.shelter(s, 716).minutes, 715)
@@ -451,17 +464,21 @@ function clocks() {
   assert.equal(P.plan(late, 'park', 55).fee, 0)
   assert.ok(P.plan(late, 'park', 56).fee > 0)
   const short = state(0, 6 * H)
-  short.pressureTable = [{ key: 'permits', at: 0, until: D }]
+  short.pressureTable = [{ key: 'permits', at: 0, until: D, permanent: false }]
   P.buy(short, api)
-  assert.equal(short.parking.local[0].permit, 14 * H)
+  assert.equal(required(short.parking).local[0].permit, 14 * H)
   assert.equal(P.plan(short, 'park', 475).fee, 0)
   assert.ok(P.plan(short, 'park', 476).fee > 0)
   const original = fixture(21)
-  const ticket = W.sleepPlan(original, 'park', 0, 540)
+  const ticket = sleepPlan(original, 'park', 0, 540)
   const paid = act(original, 'sleep', 'park', 540)
-  assert.equal(paid.dream.reason, 'noise')
+  assert.equal(required(paid.dream).reason, 'noise')
   assert.equal(paid.l.cash, original.l.cash - ticket.fee * 100)
-  const line = paid.l.entries.findLast((r) => r.restBay)
+  const line = paid.l.entries
+    .slice()
+    .reverse()
+    .find((r) => r.restBay)
+  assert(line?.restBay)
   assert.equal(line.restBay.until, original.t + ticket.estimate * 60)
   assert.equal(P.plan(paid, 'heat', (line.restBay.until - paid.t) / 60).fee, 0)
   assert.ok(P.plan(paid, 'heat', (line.restBay.until - paid.t) / 60 + 1).fee > 0)
@@ -470,26 +487,26 @@ function clocks() {
   assert.equal(back.l.entries.filter((r) => r.restBay).length, 1)
   for (const patch of [{ zone: 24 }, { lot: 5 }, { until: line.at + D + 1 }]) {
     const bad = copy(back)
-    Object.assign(bad.l.entries.find((r) => r.restBay).restBay, patch)
+    Object.assign(required(bad.l.entries.find((r) => r.restBay)?.restBay), patch)
     assert.ok(!W.validSave(bad))
   }
   const legacy = copy(back)
-  delete legacy.l.entries.find((r) => r.restBay).restBay
+  delete required(legacy.l.entries.find((r) => r.restBay)).restBay
   assert.ok(W.validSave(legacy))
   const parked = fixture(2)
   const interrupted = act(parked, 'sleep', 'rough', 540)
-  assert.equal(interrupted.dream.reason, 'relocate')
-  assert.equal(interrupted.parking.next, interrupted.t + H)
-  assert.equal(interrupted.garage.distance - parked.garage.distance, 0.5)
+  assert.equal(required(interrupted.dream).reason, 'relocate')
+  assert.equal(required(interrupted.parking).next, interrupted.t + H)
+  assert.equal(required(interrupted.garage?.distance) - required(parked.garage?.distance), 0.5)
   assert.equal(
-    Energy.status(parked).raw - Energy.status(interrupted).raw,
+    required(Energy.status(parked)).raw - required(Energy.status(interrupted)).raw,
     Energy.relocation({ ...parked, t: interrupted.t - Repose.moveMinutes * 60 }).used
   )
   const quiet = fixture(1)
   const noise = act(quiet, 'sleep', 'rough', 540)
-  assert.equal(noise.dream.reason, 'noise')
-  assert.equal(noise.parking.next, noise.t)
-  assert.equal(Energy.status(quiet).raw, Energy.status(noise).raw)
+  assert.equal(required(noise.dream).reason, 'noise')
+  assert.equal(required(noise.parking).next, noise.t)
+  assert.equal(required(Energy.status(quiet)).raw, required(Energy.status(noise)).raw)
 }
 function freight() {
   const s = fixture(0)
@@ -506,10 +523,10 @@ function freight() {
   const frozen = P.plan(s, 'park', 450)
   assert.equal(frozen.fee, C.parking[5] + schedule.extra)
   assert.equal(P.plan({ ...s, l: { ...s.l, cash: 0 } }, 'park', 450).fee, frozen.fee)
-  const worker = { ...s, punches: [{ zone: 5, at: s.t, job: 'local' }] }
+  const worker = Object.assign({ ...s }, { punches: [{ zone: 5, at: s.t, job: 'local' }] })
   assert.equal(P.plan(worker, 'park', 450).fee, C.parking[5])
-  assert.equal(P.plan({ ...s, punches: [{ zone: 13, at: s.t }] }, 'park', 450).fee, frozen.fee)
-  assert.ok(!P.loading({ ...s, supply: { ...s.supply, transit: [] } }).active)
+  assert.equal(P.plan(Object.assign({ ...s }, { punches: [{ zone: 13, at: s.t }] }), 'park', 450).fee, frozen.fee)
+  assert.ok(!P.loading({ ...s, supply: { ...required(s.supply), transit: [] } }).active)
   assert.ok(!P.plan(s, 'rough').yard)
   for (let z = 0; z < 24; z++) if (![5, 13, 17].includes(z)) assert.ok(!P.loading(s, z).active)
   const after = copy(s)
@@ -518,7 +535,7 @@ function freight() {
   Supply.tick(after)
   assert.deepEqual(P.loading(after), schedule)
   assert.ok(P.valid(after))
-  after.parking.manifest.loads.pop()
+  required(after.parking?.manifest).loads.pop()
   assert.ok(!P.valid(after))
 }
 clocks()
@@ -533,7 +550,7 @@ function curbPrivacy() {
       for (let z = 0; z < districts; z++) {
         const sample = state(z, d * D + hour * H)
         const movement = Energy.relocation(sample)
-        const meter = (raw) => ({ ...copy(sample), tank: { id: 'thin-0', raw, prime: 0, last: -1 } })
+        const meter = (raw: number) => ({ ...copy(sample), tank: { id: 'thin-0', raw, prime: 0, last: -1 } })
         const low = meter(movement.used - 1)
         const exact = meter(movement.used)
         const posted = P.scout(sample, z)
@@ -543,7 +560,7 @@ function curbPrivacy() {
           future,
           remote,
           P.scout({ ...sample, transit: true }, z),
-          P.scout({ ...sample, journey: { to: z } }, z),
+          P.scout(Object.assign({ ...sample }, { journey: { to: z } }), z),
         ]) {
           assert.equal(r.high, false)
           assert.equal(r.blocked, undefined)
@@ -555,7 +572,7 @@ function curbPrivacy() {
         assert.equal(P.scout(low, z).blocked, true)
         assert.equal(P.scout(low, z).high, posted.high)
         const denied = P.plan(low, 'rough')
-        assert.ok(denied.issue && denied.movement.blocked)
+        assert.ok(denied.issue && required(denied.movement).blocked)
         assert.equal(denied.patrols, 0)
         assert.equal(denied.search, 0)
         assert.doesNotMatch(P.view(low, ui), /stealth|预计挪车|寒意 \+|会被劝离/)
@@ -567,7 +584,7 @@ function curbPrivacy() {
         assert.deepEqual(P.scout(exact, z), posted)
         assert.match(P.view(exact, ui), /stealth/)
         const night = P.plan(exact, 'rough')
-        assert.equal(night.movement.count, 1)
+        assert.equal(required(night.movement).count, 1)
         assert.ok(!night.issue)
         const nearby = copy(exact)
         nearby.empty = 34
@@ -581,10 +598,10 @@ function curbPrivacy() {
         assert.deepEqual(P.plan(nearby, 'rough'), night)
         const parked = copy(exact)
         P.enter(parked, 'rough', api)
-        assert.equal(Energy.status(parked).raw, night.yard ? 0 : movement.used)
+        assert.equal(required(Energy.status(parked)).raw, night.yard ? 0 : movement.used)
         P.act(exact, 'stealth', api)
-        const outcome = exact.parking.position
-        assert.equal(Energy.status(exact).raw, ['yard', 'move'].includes(outcome) ? 0 : movement.used)
+        const outcome = required(exact.parking).position
+        assert.equal(required(Energy.status(exact)).raw, ['yard', 'move'].includes(outcome) ? 0 : movement.used)
         assert.doesNotMatch(P.summary(exact), /再巡|巡查时刻/)
         const key = hour + '-' + outcome
         visits.set(key, (visits.get(key) || 0) + 1)
@@ -625,30 +642,30 @@ function parkedCommands() {
     const current = fixture(seed)
     const reserve = Energy.relocation(current).used
     const low = copy(current)
-    low.tank.raw = reserve - 1
+    required(low.tank).raw = reserve - 1
     assert.ok(W.validSave(low))
     const before = copy(low)
-    for (const cmd of [['stealth'], ['sleep', 'rough', 180]]) {
+    for (const cmd of [['stealth'], ['sleep', 'rough', 180]] as const) {
       const r = W.step(low, ...cmd)
-      assert.match(r.error, /半公里/)
+      assert.match(required(r.error), /半公里/)
       assert.equal(r.s, low)
       assert.deepEqual(copy(low), before)
     }
     const exact = copy(current)
-    exact.tank.raw = reserve
+    required(exact.tank).raw = reserve
     const after = act(exact, 'stealth')
-    results.add(after.parking.position)
-    const moved = ['move', 'yard'].includes(after.parking.position)
-    assert.equal(after.tank.raw, moved ? 0 : reserve)
+    results.add(required(after.parking).position)
+    const moved = ['move', 'yard'].includes(required(after.parking).position)
+    assert.equal(required(after.tank).raw, moved ? 0 : reserve)
     const slept = act(exact, 'sleep', 'rough', 180)
-    wakes.add(slept.dream.reason)
-    assert.notEqual(slept.dream.reason, 'alarm')
+    wakes.add(required(slept.dream).reason)
+    assert.notEqual(required(slept.dream).reason, 'alarm')
     assert.deepEqual(slept, act(exact, 'sleep', 'rough', 540))
     const covered = copy(exact)
     P.pass(covered, '街边消费', 50)
     const timed = act(covered, 'sleep', 'rough', 180)
-    wakes.add(timed.dream.reason)
-    if (timed.dream.reason === 'alarm') assert.equal(timed.tank.raw, reserve)
+    wakes.add(required(timed.dream).reason)
+    if (required(timed.dream).reason === 'alarm') assert.equal(required(timed.tank).raw, reserve)
   }
   assert.deepEqual(results, new Set(['quiet', 'move', 'tow', 'yard']))
   assert.ok(wakes.has('alarm') && wakes.has('relocate'))

@@ -1,12 +1,14 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as station from './pickup-service.ts'
+import followRoute from './follow-route.ts'
+import { jsonCopy as copy, required, rawStep } from './service.ts'
+
 const { Grocer, Ledger, Pickup, Supply } = runtime
-const assert = require('node:assert/strict')
 const { W, Slot } = runtime
-const station = require('./pickup-service.ts')
 const { Platform: P, Provisions: I } = runtime
 const { H, D } = W
-const copy = (s) => JSON.parse(JSON.stringify(s))
 function at(loc = 0, t = 10 * H) {
   const s = W.step(W.create(2030), 'leave').s
   Object.assign(s, {
@@ -21,33 +23,34 @@ function at(loc = 0, t = 10 * H) {
   Supply.tick(s)
   return s
 }
-function go(s, ...args) {
+function go(s: State, ...args: WorldCommand) {
   const original = copy(s)
   const result = W.step(s, ...args)
   assert.deepEqual(copy(s), original)
-  assert.equal(result.error, undefined, args.join(' ') + ' ' + result.error)
-  assert.ok(W.validSave(result.s), args.join(' '))
+  assert.equal(result.error, undefined, JSON.stringify(args) + ' ' + result.error)
+  assert.ok(W.validSave(result.s), JSON.stringify(args))
   assert.deepEqual(copy(W.step(original, ...args).s), copy(result.s))
   const decoded = Slot.decode(Slot.exportText(result.s))
-  assert.ok(decoded, args.join(' '))
+  assert.ok(decoded, JSON.stringify(args))
   return decoded
 }
-function refuse(s, ...args) {
+function refuse(s: State, ...args: unknown[]) {
   const original = copy(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.doesNotMatch(r.error, /Cannot read|not a function|undefined/)
   assert.deepEqual(r.events, [])
   assert.equal(r.s, s)
   assert.deepEqual(copy(s), original)
 }
-const order = (s, items = { t01: 1, t03: 1 }) => go(s, 'platform', 'takeout', station.meal(s, items))
-const first = (s) => P.orders(s)[0]
-const room = (s, a, b = '1') => go(s, 'pickup', a, b)
-const wait = (s, id = 1) => go(s, 'platform', 'wait', id)
-const enter = (s) => room(s, 'open', first(s).id + '.' + first(s).slot)
-const open = (s) => room(room(enter(s), 'pull'), 'tear')
-function digital(s, left) {
+const order = (s: State, items: Record<string, number> = { t01: 1, t03: 1 }) =>
+  go(s, 'platform', 'takeout', station.meal(s, items))
+const first = (s: State) => P.orders(s)[0]
+const room = (s: State, a: string, b = '1') => go(s, 'pickup', a, b)
+const wait = (s: State, id = 1) => go(s, 'platform', 'wait', id)
+const enter = (s: State) => room(s, 'open', first(s).id + '.' + first(s).slot)
+const open = (s: State) => room(room(enter(s), 'pull'), 'tear')
+function digital(s: State, left: number) {
   const cash = copy(s)
   assert.ok(Ledger.post(cash.l, 'pay' + ++cash.seq, '生活杂费', left - W.digital(s), s.t, 0, 'mobile'))
   return cash
@@ -72,7 +75,7 @@ function price() {
   refuse(digital(s, price - 1), 'platform', 'takeout', args)
   const paid = go(digital(s, price), 'platform', 'takeout', args)
   assert.equal(W.digital(paid), 0)
-  assert.equal(paid.l.entries.at(-1).amount, -price)
+  assert.equal(required(paid.l.entries.at(-1)).amount, -price)
   assert.equal(paid.l.notes, s.l.notes)
   const full = go(s, 'platform', 'takeout', args)
   refuse(full, 'platform', 'takeout', args)
@@ -85,10 +88,11 @@ function price() {
   const shipment = go(digital(carton, total), 'grocer', 'online', req)
   assert.equal(W.digital(shipment), 0)
   const done = station.visit(wait(shipment), go)
-  assert.equal(I.qty(done, 'v03'), 4)
+  assert.equal(I.qty(required(done), 'v03'), 4)
+  assert(done != null)
   assert.equal(done.heat - carton.heat, 3)
   assert.equal(done.t, first(shipment).due + first(shipment).handling * 60)
-  assert.equal(done.pantry.lots.find((r) => r.key === 'v03').born, carton.t)
+  assert.equal(required(done.pantry?.lots.find((r) => r.key === 'v03')).born, carton.t)
 }
 function readback() {
   const paid = order(at())
@@ -135,20 +139,30 @@ function readback() {
   refuse(done, 'pickup', 'sign', '1')
   refuse(done, ...args)
   const again = copy(done)
-  again.platform.orders = complete.platform.orders
+  required(again.platform).orders = required(complete.platform).orders
   assert.ok(!W.validSave(again))
-  for (const update of [
-    (r) => r.pickupShift.id++,
-    (r) => (r.pickupShift.stage = 'sign'),
+  const changes: ((s: State) => void)[] = [
+    (r) => {
+      const shift = required(r.pickupShift)
+      Object.assign(shift, { id: shift.id + 1 })
+    },
+    (r) => Object.assign(required(r.pickupShift), { stage: 'sign' }),
     (r) => r.loc++,
-    (r) => (r.platform.orders[0].checked = 3),
-    (r) => (r.platform.orders[0].plate = '27'),
-    (r) => (r.platform.orders[0].slot = 9),
-    (r) => (r.platform.orders[0].handling = 1),
-    (r) => (r.platform.orders[0].lifted = true),
-    (r) => r.platform.orders[0].placed--,
-    (r) => r.l.entries.at(-1).amount++,
-  ]) {
+    (r) => Object.assign(required(r.platform).orders[0], { checked: 3 }),
+    (r) => Object.assign(required(r.platform).orders[0], { plate: '27' }),
+    (r) => Object.assign(required(r.platform).orders[0], { slot: 9 }),
+    (r) => Object.assign(required(r.platform).orders[0], { handling: 1 }),
+    (r) => Object.assign(required(r.platform).orders[0], { lifted: true }),
+    (r) => {
+      const order = required(r.platform).orders[0]
+      Object.assign(order, { placed: order.placed - 1 })
+    },
+    (r) => {
+      const line = required(r.l.entries.at(-1))
+      Object.assign(line, { amount: line.amount + 1 })
+    },
+  ]
+  for (const update of changes) {
     const bad = copy(complete)
     update(bad)
     assert.ok(!W.validSave(bad))
@@ -157,21 +171,21 @@ function readback() {
 function limits() {
   const waiting = order(at(), { t01: 3 })
   const heavy = wait(waiting)
-  I.receive(heavy, I.item('v03'), 14)
+  I.receive(heavy, required(I.item('v03')), 14)
   assert.ok(I.payload(heavy) + first(heavy).grams > I.capacity(heavy))
   assert.match(first(heavy).reason, /食袋/)
   refuse(heavy, 'pickup', 'open', '1.' + first(heavy).slot)
   const lighter = go(heavy, 'ration', 'v03', 'eat')
   assert.ok(I.payload(lighter) + first(lighter).grams <= I.capacity(lighter))
   const received = station.visit(lighter, go)
-  assert.equal(I.payload(received), I.payload(lighter) + first(lighter).grams)
+  assert.equal(I.payload(required(received)), I.payload(lighter) + first(lighter).grams)
   const cot = at(5, 23 * H + 50 * 60)
   const bed = go(cot, 'grocer', 'online', station.mart(cot, { mat: 1 }))
   assert.ok(first(bed).slot >= 7)
   const midnight = wait(bed)
   assert.equal(W.day(midnight), 2)
-  assert.equal(station.visit(midnight, go).bedding, 'mat')
-  const trip = require('./follow-route.ts').default(order(at(), { t01: 1 }), 'travel', 1)
+  assert.equal(required(station.visit(midnight, go)).bedding, 'mat')
+  const trip = followRoute(order(at(), { t01: 1 }), 'travel', 1)
   assert.ifError(trip.error)
   const town = order(trip.s, { t01: 1 })
   assert.deepEqual(
@@ -186,18 +200,18 @@ function limits() {
     [2]
   )
   const old = copy(town)
-  old.platform.orders[1].slot = 6
-  assert.equal(Pickup.local(Slot.decode(JSON.stringify(old)))[0].slot, 6)
+  required(old.platform).orders[1].slot = 6
+  assert.equal(Pickup.local(required(Slot.decode(JSON.stringify(old))))[0].slot, 6)
   const legacy = order(order(order(at(), { t01: 1 }), { t01: 1 }), { t01: 1 })
-  for (const row of legacy.platform.orders) {
+  for (const row of required(legacy.platform).orders) {
     delete row.slot
-    delete row.plate
+    Reflect.deleteProperty(row, 'plate')
   }
   assert.ok(Slot.decode(JSON.stringify(legacy)))
   const doors = P.orders(legacy).map((q) => q.slot)
   assert.equal(new Set(doors).size, 3)
   const conflict = copy(legacy)
-  for (const row of conflict.platform.orders) row.slot = doors[0]
+  for (const row of required(conflict.platform).orders) row.slot = doors[0]
   assert.ok(!W.validSave(conflict))
   const dropped = go(legacy, 'platform', 'drop', 1)
   assert.deepEqual(
@@ -213,7 +227,7 @@ function limits() {
   assert.equal(first(removed).slot, doors[2])
   assert.equal(P.food(removed).length, 0)
   assert.equal(removed.l.cash, legacy.l.cash)
-  assert.equal(P.orders(station.visit(wait(removed, 3), go, 3)).length, 0)
+  assert.equal(P.orders(required(station.visit(wait(removed, 3), go, 3))).length, 0)
 }
 function interruptions() {
   const paid = order(at())
@@ -223,18 +237,19 @@ function interruptions() {
   refuse(arrived, 'platform', 'drop', 1)
   const on = go(arrived, 'handset', 'on')
   const notice = on.history.find((e) => e.title === '第 1 单到了')
-  assert.match(notice.text, /12 号 · B2 柜/)
+  assert.match(required(notice).text, /12 号 · B2 柜/)
   assert.equal(go(on, 'wait', 30).history.filter((e) => e.title === '第 1 单到了').length, 1)
   const dark = station.visit({ ...arrived, subs: {} }, go)
-  assert.ok(dark.phoneOff && !P.food(dark)[0].hot)
-  assert.equal(dark.l.cash, paid.l.cash)
+  assert.ok(required(dark).phoneOff && !P.food(required(dark))[0].hot)
+  assert.equal(required(dark).l.cash, paid.l.cash)
   const die = open(wait(paid))
   die.p.charge = 0
   const black = station.visit(die, go)
-  assert.equal(P.food(black).length, 2)
+  assert.equal(P.food(required(black)).length, 2)
   const returning = room(die, 'leave')
   returning.t = first(returning).expires - first(returning).seconds
   const lastSecond = station.visit({ ...returning, t: returning.t - 1 }, go)
+  assert(lastSecond != null)
   assert.equal(lastSecond.t, first(returning).expires - 1)
   assert.equal(P.food(lastSecond)[0].expires, lastSecond.t + 1)
   refuse(returning, 'pickup', 'open', '1.5')
@@ -261,6 +276,7 @@ function interruptions() {
   const due = wait(go(last, 'platform', 'takeout', request))
   refuse({ ...due, t: due.t + 1 }, 'pickup', 'open', '1.' + first(due).slot)
   const final = station.visit(due, go)
+  assert(final != null)
   assert.equal(final.t, W.end)
   assert.equal(final.mode, 'end')
   assert.equal(final.pickupShift, undefined)
