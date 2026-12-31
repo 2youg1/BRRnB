@@ -41,12 +41,12 @@ type Vacancy = {
   start: number
   finish: number
   inside?: boolean
-  need?: 'tool' | 'jacket' | 'gloves' | 'experience' | 'badge'
-  allowed: boolean
-  requirement: string
   listing: Listing
   until: number
-}
+} & (
+  | { need?: undefined }
+  | { need?: 'tool' | 'jacket' | 'gloves' | 'experience' | 'badge'; allowed: boolean; requirement: string }
+)
 import type { Freight } from './work-state'
 type Ui = { row(cmd: string, title: string, value: string, fee: string, icon: string): string }
 type Dependencies = {
