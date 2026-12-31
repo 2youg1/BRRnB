@@ -1,9 +1,11 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import assert from 'node:assert/strict'
+import { runtime } from './game.ts'
+import type { Seed } from '../src/core'
+import { simulate, policies, type Policy, type SeasonOptions } from './season-bot.ts'
 const { WorldSeed } = runtime
-const assert = require('node:assert/strict')
-const { simulate, policies } = require('./season-bot.js')
-const labels = {
+type Result = Omit<ReturnType<typeof simulate>, 's'>
+type StudyOptions = SeasonOptions & { onResult?(result: Result): void }
+export const labels: Record<Policy, string> = {
   prepared: '提前改造车厢',
   dorm: '登记宿舍对照',
   plus: '只订 Plus',
@@ -17,7 +19,7 @@ const labels = {
   maxed: '频续 Ultra',
 }
 
-function compact(q) {
+export function compact(q: Result) {
   return {
     种子: q.seed,
     策略: labels[q.policy],
@@ -61,13 +63,16 @@ function compact(q) {
   }
 }
 
-function study(seeds = [2030], modes = policies, options = {}) {
+export function study(
+  seeds: readonly Seed[] = [2030],
+  modes: readonly string[] = policies,
+  options: StudyOptions = {}
+) {
   const rows = []
   for (const seed of seeds) {
     assert.ok(WorldSeed.valid(seed))
     for (const policy of modes) {
-      const result = simulate(seed, policy, options)
-      delete result.s
+      const { s: _state, ...result } = simulate(seed, policy, options)
       assert.ok(result.valid, 'Invalid save ' + seed + ' ' + policy)
       assert.ok(!result.finished || result.days === 100)
       if (['plus', 'observant'].includes(policy))
@@ -83,25 +88,25 @@ function study(seeds = [2030], modes = policies, options = {}) {
   return rows
 }
 
-module.exports = { study, compact, labels }
-if (require.main === module) {
+if (import.meta.main) {
   const args = process.argv.slice(2)
-  const get = (key) => args.find((a) => a.startsWith('--' + key + '='))?.split('=')[1]
+  const get = (key: string) => args.find((a) => a.startsWith('--' + key + '='))?.split('=')[1]
   const list = get('policies')?.split(',') ?? policies
   const seeds = (get('seeds') || 'BRR-0-2030').split(',').map((v) => WorldSeed.parse(v))
   const json = args.includes('--json')
-  const params = {
+  const params: StudyOptions = {
     days: args.includes('--days'),
     onResult: (r) =>
       console.error(r.seed, r.policy, r.finished ? '通过' : r.failure, r.work + ' 工日', r.occupations + ' 工种'),
   }
-  for (const key of ['room', 'limit', 'restoreEvery', 'reserve', 'buffer', 'coldReserve', 'heat']) {
+  for (const key of ['room', 'limit', 'restoreEvery', 'reserve', 'buffer', 'coldReserve', 'heat'] as const) {
     if (get(key) === undefined) continue
     params[key] = Number(get(key))
     assert.ok(Number.isSafeInteger(params[key]) && params[key] >= 0, key)
   }
   if (get('pack')) params.pack = get('pack')
-  if (get('kit')) params.kit = get('kit').split(',')
+  const kit = get('kit')
+  if (kit) params.kit = kit.split(',')
   const rows = study(seeds, list, params)
   if (json) console.log(JSON.stringify(rows))
   else console.table(rows.map(compact))

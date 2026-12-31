@@ -403,7 +403,7 @@ test('分段档仍只在文件导入时检查 3 MB 上限', () => {
 
 if (process.argv.includes('--bench'))
   test('整季写量。各次写入与磁盘占用按值的 UTF-16 单元计', () => {
-    const { simulate } = require('./season-bot.js')
+    const { simulate } = require('./season-bot.ts')
     const disk = storage()
     let maximum = 0,
       written = 0,

@@ -2,24 +2,12 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { simulate } from './season-bot.ts'
 import * as Schema from 'effect/Schema'
 import baseline from '../fixtures/season-replay.json' with { type: 'json' }
 import project from '../package.json' with { type: 'json' }
 import { Slot, W, WorldSeed, WorldCommandSchema } from '../src/core.ts'
-import type { Seed, StepResult, WorldCommand, WorldState } from '../src/core.ts'
-
-const bot = createRequire(import.meta.url)('./season-bot.js') as {
-  simulate(
-    seed: Seed,
-    policy: string,
-    hooks: {
-      trace(previous: WorldState, args: WorldCommand, step: StepResult): void
-      onDay(state: WorldState): void
-      limit?: number
-    }
-  ): { s: WorldState; valid: boolean; days: number; finished: boolean }
-}
+import type { Seed, StepResult, WorldState } from '../src/core.ts'
 
 const natural = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
@@ -115,7 +103,7 @@ export function record(seed: Seed, policy: string, limit?: number): Trace {
   const counts: Record<string, number> = {}
   let rejected = 0,
     acceptedWithoutTimeChange = 0
-  const game = bot.simulate(seed, policy, {
+  const game = simulate(seed, policy, {
     limit,
     trace(old, args, result) {
       counts[args[0]] = (counts[args[0]] ?? 0) + 1

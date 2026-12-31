@@ -3,7 +3,7 @@ const { runtime } = require('./game.ts')
 const { Supply } = runtime
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { cashflow } = require('./season-bot.js')
+const { cashflow } = require('./season-bot.ts')
 const { W, Charging, Power, Slot, Ledger } = runtime
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const restore = (s, share = false) => {

@@ -484,7 +484,7 @@ function seasonBoundary(s) {
 }
 
 function workingWinter() {
-  const q = require('./season-bot.js').simulate(2030, 'prepared', { restoreEvery: 10 })
+  const q = require('./season-bot.ts').simulate(2030, 'prepared', { restoreEvery: 10 })
   const s = q.s
   assert.ok(q.finished, q.failure)
   assert.equal(s.mode, 'end')

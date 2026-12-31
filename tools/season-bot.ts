@@ -1,10 +1,21 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Admission, Benefits, Camp, Driving, Galley, Laundry, Workshop } = runtime
-const route = require('./follow-route.js')
-const assert = require('node:assert/strict')
-const { W, WorldSeed } = runtime
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { runtime } from './game.ts'
+import type { WorldState, LedgerEntry, Seed, StepResult, WorldCommand, StartSettings } from '../src/core'
+import type { WorkPunch, Freight } from '../src/work-state'
+import type { RetrofitPart } from '../src/vehicle-power'
+import solve from './season-solver.ts'
+
 const {
+  Admission,
+  Benefits,
+  Camp,
+  Driving,
+  Galley,
+  Laundry,
+  Workshop,
+  W,
+  WorldSeed,
   Dispatch,
   Trades,
   Supply,
@@ -30,8 +41,45 @@ const {
   Platform,
   Rhinitis,
 } = runtime
-const solve = require('./season-solver.js')
-const policies = [
+type Step = (previous: WorldState, ...args: WorldCommand) => WorldState | null
+type Handles = { handles(state: WorldState, ...args: WorldCommand): boolean }
+type Service = Handles & { command(state: WorldState, ...args: WorldCommand): WorldCommand }
+type Visit<T> = Handles & { visit(state: WorldState, step: Step, ...args: WorldCommand): T }
+type Driver = { command(state: WorldState): WorldCommand }
+type Action = [string, (string | number)?]
+const require = createRequire(import.meta.url)
+const post: Service = require('./post-service.js')
+const teller: Service = require('./teller-service.js')
+const mobileService: Service = require('./mobile-service.js')
+const bay: Handles & Driver & { open(...args: WorldCommand): WorldCommand } = require('./power-bay-service.js')
+const hawker: Handles & {
+  command(state: WorldState, kind: string, id: string | number | undefined | null): WorldCommand
+} = require('./hawker-service.js')
+const market: Visit<WorldState | null> = require('./produce-service.js')
+const retail: Visit<WorldState | null> = require('./retail-service.js')
+const bath: Handles & { visit(state: WorldState, step: Step): WorldState | null } = require('./bath-service.js')
+const haven: Visit<boolean> = require('./shelter-service.js')
+const hotel: Visit<boolean> = require('./hotel-service.js')
+const campDriver: {
+  gesture(state: WorldState, kind: string, minutes: unknown): WorldCommand | null
+} = require('./camp-driver.js')
+const route: {
+  pedal(key: string): boolean
+  guard(): (input: WorldCommand) => void
+  next(state: WorldState): WorldCommand
+} = require('./follow-route.js')
+const transit: Driver = require('./transit-service.js')
+const waterpost: Driver = require('./waterpost-service.js')
+const forecourt: Driver = require('./forecourt-service.js')
+const dock: Driver = require('./dock-service.js')
+const workshopService: (state: WorldState) => Action = require('./workshop-service.js')
+const laundry: { next(state: WorldState): Action } = require('./laundry-service.js')
+const pickup: {
+  ticket(state: WorldState, quote: Parameters<typeof Platform.ticket>[1]): ReturnType<typeof Platform.ticket>
+  visit(state: WorldState, step: Step, id: number): WorldState | null
+} = require('./pickup-service.js')
+
+export const policies = [
   'prepared',
   'dorm',
   'plus',
@@ -43,37 +91,102 @@ const policies = [
   'overtime',
   'rotate',
   'maxed',
-]
-const increment = (o, k, n = 1) => {
+] as const
+export type Policy = (typeof policies)[number]
+type Counts = Record<string, number>
+type DayActions = { attempts: number; rejected: number; charges: number; subscriptions: string[] }
+type FirstCold = {
+  day: number
+  cash: number
+  meals: number
+  heat: number
+  ready: boolean
+  van: boolean
+  pack?: string
+  range: number
+}
+type SeasonDay = {
+  day: number
+  weather: string
+  zone: number
+  job: number | null
+  cash: number
+  due: number
+  debt: number
+  cold: number
+  meals: number
+  heat: number
+  alert: number
+  registered: number
+  at: string
+  work: number
+  fees: number
+  minutes: number
+  road: number
+  decision: 'weather' | 'prepare' | 'recover' | 'cash' | 'rush' | 'work'
+  reserve: number
+  netChange: number
+  charge: number
+  capacity: number
+  reserveEnergy?: number
+  empty: number
+  strain: number
+  blue: number
+}
+export type SeasonOptions = {
+  setup?: StartSettings
+  days?: boolean
+  kit?: string[]
+  pack?: string
+  civic?: boolean
+  limit?: number
+  restoreEvery?: number
+  room?: number
+  heat?: number
+  buffer?: number
+  reserve?: number
+  coldReserve?: number
+  onAwake?(state: WorldState, day: number): void
+  onDay?(state: WorldState, row: SeasonDay): void
+  trace?(previous: WorldState, command: WorldCommand, result: StepResult): void
+}
+function validPolicy(value: string): value is Policy {
+  return policies.some((k) => k === value)
+}
+const describe = (part: WorldCommand[number]) =>
+  typeof part === 'object' && part !== null ? Object.prototype.toString.call(part) : String(part ?? '')
+const commandText = (args: WorldCommand) => args.map(describe).join(' ')
+const increment = (o: Counts, k: string, n = 1) => {
   o[k] = (o[k] || 0) + n
 }
-const total = (rows) => rows.reduce((n, v) => n + v.amount, 0)
+const total = (rows: { amount: number }[]) => rows.reduce((n, v) => n + v.amount, 0)
 const outside = new Set([1, 6, 9, 13, 17, 18, 21])
 
-const refund = (e) => e.amount > 0 && (e.housePower || Charging.refunded(e))
+const refund = (e: LedgerEntry) => e.amount > 0 && (('housePower' in e && e.housePower) || Charging.refunded(e))
 
-function cashflow(s) {
-  const group = () => ({ days: 0, paid: 0, spent: 0, lent: 0, refunded: 0, returned: 0, advanced: 0 })
+export function cashflow(s: WorldState) {
+  const group = () => ({ days: 0, paid: 0, spent: 0, lent: 0, refunded: 0, returned: 0, advanced: 0, outlay: 0 })
   const work = group(),
     rest = group()
-  const active = (d) => (s.workDays.includes(d) ? work : rest)
+  const active = (d: number) => (s.workDays.includes(d) ? work : rest)
   for (let d = 1; d <= W.day(s); d++) active(d).days++
-  const roles = {}
+  const roles: Record<string, { count: number; gross: number; outlay: number; earned: number; pending: number }> =
+    {}
   const loans = s.l.entries.filter((e) => e.label === '周转借款')
   const shifts = s.l.entries.filter((e) => e.kind === 'wage')
   const pending = s.l.pending
-  const round = (n) => Math.round(n) / 100
-  const reclaimed = (rows) => rows.reduce((n, e) => n + (e.advance || 0), 0)
+  const round = (n: number) => Math.round(n) / 100
+  const reclaimed = (rows: { advance?: number }[]) => rows.reduce((n, e) => n + (e.advance || 0), 0)
   for (const row of [...shifts, ...pending]) {
     const job = (roles[row.label] ??= { count: 0, gross: 0, outlay: 0, earned: 0, pending: 0 })
     job.count++
     job.gross += row.amount
     job.outlay += row.advance || 0
     job.earned += row.amount - (row.advance || 0)
-    if (row.due !== undefined) job.pending += row.amount - (row.advance || 0)
+    if ('due' in row && row.due !== undefined) job.pending += row.amount - (row.advance || 0)
   }
   for (const job of Object.values(roles))
-    for (const k of ['gross', 'outlay', 'earned', 'pending']) job[k] = round(job[k])
+    for (const k of ['gross', 'outlay', 'earned', 'pending'] as const) job[k] = round(job[k])
   for (const item of s.l.entries) {
     const day = Math.min(W.day(s), Math.floor(item.at / W.D) + 1)
     const g = active(day)
@@ -91,7 +204,8 @@ function cashflow(s) {
     work.spent + rest.spent - work.refunded - rest.refunded - advance - work.returned - rest.returned
   for (const g of [work, rest]) {
     g.outlay = g.spent - g.refunded - g.advanced - g.returned
-    for (const k of Object.keys(g)) if (k !== 'days') g[k] = round(g[k])
+    for (const k of ['paid', 'spent', 'lent', 'refunded', 'returned', 'advanced', 'outlay'] as const)
+      g[k] = round(g[k])
   }
   const position = Garage.position(s)
   const civic = Benefits.status(s).balance * 100
@@ -114,7 +228,7 @@ function cashflow(s) {
   }
 }
 
-function calendar(s, actions) {
+function calendar(s: WorldState, actions: Partial<Record<number, DayActions>>) {
   const rows = Array.from({ length: W.day(s) }, (_, i) => ({
     day: i + 1,
     date: W.date(i * W.D).md,
@@ -125,12 +239,12 @@ function calendar(s, actions) {
     cash: 0,
     due: 0,
     worked: s.workDays.includes(i + 1),
-    jobs: [],
-    food: [],
+    jobs: new Array<string>(),
+    food: new Array<string>(),
     minutes: {},
     ...actions[i + 1],
   }))
-  const at = (t) => rows[Math.min(rows.length - 1, Math.floor(t / W.D))]
+  const at = (t: number) => rows[Math.min(rows.length - 1, Math.floor(t / W.D))]
   for (const x of s.l.entries) {
     const row = at(x.at)
     if (x.amount > 0) row.income += x.amount
@@ -139,7 +253,7 @@ function calendar(s, actions) {
   }
   for (const p of s.punches || []) {
     at(p.at).earned += p.gross * 100
-    rows[p.day - 1].jobs.push(Dispatch.titles({ punches: [p] })[0])
+    rows[p.day - 1].jobs.push(Dispatch.titles({ ...s, punches: [p] })[0])
   }
   for (const e of s.eaten) at(e.at).food.push(e.label)
   for (const a of s.trail || [])
@@ -155,24 +269,24 @@ function calendar(s, actions) {
     due += row.earned - row.wages
     row.cash = cash / 100
     row.due = due / 100
-    for (const k of ['income', 'spent', 'earned', 'wages']) row[k] /= 100
+    for (const k of ['income', 'spent', 'earned', 'wages'] as const) row[k] /= 100
   }
   assert.equal(cash, s.l.cash)
   assert.equal(due, W.bills(s))
   return rows
 }
 
-function simulate(seed = 2030, policy = 'prepared', options = {}) {
-  assert.ok(policies.includes(policy), policy)
+export function simulate(seed: Seed = 2030, policy = 'prepared', options: SeasonOptions = {}) {
+  assert.ok(validPolicy(policy), policy)
   const van = policy === 'prepared'
   const packType = options.pack || 'rent'
   assert.ok(['new', 'used', 'rent', 'none'].includes(packType))
-  const accessories = ['floor', 'seal', 'pane', 'liner']
-  const parts = packType === 'none' ? accessories : [...accessories, 'cell', 'unit']
+  const accessories: RetrofitPart[] = ['floor', 'seal', 'pane', 'liner']
+  const parts: RetrofitPart[] = packType === 'none' ? accessories : [...accessories, 'cell', 'unit']
   const workshopOpen = () => minute() >= 480 && minute() < 1080
   const station = () => [0, 4, 6, 18].includes(s.loc)
-  const battery = () => runtime.HousePower?.status?.(s)
-  const install = (action) => {
+  const battery = () => runtime.HousePower.status(s)
+  const install = (action: string) => {
     const v = Retrofit.offer(s, action)
     return !!v && !v.reason && cash() >= v.fee && act('retrofit', action)
   }
@@ -191,14 +305,14 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const minute = () => W.minute(s)
   const d = () => W.day(s)
   const awake = () => city() && minute() >= 360
-  const commands = {},
-    blocks = {},
-    sales = {},
-    earnings = {},
-    offDays = {},
-    days = [],
-    subscriptions = {},
-    actions = {}
+  const commands: Counts = {},
+    blocks: Counts = {},
+    sales: Counts = {},
+    earnings: Counts = {},
+    offDays: Counts = {},
+    days: SeasonDay[] = [],
+    subscriptions: Counts = {},
+    actions: Partial<Record<number, DayActions>> = {}
   let waterpostInputs = 0,
     mobileInputs = 0,
     retailInputs = 0,
@@ -207,7 +321,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   let calls = 0,
     alert = 0,
     registered = 0,
-    firstCold = null,
+    firstCold: FirstCold | null = null,
     loans = 0,
     attempts = 0,
     stopped = ''
@@ -218,7 +332,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   let preparing = 0,
     notice = 0,
     forewarned = 0,
-    recommendations = [],
+    recommendations: { day: number; z: number }[] = [],
     longForecast = false,
     bufferDay = 0
   let workshop = 0,
@@ -235,15 +349,14 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     peakWork = 0,
     confined = 0,
     doubleCharge = 0
-  const rejections = {},
-    awakenings = {}
-  const noticeSeen = (title) => s.history.some((e) => e.title === title)
-  let overnightLow
+  const rejections: Counts = {},
+    awakenings: Counts = {}
+  const noticeSeen = (title: string) => s.history.some((e) => e.title === title)
+  let overnightLow: number | undefined
   const outsideNow = () => W.temperature(s)
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
-  function act(...args) {
+  function act(...args: WorldCommand): boolean {
     if (s.mode === 'end') return false
-    const post = require('./post-service.js')
     if (post.handles(s, ...args)) {
       do {
         if (!act(...post.command(s, ...args))) {
@@ -252,10 +365,9 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         }
       } while (s.mode === 'city' && s.postShift)
       if (s.mode !== 'city') return false
-      increment(commands, args.join(' '))
+      increment(commands, commandText(args))
       return true
     }
-    const teller = require('./teller-service.js')
     if (teller.handles(s, ...args)) {
       do {
         if (!act(...teller.command(s, ...args))) {
@@ -264,13 +376,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         }
       } while (s.mode === 'city' && s.tellerShift)
       if (s.mode !== 'city') return false
-      increment(commands, args.join(' '))
+      increment(commands, commandText(args))
       return true
     }
-    const mobile = require('./mobile-service.js')
-    if (mobile.handles(s, ...args)) {
+    if (mobileService.handles(s, ...args)) {
       do {
-        if (!act(...mobile.command(s, ...args))) {
+        if (!act(...mobileService.command(s, ...args))) {
           if (s.mobileShift) assert.ok(act('mobile', 'leave'))
           return false
         }
@@ -279,7 +390,6 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       increment(commands, args[0])
       return true
     }
-    const bay = require('./power-bay-service.js')
     if (bay.handles(s, ...args)) {
       if (!act(...bay.open(...args))) return false
       while (s.mode === 'city' && s.retrofitShift) {
@@ -290,11 +400,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         }
       }
       if (s.mode !== 'city') return false
-      increment(commands, args.join(' '))
+      increment(commands, commandText(args))
       return true
     }
-    const hawker = require('./hawker-service.js')
-    if (hawker.handles(s, ...args)) {
+    if (args[0] === 'stall' && hawker.handles(s, ...args)) {
       do {
         if (!act(...hawker.command(s, args[1], args[2]))) return false
       } while (s.hawkerShift && s.mode === 'city')
@@ -302,36 +411,31 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       increment(commands, args[0] + ' ' + args[1])
       return true
     }
-    const market = require('./produce-service.js')
     if (market.handles(s, ...args)) {
       const done = market.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
       if (s.produceShift) assert.ok(act('produce', 'leave', 'return'))
       return !!done && !done.produceShift && done.mode === 'city'
     }
-    const retail = require('./retail-service.js')
     if (retail.handles(s, ...args)) {
       const done = retail.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
       if (s.retailShift) assert.ok(act('retail', 'leave', 'return'))
       return !!done && !done.retailShift && done.mode === 'city'
     }
-    const bath = require('./bath-service.js')
     if (bath.handles(s, ...args)) {
       const done = bath.visit(s, (_, ...input) => (act(...input) ? s : null))
       if (s.bathShift) assert.ok(act('bath', 'leave', 'forfeit'))
       return !!done && !done.bathShift && done.mode === 'city'
     }
-    const haven = require('./shelter-service.js')
     if (haven.handles(s, ...args)) {
       const today = d()
       const done = haven.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
       if (done) {
-        increment(commands, args[0] + (args[0] === 'room' ? '' : ' ' + args[1]))
+        increment(commands, args[0] + (args[0] === 'room' ? '' : ' ' + describe(args[1])))
         if (args[0] === 'sleep' && s.dream) increment(awakenings, s.dream.reason)
         if (args[0] === 'winter' && args[1] === 'register') registered = today
       }
       return done
     }
-    const hotel = require('./hotel-service.js')
     if (hotel.handles(s, ...args)) {
       const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
       if (finished && args[0] === 'sleep') {
@@ -340,10 +444,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       }
       return finished
     }
-    const where = Camp.key(s, ...args)
+    const where = Camp.key(s, args[0], args[1])
     if (where && !s.campShift) {
       while (s.mode === 'city') {
-        const input = require('./camp-driver.js').gesture(s, where, args[2])
+        const input = campDriver.gesture(s, where, args[2])
         if (!input) break
         if (!act(...input)) {
           if (s.campShift) act('camp', 'leave')
@@ -371,11 +475,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const r = W.step(s, ...args)
     if (options.trace) options.trace(s, args, r)
     if (options.days) {
-      const row = (actions[d()] ??= { attempts: 0, rejected: 0, charges: 0, subscriptions: [] })
+      const row: DayActions = (actions[d()] ??= { attempts: 0, rejected: 0, charges: 0, subscriptions: [] })
       row.attempts++
       if (r.error) row.rejected++
-      else if (args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift.plan !== 'boost') row.charges++
-      else if (args[0] === 'subscribe') row.subscriptions.push(args.slice(1).join(':'))
+      else if (args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift?.plan !== 'boost') row.charges++
+      else if (args[0] === 'subscribe') row.subscriptions.push(args[1] + ':' + describe(args[2]))
     }
     if (r.error) {
       if (where && s.campShift) act('camp', 'leave')
@@ -413,47 +517,49 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           'energy',
           'forecourt',
         ].includes(args[0])
-          ? ' ' + args[1]
+          ? ' ' + describe(args[1])
           : '')
     )
     assert.ok(r.s.t >= s.t && r.s.t <= W.end && r.s.l.cash >= 0)
     if (args[0] === 'subscribe') {
-      increment(subscriptions, args[1] + ':' + args[2])
+      increment(subscriptions, args[1] + ':' + describe(args[2]))
       subscriptionFees += s.l.cash - r.s.l.cash
     }
     if (args[0] === 'sleep' && r.s.dream) increment(awakenings, r.s.dream.reason)
     if (args[0] === 'borrow') loans++
     if (args[0] === 'winter' && args[1] === 'register') registered = d()
-    if (args[0] === 'retail' && args[1] === 'pay')
+    if (args[0] === 'retail' && args[1] === 'pay') {
+      assert.ok(s.retailShift)
       for (const { id, qty } of s.retailShift.items) sales[id] = (sales[id] || 0) + qty
-    if (args[0] === 'produce' && args[1] === 'pay')
+    }
+    if (args[0] === 'produce' && args[1] === 'pay') {
+      assert.ok(s.produceShift)
       for (const { id, qty } of s.produceShift.lines) sales[id] = (sales[id] || 0) + qty
+    }
     if (args[0] === 'grocer')
       for (const [id, n] of Object.entries(args[2].items)) sales[id] = (sales[id] || 0) + n
-    if (args[0] === 'pantry' && args[1] === 'buy') increment(sales, args[2])
+    if (args[0] === 'pantry' && args[1] === 'buy') increment(sales, String(args[2]))
     if (args[0] === 'shelter' && args[1] === 'heat') heatUsed++
-    if (args[0] === 'floor' && s.loc === 8 && [2, 4].includes(args[1])) confined++
+    if (args[0] === 'floor' && s.loc === 8 && [2, 4].includes(Number(args[1]))) confined++
     if (args[0] === 'clockin' || args[0] === 'reserve') attempts++
     s = r.s
     if (args[0] === 'walk') {
-      while (s.hikeShift && s.mode === 'city') assert.ok(act(...require('./transit-service.js').command(s)))
+      while (s.hikeShift && s.mode === 'city') assert.ok(act(...transit.command(s)))
     }
     if (args[0] !== 'waterpost' && s.waterpostShift) {
-      while (s.waterpostShift && s.mode === 'city')
-        assert.ok(act(...require('./waterpost-service.js').command(s)))
+      while (s.waterpostShift && s.mode === 'city') assert.ok(act(...waterpost.command(s)))
     }
     if (args[0] !== 'forecourt') {
       while (s.forecourtShift && s.mode === 'city') {
-        if (!act(...require('./forecourt-service.js').command(s))) {
+        if (!act(...forecourt.command(s))) {
           assert.ok(act('forecourt', 'cancel'))
-          while (s.forecourtShift && s.mode === 'city')
-            assert.ok(act(...require('./forecourt-service.js').command(s)))
+          while (s.forecourtShift && s.mode === 'city') assert.ok(act(...forecourt.command(s)))
           return false
         }
       }
     }
     if (args[0] !== 'rhinitis' && !s.mobileShift && Rhinitis.pending(s)) {
-      if (s.rhinitis.scene === 1) assert.ok(act('rhinitis', 'unfold'))
+      if (s.rhinitis?.scene === 1) assert.ok(act('rhinitis', 'unfold'))
       assert.ok(act('rhinitis', 'pocket'))
     }
     return true
@@ -465,18 +571,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   function care(force = false) {
     if (!city()) return false
     if (Frost.canShelter(s)) return act('care', Benefits.eligible(s) ? 'shelter' : 'clinic')
-    if ((s.chill >= 85 || Frost.level(s) >= 2 || (force && s.chill >= 65)) && seat()) return true
+    if (((s.chill ?? 0) >= 85 || Frost.level(s) >= 2 || (force && (s.chill ?? 0) >= 65)) && seat()) return true
     if (s.t - s.lastMeal >= 23 * W.H) {
       if (s.meals) return act('care', 'meal')
       if (s.items.food) return act('care', 'bread')
       if (cash() >= 9) return act('care', 'snack')
       if (s.t - s.lastMeal >= 24 * W.H) return act('care', 'aid')
     }
-    if (s.thirst >= (van ? (force ? 28 : 45) : force ? 67 : 88)) return act('care', 'water')
-    if (Exposure.warning(s) && s.chill < 85) return act('care', 'rest')
+    if ((s.thirst ?? 0) >= (van ? (force ? 28 : 45) : force ? 67 : 88)) return act('care', 'water')
+    if (Exposure.warning(s) && s.chill !== undefined && s.chill < 85) return act('care', 'rest')
     return false
   }
-  function commute(z) {
+  function commute(z: number) {
     if (!city()) return false
     if (s.loc === z) return true
     if (!act('travel', z)) return false
@@ -503,7 +609,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     while (city() && (s.bench || s.dockShift)) {
       assert.ok(++turns <= 24, 'Unresolved task')
       if (s.dockShift) {
-        assert.ok(act(...require('./dock-service.js').command(s)))
+        assert.ok(act(...dock.command(s)))
         continue
       }
       if (care()) continue
@@ -513,12 +619,13 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
           if (Exposure.warning(s) && care()) break
           const extra = pedalStrokes - first
           assert.ok(
-            i - extra < 12 && extra <= (s.bench.cab.axle?.bay ? 11 : 8) && act(...route.next(s)),
+            i - extra < 12 && extra <= (s.bench?.cab?.axle?.bay ? 11 : 8) && act(...route.next(s)),
             'Freight drive blocked'
           )
         }
         continue
       }
+      assert.ok(s.bench)
       const { items, ref, prompt, mode } = s.bench.task
       const i = solve({ items, ref, prompt, mode })
       assert.ok(Number.isInteger(i) && i >= 0 && i < items.length, 'Unresolved prompt ' + mode + ' ' + prompt)
@@ -529,12 +636,18 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   function charge(min = 235) {
     if (!city() || W.power(s).usable >= min) return true
     if (!Moisture.canCharge(s)) act('cabin', 'port')
-    if (W.power(s).usable < 9 && W.digital(s) >= 300 && s.l.notes < W.chargeFee(s) * 100) act('wallet', 'boost')
-    if (s.p.charge + 0.001 < s.p.capacity && cash() >= W.chargeFee(s)) return act('charge', 100)
+    if (
+      W.power(s).usable < 9 &&
+      W.digital(s) >= 300 &&
+      s.l.notes !== undefined &&
+      s.l.notes < W.chargeFee(s, 100) * 100
+    )
+      act('wallet', 'boost')
+    if (s.p.charge + 0.001 < s.p.capacity && cash() >= W.chargeFee(s, 100)) return act('charge', 100)
     if (W.power(s).locked > 50) return act('warm')
     return false
   }
-  function open(k, tier, upgrade = false) {
+  function open(k: string, tier: number, upgrade = false) {
     if (!city() || cheap) return false
     if (plus) tier = 1
     const current = W.level(s, k)
@@ -543,7 +656,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       act('subscribe', k, tier)
     return W.level(s, k) > 0 && act('open', k)
   }
-  function well(n) {
+  function well(n: number) {
     if (!city()) return
     if (care()) return
     const room = s.inside && !s.inside.direct
@@ -567,7 +680,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (!room && W.temperature(s) < -21 && cash() >= 7 && seat()) return
     if (s.inside?.direct || !act('wait', [360, 180, 60, 30].find((v) => v <= n) || 30)) seat()
   }
-  function waitUntil(mins) {
+  function waitUntil(mins: number) {
     const today = d()
     let count = 0
     while (awake() && d() === today && minute() < mins && ++count < 35) {
@@ -578,22 +691,21 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   }
   const boxes = () =>
     (s.pantry?.lots || []).filter((row) => row.until > s.t && Provisions.item(row.key)?.kind === 'meal')
-  const stock = (key) => (key === 'meals' ? s.meals + boxes().reduce((n, row) => n + row.qty, 0) : s[key])
+  const stock = (key: 'heat' | 'meals') =>
+    key === 'meals' ? s.meals + boxes().reduce((n, row) => n + row.qty, 0) : s[key]
   function packedMeal() {
     const pack = boxes().sort((a, b) => a.until - b.until)[0]
     if (pack && act('ration', pack.key, 'eat')) return true
     return !!s.meals && act('eat', 'meal')
   }
-  function dine(key) {
-    return (
-      act('galley', 'order', key) &&
-      act('galley', 'cook') &&
-      city() &&
-      act('galley', 'collect', Galley.queue(s.galleyShift)) &&
-      city() &&
-      act('galley', 'seat', Galley.seats(s).find((t) => !t.occupied).key) &&
-      act('galley', 'eat')
-    )
+  function dine(key: string) {
+    if (!act('galley', 'order', key) || !act('galley', 'cook') || !city()) return false
+    const ticket = s.galleyShift
+    assert.ok(ticket && 'bill' in ticket)
+    if (!act('galley', 'collect', Galley.queue(ticket)) || !city()) return false
+    const seat = Galley.seats(s).find((t) => !t.occupied)
+    assert.ok(seat)
+    return act('galley', 'seat', seat.key) && act('galley', 'eat')
   }
   function meal(type = 0) {
     if (!city()) return
@@ -602,7 +714,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (stock('meals') && (!kitchen.open || (type === 1 && !kitchen.limited) || cash() < 45)) return packedMeal()
     if (kitchen.open && !cheap && (type === 1 || (type === 0 && cash() >= 120) || kitchen.limited)) {
       const i = Shangnanze.roles[s.loc].indexOf('meal')
-      const site = i >= 0 && W.visitPlan(s, s.loc, i)
+      const site = i >= 0 ? W.visitPlan(s, s.loc, i) : null
       const stand = Stalls.local(s)
       if (
         stand.open &&
@@ -622,15 +734,20 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   }
   const trailMix = ['s37', 's03', 's28', 's33', 's44', 's108', 's41', 's126', 's42', 's106', 's152']
   const produce = ['f25', 'f26', 'f165', 'f164', 'f163']
-  function pickFood(keys) {
-    const list = keys.filter((k) => Provisions.has(s, k) && !Metabolism.gate(s, Provisions.item(k)))
+  function pickFood(keys: string[]) {
+    const list = keys.filter((k) => {
+      if (!Provisions.has(s, k)) return false
+      const entry = Provisions.item(k)
+      assert.ok(entry?.nutrients, k)
+      return !Metabolism.gate(s, { ...entry, nutrients: entry.nutrients })
+    })
     if (!list.length) return false
-    const choice = s.pantry.lots.find((x) => x.until > s.t && list.includes(x.key))?.key || list[0]
+    const choice = s.pantry?.lots.find((x) => x.until > s.t && list.includes(x.key))?.key || list[0]
     return act('ration', choice, 'eat')
   }
-  function groceries(cold) {
+  function groceries(cold: boolean) {
     if (!city() || cash() < 100) return
-    const qty = (keys) => keys.reduce((n, id) => n + Provisions.qty(s, id), 0)
+    const qty = (keys: string[]) => keys.reduce((n, id) => n + Provisions.qty(s, id), 0)
     const extra = preparing && !firstCold && alertRange <= 4
     const target = extra ? 6 : cold ? 3 : 2
     if (qty(trailMix) >= (extra ? target : 1) && qty(produce)) return
@@ -638,8 +755,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const recent = s.eaten.slice(-12).map((e) => e.label)
     for (const id of ['mart', 'shop', 'market']) {
       if (!shops.some((x) => x.id === id)) continue
-      const items = {}
-      const choose = (keys, count) => {
+      const items: Counts = {}
+      const choose = (keys: string[], count: number) => {
         let need = count - qty(keys)
         if (need <= 0) return
         const sorted = []
@@ -662,7 +779,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       choose(produce, 1)
       if (!Object.keys(items).length) continue
       const base = Grocer.basket(s, id, items)
-      const q = base.subtotal >= base.coupon?.threshold ? Grocer.basket(s, id, items, true) : base
+      const q = base.coupon && base.subtotal >= base.coupon.threshold ? Grocer.basket(s, id, items, true) : base
       if (q.reason || q.total > cash() - 40 || minute() + q.min > 1270) continue
       if (act('grocer', id, { items, coupon: !!q.discount })) return
     }
@@ -674,41 +791,42 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const need = () => {
       if (!instrument) return s.workDays.includes(d()) || s.empty >= 12
       const row = Metabolism.chart(s).at(-1)
+      assert.ok(row)
       const sleep = Math.max(0, 1440 - minute()) / 60
       return row.kcal < row.burn + sleep * 70 - 100 || Metabolism.observe(s)[0].level > 0
     }
-    if (today?.vitamin < 35) pickFood(produce)
+    if (today && today.vitamin < 35) pickFood(produce)
     if (need()) {
       if (!pickFood(trailMix) && cash() >= 9 && Supply.quote(s, 'meals', 9).stock) act('care', 'snack')
-      if (
-        instrument &&
-        need() &&
-        !Metabolism.gate(s, { kind: 'meal', nutrients: Metabolism.profile('红豆面包') })
-      )
-        pickFood(trailMix)
+      if (instrument && need()) {
+        const nutrients = Metabolism.profile('红豆面包')
+        assert.ok(nutrients)
+        if (!Metabolism.gate(s, { kind: 'meal', nutrients })) pickFood(trailMix)
+      }
     }
-    if (s.thirst >= 32) act('care', 'water')
+    if ((s.thirst ?? 0) >= 32) act('care', 'water')
   }
   function side() {
     if (!city() || cheap || cash() < 80) return
     const menu = Pantry.nutrition(s)
-    const select = menu.seen[1] < 2 && d() % 2 ? ['egg', 'fruit', 'veg'] : ['fruit', 'veg', 'egg']
+    const select: ('egg' | 'fruit' | 'veg')[] =
+      menu.seen[1] < 2 && d() % 2 ? ['egg', 'fruit', 'veg'] : ['fruit', 'veg', 'egg']
     const k = select.find((k) => Supply.quote(s, k, Pantry.pick[k].price).stock > 0)
     if (k && act('pantry', 'buy', k)) act('pantry', 'eat', k)
   }
-  function shop(key, n) {
+  function shop(key: 'heat' | 'meals', n: number) {
     if (!city() || !W.shopKeys(s).includes(key)) return
     while (city() && stock(key) < n && Supply.shop(s, key).stock > 0 && cash() >= W.localPrice(s, key)) {
       if (key === 'heat' && Provisions.canReceive(s, [{ id: 'd06', qty: 3 }])) break
       if (!act('buy', key)) break
     }
   }
-  function order(heat, food, tier) {
+  function order(heat: number, food: number, tier: number) {
     const missingHeat = Math.max(0, heat - s.heat)
     let missingFood = Math.max(0, food - stock('meals'))
     if ((!missingHeat && !missingFood) || cash() < 160 || !open('shop', tier, ultra && tier === 3)) return
     const catalog = Grocer.list(s, 'online')
-    const items = {}
+    const items: Counts = {}
     const pad = catalog.find((it) => it.id === 'd06')
     if (pad?.stock && missingHeat) items[pad.id] = Math.min(missingHeat, pad.stock, 12 - s.heat)
     const choices = catalog
@@ -725,16 +843,19 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     }
     if (!Object.keys(items).length) return
     const coupon = !!Grocer.coupon(s)
-    const quote = (express) => Grocer.basket(s, 'online', items, coupon, express)
+    const quote = (express: boolean) => {
+      const basket = Grocer.basket(s, 'online', items, coupon, express)
+      return 'delivery' in basket ? basket : null
+    }
     const regular = quote(false)
+    if (!regular) return
     const express = regular.min + regular.handling + minute() > 1290
     const q = express ? quote(true) : regular
-    if (q.reason || q.total + 45 > cash() || minute() + q.min + q.handling > 1340) return
-    const station = require('./pickup-service.js')
-    if (!act('grocer', 'online', station.ticket(s, q))) return
+    if (!q || q.reason || q.total + 45 > cash() || minute() + q.min + q.handling > 1340) return
+    if (!act('grocer', 'online', pickup.ticket(s, q))) return
     const parcel = Platform.orders(s).at(-1)
     if (parcel?.action === 'wait' && !act('platform', 'wait', parcel.id)) return
-    if (parcel && city()) station.visit(s, (_, ...input) => (act(...input) ? s : null), parcel.id)
+    if (parcel && city()) pickup.visit(s, (_, ...input) => (act(...input) ? s : null), parcel.id)
   }
   function provisions() {
     if (!city() || cheap || !preparing || minute() > 1290 || cash() < 145) return
@@ -761,7 +882,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       }
     }
   }
-  function diversity(history) {
+  function diversity(history: WorkPunch[]) {
     const latest = history.at(-1)
     if (!latest) return 28
     return -Math.max(0, 12 - d() + latest.day) * 6
@@ -776,9 +897,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (tier === 3)
       recommendations = reports
         .slice(2)
-        .filter((q) => q.go?.startsWith('nav:trade:'))
-        .map((q) => ({ day: d() + 1, z: Number(q.go.split(':')[2]) }))
-    const plans = []
+        .flatMap(({ go }) =>
+          go?.startsWith('nav:trade:') ? [{ day: d() + 1, z: Number(go.split(':')[2]) }] : []
+        )
+    const plans: ({ z: number; value: number } & ({ trade: true; j?: never } | { trade?: false; j: Freight }))[] =
+      []
     const freeze = W.temperature(s) < -17
     if (!multiple) {
       for (const j of Trades.all) {
@@ -795,12 +918,17 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         if (j.delay && cash() < 175 && !(onsite && cash() < 20)) continue
         const seen = (s.punches || []).filter((p) => Dispatch.trade(p) && p.zone === z)
         if (!onsite && seen.filter((p) => d() - p.day < 21).length >= 2) continue
-        if (onsite && van && p.review.failed.some((item) => !['登记时段', '报到楼层'].includes(item.name)))
+        if (
+          onsite &&
+          van &&
+          'review' in p &&
+          p.review.failed.some((item) => !['登记时段', '报到楼层'].includes(item.name))
+        )
           continue
         const variation = van
           ? diversity(seen) - j.load * 0.13
           : rotate
-            ? (seen.at(-1)?.day >= d() - 7 ? -85 : 0) - j.load * 0.26
+            ? (seen.length && seen[seen.length - 1].day >= d() - 7 ? -85 : 0) - j.load * 0.26
             : 0
         const value =
           q.net -
@@ -827,7 +955,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         continue
       if (
         !Cargo.plan(
-          W.folds[s.bed] && W.spread(s.bed) ? W.folds[s.bed] : s.bed,
+          s.bed !== 'removed' && W.spread(s.bed) ? W.folds[s.bed] : s.bed,
           s.locker,
           j.count,
           Garage.model(s),
@@ -851,7 +979,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const offers = choose(multiple) || []
     for (const plan of offers.slice(0, 3)) {
       if (!city()) break
-      const { z, j } = plan
+      const { z } = plan
       if (plan.trade) {
         let q = Trades.trip(s, z)
         if (!q.local && (!q.post || q.post.stale) && !Dispatch.phone(s, z).reason && W.power(s).usable > 100) {
@@ -875,6 +1003,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         if (!act('clockout', overtime && !rotate ? 1 : 0)) return false
         return complete()
       }
+      const j = plan.j
       if (Trades.freight(s, j).issue) continue
       if (j.count && W.spread(s.bed)) act('move', 'bed')
       if ((j.pro || s.loc !== z) && W.level(s, 'jobs') < (j.pro ? 2 : 1)) continue
@@ -899,19 +1028,19 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (s.door <= 0 || cash() < 95 || (!Workshop.open(s) && (minute() > 1080 || !commute(0)))) return false
     if (Workshop.ownerIssue(s) || !act('workshop', 'inspect')) return false
     while (s.workshopShift) {
-      if (!act('workshop', ...require('./workshop-service.js')(s))) {
+      if (!act('workshop', ...workshopService(s))) {
         act('workshop', 'quit')
         return false
       }
     }
     return s.door === 0
   }
-  function launder(key) {
+  function launder(key: string) {
     const q = Laundry.services(s).find((item) => item.key === key)
     if (!q || Laundry.serviceIssue(s, q)) return false
     if (!act('laundry', 'use', key)) return false
     let ok = true
-    while (ok && city() && s.laundryShift) ok = act('laundry', ...require('./laundry-service.js').next(s))
+    while (ok && city() && s.laundryShift) ok = act('laundry', ...laundry.next(s))
     if (!ok && s.laundryShift) act('laundry', 'quit')
     return ok
   }
@@ -956,7 +1085,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const dorm = rooms.sort((a, b) => a.fee - b.fee)[0]
     if (dorm && commute(dorm.z) && !Winter.status(s).reason) act('winter', 'register')
   }
-  function reserveCash(civil) {
+  function reserveCash(civil: ReturnType<typeof Benefits.status>) {
     const recent = Math.min(14, d() - 1)
     const spent = recent
       ? s.l.entries
@@ -973,19 +1102,25 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const unpaid = civil.rows.filter((x) => !x.paid && x.t <= s.t + 45 * W.D).length * Benefits.monthly
     const fitting = parts
       .filter((k) => !s.retrofit?.installed[k])
-      .reduce((sum, k) => sum + Retrofit.offer(s, k).fee, 0)
+      .reduce((sum, k) => {
+        const part = Retrofit.offer(s, k)
+        assert.ok(part, k)
+        return sum + part.fee
+      }, 0)
     const pack = battery()
-    const batteryCost =
-      packType === 'none' || pack?.pack || returned
-        ? 0
-        : pack?.order
-          ? pack.order.total - pack.order.paid
-          : Retrofit.offer(s, 'order-' + packType)?.total || 0
+    let batteryCost = 0
+    if (packType !== 'none' && !pack?.pack && !returned) {
+      if (pack?.order) batteryCost = pack.order.total - pack.order.paid
+      else {
+        const offer = Retrofit.offer(s, 'order-' + packType)
+        if (offer && 'total' in offer) batteryCost = offer.total
+      }
+    }
     const buffer = options.reserve ?? Benefits.takeHome
     const accident = firstCold ? 0 : (options.buffer ?? Benefits.monthly)
     return buffer + accident + unpaid + fitting + batteryCost + dailyCost * Math.min(30, 101 - d())
   }
-  function buyForVan(k) {
+  function buyForVan(k: string) {
     if (!W.owned(s, k) && W.shopKeys(s).includes(k) && cash() >= W.localPrice(s, k)) return act('buy', k)
     return false
   }
@@ -1010,9 +1145,10 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
         for (const k of parts) if (minute() < 1005 && !s.retrofit?.installed[k]) install(k)
         if (parts.some((k) => !s.retrofit?.installed[k])) return
       }
-      if (s.retrofit.installed.unit && s.retrofit.mode !== 'off') install('off')
+      if (s.retrofit?.installed.unit && s.retrofit.mode !== 'off') install('off')
       if (s.door >= 3) repair()
-      if (Energy.status(s).range < 70 && cash() > 450 && !Energy.offer(s, 'fill', 'full').reason)
+      const tank = Energy.status(s)
+      if (tank && tank.range < 70 && cash() > 450 && !Energy.offer(s, 'fill', 'full')?.reason)
         act('energy', 'fill', 'full')
       if (s.bed === 'removed' || !s.items.curtain || !s.gear?.mesh || !s.gear?.cloth || s.attire !== 'quilted') {
         if (s.loc !== 4 && !commute(4)) return
@@ -1021,7 +1157,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       if (s.odor === 1) act('air')
       if (s.odor >= 2 && (s.loc === 4 || commute(4)) && W.service(s, 4, 6, 21) && !W.forecast(s).washClosed)
         launder('van')
-      if (s.cabin?.bedding > 10 && s.loc === 4 && minute() < 1260 && !W.forecast(s).washClosed) launder('bed')
+      if ((s.cabin?.bedding ?? 0) > 10 && s.loc === 4 && minute() < 1260 && !W.forecast(s).washClosed)
+        launder('bed')
       const power = battery()
       if (power && packType !== 'none' && !power.live) {
         const { order } = power
@@ -1049,27 +1186,32 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     )
       camp = d()
   }
-  function heating(cold, night = false) {
+  function restPlan(kind: string, minutes?: number) {
+    const plan = W.sleepPlan(s, kind, 0, minutes)
+    assert.ok('fee' in plan, plan.issue)
+    return plan
+  }
+  function heating(cold: boolean, night = false) {
     if (!city() || !s.retrofit?.installed.unit || returned || battery()?.live === false) return
-    const deep = cold || W.sleepPlan(s, 'park').cold || W.temperature(s) <= -24 || expectedLow() < -26
+    const deep = cold || restPlan('park').cold || W.temperature(s) <= -24 || expectedLow() < -26
     const mode = deep ? (night ? 'night' : 'auto') : 'off'
     if (mode !== s.retrofit.mode) act('retrofit', mode)
     if (!deep) return
-    if (s.cabin?.water > 10) act('cabin', 'wipe')
+    if ((s.cabin?.water ?? 0) > 10) act('cabin', 'wipe')
     if (s.retrofit.ice >= 2 || s.retrofit.lint >= 2100) act('retrofit', 'service')
     if (s.retrofit.power < (night ? 1000 : 1650)) install('charge')
     if (s.heat < 2) shop('heat', 4)
     if (!night && W.temperature(s) < -24 && minute() < 660 && Parking.canBuy(s)) act('permit')
   }
-  function getRest(bed, minutes) {
+  function getRest(bed: string, minutes?: number) {
     if (Hydration.sensation(s) && cash() >= Hydration.toilet.fee) act('care', 'toilet')
     if (!city()) return false
-    const plan = W.sleepPlan(s, bed, 0, minutes)
+    const plan = restPlan(bed, minutes)
     if (plan.issue || plan.parkingIssue || (plan.stay && !plan.stay.open) || plan.fee > cash()) return false
     if (minutes) return act('sleep', bed, minutes)
     return act('sleep', bed)
   }
-  function morning(day) {
+  function morning(day: number) {
     let retry = 0
     for (let pass = 0; city() && (d() === day || minute() < 360) && pass < 24; pass++) {
       const before = s.t
@@ -1082,8 +1224,8 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       if (short && retry < 2 && remaining >= 75) {
         const place = Winter.current(s)
         const minutes = [360, 180, 90].find((n) => n <= remaining + 45)
-        const bed = place?.kind || (s.heat && W.sleepPlan(s, 'park', 0, minutes).cold ? 'heat' : 'park')
-        const plan = W.sleepPlan(s, bed, 0, minutes)
+        const bed = place?.kind || (s.heat && restPlan('park', minutes).cold ? 'heat' : 'park')
+        const plan = restPlan(bed, minutes)
         if (plan.feel !== '毫无睡意' && !plan.peril && cash() >= plan.fee) {
           retry++
           if (getRest(bed, minutes)) continue
@@ -1096,11 +1238,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       if (s.t === before && !act('wait', 30)) break
     }
   }
-  function evening(cold) {
+  function evening(cold: boolean) {
     if (!city()) return
     const day = d()
     const covered = s.berth && s.t >= s.berth.ready && cold
-    if (covered && s.loc !== s.berth.zone) commute(s.berth.zone)
+    if (covered && s.berth && s.loc !== s.berth.zone) commute(s.berth.zone)
     if (
       !(van && camp && (!firstCold || cold)) &&
       !covered &&
@@ -1124,7 +1266,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
       act('buy', 'curtain')
     if ((s.curtain || (van && s.items.curtain)) && !s.curtain?.hung && !cheap) act('curtain', 'toggle')
     if (van) heating(cold)
-    if (!cheap && !covered && W.sleepPlan(s, 'park').cold && s.heat < 1) {
+    if (!cheap && !covered && restPlan('park').cold && s.heat < 1) {
       shop('heat', 1)
       if (!s.heat) order(2, 3, 2)
     }
@@ -1137,16 +1279,16 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (van) supper()
     care()
     waitUntil(cold ? 1200 : 1230)
-    if (city() && d() === day && W.sleepPlan(s, 'park').feel === '毫无睡意') waitUntil(1320)
-    if (city() && s.thirst >= 32) act('care', 'water')
+    if (city() && d() === day && restPlan('park').feel === '毫无睡意') waitUntil(1320)
+    if (city() && (s.thirst ?? 0) >= 32) act('care', 'water')
     if (!city()) return
     if (van) heating(cold, true)
     const duration = minute() >= 1320 ? 480 : 540
-    const sleep = (kind) => W.sleepPlan(s, kind, 0, duration)
+    const sleep = (kind: string) => restPlan(kind, duration)
     const weather = Winter.status(s)
     let bed =
       weather.open && (cold || sleep('park').peril) ? 'berth' : s.heat && sleep('park').cold ? 'heat' : 'park'
-    if (van && sleep(bed).peril && s.chill >= 40) seat()
+    if (van && sleep(bed).peril && (s.chill ?? 0) >= 40) seat()
     if (sleep(bed).peril && !cheap && policy !== 'mobile') {
       const f = Winter.emergency(s)
       if (W.lodging(s).open && cash() >= W.lodging(s).price) bed = 'hotel'
@@ -1161,17 +1303,14 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     }
     if (!city()) return
     if (sleep(bed).fee > cash()) bed = 'rough'
-    if (
-      bed === 'rough' &&
-      sleep(bed).parkingIssue &&
-      !Energy.offer(s, 'fill', 'small')?.reason &&
-      cash() >= Energy.offer(s, 'fill', 'small').fee
-    )
-      act('energy', 'fill', 'small')
+    if (bed === 'rough' && sleep(bed).parkingIssue) {
+      const offer = Energy.offer(s, 'fill', 'small')
+      if (offer && !offer.reason && cash() >= offer.fee) act('energy', 'fill', 'small')
+    }
     if (!getRest(bed, duration) && bed !== 'rough') getRest('rough', duration)
     morning(day)
   }
-  function outlook(day) {
+  function outlook(day: number) {
     if (ultra && noticeSeen('集体宿舍公告') && outsideNow() <= -21) longForecast = true
     const deeper = longForecast && !alert && cash() > 700
     const tier = (maxed && cash() > 350) || deeper ? 3 : 2
@@ -1188,7 +1327,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     const posted = van && info && W.instrument(s, 'info') >= 2 ? Winter.notice(s) : ''
     const marked =
       posted && Array.from({ length: 8 }, (_, i) => i).find((i) => posted.startsWith(W.date(s.t + i * W.D).md))
-    alertRange = Number.isInteger(marked) ? marked : severe
+    alertRange = typeof marked === 'number' ? marked : severe
     if (van && !preparing && (alertRange >= 0 || noticeSeen('食堂贴告示'))) preparing = day
     if (alert && !preparing && (noticeSeen('旅店联合通告') || (severe > 0 && severe <= 2))) preparing = day
     return bulletin
@@ -1206,7 +1345,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     if (van) {
       charge(125)
       const tank = Energy.status(s)
-      if (tank && tank.range < 12 && cash() > 110 && !Energy.offer(s, 'fill', 'small').reason)
+      if (tank && tank.range < 12 && cash() > 110 && !Energy.offer(s, 'fill', 'small')?.reason)
         act('energy', 'fill', 'small')
     }
     const civil = Benefits.status(s)
@@ -1291,7 +1430,13 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     }
     if (preparing && !firstCold && (!van || ready || battery()?.order)) provisions()
     if (van) groceries(cold)
-    if (van && (cold || fitting) && s.curtain?.damp >= 2 && !W.curtainPlan(s, 'dry').error && minute() < 925)
+    if (
+      van &&
+      (cold || fitting) &&
+      (s.curtain?.damp ?? 0) >= 2 &&
+      !W.curtainPlan(s, 'dry').error &&
+      minute() < 925
+    )
       act('curtain', 'dry')
     waitUntil(720)
     if (city() && s.t - s.lastMeal > 2 * W.H) meal(1)
@@ -1323,11 +1468,11 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     peakWork = Math.max(peakWork, s.workMinutes - workMinutes)
     restStreak = !s.failure && cold && s.workDays.length === was ? restStreak + 1 : 0
     record = Math.max(record, restStreak)
-    const row = {
+    const row: SeasonDay = {
       day,
       weather: bulletin.stage,
       zone: s.loc,
-      job: was < s.workDays.length ? s.punches.at(-1).zone : null,
+      job: was < s.workDays.length ? s.punches[s.punches.length - 1].zone : null,
       cash: cash(),
       due: W.bills(s) / 100,
       debt: s.l.debt / 100,
@@ -1363,7 +1508,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   if (options.kit) {
     for (const item of options.kit) assert.ok(act('take', item), 'Invalid starting item ' + item)
   } else {
-    const pack = (...keys) => {
+    const pack = (...keys: (keyof typeof W.offices)[]) => {
       const removed = W.coworkers(s)
         .filter((p) => p.taken)
         .map((p) => p.key)
@@ -1409,7 +1554,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const severeOff = Array.from({ length: 7 }, (_, i) => peak + i - 3).filter(
     (day) => day * W.D <= s.t && !s.workDays.includes(day)
   ).length
-  const food = {}
+  const food: Counts = {}
   for (const e of s.eaten) increment(food, e.label)
   let consecutive = 0,
     streak = 0,
@@ -1420,9 +1565,12 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     previous = day
   }
   const switches = (s.punches || []).filter((p, i, list) => {
-    const key = (p) => p.job || p.zone
+    const key = (p: WorkPunch) => p.job || p.zone
     return i && key(list[i - 1]) !== key(p)
   }).length
+  function coldSnapshot(): FirstCold | null {
+    return firstCold
+  }
   const result = {
     seed,
     policy,
@@ -1455,7 +1603,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     forewarned,
     registered,
     preparing,
-    firstCold,
+    firstCold: coldSnapshot(),
     bufferDay,
     quiet: record,
     severeOff,
@@ -1469,7 +1617,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     heatUsed,
     library: confined,
     doubleCharge,
-    hits: (s.punches || []).filter((p) => p.hit).length,
+    hits: (s.punches || []).filter((p) => 'hit' in p && p.hit).length,
     streak,
     switches,
     shifts: s.punches?.length || 0,
@@ -1489,21 +1637,15 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
     calls,
     s,
   }
-  if (options.days) {
-    result.log = days
-    result.calendar = calendar(s, actions)
-  }
-  return result
+  return { ...result, ...(options.days ? { log: days, calendar: calendar(s, actions) } : {}) }
 }
 
-module.exports = { simulate, policies, cashflow }
-if (require.main === module) {
+if (import.meta.main) {
   const policy = process.argv[2] || 'prepared'
   const seed = WorldSeed.parse(process.argv[3] || 'BRR-0-2030')
-  const trace = process.argv.includes('--trace')
-    ? (s, a, r) => console.error(W.day(s), W.clock(s.t), s.loc, s.l.cash / 100, a.join(' '), r.error || '')
-    : null
-  const result = simulate(seed, policy, { trace, days: process.argv.includes('--days') })
-  delete result.s
+  const trace: SeasonOptions['trace'] = process.argv.includes('--trace')
+    ? (s, a, r) => console.error(W.day(s), W.clock(s.t), s.loc, s.l.cash / 100, commandText(a), r.error || '')
+    : undefined
+  const { s: _state, ...result } = simulate(seed, policy, { trace, days: process.argv.includes('--days') })
   console.log(JSON.stringify(result))
 }

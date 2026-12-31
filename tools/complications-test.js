@@ -225,7 +225,7 @@ console.log(
   'Complications: 15 exclusions, 5 cumulative paths, grace, save, clinic, cash, shelter, unpaid services and recovery passed'
 )
 if (process.argv.includes('--season')) {
-  const { simulate } = require('./season-bot.js')
+  const { simulate } = require('./season-bot.ts')
   for (const seed of [2030, 2031, 2032]) {
     let peak = 0
     const r = simulate(seed, 'prepared', {
