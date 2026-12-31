@@ -1,3 +1,7 @@
+import { article, panel, wallPrice, swatch } from './bedding.ts'
+import { quiltArt } from './quilt-art.ts'
+import { mattressArt } from './mattress-art.ts'
+import { wallpaperArt } from './wallpaper-art.ts'
 import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
 import type { WorldCommand } from './commands'
 import { listener, closest, element, type Send } from './room-elements.ts'
@@ -70,7 +74,26 @@ export function createRetailRoom(services: Services) {
   const ticket = (text: string, tail = '') =>
     '<span class="rt-tag">' + text + (tail ? mini(tail) : '') + '</span>'
   const readout = (text: string) => '<div class="rt-say" role="status">' + text + '</div>'
+  const samples = new Map<string, string>()
   const art = (id: string) => {
+    const textile = article(id)
+    if (textile) {
+      let img = samples.get(id)
+      if (!img) {
+        const image =
+          'mm' in textile
+            ? wallpaperArt(textile)
+            : textile.slot === 'quilt'
+              ? quiltArt(textile)
+              : mattressArt(textile)
+        img =
+          '<img class="rt-textile" alt="" src="data:image/svg+xml;charset=utf-8,' +
+          encodeURIComponent(image) +
+          '">'
+        samples.set(id, img)
+      }
+      return img
+    }
     const item = services.Provisions.item(id)
     return item
       ? services.Aisle.art(item, true)
@@ -80,6 +103,7 @@ export function createRetailRoom(services: Services) {
     off: (() => void) | null,
     overlay: Layer,
     focus: string,
+    anchor: string,
     page: number,
     glance: number,
     query: string,
@@ -97,7 +121,7 @@ export function createRetailRoom(services: Services) {
   function enter() {
     pause()
     page = glance = 0
-    overlay = focus = query = action = speech = pinned = ''
+    overlay = focus = anchor = query = action = speech = pinned = ''
     motion = null
   }
   const title = (s: State) => store(s).name
@@ -107,7 +131,7 @@ export function createRetailRoom(services: Services) {
     const time = minute(s)
     const lines = [
       shift.store === 'depot'
-        ? '“样品跟车走。要换床，老床得留这儿。”'
+        ? '“被子和垫子分开挑。墙贴一平起裁，同款攒够了再往车上贴。”'
         : time > 1040
           ? '“临期签贴歪了没事，扫出来才作数。”'
           : q.uses
@@ -123,6 +147,11 @@ export function createRetailRoom(services: Services) {
   function select(s: State, a: string, b = '') {
     action = a
     speech = ''
+    if (a === 'resize' && s.retailShift.stage === 'rack') {
+      const id = overlay === 'inspect' ? focus : anchor
+      const index = display(s).blocks.findIndex((block) => block.ids.includes(id))
+      if (index >= 0) page = index
+    }
     if (a === 'chat') speech = talk(s)
     if (a === 'basket') overlay = overlay ? '' : 'basket'
     if (a === 'close') overlay = ''
@@ -154,7 +183,7 @@ export function createRetailRoom(services: Services) {
           ? services.Grocer.voucherText
           : kind === 'shop'
             ? q.text + '　还可接 ' + q.uses + ' 杯。'
-            : '“门市按组卖。看准工具箱的扳手，雪花印在保冷袋上。”'
+            : '“挑墙贴看每平的价，量好车厢就知道得裁多少。隔音棉贴里层，保暖毯盖上面。”'
     }
   }
   function after(_old: Base, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
@@ -164,6 +193,7 @@ export function createRetailRoom(services: Services) {
     const old = _old.retailShift
     if (old) {
       const selector = {
+        cut: '.rt-open',
         pick: '.rt-open, .rt-goods[data-id="' + input + '"]',
         red: '.rt-open, .rt-goods[data-id="' + input + '"]',
         lift: '.rt-load[data-i="' + input + '"]',
@@ -188,6 +218,11 @@ export function createRetailRoom(services: Services) {
     if (['pick', 'red'].includes(action)) {
       const q = product(s, input)
       speech = (action === 'red' ? '红签 · ' : '') + q.name + ' 落进篮子　¥' + R.cost(s, q, action === 'red')
+    }
+    const material = panel(input)
+    if (material && ['pick', 'cut'].includes(action)) {
+      const qty = s.retailShift.items.find((l) => l.id === input)?.qty ?? 0
+      speech = material.name + ' · 篮里共 ' + qty + ' ㎡　' + money(wallPrice(material, qty))
     }
     if (action === 'swap' && s.retailShift?.handle) overlay = 'basket'
     if (action === 'drop' && s.retailShift?.items.length) overlay = 'basket'
@@ -256,16 +291,17 @@ export function createRetailRoom(services: Services) {
   const front = (s: State, q: Product) =>
     R.markdown(s, q) && !s.retailShift.items.some((l) => l.id === q.id && l.red)
   const count = (n: number, unit: string) => Number((n / 1000).toFixed(3)) + ' ' + unit
-  const money = (n: number) => '¥' + Number(n.toFixed(2))
+  const money = (n: number) => '¥' + (Number.isInteger(n) ? n : n.toFixed(2))
   const liquid = (q: Product) => q.kind === 'drink' || q.id === 's18'
   const unit = (q: Product, price = q.price) => {
+    if (panel(q.id)) return '每平米'
     if (!q.grams || q.kind === 'bundle' || q.kind === 'daily') return ''
     return money((price * 100) / q.grams) + '/100' + (liquid(q) ? 'mL' : 'g')
   }
   function describe(item: Product, n: number) {
     if ('units' in item && item.id === 'heat') return '取暖包 ' + item.units * n + ' 片（' + n + ' 组）'
     if ('units' in item && item.id === 'meals') return '便当 ' + item.units * n + ' 份（' + n + ' 组）'
-    return item.name + ' × ' + n
+    return item.name + ' × ' + n + (panel(item.id) ? ' ㎡' : '')
   }
   function footer(s: State) {
     const p = s.retailShift,
@@ -289,7 +325,7 @@ export function createRetailRoom(services: Services) {
               n +
               '/' +
               R.limit(p) +
-              mini(v ? '合计 ¥' + v.total : '空着')
+              mini(v ? '合计 ' + money(v.total) : '空着')
           ),
         'rt-cart' + (p.handle === 'wheel' ? ' rt-steel' : ''),
         'data-target="basket"'
@@ -363,7 +399,15 @@ export function createRetailRoom(services: Services) {
     const left = available(s, q.id)
     const red = front(s, q)
     const stocked = left > 0
-    const cap = stocked ? '¥' + q.price : '已空'
+    const sample = article(q.id)
+    const spec = sample
+      ? 'mm' in sample
+        ? sample.mm + ' mm'
+        : sample.fill
+          ? sample.fill.replaceAll(' ', '') + ' g'
+          : sample.cm + ' cm'
+      : ''
+    const cap = stocked ? money(q.price) + (sample && 'mm' in sample ? '/㎡' : '') : '已空'
     const item = art(q.id)
     const id = q.id
     const match = q.kind !== 'bundle' && matches(id, query)
@@ -371,7 +415,9 @@ export function createRetailRoom(services: Services) {
       'view:look:' + id,
       '<i class="rt-pack">' +
         (stocked
-          ? (left > 2 ? item : '') + (left > 1 ? item : '') + item
+          ? sample
+            ? item
+            : (left > 2 ? item : '') + (left > 1 ? item : '') + item
           : '<span class="rt-sold">' + (q.reason || '货在篮里') + '</span>') +
         (stocked && (red || q.id === 'b32')
           ? '<em class="rt-red">' + (red ? '红签 ¥' + R.markdown(s, q) : '临期') + '</em>'
@@ -381,34 +427,81 @@ export function createRetailRoom(services: Services) {
         '</b><strong>' +
         cap +
         '</strong>' +
-        mini(unit(q) || (q.kind === 'bundle' ? '门市价' : q.group)) +
+        mini(spec || unit(q) || (q.kind === 'bundle' ? '门市价' : q.group)) +
         '</span>',
       'rt-goods' + (match ? ' rt-match' : ''),
       'data-drag="' + (red ? 'red' : 'pick') + '" data-id="' + id + '"'
     )
   }
+  const departments = { goods: '日用', quilt: '被子', mattress: '床垫', sound: '隔音棉', warm: '保暖毯' }
+  function display(s: State) {
+    const p = s.retailShift
+    const r = R.shelves(s)[p.rack]
+    const blocks: { name: string; ids: string[] }[] = []
+    const shortcuts = new Map<string, number>()
+    const split = p.store === 'depot' && r.ids.some((id) => article(id))
+    const ids = split ? [...r.ids].sort((a, b) => Number(!!article(a)) - Number(!!article(b))) : r.ids
+    const count = new Map<string, number>()
+    if (split)
+      for (const id of ids) {
+        const item = article(id)
+        if (item) count.set(item.slot, (count.get(item.slot) ?? 0) + 1)
+      }
+    for (const id of ids) {
+      const slot = article(id)?.slot
+      const n = slot ? count.get(slot) : 0
+      const cap = n && slim() ? Math.ceil(n / Math.ceil(n / size())) : size()
+      const name = split ? departments[article(id)?.slot ?? 'goods'] : r.name
+      const last = blocks.at(-1)
+      if (!last || last.name !== name || last.ids.length >= cap) {
+        if (split && !shortcuts.has(name)) shortcuts.set(name, blocks.length)
+        blocks.push({ name, ids: [id] })
+      } else last.ids.push(id)
+    }
+    return { blocks, shortcuts }
+  }
   function rack(s: State) {
-    const p = s.retailShift,
-      r = R.shelves(s)[p.rack]
-    const pages = Math.ceil(r.ids.length / size())
+    const p = s.retailShift
+    const { blocks, shortcuts } = display(s)
+    const pages = blocks.length
     page = Math.min(pages - 1, page)
-    const list = r.ids.slice(page * size(), (page + 1) * size())
-    const items = list.map((id) => product(s, id))
-    const hint = p.store === 'depot' ? '点开看样品，或拖进篮子。' : '点包装看标期，或直接拖到篮里。'
+    const r = blocks[page]
+    anchor = r.ids.includes(focus) ? focus : r.ids[0]
+    const items = r.ids.map((id) => product(s, id))
+    const special = !!article(r.ids[0])
+    const columns = special ? Math.ceil(items.length / Math.ceil(items.length / cols())) : cols()
+    const levels = special ? Math.ceil(r.ids.length / columns) : rows()
+    const tabs = shortcuts.size
+      ? '<div class="rt-sections">' +
+        [...shortcuts]
+          .map(([name, k]) =>
+            button('view:turn:' + k, name, 'rt-dept', 'aria-pressed="' + (name === r.name) + '"')
+          )
+          .join('') +
+        '</div>'
+      : ''
+    const hint = panel(r.ids[0])
+      ? '点样品按车配料，直接拖进篮子每次裁 1 ㎡。'
+      : p.store === 'depot'
+        ? '点开看样品，或拖进篮子。'
+        : '点包装看标期，或直接拖到篮里。'
     return (
-      '<div class="rt-rail">' +
+      '<div class="rt-rail' +
+      (tabs ? ' rt-catalog' : '') +
+      '">' +
       button('view:turn:' + ((page + pages - 1) % pages), '◀', 'rt-arrow', pages === 1 ? 'disabled' : '') +
       button('view:index', r.name + '　' + (page + 1) + '/' + pages + mini('货架索引 ▾'), 'rt-heading') +
       button('view:turn:' + ((page + 1) % pages), '▶', 'rt-arrow', pages === 1 ? 'disabled' : '') +
+      tabs +
       '</div>' +
       '<div class="rt-shelves" data-draw="display" data-rows="' +
-      rows() +
+      levels +
       '" data-lip="' +
       (slim() ? 52 : 50) +
       '" style="--rt-columns:' +
-      cols() +
+      columns +
       ';--rt-rows:' +
-      rows() +
+      levels +
       '">' +
       items.map((q) => label(q, s)).join('') +
       '</div>' +
@@ -420,10 +513,17 @@ export function createRetailRoom(services: Services) {
     const p = s.retailShift,
       r = R.shelves(s)[p.rack]
     const keys = new Map<string, number>()
-    for (const [i, id] of r.ids.entries()) {
-      const name = p.store === 'depot' ? product(s, id).name : (services.Sections.section(id)?.aisle ?? '')
-      if (!keys.has(name)) keys.set(name, Math.floor(i / size()))
-    }
+    for (const [i, block] of display(s).blocks.entries())
+      for (const id of block.ids) {
+        const item = article(id)
+        const name =
+          p.store === 'depot'
+            ? (item
+                ? { quilt: '被芯', mattress: '床垫', sound: '隔音棉', warm: '保暖毯' }[item.slot] + ' · '
+                : '') + product(s, id).name
+            : (services.Sections.section(id)?.aisle ?? '')
+        if (!keys.has(name)) keys.set(name, i)
+      }
     return (
       '<div class="rt-stocklist"><b>' +
       r.name +
@@ -438,6 +538,18 @@ export function createRetailRoom(services: Services) {
   function inspect(s: State) {
     const q = product(s, focus)
     const stock = available(s, q.id)
+    const sample = article(q.id)
+    const layer = panel(q.id)
+    const lining = 'lining' in q ? q.lining : undefined
+    const selected = s.retailShift.items.find((l) => l.id === q.id)?.qty ?? 0
+    const needed = lining ? Math.max(0, lining.shortage - selected) : 0
+    const measure =
+      layer && lining
+        ? '<div class="rt-yardage">' +
+          sub('同款余料 ' + lining.held + ' ㎡　篮里 ' + selected + ' ㎡') +
+          sub(needed ? '还需 ' + needed + ' ㎡　' + money(wallPrice(layer, needed)) : '已够贴满四壁') +
+          '</div>'
+        : ''
     const red = stock && front(s, q)
     const facts = 'nutrients' in q ? services.Provisions.packageFacts(q) : null
     const sale = q.id === 'b32' || /临期/.test(q.group ?? '')
@@ -456,29 +568,35 @@ export function createRetailRoom(services: Services) {
             other.name +
             '　¥' +
             other.price +
-            mini(unit(other)) +
+            mini((panel(other.id) ? '/㎡' : unit(other)) + (article(other.id) ? ' · ' + other.detail : '')) +
             (front(s, other)
               ? mini('红签 ¥' + R.markdown(s, other) + '　' + unit(other, R.markdown(s, other)))
               : '')
         ) +
         '</div>'
       : ''
-    const status = stock > 0 ? '剩 ' + stock + ' 件' : q.reason || '架上空了。'
+    const status =
+      stock > 0 ? (layer ? '1 ㎡ 起裁，同款卷在一起' : '剩 ' + stock + ' 件') : q.reason || '架上空了。'
     return (
-      '<div class="rt-sample">' +
+      '<div class="rt-sample' +
+      (sample ? ' rt-textile-view' : '') +
+      '">' +
       '<div class="rt-open">' +
-      grip +
+      (sample ? '' : grip) +
       art(q.id) +
       (red ? sticker : '') +
-      '<i class="rt-code"></i></div>' +
+      (sample ? '' : '<i class="rt-code"></i>') +
+      '</div>' +
       '<div class="rt-paper"><b>' +
       q.name +
       '　¥' +
       q.price +
+      (layer ? '/㎡' : '') +
       '</b>' +
       (facing ? '<strong>' + facing + '</strong>' : '') +
       sub(q.detail || line) +
-      sub(data) +
+      (layer ? sub(swatch[layer.id]) : '') +
+      (layer ? measure : sub(data)) +
       sub((q.origin || line) + ' · ' + status) +
       (q.lot ? mini('批号 ' + q.lot + (red ? ' · 红签前排' : '') + (q.hint ? '　' + q.hint : '')) : '') +
       (q.warning ? sub(q.warning) : '') +
@@ -496,10 +614,15 @@ export function createRetailRoom(services: Services) {
         : '') +
       button(
         ':pick:' + q.id,
-        (red ? '拿后排' : '放入篮') + ' ¥' + q.price + mini(sale ? '临期' : q.days ? age : '门市取货'),
+        layer
+          ? '裁 1 ㎡' + mini(money(q.price))
+          : (red ? '拿后排' : '放入篮') + ' ¥' + q.price + mini(sale ? '临期' : q.days ? age : '门市取货'),
         'rt-lane',
         stock > 0 ? '' : 'disabled'
       ) +
+      (layer && needed && stock >= needed
+        ? button(':cut:' + q.id, '补齐 ' + needed + ' ㎡' + mini(money(wallPrice(layer, needed))), 'rt-special')
+        : '') +
       '</div>'
     )
   }
@@ -511,12 +634,12 @@ export function createRetailRoom(services: Services) {
       return n + (item.days || l.id === 'meals' ? item.grams * l.qty : 0)
     }, services.Provisions.payload(s))
     const bundles = p.store === 'depot'
-    const gear = q.lines.find((l) => 'warning' in l && l.warning)
+    const warning = [...new Set(q.lines.map((l) => ('warning' in l ? l.warning : '')).filter(Boolean))].join('，')
     const capacity = R.capacity(s, p.items)
     const extra = capacity - services.Provisions.capacity(s)
     const note =
       q.reason ||
-      (gear && 'warning' in gear && gear.warning) ||
+      warning ||
       (bundles && !extra && !p.items.some((l) => l.id === 'meals')
         ? q.lines.some((l) => l.id === 'tool')
           ? services.Garage.model(s) === 'none'
@@ -533,8 +656,8 @@ export function createRetailRoom(services: Services) {
       (p.handle === 'hand' ? '手篮' : '推车') +
       '　' +
       R.count(p) +
-      ' 件　¥' +
-      q.total +
+      ' 件　' +
+      money(q.total) +
       '</b>' +
       mini(leaving ? '交还整篮，不扣款。' : '点一件放回原架。') +
       '</div>' +
@@ -550,7 +673,7 @@ export function createRetailRoom(services: Services) {
               (l.red ? sticker : '') +
               ticket(
                 (l.red ? '红签 ' : '') + describe(item, l.qty),
-                '¥' + R.cost(s, item, l.red) * l.qty + '　放回'
+                money(R.cost(s, item, l.red) * l.qty) + (panel(l.id) ? '　退 1 ㎡' : '　放回')
               ),
             'rt-piece',
             'data-id="' + l.id + '"'
@@ -617,16 +740,16 @@ export function createRetailRoom(services: Services) {
     const done = R.full(p)
     const pick = p.items[p.held]
     const item = pick && product(s, pick.id)
-    const line = (l: RetailShift['items'][number]) => l.qty * R.cost(s, product(s, l.id), l.red)
+    const line = (l: RetailShift['items'][number]) =>
+      (Math.round(100 * R.cost(s, product(s, l.id), l.red)) * l.qty) / 100
     const sum = p.items.reduce(
       (n, l, i) => n + (R.packed(p, i) >= 0 || (p.held === i && p.read) ? line(l) : 0),
       0
     )
-    const tender = services.Purse.paperPart(s, q.total * 100)
-    const moneyOnHand = tender === q.total * 100 ? '交现钞' : tender ? '现金和扫码' : '出示付款码'
+    const tender = services.Purse.paperPart(s, Math.round(q.total * 100))
+    const moneyOnHand = tender === Math.round(q.total * 100) ? '交现钞' : tender ? '现金和扫码' : '出示付款码'
     const pack = pick && R.classify(pick.id)
-    const gear = q.lines.find((l) => 'warning' in l && l.warning)
-    const warn = gear && 'warning' in gear && gear.warning
+    const warn = [...new Set(q.lines.map((l) => ('warning' in l ? l.warning : '')).filter(Boolean))].join('，')
     const prompt = done
       ? q.reason || warn || '核对实付。' + moneyOnHand + '。'
       : !pick
@@ -662,7 +785,7 @@ export function createRetailRoom(services: Services) {
             : '待扫 ' + p.items.filter((l, i) => R.packed(p, i) < 0).length + ' 笔'
       ) +
       '<b>' +
-      (done ? '实付 ¥' + q.total : '已扫 ¥' + sum) +
+      (done ? '实付 ¥' + q.total : '已扫 ' + money(sum)) +
       '</b></div>'
     const coupon =
       p.store === 'depot'
@@ -714,9 +837,9 @@ export function createRetailRoom(services: Services) {
       ? button(
           ':pay:' + q.total,
           '<i class="' +
-            (tender === q.total * 100 ? 'rt-wallet' : 'rt-phone') +
+            (tender === Math.round(q.total * 100) ? 'rt-wallet' : 'rt-phone') +
             '"><em></em></i>' +
-            ticket(moneyOnHand, '付 ¥' + q.total),
+            ticket(moneyOnHand, '付 ' + money(q.total)),
           'rt-pay',
           'data-drag="pay" data-total="' + q.total + '"'
         )
@@ -765,11 +888,11 @@ export function createRetailRoom(services: Services) {
       '</b>' +
       mini(when(s.t) + '　收银联') +
       slip.lines
-        .map(([id, qty, c]) => '<div>' + sub(describe(product(s, id), qty)) + sub('¥' + c) + '</div>')
+        .map(([id, qty, c]) => '<div>' + sub(describe(product(s, id), qty)) + sub(money(c)) + '</div>')
         .join('') +
       (slip.discount ? '<div>购物券' + sub('抵 ¥' + slip.discount) + '</div>' : '') +
-      '<strong>已付　¥' +
-      slip.paid +
+      '<strong>已付　' +
+      money(slip.paid) +
       '</strong>' +
       (p.store === 'depot'
         ? mini('已提货')
@@ -780,7 +903,11 @@ export function createRetailRoom(services: Services) {
       '<div class="rt-choices">' +
       button(':leave', '提袋出店', 'rt-lane') +
       (p.store === 'depot'
-        ? ''
+        ? p.items.some((l) => panel(l.id))
+          ? button(':leave:cabin', '回车看用料', 'rt-path')
+          : p.items.some((l) => article(l.id))
+            ? button(':leave:cargo', '回车看铺位', 'rt-path')
+            : ''
         : button(cat ? ':leave:cat' : ':leave:pantry', cat ? '回猫窝' : '查看食袋', 'rt-path')) +
       '</div>'
     )
@@ -1132,7 +1259,7 @@ export function createRetailRoom(services: Services) {
         })
       }
     }
-    if (!still && ['red', 'pick', 'take', 'scan', 'bag', 'pay', 'door'].includes(action)) {
+    if (!still && ['red', 'cut', 'pick', 'take', 'scan', 'bag', 'pay', 'door'].includes(action)) {
       const el = root.querySelector(
         action === 'pay'
           ? '.rt-slip'

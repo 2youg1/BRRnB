@@ -52,7 +52,7 @@ type ClockRules<P> = Record<Hourly | Completion, { tick: Tick<P> }> & {
     sleepHours: Reading
   }
   Workload: { log(s: WorldState, minutes: number, activity: string, load?: Motion): void; tick: Tick<P> }
-  CabinAir: { advance: Integrate<P> }
+  CabinAir: { advance(s: WorldState, elapsed: number, physical: P, aboard: boolean): void }
   Exposure: { integrate(s: WorldState, physical: P, elapsed: number): void; tick: Tick<P> }
   LocalHeat: { advance: Integrate<P> }
   Charging: { check: Update }
@@ -195,7 +195,7 @@ export function createClock<P extends ClockBase>(
     if (s.t >= end || s.failure) s.mode = 'end'
   }
 
-  function advance(s: WorldState, min: number, activity?: string, load?: Motion) {
+  function advance(s: WorldState, min: number, activity?: string, load?: Motion, aboard = false) {
     const begin = s.t
     const closing = rules.Streetside.closing(s)
     rules.Streetside.leave(s, closing, note)
@@ -219,7 +219,7 @@ export function createClock<P extends ClockBase>(
       rules.Physiology.integrate(s, elapsed, load)
       if (activity && activity !== 'exercise' && activity !== 'errand')
         rules.Workload.log(s, elapsed / 60, activity, load)
-      rules.CabinAir.advance(s, elapsed, physical)
+      rules.CabinAir.advance(s, elapsed, physical, aboard || !!s.airwaveShift || s.campShift?.stage === 'cabin')
       if (!s.failure) rules.Exposure.integrate(s, physical, elapsed)
       rules.LocalHeat.advance(s, elapsed, physical)
       if (s.failure) break

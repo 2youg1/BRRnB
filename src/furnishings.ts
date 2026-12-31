@@ -1,3 +1,5 @@
+import { mattressPanel } from './cabin/mattress.ts'
+import { linenView, quiltLayers } from './cabin/linen.ts'
 import type { Builder, Fitting, Furniture, Point } from './coachwork'
 
 const iron = 0x364353
@@ -127,9 +129,84 @@ function foldingBed(m: Builder, b: Fitting, cloth: Cloth, folded: boolean, rear:
   }
 }
 
+function tailored(m: Builder, b: Fitting, f: Furniture, cloth: ReturnType<typeof linenView>) {
+  const { base, top, height, pillow } = cloth
+  const x = b.x + b.length / 2
+  const standing = f.bed === 'upright'
+  const width = standing ? 0.77 : b.width - 0.032
+  const z = standing ? b.z + 0.031 : b.z + b.width / 2
+  const y = standing ? floor + 0.4 : floor + 0.009
+  if (base) {
+    mattressPanel(
+      (dx, dy, dz, l, h, w, color, r, tag = 21) => {
+        const offset = height * 0.5 + dy
+        m.block(
+          x + dx,
+          y + (standing ? dz : offset),
+          z + (standing ? offset : dz),
+          l,
+          standing ? w : h,
+          standing ? h : w,
+          Number.parseInt(color, 16),
+          r,
+          tag
+        )
+      },
+      base,
+      b.length - 0.043,
+      width
+    )
+  } else
+    m.block(
+      x,
+      y + (standing ? 0 : 0.004),
+      z + (standing ? 0.004 : 0),
+      b.length - 0.043,
+      standing ? width : 0.008,
+      standing ? 0.008 : width,
+      0x736e65,
+      0.003,
+      21
+    )
+  if (!standing) {
+    const head = b.x + b.length * (f.head === 'rear' ? 0.82 : 0.18)
+    m.cloth(
+      'pillow',
+      [head, y + height + 0.063, z],
+      [b.length * 0.211, 0.14, width * 0.76],
+      Number.parseInt(pillow, 16)
+    )
+  }
+  const loft = top ? Math.min(top.depth, standing ? 0.35 - height : 1) : 0
+  if (top) {
+    const mid = standing ? x : b.x + b.length * (f.head === 'rear' ? 0.375 : 0.625)
+    const len = b.length * (standing ? 0.94 : 0.704)
+    const layers = quiltLayers(top, loft, width + (standing ? -0.044 : 0.009), width + 0.028)
+    for (const { offset, depth, width: w, color } of layers) {
+      m.cloth(
+        'cover',
+        [mid, y + (standing ? 0 : height + offset), z + (standing ? height + offset : 0)],
+        [len, depth, w],
+        Number.parseInt(color, 16),
+        standing,
+        top.tag
+      )
+    }
+  }
+  if (standing) {
+    const edge = z + height + loft * 0.96 + 0.012
+    for (const off of [-0.49, 0.49]) {
+      m.block(x + off, y, edge, 0.048, width + 0.013, 0.012, leather)
+      m.beam([x + off, y + width / 2, edge], [x + off, y + width / 2, z], 0.014, 0.048, leather)
+      buckle(m, x + off, y + 0.12, edge + 0.007)
+    }
+  }
+}
+
 export function bedding(m: Builder, f: Furniture) {
   const b = f.bedding
   if (!b) return
+  if (f.linen) return tailored(m, b, f, linenView(f.linen))
   const cloth = f.damp ? wet : dry
   switch (f.bed) {
     case 'roll':

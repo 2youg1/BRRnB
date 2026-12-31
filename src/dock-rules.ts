@@ -1,3 +1,4 @@
+import { bedHeight } from './bedding.ts'
 import { end } from './calendar.ts'
 import { cage as shape, blocks } from './cargo-space.ts'
 import { dockActions } from './dock-state.ts'
@@ -167,10 +168,11 @@ export function createDockRules(services: DockServices) {
       lid: (i + offset) % j.count,
     }))
     const deck = fitDeck(vehicle, gear.bed, gear.locker, j.count, s.retrofit?.rail, s.fitout)
-    const conflict = deckConflict(deck, gear.bed)
+    const height = bedHeight(s.linen)
+    const conflict = deckConflict(deck, gear.bed, height)
     guard(!conflict, conflict)
     const wet = j.rig?.wet ?? false
-    return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
+    return { ...deck, ...(height ? { bedHeight: height } : {}), load, kit: kit(j), wet, stain: draw(2) }
   }
   function fresh(s: DockState): DockBoard {
     guard(s.job)
@@ -257,7 +259,7 @@ export function createDockRules(services: DockServices) {
       guard(value !== 'bed' || !p.plan.fittedMat, '三折床垫得回车厢里挪。')
       const gear = relocate(p.gear, value)
       const deck = refitDeck(p.vehicle, gear.bed, gear.locker, count, p.rail, p.plan)
-      const conflict = deckConflict(deck, gear.bed)
+      const conflict = deckConflict(deck, gear.bed, p.plan.bedHeight)
       guard(!conflict, conflict)
       Object.assign(p.plan, deck)
       p.gear = gear

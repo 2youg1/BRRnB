@@ -1,20 +1,21 @@
 <h1 align="center">BRR&amp;B</h1>
 
+<p align="center"><b>一辆车，过完一百天。</b><br>中文单人城市生存经营游戏　·　免费游玩　·　支持离线</p>
+
 <p align="center">
-  <a href="https://deepwiki.com/2youg1/BRRnB"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://github.com/2youg1/BRRnB/releases/latest"><img src="https://img.shields.io/github/v/release/2youg1/BRRnB?label=Release&amp;color=c86d30" alt="最新发行版"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/source-MPL--2.0-306276" alt="原创源码许可 MPL-2.0"></a>
   <a href="https://www.npmjs.com/package/@2youg1/brrnb"><img src="https://img.shields.io/npm/v/@2youg1/brrnb" alt="npm 启动器版本"></a>
-  <a href="https://github.com/2youg1/BRRnB/releases/latest"><img src="https://img.shields.io/github/v/release/2youg1/BRRnB?label=Release" alt="GitHub 最新发行版"></a>
+  <a href="https://deepwiki.com/2youg1/BRRnB"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
 </p>
 
-<p align="center"><b>一辆车，过完一百天。</b>　可以离线玩的中文单人城市生存经营游戏</p>
-
 <p align="center">
-  <a href="https://github.com/2youg1/BRRnB/releases/latest"><b>下载游戏</b></a>　·
+  <a href="https://github.com/2youg1/BRRnB/releases/latest"><b>下载最新版</b></a>　·
   <a href="#在本地玩">运行方法</a>　·
   <a href="docs/PLAY.md">第一夜</a>　·
   <a href="docs/ATLAS.md">街区图</a>　·
   <a href="docs/OST.md">上南泽电台</a>　·
-  <a href="#roadmap">Roadmap</a>　·
+  <a href="#roadmap">版本计划</a>　·
   <a href="#一起做上南泽">参与开发</a>
 </p>
 
@@ -30,9 +31,28 @@
 
 白天拉货，晚上铺床。接下最后一趟远单，就得先把被子收起来。等货送完，洗衣店早就不收客了。好在车载电台还有信号。遮阳板下的[旧票夹](docs/AIRWAVE.md)里，刚好有张票背面还空着。
 
+## 今晚睡货厢里
+
+| 10:01　东站广场 · 站前百货 | 13:11　车里 · 检修灯下 |
+| :---: | :---: |
+| [![站前百货柜台上的藕紫绣球双层冬被，价签 399 元](docs/screenshots/duvet.png)](docs/screenshots/duvet.png) | [![同一床被子铺在双层袋簧床垫上，米白菱格保暖毯贴满厢壁](docs/screenshots/berth.png)](docs/screenshots/berth.png) |
+
+柜台上叠着两床被芯，一床薄，一床厚，扣在一起就能过冬。床垫折上三层，还得给明早那车货留出地方。
+
+在**东站广场的站前百货**提个篮子，翻看 25 款被子和 14 款床垫、床褥的价签。量好车厢，隔音棉和保暖毯按平方米裁。夜里，外头的车声远了。早晨起来，记得摸摸墙脚的接缝。
+
+[看材料与价格](docs/BEDDING.md)　·　[布置货厢](docs/CARGO.md)　·　[找地方过夜](docs/CAMP.md)
+
 ## 在本地玩
 
-**想玩最新版，先[下载试玩包](https://github.com/2youg1/BRRnB/releases/latest)。** 在 Assets 中选 `BRRnB-版本号.zip`，完整解压后双击「开始游戏.html」。Linux x64 也可以运行 `./BRRnB`，保留旁边的 `web/` 目录。操作和存档见[享平的第一夜](docs/PLAY.md)。
+从 [GitHub Releases](https://github.com/2youg1/BRRnB/releases/latest) 的 **Assets** 下载 `BRRnB-版本号.zip`，完整解压后再启动。带 `-Source` 的压缩包供开发者使用。
+
+| 设备 | 启动方法 |
+| --- | --- |
+| Windows、macOS、Linux | 双击「开始游戏.html」，使用支持 WebGL 2 的浏览器。 |
+| Linux x64 启动器 | 在解压目录运行 `./BRRnB`，保留旁边的 `web/` 目录。 |
+
+第一次出门可以跟着[享平的第一夜](docs/PLAY.md)熟悉操作。更新前请在「游戏设置」里导出完整备份。
 
 手机订阅、配送和问答都在本机模拟，只花游戏里的钱。下单后记好[街角自提柜](docs/PICKUP.md)的门牌，挪了车也得回原街区取货。
 
@@ -67,7 +87,7 @@ bun run build
 
 ### 存档与分享
 
-游戏只有一个当前存档。浏览器按站点分别保存进度，切换启动方式或浏览器前，先在设置里导出「完整备份」。v0.2.1 可读取 v0.2.0 存档。长局写入后会使用[分段自动存档](docs/SAVES.md)，旧版无法直接读取。若打算回到旧版，请保留升级前的完整备份。
+游戏只有一个当前存档。浏览器按站点分别保存进度，切换启动方式或浏览器前，先在设置里导出「完整备份」。v0.2.2 可读取 v0.2.1 存档，原有铺盖可以继续使用。长局写入后会使用[分段自动存档](docs/SAVES.md)，旧版无法直接读取。若打算回到旧版，请保留升级前的完整备份。
 
 | 想怎么玩 | 在哪儿操作 |
 | --- | --- |
@@ -103,6 +123,7 @@ bun run build
 
 | 版本 | 重点 | 变化 |
 | --- | --- | --- |
+| [**V0.2.2**](https://github.com/2youg1/BRRnB/releases/tag/v0.2.2) | 今晚睡货厢里 | [站前百货](docs/BEDDING.md)新增 51 款寝具与墙材。床垫影响睡醒后的感受，被芯有了厚薄和干湿之分。两类墙材都要铺满四壁，潮湿时可以揭开下沿排水。 |
 | [**V0.2.1**](https://github.com/2youg1/BRRnB/releases/tag/v0.2.1) | 给尾门留条路 | 在[薄壁短厢](docs/CARGO.md)里打开工具袋，挪床铺、安层板、接线管。白天推货笼，夜里铺床，车里的东西都留在你放下的地方。修复卖出初始车后交割联打不开的问题。 |
 | [**V0.2.0**](https://github.com/2youg1/BRRnB/releases/tag/v0.2.0) | 零点前我都在 | 公寓门口的双人通话、[问津](docs/HANDSET.md)表情和申诉邮件。让大白龙陪你试走[第一夜](docs/PLAY.md)，也能随时跳过。街角多了[自提柜](docs/PICKUP.md)，车载电台里有了[夜泊](docs/AIRWAVE.md)。 |
 | [**V0.1.4**](https://github.com/2youg1/BRRnB/releases/tag/v0.1.4) | 从早市到避寒站 | 卖车后可以搭[公交](docs/TRANSIT.md)出行。早市买菜，共享灶开饭。白天在银行、诊所和劳务邮局办事，逛旧货摊或到东站刮票。傍晚沿[海堤拍照](docs/HIKE.md)，降温前去[避寒站](docs/HAVEN.md)查供暖、领床位。修复了旅店空屏和地图重影，货运停车后能直接看见交接物件。 |

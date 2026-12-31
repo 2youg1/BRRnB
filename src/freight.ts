@@ -1,4 +1,4 @@
-import { cageHeight } from './coachwork'
+import { cageHeight } from './coachwork.ts'
 import type { Load } from './vehicle'
 import type { Builder } from './coachwork'
 

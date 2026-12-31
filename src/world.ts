@@ -1,3 +1,4 @@
+import { panel, wallPlan, applyWall } from './bedding.ts'
 import { createStep } from './step.ts'
 import { createAction } from './action.ts'
 import { createSaveRules } from './save.ts'
@@ -320,7 +321,7 @@ export function createWorld(deps: SimulationServices) {
   const owned = (s: State, k: string) =>
     Object.hasOwn(Fabrics.catalog, k) ? Fabrics.owns(s, k) : k === 'liner' ? s.liner : !!s.items[k]
   const bedName = (s: State) =>
-    s.bedding ? Fabrics.bed(s).name + ' · ' + (spread(s.bed) ? '铺开' : '收起') : beds[s.bed]
+    s.linen || s.bedding ? Fabrics.bed(s).name + ' · ' + (spread(s.bed) ? '铺开' : '收起') : beds[s.bed]
   const shopKeys = (s: State) =>
     [
       ['tool', 'liner', 'flat', 'gloves'],
@@ -344,7 +345,8 @@ export function createWorld(deps: SimulationServices) {
       .filter(
         (k, i, arr) =>
           arr.indexOf(k) === i &&
-          (Garage.model(s) !== 'none' || (!['curtain', 'liner'].includes(k) && shop[k][2] !== 'bed'))
+          (Garage.model(s) !== 'none' ||
+            (!['curtain', 'liner'].includes(k) && !['bed', 'panel'].includes(shop[k][2])))
       )
   const localPrice = (s: State, k: string) => Supply.shop(s, k).price
 
@@ -583,6 +585,7 @@ export function createWorld(deps: SimulationServices) {
       AIAccount,
     }
   )
+  const aboard = (s: State, min: number, activity?: string) => advance(s, min, activity, undefined, true)
   const { resolve, afterAction } = createResolution({ pay, advance, note })
   const { create, begin, officeAction } = createOpening({
     physical,
@@ -772,7 +775,35 @@ export function createWorld(deps: SimulationServices) {
     if (cmd === 'cabin') {
       assert(a !== 'repair', '到新湾数码交机送检。')
       assert(!s.loaded, '先卸下车里的货。')
-      return Moisture.use(s, cmd, a, b, api)
+      if (a === 'line' || a === 'strip') {
+        const item = panel(typeof b === 'string' ? b : '')
+        assert(item && Garage.model(s) !== 'none', '没有这款车厢贴材。')
+        const q = wallPlan(s, item)
+        const remove = a === 'strip'
+        if (remove) assert(q.old?.id === item.id, '墙上没有这层材料。')
+        else assert(!q.reason, q.reason)
+        const duration = remove ? q.min / 2 : q.min
+        assert(s.t + duration * 60 <= end, '来不及做完整厢。')
+        aboard(s, duration)
+        if (s.failure) return
+        if (remove && s.wallPad) {
+          delete s.wallPad[item.slot]
+          if (item.slot === 'sound') delete s.wallPad.isolation
+          if (!s.wallPad.sound && !s.wallPad.warm) delete s.wallPad
+          note(s, '揭下' + item.name, '胶面已经碎了，拆下的材料没法再用。')
+        } else {
+          assert(applyWall(s, item, q.units), '材料不够贴满四壁。')
+          note(s, '满贴' + item.name, '用了 ' + q.units + ' ㎡，从两侧厢壁铺到前隔板和尾门。')
+        }
+        return
+      }
+      return Moisture.use(
+        s,
+        cmd,
+        a,
+        b,
+        a === 'drain' || a === 'wipe' || a === 'vent' ? { ...api, advance: aboard } : api
+      )
     }
     if (cmd === 'curtain') {
       assert(!s.loaded, '要先卸货。')
@@ -829,9 +860,9 @@ export function createWorld(deps: SimulationServices) {
       advance(s, 15)
       note(s, '吃过了', s.eaten[s.eaten.length - 1].label + '。胃里暖了一会儿。')
     } else if (cmd === 'fitout') {
-      arrangeCabin(s, a, { advance, delay, note })
+      arrangeCabin(s, a, { advance: aboard, delay, note })
     } else if (cmd === 'move') {
-      arrangeGear(s, a, { advance, delay, bedName, note })
+      arrangeGear(s, a, { advance: aboard, delay, bedName, note })
     } else if (cmd === 'sell') {
       fail('工具箱要到东站回收站当面点清。')
     } else if (cmd === 'air') {

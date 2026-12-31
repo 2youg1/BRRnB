@@ -102,7 +102,12 @@ export function moistureView(game: Simulation, s: State, { row, label, note, lin
     line('窗玻璃', c.window) +
     (s.door >= 4 ? note('尾门锁舌松了。') : '') +
     line('内饰软包', c.soft) +
-    (hasBed(s) ? line(game.Fabrics.bed(s).name + (openBed(s) ? '' : ' · 收起'), c.bed) : '') +
+    (c.wall ? line('四壁满贴', c.wall) : '') +
+    (c.fabrics.length
+      ? c.fabrics.map((x) => line(x.name + (openBed(s) ? '' : ' · 收起'), x.description)).join('')
+      : hasBed(s)
+        ? line(game.Fabrics.bed(s).name + (openBed(s) ? '' : ' · 收起'), c.bed)
+        : '') +
     (game.Fabrics.coat(s).warmth ? line(game.Fabrics.coat(s).name, c.coat) : '') +
     line('手机', c.socket) +
     (parts.length ? note(parts.join('，') + '。') : '') +

@@ -513,6 +513,7 @@ export function createGarage(deps: Dependencies) {
   ) {
     deps.Retrofit?.swap(s)
     delete s.fitout
+    delete s.wallPad
     delete s.tank
     delete g.seep
     const seep = type && deps.Motors.handoff(s, lot?.id || type)

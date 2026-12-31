@@ -93,6 +93,12 @@
 - [步道留影](HIKE.md)中的冬季海堤、松林、天桥、渡船、灯塔、路人、相机和照片由项目内[像素绘图](../src/hike-art.ts)与[现场操作](../src/hike-room.ts)原创。沿用游戏[字体](FONTS.md)和[拟音](../src/foley.ts)。
 - [避寒站](HAVEN.md)的秦姨、双表、红钉、暖具和窗边铺位由项目内[像素画](../src/haven-art.ts)和[场景交互](../src/haven-room.ts)绘制。纸图沿用街区坐标和河道，远景取自原有街景图集。复用项目的[像素画笔](../src/camp-pixel.ts)、字体和[拟音](../src/foley.ts)。
 
+## 寝具和墙材
+
+[零售价格、货号、规格与改动](BEDDING.md)按款列出参考来源。商店的被子、床垫剖面和墙材样品均为项目绘制的 SVG。车内铺位、压缝、纹理与水迹由程序生成。
+
+首页的[柜台样品](screenshots/duvet.png)和[车内铺位](screenshots/berth.png)为相同款式的两张游戏截图。前者取自东站广场的站前百货，后者来自正式 WebGL 2 货厢，由车载检修灯照明。车内示例预置了地点与供电器材。
+
 ## 运行依赖
 
 编译版本见 [package.json](../package.json) 和 [bun.lock](../bun.lock)。Solid、Signals、Web、Seroval、Seroval Plugins 和 [Effect](https://github.com/Effect-TS/effect) 的声明由[构建步骤](../tools/distribution.py)复制到发行包 licenses 目录。[Babylon.js](https://github.com/BabylonJS/Babylon.js) 使用 Apache-2.0 许可，发行包随附 `licenses/babylonjs.txt` 和 `licenses/babylonjs-notices.txt`。Linux AOT 宿主随附 [Bun 声明](../native/BUN-LICENSE.md)。

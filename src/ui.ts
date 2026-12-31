@@ -1,3 +1,4 @@
+import { panel, wallPlan } from './bedding.ts'
 import { isProvider } from './ai-account.ts'
 import { hasApp } from './subscriptions.ts'
 import { cabinEditor } from './cabin-editor.ts'
@@ -1019,6 +1020,19 @@ export function startGame(game: BrowserGame) {
       return
     }
     if (k === 'wallet' && a === 'boost') return run(['mobile', 'door', 'boost'], '', true)
+    if (k === 'cabin' && (a === 'line' || a === 'strip')) {
+      const item = panel(b)
+      if (!item) return
+      const q = wallPlan(s, item)
+      const remove = a === 'strip'
+      const title = (remove ? '揭下' : '满贴') + item.name
+      const text = remove
+        ? '这层会撕坏，不能收回。另一层原样保留。'
+        : q.detail + '。' + (q.old ? '要先撕掉' + q.old.name + '，旧料不能再用。' : '贴在车上，换车时带不走。')
+      return ask(title, text, (remove ? '揭下 ' : '动手 ') + (remove ? q.min / 2 : q.min) + ' 分钟', () =>
+        run([k, a, b], remove ? 'same' : 'cargo')
+      )
+    }
     if (k === 'cabin' && a === 'repair') return run(['mobile', 'door', 'port'], '', true)
     if (k === 'mobile') return run([k, a, b], '', true)
     if (k === 'airwave' && a === 'enter') return run([k, a, b], '', true)

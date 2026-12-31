@@ -10,6 +10,7 @@ type Settings = {
   chassis?: boolean
   loose?: boolean
 }
+import { lineWall } from './panels.ts'
 import { fittings } from './fittings.ts'
 import { shapeBuffers, clamp, vec, sub, norm, cross, yAxis } from './shapes.ts'
 const { PI, sin, cos } = Math
@@ -146,6 +147,9 @@ export function buildBody(
       pose([0, 0, s * 0.8], s === -1 ? basis : rotY(PI))
       box(0, 0.91, -0.049, 2.65, 1.825, 0.025, '3c424c', 8)
       ribs(0, 0.906, -0.013, 2.6, 1.79, 16)
+      mark('pass')
+      lineWall(brush, scene.wallPad, 0, 0.902, 0.002, 2.439, 1.567, 1, 0.024)
+      mark('')
       ribs(0, 0.913, -0.072, 2.6, 1.771, 16, scene.paint?.box ?? pale, 8)
       for (const y of [0.059, 1.741]) {
         box(0, y, 0.002, 2.61, 0.101, 0.034, brushed, 6, 0.004)
@@ -194,6 +198,9 @@ export function buildBody(
     pose([-1.3, 0, 0], rotY(PI * 0.5))
     for (const s of [-1, 1]) {
       ribs(s * 0.548, 0.89, -0.013, 0.514, 1.754, 3)
+      mark('pass')
+      lineWall(brush, scene.wallPad, s * 0.553, 0.893, 0.002, 0.435, 1.58, 1, 0.024)
+      mark('')
       box(s * 0.558, 0.895, -0.041, 0.535, 1.799, 0.022, '767a7f', 8)
       box(s * 0.305, 0.867, 0.017, 0.058, 1.73, 0.041, brushed, 6)
       box(s * 0.276, 0.862, 0.032, 0.014, 1.669, 0.014, dark, 6, 0.001)
@@ -215,6 +222,7 @@ export function buildBody(
     const x = 0.557 * leaves[2]
     box(x, 0.85, -0.093, 0.566, 1.391, 0.046, dark, 6)
     ribs(x, 0.85, -0.061, 0.541, 1.346, 4, '858989')
+    lineWall(brush, scene.wallPad, x, 0.85, -0.047, 0.463, 1.28, 1, 0.015)
     for (const s of [-1, 1]) {
       box(x + s * 0.253, 0.85, -0.043, 0.042, 1.377, 0.026, '97978f', 6, 0.002)
       box(x, 0.85 + 0.665 * s, -0.049, 0.542, 0.048, 0.036, brushed, 6, 0.003)
@@ -303,6 +311,9 @@ export function buildBody(
       } else {
         for (const x of [0.168, 0.336, 0.504, 0.672])
           box(x, 0.895, face * 0.064, 0.068, 0.925, 0.027, '737778', 6, 0.012)
+        lineWall(brush, scene.wallPad, center, 0.241, face * 0.059, 0.696, 0.267, face)
+        lineWall(brush, scene.wallPad, center, 0.904, face * 0.078, 0.696, 0.93, face)
+        lineWall(brush, scene.wallPad, center, 1.568, face * 0.059, 0.696, 0.269, face)
         for (const y of [0.764, 0.925]) box(0.714, y, face * 0.088, 0.038, 0.038, 0.058, brushed, 6)
         tube(0.714, 0.845, face * 0.118, 0.013, 0.188, dark, 6)
       }

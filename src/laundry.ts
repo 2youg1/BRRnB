@@ -1,3 +1,4 @@
+import { dryLinen } from './bedding.ts'
 import type { WorldState, SeedApi } from './state'
 import type { FabricsApi } from './fabrics'
 import { Thermal } from './thermal.ts'
@@ -837,7 +838,7 @@ export function createLaundry(deps: Dependencies) {
     delete s.laundryShift
     if (m.key === 'uniform') deps.Dispatch.launder(s)
     else if (m.key === 'van') s.odor = 0
-    else if (m.key === 'bed' && s.cabin) s.cabin.bedding = 0
+    else if (m.key === 'bed' && s.cabin) s.cabin.bedding = dryLinen(s, 1000)
     else if (m.key === 'curtain') s.curtain = { hung: Thermal.info(s).hung, damp: 0 }
     else if (m.key === 'worn') {
       if (s.physio) s.physio.wet = 0

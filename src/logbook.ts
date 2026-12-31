@@ -314,7 +314,13 @@ export function createLogbook(services: Services) {
     }
     const cloth =
       garment(s, '内饰软包', c.soft, c.trim) +
-      (s.bed !== 'removed' ? garment(s, cover.name + (spread(s.bed) ? '' : ' · 收起'), c.bed, c.bedding) : '') +
+      (c.fabrics.length
+        ? c.fabrics
+            .map((x) => garment(s, x.name + (spread(s.bed) ? '' : ' · 收起'), x.description, x.wet))
+            .join('')
+        : s.bed !== 'removed'
+          ? garment(s, cover.name + (spread(s.bed) ? '' : ' · 收起'), c.bed, c.bedding)
+          : '') +
       (coat.warmth ? garment(s, coat.name, c.coat, s.physio?.wet || 0) : '') +
       garment(s, '手机', c.socket, c.port)
     return (
@@ -340,6 +346,8 @@ export function createLogbook(services: Services) {
       cloth +
       '</div>' +
       (parts.length ? note(parts.join('，') + '。') : '') +
+      (c.wall ? ui.line('四壁满贴', c.wall) : '') +
+      control('drain') +
       control('air') +
       (s.bed !== 'removed' && c.bedding >= 1 && [2, 4].includes(s.loc)
         ? row('nav:laundry', '去洗衣房烘被', cover.name, '进店', 'jacket')

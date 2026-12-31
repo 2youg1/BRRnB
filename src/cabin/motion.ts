@@ -1,3 +1,4 @@
+import { bedHeight, foldPitch, type Linen } from '../bedding.ts'
 import type { FitItem, Layout } from './layout'
 import type { Volume } from './routine'
 type Path = NonNullable<ReturnType<typeof foldPath>>
@@ -14,6 +15,7 @@ type Clip = {
 }
 export type Movement = {
   current?: Layout
+  linen?: Linen
   open: boolean
   status?: string
   cages?: readonly Cage[]
@@ -54,9 +56,8 @@ export function actionFrame(from: FitItem, dest: FitItem, t: number) {
     travelled,
   }
 }
-export function hinge(i: number, fraction: number) {
-  const w = 0.568,
-    h = 0.097
+export function hinge(i: number, fraction: number, h = 0.097) {
+  const w = 0.568
   const arc = (x: number, y: number, a: number, u: number, v: number) => [
     u + (x - u) * Math.cos(a) - (y - v) * Math.sin(a),
     v + (x - u) * Math.sin(a) + (y - v) * Math.cos(a),
@@ -76,12 +77,12 @@ export function hinge(i: number, fraction: number) {
   }
   return { x, y, rot }
 }
-export function foldPath(first: Layout, last: Layout) {
+export function foldPath(first: Layout, last: Layout, linen?: Linen) {
   const before = V.one(first, 'mat'),
     after = V.one(last, 'mat')
   if (!before || !after || before.id !== after.id || before.fold === after.fold) return
   const open = before.fold ? after : before
-  const lane = foldRoom(before.fold ? last : first, open)
+  const lane = foldRoom(before.fold ? last : first, open, undefined, linen)
   if (!lane) return null
   return { open, lane, closed: before.fold ? before : after, reverse: before.fold }
 }
@@ -156,7 +157,7 @@ export function playback(a: Pick<Movement, 'current' | 'cages'> | null, b: Movem
       })
     )
       return
-    const path = foldPath(before, b.current)
+    const path = foldPath(before, b.current, b.linen)
     if (path === null) return
     b.clip = {
       before,
@@ -168,32 +169,37 @@ export function playback(a: Pick<Movement, 'current' | 'cages'> | null, b: Movem
   b.moving = new Map()
 }
 
-function obstructs(mat: FitItem, obstacles: (Volume & { id: number })[], hits?: Set<number>) {
+function obstructs(mat: FitItem, obstacles: (Volume & { id: number })[], pitch: number, hits?: Set<number>) {
   const m = V.volume(mat)
   const flip = mat.turn === 2 ? -1 : 1
   const head = m.x + (flip > 0 ? 6 : 30)
-  const solids = obstacles.filter((b) => b.z + b.h > m.z && b.z < m.z + 18 && b.y < m.y + m.d && b.y + b.d > m.y)
-  if (!solids.length && m.z <= 16 && m.x > 0 && m.x + m.w < 52) return false
+  const solids = obstacles.filter((b) => b.z + b.h > m.z && b.y < m.y + m.d && b.y + b.d > m.y)
+  const radius = (pitch - 0.003) / 2
+  const dx = 0.0474,
+    dy = 0.0496
+  const half = 0.283
   for (let j = 0; j <= 32; j++) {
     for (const i of [1, 2]) {
-      const { x, y, rot } = hinge(i, j / 32)
-      const X = head + (x / 0.0474) * flip,
-        Z = m.z + y / 0.0496
+      const { x, y, rot } = hinge(i, j / 32, pitch)
+      const X = head * dx + x * flip,
+        Z = m.z * dy + y
       const c = Math.cos(rot) * flip,
         s = Math.sin(rot)
-      const w = Math.abs(c) * 5.94 + Math.abs(s) * 0.95,
-        h = Math.abs(s) * 5.94 + Math.abs(c) * 0.95
-      if (Z + h > 34 || X - w < -0.15 || X + w > 52.15) {
+      const w = Math.abs(c) * half + Math.abs(s) * radius,
+        h = Math.abs(s) * half + Math.abs(c) * radius
+      if (Z + h > 34 * dy || X - w < -0.15 * dx || X + w > 52.15 * dx) {
         hits?.add(0)
         return true
       }
       for (const v of solids) {
-        const x = X - v.x - v.w * 0.5,
-          z = Z - v.z - v.h * 0.5
-        if (Math.abs(x) >= w + 0.5 * v.w || Math.abs(z) >= h + 0.5 * v.h) continue
+        const hw = v.w * dx * 0.5,
+          hh = v.h * dy * 0.5
+        const x = X - v.x * dx - hw,
+          z = Z - v.z * dy - hh
+        if (Math.abs(x) >= w + hw || Math.abs(z) >= h + hh) continue
         if (
-          Math.abs(x * c + z * s) < 5.94 + 0.5 * (v.w * Math.abs(c) + v.h * Math.abs(s)) &&
-          Math.abs(z * c - x * s) < 0.95 + 0.5 * (v.h * Math.abs(c) + v.w * Math.abs(s))
+          Math.abs(x * c + z * s) < half + hw * Math.abs(c) + hh * Math.abs(s) &&
+          Math.abs(z * c - x * s) < radius + hh * Math.abs(c) + hw * Math.abs(s)
         ) {
           hits?.add(v.id)
           return true
@@ -203,23 +209,38 @@ function obstructs(mat: FitItem, obstacles: (Volume & { id: number })[], hits?: 
   }
   return false
 }
-export function foldRoom(plan: Layout, mat: FitItem, hits?: Set<number>) {
+export function foldRoom(plan: Layout, mat: FitItem, hits?: Set<number>, linen?: Linen) {
+  const pitch = foldPitch(linen)
   const obstacles = plan.items
     .filter((p) => p.id !== mat.id && p.t !== 'quilt')
     .map((o) => ({ ...V.volume(o), id: o.id }))
   if (plan.pack) obstacles.push({ id: 0, x: 3, y: 0, z: 12, w: 4, d: 1, h: 3 })
-  if (!obstructs(mat, obstacles, hits)) return mat
+  if (!obstructs(mat, obstacles, pitch, hits)) return mat
   const m = V.volume(mat)
+  const closed = V.volume(folded(mat, true))
+  const clearance = (v: Volume, packed: boolean) => {
+    const cm = bedHeight(linen, packed)
+    return cm ? Math.ceil(cm / 5) : v.h
+  }
+  const flat = clearance(m, false),
+    stack = clearance(closed, true)
   for (let n = 1; n <= 18; n++)
     for (const v of [m.y + n, m.y - n]) {
       if (v < 0 || v + m.d > 32) continue
       const trial = { ...mat, v }
-      const stopped = obstacles.find((b) => V.hits(b, { ...m, y: Math.min(m.y, v), d: m.d + n }))
+      const lift = linen ? Math.min(0.19, n * 0.018) / 0.0496 : 0
+      const y = Math.min(m.y, v),
+        d = m.d + n
+      if (m.z + Math.max(flat, stack) + lift > 34) continue
+      const stopped = obstacles.find(
+        (b) =>
+          V.hits(b, { ...m, y, d, h: flat + lift }) || (linen && V.hits(b, { ...closed, y, d, h: stack + lift }))
+      )
       if (stopped) {
         hits?.add(stopped.id)
         continue
       }
-      if (!V.supports(plan, trial).includes(mat.z) || obstructs(trial, obstacles)) continue
+      if (!V.supports(plan, trial).includes(mat.z) || obstructs(trial, obstacles, pitch)) continue
       return trial
     }
   return null

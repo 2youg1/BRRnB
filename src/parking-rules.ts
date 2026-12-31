@@ -293,7 +293,15 @@ export function createParking(deps: Dependencies) {
     return p
   }
   function pass(s: State, id: string, fee: number) {
-    if (!vehicle(s) || !Number.isSafeInteger(fee) || fee <= 0 || !id || id === 'online') return
+    if (
+      !vehicle(s) ||
+      !Number.isSafeInteger(Math.round(fee * 100)) ||
+      Math.round(fee * 100) / 100 !== fee ||
+      fee <= 0 ||
+      !id ||
+      id === 'online'
+    )
+      return
     const p = ensure(s),
       area = p.local[s.loc]
     if (impounded(s) && id !== 'permit' && id !== '补给站') return

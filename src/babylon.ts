@@ -71,7 +71,7 @@ function createVehicle(): VehicleRenderer {
     let stamp = 0
     let signature = '',
       fast = false
-    const movement: Movement = { current: t.fitout, open: true }
+    const movement: Movement = { current: t.fitout, open: true, linen: t.linen }
     const carry = !still && prior?.locker && t.locker ? prior.locker.x - t.locker.x : 0
     const startTime = performance.now()
     if (carry) host.dataset.moving = ''
@@ -154,7 +154,7 @@ function createVehicle(): VehicleRenderer {
           right: clamp((b - 0.11) / 0.31, 0, 1),
           hatch: c,
           grade: t.grade,
-          hour: t.night ? 0 : 8,
+          hour: t.night || (!aim.open && !a && !b && !c) ? 0 : 8,
           snow: t.snow,
           damp: t.dampness,
           lamp: lighting(scene, view.leaves),
@@ -166,7 +166,7 @@ function createVehicle(): VehicleRenderer {
         signature = id
       }
       if (live || mode === 'camp')
-        host.dataset.light = !t.night ? 'day' : frame.lamp[3] > 0 || frame.lamp[7] > 0 ? 'lit' : 'night'
+        host.dataset.light = frame.hour ? 'day' : frame.lamp[3] > 0 || frame.lamp[7] > 0 ? 'lit' : 'night'
       camera = aim
       if (!reuse) {
         rendered = undefined

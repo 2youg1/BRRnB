@@ -3,23 +3,31 @@ import type { Bedding } from './handling'
 
 export type Point = readonly [x: number, y: number, z: number]
 export type Fitting = Readonly<{ x: number; z: number; length: number; width: number }>
-export type Furniture = Readonly<{
-  length: number
-  width: number
-  height: number
-  bed: Bedding
-  head?: 'front' | 'rear'
-  bedding: Fitting | null
-  locker: Fitting | null
-  rack: Fitting | null
-  battery: 'none' | 'socket' | 'pack'
-  heater: 'none' | 'off' | 'on'
-  damp: boolean
-  curtain: boolean
-}>
+export type Furniture = import('./bedding').Textiles &
+  Readonly<{
+    length: number
+    width: number
+    height: number
+    bed: Bedding
+    head?: 'front' | 'rear'
+    bedding: Fitting | null
+    locker: Fitting | null
+    rack: Fitting | null
+    battery: 'none' | 'socket' | 'pack'
+    heater: 'none' | 'off' | 'on'
+    damp: boolean
+    curtain: boolean
+  }>
 export interface Builder {
   handle: string
-  cloth(kind: 'cover' | 'pillow', point: Point, size: Point, color: number, standing?: boolean): void
+  cloth(
+    kind: 'cover' | 'pillow',
+    point: Point,
+    size: Point,
+    color: number,
+    standing?: boolean,
+    tag?: number
+  ): void
   block(
     x: number,
     y: number,
@@ -28,7 +36,8 @@ export interface Builder {
     height: number,
     width: number,
     color: number,
-    bevel?: number
+    bevel?: number,
+    tag?: number
   ): void
   tube(a: Point, b: Point, radius: number, color: number, sides?: number): void
   beam(a: Point, b: Point, thickness: number, depth: number, color: number): void

@@ -1,3 +1,4 @@
+import { sleeperCm } from './bedding.ts'
 import { interior, plan } from './cargo-space.ts'
 import { cargoFloor, circuits, put, remove, dimensions, footprint } from './cabin/layout.ts'
 import type { DockBox, DockDeck, DockRail, DockVehicle } from './dock-state'
@@ -76,10 +77,14 @@ const bedHeightCm = {
   flat: 49,
   folded: 96,
 } as const satisfies Record<Bedding, number>
-export function deckConflict({ bed, locker, rack, obstacles }: Floor & Layout, mode: Bedding) {
+export function deckConflict({ bed, locker, rack, obstacles }: Floor & Layout, mode: Bedding, height?: number) {
   if (obstacles) {
     for (const r of obstacles) {
-      if (r.baseCm < bedHeightCm[mode] && overlaps(r, bed)) return '寝具和' + r.name + '占了同一处。'
+      if (
+        r.baseCm < (mode === 'mat' && height !== undefined ? height + sleeperCm : bedHeightCm[mode]) &&
+        overlaps(r, bed)
+      )
+        return '寝具和' + r.name + '占了同一处。'
       if (r.baseCm < 35 && overlaps(r, locker)) return '工具箱和' + r.name + '占了同一处。'
       if (r.baseCm < 38 && overlaps(r, rack)) return '电源尾架和' + r.name + '占了同一处。'
     }
@@ -92,12 +97,13 @@ export function gearConflict(
   bed: Bedding,
   locker: Locker,
   rail?: DockRail,
-  fitout?: FitPlan
+  fitout?: FitPlan,
+  height?: number
 ): string {
   if (type !== 'thin' || !fitout) return ''
   const layout = project(type, fitout)
   const floor: Floor = interior(layout.fittedMat ? 'removed' : bed, locker, type, rail)
-  return deckConflict({ ...floor, ...layout }, bed)
+  return deckConflict({ ...floor, ...layout }, bed, height)
 }
 
 export function refitDeck(

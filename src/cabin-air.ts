@@ -1,3 +1,4 @@
+import { isolationLimit, wallEffect } from './bedding.ts'
 import { D, H, end, when } from './calendar.ts'
 import { assertRule } from './rejection.ts'
 import {
@@ -77,6 +78,8 @@ const driveIssue = (s: State) => (!noCar(s) && read(s).load >= 135 ? '头痛乏�
 
 function copy(s: State) {
   const v = { ...s }
+  if (s.linen) v.linen = { ...s.linen }
+  if (s.wallPad) v.wallPad = { ...s.wallPad }
   if (s.cabin) v.cabin = { ...s.cabin }
   if (s.cabinAir) v.cabinAir = { ...s.cabinAir }
   if (s.retrofit) v.retrofit = { ...s.retrofit }
@@ -236,7 +239,7 @@ export function createCabinAir(deps: Dependencies) {
     const start = Math.floor(at / 900) * 900
     return powerAt(api.weather(s, start + 450, s.loc).temp)
   }
-  function advance(s: State, seconds: number, api = deps.world) {
+  function advance(s: State, seconds: number, api = deps.world, aboard = false) {
     if (!(seconds > 0) || s.failure || s.cabinAir?.at === s.t) return
     const from = Math.max(0, s.t - seconds)
     if (noCar(s)) {
@@ -282,6 +285,14 @@ export function createCabinAir(deps: Dependencies) {
       const flow = house + portable
       const w = api.weather(s, mid, zone)
       const p = conditions(s, c, w, watts, flow, blower)
+      if (s.wallPad?.sound && (p.occupied || aboard)) {
+        const load = (s.wallPad.isolation ?? 0) + elapsed * Math.round(1000 * wallEffect(s.wallPad, 'sound'))
+        s.wallPad.isolation = load % isolationLimit
+        if (load >= isolationLimit && s.blue < 8) {
+          s.blue = Math.min(8, s.blue + Math.floor(load / isolationLimit))
+          api.note?.(s, '车里太静了', '只剩自己呼吸的声音。胸口发闷，想出去走一会儿。')
+        }
+      }
       exchangeAir(s, c, w, p, elapsed)
       if (pack && t >= pack.at) a.cell = change(a.cell, c.temp + watts * 0.03, 1 / 24, dt)
       if (a.fan !== 'none') {

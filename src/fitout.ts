@@ -1,3 +1,4 @@
+import { bedHeight, sleeperCm, type Linen } from './bedding.ts'
 import { connections, timerSeconds } from './fit-energy.ts'
 import { onLid, pack, unpack, packedCorrectly } from './luggage.ts'
 import * as Result from 'effect/Result'
@@ -94,6 +95,17 @@ function issue(s: WorldState, plan: FitPlan, rail = installedRail(s) ?? undefine
       return '手头没有这件' + V.types[t].name
     seen.add(t)
   }
+  const bed = plan.items.find((o) => o.t === 'mat')
+  if (bed && s.linen) {
+    const region = V.volume(bed)
+    const top = bedHeight(s.linen, bed.fold) ?? 0
+    const rest = { ...region, h: Math.max(region.h, Math.ceil((top + (bed.fold ? 0 : sleeperCm)) / 5)) }
+    if (
+      rest.z + rest.h > 34 ||
+      plan.items.some((o) => o.id !== bed.id && o.t !== 'quilt' && V.hits(rest, V.volume(o)))
+    )
+      return '铺盖太厚，上方空间不够'
+  }
   const lines = V.routes(plan)
   for (const line of lines) if (line.error) return fact(String(line.error))
   const stock = V.stock(lines)
@@ -101,9 +113,25 @@ function issue(s: WorldState, plan: FitPlan, rail = installedRail(s) ?? undefine
   for (const kind of Object.keys(stock.counts) as FitFix[]) {
     if (!product(s, supplies[kind])) return '工具袋里没有' + fasteners[kind].name
   }
-  return fact(gearConflict('thin', s.bed, s.locker, rail, plan))
+  return fact(gearConflict('thin', s.bed, s.locker, rail, plan, bedHeight(s.linen)))
 }
 
+export function fitLinen(s: WorldState, linen: Linen) {
+  const copy = { ...s, linen }
+  if (s.bed !== 'mat' && s.bed !== 'upright') {
+    const problem = replaceBedding(copy, 'upright')
+    if (problem) return problem
+  }
+  if (copy.fitout) {
+    const problem = issue(copy, copy.fitout)
+    if (problem) return problem + '。'
+  }
+  s.bed = copy.bed
+  if (copy.fitout) s.fitout = copy.fitout
+  else delete s.fitout
+  s.linen = linen
+  return ''
+}
 export function replaceBedding(s: WorldState, bed: Extract<Bedding, 'roll' | 'upright' | 'folded'>) {
   if (s.fitout) {
     const mat = s.fitout.items.find((item) => item.t === 'mat')
@@ -220,7 +248,7 @@ function work(s: WorldState, p: FitPlan, cmd: LayoutChange): Work {
         case 'Fold': {
           assertRule(o.t === 'mat')
           const dest = foldItem(o)
-          assertRule(!!foldRoom(p, o.fold ? dest : o, undefined), '床垫转过来时卡住了。')
+          assertRule(!!foldRoom(p, o.fold ? dest : o, undefined, s.linen), '床垫转过来时卡住了。')
           return {
             plan: putItem(p, dest),
             minutes: 10,
@@ -297,6 +325,6 @@ export function moveBedding(s: WorldState) {
 }
 export function checkClearance(s: WorldState) {
   if (!s.fitout) return
-  const reason = gearConflict('thin', s.bed, s.locker, s.retrofit?.rail, s.fitout)
+  const reason = gearConflict('thin', s.bed, s.locker, s.retrofit?.rail, s.fitout, bedHeight(s.linen))
   assertRule(!reason, reason)
 }

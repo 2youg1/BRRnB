@@ -1,4 +1,5 @@
-import { H } from './calendar.ts'
+import { dryLinen, piece, panel, dampSeam } from './bedding.ts'
+import { H, end } from './calendar.ts'
 import { assertRule } from './rejection.ts'
 import type { Cabin, CabinActions, CabinClock, CabinState as State, CabinWeather } from './cabin-air-state'
 import type { CabinAirApi } from './cabin-air'
@@ -85,12 +86,17 @@ function dryPort(c: Cabin) {
   c.fault = false
 }
 
-type Maintenance = 'vent' | 'wipe' | 'air' | 'port' | 'repair'
+type Maintenance = 'drain' | 'vent' | 'wipe' | 'air' | 'port' | 'repair'
 type Option = [id: Maintenance, title: string, detail: string, min: number, fee?: number, error?: string]
 
 export function createMoisture(deps: Dependencies) {
-  const warmth = (s: State) =>
-    model(s) !== 'none' && openBed(s) ? bedLoss(deps.fabrics.bed(s), s.cabin?.bedding || 0) : 0
+  function warmth(s: State) {
+    if (model(s) === 'none' || !openBed(s)) return 0
+    if (!s.linen) return bedLoss(deps.fabrics.bed(s), s.cabin?.bedding || 0)
+    const q = piece(s.linen.quilt),
+      m = piece(s.linen.mattress)
+    return (q ? bedLoss(q, s.linen.top) : 0) + (m ? bedLoss(m, s.linen.base) : 0)
+  }
   const coat = (s: State) => bedLoss(deps.fabrics.coat(s), wet(s))
   function sorption(s: State) {
     const part = deps.fabrics.coat(s)
@@ -101,6 +107,7 @@ export function createMoisture(deps: Dependencies) {
     if (s.t % H || s.cabin?.at === s.t) return
     const c = ensure(s, api)
     const previous = { ...c }
+    const water = s.wallPad?.water ?? 0
     const w = api.weather(s)
     const parked = model(s) !== 'none'
     if (parked && s.cabinAir?.at !== s.t) deps.air.advance(s, H, api)
@@ -119,6 +126,7 @@ export function createMoisture(deps: Dependencies) {
     const { note } = api
     if (!note) return
     const notify = (title: string, body: string) => note(s, title, body)
+    if (water < 65 && (s.wallPad?.water ?? 0) >= 65) notify('四壁满贴', '下沿鼓起了一个水囊，往软包上滴水。')
     if (c.fault && !previous.fault) notify('接口自检失败', '插头接上又断了。手机屏幕上亮着检修标志。')
     else if (c.blocked && !previous.blocked && !c.fault)
       notify('充电口受潮', '接口旁亮了水滴灯。有线充电已断开，门厅有晾手机的通风架。')
@@ -135,6 +143,14 @@ export function createMoisture(deps: Dependencies) {
     const service = services(s)
     const { cloth } = deps.fabrics.gear(s)
     const rows: Option[] = [
+      [
+        'drain',
+        '揭开墙贴排水',
+        cloth ? '用吸水布压干下沿，再贴回去。' : '掀开下沿，沥水后擦净压缝。',
+        cloth ? 10 : 20,
+        0,
+        !s.wallPad || s.wallPad.water < 5 ? '接缝还是干的。' : '',
+      ],
       [
         'vent',
         c.vent ? '关上通风口' : '打开通风口',
@@ -193,6 +209,7 @@ export function createMoisture(deps: Dependencies) {
       model(s) === 'none' ? '车已经交了，只能照看随身的手机。' : '车上没有这项操作。'
     )
     assertRule(!action.error, action.error)
+    if (action.id === 'drain') assertRule(s.t + action.min * 60 <= end, '冬季结束前来不及排水。')
     if (action.fee) api.pay(s, action.title, action.fee)
     s.cabin = c
     const a = action.id
@@ -219,10 +236,14 @@ export function createMoisture(deps: Dependencies) {
           ? '布角拧出一股水，窗槽也见底了。'
           : '报纸湿透了，边角还留着一点水。'
     }
+    if (a === 'drain' && s.wallPad) {
+      s.wallPad.water = clamp(s.wallPad.water - (deps.fabrics.gear(s).cloth ? 94 : 65))
+      return '把下沿压回铁皮上。' + dampSeam(s.wallPad.water) + '。'
+    }
     if (a === 'air') {
       const sunlight = clamp(w.uv / 3, 1)
-      const rate = (9 + 21 * sunlight + Math.min(7, w.wind)) * deps.fabrics.bed(s).drying
-      c.bedding = clamp(c.bedding - rate)
+      const rate = 9 + 21 * sunlight + Math.min(7, w.wind)
+      c.bedding = s.linen ? dryLinen(s, rate) : clamp(c.bedding - rate * deps.fabrics.bed(s).drying)
       return '拍了拍被角，收回车里。摸上去' + dryName(c.bedding) + '。'
     }
 
@@ -239,6 +260,19 @@ export function createMoisture(deps: Dependencies) {
       socket: socket(c),
       soft: dryName(c.trim),
       bed: dryName(c.bedding),
+      wall: s.wallPad
+        ? [panel(s.wallPad.sound)?.name, panel(s.wallPad.warm)?.name, dampSeam(s.wallPad.water)]
+            .filter(Boolean)
+            .join(' · ')
+        : '',
+      fabrics: s.linen
+        ? [piece(s.linen.quilt), piece(s.linen.mattress)]
+            .filter((item) => item !== undefined)
+            .map((item) => {
+              const wet = item.slot === 'quilt' ? (s.linen?.top ?? 0) : (s.linen?.base ?? 0)
+              return { name: item.name, description: dryName(wet), wet }
+            })
+        : [],
       coat: dryName(wet(s)),
       actions: options(s, c).filter((o) => !o.error),
     }
