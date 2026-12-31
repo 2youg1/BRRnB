@@ -81,7 +81,15 @@ const depot = [
   ['down', 'pouch', 'cloth'],
   ['mesh', 'shell', 'pouch'],
 ]
-const gear = (s: State) => Object.fromEntries(Object.keys(accessories).map((k) => [k, !!s.gear?.[k]]))
+const gear = ({ gear }: State) => ({
+  pouch: !!gear?.pouch,
+  cloth: !!gear?.cloth,
+  lamp: !!gear?.lamp,
+  shelf: !!gear?.shelf,
+  boots: !!gear?.boots,
+  wrap: !!gear?.wrap,
+  mesh: !!gear?.mesh,
+})
 const coat = (s: State) => (s.items?.jacket ? samples[s.attire || 'jacket'] : bare)
 const layout: Record<string, Form> = { bag: 'roll', mat: 'upright', flat: 'folded' }
 function bed(s: State) {

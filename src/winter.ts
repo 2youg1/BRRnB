@@ -32,16 +32,6 @@ type Services = {
     instrument(s: State, k: string): number
     road(s: State, from: number, to: number): { min: number }
     zones: readonly (readonly [string, ...unknown[]])[]
-    sleepPlan(
-      s: State,
-      kind: string
-    ): {
-      issue?: string
-      stay?: { open: boolean; reason: string; covered: boolean } | null
-      feel: string
-      notice?: string
-      fee: number
-    }
   }
   Climate: Pick<ClimateApi, 'warning'>
   Dispatch: Pick<DispatchApi, 'hasAddress'>
@@ -51,7 +41,7 @@ type Services = {
   Inn: Pick<InnApi, 'collect'>
   Pressures: { has(s: State, key: string): boolean }
   Ledger: Pick<LedgerApi, 'post'>
-  Repose: Pick<ReposeApi, 'here'>
+  Repose: Pick<ReposeApi, 'here' | 'plan'>
 }
 const stayKind = (kind: string): kind is StayKind => kind === 'hotel' || kind === 'berth' || kind === 'refuge'
 
@@ -756,8 +746,9 @@ export function createWinter(deps: Services) {
         ? row('winter:rent:berth', '宿舍入住', when(s.t + D) + ' 退房 · 含停车', '¥' + q.night)
         : ''
     const sleepRow = (kind: string) => {
-      const plan = deps.W.sleepPlan(s, kind)
+      const plan = deps.Repose.plan(s, kind, 0, undefined)
       const name = kind === 'quilt' ? '宿舍 · 先暖一暖' : '宿舍 · 自然醒'
+      if (!('fee' in plan)) return note(name + ' · ' + plan.issue)
       const issue = plan.issue || (!plan.stay?.open && plan.stay?.reason)
       if (issue) return note(name + ' · ' + issue)
       const detail = [plan.feel, deps.Repose.here(s, kind), plan.notice].filter(Boolean).join(' · ')

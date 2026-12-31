@@ -495,7 +495,7 @@ function connectCabinAir(game: Simulation) {
     retrofitTick: (s) => game.Retrofit.tick(s),
     relocate: (s) => game.Energy.relocation(s),
     reposition: (s, trip) => game.Energy.reposition(s, trip),
-    start: (s, api) => game.PowerBay.start(s, 'fan', api, 'air'),
+    start: (s) => game.PowerBay.start(s, 'fan', 'air'),
   })
 }
 

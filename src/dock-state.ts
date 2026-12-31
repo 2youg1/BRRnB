@@ -117,7 +117,7 @@ export type DockState = WorldState & {
 }
 
 type Note = (s: DockState, title: string, body: string) => void
-export type DockApi = {
+export type DockApi = Parameters<import('./exposure').ExposureApi['act']>[4] & {
   arriveTrip(s: DockState): string
   note: Note
   timed(s: DockState, field: 'workMinutes', span: number): void
