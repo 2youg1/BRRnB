@@ -1,3 +1,5 @@
+import type { StallsState, HawkerShift } from './stalls'
+import type { IndoorPermit } from './admission'
 import type { RetailShift } from './retail'
 import type { ProduceShift } from './produce'
 import type { Dream } from './repose'
@@ -115,7 +117,7 @@ export type WorldState = Wardrobe & {
   done: string[]
   aiAccount?: { c?: { carried?: boolean }; m?: { carried?: boolean } }
   curtain?: { hung: boolean; damp: number }
-  flask?: { apple?: boolean; sips: number; filled: number }
+  flask?: { apple?: boolean; sips: number; filled: number; pulp?: number }
   shift?: { zone: number; day: number; academy?: boolean }
   bench?: {
     step: number
@@ -219,9 +221,9 @@ export type WorldState = Wardrobe & {
   mobileShift?: { plan: string }
   transitShift?: TransitShift
   campShift?: CampShift
-  hawkerShift?: { kind: string }
+  hawkerShift?: HawkerShift
   missedJobs?: string[]
-  inside?: { zone: number; floor: number; until?: number } | null
+  inside?: { zone: number; floor: number; until?: number; direct?: boolean } | null
   innRoom?: { until: number }
   asleep?: boolean
   streaming?: boolean
@@ -249,6 +251,8 @@ export type WorldState = Wardrobe & {
   dream?: Dream
   produceShift?: ProduceShift
   retailShift?: RetailShift
+  indoor?: Record<number, IndoorPermit>
+  stalls?: StallsState
   failure: string
   ending?: string
 }

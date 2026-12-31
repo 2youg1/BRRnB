@@ -1,12 +1,12 @@
 import { WorldSeed } from './seeds.ts'
 import { Shangnanze } from './city.ts'
 import { Thermal } from './thermal.ts'
-import { day, minute, date, clock, hm, H, D } from './calendar.ts'
+import { day, minute, date, clock, hm, D } from './calendar.ts'
 import { assertRule as assert } from './rejection.ts'
-import type { WorldState } from './state'
+import type { AdmissionApi } from './admission'
+import type { WorldState as State } from './state'
 import type { PowerApi } from './power'
 
-type State = WorldState & { indoor?: Record<number, { study?: number }> }
 type Facility = 'bench' | 'desk' | 'dry' | 'job' | 'meal' | 'staff' | 'view'
 type FloorRow = [
   level: string,
@@ -141,28 +141,13 @@ const hubs = Object.fromEntries(
   ])
 )
 
-type Floor = (typeof hubs)[string]['floors'][number]
-type Gate = {
-  publicDesk: boolean
-  direct: boolean
-  short?: boolean
-  reason: string
-  label: string
-  admission: number
-}
 type Dependencies = {
   storm(s: State): boolean
   connected(s: State): boolean
   canCharge(s: State): boolean
   transfer: PowerApi['transfer']
   Benefits: { eligible(s: State): boolean; denied: string }
-  Admission: {
-    staff(s: State, zone: number): number
-    plan(s: State, zone: number, floor: Floor, min: number, busy: boolean): Gate
-    reading(s: State, id: number, at: number, busy: boolean, finish: number, min?: number): string
-    arrive(s: State, id: number, gate: Gate): void
-    occupy(s: State, min: number): void
-  }
+  Admission: Pick<AdmissionApi, 'staff' | 'plan' | 'arrive' | 'reading' | 'occupy'>
 }
 export function createBlocks(deps: Dependencies) {
   const here = (s: State, z: number) => (s.loc === z && s.inside?.zone === z ? s.inside.floor : -1)
