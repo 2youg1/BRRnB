@@ -1,65 +1,78 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import nextAction from './workshop-service.ts'
+import type { WorldState as State } from '../src/core'
+import { required, rawStep } from './service.ts'
+
 const { Benefits, Ledger, Solvency } = runtime
-const assert = require('node:assert/strict')
 const { W, Slot, WorldSeed } = runtime
 const { Workshop: M } = runtime
 const { H, D } = W
-function base(t = 10 * H, loc = 0, seed = 2030) {
+function base(t = 10 * H, loc = 0, seed: State['seed'] = 2030): State {
   const s = W.step(W.create(seed), 'leave').s
   return Object.assign(s, { loc, t, lastMeal: t, lastRest: t - 7 * H })
 }
-function step(s, ...args) {
-  if (s.workshopShift && M.current(s)) {
-    const q = M.current(s)
+function step(s: State, ...args: [string, (string | number)?]) {
+  const q = s.workshopShift && M.current(s)
+  if (q) {
     if (args[0] === 'diagnose' && !args[1]) args[1] = String(q.fault)
     const tool = M.toolFor(q, args[0], Number(args[1]))
     if (tool && args[1] !== undefined) args[1] += '.' + tool
   }
   return raw(s, ...args)
 }
-function raw(s, ...args) {
+function raw(s: State, ...args: [string, (string | number)?]) {
   const copy = JSON.stringify(s)
   const r = W.step(s, 'workshop', ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   assert.equal(JSON.stringify(s), copy)
   const result = Slot.read(JSON.stringify(r.s))
-  assert.ok(result.state, args.join(' ') + ' ' + result.reason)
+  assert.ok(result.state, JSON.stringify(args) + ' ' + result.reason)
   assert.equal(result.state.labor, undefined)
   return result.state
 }
-function reject(s, ...args) {
+function reject(s: State, ...args: unknown[]) {
   const before = JSON.stringify(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.equal(r.s, s)
   assert.equal(JSON.stringify(r.s), before)
 }
-function invalid(s, ...patches) {
+function invalid(s: State, ...patches: object[]) {
   for (const patch of patches) {
     const invalid = { ...s, workshopShift: { ...s.workshopShift, ...patch } }
     assert.equal(Slot.decode(JSON.stringify(invalid)), null, JSON.stringify(patch))
   }
 }
+function workOrder(s: State) {
+  const job = required(s.workshopShift)
+  assert('steps' in job)
+  return job
+}
+function phase(s: State) {
+  const job = required(s.workshopShift)
+  assert('phase' in job)
+  return job.phase
+}
 const origin = base()
-assert.equal(Slot.decode(JSON.stringify(origin)).workshopShift, undefined)
+assert.equal(required(Slot.decode(JSON.stringify(origin))).workshopShift, undefined)
 assert.equal(M.issue(origin, M.ticket(origin, 'lamp')), '')
 for (const state of [
   base(7 * H - 1),
   base(19 * H),
   base(10 * H, 6),
   base(10 * H, 2),
-  { ...origin, job: {} },
+  Object.assign({ ...origin }, { job: {} }),
   { ...origin, loaded: true },
   { ...origin, rest: -1 },
-  { ...origin, workload: { hand: 96, back: 0, focus: 0 } },
-  { ...origin, metabolism: { ...origin.metabolism, ban: origin.t + H } },
-  { ...origin, bench: {} },
-  { ...origin, shift: {} },
-  { ...origin, cooking: {} },
-  { ...origin, galleyShift: {} },
-  { ...origin, barShift: {} },
-  { ...origin, laundryShift: {} },
+  Object.assign({ ...origin }, { workload: { hand: 96, back: 0, focus: 0 } }),
+  Object.assign({ ...origin }, { metabolism: { ...origin.metabolism, ban: origin.t + H } }),
+  Object.assign({ ...origin }, { bench: {} }),
+  Object.assign({ ...origin }, { shift: {} }),
+  Object.assign({ ...origin }, { cooking: {} }),
+  Object.assign({ ...origin }, { galleyShift: {} }),
+  Object.assign({ ...origin }, { barShift: {} }),
+  Object.assign({ ...origin }, { laundryShift: {} }),
 ])
   reject(state, 'workshop', 'take', 'wheel')
 for (const cmd of [
@@ -93,37 +106,43 @@ for (const cmd of [
 ])
   reject(first, ...cmd)
 const wheel = M.current(first)
-function raise(s) {
+function raise(s: State) {
   const q = M.current(s)
+  assert.ok(q != null)
   const a = step(s, 'pad', String(q.slot))
   const b = step(a, 'lift', String(q.height))
   const c = step(b, 'light', '0')
   return q.dirty ? step(c, 'wipe', '0') : c
 }
-function remove(s) {
-  const q = M.current(s)
+function remove(s: State) {
+  const q = required(M.current(s))
   for (const i of q.id === 'wheel' ? [0, 2, 1, 3] : q.strip.keys()) s = step(s, 'remove', String(i))
   return s
 }
-function dismantle(s) {
+function dismantle(s: State) {
   s = remove(step(s, 'diagnose'))
-  return step(s, 'part', String(M.current(s).match))
+  return step(s, 'part', String(required(M.current(s)).match))
 }
 const raised = raise(first)
 reject(first, 'workshop', 'probe', '0.vibe')
 reject(raised, 'workshop', 'probe', '0.meter')
 reject(raised, 'workshop', 'probe', '1')
+assert.ok(wheel != null)
 const normal = step(raised, 'probe', String(1 - wheel.fault))
 reject(normal, 'workshop', 'diagnose')
 reject(step(raised, 'probe', String(wheel.fault)), 'workshop', 'diagnose')
 reject(normal, 'workshop', 'probe', String(1 - wheel.fault))
 const measured = step(normal, 'probe', String(wheel.fault))
 const miss = step(measured, 'diagnose', String(1 - wheel.fault))
-assert.equal(M.replay(miss.workshopShift, wheel).diagnosed, false)
+assert.ok(miss.workshopShift != null)
+assert.equal(required(M.replay(workOrder(miss), wheel)).diagnosed, false)
 const bench = dismantle(measured)
 assert.equal(bench.workMinutes, 12)
 assert.equal(bench.t - origin.t, 12 * 60)
+assert.ok(bench.workload != null)
 assert.ok(bench.workload.hand > 0)
+assert.ok(bench.physio != null)
+assert.ok(origin.physio != null)
 assert.ok(bench.physio.reserve < origin.physio.reserve)
 for (const cmd of [
   ['clip', '01'],
@@ -143,11 +162,19 @@ for (const cmd of [
   ['diagnose'],
 ])
   reject(bench, 'workshop', ...cmd)
+assert('weights' in wheel.start)
 const failed = step(bench, 'clip', String(wheel.start.target.indexOf(0)))
 reject(failed, 'workshop', 'fit', '0')
 const wrong = step(step(failed, 'seat'), 'dial', String((wheel.gauge.set + 1) % 4))
 const fastened = step(step(wrong, 'dial', String(wheel.gauge.set)), 'fit', '0')
-const state = (s) => M.replay(s.workshopShift, M.current(s))
+function state(s: State) {
+  return required(M.replay(workOrder(s), M.current(s)))
+}
+function dents(s: State) {
+  const board = state(s)
+  assert('dents' in board)
+  return board.dents
+}
 assert.match(state(step(wrong, 'fit', '0')).error, /铭牌/)
 reject(wrong, 'workshop', 'dial', String(state(wrong).dial))
 reject(fastened, 'workshop', 'dial', String(state(wrong).dial))
@@ -163,12 +190,14 @@ assert.ok(!state(again).clean)
 assert.match(state(again).error, /红珠/)
 assert.equal(again.l.cash, origin.l.cash)
 const mark = step(again, 'chalk')
-assert.equal(state(mark).mark[0], 'pluck')
+assert.equal(required(state(mark).mark)[0], 'pluck')
 reject(mark, 'workshop', 'chalk')
 const reset = step(mark, 'reset')
 assert.ok(!state(reset).clean)
 assert.equal(state(reset).mark, null)
-assert.deepEqual(state(reset).weights, Array(6).fill(0))
+const resetBoard = state(reset)
+assert('weights' in resetBoard)
+assert.deepEqual(resetBoard.weights, Array<number>(6).fill(0))
 invalid(
   mark,
   { at: 0 },
@@ -180,7 +209,7 @@ invalid(
   { steps: [['quit', '']] },
   { steps: [['probe', 0]] },
   { steps: [['constructor', '0']] },
-  { steps: Array(721).fill(['test', '']) }
+  { steps: Array<[string, string]>(721).fill(['test', '']) }
 )
 assert.equal(Slot.decode(JSON.stringify({ ...mark, t: mark.t + 1 })), null)
 assert.equal(Slot.decode(JSON.stringify({ ...mark, loc: 6 })), null)
@@ -191,31 +220,32 @@ assert.equal(quit.l.cash, origin.l.cash)
 assert.equal(quit.t, reset.t + 60)
 assert.deepEqual(M.ticket(quit, 'wheel'), wheel)
 assert.ok(M.again(quit, wheel))
-function solve(s) {
+function solve(s: State) {
   let n = 0
-  const q = M.current(s)
+  const q = required(M.current(s))
   while (M.check(q.id, state(s))) {
-    const [action, i] = M.hint(q.id, state(s))
+    assert.ok(q != null)
+    const [action, i] = required(M.hint(q.id, state(s)))
     s = step(s, action, String(i))
     assert.ok(++n <= 25)
   }
   return s
 }
-function assemble(s) {
-  const q = M.current(s)
+function assemble(s: State) {
+  const q = required(M.current(s))
   if (!state(s).seated) s = step(s, 'seat')
   if (state(s).dial !== q.gauge.set) s = step(s, 'dial', String(q.gauge.set))
   for (const i of q.id === 'wheel' ? [0, 2, 1, 3] : [0, 1]) s = step(s, 'fit', String(i))
   return s
 }
-function ready(s, id) {
+function ready(s: State, id: string) {
   const q = M.ticket(s, id)
   const p = step(step(raise(step(s, 'take', id)), 'probe', '0'), 'probe', '1')
   assert.deepEqual(M.current(p), q)
   return dismantle(p)
 }
 const done = assemble(solve(reset))
-function deliver(s) {
+function deliver(s: State) {
   const ok = step(s, 'test')
   if (!ok.workshopShift) return ok
   assert.equal(ok.l.cash, s.l.cash)
@@ -225,7 +255,7 @@ function deliver(s) {
 const paid = deliver(done)
 const retry = deliver(assemble(solve(ready(quit, 'wheel'))))
 assert.equal(retry.l.cash, origin.l.cash + 900)
-assert.ok(!M.again(retry, M.ticket({ ...retry, t: retry.t + D }, 'wheel')))
+assert.ok(!M.again(retry, required(M.ticket({ ...retry, t: retry.t + D }, 'wheel'))))
 for (const patch of [
   { id: 'workshop/1/unknown' },
   { id: 'workshop/2/wheel' },
@@ -235,7 +265,7 @@ for (const patch of [
   { kind: 'cash' },
 ]) {
   const corrupt = structuredClone(paid)
-  Object.assign(corrupt.l.entries.at(-1), patch)
+  Object.assign(required(corrupt.l.entries.at(-1)), patch)
   corrupt.l.cash += (patch.amount || 900) - 900
   assert.equal(Slot.decode(JSON.stringify(corrupt)), null, JSON.stringify(patch))
 }
@@ -254,21 +284,22 @@ const overtime = deliver(assemble(solve(step(ready(tooLate, 'wheel'), 'chalk')))
 assert.equal(overtime.t, deadline)
 assert.equal(overtime.workshopShift, undefined)
 assert.equal(overtime.l.cash, origin.l.cash)
-const carTypes = new Set()
+const carTypes = new Set<number>()
 for (const seed of [2030, '北岸红桶']) {
   for (let day = 0; day < 4; day++) {
     let s = base(day * D + 10 * H, 0, seed)
     const cash = s.l.cash
     for (const id of M.ids) {
       const q = M.ticket(s, id)
+      assert.ok(q != null)
       carTypes.add(q.skin)
       s = ready(s, id)
       if (id === 'panel') {
-        const before = state(s).dents
+        const before = dents(s)
         s = step(s, 'press', '4')
-        assert.equal(before.filter((v, i) => v !== state(s).dents[i]).length, 5)
+        assert.equal(before.filter((v, i) => v !== dents(s)[i]).length, 5)
         s = step(s, 'press', '4')
-        assert.deepEqual(before, state(s).dents)
+        assert.deepEqual(before, dents(s))
       }
       if (id === 'latch') {
         reject(s, 'workshop', 'rail', '0')
@@ -285,17 +316,20 @@ for (const seed of [2030, '北岸红桶']) {
       assert.equal(slipped.t - s.t, 120)
       s = step(slipped, 'dial', String(q.gauge.set))
       if (id === 'lamp') {
-        assert.ok(state(s).lit)
+        const lamp = state(s)
+        assert('lit' in lamp)
+        assert.ok(lamp.lit)
         s = step(s, 'fit', '1')
         assert.match(state(s).error, /灯座/)
         s = step(step(s, 'fit', '0'), 'unfit')
       }
       const completed = assemble(s)
-      invalid(completed, { steps: [...completed.workshopShift.steps, ['test', ''], ['deliver', '']] })
+      assert.ok(completed.workshopShift != null)
+      invalid(completed, { steps: [...workOrder(completed).steps, ['test', ''], ['deliver', '']] })
       s = deliver(completed)
       assert.equal(s.workshopShift, undefined)
-      assert.equal(s.l.entries.at(-1).amount, (q.wage + 3) * 100)
-      assert.equal(s.trail.at(-1).kind, 'work')
+      assert.equal(required(s.l.entries.at(-1)).amount, (q.wage + 3) * 100)
+      assert.equal(required(s.trail.at(-1)).kind, 'work')
       assert.equal(s.door, 0)
     }
     assert.equal(s.l.cash, cash + 5600)
@@ -309,7 +343,9 @@ for (let i = 0; i < 320; i++) {
   const s = { ...origin, seed: i < 160 ? 2030 + i : WorldSeed.parse('厂' + i), t: (i % 100) * D + 10 * H }
   for (const id of M.ids) {
     const q = M.ticket(s, id)
-    const p = {
+    const p: ReturnType<typeof workOrder> = {
+      id,
+      at: s.t,
       steps: [
         ['probe', '0'],
         ['probe', '1'],
@@ -317,22 +353,27 @@ for (let i = 0; i < 320; i++) {
       ],
     }
     let u = M.replay(p, q)
+    assert.ok(u != null)
     assert.ok(M.check(id, u))
     assert.doesNotMatch(M.check(id, u), /undefined/)
     while (M.check(id, u)) {
-      p.steps.push(M.hint(id, u).map(String))
+      assert.ok(u != null)
+      const [action, index] = required(M.hint(id, u))
+      p.steps.push([action, String(index)])
+      assert.ok(q != null)
       assert.ok(p.steps.length <= q.start.moves + 3, id)
-      u = M.replay(p, q)
+      u = required(M.replay(p, q))
       assert.doesNotMatch(M.check(id, u), /undefined/)
     }
   }
 }
-const nextAction = require('./workshop-service.ts').default
-const proceed = (s) => step(s, ...nextAction(s))
-function quoted(s) {
+const proceed = (s: State) => step(s, ...nextAction(s))
+function quoted(s: State) {
   const trace = proceed(s)
-  if (trace.workshopShift.phase === 'quote') return trace
-  assert.equal(trace.workshopShift.phase, 'review')
+  if (phase(trace) === 'quote') return trace
+  assert.ok(trace.workshopShift != null)
+  assert.equal(phase(trace), 'review')
+  assert.ok(s.workshopShift != null)
   assert.equal(trace.t, s.workshopShift.at + 240)
   reject(trace, 'workshop', 'authorize')
   const { extra, invoice } = M.order(trace)
@@ -341,13 +382,15 @@ function quoted(s) {
   assert.equal(step(trace, 'quit').l.cash, s.l.cash)
   const quote = proceed(trace)
   assert.deepEqual(step(trace, 'strike', 'shop'), quote)
-  assert.equal(quote.workshopShift.phase, 'quote')
+  assert.ok(quote.workshopShift != null)
+  assert.equal(phase(quote), 'quote')
   assert.equal(quote.l.cash, s.l.cash)
   return quote
 }
-function observe(s) {
+function observe(s: State) {
   const q = M.order(s)
-  assert.equal(s.workshopShift.phase, 'opened')
+  assert.ok(s.workshopShift != null)
+  assert.equal(phase(s), 'opened')
   reject(s, 'workshop', 'install', String((q.size + 1) % 3))
   reject(s, 'workshop', 'authorize')
   reject(s, 'workshop', 'collect')
@@ -355,14 +398,15 @@ function observe(s) {
   const part = proceed(s)
   reject(part, 'workshop', 'secure', String(1 - q.slot))
   const repaired = proceed(part)
-  assert.equal(repaired.workshopShift.phase, 'repaired')
+  assert.ok(repaired.workshopShift != null)
+  assert.equal(phase(repaired), 'repaired')
   assert.equal(repaired.l.cash, s.l.cash)
   return repaired
 }
-function recheck(s) {
+function recheck(s: State) {
   reject(s, 'workshop', 'verify')
   let t = step(s, 'push')
-  if (t.workshopShift.phase === 'snag') {
+  if (phase(t) === 'snag') {
     reject(t, 'workshop', 'verify')
     reject(t, 'workshop', 'correct', String(M.order(t).slot))
     t = proceed(t)
@@ -372,14 +416,14 @@ function recheck(s) {
 for (const [loc, hours, price, minutes] of [
   [0, [7, 19], 95, 35],
   [6, [6, 16], 66, 70],
-]) {
-  const at = (t) => ({ ...base(D + t, loc), door: 5 })
+] as const) {
+  const at = (t: number) => ({ ...base(D + t, loc), door: 5 })
   const start = at(hours[0] * H)
   reject(at(hours[0] * H - 1), 'workshop', 'inspect')
   reject(at(hours[1] * H), 'workshop', 'inspect')
-  reject({ ...start, parking: { hold: {} } }, 'workshop', 'inspect')
+  reject(Object.assign({ ...start }, { parking: { hold: {} } }), 'workshop', 'inspect')
   reject({ ...start, loaded: true }, 'workshop', 'inspect')
-  reject({ ...start, garage: { type: 'none' } }, 'workshop', 'inspect')
+  reject(Object.assign({ ...start }, { garage: { type: 'none' } }), 'workshop', 'inspect')
   const sight = step(start, 'inspect')
   reject(sight, 'workshop', 'trace', String(1 - M.order(sight).slot))
   reject(sight, 'workshop', 'authorize')
@@ -422,17 +466,17 @@ for (const [loc, hours, price, minutes] of [
   assert.equal(closed.t, late.t + minutes * 60)
   assert.equal(closed.door, 0)
 }
-const trouble = (variant = 0, t = 10 * H, until = D, loc = 9) => ({
+const trouble = (variant = 0, t = 10 * H, until = D, loc = 9): State => ({
   ...base(t, loc),
   door: 3,
   schedule: [{ type: 'tire', key: '1-tire', variant, at: 0, until, major: true }],
 })
-const request = (s) => step(s, 'call', '1-tire')
+const request = (s: State) => step(s, 'call', '1-tire')
 reject(origin, 'workshop', 'call', '1-tire')
 reject(trouble(0, D), 'workshop', 'call', '1-tire')
-reject({ ...trouble(), garage: { type: 'none' } }, 'workshop', 'call', '1-tire')
+reject(Object.assign({ ...trouble() }, { garage: { type: 'none' } }), 'workshop', 'call', '1-tire')
 reject({ ...trouble(), loaded: true }, 'workshop', 'call', '1-tire')
-reject({ ...trouble(), parking: { hold: {} } }, 'workshop', 'call', '1-tire')
+reject(Object.assign({ ...trouble() }, { parking: { hold: {} } }), 'workshop', 'call', '1-tire')
 reject({ ...trouble(), cleared: ['1-tire'] }, 'workshop', 'call', '1-tire')
 reject(
   { ...trouble(), schedule: [{ key: '1-tire', type: 'pipes', major: true, at: 0, until: D }] },
@@ -449,7 +493,8 @@ for (const [variant, price, min] of [
   if (variant !== 1) s.items.tool = true
   for (const how of ['self', 'cash', '']) reject(s, 'resolve', '1-tire', how)
   const curb = request(s)
-  assert.equal(curb.workshopShift.phase, 'arrived')
+  assert.ok(curb.workshopShift != null)
+  assert.equal(phase(curb), 'arrived')
   assert.equal(curb.t, s.t + 300)
   assert.equal(step(curb, 'quit').t, curb.t + 60)
   invalid(curb, { key: '2-tire' }, { lot: 2 }, { phase: 'quote' }, { zone: 4 }, { id: 'owner' })
@@ -471,7 +516,7 @@ for (const [variant, price, min] of [
   assert.equal(Slot.decode(JSON.stringify({ ...fixed, workshopShift: undefined })), null)
   assert.equal(Slot.decode(JSON.stringify({ ...fixed, workshopShift: undefined, cleared: ['1-tire'] })), null)
   const missing = structuredClone(fixed)
-  delete missing.l.entries.find((e) => e.roadside).roadside
+  delete required(missing.l.entries.find((e) => e.roadside)).roadside
   assert.equal(Slot.decode(JSON.stringify(missing)), null)
   for (const action of ['inspect', 'authorize', 'quit', 'collect', 'take']) reject(fixed, 'workshop', action)
   const verified = step(fixed, 'verify')
@@ -483,7 +528,7 @@ for (const [variant, price, min] of [
   assert.equal(collected.l.cash, fixed.l.cash)
   assert.deepEqual(collected.cleared, ['1-tire'])
   const repeated = structuredClone(collected)
-  repeated.l.entries.push({ ...repeated.l.entries.find((e) => e.roadside), id: 'pay99999' })
+  repeated.l.entries.push({ ...required(repeated.l.entries.find((e) => e.roadside)), id: 'pay99999' })
   assert.equal(Slot.decode(JSON.stringify(repeated)), null)
   assert.deepEqual(W.issues(collected), [])
   reject(collected, 'workshop', 'call', '1-tire')
@@ -507,11 +552,11 @@ for (const [variant, price, min] of [
 }
 const debt = W.step(W.create(2030, 'start', false, { savings: 700, months: 0 }), 'leave').s
 const ledgerApi = {
-  note(s, title, text) {
+  note(s: State, title: string, text: string) {
     s.history.push({ at: s.t, title, text })
   },
 }
-debt.t = Benefits.status(debt).next
+debt.t = required(Benefits.status(debt).next)
 Solvency.assess(debt, ledgerApi)
 debt.t = Solvency.deadline(debt) - 15 * 60
 debt.lastRest = debt.t - 4 * H
@@ -527,8 +572,9 @@ console.log('北岸四种工单、逐车调档、返工计件、两处尾门委�
 for (const zone of [0, 6]) {
   const owner = { ...base(10 * H, zone), door: 4 }
   const cents = M.garage(owner).price * 100
-  const funds = (amount) => {
+  const funds = (amount: number) => {
     const s = structuredClone(owner)
+    assert.ok(s.l.notes != null)
     assert.ok(Ledger.post(s.l, 'wallet-test', '上笔消费', amount - s.l.cash, s.t, -s.l.notes))
     return quoted(step(s, 'inspect'))
   }
@@ -559,12 +605,15 @@ for (const zone of [0, 6]) {
 }
 const archived = structuredClone(raised)
 const oldTicket = M.current(archived)
+assert.ok(archived.workshopShift != null)
+assert('steps' in archived.workshopShift)
 delete archived.workshopShift.prefix
 archived.workshopShift.steps = []
 assert.equal(archived.t, origin.t + 240)
 assert.ok(Slot.decode(JSON.stringify(archived)))
 const resumed = step(archived, 'probe', '1')
-assert.equal(resumed.workshopShift.prefix, 0)
+assert.ok(resumed.workshopShift != null)
+assert.equal(workOrder(resumed).prefix, 0)
 reject(resumed, 'workshop', 'probe', '0')
 invalid(
   resumed,
@@ -574,8 +623,8 @@ invalid(
   { prefix: 2 },
   { steps: [['probe', '0.driver']] }
 )
-assert.equal(M.replay(resumed.workshopShift, oldTicket).examined[0], 1)
-const past = {
+assert.equal(required(M.replay(workOrder(resumed), oldTicket)).examined[0], 1)
+const past: State = {
   ...archived,
   t: origin.t + 9 * 60,
   workMinutes: 9,
@@ -596,9 +645,10 @@ const wet = Array.from({ length: 30 }, (_, d) => ({
   t: d * D + 10 * H,
   lastMeal: d * D + 10 * H,
   lastRest: d * D + 3 * H,
-})).find((s) => M.ticket(s, 'panel').dirty)
+})).find((s) => required(M.ticket(s, 'panel')).dirty)
 assert.ok(wet)
 const wetTicket = M.ticket(wet, 'panel')
+assert.ok(wetTicket != null)
 const up = step(
   step(step(step(wet, 'take', 'panel'), 'pad', String(wetTicket.slot)), 'lift', String(wetTicket.height)),
   'light',
@@ -606,10 +656,11 @@ const up = step(
 )
 reject(up, 'workshop', 'probe', '0.stripe')
 assert.ok(ticketDry(step(up, 'wipe', '0')))
-function ticketDry(s) {
-  return M.replay(s.workshopShift, M.current(s)).dry
+function ticketDry(s: State) {
+  assert.ok(s.workshopShift != null)
+  return state(s).dry
 }
-const lastDay = {
+const lastDay: State = {
   ...base(W.end - 99 * 60, 9),
   schedule: [{ type: 'tire', major: true, key: '100-tire', variant: 0, at: W.end - 6 * H, until: W.end }],
 }
