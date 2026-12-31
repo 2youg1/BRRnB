@@ -20,7 +20,7 @@ type Services = {
   Tracks?: readonly Track[]
   Rhinitis: RhinitisApi
   Radio: { status(): { volume: number } }
-  FilmScene: { prefs: FilmPreferences }
+  FilmScene?: { prefs: FilmPreferences }
 }
 export function createConsoleDeck(services: Services) {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -160,7 +160,7 @@ export function createConsoleDeck(services: Services) {
       '<fieldset class="cd-film" aria-label="昼夜影调"' +
       (cfg.neutral ? ' disabled' : '') +
       '>' +
-      Film.controls(services.FilmScene.prefs) +
+      Film.controls(services.FilmScene?.prefs ?? Film.load()) +
       '</fieldset></section><section class="cd-storage" aria-label="本地存档">' +
       '<div class="cd-tape' +
       (saved ? '' : ' cd-empty') +

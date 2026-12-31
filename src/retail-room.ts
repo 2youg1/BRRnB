@@ -34,7 +34,10 @@ type Services = Pick<Parameters<typeof createRetail>[0], 'Provisions' | 'Garage'
   W: { weather(s: State): { sky: string; temp: number }; zones: readonly (readonly [string, ...unknown[]])[] }
   Outfit: { unique(id: string): boolean }
   Aisle: { art(item: Good, small: boolean): string }
-  Sections: { section(id: string): { department: string; aisle: string }; departments: readonly string[] }
+  Sections: {
+    section(id: string): { department: string; aisle: string } | undefined
+    departments: readonly string[]
+  }
 }
 export function createRetailRoom(services: Services) {
   const R = services.Retail,
@@ -240,8 +243,8 @@ export function createRetailRoom(services: Services) {
       q.group,
       q.id,
       q.group === '五金' ? q.detail : '',
-      services.Sections.section(id).aisle,
-      services.Sections.section(id).department,
+      services.Sections.section(id)?.aisle ?? '',
+      services.Sections.section(id)?.department ?? '',
     ]
       .join(' ')
       .toLowerCase()
@@ -418,7 +421,7 @@ export function createRetailRoom(services: Services) {
       r = R.shelves(s)[p.rack]
     const keys = new Map<string, number>()
     for (const [i, id] of r.ids.entries()) {
-      const name = p.store === 'depot' ? product(s, id).name : services.Sections.section(id).aisle
+      const name = p.store === 'depot' ? product(s, id).name : (services.Sections.section(id)?.aisle ?? '')
       if (!keys.has(name)) keys.set(name, Math.floor(i / size()))
     }
     return (
@@ -439,7 +442,7 @@ export function createRetailRoom(services: Services) {
     const facts = 'nutrients' in q ? services.Provisions.packageFacts(q) : null
     const sale = q.id === 'b32' || /临期/.test(q.group ?? '')
     const age = q.days ? '标期 ' + q.days + ' 天' : ''
-    const line = services.Provisions.item(q.id) ? services.Sections.section(q.id).aisle : '门市'
+    const line = services.Provisions.item(q.id) ? (services.Sections.section(q.id)?.aisle ?? '') : '门市'
     const amount = q.grams ? q.grams + (liquid(q) ? ' mL' : ' g') : ''
     const tool = q.group === '五金' ? (services.Outfit.unique(q.id) ? '只备一件' : '可分批备货') : ''
     const data = [amount, age, unit(q), tool].filter(Boolean).join(' · ')

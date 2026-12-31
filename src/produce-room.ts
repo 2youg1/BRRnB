@@ -30,7 +30,7 @@ type Services = {
   Provisions: Provisions
   Pantry: ReturnType<typeof createPantry>
   Grocer: ReturnType<typeof createGrocer>
-  Sections: { section(id: string): { aisle: string } }
+  Sections: { section(id: string): { aisle: string } | undefined }
   Aisle: { art(q: { id: string }, small: boolean): string; facts(s: State, q: Goods): string }
   W: { weather(s: State): { temp: number; sky: string }; forecast(s: State): { storm: boolean } }
   htmlText(this: void, v: string): string
@@ -120,7 +120,7 @@ export function createProduceRoom(services: Services) {
   }
   function stock(s: State, rack = s.produceShift.rack) {
     const ids = P.racks(s)[rack]
-    const group = (id: string) => services.Sections.section(id).aisle
+    const group = (id: string) => services.Sections.section(id)?.aisle ?? ''
     const groups = [...new Set(ids.map(group))]
     const visible = ids.filter((id) => (!filter || group(id) === filter) && (!query || matches(id, query)))
     const list = visible.map((id) => P.goods(s, id))
@@ -130,7 +130,7 @@ export function createProduceRoom(services: Services) {
     return { groups, list }
   }
   const matches = (id: string, str: string) =>
-    [product(id).name, services.Sections.section(id).aisle, id].some((v) => v.includes(str))
+    [product(id).name, services.Sections.section(id)?.aisle ?? '', id].some((v) => v.includes(str))
   const lookup = (s: State) => P.racks(s).findIndex((row) => row.some((id) => matches(id, query)))
   const stamp = (p: ProduceShift) => (p.rack >= 0 ? P.sellers[p.rack] : '')
   function tale() {

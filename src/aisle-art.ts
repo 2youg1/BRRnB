@@ -66,7 +66,8 @@ export const svg = (name: string, size: string, drawing: string) =>
   '</svg>'
 export const rails = (x: number, y: number, w: number, h: number) =>
   'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h-' + w + 'z'
-export function art(item: { icon?: string; id: string }, quick = false) {
+export function art(item: { icon?: string; id: string } | null, quick = false) {
+  if (!item) return ''
   const key = item.icon || item.id
   const raster = quick === true && typeof document !== 'undefined'
   const cached = (raster ? rasterCache : printCache).get(key)

@@ -537,7 +537,7 @@ export function createKitbag(services: Services) {
       next.focus()
     }
   }
-  function choice(ui: Ui, entry: Choice) {
+  function choice(ui: Pick<Ui, 'act'>, entry: Choice) {
     const { go, title, detail, value, reason } = entry
     const text =
       '<span><b>' +
@@ -553,7 +553,7 @@ export function createKitbag(services: Services) {
   function signal(notice?: string) {
     return notice ? '<span class="kb-air-news" role="status">' + notice + '</span>' : ''
   }
-  function critical(ui: Ui, action: Choice | false | undefined, notice?: string) {
+  function critical(ui: Pick<Ui, 'act'>, action: Choice | false | undefined, notice?: string) {
     return action ? '<div class="kb-critical">' + signal(notice) + choice(ui, action) + '</div>' : ''
   }
   function pouchArt(active: boolean) {
@@ -591,7 +591,7 @@ export function createKitbag(services: Services) {
       'kb-pouch-icon'
     )
   }
-  function lookup(s: State, ui: Ui, topic: string) {
+  function lookup(s: State, ui: Pick<Ui, 'act'>, topic: string) {
     if (!ready(s)) return ''
     const { note, ask } = services.AskDesk.sources(s, topic)
     if (!note && !ask) return ''
@@ -602,7 +602,7 @@ export function createKitbag(services: Services) {
       '</div>'
     )
   }
-  function warmers(s: State, ui: Ui, key = 'counter') {
+  function warmers(s: State, ui: Pick<Ui, 'act'>, key = 'counter') {
     if (!services.LocalHeat || s.mode !== 'city') return ''
     const { label, notice, level = 0, actions = [] } = services.LocalHeat.options(s)
     const active = actions.some((v) => v.go === 'heatkit:stop:all')
@@ -631,7 +631,7 @@ export function createKitbag(services: Services) {
       '</details></section>'
     )
   }
-  function controls(s: State, ui: Ui, open = false) {
+  function controls(s: State, ui: Pick<Ui, 'act'>, open = false) {
     if (!car(s) || !services.CabinAir) return ''
     const panel = services.CabinAir.panel(s)
     if (!panel) return ''
