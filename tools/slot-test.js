@@ -61,7 +61,7 @@ same(open().value, start)
 full = false
 spare = true
 assert.equal(recovered.write(packed), true)
-assert.equal(recovered.notice, '')
+assert.match(recovered.notice, /备用副本.*当前进度已保存/)
 same(open().value, packed)
 assert.equal(memory.has(backup), false)
 spare = false
