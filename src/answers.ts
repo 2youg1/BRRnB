@@ -1,3 +1,10 @@
+import type { LibraryApi } from './library'
+import type { MetabolismApi } from './metabolism'
+import type { WinterApi } from './winter'
+import type { ConditioningApi } from './conditioning'
+import type { ClinicApi } from './clinic'
+import type { Good as Item } from './grocer-state'
+import { required } from './garage-state.ts'
 import type { WorldState } from './state'
 import type { Chat, Reply } from './assistant'
 import type { createPlatform } from './platform'
@@ -10,7 +17,6 @@ type Link = { title: string; go: string }
 type Details = [text: string, suggestions?: string[], links?: Link[], id?: string]
 type Selection = { id: string; qty: number }
 type Channel = { id: string; name: string; open: boolean; reason: string }
-type Lot = { qty: number; key: string; left?: number; opened?: number; until: number; printed: number }
 type Nutrient =
   | 'kcal'
   | 'carbs'
@@ -24,61 +30,22 @@ type Nutrient =
   | 'caffeine'
   | 'alcohol'
   | 'water'
-type Nutrition = Record<Nutrient, number>
-type Food = {
-  name: string
-  id?: string
-  nutrients?: Nutrition
-  grams?: number
-  steep?: boolean
-  spicy?: boolean
-  detail?: string
-  water?: number
-  caffeine?: number
-  alcohol?: number
+type Food =
+  | Item
+  | (Partial<Pick<Item, 'detail' | 'steep' | 'caffeine' | 'spicy' | 'alcohol' | 'grams'>> & {
+      id?: never
+      name: string
+      nutrients: Item['nutrients']
+    })
+type Serving = {
+  x: { nutrients: Item['nutrients']; grams?: number; caffeine?: number; alcohol?: number; water?: number }
+  qty: number
 }
-type Item = Food & {
-  id: string
-  kind: string
-  group: string
-  days: number
-  price: number
-  detail: string
-  kitchen?: boolean
-}
-type Place = {
-  open: boolean
-  covered: boolean
-  name: string
-  zone: number
-  fee: number
-  until: number
-  reason: string
-}
-type Site = {
-  loc: number
-  name: string
-  nose: number
-  review: number
-  visit: number
-  price: number
-  open: number
-  close: number
-}
-type Order = { loc: number; stage: string; keys: string[] }
-type Test = { loc: number; t: number; gap: number }
-type Result = { note: string; label: string; value: number; unit: string; flag: boolean; key: string }
+type Place = Extract<ReturnType<Dependencies['Winter']['quote']>, { name: string }>
+type Site = NonNullable<ReturnType<Dependencies['Clinic']['site']>>
+type Test = ReturnType<Dependencies['Clinic']['reports']>[number]
+type Result = ReturnType<Dependencies['Conditioning']['items']>[number]
 type Nose = { consult: number; plan: number }
-type Box = {
-  qty?: number
-  sku?: string
-  name: string
-  at: number
-  heat: string
-  reheated?: number
-  entry: { kind: string }
-  reheat?: { fee: number; name: string; min: number; reason: string }
-}
 type State = WorldState
 type Dependencies = {
   W: {
@@ -98,108 +65,40 @@ type Dependencies = {
   Benefits: {
     reason(s: State): string
     monthly: number
-    status(s: State): { unpaid: number[]; next: number; balance: number; active: boolean; auto: boolean }
+    status(s: State): { unpaid: number[]; next?: number; balance: number; active: boolean; auto: boolean }
   }
-  Provisions: {
-    all: Item[]
-    item(id: string): Item | null
-    has(s: State, id: string): boolean
-    packageFacts(x: Food): { grams: number; rows: [string, string][] } | null
-    portion(s: State, x: Food): Food & { nutrients: Nutrition }
-    powderWater(x: Food): number
-    qty(s: State, id: string): number
-    bag(s: State): {
-      id: string
-      actions: { go: string; title: string; reason?: string; minutes?: number; dark?: boolean }[]
-    }[]
-    payload(s: State): number
-    capacity(s: State): number
-    tip(s: State, x: Item): string
-  }
-  Pantry: { byLabel(a: Lot, b: Lot): number; pick: Record<string, Item>; condition(l?: Lot): string }
-  Grocer: {
-    channels(s: State): Channel[]
-    list(s: State, id: string): (Item & { stock: number })[]
-    quote(s: State, ch: string, id: string): unknown
-    water(s: State): { uses: number; name: string; reason: string; until: number }
-    basket(
-      s: State,
-      ch: string,
-      items: Record<string, number>,
-      coupon?: boolean,
-      express?: boolean
-    ): {
-      coupon?: { threshold: number }
-      subtotal: number
-      total: number
-      fee: number
-      handling: number
-      min: number
-      discount: number
-      reason: string
-      lines?: unknown[]
-    }
-  }
-  Metabolism: {
-    menu: string[]
-    profile(id: string): Nutrition
-    chart(s: State): (Nutrition & { day: number; labels: string[] })[]
-    symptom(s: State): string
-    guidance(s: State): string
-  }
-  Kitchen: {
-    plan(
-      s: State,
-      mode: string,
-      ids: string[]
-    ): {
-      entry?: Food & { water: number }
-      reason: string
-      fee: number
-      cell: number
-      fuel: number
-      min: number
-      name: string
-    }
-    charge(s: State): { reason: string; qty: number; fee: number; min: number }
-    boxes(s: State): Box[]
-  }
-  Resale: {
-    tip(s: State, id: string): string
-    assess(
-      s: State,
-      id: string
-    ): { reason: string; offer: number; condition: number; settlement: { net: number } }
-  }
-  Library: { reference(s: State, key: string): Link }
-  Winter: {
-    kitchen(s: State): {
-      reason: string
-      locked: boolean
-      claimed: boolean
-      limited: boolean
-      start: number
-      finish: number
-    }
-    utility(s: State): { tap: string }
-    held(s: State): { kind: string; zone: number } | null
-    quote(s: State, k: string, n: number, z: number): Place
-  }
+  Provisions: Pick<
+    ReturnType<typeof import('./provisions').createProvisions>,
+    | 'all'
+    | 'item'
+    | 'has'
+    | 'packageFacts'
+    | 'portion'
+    | 'powderWater'
+    | 'qty'
+    | 'bag'
+    | 'payload'
+    | 'capacity'
+    | 'tip'
+  >
+  Pantry: Pick<ReturnType<typeof import('./pantry').createPantry>, 'byLabel' | 'condition' | 'pick'>
+  Grocer: Pick<
+    ReturnType<typeof import('./grocer').createGrocer>,
+    'channels' | 'list' | 'quote' | 'water' | 'basket'
+  >
+  Metabolism: Pick<MetabolismApi, 'menu' | 'profile' | 'chart' | 'symptom' | 'guidance'>
+  Kitchen: Pick<ReturnType<typeof import('./kitchen').createKitchen>, 'plan' | 'charge' | 'boxes'>
+  Resale: Pick<ReturnType<typeof import('./resale').createResale>, 'tip' | 'assess'>
+  Library: Pick<LibraryApi, 'reference'>
+  Winter: Pick<WinterApi, 'kitchen' | 'utility' | 'held' | 'quote'>
   Inn: { bond: number }
-  Repose: { drive(s: State): { feel: string }; presets: number[] }
+  Repose: { drive(s: State): { feel: string }; presets: readonly number[] }
   Rhinitis: { symptom(n: Nose): string }
-  Clinic: {
-    site(s: State, z?: number): Site
-    sites(s: State): Site[]
-    reports(s: State): Test[]
-    order(s: State): Order | null
-    expired(s: State): boolean
-    expires(o: Order): number
-    quote(s: State, action: string): { name: string; price: number; min: number; issue: string }
-    lines(s: State): { selected: boolean }[]
-    symptoms(s: State): string[]
-  }
-  Conditioning: { items(r: Test): Result[] }
+  Clinic: Pick<
+    ClinicApi,
+    'site' | 'sites' | 'reports' | 'order' | 'expired' | 'expires' | 'quote' | 'lines' | 'symptoms'
+  >
+  Conditioning: Pick<ConditioningApi, 'items'>
   Places: { directions(s: State, q: string): Reply | null }
   Garage: { model(s: State): string }
   Energy?: { status(s: State): EnergyReading | null }
@@ -345,7 +244,7 @@ export function createAnswers(deps: Dependencies) {
         [link('看套餐', 'phone')],
       ]
     const items = Object.fromEntries(lines.map((v) => [v.id, v.qty]))
-    const choices = []
+    const choices: { ch: Channel; cart: ReturnType<Dependencies['Grocer']['basket']> }[] = []
     const reasons = []
     const selected = /菜场|菜市/.test(q)
       ? 'market'
@@ -384,9 +283,10 @@ export function createAnswers(deps: Dependencies) {
     choices.sort((a, b) => a.cart.total - b.cart.total || a.cart.min - b.cart.min)
     const { ch, cart } = choices[0]
     const saving = cart.discount ? '，已抵 ¥' + cart.discount : ''
-    const eta = web
-      ? '，含配送 ¥' + cart.fee + '，约 ' + cart.min + ' 分钟送到，另留 ' + cart.handling + ' 分钟收件'
-      : '，结账 ' + cart.min + ' 分钟'
+    const eta =
+      web && 'delivery' in cart
+        ? '，含配送 ¥' + cart.fee + '，约 ' + cart.min + ' 分钟送到，另留 ' + cart.delivery.handling + ' 分钟收件'
+        : '，结账 ' + cart.min + ' 分钟'
     const compare = choices
       .slice(1, 2)
       .map((r) => r.ch.name + ' ¥' + r.cart.total + '。')
@@ -397,7 +297,7 @@ export function createAnswers(deps: Dependencies) {
       choices.slice(0, 2).map((v) => market(v.ch)),
     ]
   }
-  const guide = (s: State, key: string) => deps.Library.reference(s, key)
+  const guide = (s: State, key: string) => required(deps.Library.reference(s, key))
   const shelf =
     /保质|过期|到期|放多久|存多久|能放|保存|保鲜|怎么存|存放|保管|存几天|放几天|囤货|开封|开瓶|开盒|开袋|拆封|变质|坏了|会坏|胀袋|储存/
   function keeping(x: Item) {
@@ -513,7 +413,12 @@ export function createAnswers(deps: Dependencies) {
     const row = deps.Metabolism.chart(s).at(-1)
     if (!row || row.day !== dayOf(s)) return ['知身还没有今天的饮食记录。', [], links]
     const water = '总水分 ' + row.water + ' mL，含食物里的水。'
-    return ['按知身今天到现在的记录估算，' + nutrientText((key) => row[key], q, water), ['下顿配什么菜？'], links]
+    return [
+      '按知身今天到现在的记录估算，' +
+        nutrientText((key) => (key === 'alcohol' || key === 'caffeine' ? NaN : row[key]), q, water),
+      ['下顿配什么菜？'],
+      links,
+    ]
   }
   function nutrition(s: State, lines: Selection[], q: string): Details {
     if (lines.some(({ qty }) => qty < 1)) return ['份数是零，没东西可算。', ['一份呢？'], [food]]
@@ -555,11 +460,11 @@ export function createAnswers(deps: Dependencies) {
         [food, record],
       ]
     }
-    let parts = foods
+    let parts: Serving[] = foods
     let liquid = ''
     let name = names
     const pour = one && first.id ? deps.Provisions.portion(s, first) : null
-    if (pour && pour.grams !== first.grams) {
+    if (pour?.nutrients && pour.grams !== first.grams) {
       if (/[一二两三四五六七八九十\d]杯|一次|每次|每杯|这杯|这次|分杯/.test(q)) {
         parts = [{ x: pour, qty: foods[0].qty }]
         liquid = '按每杯 ' + pour.nutrients.water + ' mL 算。'
@@ -584,9 +489,9 @@ export function createAnswers(deps: Dependencies) {
       parts.reduce(
         (n, { x, qty }) =>
           n +
-          (x.nutrients?.[key] ??
-            (key === 'caffeine' || key === 'alcohol' || key === 'water' ? x[key] : undefined) ??
-            NaN) *
+          ((key === 'alcohol' || key === 'caffeine'
+            ? x[key]
+            : (x.nutrients?.[key] ?? (key === 'water' ? x.water : undefined))) ?? NaN) *
             qty,
         0
       )
@@ -999,8 +904,9 @@ export function createAnswers(deps: Dependencies) {
   }
   function snack(s: State, q: string): Details {
     const protein = /蛋白质|高蛋白|补蛋白/.test(q)
-    const printed = (x: Item) => deps.Provisions.packageFacts(x)?.rows.find(([key]) => key === '蛋白质')?.[1]
-    const perYuan = (x: Item) => Number.parseFloat(printed(x) ?? '') / x.price
+    const printed = (x: { id: string }) =>
+      deps.Provisions.packageFacts(required(item(x.id)))?.rows.find(([key]) => key === '蛋白质')?.[1]
+    const perYuan = (x: { id: string; price: number }) => Number.parseFloat(printed(x) ?? '') / x.price
     const cap = q.match(/(\d{1,3})(?:块|元|以内|以下)/) || q.match(/[¥￥](\d{1,3})/)
     const limit = cap ? Number(cap[1]) : Math.floor(s.l.cash / 100)
     const avail = []
@@ -1061,7 +967,9 @@ export function createAnswers(deps: Dependencies) {
       if (!('delivery' in cart)) continue
       const title = cart.lines.map((v) => v.name).join('配')
       if (!pro && !/肉|蛋|鱼|鸡|虾|豆腐|牛|鸭/.test(title)) continue
-      const protein = pro ? cart.lines.reduce((sum, v) => sum + deps.Metabolism.profile(v.name).protein, 0) : 0
+      const protein = pro
+        ? cart.lines.reduce((sum, v) => sum + required(deps.Metabolism.profile(v.name)).protein, 0)
+        : 0
       options.push({ cart, title, protein })
     }
     options.sort(
@@ -1087,13 +995,14 @@ export function createAnswers(deps: Dependencies) {
   }
   const stamped = (v: { sku?: string; at?: number }) => (v.sku ? '下单 ' : '出锅 ') + when(v.at ?? NaN)
   function bag(s: State): Details {
+    const basic = (key: string): key is keyof typeof deps.Pantry.pick => Object.hasOwn(deps.Pantry.pick, key)
     const boxes = [...deps.Kitchen.boxes(s), ...deps.Platform.food(s)]
       .sort((a, b) => (a.at ?? NaN) - (b.at ?? NaN))
-      .map((v) => v.name + ' × ' + (v.qty || 1) + '（' + stamped(v) + '，' + v.heat + '）')
+      .map((v) => v.name + ' × ' + ('qty' in v ? v.qty || 1 : 1) + '（' + stamped(v) + '，' + v.heat + '）')
     const packed = inventory(s)
       .sort((a, b) => Number(!!b.left) - Number(!!a.left) || deps.Pantry.byLabel(a, b))
       .map((v) => {
-        const x = item(v.key) || deps.Pantry.pick[v.key]
+        const x = basic(v.key) ? deps.Pantry.pick[v.key] : required(item(v.key))
         const date = v.left ? '已开瓶，余 ' + v.left + ' mL' : '标至 ' + when(v.printed)
         return x.name + ' × ' + v.qty + '（' + date + '）'
       })
@@ -1185,7 +1094,7 @@ export function createAnswers(deps: Dependencies) {
       ? '食袋里选「' +
         op.title +
         '」' +
-        (op.minutes ? (op.dark ? '，最长 ' : '，用时 ') + op.minutes + ' 分钟' : '') +
+        (op.minutes ? ('dark' in op && op.dark ? '，最长 ' : '，用时 ') + op.minutes + ' 分钟' : '') +
         '。' +
         (op.reason || '')
       : ''
@@ -1262,8 +1171,12 @@ export function createAnswers(deps: Dependencies) {
       '游戏里的随诊卡能排七天避风路线，花 28 分钟，不收钱。绕开风口和扬尘能减轻不适。' +
       live +
       (blocked
-        ? '公共复诊暂停。补缴后再去，或去新湾自费复诊，¥' + deps.Clinic.site(s, 3).nose + '。'
-        : '复诊另算，松岭 ¥' + deps.Clinic.site(s, 9).nose + '，白塔 ¥' + deps.Clinic.site(s, 19).nose + '。')
+        ? '公共复诊暂停。补缴后再去，或去新湾自费复诊，¥' + required(deps.Clinic.site(s, 3)).nose + '。'
+        : '复诊另算，松岭 ¥' +
+          required(deps.Clinic.site(s, 9)).nose +
+          '，白塔 ¥' +
+          required(deps.Clinic.site(s, 19)).nose +
+          '。')
     return {
       id: 'nose',
       chat: false,
@@ -1334,7 +1247,7 @@ export function createAnswers(deps: Dependencies) {
     if (!items.length) {
       const latest = rows[0]
       return [
-        deps.Clinic.site(s, latest.r.loc).name + '的纸单，' + format(latest) + notice,
+        required(deps.Clinic.site(s, latest.r.loc)).name + '的纸单，' + format(latest) + notice,
         ['上次的随机血糖是多少？', '怎么回诊？'],
         links,
       ]
@@ -1369,7 +1282,7 @@ export function createAnswers(deps: Dependencies) {
     ]
   }
   function desk(s: State, q: string): Details {
-    const [pine, white, bay] = deps.Clinic.sites(s)
+    const [pine, white, bay] = deps.Clinic.sites(s).map((site) => required(site))
     const suspended = overdue(s)
     const order = deps.Clinic.order(s)
     const here = deps.Clinic.site(s)
@@ -1379,7 +1292,7 @@ export function createAnswers(deps: Dependencies) {
       order &&
       /手上|现在|这张|我的单|下一步|未办|划|取消|重复|加项|取药|药房|药单|回诊|开单|领药|检查单|护理单/.test(q)
     ) {
-      const site = deps.Clinic.site(s, order.loc)
+      const site = required(deps.Clinic.site(s, order.loc))
       if (deps.Clinic.expired(s))
         return ['这张门诊单已过期。已做过的检查还在随访夹里，可以带去下次问诊。', questions, links]
       const pending = '这张单在' + site.name + '办理，' + when(deps.Clinic.expires(order)) + ' 前办完。'
