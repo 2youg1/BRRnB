@@ -285,12 +285,13 @@ function visits() {
     const moved = drive(worked, (n + 1) % districts.length)
     assert.ok(!W.orders(moved).some((j) => j.type === 'local'))
     for (const [i, role] of city.roles[n].entries()) {
-      const plan = required(W.visitPlan(s, n, i))
+      const plan = W.visitPlan(s, n, i)
       if (!['meal', 'warm', 'read', 'show', 'board', 'bath'].includes(role)) {
         assert.equal(plan, undefined)
         denied(s, 'visit', n, i)
         continue
       }
+      assert.ok(plan)
       assert.equal(plan.name, city.streets[n][i])
       const t = W.D + plan.start * W.H
       const open = { ...s, t, lastRest: t, lastMeal: t - 3 * W.H, strain: 120 }
@@ -317,22 +318,23 @@ function visits() {
             : role === 'read'
               ? StudyService.visit(open, act)
               : act(open, 'visit', `${n}`, `${i}`)
-      assert.equal(required(next).l.cash, open.l.cash - plan.fee * 100)
-      assert.equal(required(next).t, t + plan.min * 60)
+      assert.ok(next)
+      assert.equal(next.l.cash, open.l.cash - plan.fee * 100)
+      assert.equal(next.t, t + plan.min * 60)
       if (role === 'meal') {
         meals++
         assert.deepEqual([plan.title, plan.fee], city.stalls[n])
-        const dining = required(next).t - Math.min(15, plan.min) * 60
-        assert.equal(required(next).lastMeal, dining)
-        assert.equal(required(required(next).eaten.at(-1)).at, dining)
-        assert.equal(required(required(next).eaten.at(-1)).label, plan.title)
-        assert.equal(required(next).breakDay, undefined)
+        const dining = next.t - Math.min(15, plan.min) * 60
+        assert.equal(next.lastMeal, dining)
+        assert.equal(required(next.eaten.at(-1)).at, dining)
+        assert.equal(required(next.eaten.at(-1)).label, plan.title)
+        assert.equal(next.breakDay, undefined)
       } else {
         breaks++
-        assert.equal(required(next).breakDay, W.day(required(next)))
-        assert.equal(required(next).warmUntil, required(next).t + W.H)
-        assert.equal(required(next).strain, open.strain - plan.rest)
-        assert.equal(required(next).relax, plan.rest)
+        assert.equal(next.breakDay, W.day(required(next)))
+        assert.equal(next.warmUntil, next.t + W.H)
+        assert.equal(next.strain, open.strain - plan.rest)
+        assert.equal(next.relax, plan.rest)
         denied(required(next), 'visit', n, i)
       }
     }
