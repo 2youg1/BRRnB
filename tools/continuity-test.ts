@@ -86,7 +86,10 @@ function boundaries() {
   assert.equal(W.winter(read(inCity)).transfer, false)
   const expired = legacyIce()
   expired.mode = 'end'
-  assert.equal(W.winter(read(expired)).transfer, false)
+  const expiredWindow = Reflect.apply(W.winter, undefined, [W.restore(copy(expired))]) as ReturnType<
+    typeof W.winter
+  >
+  assert.equal(expiredWindow.transfer, false)
 }
 
 function incoming() {
