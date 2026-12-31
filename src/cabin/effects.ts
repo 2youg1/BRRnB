@@ -1,4 +1,8 @@
-export function enamel(section, quad) {
+import type { Point, Quad, Section, Corner } from './shapes'
+import type { Primitives } from './body'
+import type { Water } from './routine'
+type Drinkware = Water & { fill?: number; open?: boolean }
+export function enamel(section: Section, quad: Quad) {
   section('enamel', () => {
     const profile = [
       [0, -0.98, 0, -1],
@@ -13,7 +17,7 @@ export function enamel(section, quad) {
       [0.753, -0.88, -0.43, 1],
       [0, -0.88, 0, 1],
     ]
-    const point = (i, j) => {
+    const point = (i: number, j: number): Corner => {
       const a = (i * Math.PI) / 24,
         [r, y, xN, yN] = profile[j]
       return [
@@ -25,21 +29,29 @@ export function enamel(section, quad) {
       for (let i = 0; i < 48; i++) quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1))
   })
 }
-export function possessions({ box, tube, ball, rod, part, rotY, rotZ }) {
+export function possessions({
+  box,
+  tube,
+  ball,
+  rod,
+  part,
+  rotY,
+  rotZ,
+}: Pick<Primitives, 'box' | 'tube' | 'ball' | 'rod' | 'part' | 'rotY' | 'rotZ'>) {
   const iron = '4c524d',
     silver = 'b7b6ab',
     ink = '252c31',
     khaki = 'c6b591'
-  function loop(r, y, size, c, t) {
-    const at = (i) => [r * Math.cos((i * Math.PI) / 22), y, r * Math.sin((i * Math.PI) / 22)]
+  function loop(r: number, y: number, size: number, c: string, t: number) {
+    const at = (i: number): Point => [r * Math.cos((i * Math.PI) / 22), y, r * Math.sin((i * Math.PI) / 22)]
     for (let i = 0; i < 44; i++) rod(at(i), at(i + 1), size, c, t)
   }
-  function cup(water) {
+  function cup(water: Drinkware) {
     part('enamel', 0, 0.047, 0, 0.124, 0.093, 0.124, 'd2c7ad', 34)
     loop(0.061, 0.092, 0.0027, '213d57', 6)
     loop(0.058, 0.068, 0.0017, '3c535b', 6)
     loop(0.049, 0.006, 0.0023, '413b31', 6)
-    const pt = (i) => [
+    const pt = (i: number): Point => [
       0.053 + 0.034 * Math.sin((Math.PI * i) / 15),
       0.051 + 0.026 * Math.cos((Math.PI * i) / 15),
       0,
@@ -53,7 +65,7 @@ export function possessions({ box, tube, ball, rod, part, rotY, rotZ }) {
       loop(0.049 + y * 0.08, y + 0.001, 0.0009, 'd7bd82', 6)
     }
   }
-  function flask(w) {
+  function flask(w: Drinkware) {
     tube(0, 0.113, 0, 0.053, 0.213, '588084', 34)
     tube(0, 0.009, 0, 0.054, 0.017, ink, 6)
     tube(0, 0.02, 0, 0.0535, 0.007, iron, 6)
@@ -65,7 +77,7 @@ export function possessions({ box, tube, ball, rod, part, rotY, rotZ }) {
       loop(0.053, 0.198, 0.0016, silver, 6)
       loop(0.051, 0.226, 0.0015, iron, 6)
       for (let i = 0; i < 32; i++) {
-        let a = (i * Math.PI) / 16
+        const a = (i * Math.PI) / 16
         box(0.051 * Math.cos(a), 0.239, 0.051 * Math.sin(a), 0.002, 0.017, 0.003, '908776', 6, 0.0005, rotY(-a))
       }
     } else {
@@ -79,7 +91,7 @@ export function possessions({ box, tube, ball, rod, part, rotY, rotZ }) {
     rod([0.052, 0.19, 0], [0.066, 0.103, 0.014], 0.005, ink, 21)
     rod([0.052, 0.182, 0], [0.067, 0.105, 0.014], 0.004, ink, 21)
   }
-  function boots(water) {
+  function boots(water: Drinkware) {
     const wet = water.wet / 100,
       snow = water.melt / 100,
       mud = '453326'
@@ -100,7 +112,7 @@ export function possessions({ box, tube, ball, rod, part, rotY, rotZ }) {
       loopAt(-0.064 + off, 0.222, z)
       box(-0.017 + off, 0.146, z, 0.027, 0.1, 0.06, ink, 21, 0.007, rotZ(-0.3))
       for (let j = 0; j < 6; j++) {
-        const p = (i) => [off + 0.047 - (0.068 * i) / 5, 0.098 + (0.081 * i) / 5, z]
+        const p = (i: number): Point => [off + 0.047 - (0.068 * i) / 5, 0.098 + (0.081 * i) / 5, z]
         const [x, y] = p(j)
         for (const k of [-1, 1]) {
           ball(x, y, z + k * 0.035, 0.012, 0.012, 0.012, '826b48', 6)
@@ -120,12 +132,16 @@ export function possessions({ box, tube, ball, rod, part, rotY, rotZ }) {
         )
       if (wet > 0.08) ball(off, 0.001, z, 0.302 * wet, 0.004, 0.17, '30291f', 35)
     }
-    function loopAt(x, y, z) {
-      const p = (i) => [x + 0.054 * Math.cos((i * Math.PI) / 9), y, z + 0.054 * Math.sin((i * Math.PI) / 9)]
+    function loopAt(x: number, y: number, z: number) {
+      const p = (i: number): Point => [
+        x + 0.054 * Math.cos((i * Math.PI) / 9),
+        y,
+        z + 0.054 * Math.sin((i * Math.PI) / 9),
+      ]
       for (let i = 0; i < 18; i++) rod(p(i), p(i + 1), 0.006, '998166', 21)
     }
   }
-  return (type, w) => (type === 'boots' ? boots(w) : type === 'mug' ? cup(w) : flask(w))
+  return (type: string, w: Drinkware) => (type === 'boots' ? boots(w) : type === 'mug' ? cup(w) : flask(w))
 }
 export const vaporShader = `
 fn steam(ray:vec3f,depth:f32)->f32{

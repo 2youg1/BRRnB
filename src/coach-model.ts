@@ -1,8 +1,8 @@
-import { buildBody } from '../prototypes/cabin/body.js'
-import { lighting as fixtures, drinkLight as cup } from '../prototypes/cabin/fittings.js'
+import { buildBody } from './cabin/body.ts'
+import { lighting as fixtures, drinkLight as cup } from './cabin/fittings.ts'
 import { condition, type circuits, type faces, type FitItem, type Layout } from './cabin/layout.ts'
 import { initial } from './cabin/routine.ts'
-import { kinds, type buildGeometry } from '../prototypes/cabin/shapes.js'
+import { kinds, type buildGeometry } from './cabin/shapes.ts'
 
 type Face = keyof typeof faces
 type Circuit = keyof typeof circuits
@@ -15,10 +15,17 @@ export type CoachCage = { x: number; y: number; z?: number; w: number; d: number
 export type CoachLine = {
   key: Circuit
   pts: readonly (readonly number[])[]
+  length?: number
   spec?: { radius: number }
   error?: string
   short?: number
-  clamps?: readonly { at: readonly number[]; kind: string; axis: readonly number[]; issue?: string }[]
+  clamps?: readonly {
+    at: readonly number[]
+    kind: keyof typeof import('./cabin/spans').fasteners
+    pinIndex?: number
+    axis: readonly number[]
+    issue?: string
+  }[]
 }
 export type CoachEnergy = {
   lines?: readonly CoachLine[]
@@ -72,7 +79,7 @@ export function clothEnds({ parts }: CoachModel) {
   return { front: rear ? other : head, rear: rear ? head : other, middle }
 }
 
-export const coachKinds: readonly CoachKind[] = kinds as CoachKind[]
+export const coachKinds: readonly CoachKind[] = kinds
 function buffers(read: (kind: CoachKind) => Float32Array): Buffers {
   return Object.fromEntries(coachKinds.map((kind) => [kind, read(kind)])) as Buffers
 }

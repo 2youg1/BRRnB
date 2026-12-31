@@ -106,11 +106,16 @@ dialog button,#retry{margin-top:20px;border:1px solid #dfbb8b;color:#ffd49c}
 <script type="importmap">
 {
   "imports": {
+    "../../src/cabin/body.ts": "../../.cache/cabin/body.js",
     "../../src/cabin/clearance.ts": "../../.cache/cabin/clearance.js",
+    "../../src/cabin/effects.ts": "../../.cache/cabin/effects.js",
+    "../../src/cabin/fittings.ts": "../../.cache/cabin/fittings.js",
     "../../src/cabin/layout.ts": "../../.cache/cabin/layout.js",
     "../../src/cabin/motion.ts": "../../.cache/cabin/motion.js",
     "../../src/cabin/routine.ts": "../../.cache/cabin/routine.js",
-    "../../src/cabin/spans.ts": "../../.cache/cabin/spans.js"
+    "../../src/cabin/shapes.ts": "../../.cache/cabin/shapes.js",
+    "../../src/cabin/spans.ts": "../../.cache/cabin/spans.js",
+    "../../src/cabin/textiles.ts": "../../.cache/cabin/textiles.js"
   }
 }
 </script>
@@ -118,15 +123,15 @@ dialog button,#retry{margin-top:20px;border:1px solid #dfbb8b;color:#ffd49c}
 import {cabinFilm} from './film.js'
 let film
 import {acoustics} from './acoustics.js'
-import {vaporShader} from './effects.js'
+import {vaporShader} from '../../src/cabin/effects.ts'
 import {animateScene} from '../../src/cabin/motion.ts'
-import {fabricShader} from './textiles.js'
+import {fabricShader} from '../../src/cabin/textiles.ts'
 import {shadowShader,shadows} from './lighting.js'
 import {stretch} from './pull.js'
 import {createWorkshop} from './workshop.js'
-import {buildGeometry,kinds,clamp,vec,sub,dot,norm,cross,yAxis} from './shapes.js'
-import {buildBody} from './body.js'
-import {lighting,drinkLight,xyz,dx as gridX,dz as gridZ,dy as gridY,base} from './fittings.js'
+import {buildGeometry,kinds,clamp,vec,sub,dot,norm,cross,yAxis} from '../../src/cabin/shapes.ts'
+import {buildBody} from '../../src/cabin/body.ts'
+import {lighting,drinkLight,xyz,dx as gridX,dz as gridZ,dy as gridY,base} from '../../src/cabin/fittings.ts'
 import * as V from '../../src/cabin/layout.ts'
 const $=id=>document.getElementById(id)
 const canvas=$('view')

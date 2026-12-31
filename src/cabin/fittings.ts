@@ -1,25 +1,56 @@
-import { possessions } from './effects.js'
-import { personal } from '../../src/cabin/routine.ts'
-import { hinge, ease } from '../../src/cabin/motion.ts'
-import * as V from '../../src/cabin/layout.ts'
+import type { CoachScene, CoachEnergy, CoachLine, CoachCage } from '../coach-model'
+import type { Basis, Primitives } from './body'
+import { mapPoint, type Point } from './shapes.ts'
+import type { Volume, Water } from './routine'
+type Mounted = V.FitItem | { id: 0; t: 'pack'; f: 'L'; u: number; v: number }
+type WirePoint = readonly number[]
+type Tug = { points: readonly WirePoint[]; mounts: NonNullable<CoachLine['clamps']>; goal: WirePoint }
+type Energy = CoachEnergy & { lines: readonly CoachLine[] }
+export type CabinDrawing = CoachScene & {
+  energy: Energy
+  water: Water
+  open: boolean
+  overview: boolean
+  wallNear: 'L' | 'R' | null
+  face: V.FitFace
+  frontVisible: boolean
+  cages: readonly CoachCage[]
+  short?: CoachLine
+  loose?: Tug
+  circuit?: V.FitCircuit
+  choice?: V.FitLink
+  hover?: WirePoint
+  focusPin?: number
+  ghost?: boolean
+  blockers?: number[]
+  status?: string
+}
+import { possessions } from './effects.ts'
+import { personal } from './routine.ts'
+import { hinge, ease } from './motion.ts'
+import * as V from './layout.ts'
 export const dx = 0.0474,
   dz = 0.048,
   dy = 0.0496,
   base = 0.011
-export const xyz = ([x, y, z]) => [(x - 26) * dx, base + z * dy, (16 - y) * dz]
-const position = (o) => {
+export const xyz = ([x, y, z]: WirePoint): [number, number, number] => [
+  (x - 26) * dx,
+  base + z * dy,
+  (16 - y) * dz,
+]
+const position = (o: V.FitItem) => {
   const b = V.volume(o)
   return xyz([b.x + b.w / 2, b.y + b.d / 2, b.z + b.h / 2])
 }
-export function drinkLight(scene) {
+export function drinkLight(scene: CoachScene) {
   const cup = V.one(scene.current, 'mug'),
     w = scene.water
-  if (!cup || !w?.serving || w.tea <= 31) return [0, 0, 0, 0]
+  if (!cup || !w?.serving || !w.tea || w.tea <= 31) return [0, 0, 0, 0]
   const p = position(cup)
   p[1] += 0.041
   return [...p, Math.min(1, (w.tea - 31) / 32) * ease(((scene.pouring ?? 1) - 0.375) / 0.33)]
 }
-export function lighting(scene) {
+export function lighting(scene: { current: V.Layout; energy: CoachEnergy }) {
   const lamp = V.one(scene.current, 'lamp'),
     heat = V.one(scene.current, 'heater')
   return [
@@ -29,22 +60,35 @@ export function lighting(scene) {
             v + (lamp.f === 'T' ? (i === 1 ? -0.105 : 0) : i === 2 ? (lamp.f === 'L' ? -0.115 : 0.115) : 0)
         )
       : [0, 0, 0]),
-    +scene.energy.light,
+    Number(scene.energy.light),
     ...(heat ? position(heat) : [0, 0, 0]),
-    scene.energy.heat ? scene.energy.watts / 210 : 0,
+    scene.energy.heat ? (scene.energy.watts ?? 0) / 210 : 0,
   ]
 }
-export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, basis, rotX, rotY, rotZ }) {
+export function fittings({
+  part,
+  box,
+  ball,
+  rod,
+  tube,
+  bolt,
+  ribs,
+  pose,
+  mark,
+  basis,
+  rotX,
+  rotY,
+  rotZ,
+}: Primitives) {
   const pi = Math.PI,
     black = '151d25',
     steel = '969b99',
     tin = 'bfb8a8',
     iron = '404851',
-    amber = 'edac51',
     seal = '23252a'
   const handheld = possessions({ box, tube, ball, rod, part, rotY, rotZ })
   const signs = [-1, 1]
-  function workSurface(face, grid = true) {
+  function workSurface(face: V.FitFace, grid = true) {
     mark('pass')
     const wall = V.wall(face)
     if (wall) {
@@ -77,7 +121,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
     }
     if (!grid) return
     const end = V.height(face)
-    const at = (a, b) => xyz(V.facePoint(face, a, b))
+    const at = (a: number, b: number) => xyz(V.facePoint(face, a, b))
     for (let i = 0; i <= 52; i += 2)
       rod(at(i, 0), at(i, end), i % 4 ? 0.0009 : 0.0016, i % 4 ? '465666' : '7a8b96', 27)
     for (let j = 0; j <= end; j += 2)
@@ -89,19 +133,19 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         rod(p, at(i, j ? end - 3 : 3), 0.005, 'c7ac84', 28)
       }
   }
-  function frame(v, col, highlight = false) {
-    const f = (x, y, z) => xyz([v.x + x * v.w, v.y + y * v.d, v.z + z * v.h])
+  function frame(v: CoachCage, col: string, highlight = false) {
+    const f = (x: number, y: number, z: number) => xyz([v.x + x * v.w, v.y + y * v.d, (v.z ?? 0) + z * v.h])
     const r = highlight ? 0.0052 : 0.0033
     for (const i of [0, 1])
       for (const j of [0, 1]) {
-        const edge = (a, b) => {
-          const len = Math.hypot(...a.map((x, k) => x - b[k]))
+        const edge = (a: Point, b: Point) => {
+          const len = Math.hypot(...mapPoint(a, (x, k) => x - b[k]))
           if (!highlight) {
             rod(a, b, r, col, 28)
             return
           }
           const q = Math.min(0.5, 0.068 / len)
-          const tip = (p, d) => p.map((x, k) => x + (d[k] - x) * q)
+          const tip = (p: Point, d: Point) => mapPoint(p, (x, k) => x + (d[k] - x) * q)
           rod(a, tip(a, b), r, col, 28)
           rod(b, tip(b, a), r, col, 28)
           rod(a, b, 0.0013, col, 28)
@@ -111,10 +155,10 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         if (v.h) edge(f(i, j, 0), f(i, j, 1))
       }
   }
-  function mattress(o, fraction) {
+  function mattress(o: V.FitItem, fraction: number) {
     for (let i = 0; i < 3; i++) {
       const { x, y, rot } = hinge(i, fraction)
-      const shape = (rx, ry, z, w, h, d, c, r) =>
+      const shape = (rx: number, ry: number, z: number, w: number, h: number, d: number, c: string, r: number) =>
         box(
           x + rx * Math.cos(rot) - ry * Math.sin(rot),
           y + rx * Math.sin(rot) + ry * Math.cos(rot),
@@ -152,7 +196,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
       }
     }
   }
-  function luggage(o, v, closed) {
+  function luggage(o: V.FitItem, v: Volume, closed: number | undefined) {
     const w = v.w * dx,
       h = v.h * dy,
       d = v.d * dz
@@ -201,7 +245,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
       }
     }
   }
-  function mounted(o, power, links) {
+  function mounted(o: Mounted, power: Energy, links: V.Layout['links']) {
     const [u, v] = o.t === 'pack' ? [4, 3] : V.dimensions(o),
       w = u * dx,
       h = v * (V.wall(o.f) ? dy : dz)
@@ -254,12 +298,14 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         tube(x, 0, 0.049, 0.03, 0.006, iron, 6, rotX(pi / 2))
         for (const s of signs) box(x + s * 0.01, 0, 0.053, 0.005, 0.018, 0.005, black, 6)
       }
-      for (const [key, sign] of o.t === 'strip'
-        ? [
-            ['light', 1],
-            ['motor', -1],
-          ]
-        : [['heat', -1]]) {
+      const sockets: readonly [V.FitCircuit, number][] =
+        o.t === 'strip'
+          ? [
+              ['light', 1],
+              ['motor', -1],
+            ]
+          : [['heat', -1]]
+      for (const [key, sign] of sockets) {
         if (o.t === 'strip' ? links[key]?.feed !== 'strip' : !links.heat) continue
         const x = sign * (o.t === 'strip' ? 0.073 : 0.0365)
         const c = key === 'light' ? 'c8b697' : black
@@ -288,7 +334,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         [0.124, 0.066, iron],
         [0.11, 0.132, steel],
         [0.1, 0.139, black],
-      ])
+      ] as const)
         tube(0, 0, z, r, z > 0.1 ? 0.012 : 0.115, c, 6, rotX(pi / 2))
       if (power.spinning) tube(0, 0, 0.146, 0.097, 0.008, steel, 36, rotX(pi / 2))
       else
@@ -316,23 +362,25 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         box(0, i * 0.02, 0.04, w - 0.029, 0.009, 0.018, o.t === 'inlet' ? steel : '998065', 6, 0.003, rotX(0.35))
     }
   }
-  function pour(scene, bottom, t) {
-    const cup = position(V.one(scene.current, 'mug'))
+  function pour(scene: CabinDrawing, bottom: Point, t: number) {
+    const mug = V.one(scene.current, 'mug')
+    if (!mug) return
+    const cup = position(mug)
     const dx = cup[0] - bottom[0],
       dz = cup[2] - bottom[2]
     const length = Math.hypot(dx, dz) || 1
-    const right = [dx / length, 0, dz / length],
-      front = [-right[2], 0, right[0]]
+    const right: Point = [dx / length, 0, dz / length],
+      front: Point = [-right[2], 0, right[0]]
     const moving = ease((0.5 - Math.abs(t - 0.5)) / 0.36)
     const angle = ease((0.5 - Math.abs(t - 0.5) - 0.11) / 0.25) * 1.903
     const c = Math.cos(angle),
       s = Math.sin(angle)
     const goal = cup.map((x, i) => x - right[i] * 0.237 + (i === 1 ? 0.226 : 0))
-    const center = bottom.map((x, i) => x + (goal[i] - x) * moving)
+    const center = mapPoint(bottom, (x, i) => x + (goal[i] - x) * moving)
     center[1] += 0.125 * Math.sin(moving * Math.PI)
-    const bearing = [
-      right.map((x, i) => c * x - (i === 1 ? s : 0)),
-      right.map((x, i) => s * x + (i === 1 ? c : 0)),
+    const bearing: Basis = [
+      mapPoint(right, (x, i) => c * x - (i === 1 ? s : 0)),
+      mapPoint(right, (x, i) => s * x + (i === 1 ? c : 0)),
       front,
     ]
     if (t > 0.042 && t < 0.958) {
@@ -342,17 +390,18 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
     }
     if (t > 0.358 && t < 0.642) {
       const amount = Math.sin(((t - 0.358) * Math.PI) / 0.284)
-      const tip = center.map((x, i) => x + bearing[1][i] * 0.24)
-      const stream = (f) => tip.map((x, i) => (i === 1 ? x - 0.209 * f * f : x + right[i] * 0.021 * f))
+      const tip = mapPoint(center, (x, i) => x + bearing[1][i] * 0.24)
+      const stream = (f: number) =>
+        mapPoint(tip, (x, i) => (i === 1 ? x - 0.209 * f * f : x + right[i] * 0.021 * f))
       for (let i = 0; i < 9; i++)
         rod(stream(i / 9), stream((i + 1) / 9), 0.005 * Math.sqrt(amount) * (1 - i / 24), 'd3d6ce', 35)
     }
     pose(center, bearing)
   }
-  function drawItem(o, scene) {
+  function drawItem(o: Mounted, scene: CabinDrawing) {
     mark(o.id ? 'obj' + o.id : 'pass')
-    const v = o.t === 'pack' ? null : V.volume(o)
     if (o.t === 'deck') {
+      const v = V.volume(o)
       const w = v.w * dx,
         d = v.d * dz
       pose(position(o), o.f === 'L' ? rotY(pi) : basis)
@@ -364,7 +413,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         box(x, -0.069, -d / 2 + 0.009, 0.033, 0.138, 0.018, steel, 6)
         rod([x, -0.12, -d / 2 + 0.01], [x, -0.049, d * 0.25], 0.013, steel, 6)
       }
-    } else if (V.movable(o.t)) {
+    } else if (o.t !== 'pack' && V.movable(o.t)) {
       const step = scene.moving?.get(o.id)
       const piece = step?.piece || o
       const c = position(piece),
@@ -391,7 +440,11 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         )
       } else {
         pose(c, rotY(theta))
-        luggage(o, { ...v, w: V.types[o.t].size[0], d: V.types[o.t].size[1] }, scene.current.boxed?.length)
+        luggage(
+          o,
+          { ...V.volume(o), w: V.types[o.t].size[0], d: V.types[o.t].size[1] },
+          scene.current.boxed?.length
+        )
       }
     } else {
       const f = o.f
@@ -403,7 +456,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
     }
     pose()
   }
-  function path(line, scene) {
+  function path(line: CoachLine, scene: CabinDrawing) {
     if (line.pts.length < 2) return
     const duct = line.key === 'duct'
     const radius = (line.spec?.radius || 0.15) * 0.05
@@ -413,7 +466,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         ? 'ff573c'
         : { supply: 'c28043', heat: 'd46c38', motor: '59989b', light: 'd4af6d', duct: '888981' }[line.key]
     const tag = line.error || scene.circuit === line.key ? 28 : 6
-    function wirePoint(p) {
+    function wirePoint(p: WirePoint): Point {
       const [x, y, z] = xyz(p),
         r = radius + 0.009
       return [x, Math.max(base + r, Math.min(1.7 - r, y)), Math.max(-0.768 + r, Math.min(0.768 - r, z))]
@@ -425,20 +478,20 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
       tube(...p, 0.029, 0.052, 'dbc89f', 21)
     }
     if (tug) {
-      const tip = pts.at(-1),
-        last = pts.at(-4),
+      const tip = pts[pts.length - 1],
+        last = pts[pts.length - 4],
         goal = wirePoint(tug.goal)
-      const length = Math.hypot(...tip.map((x, i) => x - last[i])) || 1
-      const toward = tip.map((x, i) => (x - last[i]) / length)
-      const at = (dist, offset = 0) =>
-        tip.map((x, i) => x - dist * toward[i] + (i === 0 ? toward[1] : i === 1 ? -toward[0] : 0) * offset)
+      const length = Math.hypot(...mapPoint(tip, (x, i) => x - last[i])) || 1
+      const toward = mapPoint(tip, (x, i) => (x - last[i]) / length)
+      const at = (dist: number, offset = 0) =>
+        mapPoint(tip, (x, i) => x - dist * toward[i] + (i === 0 ? toward[1] : i === 1 ? -toward[0] : 0) * offset)
       mark('plug')
       rod(at(0.023), at(0.087), 0.028, 'f0d7aa', 21)
       for (const i of signs) rod(at(0, i * 0.012), at(0.025, i * 0.012), 0.004, 'e9b559', 28)
       mark('pass')
       ball(...goal, 0.05, 0.05, 0.05, '81e7c1', 28)
       for (let i = 1; i <= 6; i++)
-        ball(...tip.map((x, j) => x + ((goal[j] - x) * i) / 7), 0.009, 0.009, 0.009, 'f09664', 28)
+        ball(...mapPoint(tip, (x, j) => x + ((goal[j] - x) * i) / 7), 0.009, 0.009, 0.009, 'f09664', 28)
     }
     const rigid = scene.current.links[line.key]?.rigid
     for (let i = 1; i < pts.length; i++) {
@@ -446,8 +499,8 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         b = pts[i]
       rod(a, b, radius, col, tag)
       if (duct && !rigid) {
-        const n = Math.floor(Math.hypot(...a.map((x, j) => x - b[j])) / 0.035)
-        const at = (t) => a.map((x, j) => x + (b[j] - x) * t)
+        const n = Math.floor(Math.hypot(...mapPoint(a, (x, j) => x - b[j])) / 0.035)
+        const at = (t: number) => mapPoint(a, (x, j) => x + (b[j] - x) * t)
         for (let k = 0; k < n; k++) rod(at(k / n), at((k + 0.31) / n), radius + 0.0025, '575b5b', 6)
       }
       if (i < pts.length - 1) ball(...b, radius * 2, radius * 2, radius * 2, col, tag)
@@ -471,11 +524,12 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
           }[p.kind]
       const [du, dv, dh] = p.axis
       const wall = p.at[1] === 0 || p.at[1] === 32
-      const normal = wall ? [0, 0, p.at[1] === 0 ? -1 : 1] : [0, ceiling ? -1 : 1, 0]
-      const axis = wall ? [du, dh, 0] : [du, 0, -dv]
+      const normal: Point = wall ? [0, 0, p.at[1] === 0 ? -1 : 1] : [0, ceiling ? -1 : 1, 0]
+      const axis: Point = wall ? [du, dh, 0] : [du, 0, -dv]
       const size = Math.hypot(...axis)
-      const along = size ? axis.map((t) => t / size) : [1, 0, 0]
-      const cross = normal.map(
+      const along: Point = size ? mapPoint(axis, (t) => t / size) : [1, 0, 0]
+      const cross = mapPoint(
+        normal,
         (_, i) => along[(i + 1) % 3] * normal[(i + 2) % 3] - along[(i + 2) % 3] * normal[(i + 1) % 3]
       )
       pose([x, y, z], [cross, along, normal])
@@ -513,14 +567,14 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
       }
       if (flange) box(0, -width * 0.75, -radius * 0.49, r * 2.7, 0.012, r * 1.65, '9b7b57', 6, 0.002)
       if (tight) box(r, 0, r * 0.53, 0.011, 0.015, 0.014, 'cbbd9d', 6, 0.002)
-      if (active && p.pinIndex === scene.focusPin && scene.focusPin >= 0)
+      if (active && p.pinIndex === scene.focusPin && (scene.focusPin ?? -1) >= 0)
         for (const s of signs)
           box(0, s * (width * 0.55 + 0.004), r + 0.006, 2 * r + 0.012, 0.005, 0.004, 'ffbe55', 28)
       pose()
       mark('pass')
     }
   }
-  function cage(v) {
+  function cage(v: CoachCage) {
     const w = v.w * dx - 0.049,
       d = v.d * dz - 0.048,
       h = v.h * dy
@@ -570,7 +624,7 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
     }
     pose()
   }
-  return function draw(scene) {
+  return function draw(scene: CabinDrawing) {
     if (scene.open && scene.overview) {
       workSurface('F', scene.editing?.f === 'F')
       if (scene.wallNear) workSurface(scene.wallNear, scene.editing?.f === scene.wallNear)
@@ -630,11 +684,8 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
     }
     if (scene.open && scene.editing && !scene.moving?.size)
       frame(V.volume(scene.editing), scene.status ? 'ff6048' : 'ffbc60', true)
-    if (scene.circuit) {
-      const at = (p) => {
-        const [x, y, z] = xyz(p)
-        return [x, y, z]
-      }
+    if (scene.circuit && scene.choice && scene.hover) {
+      const at = xyz
       for (const [i, pin] of scene.choice.pins.entries()) {
         mark('pin' + i)
         ball(...at(pin.at), 0.062, 0.062, 0.062, 'ffbf60', 28)

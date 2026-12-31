@@ -3,7 +3,7 @@ import { lighting, drinkLight, type CoachModel } from './coach-model'
 import { assemble, cabinScene } from './coach-parts'
 import { visibleGrip, faceGrip, cast, picture, bench, preset, type Camera, type Orbit } from './angles'
 import type { CabinStage, EngineScript, Motion, VehicleRenderer } from './coachwork'
-import { xyz } from '../prototypes/cabin/fittings.js'
+import { xyz } from './cabin/fittings.ts'
 import type { Truck } from './vehicle'
 import { playback, animateScene, type Movement } from './cabin/motion.ts'
 import { putItem } from './fit-space'
@@ -159,7 +159,7 @@ function createVehicle(): VehicleRenderer {
           damp: t.dampness,
           lamp: lighting(scene, view.leaves),
           cup: drinkLight(scene),
-          wet: boots ? [...xyz(pos(boots) as [number, number, number]), t.dampness] : [0, 0, 0, 0],
+          wet: boots ? [...xyz(pos(boots)), t.dampness] : [0, 0, 0, 0],
           seconds: 0,
           motor: t.motor,
         }

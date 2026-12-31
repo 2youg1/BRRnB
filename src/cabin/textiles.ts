@@ -1,10 +1,12 @@
+import type { Point, Quad, Section, Corner } from './shapes'
 const { sin, cos, PI, abs, exp, sqrt, pow } = Math
-const diff = (a, b) => a.map((x, i) => x - b[i])
-const normal = (a, b) => {
+const diff = (a: Point, b: Point) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]] as const
+const normal = (a: Point, b: Point) => {
   const n = a.map((_, i) => a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3])
-  return n.map((x) => x / (Math.hypot(...n) || 1))
+  const len = Math.hypot(...n) || 1
+  return [n[0] / len, n[1] / len, n[2] / len] as const
 }
-function form(pillow, x, z, sign) {
+function form(pillow: boolean, x: number, z: number, sign: number): Point {
   const h = sqrt(Math.max(0, 1 - x ** (pillow ? 6 : 18))) * sqrt(Math.max(0, 1 - z ** (pillow ? 6 : 12)))
   const u = x + 0.012 * sin(5 * z + 0.7) + 0.006 * sin(12 * z + 4 * x)
   const v = z + 0.023 * cos(6 * x + 3 * z) + 0.006 * sin(21 * x)
@@ -35,21 +37,22 @@ function form(pillow, x, z, sign) {
     v * (1 - 0.012 * x ** 6),
   ]
 }
-export function blankets(section, quad, coarse = false) {
+export function blankets(section: Section, quad: Quad, coarse = false) {
   for (const pillow of [true, false])
     section(pillow ? 'pillow' : 'cover', () => {
       const w = pillow ? (coarse ? 12 : 42) : coarse ? 30 : 110,
         d = pillow ? (coarse ? 12 : 46) : coarse ? 18 : 66
-      const point = (i, j, k) => form(pillow, sin(PI * (i / w - 0.5)), sin(PI * (j / d - 0.5)), k)
+      const point = (i: number, j: number, k: number) =>
+        form(pillow, sin(PI * (i / w - 0.5)), sin(PI * (j / d - 0.5)), k)
       for (const sign of [1, -1]) {
         const grid = Array.from({ length: w + 1 }, (_, i) =>
-          Array.from({ length: d + 1 }, (_, j) => {
+          Array.from({ length: d + 1 }, (_, j): Corner => {
             const l = point(Math.max(0, i - 1), j, sign),
               r = point(Math.min(w, i + 1), j, sign)
             const u = point(i, Math.max(0, j - 1), sign),
               v = point(i, Math.min(d, j + 1), sign)
             const n = normal(diff(v, u), diff(r, l))
-            return [point(i, j, sign), n.map((y) => sign * y)]
+            return [point(i, j, sign), [sign * n[0], sign * n[1], sign * n[2]]]
           })
         )
         for (let i = 0; i < w; i++)
