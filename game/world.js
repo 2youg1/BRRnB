@@ -2,6 +2,7 @@ module.exports = (() => {
   'use strict'
   require('../src/rules.ts')
   const { createStep } = require('../src/step.ts')
+  const { createAction } = require('../src/action.ts')
   const { createSaveRules } = require('../src/save.ts')
   const { createClock } = require('../src/clock.ts')
   const { createOpening, offices } = require('../src/opening.ts')
@@ -830,94 +831,58 @@ module.exports = (() => {
     if (j.count && s.mode === 'city') Dock.start(s)
     note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼等着点数，车尾对上装货台。' : '领了工牌和手推车。')
   }
-  function action(s, cmd, a, b) {
-    assert(s.mode !== 'end')
-    if (s.mode === 'office') return officeAction(s, cmd, a)
-    assert(
-      !s.vendor?.shift || cmd === 'vendor' || (cmd === 'hawker' && s.hawkerShift?.kind === 'wok'),
-      '还在跑平台单。'
-    )
-    const room = Venues.active(s)
-    if (room && room !== cmd && room !== 'camp')
-      fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
-    if (cmd !== 'camp') Camp.guard(s, cmd, a, b, assert)
-    assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
-    if (
-      s.phoneOff &&
-      cmd !== 'handset' &&
-      (Admission.remote(cmd, a) || cmd === 'record' || (cmd === 'reserve' && b === 'remote'))
-    )
-      fail('手机已关机，先开机。')
-    Admission.prepare(s, cmd, a, b)
-    const api = {
-      ...physical,
-      warm,
-      indoors,
-      visit,
-      energy,
-      canReceive: Provisions.canReceive,
-      receive: Provisions.receive,
-      index: (v) =>
-        (Number.isSafeInteger(v) && v >= 0) || (typeof v === 'string' && /^(0|[1-9]\d*)$/.test(v)) ? +v : -1,
-      period,
-      L,
-      seedAt,
-      timed,
-    }
-    api.work = (state, duration) =>
-      Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name })
-    api.arriveTrip = arriveTrip
-    api.sign = settleTrip
-    api.loadTruck = loadTruck
-    api.confirmJob = confirmJob
-    api.finish = (part) => {
-      if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, api)
-      else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, api)
+  const actionApi = Object.freeze({
+    ...physical,
+    warm,
+    indoors,
+    visit,
+    energy,
+    canReceive: Provisions.canReceive,
+    receive: Provisions.receive,
+    index: (v) =>
+      (Number.isSafeInteger(v) && v >= 0) || (typeof v === 'string' && /^(0|[1-9]\d*)$/.test(v)) ? +v : -1,
+    period,
+    L,
+    seedAt,
+    timed,
+    work: (state, duration, cmd, a) =>
+      Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name }),
+    arriveTrip,
+    sign: settleTrip,
+    loadTruck,
+    confirmJob,
+    finish(part, s) {
+      if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, actionApi)
+      else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, actionApi)
       else if (s.job?.count) {
         if (s.mode === 'city') Dock.start(s, part.duration)
       } else settleTrip(s, part.duration)
-    }
-    if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
-    if (cmd === 'wallet' && a === 'boost') fail(Purse.chargeIssue(s, false) || '先到街边充电柜插卡。')
-    if (cmd === 'wallet' && a === 'cell' && !s.journey) return Purse.act(s, a, b, api)
-    if (
-      cmd === 'mobile' &&
-      !s.journey &&
-      !Driving.active(s) &&
-      (s.mobileShift?.plan === 'boost' || (a === 'door' && b === 'boost'))
-    )
-      return Mobile.act(s, a, b, api)
-    if (cmd === 'transit') return Transit.act(s, a, b, api)
-    if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
-    if (cmd === 'civic' && a === 'desk') fail('先到泽行代收窗取号。')
-    if (cmd === 'civic') return Benefits.act(s, a, api)
-    if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
-    if (cmd === 'care') {
-      if (Waterpost.handles(s, a)) return Waterpost.start(s, a, api)
-      if (a === 'shelter' || a === 'aid') assert(Benefits.eligible(s), Benefits.denied)
-      const before = s.t
-      Complications.begin(s, a)
-      const result = Exposure.act(s, cmd, a, b, api)
-      if (s.bench?.cab) Driving.parked(s)
-      Complications.attended(s, a, api)
-      if (a === 'shelter' || a === 'aid' || a === 'clinic') Bench.protect(s, (s.t - before) / 60)
-      return result
-    }
-    if (cmd === 'kitchen' && a === 'eat') return Kitchen.act(s, cmd, a, b, api)
-    if (cmd === 'platform' && a === 'eat') return Platform.act(s, cmd, a, b, api)
-    if (cmd === 'ration') {
-      if (a === 'd21' && b === 'care') return Waterpost.start(s, 'paper', api)
-      Provisions.act(s, a, b, api)
-      Resale.use(s, a, api, b)
-      return
-    }
-    if (cmd === 'task' || cmd === 'retire' || (cmd === 'drive' && s.bench)) return Bench.act(s, cmd, a, api)
-    assert(
-      !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
-      '还没交班。打开当班工牌，做完手里的活。'
-    )
-    const venue = Venues.get(cmd)
-    if (venue) return venue.rules.act(s, a, b, api)
+    },
+  })
+  const action = createAction(actionApi, {
+    officeAction,
+    cityAction,
+    Venues,
+    Camp,
+    Admission,
+    Metabolism,
+    Purse,
+    Driving,
+    Mobile,
+    Transit,
+    Journey,
+    Benefits,
+    Physiology,
+    Waterpost,
+    Complications,
+    Exposure,
+    Kitchen,
+    Platform,
+    Provisions,
+    Resale,
+    Bench,
+  })
+  function cityAction(s, cmd, a, b, api) {
     if (cmd === 'habit') return Habits.act(s, a, b, api)
     if (cmd === 'cat') return StreetCat.act(s, a, api)
     if (cmd === 'reclaim') return Parking.reclaim(s, api)

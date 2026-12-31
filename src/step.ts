@@ -7,7 +7,7 @@ type Note = (s: WorldState, title: string, text: string) => void
 type Update = (s: WorldState) => void
 type StepRules<P, Delay> = {
   physical: P
-  action(s: WorldState, ...args: WorldCommand): void
+  action(s: WorldState, args: WorldCommand): void
   delayFor: (s: WorldState, cmd: string, a?: unknown, b?: unknown) => Delay
   afterAction(s: WorldState, delay: Delay): void
   note: Note
@@ -115,7 +115,7 @@ export function createStep<P, Delay>(rules: StepRules<P, Delay>) {
       : cmd === 'mobile' && a === 'pay' && s.mobileShift?.plan !== 'boost'
         ? delayFor(s, 'charge', s.mobileShift?.plan)
         : delayFor(s, cmd, a, args[2])
-    rules.action(s, ...args)
+    rules.action(s, args)
     rules.Haven.tidy(s)
     if (previous.campShift && cmd !== 'camp') rules.Camp.finish(s)
     if (s.mode === 'city' && s.workMinutes > previous.workMinutes && a !== 'take' && a !== 'quit')

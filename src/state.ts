@@ -79,6 +79,7 @@ export type WorldState = {
     job: { zone: number }
     started: number
     task: unknown
+    cab?: unknown
   }
   parcel?: { id: number; until: number }
   faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
@@ -129,6 +130,8 @@ export type WorldState = {
   journey?: { ticket?: unknown }
   cooking?: unknown
   vendor?: { shift?: unknown }
+  barShift?: { customer?: unknown }
+  phoneOff?: boolean
   forecourtShift?: { at: number; service: string; route?: unknown }
   mobileShift?: { plan: string }
   transitShift?: unknown
