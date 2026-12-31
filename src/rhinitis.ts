@@ -40,7 +40,7 @@ type Dependencies = {
   seedAt: SeedApi['at']
   weather(s: State): Weather
   read(s: State, id: string): boolean
-  indoors(s: State): boolean
+  indoors(s: State): string | undefined
   site(s: State, z: number): Site | null
   sites(s: State): Site[]
   visit(s: State, kind: 'nose', api: Actions): void

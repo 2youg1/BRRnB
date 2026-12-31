@@ -33,6 +33,7 @@ type Observations = {
   note?(s: State, title: string, message: string): void
 }
 type Actions = {
+  pay(s: State, title: string, fee: number): void
   advance(s: State, min: number, kind?: string): void
   note(s: State, title: string, message: string): void
 }

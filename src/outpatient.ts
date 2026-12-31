@@ -149,7 +149,7 @@ export function createOutpatient(deps: Dependencies) {
       deps.Clinic.counterOpen(s)
     )
   }
-  function allowed(s: State, k: string, _api: Actions, edit = false) {
+  function allowed(s: State, k: string, edit = false) {
     assert(kinds.includes(k), '挂号单上没有这项。')
     const q = quote(s, k)
     assert(!q.issue || (edit && editable(s, k)), q.issue)
@@ -159,10 +159,10 @@ export function createOutpatient(deps: Dependencies) {
     )
     return q
   }
-  function open(s: State, kind: string, api: Actions) {
+  function open(s: State, kind: string, _api: Pick<Actions, 'advance' | 'note'>) {
     assert(!F(s), '手里已经有一张挂号纸。')
     assert(isKind(kind), '挂号单上没有这项。')
-    allowed(s, kind, api)
+    allowed(s, kind)
     s.outpatientShift = { loc: s.loc, at: s.t, kind, stage: 'form', origin: kind === 'nose' ? 'nose' : 'file' }
   }
   function call(s: State, p = shift(s)) {
@@ -365,7 +365,7 @@ export function createOutpatient(deps: Dependencies) {
   const label = (s: State, k: string, q: { name: string }) =>
     k === 'nose' ? (deps.Rhinitis.clinic(s)?.name ?? '') : deps.Clinic.site(s)?.name + ' · ' + q.name
   function pay(s: State, p: OutpatientShift, how: string, api: Actions) {
-    const q = allowed(s, p.kind, api)
+    const q = allowed(s, p.kind)
     assert(how === 'paper' || how === 'mobile', '请出示付款码或现钞。')
     assert(q.name && q.price !== undefined && q.min !== undefined, '请核对费用。')
     const tender = s.tender
@@ -461,7 +461,7 @@ export function createOutpatient(deps: Dependencies) {
       if (a === 'transfer') assert(b && referral(s, p) === b, '这张回单接不上下一窗。')
       else assert(!p || (p.stage === 'form' && p.kind === b), '先收好手上这张号纸。')
       assert(isKind(b), '挂号单上没有这项。')
-      allowed(s, b, api, true)
+      allowed(s, b, true)
       const ticket: OutpatientShift = {
         loc: s.loc,
         at: s.t,

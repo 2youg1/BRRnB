@@ -39,7 +39,7 @@ type Dependencies = {
       s: State,
       z: number,
       k: number
-    ): { name: string; min: number; reason: string; open: boolean; fee: number; rest: number }
+    ): { name: string; min: number; reason: string; open: boolean; fee: number; rest: number } | undefined
     affected(s: State, key: string): boolean
   }
   Winter: {
@@ -116,6 +116,7 @@ export function createBath(deps: Dependencies) {
     const plan = deps.W.visitPlan(state, z, site(z)),
       wx = deps.W.weather(state, at, z),
       u = deps.Winter.utility(state, z, day)
+    if (!plan) return
     const h = minute(state) / 60,
       rush = h >= 17 && h < 21
     const draw = deps.stream(s.seed, 'bath.hall', day, z, Math.floor(h / 3))

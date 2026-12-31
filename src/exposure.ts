@@ -72,7 +72,7 @@ type Dependencies = {
     alert(s: State): string
     hand(s: State): number
     environment(s: State): string
-    advance(s: State, api: Environment, seconds: number): number
+    advance(s: State, api: Environment, seconds: number): number | undefined
     canShelter(s: State): boolean
     shelter(s: State): void
     shelterTime: number
@@ -91,7 +91,7 @@ type Dependencies = {
   }
   Supply?: {
     quote(s: State, key: string, amount: number): { stock: number; price: number }
-    remove(s: State, key: string, zone: number, count: number, cause: string): void
+    remove(s: State, key: string, zone: number, count: number, cause: 'sold'): void
   }
   Pantry: { consume(s: State): boolean }
 }

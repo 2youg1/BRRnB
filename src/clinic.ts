@@ -176,7 +176,7 @@ export function createClinic(deps: Dependencies) {
       return true
     })
   }
-  const sites = (s: State) => [9, 19, 3].map((z) => site(s, z))
+  const sites = (s: State) => [9, 19, 3].map((z) => site(s, z)).filter((v) => v !== null)
   function shelf(s: State, o: Order | Receipt) {
     const v = places[o.loc]
     const pick = deps.W.seedAt(s.seed, 713000 + Math.floor(o.opened / D) * 41 + o.loc, 'clinic.script') % 100

@@ -1,3 +1,4 @@
+import type { ExposureActions } from './exposure'
 import { H, D, end, date, when } from './calendar.ts'
 import { reject, assertRule } from './rejection.ts'
 import type { WorldState, StartSettings, Seed } from './state'
@@ -12,10 +13,8 @@ export type CivicState = {
 type State = WorldState & { civic?: CivicState; parking?: ParkingState; warming?: boolean | string }
 type Resident = State & { civic: CivicState }
 type Contract = Required<StartSettings>
-type Actions = {
+type Actions = ExposureActions & {
   settle(s: State): void
-  advance(s: State, min: number): void
-  note(s: State, title: string, text: string): void
 }
 type Ui = {
   row: (cmd: string, title: string, text: string, value: string, icon?: string) => string
@@ -142,7 +141,7 @@ export function createBenefits(deps: Dependencies) {
       reject('没有扣款，请核对余额。')
     s.civic.settled++
   }
-  function tick(s: State, api: Actions) {
+  function tick(s: State, api: Pick<Actions, 'note' | 'settle'>) {
     if (!s.civic) return
     if (billingDates().includes(s.t + 18 * H)) {
       api.note(

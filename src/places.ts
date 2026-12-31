@@ -20,7 +20,7 @@ type Dependencies = {
   Habits: { bars: Record<number, string> }
   Shangnanze: { roles: readonly (readonly string[])[]; streets: readonly (readonly string[])[] }
   Winter: { title(z: number): string }
-  Clinic: { address(z: number): { name: string } | undefined }
+  Clinic: { address(z: number): { name: string } | null }
   StreetCat: { clinics: Record<number, { name: string }> }
   Venues: { site(z: number, i: number): { id: string } | undefined }
   AIAccount: { status(s: State, key: string): { active: boolean } }

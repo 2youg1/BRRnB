@@ -56,7 +56,11 @@ type Dependencies = {
   Shangnanze: { roles: readonly (readonly string[])[] }
   W: {
     zones: readonly (readonly [string, ...unknown[]])[]
-    visitPlan(s: State, z: number, i: number): { name: string; open: boolean; start: number; finish: number }
+    visitPlan(
+      s: State,
+      z: number,
+      i: number
+    ): { name: string; open: boolean; start: number; finish: number } | undefined
     workSinceRest(s: State): number
     road(s: State, from: number, to: number, loaded: boolean): { fee: number }
     haulMinutes(s: State, j: Freight): number
@@ -261,9 +265,9 @@ export function createAdmission(deps: Dependencies) {
     if (!Number.isInteger(z)) return { name: '门厅', open: true }
     const bench = deps.Blocks.hubs[z]?.floors.find((f) => f.kind === 'bench')
     if (bench) return { name: bench.name, open: true, bench }
-    const places = deps.Shangnanze.roles[z].flatMap((role, i) =>
-      ['board', 'warm'].includes(role) ? [deps.W.visitPlan(s, z, i)] : []
-    )
+    const places = deps.Shangnanze.roles[z]
+      .flatMap((role, i) => (['board', 'warm'].includes(role) ? [deps.W.visitPlan(s, z, i)] : []))
+      .filter((v) => v !== undefined)
     const fallback = places[0]
     const stop = minute(s) + 35
     const venue = places.find((v) => v.open && stop <= v.finish * 60)

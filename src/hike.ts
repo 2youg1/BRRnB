@@ -25,7 +25,7 @@ type Site = [string, string, string, string, Scene, Scene, Scene]
 type Actions = { note(s: State, title: string, text: string): void; advance(s: State, min: number): void }
 type Dependencies = {
   W: { weather(s: State, at: number, z: number): Weather; seedAt: SeedApi['at'] }
-  Faces: { all: readonly { name: string; kind: string; id: string }[] }
+  Faces: { all: readonly { name: string; kind: string; id: number }[] }
   Shangnanze: { roles: readonly (readonly string[])[]; streets: readonly (readonly string[])[] }
   Frost: { canShelter(s: State): boolean }
   Exposure: { warning(s: State): string }
