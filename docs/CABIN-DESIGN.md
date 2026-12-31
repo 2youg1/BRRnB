@@ -17,6 +17,7 @@ BRR&B · 车居篇设计与 WebGPU 试作。原始设计与附录复现基于 v0
 [《第一天》WebGPU 样车](../prototypes/cabin/winter.html)与正式游戏分开。从仓库根目录运行以下命令，在支持 WebGPU 的浏览器打开[本机样车](http://127.0.0.1:3176/prototypes/cabin/winter.html)。页面会读取仓库已有的港口原画。
 
 ```sh
+bun run build
 python3 -m http.server 3176 --bind 127.0.0.1
 ```
 
@@ -54,7 +55,7 @@ python3 -m http.server 3176 --bind 127.0.0.1
 - **过夜只做对照。** 固定寒夜从 22 点到次日 6 点，以满电开始。储能箱带灯和风机，车架电池单独带电暖器。这里的废气情境是邻车尾气倒灌，风管处理厢内换气和湿气。没有车内燃烧器具。温度、受力、耗材和动画均为虚构游戏近似，不能作为实车施工依据。
 - **保存范围。** 确认的布置、耗材、收车前的样子和装上的货笼保存在浏览器本地。撤回记录、本次试住和读入的库存清单不跨会话。样车没有接入正式运单、结算或施工计时。手动修改收车后的方案会结束自动铺回。
 
-**复测。** 用 `bun prototypes/cabin/layout-test.js` 跑[独立规则测试](../prototypes/cabin/layout-test.js)。先执行 `bun run build`，再用 `python3 -B prototypes/cabin/browser-test.py` 对照商店和背包的图标，并验证浏览器里的线长限制与收车读档。用 `python3 -B prototypes/cabin/bundle.py cabin-sandbox.html` 把样车和[港口原画](../game/art/title-empty.png)打成单个 HTML。仍需要支持 WebGPU 的环境。
+**复测。** 用 `bun prototypes/cabin/layout-test.js` 跑[独立规则测试](../prototypes/cabin/layout-test.js)。先执行 `bun run build:test`，再用 `python3 -B prototypes/cabin/browser-test.py` 对照商店和背包的图标，并验证浏览器里的线长限制与收车读档。用 `python3 -B prototypes/cabin/bundle.py cabin-sandbox.html` 把样车和[港口原画](../game/art/title-empty.png)打成单个 HTML。仍需要支持 WebGPU 的环境。
 
 ## 先保证能装货
 

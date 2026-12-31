@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { transform } from '@solidjs/compiler'
 import { spawnSync } from 'node:child_process'
@@ -62,21 +62,19 @@ try {
     if (res.status !== 0) throw new Error('AOT compilation failed')
   }
   if (!native) {
-    const assets = join('.cache', 'cabin')
-    await mkdir(assets, { recursive: true })
-    if (!(await lstat(assets)).isDirectory()) throw new Error('Expected a local cabin directory')
-    const geometry = await Bun.build({
-      entrypoints: (await readdir('src/cabin'))
-        .filter((file) => file.endsWith('.ts'))
-        .sort()
-        .map((file) => join('src/cabin', file)),
+    for (const dir of ['cabin', 'film']) {
+      const assets = join('.cache', dir)
+      await mkdir(assets, { recursive: true })
+      if (!(await lstat(assets)).isDirectory()) throw new Error('Expected a local preview directory')
+    }
+    const previews = await Bun.build({
+      entrypoints: ['prototypes/cabin/winter.ts', 'prototypes/film/viewer.ts', 'prototypes/film/cycle.ts'],
       target: 'browser',
       format: 'esm',
-      splitting: true,
-      outdir: assets,
-      root: 'src/cabin',
+      root: 'prototypes',
+      outdir: '.cache',
     })
-    if (!geometry.success) throw new AggregateError(geometry.logs, 'Cabin preview build failed')
+    if (!previews.success) throw new AggregateError(previews.logs, 'Preview build failed')
   }
   const size = Bun.file(bundle).size
   distribute('publish')

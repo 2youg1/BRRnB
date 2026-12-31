@@ -10,10 +10,14 @@
 
 | 环节 | 入口 | 职责 |
 | --- | --- | --- |
-| 启动 | [main.ts](../src/main.ts) · [index.html](../game/index.html) | [核心入口](../src/core.ts)先装配规则和存档。Node 24 可直接使用这一入口。浏览器再挂载画面和声音，旧 JavaScript 模块经 `globalThis` 过渡。 |
-| 输入 | [ui.ts](../src/ui.ts) · [Solid 外壳](../src/shell.tsx) | `Shell.scene` 和 `Shell.panel` 承载画面。界面分派命令、切换视图，读图和播放电台不推进世界时间。 |
+| 启动 | [main.ts](../src/main.ts) · [index.html](../game/index.html) | [浏览器实例](../src/browser.ts)装配场景、声音和输入，绑定生命周期后启动界面。[核心入口](../src/core.ts)让 Node 24 单独运行同一套模拟规则。 |
+| 输入 | [ui.ts](../src/ui.ts) · [Solid 外壳](../src/shell.tsx) | [游玩会话](../src/play-session.ts)让[场景](../src/stage-views.ts)、[街区](../src/city-views.ts)和[面板](../src/panels.ts)读取当前状态。`Shell.scene` 和 `Shell.panel` 负责绘制。 |
 | 规则 | [命令](../src/commands.ts) · [结算](../src/step.ts) · [分派](../src/action.ts) | 新局从 `W.begin` 进入。一般操作经 `W.step(state, ...args)` 在副本上执行，`action` 检查当前模式、在办事务和准入条件，再分派到对应规则。 |
 | 结果 | [ui.ts](../src/ui.ts) · [slot.ts](../src/slot.ts) | 成功返回 `{ s, events }`，界面采用新状态，保存进度并呈现反馈。拒绝返回原状态、`error` 和空事件列表，界面保留原进度。 |
+
+[Simulation](../src/rules.ts) 负责创建规则和存档服务。每个工厂只声明自己会用到的接口，构造时不读取尚未初始化的依赖。令两个世界相互独立的状态保存在各自的 `s` 里。每次装配都能创建一个独立实例，离线模拟无需页面、音频或浏览器存储。
+
+[Scenes](../src/scenes.ts) 在规则上接入绘制和场所控制器。[BrowserGame](../src/browser.ts) 再接入只在浏览器中使用的服务。正式构建和原生包都从 `src/main.ts` 启动。只有 `bun run build:test` 通过[测试入口](../tools/browser.ts)给浏览器自动化公开服务，便于布置同一时刻的地图、车辆和旧档。给玩家的包由 `bun run package` 重新构建。
 
 新规则先写可重放的领域命令，参数从 Effect Schema 推导。[车厢操作](../src/fit-command.ts)展示了如何用带标签的联合类型区分装入、挪动、接线和扣箱。固定值和当地时刻由规则读取，禁止从 DOM 或系统时钟拼出结算数据。增加规则时同步核对[命令行入口](CORE.md)、[存档](SAVES.md)和[整季回放](REPLAY.md)。
 
@@ -42,7 +46,7 @@
 
 - **找入口。** [Venues.site](../src/venues.ts) 按街面角色或固定位置匹配一部分门面。另一些场所由地图、手机、工牌或休息页进入。先查 [ui.ts](../src/ui.ts) 的实际命令，再核对营业时间、地点和离场条件。
 - **确定进度存在哪里。** `Venues.active` 通常读取 `s[key + 'Shift']`，灶间键 `kitchen` 使用 `s.cooking`。`Venues.valid` 检查在办场所最多一个，并调用每个场所的 `rules.valid`。新增字段时要处理无该字段的旧档、离场清理和结局。旅店的 `innShift` 与 `innRoom` 也分别管理[现场和房间](HOTEL.md)。
-- **接好两种运行环境。** 浏览器要检查 [main.ts](../src/main.ts) 的导入顺序和 [index.html](../game/index.html) 的样式引用。Node 规则入口由 [rules.ts](../src/rules.ts) 装配，确保无 DOM 时也能执行。
+- **接好两种运行环境。** 在 [rules.ts](../src/rules.ts) 接入规则，在 [scenes.ts](../src/scenes.ts) 注册场所控制器。对照 [index.html](../game/index.html) 检查样式，并用无界面的命令复现同一笔操作。
 - **检查交互。** 对照[界面标准](INTERFACE.md)检查鼠标、键盘、触摸、大字和减动。在拖到一半、已扣款和离场后分别刷新，核对物件、时刻和流水，尤其注意重复提交和取消操作。
 
 ## 一个世界，一份进度
@@ -61,7 +65,7 @@
 
 [手势](../src/cabin-touch.ts)区分环顾、点选、按住和双指缩放。[工具袋](../src/tool-roll.ts)和[物件动作](../src/cabin-wheel.ts)只负责选择与瞄准，实际提交由[车厢操作界面](../src/cabin-editor.ts)发出。[夜宿时](../src/berth-projection.ts)从同一份车内几何投影铺位、暖器和帘子。落点被遮住或与仪表重叠时，保留床边的操作入口。
 
-[车居篇设计提案](CABIN-DESIGN.md)讨论 2D 城市与 3D 车厢的边界、自由镜头、生活与建造、局部保温和制作排期。[独立 WebGPU 样车](../prototypes/cabin/winter.html)沿用开局空短厢。[空间与货运](../src/cabin/layout.ts)、[固定与下垂](../src/cabin/spans.ts)及[背包用量](../prototypes/cabin/materials.js)独立于渲染。样车可以从玩家选择的导出文件读取五金和储能箱的数量，不写入正式存档。
+[车居篇设计提案](CABIN-DESIGN.md)讨论 2D 城市与 3D 车厢的边界、自由镜头、生活与建造、局部保温和制作排期。[独立 WebGPU 样车](../prototypes/cabin/winter.html)沿用开局空短厢。[空间与货运](../src/cabin/layout.ts)、[固定与下垂](../src/cabin/spans.ts)及[背包用量](../prototypes/cabin/materials.ts)独立于渲染。样车可以从玩家选择的导出文件读取五金和储能箱的数量，不写入正式存档。
 
 | 要改什么 | 玩法说明与主要代码 |
 | --- | --- |
@@ -94,7 +98,7 @@
 node tools/season-study.js --seeds=上南泽,BRR-6B5E-631B-B073-51F7,BRR-0-2030 --policies=prepared,frugal --restoreEvery=1 --json
 ```
 
-馆藏由 `reading-*.js` 与 `evidence-*.js` 关联。用 `node tools/research.js` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
+[馆藏目录](../src/catalogue.ts)按编号关联 `src/books/` 中的章节和 `src/citations/` 中的出处。用 `node tools/research.js` 验证编号和链接并输出索引。单个来源可对应多篇文章，参考资料不证明游戏中每个数值有效。
 
 ## 构建与发布
 
