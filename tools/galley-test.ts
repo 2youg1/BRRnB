@@ -1,7 +1,9 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
-const dine = require('./galley-service.ts').default
+import { required } from './service.ts'
+import { rawStep } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import dine from './galley-service.ts'
+import type { WorldState as State } from '../src/core'
 const { W, Slot, WorldSeed } = runtime
 const { Galley: G, Winter } = runtime
 const { H, D } = W
@@ -9,7 +11,7 @@ const origin = W.step(W.create(2030), 'leave').s
 function base(t = 12 * H, loc = 1) {
   return { ...origin, t, loc, lastRest: Math.max(0, t - 8 * H), lastMeal: t }
 }
-function step(s, a, b = '') {
+function step(s: State, a: string, b = '') {
   const before = JSON.stringify(s)
   const r = W.step(s, 'galley', a, b)
   assert.equal(r.error, undefined, [a, b, r.error].join(' '))
@@ -20,34 +22,49 @@ function step(s, a, b = '') {
   assert.equal(state.labor, undefined)
   return state
 }
-function reject(s, ...args) {
+function reject(s: State, ...args: unknown[]) {
   const before = JSON.stringify(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.equal(r.s, s)
   assert.equal(JSON.stringify(s), before)
 }
-function damage(s, patch) {
+function damage(s: State, patch: object) {
   const copy = { ...s, galleyShift: { ...s.galleyShift, ...patch } }
   assert.equal(Slot.decode(JSON.stringify(copy)), null, JSON.stringify(patch))
 }
-function cook(s, actions, ms = 1000) {
+function cook(s: State, actions: string, ms = 1000) {
   for (const entry of actions.split(' ')) {
     const [a, b = ''] = entry.split(':')
-    if (a === 'serve' && !stove(s).carrying) s = step(s, 'pass', '~0')
-    s = step(s, a, (a === 'serve' ? String(G.ticket(s).number + 1) + '.' + G.current(s).lane : b) + '~' + ms)
+    if (a === 'serve' && !required(stove(s)).carrying) s = step(s, 'pass', '~0')
+    s = step(
+      s,
+      a,
+      (a === 'serve' ? String(required(G.ticket(s)).number + 1) + '.' + required(G.current(s)).lane : b) +
+        '~' +
+        ms
+    )
   }
   return s
 }
-const stove = (s) => G.replay(s.galleyShift, G.current(s))
-const sit = (s) => {
-  const received = step(s, 'collect', G.queue(s.galleyShift))
-  assert.equal(received.galleyShift.phase, 'seat')
-  reject(received, 'galley', 'eat')
-  reject(received, 'galley', 'seat', G.seats(received).find((t) => t.occupied).key)
-  return step(received, 'seat', G.seats(received).find((t) => !t.occupied).key)
+function dining(s: State) {
+  const shift = required(s.galleyShift)
+  assert.ok('phase' in shift)
+  return shift
 }
-assert.equal(Slot.decode(JSON.stringify(origin)).galleyShift, undefined)
+function stove(s: State) {
+  const shift = required(s.galleyShift)
+  assert.ok('steps' in shift)
+  return G.replay(shift, required(G.current(s)))
+}
+const sit = (s: State) => {
+  const received = step(s, 'collect', G.queue(dining(s)))
+  assert.equal(dining(received).phase, 'seat')
+  reject(received, 'galley', 'eat')
+  reject(received, 'galley', 'seat', required(G.seats(received).find((t) => t.occupied)).key)
+  return step(received, 'seat', required(G.seats(received).find((t) => !t.occupied)).key)
+}
+assert.equal(required(Slot.decode(JSON.stringify(origin))).galleyShift, undefined)
 const first = base()
 reject(base(12 * H, 2), 'galley', 'take')
 reject(base(12 * H, 2), 'galley', 'order', 'local')
@@ -61,12 +78,12 @@ reject(first, 'galley', 'eat')
 reject(first, 'galley', 'serve', '~0')
 reject(first, 'galley', 'clock', '60')
 reject({ ...first, loaded: true }, 'galley', 'order', 'soup')
-reject({ ...first, job: {} }, 'galley', 'take')
-assert.equal(W.step({ ...first, job: {} }, 'galley', 'order', 'soup').error, undefined)
+reject(Object.assign({ ...first }, { job: {} }), 'galley', 'take')
+assert.equal(W.step(Object.assign({ ...first }, { job: {} }), 'galley', 'order', 'soup').error, undefined)
 reject({ ...first, rest: -1 }, 'galley', 'take')
-reject({ ...first, workload: { back: 0, hand: 95, focus: 0 } }, 'galley', 'take')
-reject({ ...first, metabolism: { ban: first.t + 100 } }, 'galley', 'take')
-reject({ ...first, metabolism: { stomach: 1900 } }, 'galley', 'order', 'local')
+reject(Object.assign({ ...first }, { workload: { back: 0, hand: 95, focus: 0 } }), 'galley', 'take')
+reject(Object.assign({ ...first }, { metabolism: { ban: first.t + 100 } }), 'galley', 'take')
+reject(Object.assign({ ...first }, { metabolism: { stomach: 1900 } }), 'galley', 'order', 'local')
 reject({ ...first, l: { ...first.l, cash: 0, notes: 0 } }, 'galley', 'order', 'soup')
 reject(base(20 * H - 899), 'galley', 'take')
 reject(base(20 * H), 'galley', 'order', 'local')
@@ -77,7 +94,7 @@ reject(entered, 'galley', 'lay', 'left.eel~0')
 reject(entered, 'galley', 'glaze', 'eel~0')
 const taken = cook(entered, 'cut:eel glaze:eel rice', 0)
 assert.equal(taken.workMinutes, 4)
-assert.ok(taken.physio.reserve < first.physio.reserve)
+assert.ok(required(taken.physio).reserve < required(first.physio).reserve)
 for (const command of [
   ['wait', 5],
   ['travel', 5],
@@ -104,15 +121,15 @@ for (const bad of [
 ])
   reject(taken, 'galley', 'lay', bad)
 const loaded = cook(taken, 'lay:left.eel')
-assert.equal(stove(loaded).ms, 1000)
+assert.equal(required(stove(loaded)).ms, 1000)
 for (const value of ['1.0', '1e1', '00', '3 ', '0', '-1', '', '34001', 'Infinity', 50])
   reject(loaded, 'galley', 'clock', value)
 const held = step(loaded, 'clock', '1891')
 assert.deepEqual(held, { ...loaded, galleyShift: { ...loaded.galleyShift, clock: 1891 } })
-assert.equal(stove(held).ms, 2891)
+assert.equal(required(stove(held)).ms, 2891)
 assert.deepEqual(step(held, 'clock', '3076'), step(loaded, 'clock', '4967'))
 const expired = step(held, 'clock', '32109')
-assert.equal(stove(expired).ms, 35000)
+assert.equal(required(stove(expired)).ms, 35000)
 reject(expired, 'galley', 'clock', '1')
 for (const patch of [
   { at: taken.t },
@@ -133,11 +150,11 @@ assert.equal(Slot.decode(JSON.stringify({ ...loaded, loc: 3 })), null)
 reject(loaded, 'galley', 'lay', 'right.eel~100')
 reject(loaded, 'galley', 'lift', 'left~0')
 const scorched = cook(loaded, 'fire:left fire:left fire:left')
-assert.ok(G.burnt(stove(scorched).pans[0]))
+assert.ok(G.burnt(required(required(stove(scorched)).pans[0])))
 reject(scorched, 'galley', 'flip', 'left~10')
 const clean = cook(scorched, 'clean:left')
-assert.equal(stove(clean).remade, 1)
-assert.equal(stove(clean).pans[0], null)
+assert.equal(required(stove(clean)).remade, 1)
+assert.equal(required(stove(clean)).pans[0], null)
 const quit = step(clean, 'quit')
 assert.equal(quit.galleyShift, undefined)
 assert.equal(quit.l.cash, first.l.cash)
@@ -166,9 +183,9 @@ assert.equal(late.l.cash - first.l.cash, 700)
 assert.deepEqual(cook(prepared, 'serve', 28999), fast)
 assert.deepEqual(cook(step(prepared, 'clock', '28999'), 'serve', 0), fast)
 assert.deepEqual(cook(step(prepared, 'clock', '28999'), 'serve', 1), late)
-function changeWage(paid, modify) {
+function changeWage(paid: State, modify: (r: { id: string; amount: number; advance?: number }) => unknown) {
   const s = structuredClone(paid)
-  const r = G.bills(s).at(-1)
+  const r = required(G.bills(s).at(-1))
   const before = r.amount
   modify(r)
   s.l.cash += r.amount - before
@@ -210,11 +227,11 @@ assert.equal(miss.galleyShift, undefined)
 assert.equal(miss.l.cash, first.l.cash)
 let all = first
 for (const [i, actions] of rounds.entries()) {
-  const q = G.ticket(all)
+  const q = required(G.ticket(all))
   assert.equal(q.number, i)
   const tray = cook(step(all, 'take'), mise[i] + ' ' + actions)
-  assert.ok(G.ready(stove(tray), q))
-  const left = q.seconds * 1000 - stove(tray).ms
+  assert.ok(G.ready(required(stove(tray)), q))
+  const left = q.seconds * 1000 - required(stove(tray)).ms
   const paid = cook(tray, 'serve', left - 1)
   const timedOut = cook(tray, 'serve', left)
   assert.equal(paid.l.cash - all.l.cash, q.wage + q.rush + q.bonus)
@@ -223,7 +240,7 @@ for (const [i, actions] of rounds.entries()) {
   assert.equal(timedOut.workMinutes, paid.workMinutes)
   assert.equal(paid.workMinutes - all.workMinutes, (paid.t - all.t) / 60)
   assert.equal(paid.galleyShift, undefined)
-  assert.equal(paid.trail.at(-1).kind, 'work')
+  assert.equal(required(paid.trail.at(-1)).kind, 'work')
   assert.equal(G.bills(paid).length, i + 1)
   all = paid
 }
@@ -233,13 +250,14 @@ assert.equal(G.bills({ ...all, t: all.t + D }).length, 0)
 assert.equal(all.l.cash - first.l.cash, 5900)
 assert.equal(G.valid({ ...all, workDays: [] }), false)
 const keys = new Set()
-for (let i = 0; i < 6; i++) keys.add(G.ticket(base(12 * H + i * D)).items[0])
+for (let i = 0; i < 6; i++) keys.add(required(G.ticket(base(12 * H + i * D))).items[0])
 assert.deepEqual(keys, new Set(G.mains))
 const seeded = { ...first, seed: WorldSeed.parse('凌晨四点的鱼市') }
 assert.deepEqual(G.ticket(seeded), G.ticket(structuredClone(seeded)))
-assert.notEqual(G.ticket(seeded).code, G.ticket(first).code)
-function feasible(q, steps = [], seen = new Set(), line) {
-  const k = G.replay({ steps, line }, q)
+assert.notEqual(required(G.ticket(seeded)).code, required(G.ticket(first)).code)
+type Ticket = NonNullable<ReturnType<typeof G.ticket>>
+function feasible(q: Ticket, steps: [string, string][] = [], seen = new Set<string>(), line?: string): boolean {
+  const k = G.replay({ steps, line, at: 0 }, q)
   if (!k || k.pans.some((p) => p && G.burnt(p)) || G.oldest(k) > q.warm || k.elapsed + 2 > q.limit) return false
   if (G.ready(k, q)) return true
   const state = JSON.stringify(k)
@@ -258,11 +276,14 @@ function feasible(q, steps = [], seen = new Set(), line) {
   if (k.pans.some(Boolean)) moves.push(['fire', 'even'], ['fire', 'left'], ['fire', 'right'])
   return moves.some(([a, b]) => feasible(q, [...steps, [a, b + '~1000']], seen, line))
 }
-const cases = new Map()
+const cases = new Map<string, Ticket>()
+const sample = structuredClone(first)
 for (let seed = 1; seed <= 400; seed++) {
   for (let day = 0; day < 15; day++) {
     for (let number = 0; number < 4; number++) {
-      const q = G.ticket({ seed, t: day * D }, number)
+      sample.seed = seed
+      sample.t = day * D
+      const q = required(G.ticket(sample, number))
       const key = q.items.map((k) => G.fish[k].slice(1, 3).join('') + (k === q.crisp ? 'x' : '')).join(' ')
       if (!cases.has(key)) cases.set(key, q)
     }
@@ -271,7 +292,7 @@ for (let seed = 1; seed <= 400; seed++) {
 assert.equal(cases.size, 350)
 for (const [key, q] of cases) {
   assert.ok(feasible(q), key)
-  const steps = q.items.flatMap((v) => G.prep[v].map((a) => [a, v + '~1000']))
+  const steps = q.items.flatMap((v) => G.prep[v].map<[string, string]>((a) => [a, v + '~1000']))
   steps.push(['rice', '~1000'])
   assert.ok(feasible({ ...q, warm: q.warm - 1 }, steps, new Set(), 'n'), key)
 }
@@ -280,16 +301,16 @@ for (let loc = 0; loc < W.zones.length; loc++) {
   const seed = base(12 * H, loc)
   for (const key of ['soup', 'local']) {
     if (key === 'local' && G.site(seed) < 0) continue
-    const quote = G.menu(seed, key)
+    const quote = required(G.menu(seed, key))
     const ordered = step(seed, 'order', key)
     assert.equal(seed.l.cash - ordered.l.cash, quote.fee * 100)
-    assert.equal(ordered.galleyShift.phase, 'cook')
+    assert.equal(dining(ordered).phase, 'cook')
     const prepared = step(ordered, 'cook')
     const received = sit(prepared)
     const eaten = step(received, 'eat')
     assert.equal(eaten.galleyShift, undefined)
-    assert.equal(eaten.eaten.at(-1).label, quote.meal.name)
-    assert.equal(eaten.metabolism.pending > 0, true)
+    assert.equal(required(eaten.eaten.at(-1)).label, quote.meal.name)
+    assert.equal(required(eaten.metabolism).pending > 0, true)
     assert.equal(eaten.t - seed.t, quote.min * 60)
     assert.equal(ordered.l.cash, eaten.l.cash)
     assert.equal(eaten.workMinutes, seed.workMinutes)
@@ -300,21 +321,22 @@ assert.equal(meals.size, 22)
 for (const main of G.mains) {
   for (const side of Object.keys(G.sides)) {
     const code = main + '.' + side
-    const d = G.menu(first, code)
+    const d = required(G.menu(first, code))
     const r = dine(first, code)
     assert.equal(r.error, undefined)
     assert.ok(Slot.read(JSON.stringify(r.s)).state)
-    assert.equal(r.s.eaten.at(-1).label, d.meal.name)
-    assert.equal(r.s.eaten.at(-1).full, true)
-    assert.ok(r.s.palate.at(-1).parts.大米)
+    assert.equal(required(r.s.eaten.at(-1)).label, d.meal.name)
+    assert.equal(required(r.s.eaten.at(-1)).full, true)
+    assert.ok(required(required(r.s.palate).at(-1)).parts.大米)
     assert.equal(first.l.cash - r.s.l.cash, d.fee * 100)
     assert.equal(r.s.t - first.t, d.min * 60)
   }
 }
 const bill = step(first, 'order', 'soup')
 const strayBill = structuredClone(bill)
-const paidEntry = strayBill.l.entries.find((r) => r.id === strayBill.galleyShift.bill)
-paidEntry.id = strayBill.galleyShift.bill = 'odd-no-counter'
+const paidEntry = required(strayBill.l.entries.find((r) => r.id === dining(strayBill).bill))
+dining(strayBill).bill = 'odd-no-counter'
+Object.assign(paidEntry, { id: dining(strayBill).bill })
 assert.equal(Slot.decode(JSON.stringify(strayBill)), null)
 for (const patch of [
   { at: bill.t },
@@ -334,7 +356,7 @@ reject(bill, 'mark', '')
 reject(bill, 'galley', 'clock', '10')
 assert.equal(step(bill, 'quit').l.cash, bill.l.cash)
 const spicy = step(sit(step(bill, 'cook', 'chili')), 'eat')
-assert.ok(spicy.metabolism.spice > 0)
+assert.ok(required(spicy.metabolism).spice > 0)
 reject(spicy, 'galley', 'eat')
 const lateMeal = step(base(D - 60), 'order', 'soup')
 assert.equal(lateMeal.t, D)
@@ -342,7 +364,7 @@ assert.equal(step(sit(step(lateMeal, 'cook')), 'eat').t, D + 14 * 60)
 const limited = base(61 * D + 12 * H)
 assert.ok(Winter.kitchen(limited).limited)
 const winter = step(limited, 'order', 'salmon.kelp')
-assert.equal(winter.soupStubs[1], 62)
+assert.equal(required(winter.soupStubs)[1], 62)
 const spent = step(sit(step(winter, 'cook')), 'eat')
 reject(spent, 'galley', 'order', 'soup')
 reject(spent, 'galley', 'order', 'local')
@@ -354,7 +376,7 @@ reject(locked, 'galley', 'order', 'soup')
 reject(locked, 'galley', 'take')
 const delay = base(18 * D + 12 * H)
 const waiting = step(delay, 'order', 'soup')
-assert.ok(waiting.cleared.includes(waiting.galleyShift.minor))
+assert.ok(waiting.cleared.includes(dining(waiting).minor))
 assert.equal(W.delay(waiting, 'eat', 'hot'), 0)
 assert.equal(waiting.t - delay.t, 101 * 60)
 assert.equal(step(sit(step(waiting, 'cook')), 'eat').t - delay.t, 115 * 60)

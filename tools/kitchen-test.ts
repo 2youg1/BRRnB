@@ -1,52 +1,58 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy as clone, rawStep, restored } from './service.ts'
+import { isWorldCommand } from '../src/core.ts'
+import { runtime } from './game.ts'
+import * as stove from './stove-service.ts'
+import assert from 'node:assert/strict'
+import * as useRetailService from './retail-service.ts'
+import * as useSalvageService from './salvage-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Grocer, Hydration, Metabolism, Resale, Stove } = runtime
-const stove = require('./stove-service.ts')
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Kitchen: K, Provisions: I } = runtime
-const clone = (s) => JSON.parse(JSON.stringify(s))
-function base(ids = [], z = 0, d = 1) {
+function base(ids: string[] = [], z = 0, d = 1) {
   const s = W.step(W.create(2030), 'leave').s
   s.t = (d - 1) * W.D + 10 * W.H
   s.loc = z
   s.lastMeal = s.lastRest = s.t
   s.schedule = []
   s.pressureTable = []
-  for (const id of ids) I.receive(s, I.item(id), 1)
+  for (const id of ids) I.receive(s, required(I.item(id)), 1)
   return s
 }
-function action(s, ...args) {
+function action(s: State, ...args: Command) {
   const old = clone(s)
-  const r = require('./retail-service.ts').play(s, ...args)
-  assert.equal(r.error, undefined, args.join('/') + ' ' + r.error)
+  const r = useRetailService.play(s, ...args)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   assert.equal(r.s.failure, '')
   assert.ok(K.valid(r.s))
-  assert.ok(W.validSave(clone(r.s)), args.join('/'))
-  assert.deepEqual(clone(require('./retail-service.ts').play(W.restore(old), ...args).s), clone(r.s))
+  assert.ok(W.validSave(clone(r.s)), JSON.stringify(args))
+  assert.deepEqual(clone(useRetailService.play(restored(old), ...args).s), clone(r.s))
   assert.deepEqual(clone(s), old)
   return r.s
 }
-const step = (s, a, b) =>
+const step = (s: State, a: string, b?: string | number) =>
   action(s, ...(stove.handles(s, 'kitchen', a) ? stove.first(s, 'kitchen', a, b) : ['kitchen', a, b]))
-const refuse = (s, ...args) => {
-  if (stove.handles(s, ...args)) refuse(s, ...stove.first(s, ...args))
+const refuse = (s: State, ...args: unknown[]) => {
+  if (isWorldCommand(args) && stove.handles(s, ...args)) refuse(s, ...stove.first(s, ...args))
   const old = clone(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join('/'))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.doesNotMatch(r.error, /undefined|not a function|Cannot read/)
   assert.deepEqual(clone(r.s), old)
   assert.deepEqual(r.events, [])
 }
-function cook(s, mode, ids) {
+function cook(s: State, mode: Parameters<typeof K.plan>[1], ids: string[]) {
   const q = K.plan(s, mode, ids)
   assert.equal(q.reason, '', mode + ' ' + q.reason)
   const started = step(s, 'start', [mode, ...ids].join('-'))
-  const done = stove.visit(started, action)
+  const done = required(stove.visit(started, action))
   assert.ok(!done.cooking)
   assert.equal(done.t, s.t + q.min * 60)
   assert.equal(s.l.cash - done.l.cash, q.fee * 100)
-  assert.deepEqual(K.boxes(done).at(-1).entry, q.entry)
+  assert.deepEqual(required(K.boxes(done).at(-1)).entry, q.entry)
   return done
 }
 function shop() {
@@ -63,22 +69,22 @@ function shop() {
   refuse(one, 'kitchen', 'start', 'tap-n01')
   const two = action(one, 'grocer', 'shop', { items: { n01: 1 } })
   assert.equal(Grocer.water(two).uses, 1)
-  const first = two.pantry.lots.find((x) => x.key === 'n01').id
+  const first = required(required(two.pantry).lots.find((x) => x.key === 'n01')).id
   const q = K.plan(two, 'tap', ['n01'])
   assert.equal(q.min, 12)
-  assert.equal(q.entry.spicy, I.item('n01').spicy)
-  assert.equal(q.entry.nutrients.kcal, I.item('n01').nutrients.kcal)
-  const cooked = cook(two, 'tap', ['n01'])
+  assert.equal(required(q.entry).spicy, required(I.item('n01')).spicy)
+  assert.equal(required(q.entry).nutrients.kcal, required(required(I.item('n01')).nutrients).kcal)
+  const cooked = required(cook(two, 'tap', ['n01']))
   assert.equal(I.qty(cooked, 'n01'), 1)
-  assert.ok(!cooked.pantry.lots.some((x) => x.id === first))
+  assert.ok(!required(cooked.pantry).lots.some((x) => x.id === first))
   assert.equal(Grocer.water(cooked).uses, 0)
-  assert.equal(K.payload(cooked), q.entry.grams)
-  assert.equal(I.payload(cooked), q.entry.grams + I.item('n01').grams)
+  assert.equal(K.payload(cooked), required(q.entry).grams)
+  assert.equal(I.payload(cooked), required(q.entry).grams + required(I.item('n01')).grams)
   refuse(cooked, 'kitchen', 'start', 'tap-n01')
   const fed = step(cooked, 'eat', '1')
   assert.equal(K.payload(fed), 0)
-  assert.equal(fed.eaten.at(-1).label, q.entry.name)
-  assert.ok(fed.metabolism.spice > 0)
+  assert.equal(required(fed.eaten.at(-1)).label, required(q.entry).name)
+  assert.ok(required(fed.metabolism).spice > 0)
   refuse(fed, 'kitchen', 'eat', '1')
   const dry = base(['f97', 'f37'])
   assert.match(K.plan(dry, 'tap', ['f97']).reason, /挂面/)
@@ -92,16 +98,16 @@ function van() {
   const s = base([...kit, ...ids, 'n01'])
   const q = K.plan(s, 'van', ids)
   assert.equal(q.cell, 30)
-  for (const k of ['groups', 'kcal', 'carbs', 'vitamin', 'salt']) {
+  for (const k of ['groups', 'kcal', 'carbs', 'vitamin', 'salt'] as const) {
     const expected = ids
-      .map((id) => I.item(id).nutrients[k])
+      .map((id) => required(required(I.item(id)).nutrients)[k])
       .reduce((a, b) => (k === 'groups' ? a | b : a + b), 0)
-    assert.equal(q.entry.nutrients[k], k === 'vitamin' ? Math.round(expected * 0.8) : expected, k)
+    assert.equal(required(q.entry).nutrients[k], k === 'vitamin' ? Math.round(expected * 0.8) : expected, k)
   }
   assert.ok(!q.fee && q.min > 20 && q.min <= 45)
   const start = step(s, 'start', 'van-' + ids.join('-'))
   for (const id of ids) assert.equal(I.qty(start, id), 0)
-  assert.equal(start.provisions.cells, 150)
+  assert.equal(required(start.provisions).cells, 150)
   assert.deepEqual(
     Resale.inventory(start)
       .map((v) => v.id)
@@ -115,13 +121,15 @@ function van() {
   const partial = action(start, ...stove.command(start))
   refuse(partial, ...stove.command(start))
   const stale = clone(partial)
-  stale.cooking.stage = 1
+  required(stale.cooking).stage = 1
   assert.ok(!W.validSave(stale))
-  const done = stove.visit(partial, action)
-  assert.ok(done.cabin.water > s.cabin.water && done.cabin.trim > s.cabin.trim)
+  const done = required(stove.visit(partial, action))
+  assert.ok(
+    required(done.cabin).water > required(s.cabin).water && required(done.cabin).trim > required(s.cabin).trim
+  )
   const hot = K.plan(done, 'van', ['n01'])
   assert.ok(hot.residual && hot.min === K.plan(s, 'van', ['n01']).min - 4)
-  const cold = clone(done)
+  const cold = required(clone(done))
   cold.t += W.H
   assert.equal(K.boxes(cold)[0].hot, false)
   cold.t += 6 * W.H
@@ -136,28 +144,28 @@ function van() {
   assert.ok(!failed.cooking)
   const reuse = base(['d13', 'd17', 'f13', 'f40', 'n01', 'd11', 'f97'])
   const bowl = cook(reuse, 'van', ['f13', 'f40'])
-  assert.ok(Resale.assess(bowl, 'd11').reason)
+  assert.ok(required(Resale.assess(bowl, 'd11')).reason)
   const left = cook(bowl, 'van', ['n01'])
   assert.match(K.plan(left, 'van', ['f97']).reason, /上一份/)
   refuse(left, 'kitchen', 'wash')
   const empty = clone(s)
-  empty.provisions.cells = 5
+  required(empty.provisions).cells = 5
   refuse(empty, 'kitchen', 'start', 'van-n01')
-  const charged = stove.visit(step(empty, 'charge'), action)
+  const charged = required(stove.visit(step(empty, 'charge'), action))
   assert.equal(charged.t - empty.t, K.charge(empty).min * 60)
-  assert.equal(charged.provisions.cells, 185)
+  assert.equal(required(charged.provisions).cells, 185)
   assert.equal(charged.l.cash, empty.l.cash - 900)
   const saturated = clone(s)
-  Object.assign(saturated.cabin, { water: 150, frost: 0 })
+  Object.assign(required(saturated.cabin), { water: 150, frost: 0 })
   refuse(saturated, 'kitchen', 'start', 'van-n01')
-  saturated.cabin.frost = 65
+  required(saturated.cabin).frost = 65
   refuse(saturated, 'kitchen', 'start', 'van-n01')
-  saturated.cabin.frost = 66
+  required(saturated.cabin).frost = 66
   assert.ok(!K.plan(saturated, 'van', ['n01']).reason)
-  saturated.cabin.trim = 70
+  required(saturated.cabin).trim = 70
   assert.match(K.plan(saturated, 'van', ['n01']).reason, /内衬/)
   refuse({ ...s, loaded: true }, 'kitchen', 'start', 'van-n01')
-  assert.ok(K.plan({ ...s, garage: { type: 'none' } }, 'van', ['n01']).reason)
+  assert.ok(K.plan(Object.assign({ ...s }, { garage: { type: 'none' } }), 'van', ['n01']).reason)
 }
 function fire() {
   const ids = ['f13', 'f40']
@@ -186,34 +194,35 @@ function fire() {
   assert.match(K.plan(snow, 'pan', ids).reason, /封闭/)
   assert.match(K.plan({ ...s, loc: 4 }, 'pan', ids).reason, /灶位/)
   assert.match(K.plan(s, 'pan', ['n01', 'f13']).reason, /炖煮/)
-  const first = cook(s, 'pan', ids)
-  assert.equal(first.provisions.fuel, 90)
+  const first = required(cook(s, 'pan', ids))
+  assert.equal(required(first.provisions).fuel, 90)
   assert.equal(I.qty(first, 'd16'), 0)
   const second = cook(first, 'pot', ids)
   const third = cook(second, 'pot', ids)
   assert.match(K.plan(third, 'pot', ids).reason, /洗锅/)
-  const clean = stove.visit(step(third, 'wash'), action)
-  assert.equal(clean.kitchen.soil, 0)
+  const clean = required(stove.visit(step(third, 'wash'), action))
+  assert.equal(required(clean.kitchen).soil, 0)
   assert.equal(I.qty(clean, 'd35') + I.qty(clean, 'd36'), 0)
-  assert.ok(Resale.assess(clean, 'd34').condition < 100)
-  const fourth = cook(clean, 'pan', ids)
-  assert.equal(fourth.provisions.fuel, 0)
+  assert.ok(required(Resale.assess(clean, 'd34')).condition < 100)
+  const fourth = required(cook(clean, 'pan', ids))
+  assert.equal(required(fourth.provisions).fuel, 0)
   assert.equal(I.qty(fourth, 'd37'), 0)
   assert.match(K.plan(fourth, 'pot', ['n01']).reason, /燃料/)
   const bench = base(['f13', 'f40', 'd31', 'd37'])
-  const rental = cook(bench, 'bench', ids)
+  const rental = required(cook(bench, 'bench', ids))
   assert.equal(bench.l.cash - rental.l.cash, 800)
   assert.equal(I.qty(rental, 'd31') + I.qty(rental, 'd37'), 0)
   const used = base(['f13', 'f40'], 4, 5)
-  const listing = Resale.offers(used).find((q) => q.id === 'd14')
+  const listing = required(Resale.offers(used).find((q) => q.id === 'd14'))
   const contacted = action(used, 'resale', 'contact', listing.key)
-  const seen = require('./salvage-service.ts').visit(contacted, 'inspect', listing.key, action)
-  const pot = Resale.offers(seen).find((q) => q.id === 'd14')
-  const bought = require('./salvage-service.ts').visit(seen, 'buy', pot.key, action)
-  for (const id of ['d15', 'd16']) I.receive(bought, I.item(id), 1)
+  const seen = useSalvageService.visit(contacted, 'inspect', listing.key, action)
+  const pot = required(Resale.offers(seen).find((q) => q.id === 'd14'))
+  const bought = useSalvageService.visit(seen, 'buy', pot.key, action)
+  for (const id of ['d15', 'd16']) I.receive(bought, required(I.item(id)), 1)
   bought.loc = 5
   const result = cook(bought, 'pan', ids)
-  assert.ok(Resale.assess(result, 'd14').condition < pot.condition)
+  assert.ok(pot.checked)
+  assert.ok(required(Resale.assess(result, 'd14')).condition < pot.condition)
 }
 function recipes() {
   const primary = [
@@ -251,9 +260,9 @@ function recipes() {
       const r = stove.play(s, 'kitchen', 'start', 'pan-' + a + '-' + b)
       assert.equal(r.error, undefined)
       assert.ok(W.validSave(r.s))
-      assert.equal(K.boxes(r.s)[0].name, q.entry.name)
-      names.add(q.entry.name)
-      assert.ok(Number.isFinite(q.entry.nutrients.kcal))
+      assert.equal(K.boxes(r.s)[0].name, required(q.entry).name)
+      names.add(required(q.entry).name)
+      assert.ok(Number.isFinite(required(q.entry).nutrients.kcal))
     }
   assert.ok(names.size >= 400)
   for (const ids of [
@@ -269,28 +278,28 @@ function recipes() {
   const dairy = base(['f181', 'n01', 'd11'])
   const mixed = cook(dairy, 'bench', ['n01', 'f181'])
   const ate = step(mixed, 'eat', '1')
-  assert.ok(ate.metabolism.mild > 0)
+  assert.ok(required(ate.metabolism).mild > 0)
   console.log('Kitchen:', names.size, 'distinct protein + produce combinations cooked.')
 }
 function portions() {
   const s = base(['f189', 'f20', 'd11'], 4)
   const q = K.plan(s, 'bench', ['f20'])
-  assert.equal(q.entry.nutrients.vitamin, 90)
-  assert.equal(q.entry.kind, 'food')
+  assert.equal(required(q.entry).nutrients.vitamin, 90)
+  assert.equal(required(q.entry).kind, 'food')
   const cooked = cook(s, 'bench', ['f189'])
   const fed = step(cooked, 'eat', '1')
-  assert.equal(fed.eaten.at(-1).full, false)
+  assert.equal(required(fed.eaten.at(-1)).full, false)
   assert.equal(Hydration.intake(fed), 0)
   assert.equal(fed.lastMeal, s.lastMeal)
-  assert.equal(fed.metabolism.portion, I.item('f189').nutrients.kcal)
+  assert.equal(required(fed.metabolism).portion, required(required(I.item('f189')).nutrients).kcal)
   const purchase = action(base(), 'grocer', 'shop', { items: { n01: 2 } })
-  I.receive(purchase, I.item('v46'), 1)
+  I.receive(purchase, required(I.item('v46')), 1)
   const poured = cook(purchase, 'tap', ['v46'])
   assert.equal(Hydration.intake(poured), 0)
   const cup = step(poured, 'eat', '1')
   assert.equal(Hydration.intake(cup), 260)
-  assert.equal(cup.eaten.at(-1).full, false)
-  assert.equal(Metabolism.chart(cup).at(-1).water, 260)
+  assert.equal(required(cup.eaten.at(-1)).full, false)
+  assert.equal(required(Metabolism.chart(cup).at(-1)).water, 260)
 }
 portions()
 function interfaceTest() {
@@ -301,12 +310,14 @@ function interfaceTest() {
     ['f37', 'n01']
   )
   const active = step(s, 'start', 'van-n01-f37')
-  assert.equal(Stove.replay(active.cooking).mark, 300)
+  const board = Stove.replay(required(active.cooking))
+  assert.ok(!board.cell)
+  assert.equal(board.mark, 300)
   assert.deepEqual(
-    Stove.replay(active.cooking).food.map((l) => l.e.name),
+    board.food.map((l) => l.e.name),
     ['本地火鸡面', '鲜鸡蛋']
   )
-  const ready = Stove.lunches(stove.visit(active, action))
+  const ready = Stove.lunches(required(stove.visit(active, action)))
   assert.equal(ready[0].key, 'k1')
   assert.doesNotMatch(ready[0].name + ready[0].heat, /undefined|null/)
 }

@@ -1,12 +1,17 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy as clone, rawStep, restored } from './service.ts'
+import { isWorldCommand } from '../src/core.ts'
+import { runtime } from './game.ts'
+import * as stove from './stove-service.ts'
+import * as produce from './produce-service.ts'
+import assert from 'node:assert/strict'
+import * as station from './pickup-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Aisle, Stove, Supply } = runtime
-const stove = require('./stove-service.ts')
-const produce = require('./produce-service.ts')
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = runtime
-const clone = (s) => JSON.parse(JSON.stringify(s))
 const at = (d = 1, h = 10) => {
   const s = W.step(W.create(2030), 'leave').s
   s.loc = 0
@@ -18,50 +23,50 @@ const at = (d = 1, h = 10) => {
   Supply.tick(s)
   return s
 }
-function act(s, ...op) {
+function act(s: State, ...op: Command) {
   const prev = clone(s)
   const service = produce.handles(s, ...op) ? produce : stove
   const q = service.play(s, ...op)
   assert.deepEqual(clone(s), prev)
-  assert.equal(q.error, undefined, op.join(' ') + ' ' + q.error)
+  assert.equal(q.error, undefined, JSON.stringify(op) + ' ' + q.error)
   assert.equal(q.s.failure, '')
-  assert.ok(W.validSave(clone(q.s)), op.join(' '))
-  const restored = W.restore(clone(prev))
-  assert.deepEqual(clone(service.play(restored, ...op).s), clone(q.s))
-  return W.restore(clone(q.s))
+  assert.ok(W.validSave(clone(q.s)), JSON.stringify(op))
+  const prior = restored(clone(prev))
+  assert.deepEqual(clone(service.play(prior, ...op).s), clone(q.s))
+  return restored(clone(q.s))
 }
-function blocked(s, ...op) {
-  if (stove.handles(s, ...op)) blocked(s, ...stove.first(s, ...op))
+function blocked(s: State, ...op: unknown[]) {
+  if (isWorldCommand(op) && stove.handles(s, ...op)) blocked(s, ...stove.first(s, ...op))
   const prev = clone(s)
-  const q = W.step(s, ...op)
-  assert.ok(q.error, op.join(' '))
+  const q = rawStep(s, ...op)
+  assert.ok(q.error, JSON.stringify(op))
   assert.doesNotMatch(q.error, /Cannot read|undefined|not a function/)
   assert.deepEqual(q.events, [])
   assert.deepEqual(clone(s), prev)
   assert.deepEqual(clone(q.s), prev)
 }
-const wait = (s, n = 60) => act(s, 'wait', n)
-const lot = (s, id) => s.pantry.lots.find((row) => row.key === id)
-const ask = (s, q, id = '') => A.answer(s, 'm', id, q, []).text
-const pour = (s) => act(s, 'ration', 'v03', 'eat')
+const wait = (s: State, n = 60) => act(s, 'wait', n)
+const lot = (s: State, id: string) => required(s.pantry).lots.find((row) => row.key === id)
+const ask = (s: State, q: string, id = '') => A.answer(s, 'm', id, q, []).text
+const pour = (s: State) => act(s, 'ration', 'v03', 'eat')
 function bottles() {
   const s = at()
-  I.receive(s, I.item('v03'), 2)
+  I.receive(s, required(I.item('v03')), 2)
   const opened = pour(s)
-  const v = lot(opened, 'v03')
+  const v = required(lot(opened, 'v03'))
   assert.equal(I.payload(opened), 2500)
   assert.equal(v.opened, s.t)
   assert.equal(v.until, s.t + W.D)
   assert.equal(v.left, 1000)
-  const sealed = opened.pantry.lots.find((row) => row !== v)
+  const sealed = required(required(opened.pantry).lots.find((row) => row !== v))
   assert.ok(sealed.id !== v.id && sealed.qty === 1 && sealed.left === undefined && sealed.opened === undefined)
   assert.equal(sealed.printed, v.printed)
-  assert.equal(sealed.until, lot(s, 'v03').until)
+  assert.equal(sealed.until, required(lot(s, 'v03')).until)
   assert.match(ask(opened, '能放多久', 'v03'), /1000 mL.*未开/)
   const next = pour(wait(opened))
-  assert.ok(lot(next, 'v03').until <= v.until)
-  assert.equal(lot(next, 'v03').opened, v.opened)
-  assert.equal(lot(next, 'v03').left, 500)
+  assert.ok(required(lot(next, 'v03')).until <= v.until)
+  assert.equal(required(lot(next, 'v03')).opened, v.opened)
+  assert.equal(required(lot(next, 'v03')).left, 500)
   assert.equal(I.payload(next), 2000)
   for (const patch of [
     { opened: opened.t + 1 },
@@ -73,21 +78,21 @@ function bottles() {
     { warm: 0.3 },
   ]) {
     const bad = clone(opened)
-    Object.assign(lot(bad, 'v03'), patch)
+    Object.assign(required(lot(bad, 'v03')), patch)
     assert.ok(!W.validSave(bad))
   }
   const end = clone(next)
-  end.t = lot(end, 'v03').until
+  end.t = required(lot(end, 'v03')).until
   P.expire(end)
   assert.equal(I.payload(end), 1500)
-  assert.equal(lot(end, 'v03').id, sealed.id)
-  assert.equal(end.pantry.waste, 1)
+  assert.equal(required(lot(end, 'v03')).id, sealed.id)
+  assert.equal(required(end.pantry).waste, 1)
   const older = clone(s)
-  lot(older, 'v03').left = 1000
+  required(lot(older, 'v03')).left = 1000
   assert.ok(W.validSave(older))
   const migrated = pour(older)
   assert.equal(I.payload(migrated), 2000)
-  assert.equal(lot(migrated, 'v03').qty, 1)
+  assert.equal(required(lot(migrated, 'v03')).qty, 1)
 }
 function pack() {
   let labels = 0
@@ -96,14 +101,14 @@ function pack() {
     if (!print) continue
     labels++
     assert.equal(print.grams, x.grams)
-    const rows = Object.fromEntries(print.rows)
-    assert.equal(rows['钠'], x.nutrients.salt + ' mg')
-    assert.equal(rows['饱和脂肪'], x.nutrients.saturatedFat + ' g')
-    assert.equal(rows['能量'], Math.round(x.nutrients.kcal * 4.184) + ' kJ')
+    const rows = Object.fromEntries(print.rows.map(([name, value]) => [name, value] as const))
+    assert.equal(rows['钠'], required(x.nutrients).salt + ' mg')
+    assert.equal(rows['饱和脂肪'], required(x.nutrients).saturatedFat + ' g')
+    assert.equal(rows['能量'], Math.round(required(x.nutrients).kcal * 4.184) + ' kJ')
     assert.doesNotMatch(JSON.stringify(rows), /游离糖|总糖|添加糖|undefined|NaN/)
   }
   assert.ok(labels > 400)
-  for (const id of ['d01', 'f20']) assert.equal(I.packageFacts(I.item(id)), null)
+  for (const id of ['d01', 'f20']) assert.equal(I.packageFacts(required(I.item(id))), null)
   const s = at()
   s.subs = {}
   const text = ask(s, '火鸡面糖分和钠')
@@ -113,26 +118,26 @@ function pack() {
   assert.match(ask(s, '火鸡面营养'), /千卡/)
   return labels
 }
-function cook(s) {
+function cook(s: State) {
   return act(s, 'kitchen', 'start', 'bench-f13')
 }
 function sightings() {
   const ui = {
-    act: (id, title) => id + title,
+    act: (id: string, title: string) => id + title,
     label: String,
     note: String,
-    line: (label, text) => label + text,
-    row: (id, title) => id + title,
+    line: (label: string, text: string) => label + text,
+    row: (id: string, title: string) => id + title,
   }
   const fresh = W.step(W.create(2030), 'leave').s
   const bought = act(fresh, 'grocer', 'market', { items: { f13: 1, f30: 1 } })
   const s = wait(wait(wait(wait(bought))))
-  const v = lot(s, 'f13')
+  const v = required(lot(s, 'f13'))
   assert.equal(W.instrument(s, 'body'), 0)
   assert.equal(W.instrument(s, 'shop'), 0)
   assert.equal(Object.keys(s.pages || {}).length, 0)
   assert.ok(v.printed > v.until)
-  const dates = (state) => [
+  const dates = (state: State) => [
     Stove.lots(state).map(Stove.label).join(' '),
     Aisle.bag(state),
     ask(state, '豆腐能放多久？'),
@@ -146,13 +151,13 @@ function sightings() {
   assert.doesNotMatch(pages[0], /更顶饿|辣度|余温省/)
   assert.match(pages[1], /标期余/)
   const altered = clone(s)
-  lot(altered, 'f30').until = v.until - 3600
-  altered.pantry.lots.sort((a, b) => a.until - b.until)
+  required(lot(altered, 'f30')).until = v.until - 3600
+  required(altered.pantry).lots.sort((a, b) => a.until - b.until)
   assert.ok(W.validSave(altered))
   assert.deepEqual(dates(altered), pages)
   const paid = act(s, 'aiPlan', 'm')
   const asked = act(paid, 'ask', 'm', { text: '全脂牛奶开封后能放几天？' })
-  const reply = asked.chats.m.at(-1)
+  const reply = required(required(required(asked.chats).m).at(-1))
   assert.ok(!reply.chat)
   assert.match(reply.answer, /一次喝完.*冷藏/)
   assert.doesNotMatch(reply.answer, /调料盒|干燥剂|45 天/)
@@ -169,7 +174,7 @@ function sightings() {
 }
 function kitchen() {
   const s = at()
-  I.receive(s, I.item('f13'), 1)
+  I.receive(s, required(I.item('f13')), 1)
   const now = cook(s)
   const fresh = K.boxes(now)[0]
   assert.ok(fresh.hot && !fresh.reheat)
@@ -177,25 +182,28 @@ function kitchen() {
   const cooled = wait(now)
   const cold = K.boxes(cooled)[0]
   assert.equal(cold.hot, false)
-  assert.deepEqual([cold.reheat.min, cold.reheat.fee, cold.reheat.reason], [7, 2, ''])
-  assert.ok(!act(cooled, 'kitchen', 'eat', '1').kitchen.boxes.length)
+  assert.deepEqual(
+    [required(cold.reheat).min, required(cold.reheat).fee, required(cold.reheat).reason],
+    [7, 2, '']
+  )
+  assert.ok(!required(act(cooled, 'kitchen', 'eat', '1').kitchen).boxes.length)
   blocked({ ...cooled, loc: 1 }, 'kitchen', 'reheat', '1')
   const grid = runtime.Disruption
   try {
     for (const key of ['fuel', 'power', 'water']) {
-      runtime.Disruption = { ...grid, grid: (x) => ({ ...grid.grid(x), [key]: 0 }) }
-      assert.match(K.boxes(cooled)[0].reheat.reason, /燃料|水电/)
+      Object.assign(runtime, { Disruption: { ...grid, grid: (x: State) => ({ ...grid.grid(x), [key]: 0 }) } })
+      assert.match(required(K.boxes(cooled)[0].reheat).reason, /燃料|水电/)
       blocked(cooled, 'kitchen', 'reheat', '1')
     }
   } finally {
-    runtime.Disruption = grid
+    Object.assign(runtime, { Disruption: grid })
   }
   const warm = act(cooled, 'kitchen', 'reheat', '1')
   const reheated = K.boxes(warm)[0]
   assert.equal(warm.t, cooled.t + 7 * 60)
   assert.equal(warm.l.cash, cooled.l.cash - 200)
   assert.equal(reheated.reheated, warm.t)
-  const receipt = warm.history.findLast((e) => e.title === '共享灶 · 饭盒回热')
+  const receipt = required(warm.history.findLast((e) => e.title === '共享灶 · 饭盒回热'))
   assert.match(receipt.text, /已回热/)
   assert.ok(!receipt.text.includes(W.when(reheated.expires)))
   const answer = ask(warm, '饭盒回热后还能放多久？')
@@ -210,22 +218,24 @@ function kitchen() {
   blocked(again, 'kitchen', 'reheat', '1')
   assert.match(ask(again, '饭盒怎么回热'), /已.*回热过/)
   const soon = clone(cooled)
-  soon.kitchen.boxes[0].expires = soon.t + 7 * 60
+  required(soon.kitchen).boxes[0].expires = soon.t + 7 * 60
   blocked(soon, 'kitchen', 'reheat', '1')
   const close = clone(s)
-  lot(close, 'f13').until = s.t + K.plan(s, 'bench', ['f13']).min * 60 + 120
-  lot(close, 'f13').frost = W.H
+  required(lot(close, 'f13')).until = s.t + K.plan(s, 'bench', ['f13']).min * 60 + 120
+  required(lot(close, 'f13')).frost = W.H
   const boxed = cook(close)
-  assert.equal(boxed.kitchen.boxes[0].expires, lot(close, 'f13').until)
-  assert.equal(boxed.kitchen.boxes[0].frost, W.H)
-  assert.equal(wait(boxed, 30).kitchen.boxes.length, 0)
+  assert.equal(required(boxed.kitchen).boxes[0].expires, required(lot(close, 'f13')).until)
+  assert.equal(required(boxed.kitchen).boxes[0].frost, W.H)
+  assert.equal(required(wait(boxed, 30).kitchen).boxes.length, 0)
   return now
 }
-const station = require('./pickup-service.ts')
-const book = (s, items, express = false) => act(s, 'platform', 'takeout', station.meal(s, items, express))
-const ready = (s) => act(s, 'platform', 'wait', 1)
-const get = (s) => station.visit(s, act)
-const first = (s) => T.food(s)[0]
+
+const book = (s: State, items: Record<string, number>, express = false) =>
+  act(s, 'platform', 'takeout', station.meal(s, items, express))
+const ready = (s: State) => act(s, 'platform', 'wait', 1)
+const get = (s: State) => required(station.visit(s, act))
+type History = { frost?: number; warm?: number }
+const first = (s: State): ReturnType<typeof T.food>[number] & History => T.food(s)[0]
 function delivery() {
   const s = at()
   const sku = T.meals(s)[6].id
@@ -239,19 +249,19 @@ function delivery() {
   assert.equal(T.food(arrived).length, 0)
   blocked(arrived, 'platform', 'reheat', 1)
   blocked(arrived, 'platform', 'eat', 1)
-  const normal = get(arrived)
+  const normal = required(get(arrived))
   const fast = get(ready(book(s, items, true)))
   const expedited = first(fast)
   assert.ok(expedited.hot && !expedited.reheat)
   blocked(fast, 'platform', 'reheat', expedited.id)
   const cold = first(normal)
-  assert.equal(cold.at, paid.platform.orders[0].placed)
+  assert.equal(cold.at, required(paid.platform).orders[0].placed)
   assert.equal(cold.arrived, normal.t)
   const detail = ask(normal, '外卖能放多久？')
   assert.ok(detail.includes('下单 ' + W.when(cold.at)) && !detail.includes(W.when(cold.expires)))
   assert.match(detail, /整批回热 2 份.*¥4.*10 分钟/)
   assert.match(ask(normal, '食袋里有什么？'), /下单/)
-  assert.equal(cold.expires, paid.platform.orders[0].expires)
+  assert.equal(cold.expires, required(paid.platform).orders[0].expires)
   assert.ok(!cold.hot && cold.reheat && !cold.reheat.reason)
   assert.deepEqual([cold.reheat.min, cold.reheat.fee], [10, 4])
   const warm = act(normal, 'platform', 'reheat', cold.id)
@@ -272,7 +282,7 @@ function delivery() {
   blocked(again, 'platform', 'reheat', hot.id)
   const grouped = wait(normal)
   const separate = wait(wait(normal, 30), 30)
-  assert.deepEqual(grouped.platform.food, separate.platform.food)
+  assert.deepEqual(required(grouped.platform).food, required(separate.platform).food)
   const combo = get(ready(book(s, { t01: 1, t03: 1 })))
   const side = T.food(combo).find((r) => r.sku === 't03')
   assert.ok(side && !side.reheat)
@@ -284,10 +294,10 @@ function delivery() {
     { arrived: s.t - 1 },
     { reheated: warm.t + 1 },
     { hotUntil: hot.reheated + 1201 },
-    { expires: hot.at + 6 * W.H + 1 },
+    { expires: required(hot.at) + 6 * W.H + 1 },
   ]) {
     const bad = clone(warm)
-    Object.assign(bad.platform.food[0], patch)
+    Object.assign(required(bad.platform).food[0], patch)
     assert.ok(!W.validSave(bad))
   }
   const missed = wait(arrived, 360)
@@ -302,8 +312,8 @@ function delivery() {
   const a = first(prompt),
     b = first(late),
     c = first(swift)
-  assert.ok(a.frost > (c.frost || 0) && b.frost > a.frost)
-  assert.ok(a.expires === b.expires && a.at === b.at && a.arrived < b.arrived)
+  assert.ok(required(a.frost) > (c.frost || 0) && required(b.frost) > required(a.frost))
+  assert.ok(a.expires === b.expires && a.at === b.at && required(a.arrived) < required(b.arrived))
   assert.ok(c.hot && !a.hot && !b.hot)
   assert.match(b.condition, /冷处/)
   assert.ok(a.entry.taste > b.entry.taste)
@@ -312,38 +322,40 @@ function delivery() {
     'Winter takeout',
     sku,
     'day 42, standard / express / held 60 min, elapsed seconds / cold exposure / taste',
-    [a, c, b].map((r) => [r.arrived - r.at, r.frost || 0, r.entry.taste])
+    [a, c, b].map((r) => [required(r.arrived) - required(r.at), r.frost || 0, r.entry.taste])
   )
   return normal
 }
 function cart() {
   const s = at(42, 12)
-  const send = (express) => act(s, 'grocer', 'online', station.mart(s, { f13: 1, d06: 4 }, express))
+  const send = (express: boolean) => act(s, 'grocer', 'online', station.mart(s, { f13: 1, d06: 4 }, express))
   const pending = ready(send(false))
   assert.equal(I.qty(pending, 'f13'), 0)
   const prompt = get(pending)
-  const late = get(wait(pending))
-  const regular = lot(prompt, 'f13')
-  const held = lot(late, 'f13')
-  const fast = lot(get(ready(send(true))), 'f13')
-  assert.ok(held.frost > regular.frost && regular.frost > fast.frost)
+  const late = required(get(wait(pending)))
+  const regular = required(lot(prompt, 'f13'))
+  const held = required(lot(late, 'f13'))
+  const fast = required(lot(get(ready(send(true))), 'f13'))
+  assert.ok(required(held.frost) > required(regular.frost) && required(regular.frost) > required(fast.frost))
   assert.equal(held.arrived, late.t)
   assert.equal(held.born, s.t)
   assert.equal(held.until, regular.until)
   assert.equal(held.printed, fast.printed)
-  assert.ok(K.plan(late, 'bench', ['f13']).entry.taste < K.plan(prompt, 'bench', ['f13']).entry.taste)
+  assert.ok(
+    required(K.plan(late, 'bench', ['f13']).entry).taste < required(K.plan(prompt, 'bench', ['f13']).entry).taste
+  )
   const box = K.boxes(cook(late))[0]
   assert.equal(box.frost, held.frost)
   assert.ok(box.expires <= held.until)
 }
-function age(src, temp, guard = false, ice = false) {
+function age(src: State, temp: number, guard = false, ice = false) {
   const s = clone(src)
   const p = P.ensure(s)
   p.bag = guard
-  if (ice) s.outfit = { until: { d86: s.t + 8 * W.H } }
+  if (ice) Object.assign(s, { outfit: { until: { d86: s.t + 8 * W.H } } })
   const api = { weather: () => ({ temp, rh: 50 }), note() {} }
   for (let h = 0; h < 2; h++) {
-    s.cabin = { ...s.cabin, temp, vapor: 0, water: 0, trim: 0 }
+    s.cabin = { ...required(s.cabin), temp, vapor: 0, water: 0, trim: 0 }
     s.t = (Math.floor(s.t / W.H) + 1) * W.H
     P.tick(s, api)
     const prior = clone(s)
@@ -355,28 +367,41 @@ function age(src, temp, guard = false, ice = false) {
   }
   return s
 }
-function climate(home, takeout) {
+function climate(home: State, takeout: State) {
   const s = at()
-  I.receive(s, I.item('f13'), 1)
-  for (const [src, getRow, until] of [
-    [home, (v) => K.boxes(v)[0], 'expires'],
-    [takeout, first, 'expires'],
-    [s, (v) => lot(v, 'f13'), 'until'],
-  ]) {
-    const cool = getRow(age(src, 4))
-    const frozen = getRow(age(src, -25))
-    const warm = getRow(age(src, 24))
+  I.receive(s, required(I.item('f13')), 1)
+  type Row = History & {
+    expires: number
+    entry?: { taste: number; nutrients: unknown }
+    name?: string
+    key?: string
+  }
+  for (const [src, getRow] of [
+    [home, (v) => K.boxes(v)[0]],
+    [takeout, first],
+    [
+      s,
+      (v) => {
+        const row = required(lot(v, 'f13'))
+        return { ...row, expires: row.until }
+      },
+    ],
+  ] satisfies [State, (v: State) => Row][]) {
+    const until = 'expires'
+    const cool: Row = getRow(age(src, 4))
+    const frozen: Row = getRow(age(src, -25))
+    const warm: Row = getRow(age(src, 24))
     const cover = getRow(age(src, 24, true))
     const ice = getRow(age(src, 24, true, true))
-    assert.ok(frozen.frost > 0 && warm.warm > 0)
+    assert.ok(required(frozen.frost) > 0 && required(warm.warm) > 0)
     assert.equal(frozen[until], cool[until])
     assert.ok(warm[until] < cover[until] && cover[until] < ice[until] && ice[until] <= cool[until])
-    assert.ok(warm.warm > cover.warm && cover.warm > ice.warm)
+    assert.ok(required(warm.warm) > required(cover.warm) && required(cover.warm) > required(ice.warm))
     if (cool.entry) {
-      assert.ok(cool.entry.taste > frozen.entry.taste)
-      assert.deepEqual(frozen.entry.nutrients, warm.entry.nutrients)
+      assert.ok(cool.entry.taste > required(frozen.entry).taste)
+      assert.deepEqual(required(frozen.entry).nutrients, required(warm.entry).nutrients)
     } else {
-      assert.ok(P.season(I.item('f13'), frozen).taste < I.item('f13').taste)
+      assert.ok(P.season(required(I.item('f13')), frozen).taste < required(I.item('f13')).taste)
     }
     console.log(
       'Expiry loss in minutes',

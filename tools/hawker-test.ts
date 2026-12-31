@@ -1,23 +1,39 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { rawStep } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as counter from './hawker-service.ts'
+import * as useWaterpostService from './waterpost-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Hawker, Hydration, Stalls, Supply, Vendor } = runtime
-const assert = require('node:assert/strict')
+
 const { W, Slot } = runtime
-const counter = require('./hawker-service.ts')
+
 const clone = structuredClone
-function doIt(s, ...args) {
+function doIt(s: State, ...args: Command) {
   const result = W.step(s, ...args)
   assert.ifError(result.error)
   const { state, reason } = Slot.read(JSON.stringify(result.s))
-  assert(state, args.join(' ') + ': ' + reason)
+  assert(state, JSON.stringify(args) + ': ' + reason)
   assert.equal(JSON.stringify(result.s), JSON.stringify(state))
   return state
 }
-const doAt = (s, a, b = '') => doIt(s, 'hawker', a, b)
-function bad(s, ...args) {
+function wokShift(s: State) {
+  const shift = required(s.hawkerShift)
+  assert.ok(shift.kind === 'wok')
+  return shift
+}
+function serving(s: State) {
+  const shift = required(s.hawkerShift)
+  assert.ok(shift.kind !== 'wok')
+  return shift
+}
+const doAt = (s: State, a: string, b: string | number = '') => doIt(s, 'hawker', a, b)
+function bad(s: State, ...args: unknown[]) {
   const before = clone(s)
-  const result = W.step(s, ...args)
-  assert.ok(result.error, args.join('/'))
+  const result = rawStep(s, ...args)
+  assert.ok(result.error, JSON.stringify(args))
   assert.deepEqual(result.events, [])
   assert.equal(result.s, s)
   assert.deepEqual(s, before)
@@ -34,9 +50,9 @@ function fresh(z = 0, seed = 2030) {
   Supply.tick(s)
   return s
 }
-const order = (s, k) => counter.command(s, k, Stalls.local(s).id)
+const order = (s: State, k: string) => counter.command(s, k, Stalls.local(s).id)
 const first = fresh()
-for (const k of ['half', 'hot', 'cup', 'flask']) {
+for (const k of ['half', 'hot', 'cup', 'flask'] as const) {
   const s = clone(first)
   const [name, cost, min] = Stalls.menu(s)[k]
   const args = order(s, k)
@@ -57,10 +73,10 @@ for (const k of ['half', 'hot', 'cup', 'flask']) {
   bad(paid, 'galley', 'order', 'soup')
   bad(paid, 'vendor', 'card', 'noodles')
   const busted = clone(paid)
-  busted.hawkerShift.price++
+  serving(busted).price++
   assert(!W.validSave(busted))
   const swapped = clone(paid)
-  swapped.hawkerShift[k === 'hot' ? 'hot' : 'ladle'] = k === 'hot' ? 10 : 'rim'
+  Object.assign(serving(swapped), k === 'hot' ? { hot: 10 } : { ladle: 'rim' })
   assert(!W.validSave(swapped))
   const gone = doAt(paid, 'leave', 'discard')
   assert.equal(gone.l.cash, paid.l.cash)
@@ -74,7 +90,7 @@ for (const k of ['half', 'hot', 'cup', 'flask']) {
   assert(finished.events.some((e) => e.title.includes(name)))
   bad(finished.s, 'hawker', 'collect')
 }
-for (const type of ['cup', 'flask']) {
+for (const type of ['cup', 'flask'] as const) {
   for (const strength of [1, 2, 3]) {
     const s = fresh()
     let p = doIt(s, ...order(s, type))
@@ -85,47 +101,47 @@ for (const type of ['cup', 'flask']) {
     bad(p, 'hawker', 'collect')
     bad(p, 'hawker', 'press', 1)
     const overflow = clone(p)
-    overflow.hawkerShift.hot++
+    serving(overflow).hot = required(serving(overflow).hot) + 1
     assert(!W.validSave(overflow))
     p = doAt(p, 'drain', n * strength)
     p = doAt(p, 'press', n * strength)
     p = doAt(p, 'collect')
     if (type === 'flask') {
       assert.equal(Hydration.intake(p), 0)
-      assert.equal(p.flask.pulp ?? 2, strength)
+      assert.equal(required(p.flask).pulp ?? 2, strength)
       p = doIt(p, 'care', 'sip')
       assert.equal(Hydration.intake(p), 275)
       p = doIt(p, 'care', 'sip')
-      assert.equal(p.flask.sips, 0)
+      assert.equal(required(p.flask).sips, 0)
       for (const pulp of ['0.5', 2, 6, Infinity, null]) {
         const altered = clone(p)
-        altered.flask.pulp = pulp
+        Object.assign(required(altered.flask), { pulp })
         assert(!W.validSave(altered))
       }
       let plain = doIt(p, 'care', 'refill')
-      assert.equal(plain.waterpostShift.kind, 'refill')
-      while (plain.waterpostShift) plain = doIt(plain, ...require('./waterpost-service.ts').command(plain))
+      assert.equal(required(plain.waterpostShift).kind, 'refill')
+      while (plain.waterpostShift) plain = doIt(plain, ...required(useWaterpostService.command(plain)))
       assert.deepEqual(plain.flask, { sips: 2, filled: plain.t })
       const sip = doIt(plain, 'care', 'sip')
       assert.equal(Hydration.intake(sip), 825)
-      assert(!sip.flask.apple && !sip.flask.pulp)
+      assert(!required(sip.flask).apple && !required(sip.flask).pulp)
     }
     assert.equal(Hydration.intake(p), 275 * n)
-    assert(p.hydration.filtering > 0)
+    assert(required(required(p.hydration).filtering) > 0)
     bad(p, ...order(p, 'cup'))
     bad(p, ...order(p, 'flask'))
   }
 }
 const full = clone(first)
-full.hydration.recent = 800
+required(full.hydration).recent = 800
 bad(full, ...order(full, 'cup'))
 const sober = doIt(first, 'vendor', 'card', 'noodles')
 const drunk = clone(sober)
-drunk.metabolism.ban = sober.t + W.H
+required(drunk.metabolism).ban = sober.t + W.H
 bad(drunk, 'vendor', 'start', 'noodles')
 const raw = doIt(sober, 'vendor', 'start', 'noodles')
-const q = raw.vendor.shift.q
-bad(raw, 'vendor', 'choose', String(Vendor.challenge(raw).right))
+const q = required(required(raw.vendor).shift).q
+bad(raw, 'vendor', 'choose', String(required(Vendor.challenge(raw)).right))
 bad(raw, 'vendor', 'drop', 'yes')
 bad(raw, 'hawker', 'hand', '0')
 bad(raw, 'hawker', 'box')
@@ -133,12 +149,12 @@ bad(raw, 'hawker', 'flip', 'high')
 bad(raw, ...order(first, 'hot'))
 bad(raw, 'travel', 1)
 const fake = clone(raw)
-fake.hawkerShift.steps.push('hand.0')
+wokShift(fake).steps.push('hand.0')
 assert(!W.validSave(fake))
 const missing = clone(raw)
 delete missing.hawkerShift
 assert(!W.validSave(W.restore(missing)))
-raw.hydration.urge = 91
+required(raw.hydration).urge = 91
 const fire = doAt(raw, 'fire', '3')
 assert.equal(Hydration.urge(fire), 91)
 const nests = doAt(doAt(fire, 'nest'), 'nest')
@@ -148,15 +164,15 @@ const wok = doAt(doAt(nests, 'greens'), 'soy')
 const pan = doAt(wok, 'flip', 'high')
 bad(pan, 'hawker', 'box')
 const retired = doAt(pan, 'quit', 'return')
-assert(retired.vendor.book.at(-1).drop)
-assert(!retired.hawkerShift && !retired.vendor.shift)
+assert(required(required(retired.vendor).book.at(-1)).drop)
+assert(!retired.hawkerShift && !required(retired.vendor).shift)
 assert.equal(retired.l.cash, raw.l.cash)
 bad(retired, 'vendor', 'start', 'noodles')
-function complete(s, burn = false) {
+function complete(s: State, burn = false) {
   for (let i = 0; i < 128; i++) {
     const orders = Hawker.replay(s)
     if (orders.box && orders.box.sticks === 1 && orders.guests.some((g) => g.sticks !== 1)) {
-      bad(s, 'hawker', 'hand', String(orders.guests.find((g) => g.sticks !== 1).i))
+      bad(s, 'hawker', 'hand', String(required(orders.guests.find((g) => g.sticks !== 1)).i))
     }
     s = doIt(s, ...counter.cook(s, burn))
     if (!s.hawkerShift) return s
@@ -169,7 +185,7 @@ assert.deepEqual(clean, complete(clone(raw)))
 assert.equal(clean.workMinutes, raw.workMinutes + q.stages.reduce((n, x) => n + x))
 assert.equal(burnt.workMinutes, clean.workMinutes + 12)
 assert.equal(clean.l.cash, burnt.l.cash + 200)
-assert.equal(clean.vendor.book.at(-1).amount, Vendor.receipt(q).gross)
+assert.equal(required(required(clean.vendor).book.at(-1)).amount, Vendor.receipt(q).gross)
 bad(clean, 'hawker', 'hand', '0')
 bad(clean, 'hawker', 'box')
 console.log('街角炒面 · 合锅、焦壳补救、交班回单、分量浓淡、原站限售、旧命令拒绝、逐步续档通过')
@@ -196,50 +212,50 @@ for (const z of [0, 2, 12]) {
   assert.equal(s.l.cash, start.l.cash)
   bad(s, 'hawker', 'cider')
   const end = complete(s)
-  const last = end.vendor.book.at(-1)
+  const last = required(required(end.vendor).book.at(-1))
   assert.equal(last.misses, 0)
   assert.equal(last.refill, target.vessel)
   assert.equal(last.amount, Vendor.receipt(last.q).gross)
   const forged = clone(end)
-  forged.vendor.book.at(-1).refill = 'other'
+  Object.assign(required(required(forged.vendor).book.at(-1)), { refill: 'other' })
   assert(!W.validSave(forged))
 }
 console.log('赶车客的寄存果浆、错杯、浓淡与饮水归属通过')
 const long = clone(wok)
-long.hawkerShift.steps.push(...Array(513).fill('flap'))
+wokShift(long).steps.push(...Array<string>(513).fill('flap'))
 assert(!W.validSave(long))
 let steady = wok
 for (let i = 0; i < 202; i++) steady = doAt(steady, 'flap')
 assert.deepEqual(Hawker.replay(steady), Hawker.replay(wok))
-assert(steady.hawkerShift.steps.length < 96)
+assert(wokShift(steady).steps.length < 96)
 let glass = doAt(raw, 'cider')
 for (let i = 0; i < 100; i++) glass = doAt(doAt(glass, 'release'), 'cider')
 assert.deepEqual(Hawker.replay(glass), Hawker.replay(doAt(raw, 'cider')))
-assert(glass.hawkerShift.steps.length < 96)
+assert(wokShift(glass).steps.length < 96)
 const starving = clone(raw)
 starving.empty = 47.99
-starving.metabolism.bank = -1800
-starving.metabolism.kcalTrend = 590
+required(starving.metabolism).bank = -1800
+required(starving.metabolism).kcalTrend = 590
 assert(W.validSave(starving))
 const fallen = complete(starving)
 assert.equal(fallen.mode, 'end')
-assert(!fallen.hawkerShift && !fallen.vendor.shift)
-assert.equal(fallen.vendor.book.at(-1).amount, 0)
-assert(fallen.vendor.book.at(-1).drop)
+assert(!fallen.hawkerShift && !required(fallen.vendor).shift)
+assert.equal(required(required(fallen.vendor).book.at(-1)).amount, 0)
+assert(required(required(fallen.vendor).book.at(-1)).drop)
 for (const [picks, spent] of [
   [[], 0],
   [[0], 32],
   [[0, 1], 104],
-]) {
+] satisfies [number[], number][]) {
   const old = clone(raw)
   delete old.hawkerShift
-  delete old.vendor.shift.q.wok
-  old.l.entries.at(-1).label = '街角炒面 · 灶租与领料 · 1sw1p6p'
-  old.vendor.shift.picks = picks
+  delete required(required(old.vendor).shift).q.wok
+  Object.assign(required(old.l.entries.at(-1)), { label: '街角炒面 · 灶租与领料 · 1sw1p6p' })
+  required(required(old.vendor).shift).picks = picks
   old.t += spent * 60
   old.workMinutes += spent
-  const oldShift = Slot.read(JSON.stringify(old)).state
-  assert.deepEqual(oldShift.hawkerShift, { kind: 'wok', steps: [] })
+  const oldShift = required(Slot.read(JSON.stringify(old)).state)
+  assert.deepEqual(required(oldShift).hawkerShift, { kind: 'wok', steps: [] })
   bad(oldShift, 'vendor', 'choose', '0')
   if (picks.length === 2) {
     let again = doAt(doAt(oldShift, 'nest'), 'greens')
@@ -248,10 +264,10 @@ for (const [picks, spent] of [
       while (Hawker.replay(again).pan.brown < 8) again = doAt(again, 'flip', 'high')
       again = doAt(doAt(again, 'fire', '0'), 'scrape')
       assert.equal(Hawker.replay(again).misses, 1)
-      assert.equal(again.workMinutes, oldShift.workMinutes + 12)
+      assert.equal(again.workMinutes, required(oldShift).workMinutes + 12)
     }
     const restored = complete(again)
-    const b = restored.vendor.book.at(-1)
+    const b = required(required(restored.vendor).book.at(-1))
     assert.equal(b.misses, 3)
     assert.equal(b.amount, Vendor.receipt(b.q).gross - 6)
     assert.equal(restored.workMinutes, clean.workMinutes + 36)
@@ -261,7 +277,7 @@ for (const [picks, spent] of [
     console.log('旧档两次错单后两次烧焦，每笔、总时、实收、完工再读均封顶三次通过')
   }
   const end = complete(oldShift, true)
-  const bill = end.vendor.book.at(-1)
+  const bill = required(required(end.vendor).book.at(-1))
   assert.equal(bill.misses, picks.length + 1)
   assert.equal(end.workMinutes, clean.workMinutes + 12 * bill.misses)
   assert.equal(end.l.cash, clean.l.cash - 200 * bill.misses)
@@ -289,7 +305,7 @@ delete thirsty.items.flask
 bad(thirsty, ...order(thirsty, 'flask'))
 assert.equal(Hydration.intake(counter.play(thirsty, 'stall', 'cup', Stalls.local(thirsty).id).s), 275)
 const hurry = Hawker.rush(Hawker.replay(raw))
-const other = Hawker.replay(raw).guests.find((g) => !g.urgent)
+const other = required(Hawker.replay(raw).guests.find((g) => !g.urgent))
 let firstBox = raw
 for (const [a, b] of [['nest'], ['greens'], ['soy'], ['fire', '3'], ['flip', 'low']])
   firstBox = doAt(firstBox, a, b)
@@ -297,7 +313,8 @@ if (other.soy === 2) firstBox = doAt(firstBox, 'soy')
 if (other.crisp) firstBox = doAt(firstBox, 'flip', 'low')
 firstBox = doAt(doAt(firstBox, 'fire', '0'), 'box')
 if (other.herb) firstBox = doAt(firstBox, 'herb')
-while (Hawker.replay(firstBox).box.sticks !== other.sticks) firstBox = doAt(firstBox, 'sticks')
+while (required(required(Hawker.replay(firstBox)).box).sticks !== other.sticks)
+  firstBox = doAt(firstBox, 'sticks')
 assert.notEqual(hurry.i, other.i)
 const delayed = complete(doAt(firstBox, 'hand', String(other.i)))
 assert.equal(delayed.l.cash, clean.l.cash - 200)
