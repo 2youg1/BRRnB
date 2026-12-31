@@ -700,7 +700,7 @@ export function createPlatform(services: Services) {
       if (r.at !== undefined && (r.at > s.t || r.arrived === undefined)) return false
       if (r.expires > (r.at ?? s.t) + 6 * H || (r.reheated !== undefined && variant(r.sku) >= 2)) return false
     }
-    const taken = new Set<number>()
+    const taken = new Set<string>()
     for (const r of p.orders) {
       if (!validTicket(s, r, taken)) return false
       if (r.address !== position(r.zone) || r.store !== (r.kind === 'meal' ? store(r.from) : '城南仓'))

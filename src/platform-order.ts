@@ -1,5 +1,5 @@
 import { H } from './calendar.ts'
-import { spent, plate } from './pickup.ts'
+import { spent, plate, door } from './pickup.ts'
 import type { WorldState as State } from './state'
 import type { Order } from './platform-state.ts'
 
@@ -115,13 +115,14 @@ export function expiry(kind: Order['kind'], lines: readonly PackedLine[], placed
   return kind === 'meal' ? placed + 6 * H : due + (lines.some((l) => l.days === 1) ? 8 : 16) * H
 }
 
-export function validTicket(s: State, r: Order, slots: Set<number>) {
+export function validTicket(s: State, r: Order, slots: Set<string>) {
   if (r.placed > s.t || r.due !== r.placed + r.min * 60 || r.expires <= Math.max(s.t, r.due)) return false
   if (r.hotUntil > r.due + H || (r.arrived && s.t < r.due)) return false
   if (r.plate !== undefined && (r.plate !== plate(r.zone) || r.slot === undefined)) return false
   if (r.slot !== undefined) {
-    if (r.slot >= 7 !== r.large || slots.has(r.slot)) return false
-    slots.add(r.slot)
+    const key = door(r.zone, r.slot)
+    if (r.slot >= 7 !== r.large || slots.has(key)) return false
+    slots.add(key)
   }
   if (r.checked !== undefined && (r.checked > r.lines.length || s.t < r.due + spent(r))) return false
   if (r.lifted && (r.lines.length < 2 || r.checked !== r.lines.length - 1)) return false

@@ -12,6 +12,7 @@ type PickupServices = {
 
 export const plate = (zone: number) => String(12 + zone * 3)
 export const label = (slot: number) => 'ABC'[Math.floor((slot - 1) / 3)] + (((slot - 1) % 3) + 1)
+export const door = (zone: number, slot: number) => plate(zone) + '-' + label(slot)
 const part = (v: Handling) => Math.min(20, Math.floor((v.handling * 30) / (v.lines.length + 1)))
 export const spent = (v: Handling) => (v.checked === undefined ? 0 : (1 + v.checked) * part(v))
 export const remaining = (v: Handling) => v.handling * 60 - spent(v)
@@ -20,11 +21,11 @@ const working = (s: State) => !!(s.shift || s.bench || s.vendor?.shift || s.jour
 
 export function slots(s: State, pending: readonly LockerOrder[], seedAt: SeedApi['at']) {
   const taken = new Map<number, number>()
-  const used = new Set<number>()
+  const used = new Set<string>()
   for (const v of pending) {
     if (v.slot === undefined) continue
     taken.set(v.id, v.slot)
-    used.add(v.slot)
+    used.add(door(v.zone, v.slot))
   }
   for (const v of pending) {
     if (v.slot !== undefined) continue
@@ -33,9 +34,10 @@ export function slots(s: State, pending: readonly LockerOrder[], seedAt: SeedApi
     const draw = seedAt(s.seed, 894000 + v.zone * 17 + v.id, 'pickup.door')
     for (let i = 0; i < count; i++) {
       const slot = first + ((draw + i) % count)
-      if (used.has(slot)) continue
+      const key = door(v.zone, slot)
+      if (used.has(key)) continue
       taken.set(v.id, slot)
-      used.add(slot)
+      used.add(key)
       break
     }
   }
