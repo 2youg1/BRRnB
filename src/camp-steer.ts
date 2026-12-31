@@ -8,7 +8,7 @@ type Dependencies = {
   Camp: CampApi
   CampArt: CampArtApi
   W: { daylight(s: State): boolean }
-  Motorpool: { paintwork(s: State): Paint }
+  Motorpool: { paintwork(s: State): Paint | null }
 }
 const ink = '#080f1f',
   ice = '#ddeffe',
@@ -301,6 +301,7 @@ export function createCampSteer(deps: Dependencies) {
       rect(post, curb - amt, 4, amt, ink)
       rect(post + 1, curb - amt, 2, amt * 0.75, amber)
       const coat = deps.Motorpool.paintwork(s)
+      if (!coat) return
       shape([x + 104, y + 2, x + 147, y + 4, x + 143, y + 99, x + 116, y + 99, x + 109, y + 64], '#' + coat.cab)
       line(x + 106, y + 6, x + 115, y + 93, '#b3e3e4', 3)
       rect(x + 119, y + 9, 18, 39, '#14273b')
@@ -389,7 +390,8 @@ export function createCampSteer(deps: Dependencies) {
   function paint(p: Pixels, s: State) {
     const q = deps.Camp.track(s)
     base(p, s, q)
-    van(p, q, s.campShift, q.car, deps.Motorpool.paintwork(s))
+    const coat = deps.Motorpool.paintwork(s)
+    if (coat) van(p, q, s.campShift, q.car, coat)
   }
   return Object.freeze({ base, paint, van, rim })
 }

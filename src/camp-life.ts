@@ -13,7 +13,7 @@ type Dependencies = {
   CampCab: CampCabApi
   CampSteer: CampSteerApi
   W: { weather(s: State): Weather }
-  Motorpool: { paintwork(s: State): Paint }
+  Motorpool: { paintwork(s: State): Paint | null }
 }
 const clip = (n: number) => Math.max(0, Math.min(1, n))
 export function createCampLife(deps: Dependencies) {

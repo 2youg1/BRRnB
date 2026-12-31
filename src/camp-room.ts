@@ -29,7 +29,7 @@ type Dependencies = {
     sleepPlan(s: State, kind: string, booked: number, minutes: number | undefined): Quote
     shelter(s: State, pack: boolean): Quote
     bedName(s: State): string
-    delayFor(s: State, kind: string, id: string): { delay: number } | null
+    delayFor(s: State, kind: string, id: string): { delay: number } | null | undefined
   }
   Parking: {
     dayRate(s: State): number
@@ -39,7 +39,7 @@ type Dependencies = {
     view(s: State, ui: Ui): string
   }
   Moisture: { meter(s: State): Meter }
-  Retrofit: { offer(s: State, key: string): { name: string } }
+  Retrofit: { offer(s: State, key: string): { name: string } | null }
   Fabrics: { gear(s: State): { cloth: boolean } }
   Energy: { relocation(s: State): { text: string } }
   Repose: { here(s: State): string }
@@ -140,7 +140,8 @@ export function createCampRoom(deps: Dependencies) {
     notice = ''
     if (motion === 'heater') {
       tab = 'bed'
-      notice = '咔哒。拨片停在「' + deps.Retrofit.offer(s, args[2]).name + '」。'
+      const offer = deps.Retrofit.offer(s, args[2])
+      if (offer) notice = '咔哒。拨片停在「' + offer.name + '」。'
     }
     if (motion === 'bed')
       notice =

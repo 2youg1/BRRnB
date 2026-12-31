@@ -1,3 +1,7 @@
+import { heaterModes } from './retrofit.ts'
+import type { EnergyApi } from './energy'
+import type { Transactions } from './power-bay-order'
+import type { CabinActions } from './cabin-air-state'
 import { moveBedding, checkClearance } from './fitout.ts'
 import { folds, spread } from './handling.ts'
 import { heaterPanel } from './berth-heater.ts'
@@ -26,16 +30,16 @@ type State = WorldState & {
   campShift?: CampShift
   transit?: unknown
   parked?: boolean
-  airWake?: unknown
+  airWake?: string
   metabolism?: { drinkAt: number }
 }
-type Quote = { fee: number; issue?: string; parkingIssue?: string }
-type Movement = { blocked: boolean; text: string }
-type Actions = {
-  advance(s: State, min: number, kind?: string): void
-  note(s: State, title: string, text: string): void
-  index(v: string): number
-}
+type Quote = { fee?: number; issue?: string; parkingIssue?: string }
+type Actions = CabinActions &
+  Transactions & {
+    advance(s: State, min: number, kind?: string): void
+    note(s: State, title: string, text: string): void
+    index(v: string): number
+  }
 type Dependencies = {
   stream: SeedApi['stream']
   Garage: { model(s: State): string }
@@ -43,9 +47,12 @@ type Dependencies = {
     weather(s: State, at: number): Weather
     daylight(s: State): boolean
     sleepPlan(s: State, kind: string, booked: number, minutes?: number): Quote
-    delayFor(s: State, kind: string, id: string): { delay: number } | null
+    delayFor(s: State, kind: string, id: string): { delay: number } | null | undefined
     bedName(s: State): string
-    curtainPlan(s: State, kind: string): { error: string; min: number; text: string; next: State['curtain'] }
+    curtainPlan(
+      s: State,
+      kind: string
+    ): { error: string; min: number; text: string; next: State['curtain'] | null }
   }
   Parking: {
     canBuy(s: State): boolean
@@ -53,12 +60,12 @@ type Dependencies = {
     impounded(s: State): boolean
     dayRate(s: State): number
   }
-  Energy: { relocation(s: State): Movement; reposition(s: State, m: Movement): void }
+  Energy: Pick<EnergyApi, 'relocation' | 'reposition'>
   Metabolism: { moveIssue(s: State): string; intoxicated(s: State): boolean }
   HousePower: { capacity(s: State): number }
-  CabinAir: { reserve(s: State): number; blocked(s: State): boolean; valid(s: State): boolean }
+  CabinAir: { reserve(s: State): number; blocked(s: State): string; valid(s: State): boolean }
   Retrofit: {
-    offer(s: State, id: Parameters<Parameters<typeof heaterPanel>[1]>[0]): { name: string; reason: string }
+    offer(s: State, id: keyof typeof heaterModes): { name: string; reason: string } | null
     valid(s: State): boolean
   }
   Repose: { presets: readonly number[]; shelter(s: State, pack: boolean): Quote }
@@ -250,7 +257,7 @@ export function createCamp(deps: Dependencies) {
         protection: !!deps.CabinAir.blocked(s),
         locked: !!(s.parking?.hold || s.retrofitShift),
       },
-      (id) => deps.Retrofit.offer(s, id)
+      (id) => deps.Retrofit.offer(s, id) ?? { name: heaterModes[id], reason: '暖器没有响应。' }
     )
   }
   function act(s: State, action: string, v = '', api: Actions) {
@@ -414,7 +421,7 @@ export function createCamp(deps: Dependencies) {
     }
     if (action === 'drape') {
       const q = deps.W.curtainPlan(s, 'toggle')
-      check(!q.error, q.error)
+      check(!q.error && q.next, q.error)
       api.advance(s, q.min)
       if (s.airWake || !s.campShift) return
       s.curtain = q.next

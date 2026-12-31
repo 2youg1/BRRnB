@@ -1,3 +1,4 @@
+import type { EnergyApi, Movement } from './energy'
 import { reject, assertRule } from './rejection.ts'
 import { H, D, end as winterEnd } from './calendar.ts'
 import type { WorldState, SeedApi } from './state'
@@ -37,7 +38,6 @@ type Loading = {
   routes?: number
   units?: number
 }
-type Movement = { blocked: boolean; text: string }
 export type ParkingTicket = {
   fee: number
   late: number
@@ -80,11 +80,7 @@ type Dependencies = {
   Pressures?: { has(s: State, id: string): boolean }
   Market: { signal(s: State, z: number, day: number): { rate: number } }
   Winter?: { current?(s: State, z: number): { kind: string; until: number } | null }
-  Energy: {
-    relocation(s: State): Movement
-    reposition(s: State, m: Movement | null): void
-    status(s: State): { ev: boolean }
-  }
+  Energy: Pick<EnergyApi, 'relocation' | 'reposition' | 'status'>
   Venues?: { active(s: State): string | undefined }
   CabinAir: { driveIssue(s: State): string }
   Metabolism: { intoxicated(s: State): boolean; moveIssue(s: State): string }
@@ -289,7 +285,7 @@ export function createParking(deps: Dependencies) {
     }
     return p
   }
-  function arrive(s: State, from: number | null, api: Actions) {
+  function arrive(s: State, from: number | null, api?: Pick<Actions, 'note'>) {
     delete s.campBay
     if (!vehicle(s)) return
     const p = ensure(s)
@@ -402,7 +398,7 @@ export function createParking(deps: Dependencies) {
     if (deps.CabinAir.driveIssue(s)) return '头痛乏力，无法自行挪车。'
     if (deps.Metabolism.intoxicated(s)) return deps.Metabolism.moveIssue(s)
     if (s.job?.route) return '运单已锁定行车用量，无法另行挪车。'
-    return '找位需留半公里挪车余量。' + (deps.Energy.status(s).ev ? '可用电量不足。' : '余油不足。')
+    return '找位需留半公里挪车余量。' + (deps.Energy.status(s)?.ev ? '可用电量不足。' : '余油不足。')
   }
   const present = (s: State, p: ParkingState, z: number, t: number) =>
     s.mode === 'city' &&

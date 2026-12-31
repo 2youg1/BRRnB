@@ -1,3 +1,5 @@
+import type { EnergyApi } from './energy'
+import type { WinterApi } from './winter'
 import { H, D, end as winterEnd, minute, when, day, clock } from './calendar.ts'
 import { assertRule } from './rejection.ts'
 import { spread } from './handling.ts'
@@ -32,7 +34,7 @@ type State = WorldState & {
   transit?: boolean
   innShift?: { stage: string }
 }
-type Actions = {
+type Actions = Parameters<WinterApi['checkin']>[3] & {
   note(s: State, title: string, text: string): void
   pay(s: State, label: string, fee: number): void
   advance(s: State, minutes: number): void
@@ -46,17 +48,21 @@ type Room = {
   delay?: number
   broken?: boolean
 }
-type Stay = { open: boolean; covered: boolean; until: number; fee: number; reason: string }
+type Stay = ReturnType<WinterApi['quote']>
 type Stop = { elapsed: number; reason: string; text?: string }
-type Movement = { blocked: boolean }
-type Preview = { weather(s: State, t?: number, z?: number): Weather; assert: typeof assertRule; note(): void }
+type Preview = {
+  temperature(s: State): number
+  weather(s: State, t?: number, z?: number): Weather
+  assert: typeof assertRule
+  note(): void
+}
 type Dependencies = {
   stream: SeedApi['stream']
   W: {
     weather: Preview['weather']
     forecast(s: State): Forecast
     daylight(s: State): boolean
-    delayFor(s: State, cmd: string, kind: string): { delay: number } | null
+    delayFor(s: State, cmd: string, kind: string): { delay: number } | null | undefined
     level(s: State, name: string): number
     seedAt: SeedApi['at']
   }
@@ -120,7 +126,7 @@ type Dependencies = {
     quote(s: State, kind: string, minutes: number): Stay
     checkin(s: State, kind: string, estimate: number, api: Actions): void
   }
-  Energy: { relocation(s: State): Movement; reposition(s: State, trip: Movement): void }
+  Energy: Pick<EnergyApi, 'relocation' | 'reposition'>
 }
 const moveMinutes = 15
 const presets = Object.freeze([90, 180, 360, 480, 540])
@@ -228,7 +234,12 @@ export function createRepose(deps: Dependencies) {
       at < start ? start : Infinity,
       at < warm ? warm : Infinity
     )
-  const previewAPI: Preview = { weather: (...args) => deps.W.weather(...args), assert: assertRule, note() {} }
+  const previewAPI: Preview = {
+    temperature: (s) => deps.W.weather(s).temp,
+    weather: (...args) => deps.W.weather(...args),
+    assert: assertRule,
+    note() {},
+  }
   function preview(s: State) {
     const v = deps.CabinAir.copy(s)
     if (s.physio) v.physio = { ...s.physio }
@@ -507,8 +518,8 @@ export function createRepose(deps: Dependencies) {
     s.freezing = comfort < -6
     return !s.freezing
   }
-  function park(s: State, q: { pack: boolean; min: number }, api: Preview | Actions) {
-    if (q.pack) deps.LocalHeat.open(s, api)
+  function park(s: State, q: { pack: boolean; min: number }) {
+    if (q.pack) deps.LocalHeat.open(s)
     deps.Retrofit.enter(s, 'day', q.min)
     s.parked = true
     s.lodging = 'park'
@@ -520,7 +531,7 @@ export function createRepose(deps: Dependencies) {
     const issue = pack ? deps.LocalHeat.patchIssue(s) : ''
     const kit = deps.Retrofit.plan(s, 'day', min)
     const v = preview(s)
-    park(v, { pack: pack && !issue, min }, previewAPI)
+    park(v, { pack: pack && !issue, min })
     const expires = deps.LocalHeat.effect(v).until
     const end = s.t + min * 60
     let safe = !issue
@@ -550,10 +561,10 @@ export function createRepose(deps: Dependencies) {
       issue,
     }
   }
-  function standby(s: State, q: ReturnType<typeof shelter>, api: Actions) {
+  function standby(s: State, q: ReturnType<typeof shelter>, api: Pick<Actions, 'advance'>) {
     assertRule(q.min > 0, '已到冬末。')
     assertRule(!q.issue, q.issue)
-    park(s, q, api)
+    park(s, q)
     const end = s.t + q.min * 60
     try {
       while (s.t < end && s.mode === 'city' && !s.failure) {
