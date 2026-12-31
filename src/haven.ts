@@ -1,3 +1,6 @@
+import type { createRetail } from './retail'
+import type { WinterApi } from './winter'
+import type { ExposureActions } from './exposure'
 import { reachableFlask } from './luggage.ts'
 import { assertRule as assert } from './rejection.ts'
 import { day as today, when, end } from './calendar.ts'
@@ -27,11 +30,9 @@ type State = WorldState & {
   refuges?: readonly unknown[]
 }
 type Stay = { kind: string; id: string; start: number; until: number }
-type Actions = {
-  index: (v: string) => number
-  indoors(s: State, min: number): void
-  note(s: State, title: string, text: string): void
-}
+type Actions = ExposureActions &
+  Parameters<ReturnType<typeof createRetail>['act']>[3] &
+  Parameters<WinterApi['act']>[2]
 type Dependencies = {
   W: {
     zones: readonly (readonly [string, ...unknown[]])[]
@@ -58,19 +59,7 @@ type Dependencies = {
     held(s: State): Stay | null
     current(s: State): Stay | null
     emergency(s: State): { open: boolean; zone: number; price: number }
-    quote(
-      s: State,
-      kind: string
-    ): {
-      open: boolean
-      reason: string
-      fee: number
-      name: string
-      until: number
-      rate: number
-      listed: number
-      indoors: { reason: string }
-    }
+    quote: WinterApi['quote']
     utility(
       s: State,
       z: number,
@@ -212,28 +201,23 @@ export function createHaven(deps: Dependencies) {
       cut = kind === 'release'
     const amt = book ? q.price : cut ? 0 : f.fee
     const paper = deps.Purse.paperPart(s, amt * 100)
+    const bill = { fee: amt, cash: paper, scan: amt * 100 - paper }
+    if (book || cut)
+      return {
+        ...bill,
+        title: q.name,
+        contract: cut ? '注销回执 · 登记费不退' : q.transfer ? '旧册补登，免寄信' : '登记费不退 · 审核八天',
+        time: cut ? '重新登记要等八天' : when(q.ready) + ' 启用',
+        detail: cut ? '交回后床位放给下一人' : '核验 45 分 · 房费另算',
+      }
+    assert('until' in f, f.reason)
     return {
-      title: book || cut ? q.name : f.name,
-      fee: amt,
-      cash: paper,
-      scan: amt * 100 - paper,
-      contract: book
-        ? q.transfer
-          ? '旧册补登，免寄信'
-          : '登记费不退 · 审核八天'
-        : cut
-          ? '注销回执 · 登记费不退'
-          : kind === 'refuge'
-            ? '急转余 ' + (2 - (s.refuges?.length || 0)) + ' 次 · 含停车'
-            : '24 小时 · 含停车',
-      time: book ? when(q.ready) + ' 启用' : cut ? '重新登记要等八天' : when(f.until) + ' 退房',
-      detail: book
-        ? '核验 45 分 · 房费另算'
-        : cut
-          ? '交回后床位放给下一人'
-          : f.rate < f.listed
-            ? '原价 ¥' + f.listed + ' · 回执限价'
-            : f.indoors.reason || '六人间上铺',
+      ...bill,
+      title: f.name,
+      contract:
+        kind === 'refuge' ? '急转余 ' + (2 - (s.refuges?.length || 0)) + ' 次 · 含停车' : '24 小时 · 含停车',
+      time: when(f.until) + ' 退房',
+      detail: f.rate < f.listed ? '原价 ¥' + f.listed + ' · 回执限价' : f.indoors.reason || '六人间上铺',
     }
   }
   function cot(s: State) {
@@ -326,7 +310,7 @@ export function createHaven(deps: Dependencies) {
       )
   }
   function act(s: State, a: string, b: string, api: Actions) {
-    const { index } = api
+    const index = (value: string) => api.index(value)
     assert(street(s), '先把手上的活交完。')
     const p = s.havenShift
     if (a === 'rescue') return rescue(s, b, api)

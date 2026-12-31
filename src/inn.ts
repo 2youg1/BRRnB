@@ -1,3 +1,4 @@
+import type { WinterApi } from './winter'
 import { D, H, day, when, end as winterEnd } from './calendar.ts'
 import { assertRule as check } from './rejection.ts'
 import { Hydration, type HydrationState } from './hydration.ts'
@@ -65,7 +66,6 @@ type Room = {
   morning: string
   delay: number
   reason: string
-  temp: number
 }
 type Quote = {
   start: number
@@ -76,28 +76,18 @@ type Quote = {
   covered: boolean
   name: string
 }
-type Actions = {
+type Actions = Parameters<WinterApi['checkin']>[3] & {
+  advance(s: State, min: number): void
   index(value: string): number
   indoors(s: State, min: number): void
   note(s: State, title: string, text: string): void
-  L: {
-    post(
-      l: State['l'],
-      id: string,
-      title: string,
-      amount: number,
-      at: number,
-      notes: number,
-      channel: string
-    ): boolean
-  }
 }
 type Dependencies = {
   stream: SeedApi['stream']
   Winter: {
     utility(s: State, z?: number, d?: number): { water: number; cold: number; delay: number }
     room(s: State, z: number, kind: string): Room
-    quote(s: State, kind: string, min?: number): Quote
+    quote: WinterApi['quote']
     current(s: State): Stay | null
     checkin(s: State, kind: string, min: number, api: Actions): void
   }
@@ -259,7 +249,7 @@ export function createInn(deps: Dependencies) {
   }
   function climate(s: State, base: Room) {
     const r = room(s)
-    if (!r) return base
+    if (!r) return { ...base, temp: base.comfort }
     const damp = profileHere(s).fabric === 0 && !r.linen
     const flow = base.severity === 3 ? 0 : r.valve - 1
     const temp =
@@ -449,10 +439,16 @@ export function createInn(deps: Dependencies) {
       s.innRoom.alarm = null
     if (s.innRoom && (s.t >= s.innRoom.until || s.t >= winterEnd || s.mode === 'end')) checkout(s, api, true)
   }
+  function quote(s: State, minutes = 0) {
+    const q = deps.Winter.quote(s, 'hotel', minutes)
+    check('start' in q, q.reason)
+    return q
+  }
   function offer(s: State) {
     const r = s.innRoom
-    if (!r || !ready(s)) return deps.Winter.quote(s, 'hotel')
-    const q = deps.Winter.quote(s, 'hotel', 1440)
+    const renewing = !!r && ready(s)
+    const q = quote(s, renewing ? 1440 : 0)
+    if (!renewing) return q
     if (r.until >= winterEnd) return { ...q, open: false, reason: '冬季营业到期。' }
     if (r.until - s.t > 12 * H) return { ...q, open: false, reason: when(r.until - 12 * H) + ' 起办续住。' }
     return q
@@ -521,7 +517,7 @@ export function createInn(deps: Dependencies) {
         c.read = !c.read
         return
       }
-      const q = deps.Winter.quote(s, 'hotel')
+      const q = quote(s)
       check(action === 'sign' && c.read && n === key(s, c.side), '翻到背面，核对房号再签字。')
       check(q.open && !q.covered, q.reason)
       deps.Winter.checkin(s, 'hotel', 0, api)
@@ -1000,6 +996,7 @@ export function createInn(deps: Dependencies) {
     collect,
     settle,
     offer,
+    quote,
     aligned,
     ring,
     duration,

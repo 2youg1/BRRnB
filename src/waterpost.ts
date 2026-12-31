@@ -1,9 +1,11 @@
+import type { createProvisions } from './provisions'
 import { boxed } from './luggage.ts'
 import { end } from './calendar.ts'
 import type { Tender } from './purse'
 import { assertRule as assert } from './rejection.ts'
 import { Hydration, type HydrationState } from './hydration.ts'
 import type { WorldState, SeedApi } from './state'
+type Provisions = ReturnType<typeof createProvisions>
 export type WaterpostShift = {
   zone: number
   at: number
@@ -19,22 +21,14 @@ export type WaterpostShift = {
   fromHaven?: boolean
 }
 type State = WorldState & { waterpostShift?: WaterpostShift; tender?: string; hydration?: HydrationState }
-type Actions = {
-  note(s: State, title: string, text: string): void
-  pay(s: State, title: string, fee: number): void
-  advance(s: State, min: number): void
+type Actions = Parameters<Provisions['act']>[3] & {
   index(v: string): number
 }
 type Dependencies = {
   W: { seedAt: SeedApi['at']; temperature(s: State): number }
   Exposure: { cup: number; choices(s: State): [string, string, number, number, ...string[]][] }
   Metabolism: { flaskWater: number; sip(s: State, ml: number): void }
-  Provisions: {
-    actions(s: State, item: { id: string }): { go: string; minutes: number; reason: string }[]
-    item(id: string): { id: string }
-    has(s: State, id: string): boolean
-    act(s: State, id: string, cmd: string, api: Actions): void
-  }
+  Provisions: Pick<Provisions, 'item' | 'has' | 'act' | 'actions'>
   Purse: { notes(s: State): number; chargeable(s: State): boolean; digital(s: State): number }
   Winter: { utility(s: State, z: number): { water: number; tap: string; delay: number } }
   Resale: { use(s: State, id: string, api: Actions, kind: string): void }
@@ -52,7 +46,9 @@ export function createWaterpost(deps: Dependencies) {
   const capacity = (p: WaterpostShift) =>
     p.kind === 'refill' ? 2 * deps.Metabolism.flaskWater : deps.Exposure.cup
   const paperPlan = (s: State) => {
-    const offer = deps.Provisions.actions(s, deps.Provisions.item('d21')).find((x) => x.go === 'ration:d21:care')
+    const paper = deps.Provisions.item('d21')
+    assert(paper, '没有带卷纸。')
+    const offer = deps.Provisions.actions(s, paper).find((x) => x.go === 'ration:d21:care')
     assert(offer, '没有带卷纸。')
     return offer
   }

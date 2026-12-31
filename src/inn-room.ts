@@ -25,11 +25,10 @@ type Dependencies = {
   Shangnanze: { lodging(z: number): string }
   StreetCat: { home(s: State): boolean }
   Winter: {
-    quote(s: State, kind: string): ReturnType<InnApi['offer']> & { rate: number }
     current(s: State): { kind: string } | null
   }
   Purse: { notes(s: State): number; chargeable(s: State): boolean }
-  Parking: { impounded(s: State): boolean; due(s: State): boolean }
+  Parking: { impounded(s: State): boolean; due(s: State): number }
   Habits: { sensation(s: State): string }
   Metabolism: { intoxicated(s: State): boolean }
   htmlText: (v: string) => string
@@ -284,7 +283,7 @@ export function createInnRoom(deps: Dependencies) {
           ? deps.Inn.profileHere(s)
           : null
     const held = deps.Winter.current(s)?.kind === 'hotel'
-    const q = deps.Winter.quote(s, 'hotel')
+    const q = deps.Inn.quote(s)
     const hot: Details = {
       book: [],
       count: 0,

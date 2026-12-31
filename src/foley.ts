@@ -26,7 +26,7 @@ type Dependencies = {
   Rhinitis?: { pending(s: State): unknown }
   Coda?: { key(s: State): string }
   Platform: { arrival(old: State, s: State): unknown }
-  Bath: { profile(s: State): { repair?: unknown } }
+  Bath: { profile(s: State): { repair: boolean } | undefined }
   Mixology: Pick<ReturnType<typeof createMixology>, 'cupRecipe' | 'beverage'>
   Galley: Pick<ReturnType<typeof createGalley>, 'replay' | 'current'>
   Camp: Pick<CampApi, 'track'>
@@ -463,7 +463,7 @@ export function createFoley(deps: Dependencies) {
     const pocket = cmd === 'rhinitis' && key === 'pocket'
     const now = context.currentTime
     const payment = cmd === 'aiPlan' || cmd === 'subscribe'
-    const knock = cmd === 'bath' && key === 'wet' && deps.Bath.profile(old).repair
+    const knock = cmd === 'bath' && key === 'wet' && deps.Bath.profile(old)?.repair
     if (!pocket && !payment && !knock && now - lastTouch < (cmd === 'task' ? 0.135 : 0.115)) return
     if (pocket) {
       play('paper', 0.02, 0.29, 1.32, 0, 0.76)
