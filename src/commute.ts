@@ -160,7 +160,7 @@ export function createCommute(deps: Dependencies) {
       ? ui.note(q.name + ' · ' + q.reason)
       : ui.row('nav:laundry', q.name, q.min + ' 分钟 · ' + q.detail, '进店 ¥' + q.fee)
   }
-  function view(s: State, ui: Display) {
+  function view(s: State, ui: Pick<Display, 'row'>) {
     const q = board(s)
     if (!q) return ''
     return ui.row('nav:area:' + q.to, q.sign, q.text, q.available ? '¥' + fare : '看站牌')
