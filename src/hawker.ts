@@ -4,17 +4,19 @@ import { D } from './calendar.ts'
 import { isServing, type createStalls, type StallWorld, type GuestOrder, type HawkerShift } from './stalls.ts'
 import type { createPantry } from './pantry'
 import type { SeedApi } from './state'
-type Ticket = { k: string; z: number; at: number; n: number; wok?: true; stages: number[] }
+import type { VendorTicket as Ticket } from './vendor-state'
+import type { VendorApi } from './vendor'
 type Work = { q: Ticket; picks: number[] }
 type State = StallWorld & { vendor?: { shift?: Work } }
 type Wok = Extract<HawkerShift, { kind: 'wok' }>
 type Drink = { kind: string; seated?: true; juice?: number; hot?: number }
 type Stalls = ReturnType<typeof createStalls>
-type Api = Parameters<Stalls['order']>[3] & {
-  pleasant(s: State): void
-  eat(s: State, food: string): void
-  timed(s: State, key: 'workMinutes', minutes: number): void
-}
+type Api = VendorApi &
+  Parameters<Stalls['order']>[3] & {
+    pleasant(s: State): void
+    eat(s: State, food: string): void
+    timed(s: State, key: 'workMinutes', minutes: number): void
+  }
 type Services = {
   W: { seedAt: SeedApi['at']; weather(s: State): { gust: number } }
   Vendor: {

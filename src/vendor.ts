@@ -30,15 +30,17 @@ type State = KitchenState & {
 }
 type Entry = VendorState['book'][number]
 type Step = { q: Ticket; picks: number[] }
-type Api = {
+export type VendorApi = {
+  assert(condition: unknown, message: string): asserts condition
   advance(this: void, s: State, min: number): void
   note(this: void, s: State, title: string, message: string): void
-  pay(this: void, s: State, title: string, amount: number, digital: boolean): void
+  pay(this: void, s: State, title: string, amount: number, digital?: boolean): void
   energy(this: void, s: State, amount: number, app: string): void
   index(value: string): number
   timed(s: State, key: 'workMinutes', minutes: number): void
   L: { earn(l: State['l'], id: string, title: string, amount: number, at: number, advance: number): boolean }
 }
+type Api = VendorApi
 type Ui = Omit<StoreUi, 'row'> & {
   row(this: void, id: string, title: string, text?: string, value?: string): string
   act(this: void, id: string, html: string, style: string): string

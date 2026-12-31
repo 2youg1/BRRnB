@@ -12,7 +12,7 @@ import type { createTasks, TaskJob } from './tasks'
 import type { createTrades } from './trades'
 type Tasks = ReturnType<typeof createTasks>
 type Point = Parameters<Tasks['make']>[0]
-type Api = {
+type Api = Omit<import('./energy').TravelActions, 'note'> & {
   note(this: void, s: State, title: string, message: string): void
   timed(this: void, s: State, key: 'workMinutes', minutes: number): void
   finish(this: void, b: Bench, s: State): void
@@ -35,18 +35,18 @@ type Services = {
     validFreight(s: State, min: number): boolean
     steer(
       s: State,
-      a: string | number,
+      a: string,
       api: Api,
       advance: (s: State, min: number, api: Api, extra?: number) => void,
       min: number
-    ): string
+    ): string | void
     report(cab: WorkCab): string
   }
   Trades: ReturnType<typeof createTrades>
   Academy: { offer(s: State, pick: number): number }
   Tasks: Tasks
   Garage: { drive(s: State, min: number, km: number): void }
-  Dispatch: { mark(s: State, note: Api['note'], retire?: boolean): string }
+  Dispatch: { mark(s: State, note: Api['note'], retire?: boolean): string | undefined }
   Exposure: { warning(s: State): string; view(s: State, ui: Ui): string }
   screens: {
     Workdesk: Pick<import('./workdesk').WorkdeskApi, 'handoff'>
@@ -359,7 +359,7 @@ export function createBench(services: Services) {
     assert(!warning, warning)
     if (services.Driving.active(s)) {
       assert(cmd === 'drive', '手还握着方向盘，先把这段路开过去。')
-      if (services.Driving.steer(s, a, api, onRoad, roadTime(s)) === 'passed') {
+      if (services.Driving.steer(s, String(a), api, onRoad, roadTime(s)) === 'passed') {
         assert(b.cab, '没有在途工单。')
         b.cab.done = true
         if (s.mode === 'city') note(s, '货运途中', services.Driving.report(b.cab))

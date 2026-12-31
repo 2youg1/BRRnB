@@ -21,6 +21,8 @@ type State = Parameters<Pantry['ensure']>[0] & {
   provisions?: ProvisionsState
   physio?: { wet: number; grit: number }
 }
+type Food = Good & { nutrients: Nutrients }
+const edible = (entry: Good): entry is Food => entry.nutrients !== null
 type Action = { go: string; title: string; minutes: number; reason: string; cost: number }
 type Batch = {
   qty: number
@@ -32,6 +34,7 @@ type Batch = {
   opened?: number
 }
 type Api = {
+  weather(s: State): { feel: number }
   note(this: void, s: State, title: string, text: string): void
   advance(this: void, s: State, min: number, kind?: 'handling'): void
   eat(s: State, name: string, meal: { entry: Good & { water?: number; nutrients: Nutrients } }): void
@@ -60,9 +63,9 @@ type Services = CatalogServices & {
   Charging: { connected(s: State): boolean }
   Moisture: { canCharge(s: State): boolean; wipe(c: NonNullable<State['cabin']>, amount: number): void }
   Metabolism: {
-    gate(s: State, entry: Good): string
+    gate(s: State, entry: Food): string
     milliliters(entry: Good): number
-    aftertaste(s: State, entry: Good): string
+    aftertaste(s: State, entry: Food): string | undefined
     relieve(s: State): void
   }
   Power: { transfer(p: State['p'], n: number, min: number, amount: number): void }
@@ -122,7 +125,7 @@ export function createProvisions(services: Services) {
     return { grams: entry.grams, rows }
   }
   const plainWater = (item: { group?: string; name?: string }) => item.group === '白水' || item.name === '瓶装水'
-  function portion(s: State, entry: Good) {
+  function portion<T extends Good>(s: State, entry: T) {
     if (entry.id !== 'v03' || !entry.nutrients)
       return services.Pantry.season(
         entry,
@@ -395,7 +398,7 @@ export function createProvisions(services: Services) {
                 : '')
       )
     } else if (appliance(id)) cook()
-    else if (entry.nutrients) {
+    else if (edible(entry)) {
       if (!entry.kitchen && !entry.steep) {
         const sip = entry.kind === 'drink',
           powder = powderWater(entry) > 0
@@ -440,7 +443,9 @@ export function createProvisions(services: Services) {
     const set = (hours?: number) => {
       if (hours) ensure(s).timers[id] = s.t + hours * H
     }
-    const serve = key === 'eat' ? portion(s, entry) : null
+    const food = key === 'eat' && edible(entry) ? entry : null
+    assert(key !== 'eat' || food, '餐牌对不上，请再确认一遍。')
+    const serve = food ? portion(s, food) : null
     if (serve?.id === 'v03' && (bottle(s)?.left ?? entry.grams) > serve.grams) {
       const lot = bottle(s)
       assert(lot, '这瓶水已经不在食袋里了。')
@@ -449,20 +454,18 @@ export function createProvisions(services: Services) {
       services.Pantry.openBottle(s, lot, left)
     } else if (!unique.has(id)) assert(take(s, id), '已经用完了。')
     if (serve) {
-      const { nutrients } = serve
-      assert(nutrients, '餐牌对不上，请再确认一遍。')
       const water = powderWater(serve)
       if (water && fluid(s) < 0.55) {
         const flask = reachableFlask(s)
         assert(flask?.sips, '水龙头没水。')
         flask.sips--
       }
-      api.eat(s, entry.name, { entry: { ...serve, nutrients, ...(water && { water }) } })
+      api.eat(s, entry.name, { entry: { ...serve, ...(water && { water }) } })
     }
     advance(s, op.minutes, key === 'wind' ? 'handling' : undefined)
     if (s.failure) return
-    if (key === 'eat') {
-      note(s, op.title + ' · ' + entry.name, services.Metabolism?.aftertaste?.(s, entry) || entry.detail)
+    if (food) {
+      note(s, op.title + ' · ' + entry.name, services.Metabolism.aftertaste(s, food) || entry.detail)
       if (entry.alcohol && s.mode === 'city') services.Habits.aftermath(s, api)
     } else if (key === 'wind') {
       if (!services.Moisture.canCharge(s)) return note(s, '手摇充电', '水滴灯亮了，充电线已经断开。')

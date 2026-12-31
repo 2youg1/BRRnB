@@ -61,7 +61,7 @@ type Services = Pick<StoreServices, 'Shangnanze' | 'Market'> & {
     serve(s: State): void
   }
   Metabolism: {
-    profile(food: string): Nutrients
+    profile(food: string): Nutrients | null
     flaskWater: number
     gate(s: State, q: { kind: 'meal'; nutrients: Nutrients }): string
   }
@@ -376,7 +376,7 @@ export function createStalls(services: Services) {
   }
   function menu(s: State, p = local(s)): Menu {
     const meal = services.Metabolism.profile(p.food)
-    const appetite = services.Metabolism.gate(s, { kind: 'meal', nutrients: meal })
+    const appetite = meal ? services.Metabolism.gate(s, { kind: 'meal', nutrients: meal }) : '今天没备这道菜。'
     return {
       hot: [p.food, p.price, p.minutes, p.reason || appetite, p.recipe],
       half: ['拆售便当', p.unitPrice, 5, p.packReason, { meals: 1 }],

@@ -102,11 +102,11 @@ type Services = {
       s: State,
       z: number,
       site: number
-    ): { title: string; open: boolean; start: number; finish: number; fee: number; min: number }
+    ): { title: string; open: boolean; start: number; finish: number; fee: number; min: number } | undefined
     delay(s: State, cmd: string, a: string): number
     extra(s: State, key: string): number
     bowlPrice(s: State): number
-    delayFor(s: State, cmd: string, a: string): { key: string } | undefined
+    delayFor(s: State, cmd: string, a: string): { key: string } | null | undefined
     weather(s: State, at?: number, z?: number): { feel: number; gust: number; precip: number }
   }
   WorldSeed: SeedApi
@@ -122,7 +122,7 @@ type Services = {
     locked(s: State): boolean
     stop(s: State): string
     gate(s: State, meal: Meal): string
-    profile(name: string): Nutrients
+    profile(name: string): Nutrients | null
   }
   Workload: { permitted(s: State, z: number): string }
   Shangnanze: { roles: string[][]; streets: string[][] }
@@ -315,7 +315,9 @@ export function createGalley(services: Services) {
       const kitchen = services.Winter.kitchen(s)
       const name = hot ? (s.loc === 1 ? '鱼丸汤面' : '热汤面') : (v?.title ?? '')
       const wait = hot ? services.W.delay(s, 'eat', 'hot') + services.W.extra(s, 'kitchen') : 0
-      const meal = { name, kind: 'meal', hot: true, nutrients: services.Metabolism.profile(name) }
+      const nutrients = services.Metabolism.profile(name)
+      if (!nutrients) return null
+      const meal = { name, kind: 'meal', hot: true, nutrients }
       const reason =
         kitchen.reason ||
         (v && !v.open ? '本店招牌供应 ' + hm(v.start * 60) + '–' + hm(v.finish * 60) + '。' : '') ||

@@ -89,6 +89,7 @@ export type State = Omit<Parameters<Provisions['ensure']>[0], 'kitchen' | 'cooki
   airWake?: string
 }
 export type CookingApi = {
+  weather: import('./cabin-air-state').CabinClock['weather']
   note(this: void, s: State, title: string, text: string): void
   advance(this: void, s: State, minutes: number, activity?: 'handling'): void
   counter(s: State, title: string, fee: number): void

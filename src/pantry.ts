@@ -31,7 +31,7 @@ type Services = {
     packed(s: State, id: string): boolean
   }
   Metabolism: {
-    profile(label: string): { groups: number }
+    profile(label: string): { groups: number } | null
     ingest(s: State, label: string, opts: { side: boolean }): void
   }
   Supply: Pick<ReturnType<typeof createSupply>, 'quote'>
@@ -48,11 +48,16 @@ type Api = Note & {
 }
 type Entry = { name: string; days: number; group?: string; kind?: string }
 export function createPantry(services: Services) {
+  const groups = (label: string) => {
+    const nutrition = services.Metabolism.profile(label)
+    if (!nutrition) throw new Error('缺少餐食资料：' + label)
+    return nutrition.groups
+  }
   const pick = {
-    meal: { name: '封装便当', days: 9, groups: services.Metabolism.profile('便当').groups },
-    veg: { name: '海带萝卜拌菜', days: 2, groups: services.Metabolism.profile('海带萝卜拌菜').groups, price: 6 },
-    egg: { name: '茶叶蛋', days: 2, groups: services.Metabolism.profile('茶叶蛋').groups, price: 4 },
-    fruit: { name: '小苹果', days: 4, groups: services.Metabolism.profile('小苹果').groups, price: 5 },
+    meal: { name: '封装便当', days: 9, groups: groups('便当') },
+    veg: { name: '海带萝卜拌菜', days: 2, groups: groups('海带萝卜拌菜'), price: 6 },
+    egg: { name: '茶叶蛋', days: 2, groups: groups('茶叶蛋'), price: 4 },
+    fruit: { name: '小苹果', days: 4, groups: groups('小苹果'), price: 5 },
   }
   const gear = {
     bag: { name: '隔热袋', price: 48, desc: '随身带，减轻冷热变化对包装的影响。' },

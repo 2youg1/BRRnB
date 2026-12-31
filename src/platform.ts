@@ -1,4 +1,5 @@
 import { day, end, H, minute, when } from './calendar.ts'
+import type { Lot, PantryState } from './grocer-state'
 import type { Nutrients } from './nutrition'
 import type { WorldCommand } from './commands'
 import { label, plate, remaining, slots } from './pickup.ts'
@@ -86,9 +87,9 @@ type Services = {
     payload(s: State): number
   }
   Pantry: {
-    ensure(s: State): { serial: number }
-    receive(p: { serial: number }, born: number, key: string, qty: number, days: number): { key: string }
-    handling(s: State, row: MealBox | { key: string }, order: Manifest): void
+    ensure(s: State): PantryState
+    receive(p: PantryState, born: number, key: string, qty: number, days: number): Lot
+    handling(s: State, row: MealBox | Lot, order: Manifest): void
     season(entry: MealEntry, row: MealBox): MealEntry
     condition(row: MealBox): string
     validBox(row: MealBox, t: number): boolean

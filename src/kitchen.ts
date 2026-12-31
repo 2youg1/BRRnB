@@ -27,7 +27,7 @@ type Services = Facilities & {
   Metabolism: {
     filling(kcal: number, carbs: number): boolean
     gate(s: State, entry: Dish): string
-    aftertaste(s: State, entry: Dish): string
+    aftertaste(s: State, entry: Dish): string | undefined
   }
   Purse: { notes(s: State): number; chargeable(s: State): boolean }
   Ledger: { network(s: State): { delay: number } }

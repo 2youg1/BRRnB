@@ -21,10 +21,10 @@ type Services = {
   Garage: { model(s: State): string }
   Sections: {
     departments: readonly string[]
-    section(item: string | { id: string }): { department: string; aisle: string }
+    section(item: string | { id: string }): { department: string; aisle: string } | undefined
   }
   W: {
-    shop: Record<string, [string, number, string, number]>
+    shop: Record<string, [string, number, string, number | string]>
     shopKeys(s: State): string[]
     owned(s: State, key: string): boolean
     bedName(s: State): string
@@ -96,7 +96,8 @@ export function createRetail(services: Services) {
     if (!goods(s).includes(id)) return null
     const gear = pocket(id)
     const parcel = gear ? services.Pantry.gear[gear] : undefined
-    const [name, , field, units] = parcel ? ([parcel.name, 0, gear, 1] as const) : services.W.shop[id]
+    const [name, , field, value] = parcel ? ([parcel.name, 0, gear, 1] as const) : services.W.shop[id]
+    const units = typeof value === 'number' ? value : 1
     const q = parcel ? { price: parcel.price, stock: 1, origin: '门市部' } : services.Supply.shop(s, id)
     const bed = field === 'bed'
     const vehicle = bed || ['liner', 'tool', 'curtain', 'drybox'].includes(id)
@@ -149,8 +150,10 @@ export function createRetail(services: Services) {
     const cached = catalogs.get(key)
     if (cached) return cached
     const map = new Map<string, string[]>(services.Sections.departments.map((name) => [name, []]))
-    for (const item of services.Grocer.list(s, shop))
-      map.get(services.Sections.section(item).department)?.push(item.id)
+    for (const item of services.Grocer.list(s, shop)) {
+      const section = services.Sections.section(item)
+      if (section) map.get(section.department)?.push(item.id)
+    }
     const front = ['v01', 's18', 'v03', 'n01', 'n02', 'b19', 'd06', 'd89', 'd90', 'b32']
     const sort = (id: string) => (front.includes(id) ? front.indexOf(id) : 100)
     const racks = [...map]
@@ -160,9 +163,13 @@ export function createRetail(services: Services) {
         ids: ids.sort(
           (a, b) =>
             sort(a) - sort(b) ||
-            services.Sections.section(a).aisle.localeCompare(services.Sections.section(b).aisle, 'zh-CN', {
-              sensitivity: 'base',
-            })
+            (services.Sections.section(a)?.aisle ?? '').localeCompare(
+              services.Sections.section(b)?.aisle ?? '',
+              'zh-CN',
+              {
+                sensitivity: 'base',
+              }
+            )
         ),
       }))
     catalogs.set(key, racks)

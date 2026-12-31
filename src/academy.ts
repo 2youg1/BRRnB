@@ -8,19 +8,11 @@ import type {
   WorkUi as Ui,
   WorkApi as Api,
   WorkServices,
-  Listing,
-  Review,
 } from './work-state'
 type Services = WorkServices & {
   WorldSeed: SeedApi
-  Dispatch: { batch(s: State, z: number, kind: string): Listing; explain(item: Listing): string }
-  Admission: {
-    site(
-      s: State,
-      j: { zone: number; start: number; finish: number; listing: Listing; academy: boolean; until: number }
-    ): Review
-    card(q: Review): string
-  }
+  Dispatch: Pick<import('./dispatch').DispatchApi, 'batch' | 'explain'>
+  Admission: Pick<import('./admission').AdmissionApi, 'site' | 'card'>
 }
 export function createAcademy(services: Services) {
   const name = 'A·1 学院夜班保安'
@@ -146,6 +138,8 @@ export function createAcademy(services: Services) {
       finish,
       listing,
       academy: true,
+      allowed: true,
+      requirement: '当天登记',
       until: day * D + 6.5 * H,
     })
     return {

@@ -74,6 +74,7 @@ export type Cup = {
 }
 type Load = [number, number, number]
 type Api = {
+  weather(s: State): { feel: number }
   advance(s: State, min: number): void
   counter(s: State, label: string, price: number): void
   note(s: State, label: string, message: string): void

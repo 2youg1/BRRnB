@@ -6,7 +6,7 @@ export type TradeRow = [
   min: number,
   pay: number,
   delay: number,
-  need: string,
+  need: '' | 'tool' | 'jacket' | 'gloves' | 'experience' | 'badge',
   load: number,
   risk: number,
   story: string,

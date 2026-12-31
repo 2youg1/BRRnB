@@ -1,20 +1,11 @@
 import { districtTrades, type TradeRow } from './district-trades.ts'
 import { D, H, end, when, clock, period, day, minute } from './calendar.ts'
 import { assertRule as assert } from './rejection.ts'
-import type {
-  WorkState as State,
-  WorkApi as Api,
-  WorkServices,
-  Listing,
-  Review,
-  WorkPunch,
-  WorkRoad,
-  Freight,
-} from './work-state'
+import type { WorkState as State, WorkApi as Api, WorkServices, WorkPunch, WorkRoad, Freight } from './work-state'
 import type { DispatchApi } from './dispatch'
 import type { createMarket } from './market'
 type Position = { zone: number; need: string; start: number; finish: number }
-type Site = Position & { listing: Listing; allowed: boolean; inside: boolean; until: number }
+import type { AdmissionApi } from './admission'
 type Market = ReturnType<typeof createMarket>
 type Services = WorkServices & {
   Energy: Pick<import('./energy').EnergyApi, 'atDestination'>
@@ -36,7 +27,7 @@ type Services = WorkServices & {
     plan(s: State, z: number, index: number): { travel: number; start: number; finish: number }
   }
   Incidents: { shift(s: State, z: number): number }
-  Admission: { site(s: State, job: Site): Review; occupy(s: State, min: number): void }
+  Admission: Pick<AdmissionApi, 'site' | 'occupy'>
   Workload: { penalty(s: State, j: Position): number }
   Physiology: { workDelay(s: State): number }
 }
@@ -374,7 +365,14 @@ export function createTrades(services: Services) {
       listing = services.Dispatch.status(s, z)
     const extraTime = services.Incidents.shift(s, z)
     const until = s.t + 60 * (j.min + extraTime + Math.max(j.extra + 15, stations[z][3]))
-    const review = services.Admission.site(s, { ...j, listing, allowed, inside, until })
+    const review = services.Admission.site(s, {
+      ...j,
+      need: j.need || undefined,
+      listing,
+      allowed: !!allowed,
+      inside,
+      until,
+    })
     const reason = review.reason
     const strain =
       (services.W.tired(s) ? 12 : 0) + Math.min(14, Math.floor((s.strain || 0) / 24)) + Math.max(0, week - 3) * 4

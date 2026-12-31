@@ -41,7 +41,7 @@ type Services = StoreServices & {
   }
   Districts: { all: readonly unknown[] }
   Grocer: { reserve(s: State, k: Bundle, n: number): void; bundles(s: State, k: Bundle): number }
-  Pantry: { pick: Record<string, { price: number }> }
+  Pantry: { pick: Record<'egg' | 'veg' | 'fruit', { price: number }> }
 }
 export function createSupply(services: Services) {
   const freight = (s: State, z: number, d?: number) => services.Disruption.freight(s, z, d)
@@ -404,7 +404,7 @@ export function createSupply(services: Services) {
   }
   function local(s: State, k: SupplyKey, z = s.loc) {
     const state = { ...s, loc: z }
-    const retail = !!services.W.shop[k]
+    const retail = k === 'meals' || k === 'heat'
     const q = retail ? shop(state, k) : quote(s, k, services.Pantry.pick[k].price, z)
     return { ...q, name: goods[k][0], soldHere: !retail || services.W.shopKeys(state).includes(k) }
   }
