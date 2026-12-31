@@ -46,13 +46,27 @@ const air = Schema.Struct({
 
 export type Cabin = Mutable<typeof cabin.Type>
 export type CabinAir = Mutable<typeof air.Type>
+export function defaults(at: number): CabinAir {
+  return {
+    at,
+    fan: 'none',
+    ice: 0,
+    co2: 420,
+    co: 0,
+    load: 0,
+    cell: 20,
+    credit: 0,
+    filter: 0,
+    away: 0,
+    zone: -1,
+    warning: 0,
+  }
+}
 export const isCabin = Schema.is(cabin)
 export const isCabinAir = Schema.is(air)
 
 type Entry = PowerEntry & { airKit?: { lot: number; zone: number } }
 export interface CabinState extends VehiclePowerState {
-  cabin?: Cabin
-  cabinAir?: CabinAir
   l: Omit<VehicleLedger, 'entries'> & { entries: Entry[] }
   parking?: { hold?: unknown; zone: number }
   campBay?: unknown

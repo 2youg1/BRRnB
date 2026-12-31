@@ -114,7 +114,6 @@ export type DockState = WorldState & {
   dockShift?: DockShift
   fitout?: FitPlan
   workZone?: number
-  retrofit?: { rail?: DockRail }
 }
 
 type Note = (s: DockState, title: string, body: string) => void

@@ -1,7 +1,8 @@
 import { onLid } from './luggage'
 import * as V from '../prototypes/cabin/layout.js'
 import { fasteners, wiring } from '../prototypes/cabin/spans.js'
-import { ownedFittings, carriedFasteners, currentPlan, type CabinOwner } from './fitout'
+import { ownedFittings, carriedFasteners, currentPlan } from './fitout'
+import type { WorldState } from './state'
 import { contactSize, type FitItem, type FitCircuit, type FitLink, type FitFace, type FitType } from './fit-space'
 import type { FitCommand } from './fit-command'
 import type { Survey } from './vehicle'
@@ -22,7 +23,7 @@ let lifetime: AbortController | undefined
 let toolsOpen = false
 export function cabinEditor(
   panels: HTMLElement,
-  s: CabinOwner,
+  s: WorldState,
   read: () => Survey,
   run: Run,
   feedback: (value: string) => void

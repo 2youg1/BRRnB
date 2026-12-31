@@ -1,6 +1,7 @@
 import { H } from './calendar.ts'
 import { spent, plate } from './pickup.ts'
-import type { DeliveryState as State, Order } from './platform-state.ts'
+import type { WorldState as State } from './state'
+import type { Order } from './platform-state.ts'
 
 export type Product = {
   id: string

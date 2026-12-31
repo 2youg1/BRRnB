@@ -49,10 +49,6 @@ export type VehicleLedger = Omit<LedgerState, 'entries'> & { entries: PowerEntry
 export interface VehiclePowerState extends WorldState {
   l: VehicleLedger
   garage?: WorldState['garage'] & { lot?: number; type?: string }
-  retrofit?: RetrofitState
-  retrofitShift?: { a: string; paid?: string }
-  cabin?: { vent: boolean; water: number; frost?: number; glass: number; trim: number; bedding: number }
-  cabinAir?: { cell: number; fan: 'none' | 'off' | 'auto' | 'low' | 'high'; filter: number }
   physio?: { wet: number }
   heaterRun?: { at: number; until: number; stop?: string }
   parked?: boolean

@@ -1,3 +1,4 @@
+import { defaults as freshAir } from './cabin-air-state.ts'
 import { end } from './calendar.ts'
 import { capacity, powerStatus, vehicleLot } from './vehicle-power.ts'
 import { columns, site, type Bench } from './power-bay-bench.ts'
@@ -82,7 +83,7 @@ function validTransfer(s: State, p: WorkOrder, bench: Bench, deps: Services) {
     ...s,
     t: p.at,
     retrofit: { ...s.retrofit, power: p.base },
-    cabinAir: { ...(s.cabinAir ?? { fan: 'none', filter: 0, credit: 0 }), cell: initial },
+    cabinAir: { ...(s.cabinAir ?? freshAir(p.at)), cell: initial },
   }
   if (p.a === 'cabin') {
     if (p.fee || raw === undefined || s.tank?.raw !== raw - sent * 5 || preparation(p, due) !== 5 || initial < 5)

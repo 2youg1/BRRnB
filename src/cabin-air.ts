@@ -1,6 +1,7 @@
 import { D, H, end, when } from './calendar.ts'
 import { assertRule } from './rejection.ts'
 import {
+  defaults,
   depots,
   isCabinAir,
   wattSecondsPerUnit as unit,
@@ -31,7 +32,6 @@ import {
   bound,
   change,
   consume,
-  defaults,
   fanIssue,
   fanPower,
   fitness,

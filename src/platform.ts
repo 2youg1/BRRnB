@@ -18,16 +18,9 @@ import {
   type PackedLine,
   type Product,
 } from './platform-order.ts'
-import {
-  isPlatform,
-  menuId,
-  type DeliveryState as State,
-  type MealBox,
-  type Order,
-  type PlatformState,
-} from './platform-state.ts'
+import { isPlatform, menuId, type MealBox, type Order, type PlatformState } from './platform-state.ts'
 import { assertRule, reject } from './rejection.ts'
-import type { SeedApi } from './state'
+import type { WorldState as State, SeedApi } from './state'
 
 type Choice = Extract<WorldCommand, ['platform', ...unknown[]]>[2]
 type Ticket = Extract<Choice, object>

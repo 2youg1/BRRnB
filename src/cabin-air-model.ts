@@ -2,6 +2,7 @@ import { powerStatus, type RetrofitState, type PowerStatus } from './vehicle-pow
 import { connections, boxOnline } from './fit-energy.ts'
 import { humidity, inVan, type Conditions } from './moisture-model.ts'
 import {
+  defaults,
   wattSecondsPerUnit as unit,
   type Cabin,
   type CabinAir as Air,
@@ -9,22 +10,6 @@ import {
 } from './cabin-air-state.ts'
 
 export const bound = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
-export function defaults(at: number): Air {
-  return {
-    at,
-    fan: 'none',
-    ice: 0,
-    co2: 420,
-    co: 0,
-    load: 0,
-    cell: 20,
-    credit: 0,
-    filter: 0,
-    away: 0,
-    zone: -1,
-    warning: 0,
-  }
-}
 export const change = (value: number, target: number, rate: number, dt: number) =>
   value + (target - value) * -Math.expm1(-rate * dt)
 export function mix(a: Air, p: Conditions, source: number, dt: number) {

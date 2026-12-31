@@ -1,7 +1,7 @@
 import { assertRule } from './rejection.ts'
-import { isPickup, type DeliveryState as State, type Order } from './platform-state.ts'
+import { isPickup, type Order } from './platform-state.ts'
 import type { createPlatform, ReceiptApi } from './platform'
-import type { SeedApi } from './state'
+import type { WorldState as State, SeedApi } from './state'
 
 type LockerOrder = Pick<Order, 'id' | 'zone' | 'large' | 'slot'>
 type Handling = Pick<Order, 'handling' | 'lines' | 'checked' | 'lifted'>

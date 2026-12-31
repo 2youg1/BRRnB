@@ -1,6 +1,5 @@
 import * as Schema from 'effect/Schema'
 import { end } from './calendar.ts'
-import type { WorldState } from './state'
 
 const integer = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 const zone = integer(0, 23)
@@ -82,11 +81,5 @@ export type PlatformState = typeof platform.Type
 export type PickupShift = typeof shift.Type
 export type Order = typeof order.Type
 export type MealBox = typeof box.Type
-export type DeliveryState = WorldState & {
-  platform?: PlatformState
-  pickupShift?: PickupShift
-  grocer?: { day: number; sold: Record<string, number> }
-  soupStubs?: Record<number, number>
-}
 export const isPlatform = Schema.is(platform)
 export const isPickup = Schema.is(shift)
