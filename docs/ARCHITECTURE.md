@@ -74,6 +74,7 @@
 | --- | --- | --- |
 | 单个场所 | [`node tools/haven-test.js`](../tools/haven-test.js) | 比较操作前后的输入对象、拒绝结果、存读档前后重放的状态。 |
 | 场所与世界 | [`node tools/venues-test.js`](../tools/venues-test.js) · [`bun run test`](../tools/test.ts) | 检查在办事务，再跑全部 `*-test.js`。部分套件由统一入口附加 `--integrated`。 |
+| 整季回放 | [基线与跨浏览器复查](REPLAY.md) · `bun run replay` | 固定输入与结果，追踪首次偏差，核对存读档前后的完整状态。 |
 | 桌面 Web | `bun run build` 后运行 [`python -B tools/haven-test.py`](../tools/haven-test.py) | 需要 Python Playwright 和 Chromium。按场所单独运行，补充 [web-test](../tools/web-test.py)、[town-test](../tools/town-test.py) 和[存档测试](../tools/save-test.py)。 |
 | 行为改动 | [`bun run verify`](../package.json) | 检查、排版、规则测试、构建和指定的浏览器套件。场所专用的 Python 脚本要核对是否包含在 `browser` 中。 |
 
