@@ -104,7 +104,7 @@ export function createOutpatient(deps: Dependencies) {
   }
   function options(s: State) {
     const o = current(s)
-    const choices = o
+    const choices: Kind[] = o
       ? o.loc === s.loc
         ? [o.stage === 'fill' ? 'fill' : o.keys.length && o.stage === 'request' ? 'lab' : 'review']
         : []
@@ -117,7 +117,7 @@ export function createOutpatient(deps: Dependencies) {
   function carried(s: State, k: string) {
     if (k === 'nose') return s.rhinitis?.visits ? 'nose' : ''
     const o = current(s)
-    if (!o || o.loc !== s.loc || !options(s).includes(k)) return ''
+    if (!o || o.loc !== s.loc || !options(s).some((choice) => choice === k)) return ''
     if (k === 'lab') return 'request'
     if (k === 'review' && report(s)) return 'report'
     if (k === 'fill' && (o.drugs?.length ?? 0)) return 'script'
@@ -153,7 +153,10 @@ export function createOutpatient(deps: Dependencies) {
     assert(kinds.includes(k), '挂号单上没有这项。')
     const q = quote(s, k)
     assert(!q.issue || (edit && editable(s, k)), q.issue)
-    assert(options(s).includes(k), '请核对病历上的科室。')
+    assert(
+      options(s).some((choice) => choice === k),
+      '请核对病历上的科室。'
+    )
     return q
   }
   function open(s: State, kind: string, api: Actions) {
