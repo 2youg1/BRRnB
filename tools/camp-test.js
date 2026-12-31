@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + part + '.js')
+const { W, Slot } = require('../src/core.ts')
 const { play, gesture } = require('./camp-driver.js')
-const { W, Camp, Slot, Parking, Moisture, Energy, Garage, Metabolism } = globalThis
+const { Camp, Parking, Moisture, Energy, Garage, Metabolism } = globalThis
 const json = (s) => JSON.parse(JSON.stringify(s))
 function night(seed = 2030, loc = 2, day = 1, hour = 22) {
   const s = W.step(W.create(seed), 'leave').s

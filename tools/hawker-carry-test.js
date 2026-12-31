@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
+const { W, Slot } = require('../src/core.ts')
 const { command } = require('./hawker-service.js')
 const start = W.step(W.create(2030), 'leave').s
 function basket(z, full) {

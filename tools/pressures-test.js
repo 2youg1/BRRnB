@@ -1,7 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world']) require('../game/' + file + '.js')
+const { W } = require('../src/core.ts')
 const P = Pressures,
   { D, H } = W,
   keys = Object.keys(P.types)

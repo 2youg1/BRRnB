@@ -4,8 +4,8 @@ const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
 const Exposure = require('../game/exposure.js')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Frost: F } = globalThis
+const { W } = require('../src/core.ts')
+const { Frost: F } = globalThis
 const H = 3600
 const winter = { temp: -26, feel: -39, rh: 72, precip: 0, gust: 10 }
 const peak = { temp: -50, feel: -64, rh: 54, precip: 0, gust: 11 }

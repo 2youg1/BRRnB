@@ -3,9 +3,8 @@ const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
 const { play } = require('./teller-service.js')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'garage', 'world'])
-  require('../game/' + name + '.js')
-const { Ledger: L, Garage: G, W } = globalThis
+const { W } = require('../src/core.ts')
+const { Ledger: L, Garage: G } = globalThis
 const { D, H } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const initial = (seed) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s

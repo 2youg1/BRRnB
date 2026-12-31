@@ -1,7 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const n of ['power', 'cargo', 'ledger', 'incidents', 'world', 'kitbag']) require('../game/' + n + '.js')
-const { W, Places, Answers, AskDesk, Kitbag, Provisions, Metabolism } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/kitbag.js')
+const { Places, Answers, AskDesk, Kitbag, Provisions, Metabolism } = globalThis
 function step(s, ...args) {
   const before = structuredClone(s)
   const r = require('./waterpost-service.js').play(s, ...args)

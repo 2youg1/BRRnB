@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const key of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + key + '.js')
+const { W, Slot } = require('../src/core.ts')
 const { command, play } = require('./outpatient-service.js')
 const O = Outpatient
 function patient(loc = 19, seed = 2036) {

@@ -1,8 +1,8 @@
 'use strict'
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers']) require('../game/' + p + '.js')
-const { Answers: A, W, Provisions: I } = globalThis
+const { W } = require('../src/core.ts')
+const { Answers: A, Provisions: I } = globalThis
 const seed = W.step(W.create(2030), 'leave')
 assert.equal(seed.error, undefined)
 const base = () => {

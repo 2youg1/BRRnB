@@ -1,8 +1,8 @@
 'use strict'
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = globalThis
+const { W } = require('../src/core.ts')
+const { Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = globalThis
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const start = () => W.step(W.create(2030), 'leave').s
 function step(s, ...cmd) {

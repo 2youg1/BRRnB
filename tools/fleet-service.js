@@ -19,7 +19,7 @@ function exchange(s, id, next) {
 }
 
 if (require.main === module) {
-  for (const f of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f)
+  const { W, Slot } = require('../src/core.ts')
   const next = (s, ...cmd) => {
     const r = W.step(s, ...cmd)
     assert(!r.error, cmd.join(' ') + ' ' + r.error)

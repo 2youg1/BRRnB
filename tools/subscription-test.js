@@ -1,8 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const n of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + n + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const start = W.step(W.create(2030, 'easy'), 'leave').s
 function act(s, k, tier, days) {
   const r = W.step(s, 'subscribe', k, { tier, days })

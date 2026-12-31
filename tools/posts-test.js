@@ -1,9 +1,9 @@
 'use strict'
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const id of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'workdesk'])
-  require('../game/' + id + '.js')
-const { W, Trades: T, Dispatch: D } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/workdesk.js')
+const { Trades: T, Dispatch: D } = globalThis
 
 function step(s, ...args) {
   const r = W.step(s, ...args)

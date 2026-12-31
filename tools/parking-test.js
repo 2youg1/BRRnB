@@ -2,9 +2,8 @@
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'parking', 'world'])
-  require('../game/' + part + '.js')
-const { Parking: P, W, Shangnanze: C, Energy } = globalThis
+const { W } = require('../src/core.ts')
+const { Parking: P, Shangnanze: C, Energy } = globalThis
 const { D, H } = W
 const districts = C.parking.length
 const copy = (x) => JSON.parse(JSON.stringify(x))

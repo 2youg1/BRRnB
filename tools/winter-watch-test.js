@@ -4,8 +4,8 @@ const power = require('./power-bay-service.js')
 const teller = require('./teller-service.js')
 
 const assert = require('node:assert/strict')
-for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Benefits, Dispatch, Winter, Supply, Retrofit, HousePower, Disruption } = globalThis
+const { W } = require('../src/core.ts')
+const { Benefits, Dispatch, Winter, Supply, Retrofit, HousePower, Disruption } = globalThis
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const ui = Object.fromEntries(

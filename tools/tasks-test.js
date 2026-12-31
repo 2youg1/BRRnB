@@ -304,8 +304,8 @@ assert.equal(modes.size, 50)
 assert.equal(positions.size, 17)
 for (const [key, v] of positions) assert.ok(v.size >= 2, key + ' has fixed answer')
 console.log(count + ' tasks verified across ' + modes.size + ' modes. All 17 new stations vary answer position.')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world']) require('../game/' + file + '.js')
-const { W, Bench } = globalThis
+const { W } = require('../src/core.ts')
+const { Bench } = globalThis
 function run(s, ...args) {
   const result = W.step(s, ...args)
   assert.equal(result.error, undefined, result.error)

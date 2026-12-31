@@ -2,20 +2,8 @@
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
-for (const name of [
-  'cargo',
-  'power',
-  'ledger',
-  'incidents',
-  'market',
-  'garage',
-  'supply',
-  'pantry',
-  'city',
-  'world',
-])
-  require('../game/' + name + '.js')
-const { W, Pantry: P, Supply } = globalThis
+const { W } = require('../src/core.ts')
+const { Pantry: P, Supply } = globalThis
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const ui = { row: (id, ...cells) => id + cells.join(' '), line: (a, b) => a + b, note: (x) => x, label: (x) => x }

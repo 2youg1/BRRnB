@@ -2,8 +2,8 @@
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
-const { W, Commute: C, Dispatch, Supply, Slot, Laundry, Ledger, Disruption, Pressures } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Commute: C, Dispatch, Supply, Laundry, Ledger, Disruption, Pressures } = globalThis
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(['label', 'line', 'note', 'row'].map((k) => [k, (...v) => v.join('|')]))
 function act(s, ...cmd) {

@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const id of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
-const { W, Galley: G, Slot, Hydration } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Galley: G, Hydration } = globalThis
 const start = W.step(W.create(2030), 'leave').s
 const at = (hour, day = 1) => {
   const t = (day - 1) * W.D + hour * W.H

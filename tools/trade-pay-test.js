@@ -1,21 +1,13 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const name of [
-  'cargo',
-  'power',
-  'ledger',
-  'incidents',
-  'city',
-  'world',
-  'icons',
-  'atlas-art',
-  'atlas',
-  'town',
-  'workdesk',
-])
-  require('../game/' + name + '.js')
-const { W, Trades: T } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/icons.js')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
+require('../game/town.js')
+require('../game/workdesk.js')
+const { Trades: T } = globalThis
 const ui = {
   act: () => '',
   row: (id, t, d, v) => id + '=' + v + '|',

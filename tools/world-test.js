@@ -4,8 +4,7 @@ const { dine } = require('./play-service.js')
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + part + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const { calendar } = require('../fixtures/winter.json')
 const dateOf = (day) => {
   const { year, md } = W.date((day - 1) * W.D)

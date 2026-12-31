@@ -2,21 +2,8 @@
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const part of [
-  'cargo',
-  'power',
-  'ledger',
-  'incidents',
-  'thermal',
-  'city',
-  'blocks',
-  'people',
-  'trades',
-  'world',
-]) {
-  require('../game/' + part + '.js')
-}
-const { W, Blocks, Trades, Shangnanze } = globalThis
+const { W } = require('../src/core.ts')
+const { Blocks, Trades, Shangnanze } = globalThis
 const restore = (state) => JSON.parse(JSON.stringify(state))
 const zones = Object.keys(Blocks.hubs).map(Number)
 

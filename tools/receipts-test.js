@@ -1,8 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file)
-const { W, Slot, Garage, Motors, Solvency, Forecourt, Energy, Inn } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Garage, Motors, Solvency, Forecourt, Energy, Inn } = globalThis
 const { through } = require('./follow-route.js')
 const { command, finish } = require('./forecourt-service.js')
 const { transact } = require('./motors-service.js')

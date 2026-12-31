@@ -1,8 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { Workload: B, W, Tasks } = globalThis
+const { W } = require('../src/core.ts')
+const { Workload: B, Tasks } = globalThis
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const make = () => ({ t: 8 * W.H, workload: B.create(), items: {}, eaten: [], thermalReserve: 1 })
 const keys = ['back', 'hand', 'focus']

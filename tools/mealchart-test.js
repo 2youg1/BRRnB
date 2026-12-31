@@ -1,9 +1,10 @@
 'use strict'
 const { dine } = require('./play-service.js')
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers', 'aisle', 'mealchart'])
-  require('../game/' + name + '.js')
-const { Answers, MealChart, Metabolism: M, Provisions: P, W, Winter, Grocer, Kitchen } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/aisle.js')
+require('../game/mealchart.js')
+const { Answers, MealChart, Metabolism: M, Provisions: P, Winter, Grocer, Kitchen } = globalThis
 const base = (tier = 0) => {
   const s = W.step(W.create(2030), 'leave').s
   s.loc = 8

@@ -2,7 +2,7 @@
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
+const { W } = require('../src/core.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function step(s, ...args) {
   const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)

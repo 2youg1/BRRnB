@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const n of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + n + '.js')
+const { W } = require('../src/core.ts')
 function step(s, ...args) {
   const r = W.step(s, ...args)
   assert.ifError(r.error || undefined)

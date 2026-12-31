@@ -1,9 +1,8 @@
 'use strict'
 const route = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
+const { W, WorldSeed } = require('../src/core.ts')
 const {
-  W,
   Dispatch,
   Trades,
   Supply,

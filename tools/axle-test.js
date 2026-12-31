@@ -3,8 +3,8 @@ const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
 const station = require('./forecourt-service.js')
 const dock = require('./dock-service.js')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
-const { W, Driving, Bench, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Driving, Bench } = globalThis
 const reload = (s) => Slot.read(Slot.exportText(s)).state
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function base(h) {

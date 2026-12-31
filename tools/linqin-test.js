@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Power, Linqin, Platform } = globalThis
+const { W } = require('../src/core.ts')
+const { Power, Linqin, Platform } = globalThis
 const { H, D } = W
 const restore = (s) => W.restore(JSON.parse(JSON.stringify(s)))
 function step(s, ...args) {

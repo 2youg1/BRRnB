@@ -2,8 +2,8 @@
 
 const assert = require('node:assert/strict')
 const water = require('../game/hydration.js')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + id + '.js')
-const { W, Metabolism: M, Provisions: P } = globalThis
+const { W } = require('../src/core.ts')
+const { Metabolism: M, Provisions: P } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const rest = { base: 95, cold: 0 }
 function step(s, ...args) {

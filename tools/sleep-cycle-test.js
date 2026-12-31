@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Physiology, Moisture, Ledger } = globalThis
+const { W } = require('../src/core.ts')
+const { Physiology, Moisture, Ledger } = globalThis
 
 function night(day, minute = 1200, seed = 2030) {
   const s = W.create(seed)

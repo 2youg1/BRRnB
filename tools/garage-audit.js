@@ -2,8 +2,8 @@
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { Garage: G, Motorpool: M, Energy: E, Ledger: L, W } = globalThis
+const { W } = require('../src/core.ts')
+const { Garage: G, Motorpool: M, Energy: E, Ledger: L } = globalThis
 const seeds = process.argv.includes('--full') ? [2030, 22, 449, 1001] : [2030]
 const names = [...Array.from({ length: 20 }, (_, i) => M.key(i)), 'thin', 'long', 'insulated']
 const methods = ['buy', 'finance2', 'finance3', 'finance4']

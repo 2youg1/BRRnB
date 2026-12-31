@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + id + '.js')
-const { W, Rhinitis: R, Supply } = globalThis
+const { W } = require('../src/core.ts')
+const { Rhinitis: R, Supply } = globalThis
 const { D, H } = W
 const api = { weather: () => ({ feel: -19, gust: 9 }), note() {} }
 const clone = (s) => JSON.parse(JSON.stringify(s))

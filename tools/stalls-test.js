@@ -3,8 +3,8 @@ const counter = require('./hawker-service.js')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
-const { W, Stalls, Supply, Pantry, Winter } = globalThis
+const { W } = require('../src/core.ts')
+const { Stalls, Supply, Pantry, Winter } = globalThis
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const local = (s) => Stalls.board(s).find((p) => p.z === s.loc)
 

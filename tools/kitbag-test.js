@@ -1,10 +1,13 @@
 'use strict'
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'icons', 'desk', 'checkup-view', 'kitbag'])
-  require('../game/' + file + '.js')
+const { W, Slot } = require('../src/core.ts')
+require('../game/icons.js')
+require('../game/desk.js')
+require('../game/checkup-view.js')
+require('../game/kitbag.js')
 for (const file of ['slot', 'folio', 'logbook']) require('../game/' + file + '.js')
-const { W, Ledger, Slot, Folio, Kitbag: K } = globalThis
+const { Ledger, Folio, Kitbag: K } = globalThis
 const office = W.create(2030)
 const city = W.step(office, 'leave').s
 const fixture = (day, hour, z, source = city) => {

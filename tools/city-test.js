@@ -3,9 +3,11 @@ const { repair } = require('./play-service.js')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'avenue', 'road-art'])
-  require('../game/' + part + '.js')
-const { W, Winter, Ledger, Pressures, Shangnanze: city } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/avenue.js')
+require('../game/road-art.js')
+require('../game/cockpit.js')
+const { Winter, Ledger, Pressures, Shangnanze: city } = globalThis
 const districts = W.zones.map((_, i) => i)
 const start = (seed = 2030) => act(W.create(seed), 'leave')
 const drive = (s, n) => (s.loc === n ? s : act(s, 'travel', n))

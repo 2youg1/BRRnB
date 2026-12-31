@@ -1,8 +1,8 @@
 'use strict'
 const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + part + '.js')
-const { W, Dock, Cargo, Slot, Hydration, Tasks, Garage } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Dock, Cargo, Hydration, Tasks, Garage } = globalThis
 const { command, finish } = require('./dock-service.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const restore = (s) => {

@@ -107,8 +107,8 @@ test('核对期初、现钞和电子余额，未到账与存取款不重复计�
 })
 
 test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可继续付款的备用进度', () => {
-  for (const file of ['power', 'cargo', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
-  const { Slot, W, Purse } = globalThis
+  const { Slot, W } = require('../src/core.ts')
+  const { Purse } = globalThis
   const key = 'shangnanze.2030.game.2'
   const memory = new Map()
   const open = () =>

@@ -1,8 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const key of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + key + '.js')
-const { W, Disruption: D, Grocer, Market, Dispatch, Supply } = globalThis
+const { W } = require('../src/core.ts')
+const { Disruption: D, Grocer, Market, Dispatch, Supply } = globalThis
 const base = W.step(W.create(2030), 'leave').s
 const at = (s, d, z = s.loc) => ({ ...s, loc: z, t: (d - 1) * W.D + 10 * W.H })
 const all = (s, d) => W.zones.map((_, z) => D.grid(s, z, d))

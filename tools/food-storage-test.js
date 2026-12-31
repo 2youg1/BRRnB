@@ -2,9 +2,10 @@
 const stove = require('./stove-service.js')
 const produce = require('./produce-service.js')
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'answers', 'icons', 'aisle'])
-  require('../game/' + id + '.js')
-const { W, Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/icons.js')
+require('../game/aisle.js')
+const { Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const at = (d = 1, h = 10) => {
   const s = W.step(W.create(2030), 'leave').s

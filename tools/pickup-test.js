@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
+const { W, Slot } = require('../src/core.ts')
 const station = require('./pickup-service.js')
-const { W, Platform: P, Provisions: I } = globalThis
+const { Platform: P, Provisions: I } = globalThis
 const { H, D } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function at(loc = 0, t = 10 * H) {

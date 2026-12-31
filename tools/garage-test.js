@@ -2,8 +2,8 @@
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const k of ['power', 'cargo', 'ledger', 'incidents', 'garage', 'world']) require('../game/' + k + '.js')
-const { Garage: G, Ledger: L, W } = globalThis
+const { W } = require('../src/core.ts')
+const { Garage: G, Ledger: L } = globalThis
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const start = (seed = 2030) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s
 const ui = {

@@ -1,8 +1,8 @@
 'use strict'
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
-const { W, Library, Sources, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Library, Sources } = globalThis
 
 const works = {
   k13: ['给水袋留把椅子', 2, ['热水袋', '暖手宝', '暖贴', '低温烫伤']],

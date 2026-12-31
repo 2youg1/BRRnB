@@ -1,8 +1,8 @@
 'use strict'
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + id + '.js')
-const { W, Lottery: L } = globalThis
+const { W } = require('../src/core.ts')
+const { Lottery: L } = globalThis
 const travel = require('./follow-route.js')
 const { play, mark, next } = require('./lottery-service.js')
 const copy = structuredClone

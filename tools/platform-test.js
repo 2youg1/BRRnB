@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + p + '.js')
-const { Platform: P, Provisions: I, Grocer: G, W } = globalThis
+const { W } = require('../src/core.ts')
+const { Platform: P, Provisions: I, Grocer: G } = globalThis
 const roundtrip = (s) => JSON.parse(JSON.stringify(s))
 function at(z = 0, d = 1, h = 10) {
   const s = W.step(W.create(2030), 'leave').s

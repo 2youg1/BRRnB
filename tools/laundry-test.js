@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
-const { Laundry: L, Slot, W } = globalThis
+const { Slot, W } = require('../src/core.ts')
+const { Laundry: L } = globalThis
 const { H, D } = W
 function base(loc = 2, t = 11 * H, seed = 2030) {
   const s = W.step(W.create(seed), 'leave').s

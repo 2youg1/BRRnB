@@ -1,8 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world']) require('../game/' + name + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const { D, H, weather, outlook, forecast } = W
 const fields = [
   'temp',

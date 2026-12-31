@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-for (const name of ['coda', 'power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
-const { Coda: C, W, Garage, Benefits } = globalThis
+const { W } = require('../src/core.ts')
+const { Coda: C, Garage, Benefits } = globalThis
 const ui = {
   line: (k, n) => '<p>' + k + ' ' + n + '</p>',
   act: (go, text) => '<button data-go="' + go + '">' + text + '</button>',

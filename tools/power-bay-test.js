@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const f of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f + '.js')
-const { W, Slot, PowerBay: P, Cargo, Dock, Motorpool, HousePower, Energy, Garage, Ledger, Supply } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { PowerBay: P, Cargo, Dock, Motorpool, HousePower, Energy, Garage, Ledger, Supply } = globalThis
 const service = require('./power-bay-service.js')
 const dock = require('./dock-service.js')
 const { transact } = require('./motors-service.js')

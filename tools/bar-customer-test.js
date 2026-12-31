@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
-const { W, Habits, Hydration, Metabolism, Mixology, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Habits, Hydration, Metabolism, Mixology } = globalThis
 const { H, D } = W
 const save = (s) => Slot.decode(JSON.stringify(s))
 function base(t = 18 * H, loc = 2, seed = 2030) {

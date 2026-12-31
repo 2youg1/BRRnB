@@ -8,8 +8,7 @@ const parts = (ids) => I.of('这份菜叫什么不影响原料', { ingredients: 
 const original = Object.freeze(['f48', 'f43', 'f20', 'f14'])
 const cooked = parts(original)
 assert.ok(cooked.大米 > 0 && cooked.豆腐 > 0 && cooked.甜椒 > 0)
-for (const moduleName of ['power', 'cargo', 'ledger', 'incidents', 'world'])
-  require('../game/' + moduleName + '.js')
+require('../src/core.ts')
 const { Provisions: P, Shangnanze, Metabolism: M } = globalThis
 const food = (id) => I.of('', P.item(id))
 const exceptions = new Set([

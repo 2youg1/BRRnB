@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { through } = require('./follow-route.js')
-for (const id of ['power', 'ledger', 'cargo', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
-const { W, StreetCat: Cat, Slot, Provisions: P, Grocer } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { StreetCat: Cat, Provisions: P, Grocer } = globalThis
 const { H, D } = W
 const copy = (s) => structuredClone(s)
 const template = W.step(W.create(2030), 'leave').s
