@@ -168,7 +168,7 @@ export function createGarage(deps: Dependencies) {
   }
   const here = (s: State, id: string) => !reason(s, id)
   const visitName = (s: State, id: string) => M.card(s, id)?.name || (body(id) ? fleet[id]?.name : undefined)
-  function visit(s: State, ui: Ui) {
+  function visit(s: State, ui: Pick<Ui, 'row'>) {
     const x = appointment(s)
     return x
       ? ui.row(
