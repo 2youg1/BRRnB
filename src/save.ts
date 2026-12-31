@@ -357,7 +357,7 @@ export function createSaveRules(rules: SaveRules) {
     return true
   }
 
-  function validSave(raw: unknown): boolean {
+  function validSave(raw: unknown): raw is WorldState {
     try {
       if (!versionOne(raw)) return false
       const state = raw as WorldState
