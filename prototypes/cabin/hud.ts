@@ -1,4 +1,4 @@
-const glyphs = {
+const glyphs: Record<string, string> = {
   back: 'M11 5 4 12l7 7M5 12h16',
   full: 'M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10',
   'face-F': 'M2 14l10-5 10 5-10 5ZM3 10V5m18 5V5',
@@ -27,7 +27,7 @@ const glyphs = {
   orbit: 'M12 7l5 3v6l-5 3-5-3v-6zM7 10l5 3 5-3M12 13v6M3 13Q-1 8 9 5m6 0q10 3 6 8M4 9l-1 4-3-2',
   electricView: 'M13 2 5 14h6v8l8-12h-6z',
 }
-export function icon(id) {
+export function icon(id: string) {
   if (!glyphs[id]) return ''
   return (
     '<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
@@ -36,7 +36,9 @@ export function icon(id) {
   )
 }
 export function controls() {
-  for (const el of document.querySelectorAll('header button,#build,#history button,[data-do="back"]')) {
+  for (const el of document.querySelectorAll<HTMLButtonElement>(
+    'header button,#build,#history button,[data-do="back"]'
+  )) {
     const id = el.dataset.do || el.id
     const label = el.textContent.trim()
     if (!glyphs[id]) continue
@@ -44,4 +46,10 @@ export function controls() {
     el.title = label
     el.setAttribute('aria-label', label)
   }
+}
+
+export function element<T extends HTMLElement = HTMLElement>(id: string) {
+  const el = document.querySelector<T>('#' + id)
+  if (!el) throw new Error('缺少车厢控件 ' + id)
+  return el
 }

@@ -1,8 +1,14 @@
-const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]))
-const plus = (a, b, t) => a.map((x, i) => x + b[i] * t)
-export function stretch(line, time = -1) {
+import type { route } from '../../src/cabin/layout.ts'
+const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((x, i) => x - b[i]))
+const plus = (a: readonly number[], b: readonly number[], t: number) => a.map((x, i) => x + b[i] * t)
+export function stretch(
+  line: Required<Pick<ReturnType<typeof route>, 'pts' | 'length' | 'short' | 'clamps'>>,
+  time = -1
+) {
   const chain = line.pts.slice().reverse()
   const points = [chain[0]]
+  const goal = chain.at(-1)
+  if (!goal) throw new Error('没有线缆端点')
   let remaining = line.length - line.short
   for (let i = 1; i < chain.length; i++) {
     const a = chain[i - 1],
@@ -43,7 +49,7 @@ export function stretch(line, time = -1) {
       points.push(tip)
     }
     const mounts = line.clamps.filter((c) => points.some((p) => dist(p, c.at) < 0.001))
-    return { points, tip, mounts, goal: chain.at(-1) }
+    return { points, tip, mounts, goal }
   }
-  return { points: chain, tip: chain.at(-1), mounts: line.clamps, goal: chain.at(-1) }
+  return { points: chain, tip: goal, mounts: line.clamps, goal }
 }

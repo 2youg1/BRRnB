@@ -1,6 +1,11 @@
-import { one, routes, stock } from '../../src/cabin/layout.ts'
+import type { fasteners } from '../../src/cabin/spans.ts'
+import { type Layout, one, routes, stock } from '../../src/cabin/layout.ts'
 
-export const supplies = {
+type StockKind = keyof typeof fasteners
+type Supply = [name: string, unit: string, kind?: StockKind | null, size?: number]
+export type Inventory = Record<string, number>
+export type Spent = Partial<Record<StockKind, number>>
+export const supplies: Record<string, Supply> = {
   d10: ['保温瓶', '只', null, 1],
   d32: ['搪瓷小碗', '只', null, 1],
   d17: ['储能箱', '台', null, 1],
@@ -18,7 +23,7 @@ export const supplies = {
   d96: ['钢卷尺', '把'],
   d97: ['小锤', '把'],
 }
-export const shopIds = {
+export const shopIds: Record<string, string> = {
   mug: 'd32',
   flask: 'd10',
   cell: 'd17',
@@ -27,47 +32,49 @@ export const shopIds = {
   bin: 'd04',
   quilt: 'd75',
 }
-export const roll = (kind) => ['tape', 'electric', 'cloth'].includes(kind)
-export const fastenerIds = Object.fromEntries(
-  Object.entries(supplies)
-    .filter(([, p]) => p[2])
-    .map(([id, p]) => [p[2], id])
+export const roll = (kind?: string | null) => ['tape', 'electric', 'cloth'].includes(kind ?? '')
+export const fastenerEntries = Object.entries(supplies).flatMap(([id, [, , kind]]) =>
+  kind ? [[kind, id] as const] : []
 )
-export function readInventory(s) {
-  if (s?.schema_version !== 1 || s.hero !== '享平' || !Number.isSafeInteger(s.t)) throw Error()
-  const goods = s.provisions?.goods ?? {}
-  if (typeof goods !== 'object' || Array.isArray(goods)) throw Error()
-  const owned = {}
+export const fastenerIds = Object.fromEntries(fastenerEntries)
+export function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+export function readInventory(s: unknown): Inventory {
+  if (!record(s) || s.schema_version !== 1 || s.hero !== '享平' || !Number.isSafeInteger(s.t)) throw Error()
+  const goods = record(s.provisions) ? (s.provisions.goods ?? {}) : {}
+  if (!record(goods)) throw Error()
+  const owned: Inventory = {}
   for (const id of Object.keys(supplies)) {
-    const n = Object.hasOwn(goods, id) ? goods[id]?.qty : 0
-    if (!Number.isSafeInteger(n) || n < 0 || n > 10000) throw Error()
-    owned[id] = id === 'd10' && s.items?.flask ? Math.max(1, n) : n
+    const entry = goods[id]
+    const n = !Object.hasOwn(goods, id) ? 0 : record(entry) ? entry.qty : undefined
+    if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0 || n > 10000) throw Error()
+    owned[id] = id === 'd10' && record(s.items) && s.items.flask ? Math.max(1, n) : n
   }
   return owned
 }
-export function scrap(used, before, after) {
+export function scrap(used: Spent, before: ReturnType<typeof routes>, after: ReturnType<typeof routes>) {
   const waste = { ...used }
-  const mounts = (lines) =>
+  const mounts = (lines: ReturnType<typeof routes>) =>
     lines.flatMap((l) =>
       (l.clamps || [])
         .filter((c) => roll(c.kind) || c.kind === 'tie')
-        .map((c) => [c.kind, l.key, ...c.at.map((v) => Math.round(v * 100))].join('/'))
+        .map((c) => ({ kind: c.kind, key: [c.kind, l.key, ...c.at.map((v) => Math.round(v * 100))].join('/') }))
     )
-  const kept = mounts(after)
-  for (const k of mounts(before)) {
-    const i = kept.indexOf(k)
+  const kept = mounts(after).map((m) => m.key)
+  for (const { kind, key } of mounts(before)) {
+    const i = kept.indexOf(key)
     if (i >= 0) kept.splice(i, 1)
     else {
-      const kind = k.split('/')[0]
       waste[kind] = (waste[kind] || 0) + 1
     }
   }
   return waste
 }
-export function bill(s, inventory, lines = routes(s), spent = {}) {
+export function bill(s: Layout, inventory: Inventory | null, lines = routes(s), spent: Spent = {}) {
   const { counts } = stock(lines)
   counts.screw = (counts.screw || 0) + (counts.clamp || 0) + (counts.bracket || 0)
-  const tools = {
+  const tools: Record<string, boolean> = {
     d10: !!one(s, 'flask'),
     d32: !!one(s, 'mug'),
     d17: !!one(s, 'cell'),
@@ -79,12 +86,12 @@ export function bill(s, inventory, lines = routes(s), spent = {}) {
   }
   const parts = Object.entries(supplies).map(([id, [name, unit, kind, size = 1]]) => {
     const used = kind ? counts[kind] || 0 : Number(tools[id])
-    const gone = spent[kind] || 0
+    const gone = kind ? spent[kind] || 0 : 0
     const have = inventory ? inventory[id] : id === 'd100' ? 4 : id === 'd101' ? 3 : 1
     const total = have * size
     const left = total - used - gone
     const missing = Math.max(0, -left)
-    const label = (n) => (roll(kind) ? (n * 0.1).toFixed(1) + ' m' : '×' + n)
+    const label = (n: number) => (roll(kind) ? (n * 0.1).toFixed(1) + ' m' : '×' + n)
     const amount = label(Math.max(0, left))
     const note = kind
       ? roll(kind)

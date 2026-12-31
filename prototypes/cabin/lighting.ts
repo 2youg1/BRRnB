@@ -1,3 +1,6 @@
+import type { CabinDrawing } from '../../src/cabin/fittings.ts'
+declare const GPUTextureUsage: Readonly<Record<'TEXTURE_BINDING' | 'RENDER_ATTACHMENT', GPUTextureUsageFlags>>
+declare const GPUBufferUsage: Readonly<Record<'UNIFORM' | 'COPY_DST', GPUBufferUsageFlags>>
 export const shadowShader = `
 struct Spot{
  origin:vec4f, right:vec4f, top:vec4f, direction:vec4f
@@ -40,14 +43,14 @@ fn visibility(q:vec3f,n:vec3f,index:i32)->f32{
  return mix(lit/9.,1.,smoothstep(.91,1.,border));
 }
 `
-function unit(p) {
+function unit(p: readonly number[]) {
   const d = Math.hypot(...p) || 1
   return p.map((x) => x / d)
 }
-function cross(a, b) {
+function cross(a: readonly number[], b: readonly number[]) {
   return a.map((_, i) => a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3])
 }
-function spot(p, to, angle) {
+function spot(p: readonly number[], to: readonly number[], angle: number) {
   const dir = unit(to.map((x, i) => x - p[i]))
   const right = unit(cross(dir, Math.abs(dir[1]) > 0.96 ? [0, 0, 1] : [0, 1, 0]))
   return [...p, 1, ...right.map((v) => v * angle), 0, ...cross(right, dir).map((v) => v * angle), 0, ...dir, 0]
@@ -58,7 +61,12 @@ const studio = {
   F: [-1.9, 3.2, 0.97],
   T: [1.1, -1.9, 0.8],
 }
-export async function shadows(device, module, buffer, instances) {
+export async function shadows(
+  device: GPUDevice,
+  module: GPUShaderModule,
+  buffer: GPUVertexBufferLayout,
+  instances: GPUBuffer
+) {
   const two = [0, 1]
   const views = device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
   const map = device.createTexture({
@@ -99,7 +107,12 @@ export async function shadows(device, module, buffer, instances) {
       { binding: 5, resource: map.createView({ dimension: '2d-array' }) },
       { binding: 6, resource: sampler },
     ],
-    paint(cmd, scene, source, draw) {
+    paint(
+      cmd: GPUCommandEncoder,
+      scene: CabinDrawing,
+      source: readonly number[],
+      draw: (pass: GPURenderPassEncoder) => void
+    ) {
       const studioPos = scene.overview ? [1.94, 3.23, scene.wallNear === 'R' ? 1.99 : -1.99] : studio[scene.face]
       const key = scene.open
         ? spot(studioPos, [0, 0.68, 0], 1.17)

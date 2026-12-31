@@ -1,10 +1,15 @@
-export function acoustics(button) {
-  let context, master, buffer, wind, blower, crack
+export function acoustics(button: HTMLElement) {
+  let context: AudioContext,
+    master: GainNode,
+    buffer: AudioBuffer,
+    wind: ReturnType<typeof texture>,
+    blower: ReturnType<typeof texture>,
+    crack: ReturnType<typeof texture>
   let on = false,
     source = '',
     ambient = '',
     lastHandle = -2
-  function texture(hz, q, gain, pan = 0, loop = false) {
+  function texture(hz: number, q: number, gain: number, pan = 0, loop = false) {
     const signal = context.createBufferSource()
     signal.buffer = buffer
     signal.loop = loop
@@ -39,7 +44,7 @@ export function acoustics(button) {
     button.title = on ? '静音' : '开启环境声'
     button.setAttribute('aria-label', button.title)
   }
-  button.addEventListener('click', async () => {
+  async function toggle() {
     if (!on) {
       if (!context) init()
       try {
@@ -56,14 +61,15 @@ export function acoustics(button) {
       paint()
       await context.suspend()
     }
-  })
+  }
+  button.addEventListener('click', () => void toggle())
   document.addEventListener('visibilitychange', () => {
     if (on && context) (document.hidden ? context.suspend() : context.resume()).catch(() => {})
   })
-  function play(action, pan = 0) {
+  function play(action: string, pan = 0) {
     if (!on || document.hidden) return
     const time = context.currentTime
-    function sound(delay, seconds, hz, q, gain, tail = hz, rise = 0.004) {
+    function sound(delay: number, seconds: number, hz: number, q: number, gain: number, tail = hz, rise = 0.004) {
       const node = texture(hz, q, 0.0001, pan)
       const start = time + delay
       node.level.setValueAtTime(0.0001, start)
@@ -112,9 +118,14 @@ export function acoustics(button) {
       sound(0.028, 0.105, 498, 1.7, 0.36, 281)
     }
   }
-  function mix(scene, doors, exterior, pan) {
+  function mix(
+    scene: { open: boolean; energy: { working?: boolean } },
+    doors: readonly number[],
+    exterior: boolean,
+    pan: number
+  ) {
     if (!on || document.hidden) return
-    const call = (param, n, t = 0.13) => param.setTargetAtTime(n, context.currentTime, t)
+    const call = (param: AudioParam, n: number, t = 0.13) => param.setTargetAtTime(n, context.currentTime, t)
     const open = exterior ? 1 : Math.min(1, (doors[0] + doors[1]) * 0.72 + doors[2] * 0.17)
     const amount = scene.open ? 0.14 : 1
     const key = [Math.round(open * 30), amount, Math.round(pan * 20)].join('/')

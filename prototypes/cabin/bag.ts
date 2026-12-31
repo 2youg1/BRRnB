@@ -1,16 +1,34 @@
-import '../../game/plain-text.js'
-import '../../game/aisle.js'
+import type { WorkshopScene } from './workshop.ts'
+import type { Inventory } from './materials.ts'
+import { art } from '../../src/aisle-art.ts'
 import { personal, dryLabel, sipLabel } from '../../src/cabin/routine.ts'
-import { icon } from './hud.js'
+import { icon } from './hud.ts'
 import * as V from '../../src/cabin/layout.ts'
 import { fasteners, profile } from '../../src/cabin/spans.ts'
-import { shopIds, fastenerIds, roll, supplies } from './materials.js'
+import { shopIds, fastenerEntries, fastenerIds, supplies } from './materials.ts'
 
-const drawings = {}
-function draw(type) {
+type TrayState = {
+  base: V.FitPlan
+  panel: string
+  packing: V.FitPlan | null
+  loaded: number
+  own: boolean
+  inventory: Inventory | null
+  focusPin: number
+  selected: number
+  fumes: string
+  reset: boolean
+  notice: string
+  info: string
+  contents: WorkshopScene['contents']
+  free: boolean
+  memory: V.FitPlan | null
+}
+const drawings: Record<string, string> = {}
+function draw(type: string) {
   if (drawings[type]) return drawings[type]
   const shop = shopIds[type] || fastenerIds[type] || (Object.hasOwn(supplies, type) ? type : null)
-  if (shop) return (drawings[type] = globalThis.Aisle.art({ id: shop }, true))
+  if (shop) return (drawings[type] = art({ id: shop }, true))
   const dark = '#131928',
     iron = '#455471',
     silver = '#c0cad6',
@@ -19,7 +37,7 @@ function draw(type) {
     white = '#ffefce',
     ink = '#20293b'
   let body = ''
-  function box(x, y, w, h, c, border = true) {
+  function box(x: number, y: number, w: number, h: number, c: string, border = true) {
     if (border)
       body +=
         '<rect x="' +
@@ -35,10 +53,10 @@ function draw(type) {
         '"/>'
     body += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>'
   }
-  const path = (d, c, w) => {
+  const path = (d: string, c: string, w: number) => {
     body += '<path d="' + d + '" stroke="' + c + '" stroke-width="' + w + '" fill="none"/>'
   }
-  const ring = (x, y, r, c) => {
+  const ring = (x: number, y: number, r: number, c: string) => {
     body += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '"/>'
   }
   if (type === 'boots') {
@@ -114,8 +132,8 @@ function draw(type) {
     '</svg>')
 }
 
-const yes = (b) => (b ? 'act' : '')
-const btn = (code, text, cl = '', disabled = false) =>
+const yes = (b: boolean) => (b ? 'act' : '')
+const btn = (code: string, text: string, cl = '', disabled = false) =>
   '<button data-do="' +
   code +
   '" class="' +
@@ -126,12 +144,13 @@ const btn = (code, text, cl = '', disabled = false) =>
   icon(code) +
   text +
   '</button>'
-const meter = (n) => (n / 20).toFixed(2) + ' m'
-const cm = (n) => n * 5 + ' cm'
-const desc = (title, caption = '') => '<div class="palm"><b>' + title + '</b><small>' + caption + '</small></div>'
-const row = (...a) => '<div class="buttons">' + a.join('') + '</div>'
-const group = (...a) => '<div class="satchel">' + a.join('') + '</div>'
-function slot(action, type, name, qty, ratio = 1, picked = false, extra = '') {
+const meter = (n: number) => (n / 20).toFixed(2) + ' m'
+const cm = (n: number) => n * 5 + ' cm'
+const desc = (title: string, caption = '') =>
+  '<div class="palm"><b>' + title + '</b><small>' + caption + '</small></div>'
+const row = (...a: string[]) => '<div class="buttons">' + a.join('') + '</div>'
+const group = (...a: string[]) => '<div class="satchel">' + a.join('') + '</div>'
+function slot(action: string, type: string, name: string, qty: string, ratio = 1, picked = false, extra = '') {
   const empty = ratio <= 0
   return (
     '<button data-do="' +
@@ -155,12 +174,12 @@ function slot(action, type, name, qty, ratio = 1, picked = false, extra = '') {
     '%"></i></button>'
   )
 }
-function hand(type, title, note) {
+function hand(type: string, title: string, note: string) {
   return '<div class="holding"><span class="pixel">' + draw(type) + '</span>' + desc(title, note) + '</div>'
 }
-const metric = (a, n, b) =>
+const metric = (a: string, n: string) =>
   btn('minus-' + a, '−', 'round') + '<b class="numeric">' + n + '</b>' + btn('plus-' + a, '＋', 'round')
-export function tray(scene, ui) {
+export function tray(scene: WorkshopScene, ui: TrayState) {
   const { current, freight, energy, status, editing: o, circuit, choice } = scene
   const {
     base,
@@ -197,17 +216,19 @@ export function tray(scene, ui) {
       boots: dryLabel(w.wet),
     }
     html = group(
-      ...personal.map((t) => {
-        const active = V.one(current, t)
-        const count = t === 'boots' ? 1 : Math.min(1, parts[shopIds[t]].total)
-        return slot(
-          active ? 'edit-' + active.id : 'new-' + t,
-          t,
-          V.types[t].name,
-          active ? (active.z ? '离地 ' + active.z * 5 + ' cm' : V.faces[active.f]) : '×' + count,
-          active ? 0 : count
-        )
-      })
+      ...personal
+        .filter((t): t is V.FitType => Object.hasOwn(V.types, t))
+        .map((t) => {
+          const active = V.one(current, t)
+          const count = t === 'boots' ? 1 : Math.min(1, parts[shopIds[t]].total)
+          return slot(
+            active ? 'edit-' + active.id : 'new-' + t,
+            t,
+            V.types[t].name,
+            active ? (active.z ? '离地 ' + active.z * 5 + ' cm' : V.faces[active.f]) : '×' + count,
+            active ? 0 : count
+          )
+        })
     )
     html += desc(
       '保温瓶 · ' + w.left + ' ml',
@@ -220,12 +241,12 @@ export function tray(scene, ui) {
   } else if (panel === 'parts') {
     if (!o) {
       html = group(
-        ...[...V.names.filter((t) => !personal.includes(t)), 'pack'].map((t) => {
+        ...[...V.names.filter((t) => !personal.includes(t)), 'pack' as const].map((t) => {
           const pack = t === 'pack',
             q = t === 'quilt',
-            type = V.types[t]
+            type = pack ? { name: '驻车电池', limit: 1 } : V.types[t]
           const n = pack ? Number(current.pack) : current.items.filter((x) => x.t === t).length
-          const count = t === 'strip' || t === 'cell' ? parts[shopIds[t]].total : pack ? 1 : type.limit
+          const count = t === 'strip' || t === 'cell' ? parts[shopIds[t]].total : type.limit
           const left = Math.max(0, count - n)
           const extra = t === 'strip' ? '1.5 m' : t === 'cell' ? '180 Wh' : ''
           const label = q
@@ -234,7 +255,7 @@ export function tray(scene, ui) {
           return slot(
             pack ? 'pack' : 'new-' + t,
             t,
-            pack ? '驻车电池' : type.name,
+            type.name,
             label,
             q ? Math.min(left, 1 - V.area(current) / 2000) : left / Math.max(1, count),
             false,
@@ -287,8 +308,8 @@ export function tray(scene, ui) {
             (feed.short ? '插头够不到了' : '余线 ' + meter(30 - feed.length))
           : '未插电'
       }
-      if (Object.hasOwn(V.levels, o.t)) {
-        const level = V.setting(o)
+      const level = V.setting(o)
+      if (level !== undefined) {
         a.push(
           btn(
             'switch',
@@ -318,7 +339,7 @@ export function tray(scene, ui) {
       title = '随设备的线管'
       hint = energy.issue || '排风通畅　·　储能箱出力 ' + energy.load + ' W'
       html = group(
-        ...Object.entries(V.circuits).map(([k, [from, to, name, max]]) => {
+        ...Object.entries(V.circuits).map(([k, [, to, name, max]]) => {
           const l = energy.lines.find((o) => o.key === k)
           const enough = V.one(current, to)
           return slot(
@@ -326,7 +347,7 @@ export function tray(scene, ui) {
             k,
             name,
             l
-              ? current.links[k].feed === 'strip' && !energy.strip
+              ? current.links[l.key]?.feed === 'strip' && !energy.strip
                 ? '未供电'
                 : '已接'
               : enough
@@ -341,15 +362,17 @@ export function tray(scene, ui) {
       const k = circuit,
         l = energy.lines.find((r) => r.key === k),
         max = V.circuits[k][3]
+      if (!l || !choice) throw Error('没有正在编辑的线路')
       const pins = choice.pins,
         pin = pins[focusPin],
         used = l.length || 0
+      const mount = l.clamps?.find((c) => c.pinIndex === focusPin)
       const spec = profile(k, choice.rigid)
       const lead = k === 'supply'
       const feed = k === 'light' || k === 'motor'
       html = hand(k, spec.name, meter(used) + ' / ' + meter(max))
       html += group(
-        ...Object.entries(fastenerIds)
+        ...fastenerEntries
           .filter(([id]) => (choice.rigid ? id === 'screw' : id !== 'screw'))
           .map(([id, code]) => {
             const b = parts[code]
@@ -390,12 +413,8 @@ export function tray(scene, ui) {
         ' 处固定　·　下垂 ' +
         Math.round((l.drop || 0) * 5) +
         ' cm' +
-        (pin && l.clamps?.find((c) => c.pinIndex === focusPin)
-          ? '　·　承重 ' +
-            l.clamps.find((c) => c.pinIndex === focusPin).load +
-            ' g / ' +
-            fasteners[choice.rigid ? 'screw' : pin.fix].load +
-            ' g'
+        (pin && mount
+          ? '　·　承重 ' + mount.load + ' g / ' + fasteners[choice.rigid ? 'screw' : pin.fix].load + ' g'
           : '')
       if (base.links[k]) actions += btn('unplug', '拆线')
       actions += btn('cancel', '放回') + btn('apply', k === 'duct' ? '接好风管' : '接好线路', 'gold', !!status)
@@ -437,7 +456,7 @@ export function tray(scene, ui) {
       )
     )
     html = desc('关门试住', p.issue || '进排风通畅') + wind
-    if (!n.error) {
+    if (n.hours) {
       html +=
         '<div class="strip">' +
         n.hours

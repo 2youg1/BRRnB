@@ -1,19 +1,56 @@
-import { playback, folded, foldPath, foldRoom } from '../../src/cabin/motion.ts'
+import { playback, folded, foldPath, foldRoom, type Movement } from '../../src/cabin/motion.ts'
 import { personal, initial, drink, center, distance, dryLabel, sipLabel } from '../../src/cabin/routine.ts'
-import { shopIds } from './materials.js'
-import { controls, icon } from './hud.js'
-import { tray } from './bag.js'
-import { bill, readInventory, scrap } from './materials.js'
+import { shopIds, bill, readInventory, scrap, record, type Inventory, type Spent } from './materials.ts'
+import { controls, icon, element as $ } from './hud.ts'
+import { tray } from './bag.ts'
 import * as V from '../../src/cabin/layout.ts'
-import { wiring } from '../../src/cabin/spans.ts'
-const $ = (id) => document.getElementById(id)
-const btn = (code, text, cl = '') =>
-  '<button data-do="' + code + '" class="' + cl + '">' + icon(code) + text + '</button>'
-const yes = (b) => (b ? 'act' : '')
-const storage = 'brrnb.cabin.lab.4'
-const fresh = () => ({ plan: V.empty(), memory: null, loaded: 0, spent: {} })
+import { wiring, fasteners } from '../../src/cabin/spans.ts'
+import type { CabinDrawing } from '../../src/cabin/fittings.ts'
+import type { stretch } from './pull.ts'
 
-function check(plan) {
+type Saved = { plan: V.FitPlan; memory: V.FitPlan | null; loaded: number; spent: Spent }
+type Pair = [number, number]
+type Pointer = { x: number; y: number; id: number }
+type Handle = Pointer & {
+  mode: 'orbit' | 'grab' | 'select' | 'move' | 'crop' | 'place' | 'pin' | 'plug'
+  hit?: string
+  savedObj?: V.FitItem | null
+  first?: Pair | null
+  offset: Pair
+  moved: boolean
+  justGrabbed?: boolean
+  index?: number
+}
+type WorkshopOptions = {
+  demo?: boolean
+  canvas: HTMLCanvasElement
+  change: () => void
+  pick: (x: number, y: number) => { key: string } | null
+  inside: (night: boolean) => void
+  resize: () => void
+  leaves: number[]
+  doors: (opened: boolean | number[]) => void
+  look: (face: V.FitFace, e: PointerEvent, z: number, clip: boolean) => Pair | null
+  orient: (face: V.FitFace | 'C' | null, x?: number, y?: number, wheel?: number) => void
+  tug: (held?: boolean, released?: boolean) => void
+  lying: () => boolean
+  sound: (action: string) => void
+}
+type Wire = ReturnType<typeof V.route>
+const tooShort = (line: Wire): line is Wire & Parameters<typeof stretch>[0] => !!line.short && !!line.clamps
+const hasLevel = (t: V.FitType): t is keyof typeof V.levels => Object.hasOwn(V.levels, t)
+const isFace = (t: string): t is V.FitFace => Object.hasOwn(V.faces, t)
+const isType = (t: string): t is V.FitType => Object.hasOwn(V.types, t)
+const isCircuit = (t: string): t is V.FitCircuit => Object.hasOwn(V.circuits, t)
+const isFastener = (t: string): t is V.FitFix => t !== 'screw' && Object.hasOwn(fasteners, t)
+const point = ([x, y, z]: readonly number[]): V.FitPin['at'] => [x, y, z]
+const btn = (code: string, text: string, cl = '') =>
+  '<button data-do="' + code + '" class="' + cl + '">' + icon(code) + text + '</button>'
+const yes = (b: boolean) => (b ? 'act' : '')
+const storage = 'brrnb.cabin.lab.4'
+const fresh = (): Saved => ({ plan: V.empty(), memory: null, loaded: 0, spent: {} })
+
+function check(plan: V.FitPlan) {
   const error = V.validate(plan)
   if (error) return error
   const lines = V.routes(plan)
@@ -35,35 +72,46 @@ function overnight() {
     'boots',
     'flask',
     'mug',
-  ]) {
+  ] as const) {
     const item = V.create(plan, t, 'L')
     if (t === 'bin') Object.assign(item, { u: 6, v: 18 })
     if (t === 'flask' || t === 'mug') Object.assign(item, { u: t === 'mug' ? 11 : 7, v: 20, z: 7 })
     plan = V.put(plan, item)
   }
   plan.pack = true
-  for (const id of Object.keys(V.circuits)) plan.links[id] = wiring(id)
-  plan.links.light.feed = 'strip'
-  plan.links.motor.feed = 'strip'
+  for (const id of Object.keys(V.circuits).filter(isCircuit)) plan.links[id] = wiring(id)
+  for (const k of ['light', 'motor'] as const) {
+    const link = plan.links[k]
+    if (link) link.feed = 'strip'
+  }
   const error = check(plan)
   if (error) throw Error(error)
   return { ...fresh(), plan }
 }
-function restore() {
+function validPlan(value: unknown): value is V.FitPlan {
+  return record(value) && !check(value as V.FitPlan)
+}
+function restore(): Saved {
   try {
-    const value = JSON.parse(localStorage.getItem(storage))
+    const raw = localStorage.getItem(storage)
+    if (!raw) return fresh()
+    const value: unknown = JSON.parse(raw)
+    if (!record(value)) return fresh()
+    const { spent, plan, memory = null, loaded } = value
     if (
-      value &&
-      value.spent &&
-      Object.values(value.spent).every((n) => Number.isSafeInteger(n) && n >= 0) &&
-      !check(value.plan) &&
-      (!value.memory || !check(value.memory)) &&
-      Number.isInteger(value.loaded) &&
-      value.loaded >= 0 &&
-      value.loaded <= V.cargo(value.plan).capacity
+      record(spent) &&
+      Object.values(spent).every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0) &&
+      validPlan(plan) &&
+      (memory === null || validPlan(memory)) &&
+      typeof loaded === 'number' &&
+      Number.isInteger(loaded) &&
+      loaded >= 0 &&
+      loaded <= V.cargo(plan).capacity
     )
-      return value
-  } catch {}
+      return { plan, spent, memory, loaded }
+  } catch {
+    return fresh()
+  }
   return fresh()
 }
 export function createWorkshop({
@@ -80,37 +128,38 @@ export function createWorkshop({
   tug,
   lying,
   sound,
-}) {
+}: WorkshopOptions) {
   controls()
   let saved = demo ? overnight() : restore(),
     panel = 'parts',
-    face = 'F',
-    editing = null,
-    circuit = '',
-    choice = null,
-    packing = null,
+    face: V.FitFace = 'F',
+    editing: V.FitItem | undefined,
+    circuit: V.FitCircuit | undefined,
+    choice: V.FitLink | undefined,
+    packing: V.FitPlan | null = null,
     notice = '',
     reset = false
   let tick = 0,
-    trial = null,
-    inventory = null,
+    trial: ReturnType<typeof V.night> | null = null,
+    inventory: Inventory | null = null,
     own = false,
     info = '',
     free = false
-  let blockers = [],
+  let blockers: number[] = [],
     overview = false,
     returnPanel = 'parts',
-    toastHandle
+    toastHandle: ReturnType<typeof setTimeout>
   let open = false,
-    snapshot,
+    snapshot: ReturnType<typeof summary> &
+      Pick<Movement, 'clip' | 'rolling' | 'moving' | 'pouring'> & { loose?: ReturnType<typeof stretch> },
     selected = 3,
     fumes = 'none',
     local = true,
-    handle = null,
+    handle: Handle | null = null,
     focusPin = -1,
-    hover = [26, 16]
-  const past = [],
-    future = []
+    hover: Pair = [26, 16]
+  const past: Saved[] = [],
+    future: Saved[] = []
   const plan = () => saved.plan
   function save() {
     if (demo) return
@@ -123,9 +172,9 @@ export function createWorkshop({
   }
   function clean() {
     blockers = []
-    editing = null
-    circuit = ''
-    choice = null
+    editing = undefined
+    circuit = undefined
+    choice = undefined
     packing = null
     reset = false
     notice = ''
@@ -133,7 +182,7 @@ export function createWorkshop({
     info = ''
     free = false
   }
-  function commit(state, note) {
+  function commit(state: Saved, note: string) {
     const lines = V.routes(state.plan)
     if (state.spent === saved.spent) state.spent = scrap(saved.spent, V.routes(plan()), lines)
     const error = check(state.plan) || bill(state.plan, own ? inventory : null, lines, state.spent).message
@@ -149,11 +198,12 @@ export function createWorkshop({
     save()
     notice = note
   }
-  function moveHistory(back) {
+  function moveHistory(back: boolean) {
     const stack = back ? past : future
-    if (stack.length) {
+    const previous = stack.pop()
+    if (previous) {
       ;(back ? future : past).push(saved)
-      saved = stack.pop()
+      saved = previous
       clean()
       save()
       if (own && bill(plan(), inventory, undefined, saved.spent).message) {
@@ -163,7 +213,7 @@ export function createWorkshop({
       if (saved.loaded) panel = 'cargo'
     }
   }
-  function useFace(f) {
+  function useFace(f: V.FitFace) {
     overview = false
     face = f
     hover = [26, 16]
@@ -182,7 +232,7 @@ export function createWorkshop({
       overview = true
       orient('C')
     }
-    if (id && !saved.loaded && V.item(plan(), id)) pickItem(V.item(plan(), id))
+    if (id && !saved.loaded) pickItem(V.item(plan(), id))
     resize()
     render(true)
     canvas.focus({ preventScroll: true })
@@ -200,7 +250,8 @@ export function createWorkshop({
     render()
     canvas.focus({ preventScroll: true })
   }
-  function pickItem(o) {
+  function pickItem(o: V.FitItem | undefined) {
+    if (!o) return
     if (saved.loaded) {
       notice = '先卸货再挪动。'
       panel = 'cargo'
@@ -214,7 +265,7 @@ export function createWorkshop({
     if (overview && o.f === 'F') face = 'F'
     else if (face !== o.f || overview) useFace(o.f)
   }
-  function create(t) {
+  function create(t: V.FitType) {
     if (saved.loaded) {
       panel = 'cargo'
       notice = '请先卸货。'
@@ -228,7 +279,7 @@ export function createWorkshop({
       else notice = kind.name + '已用完'
       return
     }
-    if (own && ['strip', 'cell', 'mug', 'flask'].includes(t) && !inventory[shopIds[t]]) {
+    if (own && ['strip', 'cell', 'mug', 'flask'].includes(t) && !inventory?.[shopIds[t]]) {
       notice = '包里没有' + kind.name
       return
     }
@@ -268,13 +319,13 @@ export function createWorkshop({
       }
       return next
     }
-    if (circuit) return { ...plan(), links: { ...plan().links, [circuit]: choice } }
+    if (circuit && choice) return { ...plan(), links: { ...plan().links, [circuit]: choice } }
     return packing || plan()
   }
-  function movingDrink(before, after) {
+  function movingDrink(before: V.FitPlan, after: V.FitPlan) {
     const a = V.one(before, 'mug'),
       b = V.one(after, 'mug')
-    return a && b && ['u', 'v', 'z'].some((k) => a[k] !== b[k]) && (!editing || editing.t !== 'mug')
+    return a && b && (['u', 'v', 'z'] as const).some((k) => a[k] !== b[k]) && (!editing || editing.t !== 'mug')
   }
   function summary() {
     const current = tryPlan(),
@@ -299,11 +350,13 @@ export function createWorkshop({
       (carry ? '碗里还有水，先喝完或倒掉' : '') ||
       (jam ? '床垫翻折时会撞到上方，旁边也挪不开' : '') ||
       (bad ? (bad.short ? bad.error : bad.name + ' · ' + bad.error) : contents.message)
-    const short = lines.find((l) => l.short > 0)
+    const short = lines.find(tooShort)
     const freight = V.cargo(current, lines)
     const howMany = saved.loaded || (open && panel === 'cargo' ? selected : 0)
     return {
       open,
+      wallNear: null as CabinDrawing['wallNear'],
+      frontVisible: false,
       overview,
       blockers,
       current,
@@ -322,7 +375,7 @@ export function createWorkshop({
       status,
       cages: freight.cages.slice(0, howMany),
       ghost: !saved.loaded,
-      hover: circuit ? V.facePoint(face, ...hover) : null,
+      hover: circuit ? V.facePoint(face, ...hover) : undefined,
     }
   }
   function feedback() {
@@ -340,7 +393,7 @@ export function createWorkshop({
         '°C' +
         (V.one(plan(), 'cell') ? '  ·  储能 ' + s.wh + ' Wh' : '') +
         (plan().pack ? '  ·  驻车 ' + s.pack + ' Wh' : '')
-      $('hour').value = tick
+      $<HTMLInputElement>('hour').value = String(tick)
       const mug = V.one(plan(), 'mug'),
         boots = V.one(plan(), 'boots'),
         flask = V.one(plan(), 'flask'),
@@ -355,7 +408,7 @@ export function createWorkshop({
         .join('　')
       $('tea').hidden = !mug
       $('tea').textContent = w.serving ? '喝一口' : '倒水'
-      $('tea').disabled = !w.serving && (!flask || !w.left)
+      $<HTMLButtonElement>('tea').disabled = !w.serving && (!flask || !w.left)
       $('morning').textContent = tick < 96 ? '到清晨' : '去装货'
     }
     if (snapshot.state?.outside) $('daily-info').textContent = '风里有邻车尾气'
@@ -368,8 +421,8 @@ export function createWorkshop({
     $('readout').textContent = info.join('　·　')
     $('readout').hidden = !info.length || !!snapshot.state
   }
-  const previousMarkup = new Map()
-  function paint(id, html) {
+  const previousMarkup = new Map<string, string>()
+  function paint(id: string, html: string) {
     if (previousMarkup.get(id) === html) return
     $(id).innerHTML = html
     previousMarkup.set(id, html)
@@ -389,10 +442,10 @@ export function createWorkshop({
       feedback()
       return
     }
-    const { current, freight, status, contents } = snapshot
+    const { freight, status, contents } = snapshot
     const el = $('desk'),
       before = top ? 0 : el.scrollLeft
-    const focus = document.activeElement?.dataset?.do
+    const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.do : undefined
     paint(
       'faces',
       btn('full', '全厢', yes(overview)) +
@@ -436,8 +489,8 @@ export function createWorkshop({
             : '可装 ' + freight.capacity + ' / 4 笼') +
         spot
     )
-    $('undo').disabled = !past.length
-    $('redo').disabled = !future.length
+    $<HTMLButtonElement>('undo').disabled = !past.length
+    $<HTMLButtonElement>('redo').disabled = !future.length
     const view = tray(snapshot, {
       base: plan(),
       panel,
@@ -470,21 +523,22 @@ export function createWorkshop({
     paint('commit', view.actions)
     if (focus)
       $('work')
-        .querySelector('[data-do="' + focus + '"]')
+        .querySelector<HTMLButtonElement>('[data-do="' + focus + '"]')
         ?.focus({ preventScroll: true })
     el.scrollLeft = before
     if (top) el.scrollTop = 0
   }
   function addPin() {
+    if (!choice) return
     if (choice.pins.length >= 14) {
       notice = '这一路最多手放 14 个固定点'
       return
     }
-    choice.pins.push({ at: V.facePoint(face, ...hover), fix: choice.fix })
+    choice.pins.push({ at: point(V.facePoint(face, ...hover)), fix: choice.fix })
     focusPin = choice.pins.length - 1
   }
-  function adjustDraft(field, by) {
-    if (circuit && field === 'gap') {
+  function adjustDraft(field: string, by: number) {
+    if (circuit && choice && field === 'gap') {
       choice.gap = V.limit(choice.gap + by * 2, 0, 60)
       return
     }
@@ -492,19 +546,19 @@ export function createWorkshop({
     const o = editing,
       deck = o.t === 'deck'
     if (field === 'a' || field === 'b') {
-      const range = deck ? (field === 'a' ? [8, 44] : [5, 16]) : [2, field === 'a' ? 52 : V.height(o.f)]
+      const range: Pair = deck ? (field === 'a' ? [8, 44] : [5, 16]) : [2, field === 'a' ? 52 : V.height(o.f)]
       o[field] = V.limit(o[field] + by, ...range)
-    } else o[field] += by
+    } else if (field === 'u' || field === 'v' || field === 'z') o[field] += by
     V.bound(o)
   }
-  function flash(text) {
+  function flash(text: string) {
     const el = $('feeling')
     el.textContent = text
     el.hidden = false
     clearTimeout(toastHandle)
     toastHandle = setTimeout(() => (el.hidden = true), 2050)
   }
-  function canPour(a, b) {
+  function canPour(a: V.FitItem, b: V.FitItem) {
     const start = V.volume(a),
       cup = V.volume(b)
     const u = Math.min(start.x, cup.x),
@@ -528,7 +582,7 @@ export function createWorkshop({
       )
     )
   }
-  function tea(request) {
+  function tea(request?: string) {
     const s = plan(),
       mug = V.one(s, 'mug'),
       flask = V.one(s, 'flask'),
@@ -545,7 +599,7 @@ export function createWorkshop({
     }
     if (!open && lying() && bed) {
       const head = [bed.u + (bed.turn === 2 ? 29 : 7), bed.v + 7, bed.z + 6]
-      for (const obj of what === 'fill' ? [mug, flask] : [mug]) {
+      for (const obj of what === 'fill' && flask ? [mug, flask] : [mug]) {
         const gap = distance(head, center(V.volume(obj))) - 15
         if (gap > 0) {
           flash(V.title(obj) + '够不到 · 差 ' + Math.ceil(gap * 5) + ' cm')
@@ -562,11 +616,11 @@ export function createWorkshop({
       flash(error)
       return
     }
-    if (trial) {
+    if (trial?.actions) {
       const prev = trial.actions[tick] || {}
       const actions = { ...trial.actions, [tick]: { ...prev, drinks: [...(prev.drinks || []), what] } }
       for (const k of Object.keys(actions))
-        if (+k > tick && actions[k].drinks) actions[k] = { ...actions[k], drinks: [] }
+        if (+k > tick && actions[+k].drinks) actions[+k] = { ...actions[+k], drinks: [] }
       trial = V.night(s, fumes, actions)
     } else {
       commit({ ...saved, plan: { ...s, water }, memory: null }, '')
@@ -583,7 +637,7 @@ export function createWorkshop({
             : '喝完了'
     )
   }
-  function toggle(id) {
+  function toggle(id: number) {
     const s = plan(),
       o = V.item(s, id)
     if (o?.t === 'mug' || o?.t === 'flask') {
@@ -594,13 +648,13 @@ export function createWorkshop({
       flash(dryLabel(snapshot.water.wet))
       return true
     }
-    if (!o || !Object.hasOwn(V.levels, o.t)) return false
-    const circuit = { lamp: 'light', fan: 'motor', heater: 'heat', strip: 'supply' }[o.t]
+    if (!o || !hasLevel(o.t)) return false
+    const circuit = ({ lamp: 'light', fan: 'motor', heater: 'heat', strip: 'supply' } as const)[o.t]
     if (!s.links[circuit]) return false
     const t = o.t
     sound('click')
-    const mode = V.cycle(t, snapshot.state?.modes[t] ?? V.setting(o))
-    if (trial) {
+    const mode = V.cycle(t, snapshot.state?.modes[t] ?? V.setting(o) ?? V.levels[t])
+    if (trial?.actions) {
       const actions = {
         ...trial.actions,
         [tick]: { ...trial.actions[tick], modes: { ...trial.actions[tick]?.modes, [t]: mode } },
@@ -610,25 +664,33 @@ export function createWorkshop({
     render()
     return true
   }
-  function blockedFold(next) {
+  function blockedFold(next: V.FitPlan) {
     const s = plan()
     if (foldPath(s, next) !== null) return false
-    const source = V.one(s, 'mat').fold ? next : s
-    const ids = new Set()
-    foldRoom(source, V.one(source, 'mat'), ids)
+    const source = V.one(s, 'mat')?.fold ? next : s
+    const ids = new Set<number>()
+    const bed = V.one(source, 'mat')
+    if (bed) foldRoom(source, bed, ids)
     blockers = [...ids].filter((id) => V.item(source, id))
-    const names = [...new Set(blockers.map((id) => V.title(V.item(source, id))))]
+    const names = [
+      ...new Set(
+        blockers
+          .map((id) => V.item(source, id))
+          .filter((o) => o !== undefined)
+          .map(V.title)
+      ),
+    ]
     notice = names.length ? '翻折受阻 · ' + names.join('、') : '上方没有翻折空间'
     return true
   }
-  function run(code) {
+  function run(code: string) {
     const [cmd, p] = code.split('-'),
       s = plan(),
       o = editing
     notice = ''
     blockers = []
     const oldSaved = saved
-    const connector = circuit && choice.fix
+    const connector = choice?.fix ?? ''
     const before = [panel, circuit, o?.id, !!packing]
     if (cmd !== 'reset') reset = false
     if (cmd === 'back') {
@@ -644,7 +706,7 @@ export function createWorkshop({
       panel = 'installed'
     }
     if (cmd === 'info') info = p
-    if (cmd === 'switch' && o && Object.hasOwn(V.levels, o.t)) o.mode = V.cycle(o.t, V.setting(o))
+    if (cmd === 'switch' && o && hasLevel(o.t)) o.mode = V.cycle(o.t, V.setting(o) ?? V.levels[o.t])
     if (cmd === 'free') free = !free
     if (cmd === 'import') {
       $('receipt-file').click()
@@ -679,9 +741,14 @@ export function createWorkshop({
       overview = true
       orient('C')
     }
-    if (cmd === 'face') {
+    if (cmd === 'face' && isFace(p)) {
       if (o && !V.types[o.t].faces.includes(p))
-        notice = '安装面可选 ' + [...V.types[o.t].faces].map((f) => V.faces[f]).join('、')
+        notice =
+          '安装面可选 ' +
+          [...V.types[o.t].faces]
+            .filter(isFace)
+            .map((f) => V.faces[f])
+            .join('、')
       else {
         useFace(p)
         if (o) {
@@ -701,10 +768,10 @@ export function createWorkshop({
     const homePanel = returnPanel
     if (cmd === 'apply' && !snapshot.status && (o || circuit))
       commit({ ...saved, plan: tryPlan(), memory: null }, '')
-    if (cmd === 'new') create(p)
+    if (cmd === 'new' && isType(p)) create(p)
     if (cmd === 'edit') pickItem(V.item(s, +p))
-    if (cmd === 'take' && o.t === 'mug' && s.water?.serving) notice = '碗里还有水'
-    else if (cmd === 'take') commit({ ...saved, plan: V.remove(s, o.id), memory: null }, '')
+    if (cmd === 'take' && o?.t === 'mug' && s.water?.serving) notice = '碗里还有水'
+    else if (cmd === 'take' && o) commit({ ...saved, plan: V.remove(s, o.id), memory: null }, '')
     if (cmd === 'pack') {
       const next = structuredClone(s)
       next.pack = !s.pack
@@ -716,38 +783,38 @@ export function createWorkshop({
       else reset = true
     }
     if (cmd === 'minus' || cmd === 'plus') adjustDraft(p, cmd === 'plus' ? 1 : -1)
-    if (cmd === 'level') o.z = +p
-    if (cmd === 'turn' || cmd === 'head' || cmd === 'fold') {
+    if (cmd === 'level' && o) o.z = +p
+    if (o && (cmd === 'turn' || cmd === 'head' || cmd === 'fold')) {
       if (cmd === 'fold') {
         const after = folded(o)
         if (!blockedFold(V.put(s, after))) Object.assign(o, after)
       } else o.turn = (o.turn + (cmd === 'head' || (o.t === 'mat' && !o.fold) ? 2 : 1)) % 4
       V.bound(o)
     }
-    if (cmd === 'wire') {
+    if (cmd === 'wire' && isCircuit(p)) {
       circuit = p
       choice = structuredClone(s.links[p] || wiring(p))
       if (!s.links[p] && V.one(s, 'strip') && (p === 'light' || p === 'motor')) choice.feed = 'strip'
       useFace(V.one(s, V.circuits[p][1])?.f || 'L')
     }
-    if (cmd === 'unplug') {
+    if (cmd === 'unplug' && circuit) {
       const next = structuredClone(s)
       delete next.links[circuit]
       commit({ ...saved, plan: next, memory: null }, '')
     }
-    if (cmd === 'feed') choice.feed = p
-    if (cmd === 'hard' || cmd === 'soft') choice.rigid = cmd === 'hard'
-    if (cmd === 'fix' && p !== 'screw') {
+    if (cmd === 'feed' && choice && (p === 'cell' || p === 'strip')) choice.feed = p
+    if (choice && (cmd === 'hard' || cmd === 'soft')) choice.rigid = cmd === 'hard'
+    if (choice && cmd === 'fix' && isFastener(p)) {
       if (focusPin >= 0) choice.pins[focusPin].fix = p
       else choice.fix = p
     }
     if (cmd === 'pin') focusPin = p === 'all' ? -1 : +p
     if (cmd === 'addpin') addPin()
-    if (cmd === 'unpin') {
+    if (choice && cmd === 'unpin') {
       choice.pins.splice(focusPin, 1)
       focusPin = -1
     }
-    if (cmd === 'clear') {
+    if (choice && cmd === 'clear') {
       choice.pins = []
       focusPin = -1
     }
@@ -795,12 +862,12 @@ export function createWorkshop({
       cmd
     )
   }
-  const touches = new Map()
+  const touches = new Map<number, { x: number; y: number }>()
   const gesture = () => {
     const [a, b] = [...touches.values()]
     return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))]
   }
-  function down(e) {
+  function down(e: PointerEvent) {
     const x = e.clientX,
       y = e.clientY,
       id = e.pointerId
@@ -821,7 +888,7 @@ export function createWorkshop({
     const [w, d] = o ? V.footprint(o) : [0, 0]
     const inBox =
       o && p && (hit === 'obj' + o.id || (p[0] >= o.u && p[0] <= o.u + w && p[1] >= o.v && p[1] <= o.v + d))
-    let mode =
+    let mode: Handle['mode'] =
       e.button !== 0 || (!p && o)
         ? 'orbit'
         : savedObj
@@ -843,26 +910,29 @@ export function createWorkshop({
       hit,
       savedObj,
       first: p,
-      offset: inBox ? [p[0] - o.u, p[1] - o.v] : [w / 2, d / 2],
+      offset: inBox && p && o ? [p[0] - o.u, p[1] - o.v] : [w / 2, d / 2],
       moved: false,
     }
   }
-  function focusMount(code) {
+  function focusMount(code: string) {
     if (code.startsWith('pin')) return Number(code.slice(3))
     const list = snapshot.energy.lines.find((l) => l.key === circuit)?.clamps || []
     const i = Number(code.slice(3)),
       c = list[i]
-    if (!c) return -1
+    if (!c || !choice) return -1
     if (c.pinIndex >= 0) return c.pinIndex
     if (choice.pins.length >= 14) {
       notice = '这一路最多手放 14 个固定点'
       return -1
     }
     const index = list.slice(0, i).filter((p) => p.pinIndex >= 0).length
-    choice.pins.splice(index, 0, { at: c.at.map(Math.round), fix: c.kind === 'screw' ? choice.fix : c.kind })
+    choice.pins.splice(index, 0, {
+      at: point(c.at.map(Math.round)),
+      fix: c.kind === 'screw' ? choice.fix : c.kind,
+    })
     return index
   }
-  function drag(e, up = false) {
+  function drag(e: PointerEvent, up = false) {
     const id = e.pointerId
     if (touches.size > 1 && touches.has(id)) {
       if (up) touches.delete(id)
@@ -881,7 +951,7 @@ export function createWorkshop({
       dy = e.clientY - h.y
     if (!h.moved && Math.hypot(dx, dy) >= 4) h.moved = true
     if (!up && !h.moved) return
-    if (h.mode === 'grab') {
+    if (h.mode === 'grab' && h.savedObj) {
       if (!h.moved) {
         handle = null
         run('edit-' + h.savedObj.id)
@@ -904,7 +974,7 @@ export function createWorkshop({
       h.y = e.clientY
     } else if (h.mode === 'plug') {
       if (!up) tug(true)
-    } else if (h.mode === 'pin' && circuit) {
+    } else if (h.mode === 'pin' && circuit && choice && h.hit) {
       if (h.index === undefined) {
         focusPin = h.index = focusMount(h.hit)
         render()
@@ -913,9 +983,9 @@ export function createWorkshop({
         const q = look(face, e, 0, true)
         if (q) {
           const p = choice.pins[h.index],
-            point = V.facePoint(face, ...q.map(Math.round))
-          if (p && point.some((v, i) => v !== p.at[i])) {
-            p.at = point
+            position = point(V.facePoint(face, Math.round(q[0]), Math.round(q[1])))
+          if (p && position.some((v, i) => v !== p.at[i])) {
+            p.at = position
             notice = ''
             render()
           }
@@ -923,7 +993,7 @@ export function createWorkshop({
       }
     } else if (h.mode === 'select') {
       if (up && circuit && h.first) {
-        hover = h.first.map(Math.round)
+        hover = [Math.round(h.first[0]), Math.round(h.first[1])]
         run('addpin')
       }
     } else if (o) {
@@ -931,7 +1001,7 @@ export function createWorkshop({
       if (q) {
         const stamp = () => [o.u, o.v, o.a, o.b, o.z].join()
         const before = stamp()
-        if (h.mode === 'crop' && h.moved) {
+        if (h.mode === 'crop' && h.moved && h.first) {
           const [a, b] = h.first.map(Math.round),
             [x, y] = q.map(Math.round)
           o.u = Math.min(x, a)
@@ -955,8 +1025,8 @@ export function createWorkshop({
       if (snapshot.short) tug(false, h.mode === 'plug' && h.moved)
     }
   }
-  function key(k, e) {
-    const focused = e.target.tagName === 'BUTTON'
+  function key(k: string, e: KeyboardEvent) {
+    const focused = e.target instanceof HTMLButtonElement
     if (k === 'escape') editing || circuit || packing ? run('cancel') : close()
     else if (k === 'b' && !e.repeat) close()
     else if (k === 'enter' && !focused && !snapshot.status) run('apply')
@@ -982,10 +1052,11 @@ export function createWorkshop({
     } else return
     e.preventDefault()
   }
-  $('receipt-file').onchange = async (e) => {
-    const file = e.target.files[0]
+  const receipt = $<HTMLInputElement>('receipt-file')
+  receipt.onchange = async () => {
+    const file = receipt.files?.[0]
     if (!file) return
-    e.target.value = ''
+    receipt.value = ''
     try {
       if (file.size > 8000000) throw Error()
       inventory = readInventory(JSON.parse(await file.text()))
@@ -999,8 +1070,8 @@ export function createWorkshop({
   }
   $('build').onclick = () => show()
   $('hour').oninput = () => {
-    tick = +$('hour').value
-    if (trial) doors(trial.steps[tick].doors)
+    tick = +$<HTMLInputElement>('hour').value
+    if (trial?.steps) doors(trial.steps[tick].doors)
     render()
   }
   $('tea').onclick = () => tea()
@@ -1008,7 +1079,7 @@ export function createWorkshop({
     if (tick === 96) show('cargo')
     else {
       tick = 96
-      if (trial) doors(trial.steps[tick].doors)
+      if (trial?.steps) doors(trial.steps[tick].doors)
       render()
     }
   }
@@ -1017,8 +1088,9 @@ export function createWorkshop({
     tick = 0
     render()
   }
-  let stockDrag = null
+  let stockDrag: (Pointer & { code: string }) | null = null
   $('work').addEventListener('pointerdown', (e) => {
+    if (!(e.target instanceof Element)) return
     const code = e.target.closest('button')?.dataset.do
     if (code?.startsWith('new-') || code?.startsWith('edit-'))
       stockDrag = { code, x: e.clientX, y: e.clientY, id: e.pointerId }
@@ -1038,6 +1110,7 @@ export function createWorkshop({
   })
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (stockDrag = null))
   $('work').onclick = (e) => {
+    if (!(e.target instanceof Element)) return
     const b = e.target.closest('button')
     if (b?.dataset.do) run(b.dataset.do)
   }
@@ -1050,7 +1123,7 @@ export function createWorkshop({
     drag,
     key,
     refresh() {
-      if (trial) {
+      if (trial?.actions) {
         const actions = { ...trial.actions, [tick]: { ...trial.actions[tick], doors: [...leaves] } }
         trial = V.night(plan(), fumes, actions)
       }
@@ -1062,10 +1135,12 @@ export function createWorkshop({
     get scene() {
       return snapshot
     },
-    cancel(id) {
+    cancel(id: number) {
       touches.delete(id)
       if (handle?.id !== id) return
       handle = null
     },
   }
 }
+
+export type WorkshopScene = ReturnType<typeof createWorkshop>['scene']

@@ -1,15 +1,20 @@
-import '../../game/film.js'
-import '../../game/film-gpu.js'
-
-export async function cabinFilm(device, format, ctx, scene, motion) {
+import { Film } from '../../src/film.ts'
+import { FilmGPU } from '../../src/film-gpu.ts'
+import { element as id } from './hud.ts'
+export async function cabinFilm(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  ctx: GPUCanvasContext,
+  scene: () => { state?: object; hour: number },
+  motion: MediaQueryList
+) {
   const prefs = Film.load()
   const draw = await FilmGPU.create(device, format)
-  const id = (key) => document.getElementById(key)
-  const at = id('film-hour'),
-    follow = id('film-follow'),
+  const at = id<HTMLInputElement>('film-hour'),
+    follow = id<HTMLInputElement>('film-follow'),
     label = id('film-time'),
     off = id('film-original')
-  let view,
+  let view: GPUTextureView,
     dirty = false,
     until = 0,
     last = 0
@@ -19,12 +24,12 @@ export async function cabinFilm(device, format, ctx, scene, motion) {
     return s.state ? (1320 + Math.round(s.hour * 60)) % 1440 : 1080
   }
   function sync() {
-    if (follow.checked && +at.value !== current()) at.value = current()
+    if (follow.checked && +at.value !== current()) at.value = String(current())
     if (label.textContent !== Film.timeLabel(+at.value)) label.textContent = Film.timeLabel(+at.value)
   }
-  function input(e) {
+  function input(e: Event) {
     if (e.target === at) follow.checked = false
-    if (e.target.dataset.film) Film.adjust(e.target, prefs)
+    if (e.target instanceof HTMLInputElement && e.target.dataset.film) Film.adjust(e.target, prefs)
     sync()
     dirty = true
   }
@@ -43,7 +48,7 @@ export async function cabinFilm(device, format, ctx, scene, motion) {
     sync()
     dirty = true
   }
-  function finish(cmd) {
+  function finish(cmd: GPUCommandEncoder) {
     const profile = Film.profile(+at.value, prefs)
     draw(cmd, view, ctx.getCurrentTexture().createView(), profile, {
       still: motion.matches,
@@ -53,16 +58,16 @@ export async function cabinFilm(device, format, ctx, scene, motion) {
     last = performance.now()
   }
   return {
-    resize(target) {
+    resize(target: (format: GPUTextureFormat) => GPUTextureView) {
       view = target(format)
     },
     input: () => view,
-    paint(cmd) {
+    paint(cmd: GPUCommandEncoder) {
       sync()
       finish(cmd)
       until = last + 2700
     },
-    ready(t) {
+    ready(t: number) {
       return dirty || (!motion.matches && !document.hidden && t - last >= 55 && t < until)
     },
     refresh() {

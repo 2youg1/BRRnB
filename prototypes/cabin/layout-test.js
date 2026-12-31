@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import '../../game/cargo.js'
+import * as Cargo from '../../src/cargo-space.ts'
 import * as V from '../../src/cabin/layout.ts'
 import { wiring, span } from '../../src/cabin/spans.ts'
 
@@ -12,7 +12,7 @@ assert.equal(V.cargo(blank).capacity, 4)
 for (const u of [null, 0, 44]) {
   const cell = u === null ? blank : add(blank, 'cell', 'F', { u, v: 24 })
   const locker = u === null ? 'none' : u === 0 ? 'front' : 'rear'
-  const plan = globalThis.Cargo.plan('removed', locker, 4)
+  const plan = Cargo.plan('removed', locker, 4)
   const actual = V.cargo(cell)
   assert.equal(actual.capacity, plan.capacity)
   assert.deepEqual(
@@ -156,8 +156,8 @@ assert.deepEqual(V.night(structuredClone(built)), night)
 assert.equal(V.validate(JSON.parse(JSON.stringify(built))), '')
 console.log('车厢通过空间、堆叠、承重、布线、进排风、过夜及收车装货检查')
 
-import { stretch } from './pull.js'
-import { bill, readInventory, scrap } from './materials.js'
+import { stretch } from './pull.ts'
+import { bill, readInventory, scrap } from './materials.ts'
 const pack = make('cell')
 const tooFar = add(pack, 'strip', 'L', { u: 14, v: 22 })
 const far = V.route(tooFar, 'supply')
