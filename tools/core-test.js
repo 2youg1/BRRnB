@@ -136,6 +136,34 @@ assert.equal(W.validSave({ ...upgraded.state, history: [{ at: W.end, title: '', 
 assert.equal(W.validSave({ ...upgraded.state, trail: [{ start: 1, end: 0 }] }), false)
 console.log('Simulation · old office packing time and journal migration survive a second restore')
 
+for (const [field, value] of [
+  ['items', true],
+  ['items', []],
+  ['faces', []],
+  ['faces', { constructor: [] }],
+  ['gear', true],
+  ['sent', { 0: office.t + 1 }],
+  ['sent', false],
+  ['scenario', []],
+  ['liner', {}],
+  ['started', '09:00'],
+  ['workMinutes', '0'],
+  ['travelMinutes', 1e24],
+  ['lastRest', {}],
+  ['empty', null],
+  ['chill', []],
+]) {
+  const invalid = { ...office, [field]: value }
+  assert.equal(W.validSave(invalid), false, field)
+  assert.equal(Slot.read(JSON.stringify(invalid)).state, null, field)
+}
+const sparse = { ...office }
+delete sparse.faces
+delete sparse.sent
+delete sparse.travelMinutes
+assert.ok(Slot.read(JSON.stringify(sparse)).state)
+console.log('Simulation · invalid inventories, contacts and clocks are rejected before play')
+
 const collected = W.step(W.step(W.create(2030), 'take', 'food').s, 'take', 'meals')
 assert.equal(collected.error, undefined)
 const ready = W.step(collected.s, 'leave')

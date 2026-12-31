@@ -90,7 +90,7 @@ export type WorldState = {
     task: unknown
     cab?: unknown
   }
-  parcel?: { id: number; until: number }
+  parcel?: { id: number; until: number } | null
   faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
   t: number
   loc: number
@@ -113,6 +113,8 @@ export type WorldState = {
   brightAt: number
   blue: number
   cold: number
+  chill?: number
+  exposureAt?: number
   empty: number
   rest: number
   lastMeal: number
