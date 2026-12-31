@@ -132,25 +132,37 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
   }
   function buyRows(list: readonly string[]) {
     const s = playing()
-    return list
-      .filter((k) => !owned(s, k))
-      .map((k) => {
-        const [name, , , qty] = shop[k]
-        const q = Supply.shop(s, k, false)
-        if (k === 'heat' && typeof qty === 'number') {
-          const limit = Provisions.canReceive(s, [{ id: 'd06', qty }])
-          if (limit) return line(name, limit)
-        }
-        if (!q.stock) return line(name, q.reason || ['售罄', Supply.arrival(s, q)].filter(Boolean).join(' · '))
-        const detail = [
-          k === 'meals' ? Pantry.tag(s, 'local') : Fabrics.tag(k),
-          Number.isFinite(q.stock) ? '余 ' + q.stock + ' 组' : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
-        return row('buy:' + k + ':local', name, detail, fee(q.price))
-      })
-      .join('')
+    return (
+      (list.some((k) => shop[k][3] === 'quilt')
+        ? row(
+            'nav:aisle:depot',
+            '单人铺与厢壁贴材',
+            '被芯、床垫、隔音棉和保暖毯 · 进店看货架索引',
+            '门市',
+            'shop'
+          )
+        : '') +
+      list
+        .filter((k) => !['quilt', 'mattress', 'sound', 'warm'].includes(String(shop[k][3])))
+        .filter((k) => !owned(s, k))
+        .map((k) => {
+          const [name, , , qty] = shop[k]
+          const q = Supply.shop(s, k, false)
+          if (k === 'heat' && typeof qty === 'number') {
+            const limit = Provisions.canReceive(s, [{ id: 'd06', qty }])
+            if (limit) return line(name, limit)
+          }
+          if (!q.stock) return line(name, q.reason || ['售罄', Supply.arrival(s, q)].filter(Boolean).join(' · '))
+          const detail = [
+            k === 'meals' ? Pantry.tag(s, 'local') : Fabrics.tag(k),
+            Number.isFinite(q.stock) ? '余 ' + q.stock + ' 组' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          return row('buy:' + k + ':local', name, detail, fee(q.price))
+        })
+        .join('')
+    )
   }
   const soup = () =>
     row(
@@ -289,6 +301,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
       shop: [
         '商店 · ' +
           shopKeys({ ...s, loc: n })
+            .filter((k) => !['quilt', 'mattress', 'sound', 'warm'].includes(String(shop[k][3])))
             .map((k) => shop[k][0])
             .join('、'),
         0,

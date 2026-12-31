@@ -1,7 +1,21 @@
-import { replaceBedding } from './fitout.ts'
+import {
+  article,
+  installed,
+  layers,
+  namedTextiles,
+  panel,
+  piece,
+  panels,
+  receiveWall,
+  textiles,
+  validTextiles,
+  wallPlan,
+  type Textiles,
+} from './bedding.ts'
+import { fitLinen, replaceBedding } from './fitout.ts'
 import type { WorldState } from './state'
 
-export type Wardrobe = {
+export type Wardrobe = Textiles & {
   attire?: string
   bedding?: string
   rack?: Record<string, number>
@@ -57,7 +71,7 @@ const accessories: Record<string, [string, number, string]> = {
   lamp: ['检修灯', 38, '铁丝护笼 · 带线 6 米'],
   shelf: ['壁挂层板', 66, '旧货架拆件 · 一对角撑'],
   boots: ['防水工靴', 59, '橡胶底 · 帆布里衬'],
-  wrap: ['厢壁隔热毯', 85, '5 平方米 · 铝膜压棉'],
+  wrap: ['零裁隔热垫', 85, '5 ㎡ · 铝膜压棉 · 局部衬垫'],
   mesh: ['架空隔潮网', 75, '聚丙烯 · 三维编织'],
 }
 const catalog: Record<string, [string, number, string, string | number]> = Object.fromEntries(
@@ -67,6 +81,7 @@ const catalog: Record<string, [string, number, string, string | number]> = Objec
   ])
 )
 for (const [id, [name, price]] of Object.entries(accessories)) catalog[id] = [name, price, 'gear', 1]
+for (const item of textiles) catalog[item.id] = [item.name, item.price, 'cm' in item ? 'bed' : 'panel', item.slot]
 const depot = [
   ['cloth', 'quilted', 'lamp', 'shelf', 'wrap'],
   ['shell', 'pouch', 'cloth'],
@@ -81,6 +96,7 @@ const depot = [
   ['down', 'pouch', 'cloth'],
   ['mesh', 'shell', 'pouch'],
 ]
+for (const zone of [0, 2, 4, 5, 9]) depot[zone].push(...textiles.map((x) => x.id))
 const gear = ({ gear }: State) => ({
   pouch: !!gear?.pouch,
   cloth: !!gear?.cloth,
@@ -93,6 +109,10 @@ const gear = ({ gear }: State) => ({
 const coat = (s: State) => (s.items?.jacket ? samples[s.attire || 'jacket'] : bare)
 const layout: Record<string, Form> = { bag: 'roll', mat: 'upright', flat: 'folded' }
 function bed(s: State) {
+  if (s.linen) {
+    const item = layers(s.linen)
+    return s.bed === 'mat' ? item : { ...item, warmth: 0 }
+  }
   const form = s.bed === 'removed' ? s.bed : layout[s.bed] || s.bed
   const current = s.bedding ? samples[s.bedding] : undefined
   const x =
@@ -104,11 +124,13 @@ function bed(s: State) {
   return !x ? bare : layout[s.bed] ? x : { ...x, warmth: 0 }
 }
 const owns = (s: State, k: string) =>
-  Object.hasOwn(accessories, k)
-    ? !!s.gear?.[k]
-    : samples[k]?.form === 'coat'
-      ? coat(s).id === k || Object.hasOwn(s.rack || {}, k)
-      : bed(s).id === k
+  article(k)
+    ? installed(s, k)
+    : Object.hasOwn(accessories, k)
+      ? !!s.gear?.[k]
+      : samples[k]?.form === 'coat'
+        ? coat(s).id === k || Object.hasOwn(s.rack || {}, k)
+        : bed(s).id === k
 function change(s: State, id: string) {
   const worn = coat(s)
   const wet = s.rack?.[id] || 0
@@ -119,7 +141,25 @@ function change(s: State, id: string) {
   s.attire = id
   if (s.physio) s.physio.wet = wet
 }
-function buy(s: State, id: string) {
+function buyLinen(s: State, ids: readonly string[]) {
+  const v = { top: 0, base: 0, ...s.linen }
+  for (const id of ids) {
+    const item = piece(id)
+    if (!item) return '货架上找不到这款寝具。'
+    v[item.slot] = id
+    if (item.slot === 'quilt') v.top = 0
+    else v.base = 0
+  }
+  const problem = fitLinen(s, v)
+  if (problem) return problem
+  delete s.bedding
+  delete s.items.bag
+  if (s.cabin) s.cabin.bedding = Math.max(v.top, v.base)
+  return ''
+}
+function buy(s: State, id: string, qty = 1) {
+  const item = article(id)
+  if (item) return 'mm' in item ? receiveWall(s, item, qty) : buyLinen(s, [id])
   const x = samples[id]
   if (!x) {
     s.gear ||= {}
@@ -128,6 +168,7 @@ function buy(s: State, id: string) {
   else {
     const problem = replaceBedding(s, x.form)
     if (problem) return problem
+    delete s.linen
     s.bedding = id
     delete s.items.bag
     if (s.cabin) s.cabin.bedding = 0
@@ -136,6 +177,12 @@ function buy(s: State, id: string) {
 }
 function valid(s: State) {
   return (
+    validTextiles(s) &&
+    (!s.wallPad || s.garage?.type !== 'none') &&
+    (!s.linen ||
+      (!s.bedding &&
+        (s.bed === 'mat' || s.bed === 'upright') &&
+        (s.cabin?.bedding ?? 0) === Math.max(s.linen.top, s.linen.base))) &&
     (!s.attire || (s.items.jacket && samples[s.attire]?.form === 'coat')) &&
     (!s.bedding || bed(s).id === s.bedding) &&
     Object.entries(s.rack || {}).every(
@@ -146,6 +193,8 @@ function valid(s: State) {
   )
 }
 function tag(id: string) {
+  const item = article(id)
+  if (item) return item.label
   const x = samples[id]
   return x ? x.tag + ' · ' + x.bulk + ' g/m²' : accessories[id]?.[2] || ''
 }
@@ -154,7 +203,42 @@ function wardrobe(s: State, { label, line, row, note }: Ui) {
     cover = bed(s)
   return (
     (worn === bare ? '' : label('身上') + line(worn.name, tag(worn.id))) +
-    (cover === bare ? '' : line(cover.name, tag(cover.id))) +
+    (s.linen || cover === bare ? '' : line(cover.name, tag(cover.id))) +
+    textiles
+      .filter((item) => installed(s, item.id))
+      .map((item) =>
+        'mm' in item
+          ? row(
+              'cabin:strip:' + item.id,
+              item.name,
+              '四壁满贴 · ' + item.label,
+              '揭下 ' + wallPlan(s, item).min / 2 + ' 分钟'
+            )
+          : line(item.name, item.label)
+      )
+      .join('') +
+    (s.wallStock
+      ? label('墙贴余料') +
+        panels
+          .filter((p) => s.wallStock?.[p.id])
+          .map((p) => {
+            const { held, old, reason, min, units } = wallPlan(s, p)
+            return reason
+              ? line(p.name, held + ' ㎡ · ' + reason)
+              : row(
+                  'cabin:line:' + p.id,
+                  '满贴' + p.name,
+                  '现有 ' +
+                    held +
+                    ' ㎡ · 用 ' +
+                    units +
+                    ' ㎡' +
+                    (old ? ' · 拆下原有的' + old.name : ' · 贴两侧、前隔板和尾门'),
+                  min + ' 分钟'
+                )
+          })
+          .join('')
+      : '') +
     Object.keys(s.gear || {})
       .map((id) => line(accessories[id][0], tag(id)))
       .join('') +
@@ -183,8 +267,26 @@ function airing(s: State) {
 }
 export function createFabrics(deps: Dependencies) {
   function consult(s: State, q: string) {
-    const named = Object.values(samples).filter((x) => q.includes(x.name))
-    const bedQuestion = named.some((x) => x.form !== 'coat') || /睡袋|棉被|羊毛毡|床垫|铺盖|中空棉|寝具/.test(q)
+    const requested = namedTextiles(q)
+    const named = [
+      ...requested,
+      ...Object.values(samples).filter(
+        (x) => q.includes(x.name) && !requested.some((t) => t.name.includes(x.name))
+      ),
+    ]
+    const section = /床垫|床褥/.test(q)
+      ? 'mattress'
+      : /隔音棉|吸音棉/.test(q)
+        ? 'sound'
+        : /墙贴|保暖毯/.test(q)
+          ? 'warm'
+          : /被子|被芯|冬被|厚被|薄被/.test(q)
+            ? 'quilt'
+            : ''
+    const bedQuestion =
+      !!section ||
+      named.some((x) => !('form' in x) || x.form !== 'coat') ||
+      /睡袋|棉被|羊毛毡|床垫|铺盖|中空棉|寝具/.test(q)
     if (
       !bedQuestion &&
       !named.length &&
@@ -193,15 +295,26 @@ export function createFabrics(deps: Dependencies) {
       return null
     if (/多少钱|有货|标价|哪.*买|怎么买|价格|报价/.test(q)) {
       const sold = deps.shopKeys(s)
+      const matches = textiles
+        .filter(
+          (t) =>
+            t.slot === section &&
+            (!/厚被|冬被/.test(q) || /冬被|特暖|厚被/.test(t.name)) &&
+            (!/薄被/.test(q) || /薄被|凉被/.test(t.name)) &&
+            sold.includes(t.id)
+        )
+        .sort((a, b) => a.price - b.price)
       const options = (
         named.length
           ? named
-          : Object.values(samples).filter((x) => (x.form !== 'coat') === bedQuestion && sold.includes(x.id))
+          : section
+            ? matches
+            : Object.values(samples).filter((x) => (x.form !== 'coat') === bedQuestion && sold.includes(x.id))
       ).slice(0, 3)
       const list = options.map((x) => {
         if (!sold.includes(x.id)) return x.name + '不在这里的货单上'
         const offer = deps.shop(s, x.id)
-        return x.name + (offer.stock ? ' ¥' + offer.price : '已卖完')
+        return x.name + (offer.stock ? ' ¥' + offer.price + (panel(x.id) ? '/㎡' : '') : '已卖完')
       })
       return {
         text: deps.zoneName(s.loc) + '。' + (list.join('，') || '这边没有合适的货') + '。',
@@ -272,6 +385,7 @@ export function createFabrics(deps: Dependencies) {
     gear,
     owns,
     buy,
+    buyLinen,
     catalog,
     depot,
     valid,

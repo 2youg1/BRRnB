@@ -31,6 +31,7 @@ export type DockTag = Readonly<{
   lid: number
 }>
 export type DockPlan = DockDeck & {
+  bedHeight?: number
   load: readonly DockTag[]
   kit: DockKit
   wet: boolean

@@ -129,7 +129,17 @@ function descriptors(host: Host): Record<VenueKey, Descriptor> {
     },
     retail: {
       room: host.RetailRoom,
-      exit: ({ args, area }) => [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : area],
+      exit: ({ args, area }) => [
+        args[2] === 'pantry'
+          ? 'pantry'
+          : args[2] === 'cat'
+            ? 'cat:food'
+            : args[2] === 'cabin'
+              ? 'cabin'
+              : args[2] === 'cargo'
+                ? 'cargo'
+                : area,
+      ],
     },
     inn: { room: host.InnRoom, exit: street },
     motors: { room: host.MotorsRoom },

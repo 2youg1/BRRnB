@@ -2,6 +2,7 @@ import type { CabinAirApi } from './cabin-air'
 import { boxOnline, heating } from './fit-energy.ts'
 import { types } from './cabin/layout.ts'
 import { unit, type Fitting, type Furniture } from './coachwork.ts'
+import { layers, panel, wallHeight } from './bedding.ts'
 import type { DockBoard, DockBox, DockDeck, DockKit, DockVehicle } from './dock-state'
 import { slack } from './dock-rules.ts'
 import { installedRail, mountedPack, type VehiclePowerState } from './vehicle-power.ts'
@@ -87,7 +88,16 @@ export function survey(s: VehiclePowerState, vehicle: Vehicle, board: DockBoard 
   const layout: Deck = board?.plan ?? fitDeck(vehicle, s.bed, s.locker, 0, rail ?? undefined, s.fitout)
   const dimensions = `${layout.length * cellCm} × ${layout.width * cellCm} cm`
   const box = s.locker === 'none' ? '' : s.locker === 'front' ? '工具箱靠车头' : '工具箱靠尾门'
-  const props = [names[s.bed], box, layout.rack ? '电源尾架 · 40 × 40 厘米' : '']
+  const props = [
+    s.linen ? layers(s.linen).name + (s.bed === 'mat' ? '' : ' · 收起') : names[s.bed],
+    box,
+    layout.rack ? '电源尾架 · 40 × 40 厘米' : '',
+  ]
+  if (s.wallPad)
+    for (const id of [s.wallPad.sound, s.wallPad.warm]) {
+      const item = panel(id)
+      if (item) props.push('四壁满贴 · ' + item.name)
+    }
   if (s.fitout) props.push(...s.fitout.items.filter((o) => o.t !== 'mat').map((o) => types[o.t].name))
   const freight: Load[] = []
   const tags: string[] = []
@@ -121,6 +131,8 @@ export function truck(
     ...weather,
     head: s.campShift?.rest === 'bed' ? s.campShift.head || undefined : undefined,
     fitout: s.fitout,
+    linen: s.linen,
+    wallPad: s.wallPad,
     grade,
     dampness: Math.min(1, (s.cabin?.water ?? 0) / 100),
     portable: boxOnline(s),
@@ -140,7 +152,7 @@ export function truck(
     emblem,
     length: meters(layout.length),
     width: meters(layout.width),
-    height: paint.type === 'long' ? 1.94 : 1.78,
+    height: wallHeight(paint.type),
     bed: s.bed,
     bedding: layout.bed && fitting(layout.bed),
     locker: layout.locker && fitting(layout.locker),

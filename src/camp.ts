@@ -6,7 +6,6 @@ import { moveBedding, checkClearance } from './fitout.ts'
 import { folds, spread } from './handling.ts'
 import { heaterPanel } from './berth-heater.ts'
 import { trackVehicle, corners } from './parking.ts'
-import { Thermal } from './thermal.ts'
 import { H } from './calendar.ts'
 import { assertRule as check } from './rejection.ts'
 import type { WorldState, SeedApi } from './state'
@@ -530,7 +529,6 @@ export function createCamp(deps: Dependencies) {
     if (!c || c.stage !== 'cabin') return null
     const l = layout(s)
     const type = l.bays[c.spot]?.type
-    const covered = Thermal.info(s).hung || c.shade
     const front = c.head === 'front'
     let warmth = 0,
       noise = 1
@@ -546,12 +544,11 @@ export function createCamp(deps: Dependencies) {
     }
     if (type === 'bus' && at < l.depart) {
       warmth = 1
-      noise = covered ? 1.12 : 1.35
+      noise = 1.35
     }
     if (front && s.cabin?.vent) warmth--
     if (front && (s.cabin?.water ?? 0) >= 80) warmth--
     if (!front && s.door >= 3) warmth--
-    if (c.shade) noise *= 0.94
     return { warmth, noise }
   }
   function departure(s: State, begin: number, end: number) {

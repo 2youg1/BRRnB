@@ -1,3 +1,4 @@
+import { beddingAdvice } from './bedding-advice.ts'
 import type { LibraryApi } from './library'
 import type { MetabolismApi } from './metabolism'
 import type { WinterApi } from './winter'
@@ -1168,7 +1169,7 @@ export function createAnswers(deps: Dependencies) {
     const text =
       (m ? '先把等工点从风口挪开。' : '享平，试着把等工点换到背风面。') +
       now +
-      '游戏里的随诊卡能排七天避风路线，花 28 分钟，不收钱。绕开风口和扬尘能减轻不适。' +
+      '用随诊卡能排七天避风路线，花 28 分钟，不收钱。绕开风口和扬尘能减轻不适。' +
       live +
       (blocked
         ? '公共复诊暂停。补缴后再去，或去新湾自费复诊，¥' + required(deps.Clinic.site(s, 3)).nose + '。'
@@ -1589,6 +1590,13 @@ export function createAnswers(deps: Dependencies) {
         [self, clinic, guide(s, 'k14')],
       ])
     }
+    const textile = !id && !direct && beddingAdvice(s, q, recent?.question)
+    if (textile)
+      return reply([
+        textile,
+        ['厚被怎么比保暖？', '被子怎么排湿？', '床垫会影响疲劳吗？'].filter((t) => !q.includes(t.slice(0, -1))),
+        [link('车窗与寝具', 'cabin'), link('看门市', 'aisle:depot')],
+      ])
     const fabricAdvice = !direct && !/讲个故事|聊一会|讲笑话/.test(q) && deps.Fabrics.consult(s, q)
     if (
       /暖手宝|热水袋|暖水袋|烫伤|烫红|暖具|(?:手|皮肤|脚|腿|身上|背上|胳膊).*起(?:了)?(?:泡|水疱|水泡)|^水疱/.test(
@@ -2056,7 +2064,7 @@ export function createAnswers(deps: Dependencies) {
       ])
     if (/口渴|喝水|疲劳|受伤|生病|睡不着|肚子|不舒服|身体|头痛|腹痛|好困/.test(q))
       return reply([
-        '我只能看游戏里的状态。打开身体观察看提示，手头的水、饭和歇脚处都在照顾自己里。',
+        '我只能根据你的记录来判断。先翻翻「身体观察」，再到「照顾自己」里看看手头的水、饭和歇脚处。',
         ['食袋里还有什么？'],
         [body, self],
       ])

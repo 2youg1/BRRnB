@@ -157,16 +157,16 @@ export function createCampRoom(deps: Dependencies) {
         c.head === 'front'
           ? s.cabin?.vent
             ? '枕头下有一股细风。'
-            : '头靠驾驶室，挡风玻璃上有我的影子。'
+            : '头靠驾驶室，隔板那头静悄悄的。'
           : s.door >= 3
             ? '尾门合不严，冷风直钻耳朵。'
             : '头靠尾门，能听见外面的脚步。'
     if (motion === 'drape')
       notice = Thermal.info(s).hung
         ? '挂钩都扣住了。' + Thermal.info(s).label + '。'
-        : '拉开帘子，路灯又照进来了。'
+        : '卷起驾驶室的帘子，扣紧束带。'
     if (motion === 'vent') notice = s.cabin?.vent ? '拨片打开，风掀起一角纸片。' : '拨片合上了。'
-    if (motion === 'shade') notice = c.shade ? '把遮阳板压下来，灯光暗了一截。' : '把遮阳板翻上去。'
+    if (motion === 'shade') notice = c.shade ? '把前挡上方的遮阳板压下来。' : '把遮阳板翻上去。'
     if (motion === 'wipe')
       notice = deps.Fabrics.gear(s).cloth ? '擦水布里能拧出一把水。' : '油墨沾了一手，玻璃上还剩几道白印。'
     if (motion === 'listen') notice = listen(s)
@@ -212,7 +212,7 @@ export function createCampRoom(deps: Dependencies) {
     if (b.type === 'bus')
       return l.bus[0] + (l.gone ? '已经开走了。车位上留了一摊水。' : '就在旁边。噗、噗，排气管冒着白烟。')
     if (b.type === 'wall') return '积雪都挡在墙外，风声也小了。'
-    if (b.type === 'beam') return deps.W.weather(s).precip ? '雨棚顶上响成一片。' : '铁皮顶挡住了灯光。'
+    if (b.type === 'beam') return deps.W.weather(s).precip ? '雨棚顶上响成一片。' : '雨棚下静悄悄的。'
     return deps.Repose.here(s) + '。' + (s.door >= 3 ? '尾门漏着风。' : '')
   }
   function choice(s: Parked, ui: Ui) {
@@ -434,7 +434,7 @@ export function createCampRoom(deps: Dependencies) {
       ui.act('camp:listen', '听动静', 'cp-ear cp-handle') +
       ui.act(
         final,
-        (n ? '熄灯躺下' : '歇脚') + '　' + price + '<small>' + limit + '</small>',
+        (n ? '躺下睡觉' : '歇脚') + '　' + price + '<small>' + limit + '</small>',
         'cp-lamp cp-stamp',
         go ? '' : 'disabled'
       )
@@ -450,7 +450,7 @@ export function createCampRoom(deps: Dependencies) {
             : '铺盖卷还扎着。'
         : !c.head
           ? '枕头还搁在铺位中间。'
-          : '灯还亮着。'
+          : '枕头放好了。'
     return {
       tools,
       text: problem || (!afford ? '得先凑够泊位费。' : '') || deps.CabinAir.warning(s) || notice || scene,

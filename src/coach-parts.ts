@@ -5,9 +5,9 @@ import {
   type CoachModel,
   type CoachScene,
   type CoachView,
-} from './coach-model'
-import { bedding, equipment, locker } from './furnishings'
-import { waybill } from './freight'
+} from './coach-model.ts'
+import { bedding, equipment, locker } from './furnishings.ts'
+import { waybill } from './freight.ts'
 import type { Builder, Point, Motion } from './coachwork'
 import type { FitPlan } from './fit-space'
 import type { Truck, Load } from './vehicle'
@@ -89,8 +89,16 @@ class Additions implements Builder {
   block(x: number, y: number, z: number, w: number, h: number, d: number, col: number, r = 0, tag = 6) {
     this.emit('box', [x, y, z], [w, h, d], col, tag, r)
   }
-  cloth(k: 'cover' | 'pillow', p: Point, size: Point, col: number, upright = false) {
-    this.emit(k, p, size, col, k === 'cover' ? 31 : 32, 0, upright ? [X, Z, Y] : undefined)
+  cloth(
+    k: 'cover' | 'pillow',
+    p: Point,
+    size: Point,
+    col: number,
+    upright = false,
+    tag = k === 'cover' ? 31 : 32
+  ) {
+    const rear = this.t.head === 'rear' && tag >= 100 && tag < 200
+    this.emit(k, p, size, col, tag, 0, upright ? [X, Z, Y] : rear ? [[-1, 0, 0], Y, [0, 0, -1]] : undefined)
   }
   tube(a: Point, b: Point, r: number, col: number) {
     this.emit('tube', mid(a, b), [r * 2, Math.hypot(...minus(b, a)), r * 2], col, 6, 0, frame(a, b))
@@ -204,7 +212,7 @@ export function cabinScene(t: Truck, view: CoachView): CoachScene {
     strip: t.portable && !!grid.strip,
   }
   const water = { ...initial(), ...current.water }
-  return { current: bedding, paint: t.paint, water, energy }
+  return { current: bedding, paint: t.paint, water, energy, linen: t.linen, wallPad: t.wallPad }
 }
 
 function dimensions(model: CoachModel, t: Truck) {

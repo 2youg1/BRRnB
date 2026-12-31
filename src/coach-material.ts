@@ -1,4 +1,7 @@
+import { coachWall } from './coach-wall.ts'
+import { coachFabric } from './coach-fabric.ts'
 export const coachMaterial = `
+${coachFabric}
 float hash(vec2 p) {
   vec3 v = fract(p.xyx * vec3(.1031, .1030, .0973));
   v += dot(v, v.yzx + 33.33);
@@ -13,6 +16,7 @@ float noise(vec2 p) {
              mix(hash(i + vec2(0., 1.)), hash(i + 1.), t.x), t.y);
 }
 
+${coachWall}
 vec3 road(vec3 dir) {
   vec2 u = vec2(.209 + .218 * dir.z, .328 - .674 * dir.y);
   return textureLod(landscape, clamp(u, vec2(.006), vec2(.519, .95)), 0.).xyz;
@@ -85,6 +89,21 @@ vec4 shade(vec3 p, vec3 n, vec3 tex, vec3 coord, vec4 paint, vec3 origin) {
     c *= .795 + .192 * grain + .13 * stain + .09 * sin(area.x * 483.);
   }
 
+  if(tag>=100){
+    bool quilt=tag<200;
+    int idx=quilt?tag-100:tag-200;
+    vec2 clothUV=quilt?uv.xz*vec2(.62,.35):(abs(uv.y)>.953?tex.xz:(abs(uv.x)>.953?tex.zy:tex.xy));
+    if(!quilt)n=mattressNormal(n,p,clothUV,idx);
+    c=jacquard(c,uv.xz,clothUV,idx,quilt,grain,flake,1.-abs(dot(eye,n)));
+  }
+  bool foil=false;
+  if(tag>=50 && tag<100){
+    vec2 pad=vec2(tex.x,p.y);
+    int under=wallLayers(tag);
+    foil=tag==52 || tag==58;
+    c=wallFinish(c,n,tag,under,pad,p.xz,fract(paint.w)*2.,grain,flake,stain);
+    if(foil)spec=.89+.47*flake;
+  }
   if (tag == 31 || tag == 32) {
     float x = uv.x + .014 * sin(uv.z * 4. + uv.x * 2.);
     float y = uv.z + .02 * sin(uv.x * 9.1);
@@ -222,7 +241,7 @@ vec4 shade(vec3 p, vec3 n, vec3 tex, vec3 coord, vec4 paint, vec3 origin) {
     float lamp = lampPos.w * (.21 + .79 * fromLamp) * (.29 + .83 * max(0., dot(n, normalize(warm))))
       / (.49 + dot(warm, warm) * 2.31);
     float stove = heaterPos.w * (.17 + .83 * max(0., dot(n, normalize(hot)))) / (.52 + dot(hot, hot) * 4.9);
-    bool metal = sheet || frame || floorPlate;
+    bool metal = sheet || frame || floorPlate || foil;
     float specLobe = pow(max(.0, dot(n, normalize(eye + normalize(warm)))), metal ? 32. : 9.);
     float viewRim = pow(1. - abs(dot(eye, n)), 3.);
     vec3 lampColor = vec3(1., .632, .313);
@@ -232,13 +251,13 @@ vec4 shade(vec3 p, vec3 n, vec3 tex, vec3 coord, vec4 paint, vec3 origin) {
     col += c * tungsten * (.93 + .07 * fine);
     col += lamp * specLobe * lampColor * (metal ? .16 + .22 * fine : .035);
     col += c * viewRim * (.07 + .09 * opening) * vec3(.78, .86, 1.);
-    if (floorPlate || sheet) {
+    if (floorPlate || sheet || foil) {
       vec3 l = reflect(-eye, n);
       float reflection = pow(max(0., dot(normalize(warm), l)), 8.) * (.046 + .1 * fine);
-      col += reflection * lamp * lampColor;
+      col += reflection * lamp * lampColor * (foil ? 2.4 : 1.);
     }
-    if (opts.w > 0.) {
-      col += c * vec3(.07, .115, .22) * smoothstep(5.5, 8., opts.w) * (.48 + .52 * smoothstep(-1.2, 1.3, p.x));
+    if (opts.w > 0. && (opening > .001 || hatch > .001 || dims.z > .5)) {
+      col += c * vec3(.07, .115, .22) * max(max(door,spill),dims.z) * smoothstep(5.5, 8., opts.w) * (.48 + .52 * smoothstep(-1.2, 1.3, p.x));
       if (sheet || frame) {
         float drops = smoothstep(.66, .78, noise(area * vec2(164., 36.)) * .62 + .38 * noise(area * vec2(145., 5.6)));
         col += vec3(.15, .22, .31) * dims.w * (.15 + 1.22 * drops) * (.45 + grain);
@@ -260,7 +279,12 @@ vec4 shade(vec3 p, vec3 n, vec3 tex, vec3 coord, vec4 paint, vec3 origin) {
     }
   }
 
-  if (tag == 31 || tag == 21) {
+  if(tag>=100) {
+    float sheen=thread[tag>=200?tag-200:tag-100].a;
+    float glint=max(max(door,spill),dims.z)*pow(max(0.,dot(n,normalize(eye+normalize(keyLightPos-p)))),28.);
+    col+=sheen*glint*vec3(.21,.21,.19);
+  }
+  if (tag == 31 || tag == 21 || tag>=100) {
     float damp = wet.w * (1. - smoothstep(.08, .43, length(p.xz - wet.xz) + .112 * (stain - .5) + .073 * (flake - .5)));
     col = mix(col, col * vec3(.49, .58, .64) + vec3(.015, .025, .032), damp);
   }

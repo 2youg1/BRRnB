@@ -1284,16 +1284,17 @@ export function createRetailArt(services: Services) {
       grad(0, 0, w, h, '#13203984', '#0a0f24e0')
       boxes('display', (x, y, a, b, el) => {
         const rows = Number(el.dataset.rows)
+        const columns = Number(el.style.getPropertyValue('--rt-columns')) || 5
         edge(x - 7, y - 8, a + 14, b + 17, lead, ice, ink, 2)
         for (let j = 0; j < rows; j++) {
           const dy = b / rows,
             yy = y + j * dy
           grad(x, yy, a, dy, cold ? '#557789' : '#382437', cold ? '#7cafb5' : '#a16949')
           for (let i = 0; i < a; i += 11) for (let u = 2; u < dy - 24; u += 9) R(x + i, yy + u, 2, 1, '#11152877')
-          for (let i = 0; i < a; i += a / 5) {
+          for (let i = 0; i < a; i += a / columns) {
             R(x + i, yy, 3, dy, lead)
             R(x + i + 1, yy, 1, dy, steel)
-            glow(x + i + a / 10, yy + 2, dy * 0.92, cold ? '#86efff' : '#fdbd5c', 0.45)
+            glow(x + i + a / (columns * 2), yy + 2, dy * 0.92, cold ? '#86efff' : '#fdbd5c', 0.45)
           }
           const lip = Number(el.dataset.lip) / px
           grad(x, yy + dy - lip - 12, a, lip + 12, '#dbbd8c', '#60323d')

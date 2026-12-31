@@ -1,3 +1,4 @@
+import { piece, panel, wallEffect } from './bedding.ts'
 import { H } from './calendar.ts'
 import {
   glassCapacity,
@@ -121,7 +122,7 @@ export function conditions(
   const wall =
     (type === 'insulated' ? 28 : type === 'long' ? 53 : 44) *
     (1 - 0.2 * Number(!!i.liner) - 0.12 * Number(!!i.pane) - 0.1 * Number(!!i.floor) - 0.04 * Number(!!i.seal))
-  const loss = wall + 0.33 * exchange * volume + wind * 0.46
+  const loss = wall * (1 - wallEffect(s.wallPad, 'warm')) + 0.33 * exchange * volume + wind * 0.46
   const passenger = occupied ? (sleeping ? 49 : 70) : 0
   const driveHeat = drive ? Math.max(0, Math.min(2500, loss * (19 - w.temp))) : 0
   const heat = watts * 0.46 + passenger + driveHeat + sun * (s.curtain?.hung ? 105 : 185)
@@ -224,12 +225,47 @@ export function upholstery(
   const dry = Math.max(0.12, 1 - humidity(c) / 108) * airing
   const soak = (gear?.trim ?? 1) * (1.1 * runoff + 0.23 * dampAir + 2.5 * rain) + (s.odor === 1 ? 1.4 : 0)
   c.trim = clamp(relax(c.trim, 0, 0.055 * dry) + soak * (1 - c.trim / 100))
+  const wpad = s.wallPad
+  if (wpad) {
+    const sound = panel(wpad.sound),
+      warm = panel(wpad.warm)
+    const wick = (sound?.uptake ?? 0) + (warm?.uptake ?? 0)
+    const drain = (sound?.drying ?? 1) * (warm?.drying ?? 1)
+    const sheet = w.temp + (c.temp - w.temp) * (model(s) === 'insulated' ? 0.55 : 0.21)
+    const condensation = clamp(c.vapor - density(sheet, c.temp), 3)
+    const inflow = wick * (rain * 9 + condensation * 3.5)
+    wpad.water = clamp(relax(wpad.water, 0, 0.094 * dry * drain) + inflow)
+    if (wpad.water > 65) c.trim = clamp(c.trim + (wpad.water - 65) * 0.085)
+  }
   if (!hasBed(s)) return
   const laid = openBed(s)
   const contact = (s.odor === 1 ? 1.3 : 0) + 0.009 * c.trim + 0.28 * runoff + 0.48 * rain
   const sleeper = p.sleep && laid ? 0.19 + 0.006 * wet(s) : 0
   const uptake = (0.18 * dampAir + contact * (mesh ? 0.23 : 1)) * (laid ? 1 : 0.19) + sleeper
   const drying = dry * (laid ? 0.11 : 0.035) * (mesh ? 1.36 : 1)
+  if (s.linen) {
+    const v = s.linen
+    const update = (id: string | undefined, value: number, exposure: number, air: number) => {
+      const item = piece(id)
+      if (!item) return 0
+      return clamp(
+        relax(value, 0, drying * item.drying * air) +
+          exposure * item.uptake * (1 - value / 100) * (packed && !laid ? 0.21 : 1)
+      )
+    }
+    const quilt = piece(v.quilt)
+    const escape = quilt ? quilt.permeability / (1 + 0.025 * quilt.cm) : 1
+    const retained = sleeper * (1 - escape)
+    v.top = update(v.quilt, v.top, uptake * (v.mattress ? 0.75 : 1) + retained, 0.59 + escape)
+    v.base = update(
+      v.mattress,
+      v.base,
+      uptake + 0.38 * contact * (laid ? 1 : 0.19) * (mesh ? 0.23 : 1),
+      v.quilt ? 0.43 + 0.5 * escape : 1
+    )
+    c.bedding = Math.max(v.top, v.base)
+    return
+  }
   c.bedding = clamp(
     relax(c.bedding, 0, drying * part.drying) +
       uptake * part.uptake * (1 - c.bedding / 100) * (packed && !laid ? 0.21 : 1)

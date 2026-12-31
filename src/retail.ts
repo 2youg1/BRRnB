@@ -1,3 +1,4 @@
+import { article, panel, piece, rollLimit, rollSpace, wallPlan } from './bedding.ts'
 import { checkClearance } from './fitout.ts'
 import * as Schema from 'effect/Schema'
 import type { DeepMutable } from 'effect/Types'
@@ -17,7 +18,12 @@ type Api = GrocerApi &
   }
 type Services = {
   Shangnanze: { streets: readonly (readonly string[])[]; roles: readonly (readonly string[])[] }
-  Fabrics: { catalog: object; tag(id: string): string; buy(s: State, id: string): string }
+  Fabrics: {
+    buyLinen(s: State, ids: readonly string[]): string
+    catalog: object
+    tag(id: string): string
+    buy(s: State, id: string, qty?: number): string
+  }
   Garage: { model(s: State): string }
   Sections: {
     departments: readonly string[]
@@ -39,6 +45,11 @@ type Services = {
   WorldSeed: SeedApi
 }
 
+const money = Schema.Number.check(
+  Schema.makeFilter(
+    (n: number) => n > 0 && Number.isSafeInteger(Math.round(n * 100)) && Math.round(n * 100) / 100 === n
+  )
+)
 const session = Schema.Struct({
   store: Schema.String,
   zone: natural,
@@ -55,9 +66,9 @@ const session = Schema.Struct({
   bags: Schema.Array(Schema.Array(natural)).check(Schema.isBetweenLength(2, 2)),
   slip: Schema.optional(
     Schema.Struct({
-      paid: positive,
+      paid: money,
       discount: natural,
-      lines: Schema.Array(Schema.Tuple([Schema.String, positive, positive])),
+      lines: Schema.Array(Schema.Tuple([Schema.String, positive, money])),
     })
   ),
 })
@@ -76,7 +87,7 @@ export function createRetail(services: Services) {
   const cart = 24
   const local = (id: string) => stores.includes(id)
   const limit = (p: RetailShift) => (p.handle === 'hand' ? hand : cart)
-  const count = (p: RetailShift) => p.items.reduce((n, line) => n + line.qty, 0)
+  const count = (p: RetailShift) => p.items.reduce((n, line) => n + (panel(line.id) ? 1 : line.qty), 0)
   const pocket = (id: string) => (id === 'coldbag' ? 'bag' : id === 'drybox' ? 'box' : '')
   const goods = (s: State) => services.W.shopKeys(s).concat('coldbag', 'drybox')
   const store = (s: State, id = s.retailShift?.store) =>
@@ -100,13 +111,17 @@ export function createRetail(services: Services) {
     const units = typeof value === 'number' ? value : 1
     const q = parcel ? { price: parcel.price, stock: 1, origin: '门市部' } : services.Supply.shop(s, id)
     const bed = field === 'bed'
-    const vehicle = bed || ['liner', 'tool', 'curtain', 'drybox'].includes(id)
+    const vehicle = bed || field === 'panel' || ['liner', 'tool', 'curtain', 'drybox'].includes(id)
     let reason = (gear ? s.pantry?.[gear] : services.W.owned(s, id)) ? '已经备好了。' : ''
     if (id === 'drybox' && services.Garage.model(s) === 'none') reason = '干燥箱要固定在车上。'
     if (vehicle && s.loaded) reason = '先卸货，车里才能腾出空位。'
     if (vehicle && s.parking?.hold) reason = '车还在停车场，先补缴取车。'
     if (!q.stock) reason = '这批已经卖完了。'
+    const layer = panel(id)
+    const lining = layer && wallPlan(s, layer)
+    if (layer && !rollSpace(s, layer)) reason = '这卷材料装不下了。'
     const detail =
+      (layer && lining ? layer.label + ' · ' + lining.detail : '') ||
       parcel?.desc ||
       (id === 'meals' ? services.Pantry.tag(s) : services.Fabrics.tag(id)) ||
       {
@@ -116,18 +131,26 @@ export function createRetail(services: Services) {
         curtain: '按车窗量。带回去再挂。',
         heat: '和零卖的暖贴放在一起。',
       }[id]
-    const warning =
-      bed && s.bed !== 'removed'
-        ? '回收原有的' + services.W.bedName(s)
-        : field === 'coat'
-          ? '当场换上，收好旧衣'
-          : ''
+    const textile = article(id)
+    const old = textile && article('cm' in textile ? s.linen?.[textile.slot] : s.wallPad?.[textile.slot])
+    const warning = lining
+      ? '先领料，回车再贴。' + (lining.old && lining.old.id !== id ? '满贴时拆下' + lining.old.name + '。' : '')
+      : old
+        ? '拆下回收' + old.name
+        : bed && s.bed !== 'removed' && (!textile || !s.linen)
+          ? '回收原有的' + services.W.bedName(s)
+          : field === 'coat'
+            ? '当场换上，收好旧衣'
+            : ''
     return {
       name,
       id,
+      lining,
       reason,
       price: q.price,
-      stock: reason ? 0 : Math.min(q.stock, ['meals', 'heat'].includes(id) ? cart : 1),
+      stock: reason
+        ? 0
+        : Math.min(q.stock, layer ? rollSpace(s, layer) : ['meals', 'heat'].includes(id) ? cart : 1),
       field,
       units,
       detail,
@@ -196,7 +219,11 @@ export function createRetail(services: Services) {
         /蛋|西红柿|草莓|豆腐|桃子/.test(q?.name || '') ||
         q?.kind === 'meal' ||
         id === 'meals')
-    const heavy = !soft && ((q?.grams || 0) >= 400 || ['tool', 'drybox', 'flat', 'mat', 'felt'].includes(id))
+    const heavy =
+      !soft &&
+      (article(id)?.slot === 'mattress' ||
+        (q?.grams || 0) >= 400 ||
+        ['tool', 'drybox', 'flat', 'mat', 'felt'].includes(id))
     return { cold, soft, heavy }
   }
   function fit(p: RetailShift, index: number, bag: number) {
@@ -267,23 +294,30 @@ export function createRetail(services: Services) {
     const lines = p.items.map(({ id, qty }) => {
       const item = depot(s, id)
       assert(item, '柜台没有这件货。')
-      return { ...item, qty, amount: item.price * qty }
+      return { ...item, qty, amount: (Math.round(item.price * 100) * qty) / 100 }
     })
-    const total = lines.reduce((sum, q) => sum + q.amount, 0)
+    const cents = lines.reduce((sum, q) => sum + Math.round(q.amount * 100), 0)
+    const total = cents / 100
     const min = 10 + 2 * Math.max(0, lines.length - 1) - credit(p)
     let reason = ''
-    let beds = 0
+    const picked = new Set<string>()
     for (const q of lines) {
       if (q.reason || q.qty > q.stock) reason ||= q.reason || '柜台只剩 ' + q.stock + ' 件。'
-      if (q.bed && ++beds > 1) reason ||= '车里只放得下一张床。'
+      if (q.bed) {
+        const key = article(q.id)?.slot
+        for (const slot of key ? [key] : ['quilt', 'mattress']) {
+          if (picked.has(slot)) reason ||= key ? '同一处只能选一件，先放回多拿的那件。' : '车里只放得下一张床。'
+          picked.add(slot)
+        }
+      }
       if (q.id === 'heat') reason ||= services.Provisions.canReceive(s, [{ id: 'd06', qty: q.qty * 3 }])
       if (q.id === 'meals' && services.Provisions.payload(s) + q.grams * q.qty > capacity(s, lines))
         reason ||= '食袋装不下了。'
     }
     if (!lines.length) reason = '购物篮还是空的。'
     if (s.t + min * 60 > end) reason ||= '冬季结束前来不及取货。'
-    if (s.l.cash < total * 100) reason ||= '余额不足，交易未完成。'
-    if (services.W.power(s).usable < 9 + services.Ledger.network(s).extra && (s.l.notes || 0) < total * 100)
+    if (s.l.cash < cents) reason ||= '余额不足，交易未完成。'
+    if (services.W.power(s).usable < 9 + services.Ledger.network(s).extra && (s.l.notes || 0) < cents)
       reason ||= '现金不够，手机电量也不足。'
     return { lines, total, subtotal: total, min, reason, count: count(p), discount: 0 }
   }
@@ -296,10 +330,17 @@ export function createRetail(services: Services) {
     else api.indoors(s, q.min)
     if (s.failure) return
     for (const { gear } of q.lines) if (gear === 'bag' || gear === 'box') services.Pantry.ensure(s)[gear] = true
+    const linen = q.lines.map(({ id }) => id).filter((id) => piece(id))
+    if (linen.length) {
+      const problem = services.Fabrics.buyLinen(s, linen)
+      assert(!problem, problem)
+    }
     for (const { id, gear, field, qty, units, name, vehicle } of q.lines) {
       if (Object.hasOwn(services.Fabrics.catalog, id)) {
-        const problem = services.Fabrics.buy(s, id)
-        assert(!problem, problem)
+        if (!piece(id)) {
+          const problem = services.Fabrics.buy(s, id, qty)
+          assert(!problem, problem)
+        }
       } else if (id === 'liner') s.liner = true
       else if (field === 'meals') services.Pantry.add(s, qty * units, 'local')
       else if (field === 'heat') s.heat += qty * units
@@ -311,7 +352,10 @@ export function createRetail(services: Services) {
       api.note(
         s,
         '取货单',
-        name + (qty > 1 ? ' × ' + qty : '') + (hasCar && vehicle ? '已送到车上。' : '已收好。')
+        name +
+          (field === 'panel'
+            ? ' × ' + qty + ' ㎡，已收在车上。到车窗与寝具里看用料。'
+            : (qty > 1 ? ' × ' + qty : '') + (hasCar && vehicle ? '已送到车上。' : '已收好。'))
       )
     }
   }
@@ -441,7 +485,7 @@ export function createRetail(services: Services) {
         assert(full(p), '带上还有货没扫或没装袋。')
         const q = quote(s)
         assert(!q.reason, q.reason)
-        assert(i === q.total, '金额有变，先对一下收银屏。')
+        assert(String(b) === String(q.total), '金额有变，先对一下收银屏。')
         if (!('fee' in q)) deliver(s, q, api)
         else {
           const req = request(p)
@@ -483,18 +527,30 @@ export function createRetail(services: Services) {
       return
     }
     assert(
-      p.stage === 'rack' && ['pick', 'red'].includes(a) && typeof b === 'string' && rackOf(s, b) === p.rack,
+      p.stage === 'rack' &&
+        ['pick', 'red', 'cut'].includes(a) &&
+        typeof b === 'string' &&
+        rackOf(s, b) === p.rack,
       '先把篮子推到这排货架。'
     )
-    assert(count(p) < limit(p), p.handle === 'hand' ? '手篮满了，换辆推车吧。' : '一车最多 24 件。')
     const q = product(s, b)
     const red = a === 'red'
     const line = p.items.find((v) => v.id === b && v.red === red)
     const selected = p.items.filter((v) => v.id === b).reduce((sum, v) => sum + v.qty, 0)
-    assert(q && q.stock > selected, q?.reason || '这一格空了。')
+    const lining = q && 'lining' in q && q.lining
+    assert(
+      count(p) < limit(p) || (lining && line),
+      p.handle === 'hand' ? '手篮满了，换辆推车吧。' : '一车最多 24 件。'
+    )
+    if (a === 'cut') assert(lining && lining.shortage > selected, '只补齐同款墙材的缺口。')
+    const qty = a === 'cut' && lining ? lining.shortage - selected : 1
+    assert(
+      q && q.stock >= selected + qty,
+      q?.reason || (lining ? '一卷最多裁 ' + rollLimit + ' ㎡。' : '这一格空了。')
+    )
     if (red) assert(markdown(s, q) && !line, '红签那一件已经取走了。')
-    if (line) line.qty++
-    else p.items.push({ id: b, red, qty: 1 })
+    if (line) line.qty += qty
+    else p.items.push({ id: b, red, qty })
   }
   function valid(s: State) {
     const p = s.retailShift
@@ -524,6 +580,7 @@ export function createRetail(services: Services) {
       !p.items.every(
         (v) =>
           rackOf(s, v.id) !== -1 &&
+          (!panel(v.id) || (p.store === 'depot' && v.qty <= rollLimit)) &&
           (!v.red ||
             (v.qty === 1 &&
               p.store !== 'depot' &&
@@ -560,8 +617,12 @@ export function createRetail(services: Services) {
       q.discount === (p.coupon ? 6 : 0) &&
       q.lines.length === Object.keys(items).length &&
       new Set(q.lines.map((v) => v?.[0])).size === q.lines.length &&
-      q.lines.every((v) => items[v[0]] === v[1]) &&
-      q.lines.reduce((n, line) => n + line[2], 0) === q.paid + q.discount
+      q.lines.every(([id, qty, paid]) => {
+        const item = article(id)
+        return items[id] === qty && (!item || paid === (Math.round(item.price * 100) * qty) / 100)
+      }) &&
+      q.lines.reduce((n, line) => n + Math.round(line[2] * 100), 0) ===
+        Math.round(q.paid * 100) + q.discount * 100
     )
   }
   return Object.freeze({

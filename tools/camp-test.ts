@@ -366,7 +366,9 @@ assert.equal(required(Camp.effect(empty, empty.t)).noise, 1)
 const wall = finish(steer(base, 'park', 'wall'))
 assert.ok(required(Camp.effect(wall, wall.t)).warmth > 0)
 assert.ok(required(Camp.effect(wall, wall.t)).noise < required(Camp.effect(cabin, cabin.t)).noise)
-assert.ok(required(Camp.effect(step(cabin, 'camp', 'shade'), cabin.t)).noise < 1)
+const shaded = step(cabin, 'camp', 'shade')
+assert.equal(required(Camp.effect(shaded, cabin.t)).noise, required(Camp.effect(cabin, cabin.t)).noise)
+assert.equal(sleepPlan(shaded, 'park').quality, sleepPlan(cabin, 'park').quality)
 const yard = night(2030, 5, 1, 19)
 for (let day = 1; day < 70; day++) {
   yard.t += W.D

@@ -38,7 +38,7 @@ export type CoachEnergy = {
   spinning?: boolean
 }
 type Motion = { piece: CoachItem; turn: number; lift: number; amount: number }
-export type CoachScene = {
+export type CoachScene = import('./bedding').Textiles & {
   paint?: { cab: string; box: string }
   editing?: CoachItem
   current: CoachPlan

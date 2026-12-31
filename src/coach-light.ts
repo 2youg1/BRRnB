@@ -1,4 +1,5 @@
 import { coachMaterial } from './coach-material'
+import { quiltVertex } from './coach-fabric.ts'
 
 export const frameFields = [
   'eyePos',
@@ -47,6 +48,13 @@ in vec4 columnY;
 in vec4 columnZ;
 in vec4 center;
 in vec4 tint;
+${quiltVertex}
+vec3 localVertex(vec3 size,out vec3 n){
+ vec3 local=motion.w<1.?size*position:(size-center.w)*position+normal*center.w;
+ n=normal;
+ if(tint.w>=100. && tint.w<200.)quiltShape(local,n,size,int(tint.w)-100);
+ return local;
+}
 `
 const outputs = `
 vec3 worldPos;
@@ -72,8 +80,9 @@ invariant gl_Position;
 void main(){
  mat3 basis=mat3(columnX.xyz,columnY.xyz,columnZ.xyz);
  vec3 size=vec3(columnX.w,columnY.w,columnZ.w);
- vec3 local=motion.w<1.?size*position:(size-center.w)*position+normal*center.w;
- vec3 n=tint.w==31.||tint.w==32.?normal/size:normal;
+ vec3 n;
+ vec3 local=localVertex(size,n);
+ if(tint.w==31.||tint.w==32.||(tint.w>=100.&&tint.w<200.))n/=size;
  wear=local/size;
  localPos=local;
  worldPos=center.xyz+basis*local;
@@ -97,7 +106,8 @@ uniform int slot;
 void main(){
  if(tint.w==33.||tint.w==27.||tint.w==28.||tint.w==23.) { gl_Position=vec4(2.,2.,2.,1.);return; }
  vec3 size=vec3(columnX.w,columnY.w,columnZ.w);
- vec3 local=motion.w<1.?size*position:(size-center.w)*position+normal*center.w;
+ vec3 n;
+ vec3 local=localVertex(size,n);
  vec3 p=center.xyz+mat3(columnX.xyz,columnY.xyz,columnZ.xyz)*local;
  gl_Position=projectSpot(p,slot);
 }
@@ -161,7 +171,7 @@ layout(location=1) out vec4 dataOut;
 void main(){
  vec3 n=normalize(axis);
  vec4 pigment=colorTag;
- if(pigment.w>39.5){
+ if(pigment.w>39.5&&pigment.w<41.5){
    bool plate=pigment.w>40.5;
    float direction=planar.w>.5?-.5:.5;
    vec2 uv=plate?vec2(.5+direction*wear.z*sign(worldPos.x),.75-.25*wear.y):vec2(.5+direction*wear.x*sign(worldPos.z),.25-.25*wear.y);

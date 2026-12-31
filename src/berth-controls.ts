@@ -8,7 +8,9 @@ import type { StationReading } from './weather-report'
 
 type Controls = (id: string, body: string, css: string, attrs?: string) => string
 type Panel = ReturnType<typeof heaterPanel>
-type Rest = Pick<WorldState, 't' | 'bed' | 'items'> & { campShift: NonNullable<WorldState['campShift']> }
+type Rest = Pick<WorldState, 't' | 'bed' | 'items' | 'linen'> & {
+  campShift: NonNullable<WorldState['campShift']>
+}
 type WindowReading = Pick<ReturnType<MoistureApi['meter']>, 'window' | 'vent' | 'bed'>
 type Report = Pick<StationReading, 'sky' | 'dir' | 'temp' | 'wind'>
 type Curtain = { owned: boolean; hung: boolean }
@@ -60,7 +62,13 @@ export function bunk(
   const hit = (id: string, part: string, label: string, attrs = '') =>
     act(id, `<i>${label}</i>`, 'cp-hit cp-' + part, attrs)
   const lay = seat ? 'seat' : ready ? 'spread' : 'lay'
-  const label = seat ? '放倒座椅' : ready ? '摊平被角' : '拉开铺盖 · 10 分'
+  const label = seat
+    ? '放倒座椅'
+    : ready
+      ? s.linen && !s.linen.quilt
+        ? '铺平床垫'
+        : '摊平被角'
+      : '拉开铺盖 · 10 分'
   const mattress = rest
     ? hit('camp:head:front', 'front', '枕头靠车头', pressed(head === 'front')) +
       hit('camp:head:rear', 'rear', '枕头靠尾门', pressed(head === 'rear'))
@@ -83,7 +91,7 @@ export function bunk(
     `aria-label="摸摸${s.items.cup ? '搪瓷杯' : '纸杯'}的杯沿"`
   )
   const trim = seat ? '驾驶座' : reading.bed
-  const pane = `<div class="cp-thermo"><b>${reading.window}</b>　${reading.vent ? '风口开' : '风口关'} · ${trim}</div>`
+  const pane = `<div class="cp-thermo"><b>${seat ? reading.window : '尾门合上'}</b>　${reading.vent ? '风口开' : '风口关'} · ${trim}</div>`
   return mattress + hook + plate + cup + pane
 }
 

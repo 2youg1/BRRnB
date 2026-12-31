@@ -1,3 +1,7 @@
+import { mattressPanel } from './mattress.ts'
+import { linenView, quiltLayers } from './linen.ts'
+import { foldPitch, type WallPad } from '../bedding.ts'
+import { lineWall } from './panels.ts'
 import type { CoachScene, CoachEnergy, CoachLine, CoachCage } from '../coach-model'
 import type { Basis, Primitives } from './body'
 import { mapPoint, type Point } from './shapes.ts'
@@ -88,13 +92,14 @@ export function fittings({
     seal = '23252a'
   const handheld = possessions({ box, tube, ball, rod, part, rotY, rotZ })
   const signs = [-1, 1]
-  function workSurface(face: V.FitFace, grid = true) {
+  function workSurface(face: V.FitFace, grid = true, pad?: WallPad) {
     mark('pass')
     const wall = V.wall(face)
     if (wall) {
       const s = face === 'L' ? 1 : -1
       pose([0, 0, s * 0.792], s > 0 ? rotY(pi) : basis)
       ribs(0, 0.862, -0.014, 2.54, 1.723, 16)
+      lineWall({ box, ball, rotY }, pad, 0, 0.862, 0.002, 2.452, 1.59)
       for (const y of [0.032, 1.692]) {
         box(0, y, 0.007, 2.58, 0.065, 0.027, steel, 6)
         for (let i = -6; i <= 6; i++) bolt(i * 0.2, y, 0.024, 0.008, iron)
@@ -155,10 +160,22 @@ export function fittings({
         if (v.h) edge(f(i, j, 0), f(i, j, 1))
       }
   }
-  function mattress(o: V.FitItem, fraction: number) {
+  function mattress(scene: CabinDrawing, fraction: number) {
+    const linen = scene.linen && linenView(scene.linen)
+    const h = foldPitch(scene.linen)
     for (let i = 0; i < 3; i++) {
-      const { x, y, rot } = hinge(i, fraction)
-      const shape = (rx: number, ry: number, z: number, w: number, h: number, d: number, c: string, r: number) =>
+      const { x, y, rot } = hinge(i, fraction, h)
+      const shape = (
+        rx: number,
+        ry: number,
+        z: number,
+        w: number,
+        h: number,
+        d: number,
+        c: string,
+        r: number,
+        tag = 21
+      ) =>
         box(
           x + rx * Math.cos(rot) - ry * Math.sin(rot),
           y + rx * Math.sin(rot) + ry * Math.cos(rot),
@@ -167,10 +184,16 @@ export function fittings({
           h,
           d,
           c,
-          21,
+          tag,
           r,
           rotZ(rot)
         )
+      if (linen) {
+        const { base, height } = linen
+        if (base) mattressPanel(shape, base, 0.566, 0.657, i)
+        else shape(0, 0, 0, 0.566, height, 0.657, '736e65', 0.003)
+        continue
+      }
       shape(0, 0, 0, 0.566, 0.094, 0.657, '414743', 0.027)
       for (const sign of signs) {
         shape(0, sign * 0.034, 0, 0.565, 0.007, 0.658, '938676', 0.003)
@@ -181,6 +204,55 @@ export function fittings({
       }
     }
     const unroll = 1 - ease(fraction / 0.15)
+    if (linen) {
+      const { pillow, top } = linen
+      if (unroll > 0.001) {
+        part('pillow', -0.003, h + 0.062, 0, 0.386, 0.138 * unroll, 0.526 * unroll, pillow, 32, 0, rotY(-0.079))
+        if (top) {
+          const len = 1.184 * unroll
+          for (const layer of quiltLayers(top, top.depth, 0.667))
+            part(
+              'cover',
+              0.211 + len * 0.5,
+              h + layer.offset,
+              0,
+              len,
+              layer.depth,
+              layer.width,
+              layer.color,
+              top.tag
+            )
+        }
+      }
+      if (fraction > 0.91) {
+        const loft = (top?.depth ?? 0) * 0.84
+        if (top)
+          for (const layer of quiltLayers(top, loft, 0.64))
+            part(
+              'cover',
+              0,
+              h * 3 + layer.offset - 0.04 * loft,
+              0,
+              0.53,
+              layer.depth,
+              layer.width,
+              layer.color,
+              top.tag
+            )
+        const bound = h * 3 + loft
+        const fast = ease((fraction - 0.91) / 0.09)
+        const clasp = bound * 0.68
+        const buckle = Math.min(1, bound * 7)
+        for (const sign of signs) {
+          const z = 0.213 * sign
+          box(0, bound / 2, z, 0.571, bound + 0.006, 0.042 * fast, '785435', 21, 0.003)
+          box(0.286, clasp, z, 0.007, 0.071 * buckle, 0.051 * fast, 'b89d70', 6, 0.003)
+          box(0.29, clasp, z, 0.003, 0.049 * buckle, 0.038 * fast, '392f2b', 21, 0.002)
+          box(0.292, clasp - 0.004, z, 0.003, 0.009 * buckle, 0.045 * fast, 'dbc59a', 6, 0.001)
+        }
+      }
+      return
+    }
     if (unroll > 0.001) {
       part('pillow', -0.003, 0.158, 0, 0.386, 0.138 * unroll, 0.526 * unroll, 'c3b99e', 32, 0, rotY(-0.079))
       const len = 1.184 * unroll
@@ -426,7 +498,7 @@ export function fittings({
         }
         c[1] = base + piece.z * dy + (step?.lift || 0)
         pose(c, rotY(theta))
-        mattress(o, step?.amount ?? Number(o.fold))
+        mattress(scene, step?.amount ?? Number(o.fold))
       } else if (personal.includes(o.t)) {
         c[1] = base + piece.z * dy + (step?.lift || 0)
         pose(c, rotY(theta))
@@ -627,7 +699,7 @@ export function fittings({
   return function draw(scene: CabinDrawing) {
     if (scene.open && scene.overview) {
       workSurface('F', scene.editing?.f === 'F')
-      if (scene.wallNear) workSurface(scene.wallNear, scene.editing?.f === scene.wallNear)
+      if (scene.wallNear) workSurface(scene.wallNear, scene.editing?.f === scene.wallNear, scene.wallPad)
       mark('pass')
       box(0, -0.099, 0, 2.59, 0.1, 1.625, '333e4a', 6, 0.009)
       box(0, -0.047, 0, 2.604, 0.036, 1.642, iron, 6, 0.006)
@@ -640,7 +712,7 @@ export function fittings({
       box(1.277, 0.008, 0, 0.042, 0.029, 1.583, 'ad9e86', 6)
       for (let i = -4; i <= 4; i++) tube(1.277, 0.027, i * 0.168, 0.008, 0.006, iron, 6)
       if (scene.frontVisible) box(-1.285, 1.768, 0, 0.107, 0.05, 1.694, tin, 6)
-    } else if (scene.open) workSurface(scene.face, !!scene.editing || !!scene.circuit)
+    } else if (scene.open) workSurface(scene.face, !!scene.editing || !!scene.circuit, scene.wallPad)
     else
       for (const o of scene.current.items)
         if (o.t === 'inlet' || o.t === 'vent') {
