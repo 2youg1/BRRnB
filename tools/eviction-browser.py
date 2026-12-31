@@ -1,4 +1,5 @@
 import argparse
+from art_module import mount
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -20,7 +21,7 @@ def prepare(page):
     page.goto('http://127.0.0.1/')
     page.add_style_tag(path=str(game/'base.css'))
     page.add_style_tag(path=str(game/'eviction.css'))
-    page.add_script_tag(path=str(game/'eviction.js'))
+    mount(page, 'eviction')
     page.evaluate("()=>document.fonts.load('16px \"Fusion Pixel SC\"')")
 
 def fixture(page,items,stop):

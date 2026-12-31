@@ -2,7 +2,8 @@ import { isObject } from 'effect/Predicate'
 import type { WorldState as State, Seed } from './state'
 import { WorldSeed } from './seeds.ts'
 import { htmlText } from './markup.ts'
-import { Tracks, type Track } from './tracks.ts'
+import { Tracks } from './tracks.ts'
+import type { Track } from './track'
 import type { AirwaveApi } from './airwave'
 
 type Deck = { id: number; media: HTMLAudioElement; gain: number; fade: number; starting: boolean }

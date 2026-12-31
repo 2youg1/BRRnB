@@ -1,4 +1,5 @@
 import base64
+from art_module import mount
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
@@ -7,7 +8,7 @@ repo = Path(__file__).resolve().parents[1]
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=which('chromium'))
     page = browser.new_page()
-    page.add_script_tag(path=repo / 'game/atlas-art.js')
+    mount(page, 'atlas-art')
     page.add_script_tag(path=repo / 'tools/atlas-paint.js')
     url = page.evaluate('''() => {
         const canvas = document.createElement("canvas")
