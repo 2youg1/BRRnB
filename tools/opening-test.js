@@ -18,6 +18,7 @@ function deny(s, ...action) {
   assert.deepEqual(s, before)
   assert.deepEqual(r.s, before)
   assert.deepEqual(r.events, [])
+  return r.error
 }
 function same(s, t) {
   const value = ({ trail: ignored, ...rest }) => clone(rest)
@@ -90,12 +91,12 @@ assert.ok(!W.validSave({ ...desk, prologue: 'morning' }))
 const period = Object.values(W.offices).reduce((n, x) => n + x[2], 0)
 assert.ok(period >= 180 && period <= 300)
 const checked = new Set()
-for (const [key, [, , minutes]] of Object.entries(W.offices)) {
+for (const [key, [name, , minutes]] of Object.entries(W.offices)) {
   const packed = play(desk, 'take', key)
   assert.equal(W.officeLeft(packed), 60 - minutes)
   assert.equal(packed.items[key], true)
   assert.equal(Object.keys(packed.items).length, 1)
-  deny(packed, 'take', key)
+  assert.equal(deny(packed, 'take', key), name + '已经装好了。')
   const sealed = play(packed, 'leave')
   assert.equal(sealed.prologue, 'kick')
   const car = play(sealed, 'opening', 'skip')
@@ -123,7 +124,8 @@ assert.equal(checked.size, 20)
 let full = desk
 for (const key of ['bag', 'tool', 'cup', 'food']) full = play(full, 'take', key)
 assert.equal(W.officeLeft(full), 0)
-deny(full, 'take', 'coin')
+assert.match(deny(full, 'take', 'coin'), /十点就封门/)
+assert.equal(deny(full, 'take', 'food'), '红豆面包已经装好了。')
 const city = chapter(play(full, 'leave'), out)
 assert.equal(city.history.filter((e) => e.title === '三号公寓').length, 1)
 assert.equal(city.t, 625 * 60)

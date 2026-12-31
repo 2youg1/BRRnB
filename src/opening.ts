@@ -277,9 +277,10 @@ export function createOpening<P>(rules: OpeningRules<P>) {
     if (cmd === 'take') {
       assertRule(isOfficeItem(a))
       const [name, , minutes] = offices[a]
+      assertRule(!s.items[a], name + '已经装好了。')
       const earlier = Checkout.missing(s, a)
       if (earlier) reject(earlier.name + '已经装箱了。')
-      assertRule(!s.items[a] && minutes <= officeLeft(s), '十点就封门，来不及再搬这一趟了。')
+      assertRule(minutes <= officeLeft(s), '十点就封门，来不及再搬这一趟了。')
       s.items[a] = true
       if (a === 'bag') s.bed = 'roll'
       if (a === 'tool') s.locker = 'rear'
