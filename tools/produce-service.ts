@@ -5,8 +5,11 @@ const { Produce, Provisions, W } = runtime
 
 const handles = (_s: State, ...[cmd, a]: Command) =>
   (cmd === 'grocer' && a === 'market') || (cmd === 'pantry' && a === 'buy')
-const plan = (...[cmd, _a, b]: Command) =>
-  cmd === 'grocer' ? { key: 'market', ...b } : { key: String(b), items: {}, coupon: false }
+function plan(...[cmd, , b]: Command) {
+  if (cmd === 'grocer') return { key: 'market', ...b }
+  if (cmd !== 'pantry' || b == null) throw Error('请选择食材')
+  return { key: String(b), items: {}, coupon: false }
+}
 const go = (a: string, b: string | number = ''): Command => ['produce', a, String(b)]
 function command(s: State, order: ReturnType<typeof plan>): Command {
   const p = s.produceShift

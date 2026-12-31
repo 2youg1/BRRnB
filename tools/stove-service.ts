@@ -12,6 +12,7 @@ function handles(s: State, ...[cmd, a]: Command) {
 function first(s: State, ...[cmd, a, b]: Command) {
   if (a === 'charge') return go('dock', Kitchen.charge(s).fee)
   if (a === 'wash') return go('soak', Kitchen.wash(s).fee)
+  if (typeof b !== 'string' && typeof b !== 'number') throw Error('缺少烹饪订单')
   if (a === 'reheat') return go('steam', (cmd === 'platform' ? 'p' : 'k') + b)
   const [mode, ...ids] = String(b).split('-')
   return go(

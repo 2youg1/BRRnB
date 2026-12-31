@@ -2,9 +2,10 @@ import type { WorldState as State, WorldEvent, WorldCommand as Command } from '.
 import { runtime } from './game.ts'
 const { Post, W } = runtime
 const handles = (_s: State, ...[cmd, a]: Command) => cmd === 'dispatch' && ['book', 'mail', 'audit'].includes(a)
-function command(s: State, ...[_cmd, a, b]: Command): Command {
+function command(s: State, ...[cmd, a, b]: Command): Command {
+  if (cmd !== 'dispatch') throw Error('邮局只受理邮政业务')
   const p = s.postShift
-  if (!p) return ['post', 'pick', a === 'mail' ? a : a + '-' + b]
+  if (!p) return ['post', 'pick', a === 'mail' ? a : a + '-' + (b ?? '')]
   if (p.stage === 'read') return ['post', 'queue']
   if (p.stage === 'signed') return ['post', 'tear']
   if (p.stage === 'stub' || p.stage === 'closed') return ['post', 'leave']

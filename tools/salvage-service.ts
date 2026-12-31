@@ -34,7 +34,7 @@ function command(s: State, action: string, ref: string) {
 }
 function step(s: State, ...args: Command) {
   const r = W.step(s, ...args)
-  if (r.error) throw Error([...args, r.error].join(' '))
+  if (r.error) throw Error(JSON.stringify(args) + ' ' + r.error)
   return r.s
 }
 function visit(s: State, action: string, ref: string, run: Step = step) {
