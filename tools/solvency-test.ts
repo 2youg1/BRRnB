@@ -1,30 +1,32 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { restored as restoreSave } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { jsonCopy as copy } from './service.ts'
+import type { WorldState as State } from '../src/core'
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { Solvency: S, Ledger: L, Garage: G, Benefits: B } = runtime
 const { D, H } = W
 const create = (savings = 0) => W.step(W.create(2030, 'start', false, { savings, months: 0 }), 'leave').s
-const copy = (s) => JSON.parse(JSON.stringify(s))
 const api = {
-  note(s, title, text) {
+  note(s: State, title: string, text: string) {
     s.history.push({ title, text, at: s.t })
   },
 }
-const pay = (s, amount, id = 'correction') => assert.ok(L.post(s.l, id, '柜台补差', amount, s.t))
-function wage(s, amount, advance = 0, due = s.t) {
+const pay = (s: State, amount: number, id = 'correction') => assert.ok(L.post(s.l, id, '柜台补差', amount, s.t))
+function wage(s: State, amount: number, advance = 0, due = s.t) {
   assert.ok(L.earn(s.l, 'job-' + s.l.entries.length, '晚班', amount, due, advance))
   L.settle(s.l, s.t)
 }
-const stamp = (s, t) => {
+const stamp = (s: State, t: number) => {
   s.t = t
   S.assess(s, api)
   return s
 }
-const begin = (s) => stamp(s, B.status(s).next)
-const wire = (s, k) => {
-  const restored = W.restore(copy(s))
+const begin = (s: State) => stamp(s, required(B.status(s).next))
+const wire = (s: State, k: string) => {
+  const restored = restoreSave(copy(s))
   assert.ok(W.validSave(restored), k)
   assert.deepEqual(S.position(restored), S.position(s))
   return restored
@@ -77,7 +79,7 @@ function rollover() {
   assert.equal(W.validSave({ ...last, ending: 'spring' }), false)
   assert.equal(W.validSave({ ...last, mode: 'city' }), false)
   assert.equal(W.validSave({ ...last, shortSince: -1 }), false)
-  const ill = { ...saved, mode: 'end', ending: 'frost', failure: '没有醒来' }
+  const ill = { ...saved, mode: 'end' as const, ending: 'frost', failure: '没有醒来' }
   S.assess(ill, api, true)
   assert.equal(ill.ending, 'frost')
 }
@@ -122,19 +124,27 @@ function finalDay() {
 }
 function actions() {
   const s = begin(create(0))
-  const apiView = { line: (a, b) => a + b, row: (a, ...b) => a + b.join(' '), note: (v) => v, label: (v) => v }
+  const apiView: Parameters<typeof S.report>[1] = {
+    line: (a, b) => a + b,
+    row: (a, ...b) => a + b.join(' '),
+    note: (v) => v,
+    label: (v) => v,
+  }
   const copy1 = copy(s)
   const report = S.report(s, apiView)
   assert.deepEqual(copy(s), copy1)
   assert.doesNotMatch(report, /31 天收入线|日均收入|100 天|¥300。|undefined|NaN/)
   assert.match(report, /移交/)
+  assert.ok(s.shortSince != null)
   const late = stamp(s, s.shortSince + 10 * H)
   late.loc = 3
   late.lastMeal = late.lastRest = late.t
   const denied = W.step(late, 'borrow', 'desk')
+  assert.ok(denied.error != null)
   assert.match(denied.error, /复核/)
   assert.deepEqual(denied.s, late)
   const window = W.step(late, 'teller', 'number', 'loan')
+  assert.ok(window.error != null)
   assert.match(window.error, /复核/)
   assert.equal(window.s, late)
   assert.deepEqual(window.events, [])

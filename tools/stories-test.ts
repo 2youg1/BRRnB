@@ -1,10 +1,15 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { repair } = require('./play-service.ts')
-const { dine } = require('./play-service.ts')
-const { launder } = require('./play-service.ts')
+import type { Incident } from '../src/incidents'
+import type { MajorType } from '../src/stories'
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import { repair } from './play-service.ts'
+import { dine } from './play-service.ts'
+import { launder } from './play-service.ts'
+import assert from 'node:assert/strict'
+import playWork from './play-work.ts'
+import { jsonCopy as restore } from './service.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { Stories } = runtime
 const majors = new Set(['plow', 'tire', 'pipes', 'check', 'grid', 'detour', 'screen', 'spill', 'ramp', 'kitchen'])
@@ -17,7 +22,6 @@ const minor = {
   drawer: 'move',
   road: 'deliver',
 }
-const restore = (s) => JSON.parse(JSON.stringify(s))
 const count = Object.fromEntries(Object.entries(Stories).map(([type, rows]) => [type, rows.map(() => 0)]))
 const seeds = 5000
 
@@ -37,23 +41,23 @@ for (let seed = 0; seed < seeds; seed++) {
   const titles = new Set()
   for (const e of schedule) {
     assert.equal(e.major, majors.has(e.type))
-    const row = Stories[e.type][e.variant]
+    const row = Stories[e.type][required(e.variant)]
     assert.ok(row && Number.isInteger(e.variant))
     assert.ok(!titles.has(row[0]))
     titles.add(row[0])
-    count[e.type][e.variant]++
+    count[e.type][required(e.variant)]++
     if (!e.major && schedule.some((b) => b.major && b.at <= e.at && e.at < b.until)) overlaps++
   }
 }
 assert.ok(overlaps > 0)
 
-function act(s, ...args) {
-  const { s: next, error } = require('./play-work.ts').default(s, ...args)
-  assert.equal(error, undefined, [...args, error].join(' '))
+function act(s: State, ...args: Command) {
+  const { s: next, error } = playWork(s, ...args)
+  assert.equal(error, undefined, JSON.stringify([...args, error]))
   return next
 }
 
-function trigger(s, type) {
+function trigger(s: State, type: string) {
   switch (type) {
     case 'plow':
     case 'tire':
@@ -75,6 +79,7 @@ function trigger(s, type) {
       return act(s, 'wait', 60)
     default: {
       const job = W.orders(s).find((j) => j.type === 'lock' && !j.pro)
+      assert.ok(job != null)
       const loaded = act(act(s, 'reserve', job.id), 'load')
       return ['check', 'ramp', 'paper'].includes(type) ? loaded : act(loaded, 'deliver')
     }
@@ -84,9 +89,13 @@ function trigger(s, type) {
 const base = { ...act(W.create(), 'leave'), schedule: [] }
 const job = W.orders(base).find((j) => j.type === 'lock' && !j.pro)
 const local = W.orders(base).find((j) => j.type === 'local')
-for (const [type, rows] of Object.entries(Stories)) {
-  const major = majors.has(type)
-  const event = { key: type, type, major, at: 0, until: (major ? 2 : 1) * W.D }
+const majorStory = (type: string): type is MajorType => majors.has(type)
+for (const type of Object.keys(Stories) as (keyof typeof Stories)[]) {
+  const rows = Stories[type]
+  const event: Incident = majorStory(type)
+    ? { key: type, type, major: true, at: 0, until: 2 * W.D }
+    : { key: type, type, major: false, at: 0, until: W.D }
+  const major = event.major
   assert.equal(rows.length, major ? 3 : type === 'van' ? 8 : 7)
   assert.equal(W.issues({ ...base, schedule: [event] })[0].title, rows[0][0])
   const normal = trigger(base, type)
@@ -98,10 +107,12 @@ for (const [type, rows] of Object.entries(Stories)) {
     const effect = row[major ? 6 : 2]
     assert.equal(W.extra(s, type), effect)
     assert.equal(W.extra({ ...s, t: event.until }, type), 0)
-    assert.ok(e.price > 0 && e.min > 0 && effect > 0)
+    assert.ok(typeof effect === 'number' && e.price > 0 && e.min > 0 && effect > 0)
     if (major) {
+      assert.ok(e.major)
       assert.deepEqual([e.title, e.body, e.remedy, e.price, e.min, e.result, e.extra], row.slice(0, 7))
       assert.equal(row[7], type === 'tire' || type === 'screen')
+      assert.ok(local != null)
       assert.equal(W.loadMin(s, local), W.loadMin(base, local))
       assert.equal(W.haulMinutes(s, local) - W.haulMinutes(base, local), type === 'spill' ? effect : 0)
       assert.equal(W.bowlPrice(s) - W.bowlPrice(base), type === 'pipes' ? 8 : 0)
@@ -112,24 +123,27 @@ for (const [type, rows] of Object.entries(Stories)) {
       )
       assert.ok(past.history.some((entry) => entry.title === e.title))
     } else {
+      assert.ok(!e.major)
       assert.deepEqual([e.title, e.cmd, e.delay, e.body, e.remedy, e.price], row)
-      assert.equal(e.cmd, minor[type])
+      assert.equal(e.cmd, minor[event.type])
       assert.ok(e.delay < 12 * 60)
     }
     const delayed = trigger(s, type)
     if (type === 'screen') {
+      assert.ok(effect != null)
       assert.equal(s.p.charge - delayed.p.charge, (base.p.charge - normal.p.charge) * effect)
     } else {
-      assert.equal(delayed.t - normal.t, effect * 60 * (type === 'ramp' ? job.count : 1), e.title)
+      assert.ok(effect != null)
+      assert.equal(delayed.t - normal.t, effect * 60 * (type === 'ramp' ? required(job).count : 1), e.title)
     }
     assert.deepEqual(delayed.cleared, major ? [] : [type])
     const solved = type === 'tire' ? repair(restore(s), e.key) : act(restore(s), 'resolve', type, 'cash')
     assert.equal(solved.l.cash, s.l.cash - e.price * 100)
     assert.equal(solved.t - s.t, e.min * 60)
     assert.equal(W.extra(solved, type), 0)
-    assert.ok(require('./play-work.ts').default(solved, 'resolve', type, 'cash').error)
+    assert.ok(playWork(solved, 'resolve', type, 'cash').error)
     if (major && row[7]) {
-      assert.ok(require('./play-work.ts').default(s, 'resolve', type, 'self').error)
+      assert.ok(playWork(s, 'resolve', type, 'self').error)
       if (type === 'tire') {
         const tools = { ...s, items: { tool: true } }
         assert.ok(W.step(tools, 'resolve', type, 'self').error)
@@ -145,7 +159,7 @@ for (const [type, rows] of Object.entries(Stories)) {
   }
 }
 
-const evening = {
+const evening: State = {
   ...base,
   t: 20 * W.H + 37 * 60,
   schedule: [
