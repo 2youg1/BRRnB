@@ -40,7 +40,7 @@ type Dependencies = {
       name: string
       price: number
       next?: { due: number; qty: number }
-      origin: string
+      origin?: string
     }
   }
   Garage: {

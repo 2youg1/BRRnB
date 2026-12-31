@@ -1,3 +1,4 @@
+import type { Paint } from './vehicle'
 import type { SeedApi } from './state'
 import type { GarageState as State, Ui, Actions, MotorStock } from './garage-state'
 import type { DockVehicle } from './dock-state'
@@ -7,7 +8,7 @@ import { interior } from './cargo-space.ts'
 type Dependencies = {
   W: { seedAt: SeedApi['at']; zones: readonly (readonly [string, ...unknown[]])[]; temperature(s: State): number }
   Resale: {
-    seller(s: State, i: number): { name: string; history: string; score: number; note: string }
+    seller(s: State, i: number): { name: string; history: number; score: number; note: string }
     claim(s: State, i: number, actual: number): number
     settlement(n: number): { fee: number }
   }
@@ -22,7 +23,7 @@ type Dependencies = {
     model(s: State): DockVehicle
     name(s: State): string
     odometer(s: State): number
-    quote(s: State, mode: string, id: string): { cash: number; net: number; minutes: number } | null
+    quote(s: State, mode: string, id: string): { cash: number; net?: number; minutes: number } | null
     debt(s: State): number
     plans(s: State, id: string, ui: Ui): string
     financing(s: State): { limit: number }
@@ -600,7 +601,7 @@ export function createMotorpool(deps: Dependencies) {
       sold: taken(s, id),
     }
   }
-  function profile(s: State) {
+  function profile(s: State): import('./energy').VehicleProfile | null {
     const type = s.garage?.type || 'thin'
     if (type === 'none') return null
     const id = current(s)
@@ -756,13 +757,7 @@ export function createMotorpool(deps: Dependencies) {
       'M2 1h5v1h3v5h1V4h2V2h5v3h-3v2h-3v3H8V7H5V5H2z',
       'M1 8h3V5h3V2h6v3h3v3h3v2H1z',
     ][style]
-  function paintEmblem(
-    ctx: CanvasRenderingContext2D,
-    p: NonNullable<ReturnType<typeof batch>>,
-    centerX: number,
-    centerY: number,
-    scale: number
-  ) {
+  function paintEmblem(ctx: CanvasRenderingContext2D, p: Paint, centerX: number, centerY: number, scale: number) {
     ctx.save()
     ctx.translate(Math.round(centerX - 10 * scale), Math.round(centerY - 5 * scale))
     ctx.scale(scale, scale)
@@ -770,7 +765,7 @@ export function createMotorpool(deps: Dependencies) {
     ctx.fill(new Path2D(emblem(p.style)))
     ctx.restore()
   }
-  function art(p: NonNullable<ReturnType<typeof batch>>) {
+  function art(p: Paint) {
     const rect = (x: number, y: number, w: number, h: number, c: string) =>
       '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#' + c + '"/>'
     const path = (d: string, c: string) => '<path d="' + d + '" fill="#' + c + '"/>'
@@ -909,21 +904,23 @@ export function createMotorpool(deps: Dependencies) {
     long: '长轴高顶。左右各有一排绑带扣。',
     insulated: '双层厢板。轮拱内侧包着一圈硬衬。',
   }
-  const batch = (type: DockVehicle = 'thin') =>
+  const batch = (type: DockVehicle = 'thin'): Paint | undefined =>
     type === 'none'
       ? undefined
-      : {
-          thin: { type, style: 5, cab: 'd6a362', box: 'bda989', stripe: '8c614b', drive: 'petrol' as const },
-          long: { type, style: 9, cab: 'aa6954', box: 'e1ce9f', stripe: '87605a', drive: 'petrol' as const },
-          insulated: {
-            type,
-            style: 15,
-            cab: '95c0ca',
-            box: 'ccd6dd',
-            stripe: '547a98',
-            drive: 'petrol' as const,
-          },
-        }[type]
+      : (
+          {
+            thin: { type, style: 5, cab: 'd6a362', box: 'bda989', stripe: '8c614b', drive: 'petrol' },
+            long: { type, style: 9, cab: 'aa6954', box: 'e1ce9f', stripe: '87605a', drive: 'petrol' },
+            insulated: {
+              type,
+              style: 15,
+              cab: '95c0ca',
+              box: 'ccd6dd',
+              stripe: '547a98',
+              drive: 'petrol',
+            },
+          } satisfies Record<Exclude<DockVehicle, 'none'>, Paint>
+        )[type]
   function paintwork(s: State) {
     const p = card(s, current(s)) || batch(deps.Garage.model(s))
     if (!p) return null
@@ -1192,7 +1189,7 @@ export function createMotorpool(deps: Dependencies) {
     return (
       label(first ? '买车' : '以旧换车') +
       (p.concession ? line('原挂 ' + money(p.asking) + ' · 复验改价', '−' + money(p.concession)) : '') +
-      (!first ? line('车行快收，扣寄存' + (lien ? '与原分期' : ''), priceText(cash.net)) : '') +
+      (!first ? line('车行快收，扣寄存' + (lien ? '与原分期' : ''), priceText(required(cash.net))) : '') +
       line('本次现款交割', priceText(cash.cash)) +
       (first ? '' : note('旧车由车行收走，余油、余电及改造件不计价。')) +
       (s.job || s.loaded

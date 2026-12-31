@@ -88,6 +88,7 @@ export interface GarageState extends WorldState {
   transit?: boolean
 }
 export interface Actions {
+  weather: import('./cabin-air-state').CabinClock['weather']
   assert(condition: unknown, reason: string): asserts condition
   pay(s: GarageState, title: string, amount: number): void
   advance(s: GarageState, min: number): void
@@ -108,9 +109,10 @@ export interface Actions {
 }
 type Html = (...parts: string[]) => string
 export type Ui = {
+  fee(n: number): string
   label: Html
   note: Html
-  row: Html
+  row: import('./work-state').WorkUi['row']
   travel: (zone: number) => string
   primary: Html
   line: Html

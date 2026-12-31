@@ -15,7 +15,7 @@ type Dependencies = {
     power(s: State): { percent: number }
   }
   WorldSeed: SeedApi
-  Faces?: { all: Record<string, { zone: number; kind: string }> }
+  Faces?: { all: readonly { zone: number; kind: string }[] }
 }
 
 export function createNightmail(deps: Dependencies) {
@@ -875,7 +875,7 @@ export function createNightmail(deps: Dependencies) {
       const at = scenes.at(-1)?.at
       if (at === undefined || hours(at) > 48) continue
       met = true
-      const face = deps.Faces?.all[id]
+      const face = deps.Faces?.all[Number(id)]
       if (face) {
         visit(face.zone, 84 - hours(at) / 2)
         if (face.kind === 'long' && at > latest) {

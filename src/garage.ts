@@ -8,6 +8,7 @@ import { assertRule } from './rejection.ts'
 import { D } from './calendar.ts'
 
 type Payment = Pick<Actions, 'assert' | 'L' | 'note' | 'pay'>
+type Collection = Omit<Payment, 'pay'>
 type Dependencies = {
   M: MotorpoolApi
   WorldSeed: SeedApi
@@ -318,11 +319,11 @@ export function createGarage(deps: Dependencies) {
     if (!debt.length) return Infinity
     return p.retry ? Math.min(p.retry, debt.find((r) => r.at > p.retry - D)?.at ?? Infinity) : debt[0].at
   }
-  function creditPayment(s: State, api: Payment, money: number, manual: boolean) {
+  function creditPayment(s: State, api: Collection, money: number, manual?: Payment['pay']) {
     const loan = s.garage?.loan
     assertRule(s.garage && loan?.count)
     if (money) {
-      if (manual) api.pay(s, '车款分期', money / 100)
+      if (manual) manual(s, '车款分期', money / 100)
       else
         api.assert(
           api.L.post(s.l, 'garage/month/' + s.garage.lot + '/' + s.t, '车款分期', -money, s.t),
@@ -349,9 +350,9 @@ export function createGarage(deps: Dependencies) {
                 : '下期 ' + stamp(due(s)) + '。')
       )
   }
-  function collect(s: State, api: Payment) {
+  function collect(s: State, api: Collection) {
     if (due(s) > s.t) return
-    creditPayment(s, api, Math.min(arrears(s), deps.Ledger.mobile(s.l)), false)
+    creditPayment(s, api, Math.min(arrears(s), deps.Ledger.mobile(s.l)))
   }
   function financing(s: State) {
     const limit = periods.filter((n) => s.t + (n - 1) * cycle < 100 * D).at(-1) || 0
@@ -452,7 +453,7 @@ export function createGarage(deps: Dependencies) {
     deps.Motors?.tick(s, api)
   }
 
-  function withhold(s: State, api: Payment, at: number, id = '', net = 0) {
+  function withhold(s: State, api: Collection, at: number, id = '', net = 0) {
     const g = s.garage
     const loan = g?.loan
     if (!g || !loan) return
@@ -568,7 +569,7 @@ export function createGarage(deps: Dependencies) {
     if (a === 'arrears') {
       const value = Math.min(s.l.cash, arrears(s))
       api.assert(value > 0, '没有待补车款或可用余额。')
-      creditPayment(s, api, value, true)
+      creditPayment(s, api, value, (state, title, amount) => api.pay(state, title, amount))
       g.review = null
       api.advance(s, 5)
       return

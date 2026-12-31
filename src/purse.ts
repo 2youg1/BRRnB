@@ -28,7 +28,7 @@ export type PaymentActions = {
 type Actions = PaymentActions
 type Dependencies = {
   Ledger: LedgerApi
-  W: { power(s: State): { usable: number; locked: boolean }; phoneTemp(s: State): number }
+  W: { power(s: State): { usable: number; locked: number }; phoneTemp(s: State): number }
   Power: PowerApi
   Charging: { connected(s: State): boolean }
   Moisture: { canCharge(s: State): boolean }

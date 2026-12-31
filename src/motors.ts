@@ -441,7 +441,7 @@ export function createMotors(deps: Dependencies) {
     if (action === 'cancel') return u.kind === 'cancel' && u.peeled === true
     const q = s.garage?.review
     return (
-      q &&
+      !!q &&
       u.order === q.id &&
       u.id === (id || '') &&
       (u.id ? u.key : u.kind === action) &&

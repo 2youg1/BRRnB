@@ -1,63 +1,19 @@
 import { missedCall } from './freight-call.ts'
 import { day as dayOf, minute, date, clock, hm } from './calendar.ts'
 import type { WorldState } from './state'
-import type { DispatchApi, DispatchUi, Trade } from './dispatch'
-import type { TripEnergy } from './energy'
+import type { DispatchApi, Trade } from './dispatch'
 import { assertRule } from './rejection.ts'
-type Bench = NonNullable<WorldState['bench']> & { feedback?: string; job: { name: string } }
-interface State extends WorldState {
-  badge?: boolean
-  bench?: Bench
-}
-type Ui = DispatchUi & {
+type State = WorldState
+type Bench = WorldState['bench']
+type Job = import('./work-state').Freight
+type Ui = import('./work-state').WorkUi & {
   act: (...parts: string[]) => string
-  travel: (z: number) => string
-  primary: (...parts: string[]) => string
-  timeLeft: (n: number) => string
   feedback?: (key: string) => void
 }
-type Job = NonNullable<WorldState['job']> & {
-  pro?: boolean
-  open: number
-  close: number
-  cost: number
-  desc: string
-  delay: number
-}
-type Road = {
-  via?: string
-  min: number
-  fee: number
-  walk?: boolean
-  bus?: boolean
-  km: number
-  energy?: TripEnergy
-}
-type Cost = { net: number; advance: number; road: Road; wait: number; minutes: number; payday: string }
-type Trip = Cost & {
-  pay: number
-  local: boolean
-  notice: string
-  hiring: boolean
-  locked: boolean
-  upstairs: number
-  shift: number
-  stamp: string
-  post: ReturnType<DispatchApi['published']>
-  j: Trade & {
-    review: { open: boolean }
-    listing: { remaining: number; capacity: number }
-    reason: string
-    agency: number
-    supplies: number
-    bonusPay: number
-    done: number
-    extraTime: number
-    inside?: boolean
-    first: number
-  }
-}
-type Delivery = Cost & { haul: Road; loaded: boolean; drive: number; load: number; gross: number }
+type Trades = ReturnType<typeof import('./trades').createTrades>
+type Trip = ReturnType<Trades['trip']>
+type Road = import('./work-state').WorkRoad
+type Cost = Pick<Trip, 'net' | 'advance' | 'road' | 'wait' | 'minutes' | 'payday'>
 type Venue = { id: string; zone: number; site: number; job?: string }
 type Dependencies = {
   W: {
@@ -70,7 +26,7 @@ type Dependencies = {
   }
   Shangnanze: { streets: readonly (readonly string[])[] }
   Garage: { arrears(s: State): number }
-  Trades: { all: readonly Trade[]; trip(s: State, z: number): Trip; freight(s: State, j: Job): Delivery }
+  Trades: Pick<Trades, 'all' | 'trip' | 'freight'>
   Dispatch: DispatchApi
   Admission: { card(info: unknown): string; freight(s: State, j: Job, mode: string): unknown }
   Exposure: { warning(s: State): string }
@@ -477,7 +433,7 @@ export function createWorkdesk(deps: Dependencies) {
         const q = deps.Trades.trip(s, z)
         const trip = q.road.min
         const status = q.local ? '应计' : q.post?.stale ? '昨价' : q.post ? '约计' : '挂牌'
-        const accessible = q.local && q.j.review.open
+        const accessible = 'review' in q.j && q.j.review.open
         const money = yen(q.pay)
         const label = (q.local ? '本区' : trip + ' 分') + ' · ' + street(z)
         const match = (j.delay ? '' : '1') + (!q.notice && q.hiring ? '2' : '') + (j.need === 'tool' ? '' : '3')
@@ -639,7 +595,8 @@ export function createWorkdesk(deps: Dependencies) {
   ]
   function trade(s: State, ui: Ui, z: number) {
     const q = deps.Trades.trip(s, z)
-    const { j, local, post } = q
+    const { j, post } = q
+    const local = 'review' in j
     const card = local ? deps.Admission.card(j.review) : ''
     const head = strip(s, '到岗登记', street(z) + ' · ' + two(z + 1))
     const office = deps.Blocks.hubs[z]?.floors[0]
@@ -687,7 +644,7 @@ export function createWorkdesk(deps: Dependencies) {
       (q.wait ? pair('等开门', short(q.wait)) : '') +
       (q.upstairs ? pair('登记楼层', short(q.upstairs)) : '') +
       pair('常规班 ' + short(q.shift), '合计 ' + short(q.minutes)) +
-      (j.extraTime ? pair('含前班等候', short(j.extraTime)) : '') +
+      (local && j.extraTime ? pair('含前班等候', short(j.extraTime)) : '') +
       pair('预计到账', q.payday) +
       netLine(q) +
       '<p>按单程路耗估算，返工和返程另计。' +
@@ -696,7 +653,7 @@ export function createWorkdesk(deps: Dependencies) {
     const form = ledger(head + body + status + timetable, 'wd-form')
     const note = ui.note(duties[z] + (local ? '返工扣件钱，做完再交班。' : '到场点名才认人。'))
     const pass =
-      z === 10 && !s.badge && !j.inside && local
+      z === 10 && !s.badge && local && !j.inside
         ? ui.row('badge', '办场内临时证', '实操培训 · 55 分钟', '¥28')
         : ''
     const apply = s.shift

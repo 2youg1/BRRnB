@@ -29,7 +29,7 @@ interface State extends PurseState {
   l: Omit<Account, 'entries'> & { entries: (Account['entries'][number] & CashPacket)[] }
   tellerShift?: TellerShift
 }
-type Actions = PaymentActions & { index: (value: unknown) => number }
+type Actions = PaymentActions & { settle(s: State): void; index: (value: unknown) => number }
 type Dependencies = {
   W: { service(s: State, z: number, start: number, finish: number): boolean; weather(s: State): { temp: number } }
   WorldSeed: SeedApi
