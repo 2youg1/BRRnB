@@ -42,7 +42,6 @@ export type TravelJob = NonNullable<WorldState['job']> & {
 }
 export interface EnergyState extends WorldState {
   job: TravelJob | null
-  garage?: WorldState['garage'] & { lot?: number; distance?: number }
   tank?: Tank
   pumpShift?: number
   refueling?: boolean

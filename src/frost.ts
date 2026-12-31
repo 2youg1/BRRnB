@@ -5,7 +5,6 @@ import type { Weather } from './climate'
 type State = WorldState & {
   frost?: FrostState
   physio?: PhysiologyState
-  warming?: boolean | string
   parked?: boolean
   recline?: boolean
   walking?: string

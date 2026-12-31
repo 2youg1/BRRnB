@@ -24,7 +24,6 @@ export type CampShift = Omit<CampBay, 'curb'> & {
 type State = WorldState & {
   campBay?: CampBay
   campShift?: CampShift
-  garage?: { lot?: number }
   transit?: unknown
   parked?: boolean
   airWake?: unknown

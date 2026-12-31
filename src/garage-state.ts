@@ -26,7 +26,8 @@ export type Handover = {
   lot?: string
   sellerFee?: number
 }
-export type DealerEntry = LedgerEntry & {
+export type DealerEntry = LedgerEntry
+export type DealerFields = {
   handover?: Handover
   motorCheck?: { id: string; level: number }
   motorService?: { id: string; serial: number }

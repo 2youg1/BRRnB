@@ -1,3 +1,8 @@
+import type { RetailShift } from './retail'
+import type { ProduceShift } from './produce'
+import type { Dream } from './repose'
+import type { FrostState } from './frost'
+import type { GarageData, MotorsShift, DealerFields } from './garage-state'
 import type { GalleyShift } from './galley'
 import type { ParkingState, RestBay } from './parking-rules'
 import type { CampBay, CampShift } from './camp'
@@ -52,8 +57,10 @@ export type LedgerEntry = Readonly<
     notes?: number
     channel?: string
   } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
-> & { restBay?: RestBay }
+> &
+  DealerFields & { restBay?: RestBay }
 export type LedgerState = {
+  vehiclePrincipal?: number
   cash: number
   notes?: number
   debt: number
@@ -224,7 +231,7 @@ export type WorldState = Wardrobe & {
   forecourtShift?: ForecourtShift
   pumpVoucher?: PumpVoucher
   pumpShift?: number
-  garage?: { review?: unknown; type?: string }
+  garage?: GarageData
   reliefAt?: number
   heatAt?: number
   heatLog?: HeatFrame[]
@@ -235,6 +242,13 @@ export type WorldState = Wardrobe & {
   galleyShift?: GalleyShift
   docks?: Record<number, number>
   stubs?: Record<string, number>
+  motorsShift?: MotorsShift
+  shortSince?: number
+  transit?: boolean
+  frost?: FrostState
+  dream?: Dream
+  produceShift?: ProduceShift
+  retailShift?: RetailShift
   failure: string
   ending?: string
 }

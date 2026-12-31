@@ -31,7 +31,6 @@ type State = Omit<WorldState, 'punches' | 'job'> & {
   job: (NonNullable<WorldState['job']> & { route?: unknown }) | null
   campBay?: CampBay
   campShift?: CampShift
-  garage?: { lot?: number }
   supply?: { day: number; transit: { from: number; to: number; due: number; qty: number }[] }
   docks?: Record<number, number>
   innRoom?: { bay?: { lot: number; prior: number }; zone: number }
