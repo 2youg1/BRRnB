@@ -301,7 +301,7 @@ export function createForecourt(deps: Dependencies) {
   const full = (p: Board) => p.amount === p.need
   const goodBay = (p: Board, i: number) => p.bays[i]?.ev === p.v.ev && p.bays[i].side === p.side
   const slip = (p: Board) => String(p.serial)
-  const level = (p: Board) =>
+  const level = (p: Pick<Board, 'v' | 'amount' | 'visit' | 'end' | 'first' | 'heat'>) =>
     p.heat
       ? p.v.raw
       : (p.visit ? p.v.floor : Math.min(p.v.raw, p.v.full - (p.end - p.first))) + p.amount - p.first
