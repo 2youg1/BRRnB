@@ -9,7 +9,33 @@ const wire = (s, key, opt = {}) => ({ ...s, links: { ...s.links, [key]: { ...wir
 const issue = (s, k, opt) => V.route(s, k, { ...wiring(k), ...opt }).error
 const blank = V.empty()
 assert.equal(V.cargo(blank).capacity, 4)
-assert.equal(V.cargo(blank).capacity, globalThis.Cargo.plan('removed', 'none').capacity)
+for (const u of [null, 0, 44]) {
+  const cell = u === null ? blank : add(blank, 'cell', 'F', { u, v: 24 })
+  const locker = u === null ? 'none' : u === 0 ? 'front' : 'rear'
+  const plan = globalThis.Cargo.plan('removed', locker, 4)
+  const actual = V.cargo(cell)
+  assert.equal(actual.capacity, plan.capacity)
+  assert.deepEqual(
+    actual.cages,
+    plan.cages.map(({ x, y, w, h }) => ({ x: x * 4, y: y * 4, w: w * 4, d: h * 4, z: 0, h: 22 }))
+  )
+  if (u !== null) assert.equal(actual.blockers[0].tail, u === 44)
+}
+const duct = (z, error = '') => [
+  {
+    key: 'duct',
+    name: '风管',
+    pts: [
+      [52, 0, z],
+      [52, 32, z],
+    ],
+    error,
+  },
+]
+assert.equal(V.cargo(blank, duct(22.75)).capacity, 4)
+assert.equal(V.cargo(blank, duct(22.74)).capacity, 0)
+assert.equal(V.cargo(blank, duct(22, '无效')).capacity, 4)
+assert.equal(V.cargo(blank, duct(22)).blockers.length, 1)
 assert.equal(V.validate(make(...V.names.filter((t) => t !== 'deck'))), '')
 assert.match(V.validate({ ...blank, links: { light: { pins: [] } } }), /固定扣/)
 assert.match(V.validate(add(blank, 'quilt', 'T', { a: 52, b: 35, u: 0, v: 0 })), /伸出/)

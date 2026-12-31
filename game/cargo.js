@@ -1,91 +1,16 @@
 ;(() => {
   'use strict'
+  const { cellCm, plan, shortVan } = require('./cargo-space.js')
 
-  const vehicles = { thin: [13, 8], insulated: [14, 7], long: [16, 9], none: [0, 0] }
-  const beds = {
-    flat: [9, 3, '侧翻床'],
-    folded: [9, 1, '收起的侧翻床'],
-    removed: [0, 0, ''],
-    mat: [9, 4, '厚床垫'],
-    upright: [9, 2, '立起的厚床垫'],
-    bag: [10, 3, '睡袋'],
-    roll: [2, 2, '卷好的睡袋'],
+  const labelsByMode = {
+    flat: '侧翻床',
+    folded: '收起的侧翻床',
+    removed: '',
+    mat: '厚床垫',
+    upright: '立起的厚床垫',
+    bag: '睡袋',
+    roll: '卷好的睡袋',
   }
-  const cageShapes = [
-    [6, 4],
-    [4, 6],
-  ]
-  const layouts = new Map()
-
-  function area(rect) {
-    return rect ? rect.w * rect.h : 0
-  }
-
-  function arrange(length, width, bed, locker, rack) {
-    const obstacles = [bed, locker, rack].filter(Boolean)
-    const candidates = []
-    for (let x = 0; x < length; x++) {
-      for (let y = 0; y < width; y++) {
-        for (const [w, h] of cageShapes) {
-          if (x + w > length || y + h > width) continue
-          const blocked = obstacles.some((r) => r.x + r.w > x && r.y < y + h && r.y + r.h > y)
-          if (!blocked) candidates.push({ x, y, w, h })
-        }
-      }
-    }
-    let best = []
-    function load(placed, choices) {
-      if (placed.length > best.length) best = placed
-      for (let i = 0; i < choices.length; i++) {
-        if (placed.length + choices.length - i <= best.length) break
-        const next = choices[i]
-        const remaining = choices
-          .slice(i + 1)
-          .filter((r) => r.x >= next.x + next.w || r.y >= next.y + next.h || r.y + r.h <= next.y)
-        load([...placed, next], remaining)
-      }
-    }
-    load([], candidates)
-    return best
-  }
-
-  function plan(mode, position, count = 0, vehicle = 'thin', rail) {
-    if (
-      !Object.hasOwn(vehicles, vehicle) ||
-      !Object.hasOwn(beds, mode) ||
-      !['front', 'rear', 'none'].includes(position) ||
-      !Number.isSafeInteger(count) ||
-      count < 0
-    )
-      throw new RangeError('货厢配置无效')
-    const [length, width] = vehicles[vehicle]
-    if (vehicle === 'none')
-      return { length, width, bed: null, locker: null, cages: [], free: 0, capacity: 0, fits: count === 0 }
-    const [w, h] = beds[mode]
-    const bed = w ? { x: 0, y: 0, w, h } : null
-    const locker =
-      position === 'none' ? null : { x: position === 'front' ? 0 : length - 2, y: width - 2, w: 2, h: 2 }
-    const rack = rail === 'tail' ? { x: length - 2, y: 0, w: 2, h: 2 } : null
-    const key = [vehicle, mode, position, !!rack].join('/')
-    if (!layouts.has(key)) layouts.set(key, arrange(length, width, bed, locker, rack))
-    const layout = layouts.get(key)
-    const capacity = layout.length
-    const cages = layout.slice(0, count).map((cage) => ({ ...cage }))
-    const free =
-      length * width - area(bed) - area(locker) - area(rack) - cages.reduce((sum, cage) => sum + area(cage), 0)
-    return {
-      length,
-      width,
-      bed,
-      locker,
-      ...(rack ? { rack } : {}),
-      cages,
-      free,
-      capacity,
-      fits: count <= capacity,
-    }
-  }
-
   const tile = 12
   const ink = '#071422'
   const steel = '#9cb5c2'
@@ -317,13 +242,13 @@
     if (vehicle === 'none') return '<p class="note">车已交割。寄存物品随下次提车取回。</p>'
     const { bed, locker, length, width } = layout
     const cages = placed || layout.cages
-    const dx = (length - vehicles.thin[0]) * tile
-    const dy = Math.max(0, width - vehicles.thin[1]) * tile
+    const dx = (length - shortVan[0]) * tile
+    const dy = Math.max(0, width - shortVan[1]) * tile
     const top = (116 + dy - width * tile) / 2
     let deck = floorGrid(layout)
-    const labels = ['货厢俯视图，尾门在右', '净长' + length * 20 + '厘米，净宽' + width * 20 + '厘米']
+    const labels = ['货厢俯视图，尾门在右', '净长' + length * cellCm + '厘米，净宽' + width * cellCm + '厘米']
     function place({ x, y, w, h }, label, art) {
-      const size = `${w * 20} × ${h * 20} 厘米`
+      const size = `${w * cellCm} × ${h * cellCm} 厘米`
       deck += at(
         x * tile,
         y * tile,
@@ -336,8 +261,8 @@
       )
     }
     if (bed) {
-      place(bed, beds[mode][2], bedding(mode, bed.w * tile, bed.h * tile))
-      labels.push('左上' + beds[mode][2])
+      place(bed, labelsByMode[mode], bedding(mode, bed.w * tile, bed.h * tile))
+      labels.push('左上' + labelsByMode[mode])
     }
     if (locker) {
       place(locker, '工具箱', toolbox())

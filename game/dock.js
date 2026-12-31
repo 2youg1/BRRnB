@@ -1,10 +1,9 @@
 ;(() => {
   'use strict'
+  const { blocks, cage: shape, plan: cargoPlan } = require('./cargo-space.js')
 
   const tags = ['一卸', '二卸', '三卸']
   const marks = ['左', '中', '右']
-  const shape = (x, y, turn) => ({ x, y, w: turn ? 4 : 6, h: turn ? 6 : 4 })
-  const overlap = (a, b) => a.y < b.y + b.h && b.y < a.y + a.h
   const guard = (ok, reason = '这趟货和台账对不上。') => {
     if (!ok) throw new Error(reason)
   }
@@ -83,18 +82,18 @@
       ring: draw(3),
       lid: (i + offset) % j.count,
     }))
-    const deck = Cargo.plan(s.bed, s.locker, j.count, Garage.model(s), s.retrofit?.rail)
+    const deck = cargoPlan(s.bed, s.locker, j.count, Garage.model(s), s.retrofit?.rail)
     const wet = j.rig?.wet ?? false
     return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
   }
   function blocked(p, i) {
     const r = p.boxes[i]
-    return p.boxes.findIndex((b) => b && b.x >= r.x + r.w && overlap(b, r))
+    return p.boxes.findIndex((b) => b && b.x >= r.x + r.w && blocks(r, b))
   }
   function fit(p, r) {
     const { length, width, bed, locker } = p.plan
     if (r.x < 0 || r.y < 0 || r.x + r.w > length || r.y + r.h > width) return '有一角还在车外。'
-    const stops = (b) => b && overlap(r, b) && b.x + b.w > r.x
+    const stops = (b) => blocks(r, b)
     if (stops(bed)) return '这边蹭着寝具了。'
     if (stops(p.plan.rack)) return '电源尾架挡着，往另一侧让一让。'
     if (stops(locker)) return '这条线上有工具箱，推不过去。'
