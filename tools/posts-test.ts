@@ -1,20 +1,22 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import { restored as restoreState, jsonCopy, required } from './service.ts'
+
 const { Blocks, Workdesk, Workload } = runtime
-const { through } = require('./follow-route.ts').default
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { Trades: T, Dispatch: D } = runtime
 
-function step(s, ...args) {
+function step(s: State, ...args: WorldCommand) {
   const r = W.step(s, ...args)
-  assert.equal(r.error, undefined, args + ' ' + r.error)
-  assert.ok(W.validSave(JSON.parse(JSON.stringify(r.s))))
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
+  assert.ok(W.validSave(jsonCopy(r.s)))
   return r.s
 }
-function at(seed, z = 0, day = 6, h = 450, tier = 2) {
+function at(seed: number, z = 0, day = 6, h = 450, tier = 2) {
   const t = (day - 1) * W.D + h * 60
-  return W.restore({
+  return restoreState({
     ...step(W.create(seed), 'leave'),
     t,
     loc: z,
@@ -27,34 +29,36 @@ function at(seed, z = 0, day = 6, h = 450, tier = 2) {
     access: { addressUntil: 100, soil: 0 },
   })
 }
-function denied(s, z) {
+function denied(s: State, z: number | string) {
   const record = JSON.stringify(s)
   assert.ok(W.step(s, 'dispatch', 'call', z).error)
   assert.equal(record, JSON.stringify(s))
 }
-function arrive(s, z) {
+function arrive(s: State, z: number) {
   const a = through(step, step(s, 'travel', z))
   return Blocks.hubs[z] ? step(a, 'floor', 0) : a
 }
 const ui = {
+  label: (x: string) => x,
+  fee: String,
   travel: () => '',
   act: () => '',
-  row: (go, ...text) => go + ' ' + text.join(' '),
+  row: (go: string, ...text: string[]) => go + ' ' + text.join(' '),
   line: () => '',
-  primary: (id) => id,
-  note: (t) => t,
-  timeLeft: (n) => n,
+  primary: (id: string) => id,
+  note: (t: string) => t,
+  timeLeft: String,
 }
 for (const [seed, z] of [
   [2030, 1],
   [17, 8],
-]) {
+] as const) {
   const s = at(seed)
   const before = JSON.stringify(s)
   const shift = T.trip(s, z)
   const old = D.published(s, z)
-  assert.ok(old.open && old.stale && !old.phone)
-  assert.equal(old.at, 4 * W.D + 9 * W.H)
+  assert.ok(required(old).open && required(old).stale && !required(old).phone)
+  assert.equal(required(old).at, 4 * W.D + 9 * W.H)
   assert.equal(shift.report, 450 + shift.road.min + shift.upstairs)
   assert.equal(shift.net, shift.pay - shift.cost)
   assert.ok(Workdesk.trade(s, ui, z).includes('dispatch:call:' + z))
@@ -62,24 +66,25 @@ for (const [seed, z] of [
   assert.equal(before, JSON.stringify(s))
   const direct = arrive(s, z)
   const refused = W.step(direct, 'clockin', z)
-  assert.match(refused.error, /今天不加人/)
+  assert.match(required(refused.error), /今天不加人/)
   assert.equal(direct.t - s.t, (shift.road.min + shift.upstairs) * 60)
   assert.equal(s.l.cash - direct.l.cash, shift.advance * 100)
   const called = step(s, 'dispatch', 'call', String(z))
   const answered = D.published(called, z)
-  assert.ok(answered.phone && !answered.stale && !answered.open)
+  assert.ok(required(answered).phone && !required(answered).stale && !required(answered).open)
+  assert(answered != null)
   assert.equal(answered.reason, refused.error)
   assert.equal(answered.at, called.t)
   assert.equal(called.t - s.t, 4 * 60)
   assert.ok(s.p.charge - called.p.charge >= D.phone(s, z).energy)
   assert.equal(called.l.cash, s.l.cash)
   assert.equal(called.job, null)
-  const restored = W.restore(JSON.parse(JSON.stringify(called)))
+  const restored = restoreState(jsonCopy(called))
   assert.deepEqual(D.published(restored, z), answered)
   assert.equal(W.step(arrive(restored, z), 'clockin', z).error, refused.error)
   assert.ok(D.clue(step(restored, 'travel', z), z).includes(answered.reason))
   assert.equal(D.clue(step(s, 'travel', z), z), '')
-  assert.equal(D.published({ ...s, t: 5 * W.D + 9 * W.H }, z).reason, refused.error)
+  assert.equal(required(D.published({ ...s, t: 5 * W.D + 9 * W.H }, z)).reason, refused.error)
   const dayAfter = { ...called, t: called.t + W.D, subs: { jobs: { tier: 1, until: called.t + 2 * W.D } } }
   assert.equal(D.published(dayAfter, z), null)
   assert.equal(D.published({ ...called, subs: {} }, z), null)
@@ -89,11 +94,11 @@ for (const [seed, z] of [
 }
 const early = at(2030, 0, 6, 450, 1)
 assert.equal(D.published(early, 1), null)
-assert.ok(D.published(step(early, 'dispatch', 'call', 1), 1).phone)
+assert.ok(required(D.published(step(early, 'dispatch', 'call', 1), 1)).phone)
 for (const z of [0, -1, 24, 'bad', '08']) denied(early, z)
 denied({ ...early, subs: {} }, 1)
 denied({ ...early, p: { ...early.p, charge: 0 } }, 1)
-denied({ ...early, l: { ...early.l, bill: { arrears: 5 } } }, 1)
+denied(Object.assign({ ...early }, { l: { ...early.l, bill: { arrears: 5 } } }), 1)
 const raw = at(2030, 22, 25, 500)
 const tired = {
   ...raw,
@@ -101,19 +106,22 @@ const tired = {
   tank: { id: 'thin-0', raw: 49, last: raw.t - 3 * W.H, prime: 0 },
 }
 const call = step(tired, 'dispatch', 'call', 17)
-assert.ok(D.published(call, 17).open)
+assert.ok(required(D.published(call, 17)).open)
 assert.ok(!Workload.permitted(call, 17))
 assert.equal(Workdesk.trade(call, ui, 17), Workdesk.trade({ ...call, workload: Workload.create() }, ui, 17))
 const arrival = arrive(call, 17)
-assert.match(W.step(arrival, 'clockin', 17).error, /看串了/)
+assert.match(required(W.step(arrival, 'clockin', 17).error), /看串了/)
 const late = at(2030, 0, 1, 9 * 60 + 58)
 const closed = step(late, 'dispatch', 'call', 1)
-assert.ok(!D.published(closed, 1).open)
-assert.match(D.published(closed, 1).reason, /已收/)
+assert.ok(!required(D.published(closed, 1)).open)
+assert.match(required(D.published(closed, 1)).reason, /已收/)
 const v = at(17, 0, 1, 600)
 const j = W.orders(v).find((a) => a.type === 'clean')
-const order = T.freight(v, j)
+const order = T.freight(v, required(j))
+assert(order.haul.energy != null)
+assert(order.road.energy != null)
 assert.equal(order.road.energy.to, order.haul.energy.from)
+assert(j != null)
 assert.equal(order.advance, order.road.fee + order.haul.fee + j.cost)
 assert.equal(order.net, j.gross - j.cost - order.road.energy.total - order.haul.energy.total)
 assert.equal(order.minutes, order.road.min + order.wait + order.load + order.drive)
@@ -132,25 +140,27 @@ for (const { zone, name } of T.all) {
   assert.ok(ad.includes(name))
   assert.doesNotMatch(ad, /容易出错|明早手上|返工风险|undefined/)
   assert.equal(Workdesk.trade(tired, ui, zone), ad)
-  posts.add(ad.match(/([^。>]+。)返工扣件钱/)[1])
+  posts.add(required(ad.match(/([^。>]+。)返工扣件钱/))[1])
 }
 assert.equal(posts.size, T.all.length)
 try {
   const depot = at(2030)
   for (const snow of [false, true]) {
-    runtime.W = {
-      ...W,
-      weather: () => ({ sky: snow ? '大雪' : '多云' }),
-      forecast: () => ({ sky: snow ? '晴' : '小雪', storm: !snow }),
-    }
+    Object.assign(runtime, {
+      W: {
+        ...W,
+        weather: () => ({ sky: snow ? '大雪' : '多云' }),
+        forecast: () => ({ sky: snow ? '晴' : '小雪', storm: !snow }),
+      },
+    })
     assert.equal(Workdesk.depot(depot).includes('wd-flurry'), snow)
   }
 } finally {
-  runtime.W = W
+  Object.assign(runtime, { W })
 }
 const end = at(17, 0, 99, 480)
 const lock = W.orders(end).find((a) => a.type === 'lock' && a.from === 0)
-assert.match(T.freight(end, lock).payday, /季后应收/)
+assert.match(T.freight(end, required(lock)).payday, /季后应收/)
 console.log(
   'Two old notices, two calls and four commutes, late answer, fatigue refusal, subscription, saved calls and route costs passed.'
 )

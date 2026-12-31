@@ -1,35 +1,42 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { required } from './service.ts'
+
 const { W, Slot } = runtime
 const { Mixology: M, Venues, Hydration } = runtime
 const { H, D } = W
 function base(loc = 2, t = 18 * H, seed = 2030) {
   const s = W.step(W.create(seed), 'leave').s
-  s.hydration.urge = 98
+  required(s.hydration).urge = 98
   return Object.assign(s, { t, loc, lastMeal: t, lastRest: t - 7 * H })
 }
-const read = (s) => Slot.decode(JSON.stringify(s))
-function act(s, ...args) {
+const read = (s: unknown) => Slot.decode(JSON.stringify(s))
+function act(s: State, ...args: [action: string, value?: string | number]) {
   const old = structuredClone(s)
   const next = W.step(s, 'bar', ...args)
-  assert.equal(next.error, undefined, args.join(' ') + ' ' + next.error)
+  assert.equal(next.error, undefined, JSON.stringify(args) + ' ' + next.error)
   assert.deepEqual(s, old)
   const loaded = read(next.s)
-  assert.ok(loaded, args.join(' '))
-  assert.deepEqual(W.step(read(s), 'bar', ...args).s, next.s)
+  assert.ok(loaded, JSON.stringify(args))
+  assert.deepEqual(W.step(required(read(s)), 'bar', ...args).s, next.s)
   return loaded
 }
-function reject(s, ...args) {
+function reject(s: State, ...args: WorldCommand) {
   const before = structuredClone(s)
   const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  assert.ok(r.error, JSON.stringify(args))
   assert.equal(r.s, s)
   assert.deepEqual(before, s)
   assert.deepEqual(r.events, [])
 }
 const start = act(base(), 'take')
-const cup = (s) => M.replay(s.barShift, M.ticket(s)).cup
+function bar(s: State) {
+  const p = required(s.barShift)
+  assert(!p.customer)
+  return p
+}
+const cup = (s: State) => required(M.replay(bar(s), required(M.ticket(s)))).cup
 assert.ok(Hydration.urge(start) >= 98)
 for (const [action, key] of [
   ['gauge', 'gin.00'],
@@ -48,7 +55,7 @@ for (const [action, key] of [
   ['prepare', 'towel'],
   ['dress', 'olive'],
   ['finish', '35'],
-])
+] as const)
   reject(start, 'bar', action, key)
 const measured = act(start, 'gauge', 'gin.55')
 assert.equal(Hydration.urge(measured), 0)
@@ -65,7 +72,7 @@ for (const [action, key] of [
   ['lift', ''],
   ['mix', 'stir'],
   ['spill', 'dry.60'],
-])
+] as const)
   reject(measured, 'bar', action, key)
 const fixed = act(measured, 'adjust', 'gin.60')
 assert.equal(fixed.t, measured.t + 15)
@@ -84,21 +91,21 @@ for (const command of [
   ['care', 'toilet'],
   ['habit', 'bar', 'martini'],
   ['bar', 'take'],
-])
+] as const)
   reject(fixed, ...command)
 const part = act(fixed, 'pour', 'gin.60')
 reject(part, 'bar', 'pour', 'gin.60')
 reject(part, 'bar', 'turn', 'stir.2')
 const old = structuredClone(part)
-old.barShift.steps = [['pour', 'gin.60']]
-old.barShift.at += 15
-delete old.barShift.rail
+bar(old).steps = [['pour', 'gin.60']]
+bar(old).at += 15
+delete bar(old).rail
 const legacy = read(old)
 assert.ok(legacy)
 assert.deepEqual(cup(legacy).poured, { gin: 60 })
 reject(legacy, 'bar', 'pour', 'dry.10')
 const resume = act(legacy, 'gauge', 'dry.10')
-assert.equal(resume.barShift.rail, 1)
+assert.equal(bar(resume).rail, 1)
 const iced = act(part, 'ice', 'stir.chips')
 const cleared = cup(act(iced, 'lift'))
 assert.equal(cleared.ice, '')
@@ -118,7 +125,7 @@ for (const [op, key] of [
   ['ice', 'stir.chips'],
   ['finish', '35'],
   ['lift', ''],
-])
+] as const)
   reject(open, 'bar', op, key)
 const cold = act(open, 'turn', 'stir.2')
 reject(cold, 'bar', 'turn', 'stir.1')
@@ -132,8 +139,8 @@ assert.equal(lifted.t, short.t + 60)
 assert.equal(cup(lifted).power, 0)
 assert.equal(cup(lifted).ice, '')
 assert.equal(cup(lifted).poured.gin, 60)
-const add = (s, key) => act(act(s, 'gauge', key), 'pour', key)
-const stir = (s, kind = 'block') =>
+const add = (s: State, key: string) => act(act(s, 'gauge', key), 'pour', key)
+const stir = (s: State, kind = 'block') =>
   act(act(act(act(s, 'ice', 'stir.' + kind), 'turn', 'stir.2'), 'turn', 'stir.2'), 'mix', 'stir')
 const exact = add(lifted, 'dry.10')
 const topUp = act(stir(act(measured, 'pour', 'gin.55')), 'lift')
@@ -152,8 +159,8 @@ reject(returned, 'bar', 'finish', '35')
 const glass = act(returned, 'dress', 'olive')
 assert.equal(cup(glass).rim, 'olive')
 const q = M.ticket(glass)
-assert.equal(q.goal, 45)
-assert.equal(M.landing(q, cup(glass), 35), 45)
+assert.equal(required(q).goal, 45)
+assert.equal(M.landing(required(q), cup(glass), 35), 45)
 for (const key of ['olive', '35.0', '+35', '035', '36', '-5', '101', ' 35', '35 '])
   reject(glass, 'bar', 'finish', key)
 reject(glass, 'bar', 'prepare', 'screen')
@@ -183,13 +190,14 @@ for (const patch of [
   { rail: undefined },
   { rail: '0' },
   { extra: 1 },
-  { steps: [...glass.barShift.steps, ['finish', '35']] },
-  { steps: [...glass.barShift.steps, ['quit', '']] },
+  { steps: [...bar(glass).steps, ['finish', '35']] },
+  { steps: [...bar(glass).steps, ['quit', '']] },
 ])
   assert.equal(read({ ...glass, barShift: { ...glass.barShift, ...patch } }), null)
 const roof = act(base(3), 'take')
 let shot = add(add(add(roof, 'rum.60'), 'lime.20'), 'sugar.2')
 const skyline = M.ticket(shot)
+assert(skyline != null)
 assert.equal(skyline.roof, true)
 shot = act(shot, 'ice', 'shake.' + skyline.ice)
 for (let i = 0; i < skyline.beat; i++) shot = act(shot, 'turn', 'shake.1')
@@ -204,6 +212,7 @@ assert.equal(wind.l.cash, shutter.l.cash)
 assert.equal(wind.l.cash, roof.l.cash + 1100)
 const fizz = act(base(2, D + 18 * H), 'take')
 const spritz = M.ticket(fizz)
+assert(spritz != null)
 assert.equal(spritz.id, 'spritz')
 let chilled = act(add(fizz, 'aperol.60'), 'ice', 'build.' + spritz.ice)
 for (let i = 0; i < spritz.beat; i++) chilled = act(chilled, 'turn', 'build.1')
@@ -219,10 +228,11 @@ const dawn = act(base(2, D - 255), 'take')
 const mid = act(dawn, 'gauge', 'gin.5')
 assert.equal(mid.t, D)
 assert.deepEqual(M.ticket(mid), M.ticket(dawn))
-assert.equal(M.ticket(mid).id, 'martini')
+assert.equal(required(M.ticket(mid)).id, 'martini')
 const last = act(base(2, D + 6000), 'take')
-function closing(extra) {
+function closing(extra: number) {
   const order = M.ticket(last)
+  assert(order != null)
   const adjustments = 29 - order.beat + extra
   let s = act(last, 'gauge', adjustments % 2 ? 'gin.55' : 'gin.60')
   for (let i = adjustments; i; i--) s = act(s, 'adjust', i % 2 ? 'gin.60' : 'gin.55')

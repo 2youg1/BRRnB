@@ -1,28 +1,35 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import ride from './follow-route.ts'
+import * as retailService from './retail-service.ts'
+import { jsonCopy as copy, required } from './service.ts'
+
 const { Metabolism, Moisture } = runtime
 
-const assert = require('node:assert/strict')
-const ride = require('./follow-route.ts').default
 const { W } = runtime
 const { Pantry: P, Supply } = runtime
 const { D, H } = W
-const copy = (s) => JSON.parse(JSON.stringify(s))
-const ui = { row: (id, ...cells) => id + cells.join(' '), line: (a, b) => a + b, note: (x) => x, label: (x) => x }
-const api = { ...W, note: (s, title, text) => s.history.push({ at: s.t, title, text }) }
+const ui = {
+  row: (id: string, ...cells: string[]) => id + cells.join(' '),
+  line: (a: string, b: string) => a + b,
+  note: (x: string) => x,
+  label: (x: string) => x,
+}
+const api = { ...W, note: (s: State, title: string, text: string) => s.history.push({ at: s.t, title, text }) }
 function setup() {
   const s = { ...W.create(2030, 'ice'), loc: 5, meals: 0, started: 0 }
   delete s.pantry
   return s
 }
 
-function step(s, ...args) {
-  const r = require('./retail-service.ts').play(s, ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' · ' + r.error)
+function step(s: State, ...args: WorldCommand) {
+  const r = retailService.play(s, ...args)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' · ' + r.error)
   assert.ok(P.valid(r.s))
   return r.s
 }
-function denied(s, ...args) {
+function denied(s: State, ...args: WorldCommand) {
   const before = structuredClone(s)
   const r = W.step(s, ...args)
   assert.ok(r.error)
@@ -61,12 +68,12 @@ function expiry() {
   assert.ok(P.valid(s))
   s.eaten.push({ at: s.t, label: '便当' })
   P.meal(s, '便当')
-  assert.equal(s.eaten.at(-1).batch, short.id)
+  assert.equal(required(s.eaten.at(-1)).batch, short.id)
   assert.equal(s.meals, 5)
-  assert.equal(s.pantry.lots[0].qty, 1)
+  assert.equal(required(s.pantry).lots[0].qty, 1)
   assert.ok(P.valid(s))
   const malformed = copy(s)
-  malformed.pantry.lots[1].id = short.id
+  required(malformed.pantry).lots[1].id = short.id
   assert.equal(P.valid(malformed), false)
   for (const [key, value] of Object.entries({
     until: s.t - 1,
@@ -76,11 +83,11 @@ function expiry() {
     born: s.t + 1,
   })) {
     const bad = copy(s)
-    bad.pantry.lots[0][key] = value
+    Object.assign(required(bad.pantry).lots[0], { [key]: value })
     assert.equal(P.valid(bad), false, key)
   }
   assert.equal(P.valid({ ...s, meals: 6 }), false)
-  assert.equal(P.valid({ ...s, pantry: { ...s.pantry, served: { at: s.t, id: 9999 } } }), false)
+  assert.equal(P.valid({ ...s, pantry: { ...required(s.pantry), served: { at: s.t, id: 9999 } } }), false)
   s.t = short.until - 8 * H
   P.tick(s, api)
   const same = structuredClone(s)
@@ -90,6 +97,7 @@ function expiry() {
   s.t = short.until
   P.expire(s, api)
   assert.equal(s.meals, 4)
+  assert(s.pantry != null)
   assert.equal(s.pantry.waste, 1)
   assert.equal(s.pantry.lots[0].id, first.id)
   assert.ok(P.valid(s))
@@ -115,12 +123,16 @@ function batches() {
       acquired += n
     }
     if (h % 11 === 0 && s.meals) {
-      const due = Math.min(...s.pantry.lots.map((x) => x.until))
-      const expected = Math.min(...s.pantry.lots.filter((x) => x.until === due).map((x) => x.id))
+      const due = Math.min(...required(s.pantry).lots.map((x) => x.until))
+      const expected = Math.min(
+        ...required(s.pantry)
+          .lots.filter((x) => x.until === due)
+          .map((x) => x.id)
+      )
       assert.ok(P.consume(s))
       s.eaten.push({ at: s.t, label: '便当' })
       P.meal(s, '便当')
-      assert.equal(s.eaten.at(-1).batch, expected)
+      assert.equal(required(s.eaten.at(-1)).batch, expected)
       opened++
     }
     const prediction = P.countAt(s, s.t + H)
@@ -132,18 +144,19 @@ function batches() {
     }
     assert.ok(s.meals >= prediction)
     assert.deepEqual(s.pantry, frozen.pantry)
+    assert(s.pantry != null)
     assert.equal(opened + s.meals + s.pantry.waste, acquired)
     assert.ok(P.valid(s))
   }
-  assert.ok(s.pantry.waste > 0 && opened > 0 && lastId > 30)
+  assert.ok(required(s.pantry).waste > 0 && opened > 0 && lastId > 30)
 }
 
-function storage(mode) {
+function storage(mode: string) {
   const s = setup()
   P.add(s, 14)
-  if (mode.includes('walk')) s.garage = { type: 'none' }
-  s.pantry.bag = mode.includes('bag')
-  s.pantry.box = mode.includes('box')
+  if (mode.includes('walk')) runtime.Garage.ensure(s).type = 'none'
+  required(s.pantry).bag = mode.includes('bag')
+  required(s.pantry).box = mode.includes('box')
   const prediction = P.countAt(s, s.t + 7 * D)
   for (let n = 0; n < 168; n++) {
     s.t += H
@@ -152,11 +165,16 @@ function storage(mode) {
     assert.ok(P.valid(s))
   }
   assert.ok(s.meals >= prediction)
-  const last = s.pantry.lots[0]
-  return { mode, remaining: s.meals, waste: s.pantry.waste, left: last ? Math.round((last.until - s.t) / 60) : 0 }
+  const last = required(s.pantry).lots[0]
+  return {
+    mode,
+    remaining: s.meals,
+    waste: required(s.pantry).waste,
+    left: last ? Math.round((last.until - s.t) / 60) : 0,
+  }
 }
 
-function meals(schedule) {
+function meals(schedule: (d: number, h: number) => string | null | undefined) {
   const s = setup()
   s.t = s.started = 0
   s.blue = 1
@@ -173,7 +191,7 @@ function meals(schedule) {
       P.meal(s, label)
     }
     P.tick(s, api)
-    if (hour === 6) log.push({ strain: s.pantry.strain, blue: s.blue, recovery: P.recovery(s) })
+    if (hour === 6) log.push({ strain: required(s.pantry).strain, blue: s.blue, recovery: P.recovery(s) })
   }
   const health = P.nutrition(s)
   assert.equal(P.valid(s), true)
@@ -181,8 +199,9 @@ function meals(schedule) {
 }
 
 function nutrition() {
-  const balanced = (d, h) => ({ 8: '便当', 12: '热汤面', 18: '蒸蛋与茄子饭' })[h]
-  const plain = (d, h) => ([8, 12, 18].includes(h) ? '热汤面' : null)
+  const menu: Record<number, string> = { 8: '便当', 12: '热汤面', 18: '蒸蛋与茄子饭' }
+  const balanced = (_d: number, h: number) => menu[h]
+  const plain = (_d: number, h: number) => ([8, 12, 18].includes(h) ? '热汤面' : null)
   const enough = meals(balanced)
   const repeat = meals(plain)
   const change = meals((d, h) => (d < 7 ? plain(d, h) : balanced(d, h)))
@@ -192,11 +211,11 @@ function nutrition() {
   assert.ok(same.health.plain && same.blue > enough.blue)
   assert.ok(!repeat.health.plain && repeat.blue > enough.blue)
   assert.equal(repeat.log[1].strain, 0)
-  assert.ok(repeat.log.at(-1).recovery < enough.log.at(-1).recovery)
-  assert.ok(repeat.log.at(-1).recovery >= 0.84)
-  assert.equal(change.log.at(-1).strain, 0)
+  assert.ok(required(repeat.log.at(-1)).recovery < required(enough.log.at(-1)).recovery)
+  assert.ok(required(repeat.log.at(-1)).recovery >= 0.84)
+  assert.equal(required(change.log.at(-1)).strain, 0)
   assert.equal(change.blue, enough.blue)
-  assert.equal(meals(() => null).log.at(-1).strain, 0)
+  assert.equal(required(meals(() => null).log.at(-1)).strain, 0)
 }
 
 function shop() {
@@ -225,9 +244,10 @@ function shop() {
   s = step(s, 'pantry', 'plate', 'egg')
   assert.equal(s.t - previous, 15 * 60)
   assert.equal(s.meals, 1)
-  assert.equal(s.eaten.at(-1).label, '便当')
-  assert.ok(s.eaten.at(-1).batch > 0)
-  assert.ok(s.pantry.snacks.at(-1).batch > 0)
+  assert.equal(required(s.eaten.at(-1)).label, '便当')
+  assert.ok(required(required(s.eaten.at(-1)).batch) > 0)
+  assert(s.pantry != null)
+  assert.ok(required(s.pantry.snacks.at(-1)).batch > 0)
   assert.equal(s.pantry.lots.length, 1)
   denied(s, 'pantry', 'plate', 'egg')
   s = step(s, 'pantry', 'buy', 'fruit')
@@ -238,22 +258,23 @@ function shop() {
   assert.equal(P.nutrition(s).seen[2], 1)
   s = step(s, 'care', 'meal')
   assert.equal(s.meals, 0)
-  assert.ok(s.eaten.at(-1).batch > 0)
+  assert.ok(required(required(s.eaten.at(-1)).batch) > 0)
   s = step(s, 'pantry', 'bag')
   s = step(s, 'pantry', 'box')
   denied(s, 'pantry', 'bag')
   denied(s, 'pantry', 'box')
-  assert.ok(s.pantry.bag && s.pantry.box)
+  assert.ok(required(s.pantry).bag && required(s.pantry).box)
   const empty = copy(s)
   const amount = Supply.quote(empty, 'fruit', 5).stock
   if (amount) Supply.remove(empty, 'fruit', empty.loc, amount)
   denied(empty, 'pantry', 'buy', 'fruit')
   denied({ ...s, l: { ...s.l, cash: 0 } }, 'pantry', 'buy', 'veg')
   s = step(s, 'pantry', 'buy', 'veg')
+  assert(s.pantry != null)
   const soon = s.pantry.lots.find((x) => x.key === 'veg')
-  soon.until = s.t + 120
+  required(soon).until = s.t + 120
   s = step(s, 'wait', 30)
-  assert.equal(s.pantry.waste, 1)
+  assert.equal(required(s.pantry).waste, 1)
   assert.ok(W.validSave(copy(s)))
   denied(s, 'pantry', 'eat', 'veg')
 }
