@@ -31,7 +31,7 @@ type State = Omit<WorldState, 'barShift'> & {
 }
 type Method = 'build' | 'stir' | 'shake' | 'blend'
 type Measure = Record<string, number>
-type Recipe = {
+export type Recipe = {
   mix: Method
   prep?: Measure
   parts: Measure
@@ -54,7 +54,7 @@ export type Beverage = {
   nutrients: Nutrients
   recipe?: Recipe
 }
-type Cup = {
+export type Cup = {
   phase: 'prep' | 'parts' | 'top' | 'serve' | 'ask'
   poured: Measure
   trim: boolean
@@ -96,6 +96,135 @@ type Services = {
   }
   Metabolism: { gate(s: State, v: Beverage): string; locked(s: State): boolean; stop(s: State): string }
   Workload: { permitted(s: State, task: string): string }
+}
+export const recipes: Record<string, Recipe> = {
+  daiquiri: {
+    parts: { rum: 60, lime: 20, sugar: 2 },
+    mix: 'shake',
+    rim: 'lime',
+    glass: 'coupe',
+    color: '#dfed9c',
+    hint: '先把细砂糖化开，摇好滤进冰镇杯。',
+  },
+  negroni: {
+    parts: { gin: 30, campari: 30, red: 30 },
+    mix: 'stir',
+    rim: 'orange',
+    glass: 'rocks',
+    color: '#ed4a34',
+    hint: '三样等量，沿着杯壁搅，别把冰敲碎。',
+  },
+  tonic: {
+    parts: { gin: 50 },
+    mix: 'build',
+    top: { tonic: 150 },
+    rim: 'lemon',
+    glass: 'tall',
+    color: '#96dbde',
+    hint: '店里金酒兑三倍汤力水，贴杯壁慢慢倒。',
+  },
+  martini: {
+    parts: { gin: 60, dry: 10 },
+    mix: 'stir',
+    rim: 'olive',
+    glass: 'v',
+    color: '#d3e2ca',
+    hint: '用干味美思。客人要的是一杯透亮的酒。',
+  },
+  spritz: {
+    parts: { aperol: 60 },
+    mix: 'build',
+    top: { prosecco: 90, soda: 30 },
+    rim: 'slice',
+    glass: 'wine',
+    color: '#ff853c',
+    hint: '大酒杯里装满冰。气泡最后加，轻轻带一下。',
+  },
+  margarita: {
+    parts: { tequila: 50, triple: 20, lime: 15 },
+    mix: 'shake',
+    rim: 'salt',
+    glass: 'coupe',
+    color: '#eeda83',
+    hint: '滤进备好的半圈盐边杯，留一边尝原味。',
+  },
+  manhattan: {
+    parts: { rye: 50, red: 20, bitters: 1 },
+    mix: 'stir',
+    rim: 'cherry',
+    glass: 'v',
+    color: '#d86e3c',
+    hint: '一振苦精就够。搅冷后把冰滤掉。',
+  },
+  sour: {
+    parts: { bourbon: 45, lemon: 25, syrup: 20 },
+    mix: 'shake',
+    rim: 'cherry',
+    glass: 'rocks',
+    color: '#f7c65a',
+    hint: '这家不加蛋白。大力摇出一层细泡。',
+  },
+  cosmo: {
+    parts: { citron: 40, triple: 15, lime: 15, berry: 30 },
+    mix: 'shake',
+    rim: 'orange',
+    glass: 'v',
+    color: '#ec6188',
+    hint: '认清柠檬伏特加的瓶签。摇好后滤冰。',
+  },
+  colada: {
+    parts: { rum: 50, coconut: 30, pineapple: 50 },
+    mix: 'blend',
+    rim: 'pineapple',
+    glass: 'wine',
+    color: '#ffe4a2',
+    hint: '放进搅拌机，和碎冰一起打到绵密。',
+  },
+  mojito: {
+    prep: { mint: 6, sugar: 2, lime: 20 },
+    parts: { rum: 45 },
+    mix: 'build',
+    top: { soda: 80 },
+    rim: 'sprig',
+    glass: 'tall',
+    color: '#b0e586',
+    hint: '轻压薄荷出香，再加朗姆和碎冰。',
+  },
+  old: {
+    prep: { cube: 1, bitters: 2, water: 5 },
+    parts: { bourbon: 45 },
+    mix: 'stir',
+    rim: 'orange',
+    glass: 'rocks',
+    color: '#ed9038',
+    hint: '用苦精和水浸透方糖，捣开再添冰和酒。',
+  },
+  mary: {
+    parts: { vodka: 45, tomato: 90, lemon: 15, sauce: 2 },
+    mix: 'stir',
+    rim: 'celery',
+    glass: 'tall',
+    color: '#de4834',
+    hint: '番茄汁轻轻搅匀。调味罐里有芹菜盐和胡椒。',
+  },
+  island: {
+    parts: { vodka: 15, tequila: 15, rum: 15, gin: 15, triple: 15, lemon: 30, syrup: 20 },
+    mix: 'build',
+    top: { cola: 60 },
+    rim: 'lime',
+    glass: 'tall',
+    color: '#c0783e',
+    hint: '五瓶酒各半量杯，最后用可乐补出茶色。',
+  },
+  mule: {
+    parts: { vodka: 45, lime: 10 },
+    mix: 'build',
+    top: { ginger: 120 },
+    rim: 'lime',
+    glass: 'mug',
+    color: '#efb963',
+    hint: '铜杯加冰，姜汁啤酒开了瓶就倒。',
+  },
 }
 export function createMixology(services: Services) {
   const bottles: Record<string, [string, string, string?]> = {
@@ -144,135 +273,6 @@ export function createMixology(services: Services) {
     pineapple: '菠萝片',
     celery: '芹菜盐和胡椒',
     slice: '橙片',
-  }
-  const recipes: Record<string, Recipe> = {
-    daiquiri: {
-      parts: { rum: 60, lime: 20, sugar: 2 },
-      mix: 'shake',
-      rim: 'lime',
-      glass: 'coupe',
-      color: '#dfed9c',
-      hint: '先把细砂糖化开，摇好滤进冰镇杯。',
-    },
-    negroni: {
-      parts: { gin: 30, campari: 30, red: 30 },
-      mix: 'stir',
-      rim: 'orange',
-      glass: 'rocks',
-      color: '#ed4a34',
-      hint: '三样等量，沿着杯壁搅，别把冰敲碎。',
-    },
-    tonic: {
-      parts: { gin: 50 },
-      mix: 'build',
-      top: { tonic: 150 },
-      rim: 'lemon',
-      glass: 'tall',
-      color: '#96dbde',
-      hint: '店里金酒兑三倍汤力水，贴杯壁慢慢倒。',
-    },
-    martini: {
-      parts: { gin: 60, dry: 10 },
-      mix: 'stir',
-      rim: 'olive',
-      glass: 'v',
-      color: '#d3e2ca',
-      hint: '用干味美思。客人要的是一杯透亮的酒。',
-    },
-    spritz: {
-      parts: { aperol: 60 },
-      mix: 'build',
-      top: { prosecco: 90, soda: 30 },
-      rim: 'slice',
-      glass: 'wine',
-      color: '#ff853c',
-      hint: '大酒杯里装满冰。气泡最后加，轻轻带一下。',
-    },
-    margarita: {
-      parts: { tequila: 50, triple: 20, lime: 15 },
-      mix: 'shake',
-      rim: 'salt',
-      glass: 'coupe',
-      color: '#eeda83',
-      hint: '滤进备好的半圈盐边杯，留一边尝原味。',
-    },
-    manhattan: {
-      parts: { rye: 50, red: 20, bitters: 1 },
-      mix: 'stir',
-      rim: 'cherry',
-      glass: 'v',
-      color: '#d86e3c',
-      hint: '一振苦精就够。搅冷后把冰滤掉。',
-    },
-    sour: {
-      parts: { bourbon: 45, lemon: 25, syrup: 20 },
-      mix: 'shake',
-      rim: 'cherry',
-      glass: 'rocks',
-      color: '#f7c65a',
-      hint: '这家不加蛋白。大力摇出一层细泡。',
-    },
-    cosmo: {
-      parts: { citron: 40, triple: 15, lime: 15, berry: 30 },
-      mix: 'shake',
-      rim: 'orange',
-      glass: 'v',
-      color: '#ec6188',
-      hint: '认清柠檬伏特加的瓶签。摇好后滤冰。',
-    },
-    colada: {
-      parts: { rum: 50, coconut: 30, pineapple: 50 },
-      mix: 'blend',
-      rim: 'pineapple',
-      glass: 'wine',
-      color: '#ffe4a2',
-      hint: '放进搅拌机，和碎冰一起打到绵密。',
-    },
-    mojito: {
-      prep: { mint: 6, sugar: 2, lime: 20 },
-      parts: { rum: 45 },
-      mix: 'build',
-      top: { soda: 80 },
-      rim: 'sprig',
-      glass: 'tall',
-      color: '#b0e586',
-      hint: '轻压薄荷出香，再加朗姆和碎冰。',
-    },
-    old: {
-      prep: { cube: 1, bitters: 2, water: 5 },
-      parts: { bourbon: 45 },
-      mix: 'stir',
-      rim: 'orange',
-      glass: 'rocks',
-      color: '#ed9038',
-      hint: '用苦精和水浸透方糖，捣开再添冰和酒。',
-    },
-    mary: {
-      parts: { vodka: 45, tomato: 90, lemon: 15, sauce: 2 },
-      mix: 'stir',
-      rim: 'celery',
-      glass: 'tall',
-      color: '#de4834',
-      hint: '番茄汁轻轻搅匀。调味罐里有芹菜盐和胡椒。',
-    },
-    island: {
-      parts: { vodka: 15, tequila: 15, rum: 15, gin: 15, triple: 15, lemon: 30, syrup: 20 },
-      mix: 'build',
-      top: { cola: 60 },
-      rim: 'lime',
-      glass: 'tall',
-      color: '#c0783e',
-      hint: '五瓶酒各半量杯，最后用可乐补出茶色。',
-    },
-    mule: {
-      parts: { vodka: 45, lime: 10 },
-      mix: 'build',
-      top: { ginger: 120 },
-      rim: 'lime',
-      glass: 'mug',
-      color: '#efb963',
-      hint: '铜杯加冰，姜汁啤酒开了瓶就倒。',
-    },
   }
   const rounds = [
     ['daiquiri', 'negroni', 'tonic', 'martini', 'spritz'],
