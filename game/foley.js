@@ -334,6 +334,21 @@ function touch(value, s, still = false) {
   else if (k === 'lotteryview')
     tone = a === 'lamp' ? 'clasp' : a === 'bird' ? 'pin' : a === 'hold' ? 'pocket' : 'page'
   else if (k === 'tellerview') tone = a === 'bird' ? 'punch' : 'page'
+  else if (k === 'coach')
+    tone =
+      a === 'tools'
+        ? 'clasp'
+        : a === 'book'
+          ? 'page'
+          : a === 'keys'
+            ? 'tap'
+            : a === 'heat'
+              ? 'dial'
+              : a === 'wire'
+                ? 'pin'
+                : a === 'lift'
+                  ? 'canvas'
+                  : 'hand'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'laundryview') {
     tone = ['brush', 'spray', 'wring'].includes(a)

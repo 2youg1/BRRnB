@@ -107,7 +107,7 @@
   function arrange(s) {
     return [
       '从「我的货厢」看车。图左是车头，右边是尾门。',
-      '<div class="fn-van">' + Cargo.own(s, 0) + '</div>',
+      '<div class="fn-van">' + Cargo.own(s) + '</div>',
       '地板上的一道刻线是二十厘米。',
     ]
   }

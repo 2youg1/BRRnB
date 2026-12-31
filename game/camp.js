@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { moveBedding, checkClearance } = require('../src/fitout.ts')
   const { heaterPanel } = require('../src/berth-heater.ts')
   const { trackVehicle, corners } = require('../src/parking.ts')
   const H = 3600
@@ -309,7 +310,8 @@
       check(!c.rest && (v === 'seat' || v === 'spread' || v === 'lay'), '先把枕头挪开。')
       if (v === 'lay') {
         check(W.folds[s.bed] && !W.spread(s.bed), '车里没收着寝具。')
-        s.bed = W.folds[s.bed]
+        if (!moveBedding(s)) s.bed = W.folds[s.bed]
+        checkClearance(s)
         api.advance(s, 10 + (W.delayFor(s, 'move', 'bed')?.delay || 0), 'handling')
         if (s.airWake || !s.campShift) return
         api.note(s, '放下寝具', W.bedName(s) + (s.odor ? '，垫布摸着湿漉漉的。' : '。'))

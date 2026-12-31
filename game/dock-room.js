@@ -160,7 +160,7 @@
       name,
       '<div class="dk-room dk-' +
         what +
-        '"><canvas aria-hidden="true"></canvas><div class="dk-field"></div>' +
+        '"><canvas class="dk-yard" aria-hidden="true"></canvas><div class="dk-van"><span class="van-status" role="status"></span></div><canvas class="dk-hands" aria-hidden="true"></canvas><div class="dk-field"></div>' +
         heading +
         ticket +
         quit +
@@ -331,9 +331,11 @@
     const root = document.querySelector('.dk-room')
     if (!root || !scene) return
     const m = scene
+    m.model = Motorpool.paintwork(m.s) ? Cargo.rig(m.s, m.p, m.weather) : null
+    m.still = still
     const get = (q) => root.querySelector(q)
     const field = get('.dk-field'),
-      canvas = get('canvas'),
+      canvas = get('.dk-yard'),
       talk = get('.dk-talk'),
       note = get('.dk-note')
     const controller = new AbortController()
@@ -393,9 +395,8 @@
       return { x: ((e.clientX - b.left) * m.w) / b.width, y: ((e.clientY - b.top) * m.h) / b.height }
     }
     const location = (x, y) => {
-      const a = m.deck,
-        r = Dock.shape(0, 0, turn)
-      return bounded(m.q, (x - a.x) / m.cell - r.w / 2, (y - a.y) / m.cell - r.h / 2)
+      const r = Dock.shape(0, 0, turn)
+      return bounded(m.q, ...m.grid.location(x, y, r))
     }
     const inside = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
     const held = (e) => drag && e.pointerId === drag.id
@@ -436,7 +437,7 @@
             ? m.deck.w - 12
             : a.key === 'nudge' || a.key === 'free' || (a.key === 'close' && m.p.shut)
               ? 40
-              : m.door.h * m.van.k * 0.85
+              : m.door.h * 0.85
         a.amount = Math.min(1, Math.max(0, v / range))
       }
       if (a.kind === 'fork' || a.kind === 'position') {

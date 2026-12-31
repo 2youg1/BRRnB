@@ -515,7 +515,12 @@
       ui.act('camp:leave', leave, 'cp-leave cp-handle') +
         (again ? ui.act('camp:again', retreat, 'cp-again cp-handle') : '')
     )
-    const drawing = '<canvas width="768" height="432" aria-hidden="true"></canvas>'
+    const berth = c.stage === 'cabin' && tab !== 'glass'
+    const drawing = berth
+      ? '<div class="cp-interior van-stage" data-vehicle data-camp role="img" aria-label="' +
+        Cargo.inspect(s).description +
+        '"><span class="van-status">正在打开车厢</span></div>'
+      : '<canvas width="768" height="432" aria-hidden="true"></canvas>'
     const body =
       box('strip', strip) +
       box('controls', tools + rail + '<p aria-live="polite" class="cp-message">' + text + '</p>')
@@ -665,7 +670,7 @@
       item.addEventListener('pointerleave', off)
     }
     endPaint?.()
-    endPaint = CampLife.play(scene, frame, tab, fromCar, motionOK)
+    endPaint = scene.querySelector('[data-camp]') ? null : CampLife.play(scene, frame, tab, fromCar, motionOK)
     reset = false
     motion = ''
     fromCar = null

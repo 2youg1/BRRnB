@@ -44,13 +44,8 @@
         '</div>'
       )
     const count = s.job?.count || 0
-    const model = Garage.model(s)
-    const layout = Cargo.interior(s.bed, s.locker, model, s.retrofit?.rail)
-    const freight = s.loaded && s.job?.stow ? Dock.manifest(s) : null
-    const boxes = s.loaded
-      ? freight?.boxes || Cargo.plan(s.bed, s.locker, count, model, s.retrofit?.rail).cages
-      : []
-    const frame = Cargo.frame(s.bed, s.locker, layout, model, boxes, Motorpool.paintwork(s))
+    const survey = Cargo.inspect(s)
+    const { layout } = survey
     const rear = s.locker === 'rear'
     const moves = []
     if (!s.loaded && layout.bed) {
@@ -65,26 +60,11 @@
         key: 'locker',
         name: '工具箱 · ' + (rear ? '尾门' : '车头'),
         action: moveLabel(s, 'locker'),
-        sprite: Cargo.toolbox(),
       })
     }
-    const minute = W.minute(s)
-    const truck = cargoBay({
-      frame,
-      layout,
-      damp: s.odor > 0,
-      plate: plate(s, Garage.name(s), frame.dimensions),
-      night: minute >= 1080 || minute < 360,
-      snow: W.forecast(s).sky.includes('雪'),
-      order: count
-        ? { name: htmlText(s.job.name), count, loaded: s.loaded, destination: W.zones[s.job.to][0] }
-        : null,
-      tags: freight?.plan.load.map((item, i) => ({ number: item.number, box: boxes[i] })) || [],
-      moves,
-    })
     const controls = s.loaded
       ? row('nav:job', count ? '查看出车单' : htmlText(s.job.name), '出车单夹在遮阳板上')
-      : !layout.bed
+      : !layout.bed && !layout.fittedMat
         ? note('空地板，车里没有寝具。')
         : ''
     const condition =
@@ -113,9 +93,8 @@
         (s.odor && [2, 4].includes(s.loc)
           ? row('nav:laundry', '送洗垫布', '带着车厢垫布去洗衣房', '进店', 'jacket')
           : '')
-    return (
-      '<div class="lb">' +
-      truck +
+    const details =
+      ui.cat +
       controls +
       (s.job && !s.loaded ? primary('nav:job', '返回运单') : '') +
       condition +
@@ -123,9 +102,21 @@
       cabinLink() +
       town.curtain() +
       Retrofit.link(s, ui) +
-      dealer() +
-      '</div>'
-    )
+      dealer()
+    const truck = cargoBay({
+      survey,
+      time: W.clock(s.t),
+      place: area(s),
+      model: Garage.name(s),
+      mark: Motorpool.badgeNumber(s),
+      back: ui.back,
+      order: count
+        ? { name: htmlText(s.job.name), count, loaded: s.loaded, destination: W.zones[s.job.to][0] }
+        : null,
+      moves,
+      details,
+    })
+    return '<div class="cg-layout">' + truck + '</div>'
   }
   function skyline(s, y, night) {
     const seed = (i) => W.seedAt(s.seed, s.loc * 1739 + i + 113000, 'view.window', s.loc, i)

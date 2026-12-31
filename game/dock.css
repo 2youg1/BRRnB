@@ -466,3 +466,32 @@ body.large .dk-room {
   font-size: 0.9em;
   padding: 0.3em;
 }
+.dk-van {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dk-van .van-status {
+  display: none;
+}
+.dk-van.van-offline {
+  background: transparent;
+  display: block;
+}
+.dk-van.van-offline button {
+  position: absolute;
+  bottom: 9%;
+  left: 4%;
+  z-index: 4;
+  pointer-events: auto;
+}
+.dk-van.van-offline .van-status {
+  display: block;
+  position: absolute;
+  top: 14%;
+  bottom: auto;
+}
+.dk-yard,
+.dk-hands {
+  pointer-events: none;
+}

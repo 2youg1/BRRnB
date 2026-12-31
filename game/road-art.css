@@ -257,16 +257,16 @@
 .ra-film .ra-scene image {
   image-rendering: pixelated;
 }
+.ra-truck {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .ra-film .ra-cut {
   display: grid;
   align-items: center;
   background: radial-gradient(#324660, #223044 67%, #182436);
-}
-.ra-film .ra-cut .cargo-cutaway {
-  width: 74%;
-}
-.ra-film .ra-cut .cargo-cutaway > div {
-  display: none;
 }
 .ra-film .ra-reading {
   display: flex;

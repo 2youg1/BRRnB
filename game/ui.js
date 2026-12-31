@@ -1,7 +1,8 @@
 ;(() => {
   'use strict'
   const { missedCall } = require('../src/freight-call.ts')
-  const { captureCargoMove } = require('../src/cargo.ts')
+  const { cabinEditor } = require('../src/cabin-editor.ts')
+  const { vehiclePanel } = require('../src/vehicle-view.ts')
   const $ = (s) => document.querySelector(s)
   const root = $('#scene'),
     panels = $('#panels'),
@@ -844,7 +845,19 @@
   const doorText = () =>
     s.door >= 4 ? '合到一半又弹开' : s.door >= 2 ? '锁舌有点涩' : s.door ? '落锁有一声轻响' : '锁扣严丝合缝'
   const odorText = () => (s.odor >= 2 ? '垫布里渗出鱼腥味' : s.odor ? '地板上有一圈潮印' : '干燥，无异味')
-  const cargo = () => Logbook.cargo(s, { ...ui, car, dealer, cabinLink, foodBag, doorText, odorText, town })
+  const cargo = () =>
+    Logbook.cargo(s, {
+      ...ui,
+      back: path.length > 1,
+      cat: CatView.link(s, ui),
+      car,
+      dealer,
+      cabinLink,
+      foodBag,
+      doorText,
+      odorText,
+      town,
+    })
   const cabinLink = () =>
     !s.loaded ? row('nav:cabin', car() ? '车窗与寝具' : '手机维护', Moisture.summary(s), '', 'truck') : ''
   const handset = () => Handset.view(s, { ...ui, icon, buyRows, cabinLink, bank, cash, money, battery })
@@ -1148,7 +1161,7 @@
       case 'building':
         return [C.streets[a][b], area(+a, +b)]
       case 'cargo':
-        return ['我的货厢', CatView.link(s, ui) + cargo()]
+        return ['我的货厢', (car() && !s.parking?.hold ? '' : CatView.link(s, ui)) + cargo()]
       case 'phone':
         return ['', handset().phone()]
       case 'plans':
@@ -1297,6 +1310,7 @@
     const type =
       sheetType +
       (venue ? ' ' + venue.skin : '') +
+      (key === 'cargo' && car() && !s.parking?.hold ? ' coach' : '') +
       (key === 'energy' ? ' forecourt' : '') +
       (key === 'curb' ? ' curbside' : '') +
       (premium ? ' ultra' : '') +
@@ -1321,7 +1335,7 @@
               title: title || '手机',
               type: lesson ? 'first-night mounted' : type,
               locked: !!pending,
-              header: lesson?.header ?? tools + top,
+              header: key === 'cargo' && car() && !s.parking?.hold ? '' : (lesson?.header ?? tools + top),
               body: content,
               tower,
               ...instruments(key),
@@ -1330,6 +1344,14 @@
           : undefined,
       prompt,
     })
+    vehiclePanel(panels, () => Cargo.rig(s), cfg.still)
+    cabinEditor(
+      panels,
+      s,
+      () => Cargo.inspect(s),
+      (change) => run(['fitout', change], 'same'),
+      feedback
+    )
     updateFilm()
     if (wasPlaying && !stage && !resting && !key && !cfg.still)
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
@@ -1493,8 +1515,6 @@
     )
       $('#notice').className = ''
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
-    const animateCargo =
-      args[0] === 'move' && oldPanel === 'cargo' && !cfg.still ? captureCargoMove(panels, args[1]) : undefined
     applyStep(r.s, r.events)
     Journey.prepare?.(old, s, args)
     const shift = Venues.active(s)
@@ -1549,7 +1569,6 @@
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
     if (s.mode === 'city' && !venueViews.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
-    animateCargo?.()
     const last = r.events.find((e) =>
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
