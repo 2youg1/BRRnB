@@ -39,18 +39,6 @@ assert.equal(city.s.seed, seed)
 const restored = Slot.read(Slot.exportText(city.s))
 assert.ok(restored.state, restored.reason)
 assert.deepEqual(W.step(restored.state, 'wait', 60), W.step(city.s, 'wait', 60))
-assert.deepEqual(touches, [])
-
-const gameModules = Object.keys(require.cache)
-  .filter((path) => basename(dirname(path)) === 'game')
-  .map((path) => basename(path))
-const presentation = /(?:-room|-art|-pixels|^ui|^cockpit|^curb|^radio|^tracks|^ambient|^foley|^venue-views)\.js$/
-assert.ok(gameModules.includes('world.js'))
-assert.deepEqual(
-  gameModules.filter((name) => presentation.test(name)),
-  []
-)
-console.log('Simulation · deterministic steps and save round trip without browser, graphics, audio or storage')
 
 for (const args of [
   ['opening', 'skip'],
@@ -115,7 +103,6 @@ const trail = interrupted.s.trail.at(-1)
 assert.equal(trail.start, t)
 assert.equal(trail.end, W.end)
 assert.equal(W.step(interrupted.s, 'wait', 30).s, interrupted.s)
-assert.deepEqual(touches, [])
 console.log('Simulation · rejected payments roll back, last-second wages settle and programming errors surface')
 
 const legacy = structuredClone(office)
@@ -128,6 +115,9 @@ legacy.history.push(
   { at: legacy.t, title: '合照背面', text: '旧记录' },
   { at: legacy.t, title: '夜航来信', text: '天气' }
 )
+const oldEvent = freeze(legacy.history.at(-1))
+const oldRoute = freeze({ start: 1, end: 2, kind: 'life', from: 0, to: 0, label: '合照背面' })
+legacy.trail = freeze([oldRoute])
 const upgraded = Slot.read(JSON.stringify(legacy))
 assert.ok(upgraded.state, upgraded.reason)
 assert.equal(upgraded.state.packingCarry, 4)
@@ -135,10 +125,44 @@ assert.equal(upgraded.state.items.photo, undefined)
 assert.equal(upgraded.state.history.at(-1).title, '林檎来信')
 assert.ok(!upgraded.state.history.some((entry) => entry.title === '合照背面'))
 assert.deepEqual(upgraded.state.sleep, [])
+assert.deepEqual(W.restore(legacy), upgraded.state)
+assert.equal(oldEvent.title, '夜航来信')
+assert.equal(oldRoute.label, '合照背面')
+assert.equal(legacy.trail[0].label, '歇了一会儿')
 assert.deepEqual(W.restore(structuredClone(upgraded.state)), upgraded.state)
 assert.equal(W.step(upgraded.state, 'leave').s.t, W.officeClosing * 60)
 assert.equal(W.validSave({ ...upgraded.state, schema_version: 2 }), false)
 assert.equal(W.validSave({ ...upgraded.state, history: [{ at: W.end, title: '', text: '' }] }), false)
 assert.equal(W.validSave({ ...upgraded.state, trail: [{ start: 1, end: 0 }] }), false)
-assert.deepEqual(touches, [])
 console.log('Simulation · old office packing time and journal migration survive a second restore')
+
+const collected = W.step(W.step(W.create(2030), 'take', 'food').s, 'take', 'meals')
+assert.equal(collected.error, undefined)
+const ready = W.step(collected.s, 'leave')
+const breakfast = W.step(ready.s, 'eat', 'food')
+assert.equal(breakfast.error, undefined)
+const branch = freeze(breakfast.s)
+const snapshot = Slot.exportText(branch)
+const lunch = W.step(branch, 'eat', 'meal')
+const wait = W.step(branch, 'wait', 30)
+assert.equal(lunch.error, undefined)
+assert.equal(wait.error, undefined)
+assert.equal(lunch.s.meals, branch.meals - 1)
+assert.equal(wait.s.meals, branch.meals)
+assert.ok(lunch.s.palate.at(-1).kcal > branch.palate.at(-1).kcal)
+assert.deepEqual(wait.s.palate, branch.palate)
+assert.equal(Slot.exportText(branch), snapshot)
+assert.deepEqual(W.step(Slot.decode(snapshot), 'eat', 'meal'), lunch)
+console.log('Simulation · branches preserve earlier meals and shared journal rows')
+
+const gameModules = Object.keys(require.cache)
+  .filter((path) => basename(dirname(path)) === 'game')
+  .map((path) => basename(path))
+const presentation = /(?:-room|-art|-pixels|^ui|^cockpit|^curb|^radio|^tracks|^ambient|^foley|^venue-views)\.js$/
+assert.ok(gameModules.includes('world.js'))
+assert.deepEqual(
+  gameModules.filter((name) => presentation.test(name)),
+  []
+)
+assert.deepEqual(touches, [])
+console.log('Simulation · deterministic steps and save round trip without browser, graphics, audio or storage')

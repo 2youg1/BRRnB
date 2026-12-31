@@ -1,5 +1,5 @@
 import { D, H, day, end, officeStart, officeClosing, openingMinutes } from './calendar.ts'
-import type { LedgerState, SeedApi, WorldState } from './state'
+import type { LedgerState, SeedApi, TrailEntry, WorldState } from './state'
 
 type LegacySave = Omit<WorldState, 'prologue'> & {
   prologue?: string | true
@@ -79,7 +79,9 @@ export function createSaveRules(rules: SaveRules) {
     }
     if (s.photos && Array.isArray(s.history)) s.history = s.history.filter((e) => e.title !== '合照背面')
     if (s.photos && Array.isArray(s.trail))
-      for (const row of s.trail) if (row.label === '合照背面') row.label = '歇了一会儿'
+      s.trail = s.trail.map((row: TrailEntry) =>
+        row.label === '合照背面' ? { ...row, label: '歇了一会儿' } : row
+      )
     delete s.photos
     delete s.photoDay
     const p = s.metabolism
@@ -117,7 +119,10 @@ export function createSaveRules(rules: SaveRules) {
       s.firstMorning = true
     }
     if (Array.isArray(s.history))
-      for (const event of s.history) if (event?.title === '夜航来信') event.title = '林檎来信'
+      for (let i = 0; i < s.history.length; i++) {
+        const event = s.history[i]
+        if (event?.title === '夜航来信') s.history[i] = { ...event, title: '林檎来信' }
+      }
     return rules.Winter.restore(s)
   }
   function journalValid(s: WorldState) {
@@ -146,7 +151,7 @@ export function createSaveRules(rules: SaveRules) {
       (s.trail === undefined ||
         (Array.isArray(s.trail) &&
           s.trail.every(
-            (r) =>
+            (r: TrailEntry) =>
               r &&
               time(r.start) &&
               time(r.end) &&
