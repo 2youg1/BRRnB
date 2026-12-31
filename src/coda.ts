@@ -17,14 +17,14 @@ type Dependencies = {
   }
 }
 type Ui = {
-  line(label: string, text: string): string
-  cash(n: number): string
-  timeLeft(minutes: number): string
+  line(this: void, label: string, text: string): string
+  cash(this: void, n: number): string
+  timeLeft(this: void, minutes: number): string
   town: { memories(): string }
-  ribbonLink(): string
-  note(text: string): string
-  act(go: string, text: string, cls: string): string
-  I(name: string): string
+  ribbonLink(this: void): string
+  note(this: void, text: string): string
+  act(this: void, go: string, text: string, cls: string): string
+  I(this: void, name: string): string
 }
 const plates = {
   lost: ['末班车', '扶梯到了头，伞还一把一把往上来。', 70],

@@ -119,13 +119,13 @@ function describe(s: State, e: Incident) {
   }
   return interruption(e)
 }
-function interruption(e: Extract<Incident,{major:false}>) {
+function interruption(e: Extract<Incident, { major: false }>) {
   const [title, cmd, delay, body, remedy, price] = Stories[e.type][e.variant ?? 0]
   return { ...e, title, cmd, delay, body, remedy, price, min: 15, result: '已经安排妥当，今天不用再等这一趟。' }
 }
 export type Issue = ReturnType<typeof describe>
 type Interruption = ReturnType<typeof interruption>
-type CheckIn = Omit<Interruption, 'cmd'> & {cmd:'clockin'}
+type CheckIn = Omit<Interruption, 'cmd'> & { cmd: 'clockin' }
 type Delay = Interruption | CheckIn | null | undefined
 export const issues = (s: State) => s.schedule.filter((e) => active(s, e)).map((e) => describe(s, e))
 const current = (s: State, type: string) => s.schedule?.find((e) => e.type === type && active(s, e))
@@ -167,9 +167,9 @@ export function delayFor(s: State, cmd: string, a?: unknown, b?: unknown): Delay
 }
 export const delay = (s: State, cmd: string, a?: unknown) => delayFor(s, cmd, a)?.delay || 0
 type Actions = {
-  pay(s: State, remedy: string, price: number): void
-  advance(s: State, minutes: number): void
-  note(s: State, title: string, body: string): void
+  pay(this: void, s: State, remedy: string, price: number): void
+  advance(this: void, s: State, minutes: number): void
+  note(this: void, s: State, title: string, body: string): void
 }
 export function createResolution({ pay, advance, note }: Actions) {
   function resolve(s: State, key: string, how?: string) {
