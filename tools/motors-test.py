@@ -363,6 +363,8 @@ def mobile(browser,url,_):
     sort(g,False)
     key(g,'motors:sign:sell')
     assert g.data()['garage']['type']=='none'
+    assert g.page.locator('.mx-stamp').inner_text()=='交割完毕'
+    g.layout()
     g.close()
 
     g=Game(browser,url,320,620,touch=True)

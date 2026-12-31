@@ -7,7 +7,7 @@ import { canvas as findCanvas, element } from './room-elements.ts'
 import { MotorsArt } from './motors-art.ts'
 import { context2d } from './camp-pixel.ts'
 import { day as dayOf, clock, when } from './calendar.ts'
-import { recentPurchase, type Cursor, type DealerCheck, type Ui } from './garage-state.ts'
+import type { Cursor, DealerCheck, Ui } from './garage-state.ts'
 import type { GarageApi } from './garage'
 import type { MotorpoolApi } from './motorpool'
 import type { MotorsCabApi, Clock } from './motors-cab'
@@ -595,8 +595,8 @@ export function createMotorsRoom(deps: Dependencies) {
     }
   }
   function receipt(s: State) {
-    const row = required(recentPurchase(s.l.entries))
-    const change = notice?.text || '交割 ' + flow(row.amount)
+    const change =
+      notice?.text || '交割 ' + flow(required(s.l.entries.findLast((entry) => entry.handover)).amount)
     const sold = deps.Garage.model(s) === 'none'
     const line =
       note(deps.htmlText(change)) +
