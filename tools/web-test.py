@@ -71,6 +71,14 @@ class Game:
         for action in actions:
             if os.environ.get("TRACE_STEPS"):
                 print("→", action, flush=True)
+            if action.startswith(('move:', 'nav:cabin', 'nav:job', 'nav:retrofit', 'nav:garage', 'curtain:','air')) and page.locator('.cg-bay').count() and not self.button(action).count():
+                for panel in ('tools','book'):
+                    if page.locator(f'.cg-bay [data-panel="{panel}"] [data-go="{action}"]').count():
+                        toggle = page.locator(f'.cg-bay [data-open="{panel}"]')
+                        if not toggle.is_visible():
+                            page.keyboard.press('Escape')
+                        toggle.click()
+                        break
             if action == "nav:time" and not self.button(action).count():
                 self.go("nav:maptools")
             if action == "escape":
@@ -550,7 +558,7 @@ def run(browser, base, work):
             assert_page()
         if index == 6:
             assert '能装' not in pg.locator('.fn-demo').inner_text()
-            assert pg.locator('.fn-demo .cargo-cutaway').count() == 1
+            assert pg.locator('.fn-demo [data-vehicle]').count() == 1
             assert not pg.locator('.fn-demo .fn-pick').count()
         assert data() == before
     go('close')

@@ -100,7 +100,8 @@ def loom(browser,url,_):
     go('retrofit:leave','close','nav:cargo')
     assert game.data()['t']==original['t']+67*60
     assert game.data()['l']['cash']==paid['l']['cash']
-    assert '40 × 40' in page.locator('.lb').inner_text()
+    page.locator('[data-open="book"]').click()
+    assert '40 × 40' in page.locator('.cg-ticket').inner_text()
     page.screenshot(path=shots/'d07-rack.png')
     go('close','nav:area:0','nav:order:1-lock-0:local','reserve:1-lock-0:local','nav:dock','load','yes','dock:open')
     saved=game.data()

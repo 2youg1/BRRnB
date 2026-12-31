@@ -40,21 +40,22 @@ def inspect(game, name, capacity):
     page = game.page
     game.layout()
     bay = page.locator('.cg-bay')
-    assert not bay.locator('[data-preview],[data-plan],[aria-pressed]').count()
-    assert bay.locator('.cg-ticket:visible').count() == 1
+    assert not bay.locator('[data-preview],[data-plan]').count()
+    bay.locator('[data-vehicle][data-ready] .van-canvas').wait_for()
+    assert bay.locator('[data-lens][aria-pressed="true"]').count() == 1
+    assert bay.locator('.cg-journal').count() == 1
     assert all(hint not in bay.inner_html() for hint in ('直推', '还差', '试摆', '货位', '斜线', '忙到'))
     if capacity is not None:
         assert page.evaluate("""s => Cargo.plan(s.bed, s.locker, s.job.count, Garage.model(s), s.retrofit?.rail).capacity""",
                              game.data()) == capacity
-        assert not bay.locator('svg text').count()
-        assert '留单 · 3 笼' in bay.inner_text()
+        assert '待装货' in bay.locator('.cg-journal').text_content()
     else:
-        assert '已装 · 3 笼' in bay.inner_text()
+        assert '已装车' in bay.locator('.cg-journal').text_content()
     problems = page.locator('.cg-bay').evaluate("""el=>{
-        const contents=el.querySelector('.cg-map')
+        const contents=el.querySelector('[data-vehicle]')
         const {left,right}=contents.getBoundingClientRect()
         const invalid=[...el.querySelectorAll('button')].filter(b=>{
-            if(!b.offsetWidth)return false
+            if(!b.offsetWidth||b.closest('[data-panel]'))return false
             const r=b.getBoundingClientRect()
             return r.width<42 || r.height<42 || r.left<left-2 || r.right>right+2 ||
                 b.scrollWidth>b.clientWidth+1
@@ -72,15 +73,17 @@ def keyboard(browser, url, _work):
     prepare(game)
     before = game.data()
     inspect(game, 'blocked', 0)
-    assert page.locator('.cg-map .locker').count() == page.locator('.cg-map .bed').count() == 1
-    assert '工具箱靠尾门' in page.locator('.cg-map svg').get_attribute('aria-label')
-    page.locator('.cg-map .locker').click()
+    stage = page.locator('.cg-bay [data-vehicle]')
+    assert '工具箱靠尾门' in stage.get_attribute('aria-description')
+    page.locator('[data-lens="rear"]').click()
+    assert stage.get_attribute('data-camera') == 'rear'
     assert game.data() == before
     game.reload()
     page.keyboard.press('c')
     inspect(game, 'restored', 0)
-    for _ in range(8):
-        if page.evaluate("document.activeElement?.dataset.go") == 'move:bed':
+    for _ in range(6):
+        if page.evaluate("document.activeElement?.dataset.open") == 'tools':
+            page.keyboard.press('Enter')
             break
         page.keyboard.press('Tab')
     assert page.evaluate("document.activeElement?.dataset.go") == 'move:bed'
@@ -104,14 +107,14 @@ def keyboard(browser, url, _work):
     assert loaded['job']['stow']
     go('close', 'nav:cargo')
     inspect(game, 'loaded', None)
-    assert not page.locator('.cg-bay button').count()
-    assert page.locator('.cg-map .crate').count() == 3
+    assert not page.locator('.cg-moves button').count()
+    assert page.locator('.cg-tags span').count() == 3
     tags = page.evaluate('s=>Dock.manifest(s).plan.load.map(x=>String(x.number))', loaded)
-    assert page.locator('.cg-map text').all_text_contents() == tags
+    assert [tag.split()[-1] for tag in page.locator('.cg-tags span').all_text_contents()] == tags
     game.reload()
     assert game.data() == loaded
     go('nav:cargo')
-    assert page.locator('.cg-map text').all_text_contents() == tags
+    assert [tag.split()[-1] for tag in page.locator('.cg-tags span').all_text_contents()] == tags
     manual = page.evaluate("""([s,steps,key])=>{
         for(let [cmd,val] of steps){
             if(cmd==='push'){
@@ -133,12 +136,12 @@ def keyboard(browser, url, _work):
     assert any(x == 7 for x, _ in manual)
     game.reload()
     go('nav:cargo')
-    actual = page.locator('.cg-map .crate').evaluate_all("""items=>items.map(item=>{
-        const pos=item.parentElement.transform.baseVal.getItem(0).matrix
-        return [pos.e/12,pos.f/12]
-    })""")
+    actual = page.evaluate("""s=>Cargo.rig(s).freight.map(({at})=>[Math.round(at.x*5),Math.round(at.z*5)])""",game.data())
+    description=page.locator('[data-vehicle]').get_attribute('aria-description')
+    for x,y in manual:
+        assert f'距前壁 {x*20} 厘米，距左壁 {y*20} 厘米' in description
     assert actual == manual
-    assert page.locator('.cg-map text').all_text_contents() == tags
+    assert [tag.split()[-1] for tag in page.locator('.cg-tags span').all_text_contents()] == tags
     game.close()
 
 
@@ -149,7 +152,7 @@ def touch(browser, url, _work):
     prepare(game, still=False, big=True)
     before = game.data()
     inspect(game, 'big', 0)
-    page.locator('.cg-map .bed').tap()
+    page.locator('[data-open="tools"]').tap()
     assert game.data() == before
     hit('move:bed').tap()
     assert not page.locator('.cg-bay').evaluate("el=>el.getAnimations({subtree:true}).length")
@@ -160,7 +163,8 @@ def touch(browser, url, _work):
     page.set_viewport_size({'width': 390, 'height': 844})
     prepare(game, rack=True)
     inspect(game, 'rack', 0)
-    assert '40 × 40' in page.locator('.cg-ticket').inner_text()
+    assert '40 × 40' in page.locator('.cg-ticket').text_content()
+    page.locator('[data-open="tools"]').tap()
     hit('move:locker').tap()
     hit('move:bed').tap()
     inspect(game, 'rack-ready', 2)
@@ -174,12 +178,13 @@ def touch(browser, url, _work):
     assert not game.data()['job'] and game.data()['l']['cash'] == paid['l']['cash']
     page.emulate_media(reduced_motion='no-preference')
     prepare(game, still=False)
-    animation = page.evaluate("""()=>{
+    page.locator('[data-vehicle][data-ready]').wait_for()
+    page.locator('[data-open="tools"]').tap()
+    assert page.evaluate("""()=>{
         document.querySelector('[data-go="move:locker"]').click()
-        return document.querySelector('.cg-map .locker').getAnimations().map(action=>action.effect.getKeyframes())
+        return document.querySelector('.cg-bay [data-moving]')!==null
     }""")
-    assert len(animation) == 1 and animation[0][0]['transform'] != animation[0][-1]['transform']
-    page.wait_for_function("!document.querySelector('.cg-map .locker').getAnimations().length")
+    page.locator('.cg-bay [data-ready]:not([data-moving])').wait_for()
     assert game.data()['locker'] == 'front'
     game.close()
 

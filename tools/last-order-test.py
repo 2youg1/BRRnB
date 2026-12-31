@@ -101,7 +101,7 @@ def last_order(browser, url, _work):
         return !!result.error && result.s===s && !result.events.length && before===JSON.stringify(s)
     })""", loaded)
     go('nav:cargo')
-    assert page.locator('.cg-map .crate').count() == 3
+    assert page.locator('.cg-tags span').count() == 3
     assert not hit('move:bed').count() and not hit('move:locker').count()
     photo(game, 'loaded')
     go('close', 'nav:job', 'deliver')

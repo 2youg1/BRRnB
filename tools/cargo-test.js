@@ -5,7 +5,9 @@ const { layout } = require('../fixtures/winter.json')
 require('../game/cargo.js')
 require('../game/dock.js')
 const { Dock } = globalThis
-const { plan, view } = globalThis.Cargo
+const { plan } = globalThis.Cargo
+const { survey } = require('../src/vehicle.ts')
+const { vehicleSlot } = require('../src/cargo.ts')
 
 function checkLoading(deck) {
   const { length, width, bed, locker, rack, cages, free } = deck
@@ -57,9 +59,10 @@ for (const { id, floor, expected } of layout.vehicles) {
         }
       }
       if (id === 'thin') {
-        const rendered = view(mode, locker, empty.capacity)
+        const rendered = vehicleSlot(survey({ bed: mode, locker }, id, null))
         assert.match(rendered, /role="img"/)
-        assert.ok(rendered.includes('已装' + empty.capacity + '笼'))
+        assert.match(rendered, /data-vehicle/)
+        assert.match(rendered, /已装0笼/)
         assert.doesNotMatch(rendered, /NaN|undefined/)
       }
     }
@@ -93,3 +96,77 @@ assert.throws(() => plan('flat', 'top'), RangeError)
 assert.throws(() => plan('toString', 'none'), RangeError)
 assert.throws(() => plan('folded', 'rear', 1, 'unknown'), RangeError)
 console.log(`Cargo: 27 reference layouts, ${verified} load attempts, 21 truck diagrams passed.`)
+function fittedCabin() {
+  const { W, Slot } = require('../src/core.ts')
+  const service = require('./power-bay-service.js')
+  const { wiring } = require('../prototypes/cabin/spans.js')
+  const { Provisions, Fabrics, Retrofit, HousePower, Supply, Exposure } = globalThis
+  let s = W.create(2030, 'easy')
+  function act(...action) {
+    const result = service.play(s, ...action)
+    assert.equal(result.error, undefined, JSON.stringify(action))
+    assert.equal(result.s.failure, '')
+    s = result.s
+  }
+  function fit(cmd) {
+    act('fitout', cmd)
+  }
+  act('take', 'cup')
+  act('leave')
+  for (const id of ['d04', 'd10', 'd17', 'd32', 'd92', 'd99']) Provisions.receive(s, Provisions.item(id), 1)
+  for (const id of ['mat', 'boots', 'lamp']) Fabrics.buy(s, id)
+  Retrofit.complete(s, 'cell', 'wall')
+  act('retrofit', 'order-used')
+  const order = HousePower.status(s).order
+  Object.assign(s, {
+    t: order.ready,
+    lastMeal: order.ready,
+    lastRest: order.ready,
+    loc: order.zone,
+    schedule: [],
+  })
+  Supply.tick(s)
+  act('retrofit', 'collect')
+  Retrofit.complete(s, 'unit')
+  act('move', 'bed')
+  const install = (t, f, u, v, z = 0) => fit({ _tag: 'Install', t, f, u, v, z, turn: 0 })
+  const expected = JSON.parse(JSON.stringify(s.flask))
+  install('bin', 'F', 6, 18)
+  install('flask', 'F', 7, 20, 7)
+  install('mug', 'F', 11, 20, 7)
+  assert.equal(s.fitout.items.length, 3)
+  assert.ok(W.step(s, 'move', 'bed').error)
+  const time = s.t
+  const stable = structuredClone(s.fitout)
+  install('boots', 'F', 6, 18)
+  assert.equal(s.t, time + 120)
+  assert.deepEqual(s.fitout, stable)
+  fit({ _tag: 'Pack', id: 1 })
+  assert.equal(s.fitout.boxed.length, 2)
+  assert.ok(!Exposure.choices(s).some(([k]) => k === 'refill'))
+  assert.ok(W.step(s, 'care', 'refill').error)
+  const corrupt = structuredClone(s)
+  corrupt.fitout.boxed[1].id = 1
+  assert.equal(W.validSave(corrupt), false)
+  fit({ _tag: 'Place', id: 1, u: 6, v: 18, z: 0, f: 'F', turn: 1 })
+  const read = Slot.read(JSON.stringify(s))
+  assert.ok(read.state, read.reason)
+  s = read.state
+  fit({ _tag: 'Unpack', id: 1 })
+  assert.deepEqual(s.flask, expected)
+  assert.ok(Exposure.choices(s).some(([k]) => k === 'refill'))
+  assert.equal(s.fitout.items.length, 3)
+  assert.ok(W.validSave(s))
+  install('heater', 'L', 15, 11)
+  fit({ _tag: 'Wire', circuit: 'heat', ...wiring('heat') })
+  const power = s.retrofit.power
+  const at = s.t
+  fit({ _tag: 'Heat', id: 4 })
+  assert.equal(s.retrofit.preheatUntil, at + 900)
+  assert.ok(W.validSave(s))
+  install('lamp', 'L', 28, 20)
+  assert.equal(s.retrofit.preheatUntil, undefined)
+  assert.ok(s.retrofit.power < power)
+  assert.ok(W.validSave(s))
+}
+fittedCabin()

@@ -13,12 +13,12 @@ def inspect(game, name):
     game.layout()
     page = game.page
     room = page.locator(".dk-room")
-    room.locator("canvas").evaluate("c=>Promise.all(c.getAnimations().map(a=>a.finished))")
+    room.locator(".dk-yard").evaluate("c=>Promise.all(c.getAnimations().map(a=>a.finished))")
     assert room.count() == 1, (game.errors, page.locator("body").inner_text()[-140:])
     frame = dict(x=0, y=0, **page.viewport_size)
     stage = page.locator('#panels > .sheet.stage.loadingbay')
     assert stage.bounding_box() == stage.locator(':scope > .scroll').bounding_box() == frame
-    assert room.locator("canvas").bounding_box() == frame and not page.locator("#world").is_visible()
+    assert room.locator(".dk-yard").bounding_box() == frame and not page.locator("#world").is_visible()
     assert all(v not in room.inner_text() for v in ("NaN", "undefined", "Infinity"))
     overflow = room.evaluate("""room=>[...room.querySelectorAll('.dk-item span,.dk-ticket,.dk-paper,.dk-clock,.dk-talk')]
         .filter(e=>e.clientWidth>0&&(e.scrollWidth>e.clientWidth+2||e.getBoundingClientRect().left<-1||
@@ -60,7 +60,7 @@ def freight(browser, url, _work):
     page, go, hit = game.page, game.go, game.button
     game.fixture(10, 1)
     go("nav:settings", "still", "close", "nav:area:1", "nav:order:1-fish-1:local", "reserve:1-fish-1:local", "nav:dock")
-    canvas=page.locator(".dk-room canvas")
+    canvas=page.locator(".dk-yard")
     first=canvas.evaluate("el=>el.toDataURL()")
     page.wait_for_timeout(480)
     assert first != canvas.evaluate("el=>el.toDataURL()")
@@ -270,18 +270,17 @@ def fleet(browser, url, work):
         inspect(game, "van-" + key)
         assert hit("load").is_disabled() == (key == "m13")
         paint = page.evaluate("s=>Motorpool.paintwork(s)", state)
-        samples = page.locator(".dk-room canvas").evaluate("""(el,paint)=>{
-            const px=el.getContext("2d").getImageData(0,0,el.width,el.height).data
-            return ["cab","box","stripe"].map(k=>{
-                const c=parseInt(paint[k],16)
-                let n=0
-                for(let i=0;i<px.length;i+=4)
-                    if(Math.max(Math.abs(px[i]-(c>>>16)),Math.abs(px[i+1]-((c>>>8)&255)),
-                        Math.abs(px[i+2]-(c&255)))<12)n++
-                return n
-            })
-        }""", paint)
-        assert min(samples) > 28, (key, samples)
+        canvas=page.locator(".dk-van[data-ready] .van-canvas")
+        canvas.wait_for()
+        assert page.evaluate("s=>Cargo.rig(s).paint",state)==paint
+        assert canvas.evaluate("""el=>{
+            const gl=el.getContext('webgl2')
+            const pixels=new Uint8Array(4*el.width*el.height)
+            gl.readPixels(0,0,el.width,el.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+            const colors=new Set()
+            for(let i=0;i<pixels.length;i+=64)if(pixels[i+3]>220)colors.add(pixels[i])
+            return colors.size>32
+        }""")
         paints.add(paint["cab"])
         if key == "m13":
             before = game.data()

@@ -161,7 +161,7 @@ def check(browser, base):
     page.keyboard.press('Escape')
     shelf('item:d96')
     page.locator('.al-use[data-go="nav:cargo"]').click()
-    assert page.locator('.cargo-cutaway').is_visible()
+    assert page.locator('.cg-bay [data-vehicle]').is_visible()
     fits()
     print('Hardware shelf, narrow checkout, lining tape and cargo measurements passed')
 

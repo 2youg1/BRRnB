@@ -432,24 +432,27 @@ if (process.argv.includes('--integrated')) {
   )
 }
 
-for (const [type, w, h, top] of [
-  ['thin', 220, 116, 10],
-  ['long', 256, 128, 10],
-  ['insulated', 232, 116, 16],
+for (const [type, width, length] of [
+  ['thin', 1.6, 2.6],
+  ['long', 1.8, 3.2],
+  ['insulated', 1.4, 2.8],
 ]) {
-  for (const mode of Object.keys(W.beds))
-    for (const pos of ['none', 'front', 'rear']) {
-      const plan = Cargo.plan(mode, pos, 0, type)
-      const html = Cargo.view(mode, pos, plan.capacity, type)
-      assert.ok(html.includes('viewBox="0 0 ' + w + ' ' + h + '"'))
-      assert.ok(html.includes('translate(44 ' + top + ')'))
-      assert.equal((html.match(/class="crate"/g) || []).length, plan.capacity)
-      assert.ok(44 + plan.length * 12 < w - 19 && top + plan.width * 12 <= h - 10)
+  const base = start()
+  for (const bed of Object.keys(W.beds))
+    for (const locker of ['none', 'front', 'rear']) {
+      const s = { ...base, bed, locker, garage: { type } }
+      const rig = Cargo.rig(s)
+      assert.equal(Math.round(rig.width * 100), width * 100)
+      assert.equal(Math.round(rig.length * 100), length * 100)
+      assert.equal(!!rig.locker, locker !== 'none')
+      assert.equal(!!rig.bedding, bed !== 'removed')
+      assert.deepEqual(Cargo.inspect(s).layout, Cargo.plan(bed, locker, 0, type))
+      assert.doesNotMatch(Cargo.own(s), /NaN|undefined/)
     }
 }
 assert.ok(Cargo.plan('roll', 'rear', 0, 'none').fits)
 assert.ok(!Cargo.plan('roll', 'rear', 1, 'none').fits)
-assert.doesNotMatch(Cargo.view('roll', 'rear', 0, 'none'), /<svg/)
+assert.doesNotMatch(Cargo.own({ garage: { type: 'none' } }), /data-vehicle/)
 
 function microclimate(type, vent) {
   const s = { ...start(), t: 0, bed: 'bag', garage: { type }, asleep: true, lodging: 'park' }
