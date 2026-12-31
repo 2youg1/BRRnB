@@ -1,62 +1,67 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as helper from './waterpost-service.ts'
+import * as motorsService from './motors-service.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
+import { required, jsonCopy, rawStep } from './service.ts'
+
 const { Ledger, Places, Purse, Supply, Winter } = runtime
-const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { Waterpost: R, Hydration: Y, Provisions: P } = runtime
-const helper = require('./waterpost-service.ts')
 const { H, D } = W
-const save = (s) => Slot.decode(JSON.stringify(s))
-function step(s, ...args) {
+const save = (s: State) => Slot.decode(JSON.stringify(s))
+function step(s: State, ...args: Command) {
   const before = structuredClone(s)
   const r = W.step(s, ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   assert.deepEqual(s, before)
   const result = save(r.s)
-  assert.ok(result, args.join(' ') + ' ' + JSON.stringify(r.s.waterpostShift))
-  assert.deepEqual(result, JSON.parse(JSON.stringify(r.s)))
-  assert.deepEqual(save(W.step(save(s), ...args).s), result)
+  assert.ok(result, JSON.stringify(args) + ' ' + JSON.stringify(r.s.waterpostShift))
+  assert.deepEqual(result, jsonCopy(r.s))
+  assert.deepEqual(save(W.step(required(save(s)), ...args).s), result)
   return result
 }
-const move = (s, k, v = '') => step(s, 'waterpost', k, v)
-function no(s, ...args) {
+const move = (s: State, k: string, v: number | string = '') => step(s, 'waterpost', k, v)
+function no(s: State, ...args: unknown[]) {
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.doesNotMatch(r.error, /undefined|Cannot read|not a function/)
   assert.equal(r.s, s)
   assert.deepEqual(r.events, [])
   assert.deepEqual(s, before)
 }
-const bad = (s, ...parts) => no(s, 'waterpost', ...parts)
+const bad = (s: State, ...parts: unknown[]) => no(s, 'waterpost', ...parts)
 const city = W.step(W.create(2030), 'leave').s
-function at(loc, t = 19 * H) {
+function at(loc: number, t = 19 * H): State {
   const s = structuredClone(city)
   Object.assign(s, { loc, t, lastMeal: t, lastRest: t - 8 * H })
+  assert.ok(s.hydration != null)
   s.hydration.urge = 98
   Supply.tick(s)
   assert.ok(save(s))
   return s
 }
-function corrupt(s, patch) {
+function corrupt(s: State, patch: object) {
   const copy = structuredClone(s)
-  Object.assign(copy.waterpostShift, patch)
+  Object.assign(required(copy.waterpostShift), patch)
   assert.ok(!save(copy), JSON.stringify(patch))
 }
-const key = (s) => (R.free(s, s.waterpostShift, 'A') ? 'A' : 'B')
+const key = (s: State) => (R.free(s, required(s.waterpostShift), 'A') ? 'A' : 'B')
 let busy = 0
 for (const loc of W.zones.keys()) {
   const s = at(loc, 11 * H - 53 + loc)
   const entry = step(s, 'care', 'toilet')
   const f = entry.waterpostShift
+  assert.ok(f != null)
   assert.equal(f.stage, 'gate')
   assert.equal(entry.t, s.t)
   assert.equal(entry.l.cash, s.l.cash)
   assert.equal(Y.urge(entry), 98)
-  assert.deepEqual(Places.directions(s, '本区公共饮水点在哪？').places, ['water-' + loc])
-  assert.equal(Places.get('water-' + loc).go, 'care:water')
+  assert.deepEqual(required(Places.directions(s, '本区公共饮水点在哪？')).places, ['water-' + loc])
+  assert.equal(required(Places.get('water-' + loc)).go, 'care:water')
   for (const id of ['A', 'B'])
-    if (!R.free(s, f, id)) {
+    if (!R.free(s, required(f), id)) {
       busy++
       bad(entry, 'hook', id)
       corrupt(entry, { hook: id })
@@ -68,7 +73,7 @@ for (const loc of W.zones.keys()) {
   assert.equal(paid.l.cash, s.l.cash - 200)
   assert.equal(paid.t, s.t + 300)
   assert.equal(Y.urge(paid), 0)
-  assert.equal(paid.l.entries.at(-1).channel, loc % 2 ? 'mobile' : 'paper')
+  assert.equal(required(paid.l.entries.at(-1)).channel, loc % 2 ? 'mobile' : 'paper')
   bad(paid, 'push')
   bad(paid, 'leave')
   const dry = move(paid, 'hands', 'swd')
@@ -92,12 +97,8 @@ const icyCup = move(mixedIcy, 'serve')
 assert.equal(Y.intake(icyCup), 330)
 assert.equal(icyCup.t - ice.t, 60 * (10 + Winter.utility(ice).delay))
 const sample = at(2)
-const noVan = require('./motors-service.ts').transact(
-  step(at(0, 10 * H), 'garage', 'review', 'sell'),
-  'sell',
-  undefined,
-  step
-)
+const noVan = motorsService.transact(step(at(0, 10 * H), 'garage', 'review', 'sell'), 'sell', undefined, step)
+assert.ok(noVan.garage != null)
 assert.equal(noVan.garage.type, 'none')
 const pedestrian = helper.play(noVan, 'care', 'toilet')
 assert.ifError(pedestrian.error)
@@ -150,7 +151,7 @@ corrupt(wash, { at: wash.t })
 const clean = move(move(wash, 'hands', 'w'), 'hands', 'd')
 assert.ok(!move(clean, 'leave').waterpostShift)
 const paper = at(0)
-P.receive(paper, P.item('d21'), 1)
+P.receive(paper, required(P.item('d21')), 1)
 const withPaper = step(paper, 'ration', 'd21', 'care')
 assert.equal(P.qty(withPaper, 'd21'), 1)
 const paperUsed = move(move(move(withPaper, 'hook', key(withPaper)), 'fare', 'paper'), 'push')
@@ -158,8 +159,9 @@ assert.equal(P.qty(paperUsed, 'd21'), 0)
 assert.equal(paperUsed.l.cash, paper.l.cash - 200)
 assert.equal(paperUsed.t, paper.t + 11 * 60)
 assert.equal(Y.urge(paperUsed), 0)
-function money(amount, notes, flat = false) {
+function money(amount: number, notes: number, flat = false) {
   const s = at(2)
+  assert.ok(s.l.notes != null)
   assert.ok(Ledger.post(s.l, 'coins', '零用', amount - s.l.cash, s.t, notes - s.l.notes, 'mix'))
   if (flat) s.p.charge = 0
   return s
@@ -175,7 +177,7 @@ assert.equal(outcome.s.l.cash, 0)
 assert.equal(outcome.s.l.notes, 0)
 const mixed = helper.play(money(200, 100), 'care', 'toilet')
 assert.ifError(mixed.error)
-assert.equal(mixed.s.l.entries.at(-1).channel, 'mix')
+assert.equal(required(mixed.s.l.entries.at(-1)).channel, 'mix')
 assert.equal(mixed.s.l.cash, 0)
 for (const notes of [1, 199, 390, 580]) {
   const s = money(605, notes)
@@ -190,20 +192,21 @@ for (const notes of [1, 199, 390, 580]) {
   assert.equal(receipt.tender, choice)
   assert.equal(receipt.l.cash, 405)
   assert.equal(receipt.l.notes, notes < 200 ? notes : notes - 200)
-  assert.equal(receipt.l.entries.at(-1).channel, who)
+  assert.equal(required(receipt.l.entries.at(-1)).channel, who)
 }
 for (const electronic of [1, 99, 199]) {
   const s = money(440, 440 - electronic)
   const post = step(s, 'care', 'toilet')
   const chip = move(post, 'fare', 'mobile')
   const popped = move(chip, 'fare', 'mobile')
+  assert.ok(popped.waterpostShift != null)
   assert.equal(popped.waterpostShift.fare, '')
   assert.deepEqual(s.l, popped.l)
   assert.deepEqual(s.phoneUse, popped.phoneUse)
   const paid = move(move(chip, 'hook', key(chip)), 'push')
   assert.equal(paid.l.cash, 240)
   assert.equal(paid.l.notes, 240)
-  assert.equal(paid.l.entries.at(-1).channel, 'mix')
+  assert.equal(required(paid.l.entries.at(-1)).channel, 'mix')
   assert.equal(Purse.digital(paid), 0)
   bad(paid, 'push')
 }
@@ -214,9 +217,9 @@ bad(offPost, 'fare', 'mobile')
 const offPaid = move(move(move(offPost, 'hook', key(offPost)), 'fare', 'paper'), 'push')
 assert.equal(offPaid.l.cash, 525)
 assert.equal(offPaid.l.notes, 125)
-assert.equal(offPaid.l.entries.at(-1).channel, 'paper')
+assert.equal(required(offPaid.l.entries.at(-1)).channel, 'paper')
 const paperLate = at(1, D - 91)
-P.receive(paperLate, P.item('d21'), 1)
+P.receive(paperLate, required(P.item('d21')), 1)
 const paperDone = helper.play(paperLate, 'ration', 'd21', 'care')
 assert.ifError(paperDone.error)
 assert.ok(save(paperDone.s))
@@ -232,6 +235,8 @@ assert.equal(Y.intake(mixedCup), 0)
 assert.equal(Y.intake(move(mixedCup, 'leave')), 0)
 const drink = move(mixedCup, 'serve')
 assert.equal(Y.intake(drink), 220)
+assert.ok(drink.hydration != null)
+assert.ok(drink.hydration.drinks != null)
 assert.equal(drink.hydration.drinks.day, 1)
 bad(drink, 'serve')
 bad(drink, 'pour', '110')
@@ -273,34 +278,41 @@ no(move(closed, 'leave'), 'care', 'refill')
 assert.equal(Y.intake(step(move(closed, 'leave'), 'care', 'sip')), 275)
 for (const pulp of [1, 2, 3]) {
   const s = structuredClone(flask)
-  Object.assign(s.metabolism, { dose: 40, drinkAt: s.t, ban: s.t + D })
-  Object.assign(s.flask, { sips: 2, apple: true, ...(pulp === 2 ? {} : { pulp }) })
+  Object.assign(required(s.metabolism), { dose: 40, drinkAt: s.t, ban: s.t + D })
+  Object.assign(required(s.flask), { sips: 2, apple: true, ...(pulp === 2 ? {} : { pulp }) })
   const empty = step(step(s, 'care', 'sip'), 'care', 'sip')
   assert.equal(Y.intake(empty), 550)
+  assert.ok(empty.metabolism != null)
   assert.equal(empty.metabolism.waterAt, undefined)
   const next = helper.play(empty, 'care', 'refill')
   assert.ifError(next.error)
   assert.deepEqual(next.s.flask, { sips: 2, filled: next.s.t })
+  assert.ok(next.s.metabolism != null)
   assert.equal(next.s.metabolism.waterAt, undefined)
   const water = step(next.s, 'care', 'sip')
   assert.equal(Y.intake(water), 825)
+  assert.ok(water.metabolism != null)
   assert.equal(water.metabolism.waterAt, water.t)
   assert.equal(water.metabolism.dose, 40 - (water.t - s.t) / H)
 }
 for (const id of ['v14', 'v01', 'v41', 'v08', 'v10', 'v27', 'v52', 'v03']) {
   const s = at(0)
   const e = P.item(id)
+  assert.ok(e != null)
   P.receive(s, e, 1)
   const part = P.portion(s, e)
   const finished = step(s, 'ration', id, 'eat')
   assert.equal(Y.intake(finished), part.grams)
-  assert.equal(finished.metabolism.days.at(-1).water, part.nutrients.water)
+  assert.ok(finished.metabolism != null)
+  assert.ok(part.nutrients != null)
+  assert.equal(required(finished.metabolism.days.at(-1)).water, part.nutrients.water)
 }
 for (const id of ['v14', 'v41', 'v08', 'v10']) {
   const s = at(0)
-  Object.assign(s.metabolism, { dose: 40, drinkAt: s.t - H, ban: s.t - H + D })
-  P.receive(s, P.item(id), 1)
+  Object.assign(required(s.metabolism), { dose: 40, drinkAt: s.t - H, ban: s.t - H + D })
+  P.receive(s, required(P.item(id)), 1)
   const drink = step(s, 'ration', id, 'eat')
+  assert.ok(drink.metabolism != null)
   assert.equal(drink.metabolism.waterAt, undefined)
 }
 const harmony = step(at(2, 19 * H + 300), 'care', 'water')
@@ -310,12 +322,13 @@ assert.ok(!R.match(half))
 assert.ok(R.match(song))
 const echo = move(song, 'serve')
 assert.ok(R.match(echo))
-assert.match(echo.history.findLast((e) => e.title === '接杯水').text, /麻雀/)
+assert.match(required(echo.history.findLast((e) => e.title === '接杯水')).text, /麻雀/)
 assert.equal(Y.intake(echo), 220)
 assert.equal(echo.l.cash, harmony.l.cash)
 const rush = at(0)
+assert.ok(rush.hydration != null)
 rush.hydration.recent = 702
-P.receive(rush, P.item('v14'), 1)
+P.receive(rush, required(P.item('v14')), 1)
 no(rush, 'ration', 'v14', 'eat')
 const over = move(move(step(rush, 'care', 'water'), 'place', 'warm'), 'pour', 330)
 bad(over, 'serve')
@@ -344,7 +357,8 @@ assert.ifError(filled.error)
 assert.ok(save(filled.s))
 assert.equal(filled.s.l.cash, 0)
 assert.equal(filled.s.l.notes, 0)
-assert.equal(filled.s.l.entries.at(-1).channel, 'mix')
+assert.equal(required(filled.s.l.entries.at(-1)).channel, 'mix')
+assert.ok(filled.s.flask != null)
 assert.equal(filled.s.flask.sips, 2)
 assert.equal(Y.intake(filled.s), 0)
 const end = at(2, W.end - 300)

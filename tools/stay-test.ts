@@ -1,31 +1,31 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import route from './follow-route.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
+import { required, restored as restoreSave, sleepPlan, jsonCopy as clone, rawStep } from './service.ts'
 
-const assert = require('node:assert/strict')
 const { W } = runtime
-const route = require('./follow-route.ts').default
 const { Winter, Ledger, Benefits, Supply, Shangnanze } = runtime
 const { H, D } = W
-const clone = (s) => JSON.parse(JSON.stringify(s))
-const entries = (s) => s.l.entries.filter((r) => r.stay)
+const entries = (s: State) => s.l.entries.filter((r) => r.stay)
 const rooms = Object.keys(Shangnanze.rooms).map(Number)
 const dorms = [2, 7, 8, 10, 14, 19]
 const prices = [114, 118, 104, 125, 109, 113]
-function act(s, ...args) {
+function act(s: State, ...args: Command) {
   const old = clone(s)
   const r = route(s, ...args)
-  const label = [W.when(s.t), s.loc, ...args, r.error || r.s.failure].join(' ')
+  const label = JSON.stringify([W.when(s.t), s.loc, ...args, r.error || r.s.failure])
   assert.equal(r.error, undefined, label)
   assert.equal(r.s.failure, '', label)
   assert.deepEqual(clone(s), old)
   assert.ok(W.validSave(clone(r.s)), label)
-  assert.deepEqual(W.restore(clone(r.s)), clone(r.s))
-  assert.deepEqual(clone(route(W.restore(old), ...args).s), clone(r.s))
+  assert.deepEqual(restoreSave(clone(r.s)), clone(r.s))
+  assert.deepEqual(clone(route(restoreSave(old), ...args).s), clone(r.s))
   return r.s
 }
-function reject(s, ...args) {
+function reject(s: State, ...args: unknown[]) {
   const old = clone(s)
-  const r = W.step(s, ...args)
+  const r = rawStep(s, ...args)
   assert.ok(r.error, args.join('/'))
   assert.doesNotMatch(r.error, /undefined|not a function|cannot read/i)
   assert.equal(r.s, s)
@@ -40,7 +40,7 @@ function opening(seed = 2030) {
   return s
 }
 const base = opening()
-function at(day, hour, loc, source = base) {
+function at(day: number, hour: number, loc: number, source = base) {
   const s = clone(source)
   const t = (day - 1) * D + hour * H
   Object.assign(s, { loc, t, lastMeal: t, lastRest: t, schedule: [] })
@@ -48,7 +48,7 @@ function at(day, hour, loc, source = base) {
   assert.ok(W.validSave(s))
   return s
 }
-function solvent(s) {
+function solvent(s: State) {
   while (Benefits.status(s).balance) s = act(s, 'civic', 'desk')
   return s
 }
@@ -57,7 +57,7 @@ function calendars() {
   const dorm = dorms.map((z) => Winter.status(base, z).night)
   assert.deepEqual(dorm, prices)
   for (const list of [hotels, dorm]) assert.ok(list.reduce((n, x) => n + x, 0) > 100 * list.length)
-  const rates = new Map()
+  const rates = new Map<number, number>()
   for (const seed of [2030, 17, 701, 3031, 4096]) {
     const start = seed === 2030 ? base : opening(seed)
     const { first, last } = Winter.windows(start)
@@ -70,6 +70,7 @@ function calendars() {
         seed + ' D' + day
       )
       for (const q of quotes) {
+        assert('low' in q)
         assert.equal(q.low, W.lowTonight(s))
         assert.equal(q.fee, q.open ? q.rate : 0)
         if (q.open) assert.equal(q.until, s.t + D)
@@ -77,6 +78,7 @@ function calendars() {
       const anchor = Winter.overnight(s)
       if (anchor < first || anchor > last) continue
       const q = Winter.quote(s, 'berth', 0, 8)
+      assert('low' in q)
       lows.push(q.low)
       const fee = Math.round(104 * Math.exp((-16 - q.low) / 13))
       assert.equal(q.rate, fee)
@@ -102,10 +104,10 @@ function hotel() {
   assert.equal(s.t, arrived.t)
   assert.equal(s.l.cash, arrived.l.cash - 11200)
   assert.equal(quote.fee, 112)
-  assert.equal(Winter.held(s).paid, quote.fee)
-  assert.equal(Winter.held(s).until, s.t + D)
-  assert.equal(Winter.held(s).start, s.t)
-  assert.equal(Winter.held(s).id, entries(s)[0].id)
+  assert.equal(required(Winter.held(s)).paid, quote.fee)
+  assert.equal(required(Winter.held(s)).until, s.t + D)
+  assert.equal(required(Winter.held(s)).start, s.t)
+  assert.equal(required(Winter.held(s)).id, entries(s)[0].id)
   assert.equal(s.lastRest, arrived.lastRest)
   assert.equal(s.meals, arrived.meals)
   assert.equal(s.heat, arrived.heat)
@@ -113,7 +115,11 @@ function hotel() {
   assert.ok(!s.inside)
   assert.deepEqual(Winter.current(s), Winter.held(s))
   assert.ok(Winter.quote(s, 'hotel', 1440).covered)
-  for (const bad of [NaN, -1, 1441, Infinity, '60']) assert.ok(!Winter.quote(s, 'hotel', bad).open)
+  for (const bad of [NaN, -1, 1441, Infinity, '60']) {
+    const result: unknown = Reflect.apply(Winter.quote, Winter, [s, 'hotel', bad])
+    assert(result && typeof result === 'object' && 'open' in result)
+    assert.ok(!result.open)
+  }
   reject(s, 'winter', 'rent', 'hotel')
   reject(s, 'winter', 'rent', 'berth')
   reject(s, 'room', 45)
@@ -130,25 +136,26 @@ function hotel() {
   const evening = act(back, 'room', 360)
   assert.equal(evening.lastRest, arrived.lastRest)
   assert.equal(evening.t, back.t + 6 * H)
-  assert.equal(W.sleepPlan(evening, 'hotel').fee, 0)
-  assert.equal(W.sleepPlan(evening, 'park').fee, 0)
+  assert.equal(sleepPlan(evening, 'hotel').fee, 0)
+  assert.equal(sleepPlan(evening, 'park').fee, 0)
   const parked = act(evening, 'sleep', 'park')
   assert.equal(parked.l.cash, evening.l.cash)
-  assert.equal(parked.parking.local[8].grace, Winter.held(s).until)
+  assert.ok(parked.parking != null)
+  assert.equal(parked.parking.local[8].grace, required(Winter.held(s)).until)
   const morning = act(evening, 'sleep', 'hotel')
   assert.equal(morning.nights, 1)
-  assert.ok(morning.t < Winter.held(s).until)
+  assert.ok(morning.t < required(Winter.held(s)).until)
   assert.equal(entries(morning).length, 1)
   assert.equal(morning.l.cash, evening.l.cash)
   let out = morning
   while (Winter.current(out)) out = act(out, 'room', 360)
-  assert.equal(out.t, Winter.held(s).until)
+  assert.equal(out.t, required(Winter.held(s)).until)
   assert.equal(Winter.current(out), null)
   assert.equal(out.lastRest, morning.lastRest)
   reject(out, 'room', 30)
   const second = act(out, 'winter', 'rent', 'hotel')
   assert.equal(entries(second).length, 2)
-  assert.equal(Winter.held(second).until, Winter.held(s).until + D)
+  assert.equal(required(Winter.held(second)).until, required(Winter.held(s)).until + D)
   assert.equal(second.l.cash, out.l.cash - 11200)
   return s
 }
@@ -156,20 +163,23 @@ function renew() {
   const desk = at(2, 4, 8)
   const room = act(desk, 'winter', 'rent', 'hotel')
   const evening = at(2, 21, 8, room)
-  const edge = (Winter.held(room).until - evening.t) / 60
+  const edge = (required(Winter.held(room)).until - evening.t) / 60
   assert.equal(edge, 420)
   assert.equal(Winter.quote(evening, 'hotel', edge).fee, 0)
   assert.equal(Winter.quote(evening, 'hotel', edge + 1).fee, 112)
-  const q = W.sleepPlan(evening, 'hotel')
+  const q = sleepPlan(evening, 'hotel')
   assert.equal(q.estimate, edge)
-  assert.ok(q.cutoff && q.stay.covered && q.fee === 0)
-  assert.ok(W.sleepPlan(evening, 'park').fee > 0)
-  assert.equal(q.stay.until, Winter.held(room).until)
+  assert.ok(q.cutoff && required(q.stay).covered && q.fee === 0)
+  assert.ok(sleepPlan(evening, 'park').fee > 0)
+  assert.ok(q.stay != null)
+  assert('until' in q.stay)
+  assert.equal(q.stay.until, required(Winter.held(room)).until)
   const short = clone(evening)
   assert.ok(Ledger.post(short.l, 'debit', '测试支出', 11199 - short.l.cash, short.t))
   const out = act(short, 'sleep', 'hotel')
   assert.equal(out.l.cash, short.l.cash)
   assert.equal(out.t, q.stay.until)
+  assert.ok(out.dream != null)
   assert.equal(out.dream.reason, 'checkout')
   reject(out, 'winter', 'rent', 'hotel')
   const awake = act(evening, 'sleep', 'hotel')
@@ -177,23 +187,25 @@ function renew() {
   const next = act(awake, 'winter', 'rent', 'hotel')
   assert.equal(next.l.cash, evening.l.cash - 11200)
   assert.equal(entries(next).length, 2)
-  assert.equal(Winter.held(next).start, q.stay.until)
-  assert.equal(Winter.held(next).at, awake.t)
-  assert.equal(Winter.held(next).until, q.stay.until + D)
+  assert.equal(required(Winter.held(next)).start, q.stay.until)
+  assert.equal(required(Winter.held(next)).at, awake.t)
+  assert.equal(required(Winter.held(next)).until, q.stay.until + D)
   const frost = at(65, 4, 8)
   const first = act(frost, 'winter', 'rent', 'hotel')
   const later = at(65, 21, 8, first)
   const quote = Winter.quote(later, 'hotel', 600)
+  assert('start' in quote)
   assert.equal(quote.low, -47)
-  assert.equal(quote.start, Winter.held(first).until)
-  assert.ok(quote.fee > Winter.held(first).paid)
-  assert.equal(quote.rate, Winter.quote({ ...later, t: quote.start, stay: undefined }, 'hotel').rate)
+  assert.equal(quote.start, required(Winter.held(first)).until)
+  assert.ok(quote.fee > required(Winter.held(first)).paid)
+  const renewal = { ...later, t: quote.start, stay: undefined }
+  assert.equal(quote.rate, Winter.quote(renewal, 'hotel').rate)
   let daybreak = act(later, 'sleep', 'hotel')
   assert.equal(daybreak.l.cash, later.l.cash)
   while (Winter.current(daybreak)) daybreak = act(daybreak, 'room', 60)
   const cold = act(daybreak, 'winter', 'rent', 'hotel')
-  assert.equal(Winter.held(cold).paid, quote.fee)
-  assert.equal(Winter.held(cold).until, Winter.held(first).until + D)
+  assert.equal(required(Winter.held(cold)).paid, quote.fee)
+  assert.equal(required(Winter.held(cold)).until, required(Winter.held(first)).until + D)
 }
 function dormitory() {
   const arrived = act(base, 'travel', 8)
@@ -204,7 +216,7 @@ function dormitory() {
   reject(approved, 'room', 30)
   const ready = at(10, 18, 8, approved)
   const rent = act(ready, 'winter', 'rent', 'berth')
-  assert.equal(Winter.held(rent).paid, 104)
+  assert.equal(required(Winter.held(rent)).paid, 104)
   assert.equal(Winter.quote(rent, 'quilt', 480).fee, 0)
   reject(rent, 'winter', 'release')
   reject(rent, 'winter', 'rent', 'hotel')
@@ -230,7 +242,8 @@ function dormitory() {
   assert.ok(!Winter.quote(after, 'berth', 600).open)
   const held = act(after, 'sleep', 'berth', 540)
   assert.equal(held.l.cash, after.l.cash)
-  assert.ok(held.t <= Winter.held(last).until)
+  assert.ok(held.t <= required(Winter.held(last)).until)
+  assert.ok(held.dream != null)
   assert.equal(held.dream.reason, 'checkout')
   reject(held, 'winter', 'rent', 'berth')
 }
@@ -241,6 +254,7 @@ function refuge() {
   reject({ ...frozen, loc: spot.zone }, 'sleep', 'refuge')
   const paid = solvent(frozen)
   const grant = Winter.emergency(paid)
+  assert('low' in grant)
   assert.equal(grant.low, -47)
   assert.ok(grant.open)
   reject({ ...paid, loc: (grant.zone + 1) % 24 }, 'sleep', 'refuge')
@@ -256,6 +270,7 @@ function refuge() {
   assert.deepEqual(short.refuges, first.refuges)
   const next = at(66, 21, grant.zone, short)
   const second = Winter.emergency(next)
+  assert('day' in second)
   const used = act({ ...next, loc: second.zone }, 'sleep', 'refuge')
   assert.deepEqual(used.refuges, [grant.day, second.day])
   assert.equal(entries(used).length, 2)
@@ -266,41 +281,41 @@ function refuge() {
   reject({ ...late, loc: Winter.emergency(late).zone }, 'sleep', 'refuge')
   assert.equal(W.validSave({ ...used, refuges: [grant.day] }), false)
 }
-function receipts(paid) {
+function receipts(paid: State) {
   const old = clone(base)
-  assert.ok(!Winter.current(W.restore(old)))
-  assert.equal(paid.stay, undefined)
+  assert.ok(!Winter.current(restoreSave(old)))
+  assert.equal(Reflect.get(paid, 'stay'), undefined)
   const noReceipt = clone(paid)
   delete entries(noReceipt)[0].stay
   assert.equal(Winter.current(noReceipt), null)
   reject(noReceipt, 'room', 30)
   for (const edit of [
     (s) => {
-      s.stay = Winter.current(s)
+      Object.assign(s, { stay: Winter.current(s) })
     },
     (s) => {
-      entries(s)[0].stay.zone = 7
+      required(entries(s)[0].stay).zone = 7
     },
     (s) => {
-      entries(s)[0].stay.kind = 'refuge'
+      required(entries(s)[0].stay).kind = 'refuge'
     },
     (s) => {
-      entries(s)[0].stay.until = s.t + D
+      Object.assign(required(entries(s)[0].stay), { until: s.t + D })
     },
     (s) => {
-      entries(s)[0].stay.start++
+      required(entries(s)[0].stay).start++
     },
     (s) => {
-      entries(s)[0].stay.start--
+      required(entries(s)[0].stay).start--
     },
     (s) => {
-      entries(s)[0].label = '冒名票据'
+      Object.assign(entries(s)[0], { label: '冒名票据' })
     },
     (s) => {
-      entries(s)[0].amount -= 100
+      Object.assign(entries(s)[0], { amount: entries(s)[0].amount - 100 })
       s.l.cash -= 100
     },
-  ]) {
+  ] satisfies ((s: State) => void)[]) {
     const bad = clone(paid)
     edit(bad)
     assert.equal(W.validSave(bad), false, String(edit))
