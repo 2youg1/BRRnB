@@ -6,7 +6,7 @@ import type { Order } from './platform-state'
 import * as Schema from 'effect/Schema'
 
 type Note = (s: State, title: string, text: string) => void
-type Actions = { advance(s: State, minutes: number): void; index(value: unknown): number; note: Note }
+type Actions = { advance(this: void, s: State, minutes: number): void; index(value: unknown): number; note: Note }
 type Dependencies = {
   W: { power(s: State): { percent: number; usable: number }; level(s: State, key: string): number }
   Frost: { canShelter(s: State): boolean }

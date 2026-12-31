@@ -19,7 +19,6 @@ type Pantry = ReturnType<typeof createPantry>
 type State = Parameters<Pantry['ensure']>[0] & {
   provisions?: ProvisionsState
   physio?: { wet: number; grit: number }
-  cat?: { phase: string }
 }
 type Action = { go: string; title: string; minutes: number; reason: string; cost: number }
 type Batch = {

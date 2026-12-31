@@ -1,3 +1,4 @@
+import type { StreetCatState } from './street-cat'
 import type { FeedProgress } from './linqin'
 import type { Pressure } from './pressures'
 import type { WorkShift, WorkPunch, BenchState, Freight } from './work-state'
@@ -294,6 +295,7 @@ export type WorldState = Wardrobe & {
   lodging?: string
   refueling?: boolean
   parked?: boolean
+  cat?: StreetCatState
   failure: string
   ending?: string
 }
