@@ -11,6 +11,7 @@ import type {
   WorkRoad,
   Freight,
 } from './work-state'
+import type { DispatchApi } from './dispatch'
 import type { createMarket } from './market'
 type Position = { zone: number; need: string; start: number; finish: number }
 type Site = Position & { listing: Listing; allowed: boolean; inside: boolean; until: number }
@@ -26,11 +27,8 @@ type Services = WorkServices & {
   Dispatch: {
     trade(p: WorkPunch): boolean
     loss(s: State, z: number): number
-    status(s: State, z: number): Listing
-    published(
-      s: State,
-      z: number
-    ): { market?: { price: number }; open: boolean; stale: boolean; label: string; mark: string } | null
+    status: DispatchApi['status']
+    published: DispatchApi['published']
   }
   Blocks: {
     hubs: Record<number, unknown>
