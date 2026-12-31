@@ -149,6 +149,27 @@
       patch(x - 32, y + 5, 65, 90, ['#e7c49320', '#00021b35'], 460)
     }
   }
+  function heater(p, panel) {
+    const { rect, shape, line, path, halo } = p
+    path([118, 234, 117, 252, 109, 260, 106, 288], dark, 5)
+    path([119, 234, 118, 252, 110, 260, 107, 288], '#ad6633', 2)
+    shape([99, 212, 164, 198, 185, 201, 185, 236, 121, 258, 99, 251], dark)
+    shape([101, 213, 165, 200, 183, 202, 121, 217], '#b3a183')
+    shape([101, 214, 121, 218, 121, 255, 101, 250], '#4d4950')
+    shape([121, 218, 183, 203, 183, 234, 121, 255], '#77695b')
+    line(121, 218, 182, 203, '#f0c082', 2)
+    line(121, 219, 121, 252, '#ae9570')
+    for (let i = 0; i < 3; i++) line(105, 224 + i * 4, 115, 226 + i * 4, navy, 2)
+    shape([126, 222, 164, 212, 164, 236, 126, 248], dark)
+    for (let i = 0; i < 5; i++) line(128, 224 + i * 5, 162, 215 + i * 4, '#606470', 2)
+    rect(168, 213, 10, 18, navy)
+    rect(170, 222, 6, 6, '#b0afb2')
+    const led = panel.lamp === '断电' || panel.mode === 'off' ? '' : panel.lamp ? '#f36e48' : '#ffc66c'
+    if (led) {
+      rect(171, 215, 4, 3, led)
+      halo(173, 216, 9, led + '58')
+    }
+  }
   function shell(p, s) {
     const { rect, line, shape, patch, fade, halo, ellipse, path, clip, label } = p
     const c = s.campShift
@@ -278,6 +299,8 @@
       line(99, 108, 130, 178, sun, 2)
       ellipse(130, 181, 5, 7, '#c66637')
     }
+    const panel = Camp.heater(s)
+    if (panel) heater(p, panel)
     const load = [268, 206, 501, 206, 628, 374, 145, 374]
     if (c.rest === 'bed' || W.spread(s.bed)) {
       shape(load, navy)

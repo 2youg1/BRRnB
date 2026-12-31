@@ -744,7 +744,7 @@ function action(old, s, args, still = false) {
     } else if (key === 'brake' || key === 'stay') gesture('clasp')
     else if (key === 'listen') gesture('motor')
     else if (key === 'wipe') gesture('mist')
-    else if (key === 'vent' || key === 'steer') gesture('dial')
+    else if (key === 'vent' || key === 'steer' || key === 'heater') gesture('dial')
     else if (key === 'leave') gesture('latch')
     else gesture('canvas')
   } else if (cmd === 'laundry') {

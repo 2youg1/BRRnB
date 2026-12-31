@@ -1378,10 +1378,9 @@
         { duration: 210, easing: 'ease-out' }
       )
     const focusKey = same ? prevFocus : !key ? beforePanel : ''
-    const counterpart = focusKey?.replace?.(
-      /^checkup:(drop|add):/,
-      (_, action) => 'checkup:' + (action === 'drop' ? 'add' : 'drop') + ':'
-    )
+    const counterpart = focusKey
+      ?.replace?.(/^checkup:(drop|add):/, (_, action) => 'checkup:' + (action === 'drop' ? 'add' : 'drop') + ':')
+      .replace(/^camp:heater:(off|night|auto)$/, 'campview:heater')
     const focus = pending
       ? $('.confirm button')
       : lesson

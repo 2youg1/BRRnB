@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { heaterPanel } = require('../src/berth-heater.ts')
   const H = 3600
   const nights = ['park', 'heat', 'rough', 'stranded', 'lot']
   const curb = (kind) => kind === 'rough' || kind === 'stealth'
@@ -258,6 +259,24 @@
     c.rest = ''
     c.head = ''
   }
+  function heater(s) {
+    const c = s.campShift,
+      r = s.retrofit
+    if (c?.stage !== 'cabin' || !nights.includes(c.kind) || !r?.installed?.unit) return null
+    const dial = heaterPanel({
+      mode: r.mode,
+      power: r.power,
+      capacity: HousePower.capacity(s),
+      reserve: CabinAir.reserve(s),
+      protection: !!CabinAir.blocked(s),
+      locked: !!(s.parking?.hold || s.retrofitShift),
+    })
+    const positions = dial.positions.map((item) => {
+      const q = Retrofit.offer(s, item.id)
+      return { ...item, name: q.name, disabled: item.disabled || !!q.reason }
+    })
+    return { ...dial, positions, name: positions.find((item) => item.selected)?.name }
+  }
   function act(s, action, v = '', api) {
     const cabin = s.campShift?.stage === 'cabin' && ['bed', 'drape', 'vent', 'wipe'].includes(action)
     if (!cabin) return operate(s, action, v, api)
@@ -377,6 +396,12 @@
       return
     }
     check(c.stage === 'cabin', '先把车停稳。')
+    if (action === 'heater') {
+      check(valid(s) && Retrofit.valid(s) && CabinAir.valid(s), '暖器没有响应。')
+      const setting = heater(s)?.positions.find(({ id }) => id === v)
+      check(setting && !setting.disabled, '暖器开关没动。')
+      return PowerBay.act(s, v, '', api)
+    }
     if (action === 'bed') {
       check(!c.rest && (v === 'seat' || v === 'spread' || v === 'lay'), '先把枕头挪开。')
       if (v === 'lay') {
@@ -550,6 +575,7 @@
     valid,
     key,
     guard,
+    heater,
     finish,
     layout,
     bay,
