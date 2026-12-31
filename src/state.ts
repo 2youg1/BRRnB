@@ -15,12 +15,10 @@ export type LedgerEntry = {
   label: string
   amount: number
   at: number
-  kind: 'cash' | 'wage' | 'deduction' | 'missed'
   advance?: number
   notes?: number
   channel?: string
-  arrears?: number
-}
+} & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
 export type LedgerState = {
   cash: number
   notes?: number
@@ -104,6 +102,12 @@ export type WorldState = {
   transitShift?: unknown
   campShift?: unknown
   hawkerShift?: { kind: string }
+  missedJobs?: string[]
+  inside?: { floor: number; until?: number } | null
+  innRoom?: { until: number }
+  asleep?: boolean
+  streaming?: boolean
+  workshopShift?: { key: string }
   missedCall?: number
   garage?: { review?: unknown }
   failure: string

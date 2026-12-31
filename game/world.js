@@ -2,6 +2,7 @@ module.exports = (() => {
   'use strict'
   require('../src/rules.ts')
   const { createStep } = require('../src/step.ts')
+  const { createClock } = require('../src/clock.ts')
   const { WorldSeed } = globalThis
 
   const {
@@ -463,167 +464,6 @@ module.exports = (() => {
       '手指发僵，系绳子比平时慢了些。',
       '两只手酸得厉害，得时不时放下东西歇一会儿。',
     ][soreness(s)]
-  function settle(s) {
-    const rows = L.settle(s.l, s.t, (at, id, net) => Garage.withhold(s, physical, at, id, net))
-    for (const r of rows)
-      if (r.label !== '车款分期' || r.id.startsWith('garage/late/'))
-        s.history.push({
-          at: r.at,
-          title: r.label,
-          text:
-            r.kind === 'missed'
-              ? '仍欠 ¥' + (r.arrears / 100).toFixed(2) + '，明早重扣。'
-              : (r.amount >= 0 ? '+' : '−') + '¥' + (Math.abs(r.amount) / 100).toFixed(2),
-        })
-    if (Garage.due(s) <= s.t) Garage.collect(s, physical)
-  }
-  function confirmJob(j) {
-    delete j.callAt
-    delete j.replyBy
-  }
-  function contact(s) {
-    const j = s.job
-    if (!j?.replyBy || s.loaded) return
-    if (s.t === j.callAt && power(s).usable) {
-      confirmJob(j)
-      note(s, '货主来电', j.name + ' · 接了电话，说好按时到场。')
-    } else if (s.t >= j.replyBy) {
-      s.missedCall = j.callAt
-      s.missedJobs = [...(s.missedJobs || []).filter((id) => id.startsWith(day(s) + ':')), j.id]
-      s.job = null
-    }
-  }
-  function advance(s, min, activity, load) {
-    const begin = s.t
-    const closing = Streetside.closing(s)
-    Streetside.leave(s, closing, note)
-    const to = Math.min(end, s.t + Math.round(min * 60))
-    const dawn = period(s) + (minute(s) < 360 ? 0 : D) + 6 * H
-    if (Garage.due(s) <= s.t) settle(s)
-    if (min > 0) Solvency.assess(s, physical)
-    while (s.t < to && !s.failure) {
-      const carDue = Garage.due(s)
-      const moneyDue = Math.min(
-        s.l.pending[0]?.due ?? Infinity,
-        L.nextBill(s.l)?.due ?? Infinity,
-        carDue,
-        s.l.debt && s.l.maturity > s.t ? s.l.maturity : Infinity,
-        Solvency.deadline(s)
-      )
-      const boundary = Math.min(
-        to,
-        StreetCat.deadline(s),
-        s.innRoom?.until ?? Infinity,
-        moneyDue > s.t ? moneyDue : Infinity,
-        s.job?.callAt > s.t ? s.job.callAt : Infinity,
-        s.job?.replyBy > s.t ? s.job.replyBy : Infinity,
-        s.inside && closing > s.t ? closing : Infinity,
-        (Math.floor(s.t / H) + 1) * H,
-        s.warmUntil > s.t ? s.warmUntil : end
-      )
-      const elapsed = Power.advance(s, boundary - s.t, temperature, extra(s, 'screen') || 1)
-      s.t += elapsed
-      contact(s)
-      StreetCat.check(s, physical)
-      if (s.innRoom) {
-        Inn.charge(s, elapsed, physical)
-        Inn.settle(s, physical)
-      }
-      if (moneyDue <= s.t) settle(s)
-      Metabolism.advance(s, elapsed, activity, physical)
-      Physiology.integrate(s, elapsed, load)
-      if (activity && activity !== 'exercise' && activity !== 'errand')
-        Workload.log(s, elapsed / 60, activity, load)
-      CabinAir.advance(s, elapsed, physical)
-      if (!s.failure) Exposure.integrate(s, physical, elapsed)
-      LocalHeat.advance(s, elapsed, physical)
-      if (s.failure) break
-      if (s.t % H === 0) {
-        Benefits.tick(s, physical)
-        Exposure.tick(s, physical)
-        Rhinitis.tick(s, physical)
-        Conditioning.signs(s, physical)
-        Habits.tick(s, physical)
-        Physiology.tick(s, physical, load)
-        Workload.tick(s, physical)
-        Moisture.tick(s, physical)
-        StreetCat.tick(s, physical)
-        Charging.check(s)
-        Retrofit.tick(s, physical)
-        Pantry.tick(s, physical)
-        Dispatch.age(s, physical)
-        Winter.age(s, physical)
-        Pressures.tick(s, physical)
-        Parking.tick(s, physical)
-        Supply.tick(s)
-        Fabrics.airing(s)
-        const previousEmpty = s.empty
-        Metabolism.hunger(s)
-        if (previousEmpty < 12 && s.empty >= 12)
-          note(s, '皮带松了一格', '旧扣眼留着一道白印。扶着车门站起来，腿又软了一下。')
-        if (previousEmpty < 32 && s.empty >= 32)
-          note(s, '饿得发慌', '站起身，四周暗了一圈。趁还能走动，得把这几天落下的饭补回来。')
-        if (s.empty >= 48) {
-          s.ending = 'hunger'
-          s.failure = '连日没能吃饱，眼前一阵发黑，你在路边失去了意识。'
-        }
-        if (Physiology.exhausted(s)) {
-          s.ending = 'fatigue'
-          s.failure = '连日欠下的睡眠再也补不回来，天旋地转间，你倒在了路边。'
-        }
-        if (!s.asleep && s.t - s.lastRest >= 64 * H && Physiology.sleepHours(s) < 0.6) {
-          s.ending = 'fatigue'
-          s.failure = '在连续两夜没合眼之后，你倒在了路边。'
-        }
-        if (!s.failure) Complications.tick(s, physical)
-      }
-      Streetside.leave(s, closing, note)
-      if (s.streaming && !power(s).usable) break
-      if (!s.failure && s.t < to) Solvency.assess(s, physical)
-      if (s.failure) break
-    }
-    for (const e of issues(s)) {
-      if (e.at > begin) note(s, e.title, e.body + (e.major ? ' 估计要到' + date(e.until).md + '。' : ''))
-    }
-    for (const e of s.schedule) {
-      if (
-        e.major &&
-        e.until > begin &&
-        e.until <= s.t &&
-        !s.cleared.includes(e.key) &&
-        s.workshopShift?.key !== e.key
-      )
-        note(s, story(e)[0], '这几天的不便总算过去了。')
-    }
-    Pantry.expire(s, physical)
-    Parking.tick(s, physical)
-    Supply.tick(s)
-    Faces.expire(s, note)
-    settle(s)
-    Garage.tick(s, physical)
-    Platform.tick(s, physical)
-    Resale.tick(s, physical)
-    Kitchen.tick(s, physical)
-    if (s.t >= dawn) {
-      AIAccount.night(s, dawn - 60, physical)
-      if (soreness(s) >= 2) s.blue = Math.min(8, (s.blue || 0) + 1)
-      if ((s.brightAt ?? -D) < dawn - D) s.blue = Math.min(8, (s.blue || 0) + 1)
-    }
-    if (s.odor === 1 && s.t >= dawn) {
-      s.odor = 2
-      note(s, '货厢', '垫布闷了一夜，尾门一开，鱼腥味就冒了出来。')
-    }
-    if (s.job && !s.loaded && s.job.deadline <= s.t && s.forecourtShift?.service !== 'load') {
-      note(s, '留单到期', s.job.name + ' · 货主已另找司机。')
-      s.job = null
-    }
-    if (s.t >= end || s.failure) s.mode = 'end'
-  }
-  function timed(s, key, min, load) {
-    const start = s.t
-    advance(s, min, key, load)
-    s[key] = (s[key] || 0) + (s.t - start) / 60
-  }
   const tired = (s) =>
     Physiology.tired(s) || s.rest < 0 || s.t - s.lastRest > 18 * H || s.t - s.lastMeal > 18 * H || s.empty >= 24
   const portrait = Expressions.portrait
@@ -997,28 +837,66 @@ module.exports = (() => {
       return { ...v, error: '烘干机在老城和东站的洗衣房。' }
     return v
   }
-  const physical = {
-    seedAt,
-    L,
-    clock,
-    settle,
-    purchase,
-    counter,
-    day,
-    temperature,
-    forecast,
-    tired,
-    minute,
-    diet,
-    soreness,
-    advance,
-    note,
-    assert,
-    pay,
-    pleasant,
-    eat,
-    weather,
-  }
+  const { physical, advance, timed, confirmJob } = createClock(
+    {
+      seedAt,
+      L,
+      clock,
+      purchase,
+      counter,
+      day,
+      temperature,
+      forecast,
+      tired,
+      minute,
+      diet,
+      soreness,
+      note,
+      assert,
+      pay,
+      pleasant,
+      eat,
+      weather,
+    },
+    {
+      issues,
+      story,
+      extra,
+      power,
+      Garage,
+      Streetside,
+      Solvency,
+      StreetCat,
+      Power,
+      Inn,
+      Metabolism,
+      Physiology,
+      Workload,
+      CabinAir,
+      Exposure,
+      LocalHeat,
+      Benefits,
+      Rhinitis,
+      Conditioning,
+      Habits,
+      Moisture,
+      Charging,
+      Retrofit,
+      Pantry,
+      Dispatch,
+      Winter,
+      Pressures,
+      Parking,
+      Supply,
+      Fabrics,
+      Complications,
+      Faces,
+      Platform,
+      Resale,
+      Kitchen,
+      AIAccount,
+    }
+  )
   const condition = (s, tier = 0) => Physiology.observe(s, tier, physical)
   const measurements = (s, tier = 0) => {
     const raw = condition(s, tier)
