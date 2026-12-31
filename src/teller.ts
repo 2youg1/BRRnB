@@ -1,6 +1,7 @@
 import * as Schema from 'effect/Schema'
 import { reject, assertRule } from './rejection.ts'
 import { D } from './calendar.ts'
+import type { BenefitsApi } from './benefits'
 import type { SeedApi } from './state'
 import type { Account, LedgerApi } from './ledger'
 import type { PurseApi, PurseState, PaymentActions, Tender } from './purse'
@@ -29,14 +30,15 @@ interface State extends PurseState {
   l: Omit<Account, 'entries'> & { entries: (Account['entries'][number] & CashPacket)[] }
   tellerShift?: TellerShift
 }
-type Actions = PaymentActions & { settle(s: State): void; index: (value: unknown) => number }
+type ContractActions = Pick<PaymentActions, 'assert' | 'note'> & { index: (value: unknown) => number }
+type Actions = ContractActions & Parameters<BenefitsApi['act']>[2]
 type Dependencies = {
   W: { service(s: State, z: number, start: number, finish: number): boolean; weather(s: State): { temp: number } }
   WorldSeed: SeedApi
   Benefits: {
     status(s: State): { balance: number; unpaid: number[] }
     monthly: number
-    act(s: State, k: string, api: Actions): void
+    act(s: State, k: 'desk', api: Actions): void
     counterTime(s: State): number
   }
   Solvency: { freeze(s: State): string }
@@ -230,7 +232,13 @@ export function createTeller(deps: Dependencies) {
     }
     s.tellerShift = { zone, at, stage: 'stub', kind, amount, entry }
   }
-  function contract(s: State, cmd: string, remote: boolean, b: number | string | null | undefined, api: Actions) {
+  function contract(
+    s: State,
+    cmd: string,
+    remote: boolean,
+    b: number | string | null | undefined,
+    api: ContractActions
+  ) {
     const { assert, note } = api
     if (cmd === 'borrow') {
       const why = deps.Garage.arrears(s)
