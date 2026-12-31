@@ -25,17 +25,27 @@ def check_tree():
     main, core, rules = ((ROOT / "src" / f"{name}.ts").read_text(encoding="utf-8") for name in ("main", "core", "rules"))
     expect(main.splitlines()[0], "import './core'", "core before browser modules")
     imports = re.findall(r"""import\s+(?:\w+\s+from\s+)?["']\.\./(game/[\w-]+\.js)["']""", main + core + rules)
-    expect(sorted(imports), sorted(modules), "simulation and browser modules")
+    expect(len(imports), len(set(imports)), "unique entry imports")
+    reachable = set(imports)
+    queue = list(imports)
+    while queue:
+        path = ROOT / queue.pop()
+        for name in re.findall(r"""require\(["']\./([\w-]+\.js)["']\)""", path.read_text(encoding="utf-8")):
+            dependency = "game/" + name
+            if dependency not in reachable:
+                reachable.add(dependency)
+                queue.append(dependency)
+    expect(sorted(reachable), sorted(modules), "simulation and browser modules")
     assets = web_assets(files)
     print(f"entries: {len(modules)} modules, {len(assets)} web assets")
-    source = {".py", ".js", ".ts", ".tsx", ".cpp", ".h", ".hpp", ".cs", ".gd", ".rs", ".html", ".css"}
+    source = {".py", ".js", ".ts", ".mts", ".tsx", ".cpp", ".h", ".hpp", ".cs", ".gd", ".rs", ".html", ".css"}
     textfiles = source | {".json", ".md", ".yml", ".yaml", ".toml"}
     links = 0
     for path in files:
         rel = path.relative_to(ROOT)
         if path.parent == ROOT / "docs" and not re.fullmatch(r"[A-Z0-9-]+\.md", path.name):
             raise ValueError(f"document name: {rel}")
-        if rel.parts[0] in {"game", "tools"} and path.suffix in {".js", ".css", ".ts"} and not re.fullmatch(r"[a-z0-9-]+\.[a-z]+", path.name):
+        if rel.parts[0] in {"game", "tools"} and path.suffix in {".js", ".css", ".ts", ".mts"} and not re.fullmatch(r"[a-z0-9-]+\.[a-z]+", path.name):
             raise ValueError(f"module name: {rel}")
         if rel.parts[0] == "tools" and path.suffix == ".js" and re.search(r"(^test-|tests?\.)", path.name) and not path.name.endswith("-test.js"):
             raise ValueError(f"unregistered test: {rel}")
@@ -66,7 +76,7 @@ def check_tree():
             for node in ast.walk(tree):
                 if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
                     expect(ast.get_docstring(node), None, f"docstring: {rel}")
-        if path.suffix in {".html", ".js", ".css", ".ts", ".tsx", ".cpp", ".cs", ".rs", ".h", ".hpp"}:
+        if path.suffix in {".html", ".js", ".css", ".ts", ".mts", ".tsx", ".cpp", ".cs", ".rs", ".h", ".hpp"}:
             if re.search(r"<!--|/\*|^\s*//", body, re.MULTILINE):
                 raise ValueError(f"review source comment: {rel}")
         if path.suffix == ".gd" and re.search(r"^\s*#", body, re.MULTILINE):

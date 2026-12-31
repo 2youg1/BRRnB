@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["src", "native", "tools/*.ts"]
+  "include": ["src", "native", "tools/*.ts", "tools/*.mts"]
 }
