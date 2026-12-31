@@ -2,6 +2,7 @@
   'use strict'
   if (!globalThis.Film) require('./film.js')
   if (!globalThis.htmlText) require('./plain-text.js')
+  const { missedCall } = require('../src/freight-call.ts')
   let serial = 0
   const list = (n, render) => Array.from({ length: n }, (_, i) => render(i)).join('')
   const svg = (cls, box, body) =>
@@ -558,11 +559,12 @@
             'hs-urgent'
           )
         : ''
+      const caller = missedCall(s, W.power(s).usable)
       return (
         '<div class="hs-home">' +
         stamp +
-        (s.job?.replyBy && s.t >= s.job.callAt
-          ? row('nav:job', '未接来电 · ' + s.job.name, clock(s.job.replyBy) + ' 前回电', '回执', 'phone')
+        (caller
+          ? row('nav:job', '未接来电 · ' + htmlText(caller.name), clock(caller.time), '回拨', 'phone')
           : '') +
         (missed ? row('nav:history', missed.title, missed.text, '', 'phone') : '') +
         (arrival ? row('nav:aisle:orders', '取件通知', arrival.address, '查看', 'food') : '') +
@@ -1285,7 +1287,7 @@
             ' · 先付 ¥' +
             q.advance +
             '<br>' +
-            (q.issue || q.payday) +
+            q.payday +
             '</small>'
           const role = (j.from === s.loc ? ' hs-near' : '') + (j.delay ? '' : ' hs-cash')
           const route = '<span class="hs-route">' + zones[j.from][0] + next + zones[j.to][0] + '</span>'

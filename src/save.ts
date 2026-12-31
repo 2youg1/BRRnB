@@ -1,4 +1,5 @@
 import { D, H, day, end, officeStart, officeClosing, openingMinutes } from './calendar.ts'
+import { validContact } from './freight-call.ts'
 import type { LedgerState, SeedApi, TrailEntry, WorldState } from './state'
 
 type LegacySave = Omit<WorldState, 'prologue'> & {
@@ -52,7 +53,6 @@ function versionOne(raw: unknown): raw is { schema_version: 1 } {
   return record(raw) && raw.schema_version === 1
 }
 
-const safeInteger = (value: unknown): value is number => Number.isSafeInteger(value)
 const jobId = /^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/
 
 function validFields(s: WorldState) {
@@ -249,15 +249,7 @@ export function createSaveRules(rules: SaveRules) {
           !state.missedJobs.every((id) => typeof id === 'string' && jobId.test(id)))) ||
       (state.missedCall !== undefined &&
         (!Number.isSafeInteger(state.missedCall) || state.missedCall < 0 || state.missedCall > state.t)) ||
-      ((state.job?.callAt !== undefined || state.job?.replyBy !== undefined) &&
-        (state.loaded ||
-          !safeInteger(state.job.callAt) ||
-          !safeInteger(state.job.replyBy) ||
-          state.job.callAt < 0 ||
-          state.job.callAt >= state.job.replyBy ||
-          state.job.replyBy > state.job.deadline ||
-          state.job.replyBy <= state.t ||
-          state.job.replyBy - state.job.callAt > 1800)) ||
+      !validContact(state) ||
       (state.job && (!zones[state.job.from] || !zones[state.job.to] || !jobId.test(state.job.id)))
     )
       return false

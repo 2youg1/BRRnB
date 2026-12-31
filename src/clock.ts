@@ -1,7 +1,7 @@
-import { D, H, date, day, end, minute, period } from './calendar.ts'
+import { D, H, date, end, minute, period } from './calendar.ts'
+import { tickContact } from './freight-call.ts'
 import type { Incident, LedgerEntry, LedgerState, WorldState } from './state'
 
-type Job = NonNullable<WorldState['job']>
 type Motion = readonly [back: number, hand: number, focus: number]
 type Minutes = 'workMinutes' | 'travelMinutes'
 type Note = (s: WorldState, title: string, text: string) => void
@@ -29,6 +29,7 @@ type ClockRules<P> = Record<Hourly | Completion, { tick: Tick<P> }> & {
   story: (event: Incident) => readonly [string, ...unknown[]]
   extra: (s: WorldState, type: string) => number
   power: (s: WorldState) => { usable: number }
+  receiveCall: (s: WorldState, cost: number) => boolean
   Garage: {
     due: Reading
     withhold(s: WorldState, physical: P, at: number, id: string, net: number): void
@@ -86,23 +87,6 @@ export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) 
         })
     if (rules.Garage.due(s) <= s.t) rules.Garage.collect(s, physical)
   }
-  function confirmJob(j: Job) {
-    delete j.callAt
-    delete j.replyBy
-  }
-  function contact(s: WorldState) {
-    const j = s.job
-    if (!j?.replyBy || s.loaded) return
-    if (s.t === j.callAt && power(s).usable) {
-      confirmJob(j)
-      note(s, '货主来电', j.name + ' · 接了电话，说好按时到场。')
-    } else if (s.t >= j.replyBy) {
-      s.missedCall = j.callAt
-      s.missedJobs = [...(s.missedJobs || []).filter((id) => id.startsWith(day(s) + ':')), j.id]
-      s.job = null
-    }
-  }
-
   function moneyDeadline(s: WorldState) {
     return Math.min(
       s.l.pending[0]?.due ?? Infinity,
@@ -200,7 +184,7 @@ export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) 
       note(s, '货厢', '垫布闷了一夜，尾门一开，鱼腥味就冒了出来。')
     }
     if (s.job && !s.loaded && s.job.deadline <= s.t && s.forecourtShift?.service !== 'load') {
-      note(s, '留单到期', s.job.name + ' · 货主已另找司机。')
+      note(s, '留单到期', s.job.name + ' · 登记时间过了。')
       s.job = null
     }
     if (s.t >= end || s.failure) s.mode = 'end'
@@ -219,7 +203,7 @@ export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) 
       const boundary = nextBoundary(s, to, moneyDue, closing)
       const elapsed = rules.Power.advance(s, boundary - s.t, temperature, extra(s, 'screen') || 1)
       s.t += elapsed
-      contact(s)
+      tickContact(s, rules.receiveCall, note)
       rules.StreetCat.check(s, physical)
       if (s.innRoom) {
         rules.Inn.charge(s, elapsed, physical)
@@ -249,5 +233,5 @@ export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) 
     s[key] = (s[key] || 0) + (s.t - start) / 60
   }
 
-  return { physical, advance, timed, confirmJob }
+  return { physical, advance, timed }
 }

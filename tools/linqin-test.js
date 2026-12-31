@@ -1,6 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W, Slot } = require('../src/core.ts')
+const { contactStage, missedCall, scheduleCall } = require('../src/freight-call.ts')
 const { Power, Linqin, Platform } = globalThis
 const { H, D } = W
 const restore = (s) => W.restore(JSON.parse(JSON.stringify(s)))
@@ -128,6 +129,40 @@ refuse(booked, 'replyJob')
 assert.equal(step(booked, 'load').job.replyBy, undefined)
 const active = step(booked, 'walk', 'turn')
 assert.equal(active.job.callAt, undefined)
+assert.equal(spent(active, 'call'), 5)
+assert.equal(contactStage(booked), 'scheduled')
+assert.equal(missedCall(booked, W.power(booked).usable), null)
+for (const extra of [0, 1, 2, 1801, 3600]) {
+  const slip = { deadline: 17 * 60 + extra }
+  scheduleCall(slip, 0)
+  if (!extra) assert.deepEqual(slip, { deadline: 17 * 60 })
+  else {
+    assert.equal(slip.callAt, 900)
+    assert.equal(slip.replyBy, Math.min(900 + extra, 2700))
+  }
+}
+const { play } = require('./camp-driver.js')
+let sleeper = W.create(2030, 'easy')
+for (const args of [
+  ['leave'],
+  ['subscribe', 'jobs', 1],
+  ...Array(5).fill(['wait', 180]),
+  ['sleep', 'park', 90],
+  ['reserve', '2:fish:1', 'remote'],
+  ['sleep', 'park', 90],
+]) {
+  const result = play(sleeper, ...args)
+  assert.equal(result.error, undefined)
+  sleeper = result.s
+}
+assert.deepEqual(sleeper.missedJobs, ['2:fish:1'])
+assert.equal(sleeper.job, null)
+assert.equal(spent(sleeper, 'call'), 0)
+assert.equal(sleeper.history.at(-1).title, '跑一趟 · 未接来电')
+const faint = step(charge(booked, 6), 'walk', 'turn')
+assert.equal(spent(faint, 'call'), 0)
+assert.equal(contactStage(faint), 'missed')
+refuse(faint, 'replyJob')
 assert.ok(active.history.some((q) => q.title === '货主来电'))
 const unavailable = step(booked, 'handset', 'off')
 const missed = step(unavailable, 'walk', 'turn')
@@ -142,6 +177,12 @@ refuse(missed, 'replyJob')
 refuse(missed, 'load')
 const returned = step(restore(missed), 'handset', 'on')
 assert.equal(returned.history.at(-1).title, '未接来电')
+assert.equal(missedCall(missed, W.power(missed).usable), null)
+assert.deepEqual(missedCall(returned, W.power(returned).usable), {
+  time: booked.job.callAt,
+  name: booked.job.name,
+})
+assert.ok(!returned.history.at(-1).text.includes(W.clock(returned.job.replyBy)))
 refuse(returned, 'load')
 const called = step(returned, 'replyJob')
 assert.equal(called.t - returned.t, 120)
@@ -150,18 +191,29 @@ assert.equal(called.job.replyBy, undefined)
 refuse(called, 'replyJob')
 assert.ok(step(called, 'load').loaded)
 const lost = step(unavailable, 'walk', 'far')
-assert.equal(lost.job, null)
+assert.deepEqual(lost.job, booked.job)
+assert.equal(contactStage(lost), 'released')
+assert.equal(missedCall(lost, W.power(lost).usable), null)
+assert.deepEqual(Slot.read(Slot.exportText(lost)).state, JSON.parse(JSON.stringify(lost)))
+refuse(lost, 'load')
+refuse(lost, 'replyJob')
+assert.equal(W.validSave({ ...lost, missedCall: undefined }), false)
+assert.equal(W.validSave({ ...lost, missedJobs: [] }), false)
+const forgotten = step(lost, 'cancel')
+assert.ok(!W.orders(forgotten).some((j) => j.id === id))
+refuse(forgotten, 'reserve', id, 'local')
 assert.deepEqual(lost.done, jobs.done)
 assert.equal(lost.missedCall, booked.job.callAt)
 assert.ok(!W.orders(lost).some((j) => j.id === id))
 assert.ok(!lost.history.some((q) => q.title.includes('未接来电')))
 const late = step(restore(lost), 'handset', 'on')
+assert.equal(late.job, null)
 assert.match(late.history.at(-1).text, /另找司机/)
 refuse(late, 'replyJob')
 refuse(late, 'reserve', id, 'remote')
 const local = step(step(jobs, 'handset', 'off'), 'reserve', id, 'local')
 assert.equal(step(local, 'walk', 'far').job.id, id)
-assert.equal(step(charge(booked, 1), 'walk', 'far').job, null)
+assert.equal(contactStage(step(charge(booked, 1), 'walk', 'far')), 'released')
 const midnight = step({ ...opened, t: D - 300, warmUntil: D + H }, 'stream', 'at', D + 300)
 assert.equal(Power.report(midnight).fg, 300)
 assert.equal(Power.report(midnight, true).fg, 600)

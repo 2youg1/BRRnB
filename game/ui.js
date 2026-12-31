@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { missedCall } = require('../src/freight-call.ts')
   const { captureCargoMove } = require('../src/cargo.ts')
   const $ = (s) => document.querySelector(s)
   const root = $('#scene'),
@@ -321,8 +322,8 @@
                 '　' +
                 (s.loaded
                   ? '去交付'
-                  : job.replyBy && s.t >= job.callAt && power(s).usable
-                    ? clock(job.replyBy) + ' 前回电'
+                  : missedCall(s, power(s).usable)
+                    ? '未接来电'
                     : hm(job.close * 60) + ' 前到场') +
                 I('arrow'),
               'activejob'
@@ -626,9 +627,7 @@
       line(r.via, timeLeft(r.min) + ' · ' + text) +
       (r.energy && r.fee ? line('出发前需付', fee(r.fee)) : '') +
       (r.notice ? note(r.notice) : '') +
-      (s.job && !s.loaded && s.job.from === n && s.t + r.min * 60 >= s.job.deadline
-        ? note('到达前留单将过期。')
-        : '') +
+      (s.job && !s.loaded && s.job.from === n ? note('运单登记截止 ' + clock(s.job.deadline)) : '') +
       (s.loaded
         ? row('nav:job', '先送货', s.job.name)
         : (r.energy?.add && s.l.cash < r.fee * 100
@@ -1617,9 +1616,7 @@
   function clicked(value) {
     const [k, a, b] = value.split(':')
     const confirm = (name, body, btn, args, next = 'same') => {
-      const issue = s && W.delayFor(s, ...args)
-      const wait = issue ? ' ' + issue.title + '，本次含 ' + issue.delay + ' 分钟等候。' : ''
-      ask(name, body + wait, btn, () => run(args, next), '', get() === 'bar' ? 'br-sign' : '')
+      ask(name, body, btn, () => run(args, next), '', get() === 'bar' ? 'br-sign' : '')
     }
     if (k === 'backuphere' && pending?.style === 'save-ticket') return downloadSave(false)
     if (k === 'yes' && pending) {
@@ -2156,14 +2153,7 @@
       }
       case 'handset':
         if (a === 'off')
-          confirm(
-            '关机',
-            '关机要 3 分钟，开机要 5 分钟。关机能省下待机的电，但接不到电话和消息。' +
-              (s.job?.replyBy ? '手上这单还需要回执。' : ''),
-            '关机',
-            [k, a],
-            'phone'
-          )
+          confirm('关机', '关机要 3 分钟，开机要 5 分钟。关机时收不到电话和消息。', '关机', [k, a], 'phone')
         else run([k, a], 'phone')
         break
       case 'replyJob':

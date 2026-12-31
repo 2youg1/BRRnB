@@ -1,4 +1,5 @@
-import { end, when } from './calendar.ts'
+import { end } from './calendar.ts'
+import { notifyRelease } from './freight-call.ts'
 import type { WorldCommand } from './commands'
 import { assertRule, RuleRejection } from './rejection.ts'
 import type { StepResult, TrailEntry, WorldState } from './state'
@@ -125,10 +126,7 @@ export function createStep<P, Delay>(rules: StepRules<P, Delay>) {
     if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
     rules.Linqin.echo(s, previous.t, cmd, note)
     AIAccount.deliver(s, physical)
-    if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
-      note(s, '跑一趟 · 未接来电', when(s.missedCall) + ' 货主没等到回电，已另找司机。')
-      delete s.missedCall
-    }
+    if (s.missedCall !== undefined && s.mode === 'city' && power(s).usable) notifyRelease(s, note)
     rules.Solvency.assess(s, physical, s.t >= end)
     if (s.mode === 'end') finish(s)
     rules.StreetCat.notice(s)

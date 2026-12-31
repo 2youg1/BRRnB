@@ -4,6 +4,14 @@ module.exports = (() => {
   const { createStep } = require('../src/step.ts')
   const { createAction } = require('../src/action.ts')
   const { createSaveRules } = require('../src/save.ts')
+  const {
+    scheduleCall,
+    confirmJob,
+    callCost,
+    missedCall,
+    registrationHold,
+    contactStage,
+  } = require('../src/freight-call.ts')
   const { createClock } = require('../src/clock.ts')
   const { createOpening, offices } = require('../src/opening.ts')
   const { WorldSeed } = globalThis
@@ -500,7 +508,7 @@ module.exports = (() => {
         return j
       })
   }
-  const jobIssue = (s, j) => Admission.freight(s, j, 'load').reason
+  const jobIssue = (s, j) => Admission.freight(s, j, 'load').reason || registrationHold(s)
   const shop = {
     curtain: ['车窗保温帘', 96, 'curtain', 1],
     meals: ['两份便当', 32, 'meals', 2],
@@ -713,7 +721,7 @@ module.exports = (() => {
       return { ...v, error: '烘干机在老城和东站的洗衣房。' }
     return v
   }
-  const { physical, advance, timed, confirmJob } = createClock(
+  const { physical, advance, timed } = createClock(
     {
       seedAt,
       L,
@@ -739,6 +747,7 @@ module.exports = (() => {
       story,
       extra,
       power,
+      receiveCall: (s, cost) => Power.spend(s, 'call', cost, phoneTemp(s)),
       Garage,
       Streetside,
       Solvency,
@@ -1035,17 +1044,14 @@ module.exports = (() => {
       if (b === 'remote') {
         need(s, 'jobs', j.pro ? 2 : 1)
         energy(s, 45, 'jobs')
-        if (j.deadline - s.t > 17 * 60) {
-          j.callAt = s.t + 15 * 60
-          j.replyBy = Math.min(j.deadline - 2 * 60, j.callAt + 30 * 60)
-        }
+        scheduleCall(j, s.t)
       } else assert(!j.pro && j.from === s.loc)
       s.job = j
       note(s, '留单 · ' + j.name, zones[j.from][0] + '，' + hm(j.close * 60) + ' 前登记。')
     } else if (cmd === 'replyJob') {
       const j = s.job
-      assert(j?.replyBy && !s.loaded && j.callAt <= s.t && s.t < j.replyBy, '没有待回复的来电。')
-      energy(s, 5, 'call')
+      assert(contactStage(s) === 'missed', '没有待回复的来电。')
+      energy(s, callCost, 'call')
       confirmJob(j)
       advance(s, 2)
       note(s, '已回电', j.name + ' · 货主还给你留着这单。')
@@ -1058,7 +1064,6 @@ module.exports = (() => {
       assert(j && !s.loaded)
       const reason = jobIssue(s, j)
       if (reason) fail(reason)
-      assert(!j.callAt || s.t < j.callAt, '先给货主回电确认。')
       const route = j.count && j.from !== j.to ? road(s, j.from, j.to, true) : null
       if (route?.energy?.add) return Forecourt.trip(s, 'load', j.to, route, api)
       confirmJob(j)
@@ -1098,8 +1103,8 @@ module.exports = (() => {
         delete s.phoneOff
         note(s, '已开机', '等了好一会儿，信号才一格格亮起来。')
         Platform.tick(s, api)
-        if (s.job?.replyBy && s.t >= s.job.callAt)
-          note(s, '未接来电', s.job.name + ' · ' + clock(s.job.replyBy) + ' 前给货主回电。')
+        const missed = missedCall(s, power(s).usable)
+        if (missed) note(s, '未接来电', missed.name + ' · ' + clock(missed.time))
       }
     } else if (cmd === 'warm') {
       warm(s)

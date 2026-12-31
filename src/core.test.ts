@@ -8,6 +8,8 @@ type Step = ReturnType<typeof W.step>
 export type CommandChecks = [
   Expect<Accepts<['take', 'bag']>>,
   Expect<Accepts<['leave']>>,
+  Expect<Accepts<['move', 'locker']>>,
+  Reject<Accepts<['move', 'chair']>>,
   Expect<Accepts<['wait', 30]>>,
   Expect<Accepts<['travel', '11']>>,
   Expect<Accepts<['ask', 'c', { text: '车放在哪里？' }]>>,
