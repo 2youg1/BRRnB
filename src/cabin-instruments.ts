@@ -12,7 +12,7 @@ const bars = {
   f: '2 2 4 4V12L2.5 14 1 12V3Z',
   g: '2.8 14.5 4.5 13H13.5L15.2 14.5 13.5 16H4.5Z',
 }
-export function clockFace(time: string) {
+function clockFace(time: string) {
   const leds = Array.from(time, (ch, i) => {
     if (ch === ':') return '<path d="M44 8h3v3h-3zM44 19h3v3h-3z"/>'
     const paths = Object.entries(bars).map(
@@ -27,6 +27,14 @@ export function clockFace(time: string) {
     leds.join('') +
     '</g></svg>'
   )
+}
+
+export function meter(time: string, label: string) {
+  const size = Math.min(5.6, 25 / Math.max(1, label.length))
+  return `<div class="cg-meter">
+    <time class="cg-clock" datetime="${time}">${clockFace(time)}</time>
+    <div class="cg-station" style="--letters:${size}cqw">${label}</div>
+  </div>`
 }
 
 const views = [

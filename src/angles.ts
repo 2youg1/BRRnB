@@ -301,17 +301,21 @@ export function faceGrip(camera: Camera, orbit: Orbit, solids: readonly CoachSol
   }
 }
 
-export function visibleGrip(camera: Camera, solids: readonly CoachSolid[], handle: string) {
+export function gripAt(camera: Camera, solids: readonly CoachSolid[], handle: string, point: Point) {
   const { eyePos, viewForward, viewRight, viewUp, kx, ky, shiftX, shiftY, ortho } = camera
+  const d = move(point, eyePos, -1)
+  const depth = ortho ? 1 : dot(d, viewForward)
+  if (depth < 0.018) return
+  const x = shiftX + (dot(d, viewRight) * kx) / depth,
+    y = shiftY + (dot(d, viewUp) * ky) / depth
+  if (Math.abs(x) > 0.95 || Math.abs(y) > 0.94) return
+  const hit = cast(camera, solids, x, y)
+  if (hit.handle === handle) return hit.at
+}
+
+export function visibleGrip(camera: Camera, solids: readonly CoachSolid[], handle: string) {
   for (const piece of grips(solids, handle)) {
-    const d = move(piece.p, eyePos, -1)
-    const depth = ortho ? 1 : dot(d, viewForward)
-    if (depth < 0.018) continue
-    const x = shiftX + (dot(d, viewRight) * kx) / depth,
-      y = shiftY + (dot(d, viewUp) * ky) / depth
-    if (Math.abs(x) > 0.95 || Math.abs(y) > 0.94) continue
-    const hit = cast(camera, solids, x, y)
-    if (hit.handle === handle) return hit.at
+    const at = gripAt(camera, solids, handle, piece.p)
+    if (at) return at
   }
-  return undefined
 }

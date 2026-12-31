@@ -138,7 +138,8 @@
 .cg-corners button {
   pointer-events: auto;
 }
-.cg-bay {
+.cg-bay,
+.cp-berth {
   --surface: brightness(1.06);
   --cast: drop-shadow(0 5px 8px #000b);
   --ink-gold: #e4bc79;
@@ -146,10 +147,10 @@
   --stout: 'Beigang Sign','Beicang Sans',sans-serif;
   --bench: clamp(325px,31vw,478px);
 }
-.cg-bay:has(.van-stage[data-light='night']) {
+:is(.cg-bay, .cp-berth):has(.van-stage[data-light='night']) {
   --surface: brightness(.69) saturate(.69) hue-rotate(-9deg);
 }
-.cg-bay:has(.van-stage[data-light='lit']) {
+:is(.cg-bay, .cp-berth):has(.van-stage[data-light='lit']) {
   --surface: brightness(.83) saturate(.83);
 }
 .cg-bay [hidden] {
@@ -217,7 +218,8 @@
   text-align: center;
   letter-spacing: 0.02em;
   transform: rotate(-2deg);
-  font: 700 5.6cqw/1.4 var(--serif);
+  font: 700 var(--letters)/1.4 var(--serif);
+  line-height: 7.8cqw;
   white-space: nowrap;
   color: #1c1c1a;
 }

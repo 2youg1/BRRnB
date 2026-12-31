@@ -2,6 +2,7 @@
   'use strict'
   const art = CampArt
   let frame, endPaint, hover
+  const { bunk, berthClock, pillowEnd } = require('../src/berth-controls.ts')
   const { mirrorReadings } = require('../src/parking.ts')
   const places = {
     park: '休息泊位',
@@ -327,94 +328,6 @@
       )
     )
   }
-  function dial(panel, act) {
-    const switches = panel.positions
-      .map(({ id, name, selected, disabled }) =>
-        act(
-          'camp:heater:' + id,
-          '<span></span>' + name,
-          'cp-rocker',
-          pressed(selected) + (disabled ? ' disabled' : '')
-        )
-      )
-      .join('')
-    return (
-      '<div class="cp-panel" role="group" aria-label="驻车电暖器">' +
-      '<div class="cp-panel-face"><b>驻车电暖器</b>' +
-      '<span aria-label="驻车电量"><samp>' +
-      panel.meter +
-      '</samp></span>' +
-      (panel.lamp ? '<em>' + panel.lamp + '</em>' : '') +
-      act('campview:heater', '收起', 'cp-fold') +
-      '</div>' +
-      box('rockers', switches) +
-      '</div>'
-    )
-  }
-  function bunk(s, ui, m) {
-    const c = s.campShift,
-      { act } = ui,
-      shade = Thermal.info(s),
-      bed = W.spread(s.bed),
-      has = s.bed !== 'removed'
-    const panel = Camp.heater(s)
-    if (panel && tab === 'heater') return dial(panel, act)
-    const control = panel
-      ? act(
-          'campview:heater',
-          '<i>暖器 · ' + (panel.lamp || panel.name) + '</i>',
-          'cp-hit cp-heater',
-          area('驻车电暖器 · ' + (panel.lamp || panel.name), 92, 194, 111, 98)
-        )
-      : ''
-    const tag = bed ? '摊平被角' : has ? '拉开铺盖 · 10 分' : '放倒座椅'
-    const floor = c.rest
-      ? act(
-          'camp:head:front',
-          '<i>枕头靠车头</i>',
-          'cp-hit cp-front',
-          pressed(c.head === 'front') + ' ' + area('枕头靠车头', 236, 191, 303, 70)
-        ) +
-        act(
-          'camp:head:rear',
-          '<i>枕头靠尾门</i>',
-          'cp-hit cp-rear',
-          pressed(c.head === 'rear') + ' ' + area('枕头靠尾门', 203, 273, 362, 83)
-        )
-      : act(
-          'camp:bed:' + (bed ? 'spread' : has ? 'lay' : 'seat'),
-          '<i>' + tag + '</i>',
-          'cp-hit cp-bed',
-          area(tag, ...(!has ? [453, 116, 116, 151] : [249, 238, 272, 99]))
-        ) +
-        (!bed && has
-          ? act('camp:bed:seat', '<i>放倒座椅</i>', 'cp-hit cp-seat', area('放倒座椅', 459, 120, 103, 104))
-          : '')
-    const curtain = shade.owned
-      ? act(
-          'camp:drape',
-          '<i>' + (shade.hung ? '收保温帘' : '拉保温帘') + '</i>',
-          'cp-hit cp-hook',
-          area('拉动保温帘', 68, 88, 94, 108)
-        )
-      : ''
-    return (
-      floor +
-      curtain +
-      control +
-      act('campview:cup', '<i>搪瓷杯</i>', 'cp-hit cp-cup', area('摸摸杯沿', 651, 236, 72, 68)) +
-      box(
-        'thermo',
-        '<b>' +
-          m.window +
-          '</b><span>' +
-          (m.vent ? '风口开' : '风口关') +
-          ' · ' +
-          (has ? m.bed : '驾驶座') +
-          '</span>'
-      )
-    )
-  }
   function cabin(s, ui) {
     const c = s.campShift,
       m = Moisture.meter(s),
@@ -442,7 +355,7 @@
 
     const go = c.head && !problem && afford
     const tools =
-      (glass ? windshield(s, ui, m) : bunk(s, ui, m)) +
+      (glass ? windshield(s, ui, m) : bunk(s, ui.act, m, Thermal.info(s), Camp.heater(s), tab === 'heater')) +
       ui.act('campview:tab', glass ? '回到后排' : '望向前挡', 'cp-switch cp-handle') +
       ui.act('camp:listen', '听动静', 'cp-ear cp-handle') +
       ui.act(
@@ -521,12 +434,16 @@
         Cargo.inspect(s).description +
         '"><span class="van-status">正在打开车厢</span></div>'
       : '<canvas width="768" height="432" aria-hidden="true"></canvas>'
+    const code = place.id < 0 ? '原地' : number(place.id) + place.name
     const body =
-      box('strip', strip) +
+      (berth ? berthClock(s.t, title, code, weather) : box('strip', strip)) +
       box('controls', tools + rail + '<p aria-live="polite" class="cp-message">' + text + '</p>')
     return [
       title,
-      box('room cp-' + c.stage + (tab === 'glass' ? ' cp-window' : ''), box('scene', drawing + body)),
+      box(
+        'room cp-' + c.stage + (berth ? ' cp-berth' : tab === 'glass' ? ' cp-window' : ''),
+        box('scene', drawing + body)
+      ),
     ]
   }
   function release() {
@@ -621,8 +538,8 @@
       else if (tool.matches('.cp-wipe')) {
         for (const key of hits) click(key)
       } else if (tool.matches('.cp-front,.cp-rear')) {
-        const pos = room.querySelector('.cp-scene').getBoundingClientRect()
-        click('camp:head:' + (e.clientY < pos.y + pos.height * 0.63 ? 'front' : 'rear'))
+        tool.style.removeProperty('translate')
+        click('camp:head:' + pillowEnd(room, e.clientX, e.clientY))
       } else if (tool.matches('.cp-vent,.cp-hook,.cp-bed,.cp-shade,.cp-tear')) click(command)
     })
   }

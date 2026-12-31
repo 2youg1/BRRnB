@@ -8,32 +8,10 @@ import type { Truck } from './vehicle'
 import { playback, animateScene } from '../prototypes/cabin/motion.js'
 import { putItem } from './fit-space'
 import { pos } from '../prototypes/cabin/layout.js'
+import { alignBerth } from './berth-projection'
 import { control } from './cabin-touch'
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-function alignHeater(host: HTMLElement, truck: Truck, camera: Camera, geometry: CoachModel) {
-  const button = host.parentElement?.querySelector<HTMLElement>('.cp-heater')
-  if (!button) return
-  const unit = truck.fitout?.items.find((item) => item.t === 'heater')
-  const at = visibleGrip(camera, geometry.solids, unit ? 'obj' + unit.id : 'heater')
-  button.removeAttribute('data-anchored')
-  if (!at || host.clientWidth < 650 || host.clientHeight < 440) return
-  const x = host.clientWidth * at.x
-  const y = host.clientHeight * at.y
-  if (x < 90 || x > host.clientWidth - 90 || y < 80 || y > host.clientHeight - 125) return
-  button.style.setProperty('--unit-x', x + 'px')
-  button.style.setProperty('--unit-y', y + 'px')
-  button.dataset.anchored = ''
-  const label = button.getBoundingClientRect()
-  for (const other of host.parentElement?.querySelectorAll('.cp-hit:not(.cp-heater) i') ?? []) {
-    const r = other.getBoundingClientRect()
-    if (r.left < label.right && r.right > label.left && r.bottom > label.top && r.top < label.bottom) {
-      button.removeAttribute('data-anchored')
-      break
-    }
-  }
-}
-
 function createVehicle(): VehicleRenderer {
   const canvas = document.createElement('canvas')
   canvas.className = 'van-canvas'
@@ -191,7 +169,8 @@ function createVehicle(): VehicleRenderer {
         }
         signature = id
       }
-      if (live) host.dataset.light = !t.night ? 'day' : frame.lamp[3] > 0 || frame.lamp[7] > 0 ? 'lit' : 'night'
+      if (live || mode === 'camp')
+        host.dataset.light = !t.night ? 'day' : frame.lamp[3] > 0 || frame.lamp[7] > 0 ? 'lit' : 'night'
       camera = aim
       if (!reuse) {
         rendered = undefined
@@ -203,7 +182,7 @@ function createVehicle(): VehicleRenderer {
         }
         if (key) rendered = { key, geometry, frame }
       }
-      if (mode === 'camp' && !moving) alignHeater(host, t, aim, geometry)
+      if (mode === 'camp' && !moving) alignBerth(host, t, aim, geometry)
       if (live && (w !== viewportWidth || h !== viewportHeight)) {
         viewportWidth = w
         viewportHeight = h

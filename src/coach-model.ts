@@ -79,6 +79,18 @@ export type CoachSolid = { handle: string; p: Point; axes: readonly [Point, Poin
 type Buffers = Record<CoachKind, Float32Array>
 export type CoachModel = { parts: Buffers; solids: CoachSolid[] }
 
+export function clothEnds({ parts }: CoachModel) {
+  const { pillow, cover } = parts
+  if (!pillow.length || !cover.length) return
+  const center = (instance: Float32Array): Point => [instance[12], instance[13], instance[14]]
+  const head = center(pillow)
+  const middle = center(cover)
+  const rear = head[0] > middle[0]
+  const shift = Math.sign((middle[0] - head[0]) * cover[0]) * cover[3] * 0.57
+  const other: Point = [middle[0] + cover[0] * shift, middle[1], middle[2] + cover[2] * shift]
+  return { front: rear ? other : head, rear: rear ? head : other, middle }
+}
+
 export const coachKinds: readonly CoachKind[] = kinds as CoachKind[]
 function buffers(read: (kind: CoachKind) => Float32Array): Buffers {
   return Object.fromEntries(coachKinds.map((kind) => [kind, read(kind)])) as Buffers

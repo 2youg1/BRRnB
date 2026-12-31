@@ -167,19 +167,17 @@
     const c = s.campShift,
       r = s.retrofit
     if (c?.stage !== 'cabin' || !nights.includes(c.kind) || !r?.installed?.unit) return null
-    const dial = heaterPanel({
-      mode: r.mode,
-      power: r.power,
-      capacity: HousePower.capacity(s),
-      reserve: CabinAir.reserve(s),
-      protection: !!CabinAir.blocked(s),
-      locked: !!(s.parking?.hold || s.retrofitShift),
-    })
-    const positions = dial.positions.map((item) => {
-      const q = Retrofit.offer(s, item.id)
-      return { ...item, name: q.name, disabled: item.disabled || !!q.reason }
-    })
-    return { ...dial, positions, name: positions.find((item) => item.selected)?.name }
+    return heaterPanel(
+      {
+        mode: r.mode,
+        power: r.power,
+        capacity: HousePower.capacity(s),
+        reserve: CabinAir.reserve(s),
+        protection: !!CabinAir.blocked(s),
+        locked: !!(s.parking?.hold || s.retrofitShift),
+      },
+      (id) => Retrofit.offer(s, id)
+    )
   }
   function act(s, action, v = '', api) {
     const cabin = s.campShift?.stage === 'cabin' && ['bed', 'drape', 'vent', 'wipe'].includes(action)
