@@ -248,11 +248,7 @@ module.exports = (() => {
     delete s.warming
   }
   const diet = Metabolism.diet
-  function pleasant(s) {
-    const morning = period(s) + (minute(s) < 360 ? -D : 0) + 6 * H
-    if ((s.brightAt ?? -D) < morning) s.blue = Math.max(0, (s.blue || 0) - 3)
-    s.brightAt = s.t
-  }
+  const { pleasant } = require('../src/mood.ts')
   const recovery = 240
   function soreness(s) {
     const burden = (s.strain || 0) + Math.max(0, (s.effort || 0) - recovery)

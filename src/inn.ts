@@ -371,7 +371,7 @@ export function createInn(deps: Dependencies) {
       alarm: null,
     }
   }
-  function collect(s: State, q: Quote, api: Actions) {
+  function collect(s: State, q: Quote, api: Pick<Actions, 'L'>) {
     const c = s.innShift
     const r = s.innRoom
     check(

@@ -72,6 +72,7 @@ export function createOutpatientRoom(deps: Dependencies) {
           : ''
   const money = (n: number) => '¥' + (n / 100).toFixed(n % 100 ? 2 : 0)
   function tender(s: State, k: string, how: string) {
+    if (how !== 'paper' && how !== 'mobile') return '请出示付款码或现钞。'
     const q = O.quote(s, k)
     if (q.issue) return q.issue
     const value = (q.price ?? 0) * 100

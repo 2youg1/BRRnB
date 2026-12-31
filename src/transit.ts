@@ -95,7 +95,7 @@ type Dependencies = {
   WorldSeed: Pick<SeedApi, 'stream'>
   Pressures: { has(s: State, key: string): boolean }
   Streetside: {
-    plan(s: State, key: string): { min: number; loop?: boolean; label: string }
+    plan(s: State, key: string): { min: number; loop: false | [number, string, string]; label: string }
     finish(s: State, u: Stroll, cold: boolean, api: Actions): void
     begin(s: State, u: Stroll): void
   }

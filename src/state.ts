@@ -1,3 +1,4 @@
+import type { Berth, StayReceipt } from './winter'
 import type { StreetCatState } from './street-cat'
 import type { FeedProgress } from './linqin'
 import type { Pressure } from './pressures'
@@ -92,7 +93,14 @@ export type LedgerEntry = Readonly<
   DealerFields &
   LoanPosting &
   CashPacket &
-  InnEntry & { restBay?: RestBay; roadside?: string; began?: number; station?: number; topUp?: TopUp }
+  InnEntry & {
+    stay?: StayReceipt
+    restBay?: RestBay
+    roadside?: string
+    began?: number
+    station?: number
+    topUp?: TopUp
+  }
 export type LedgerState = {
   vehiclePrincipal?: number
   cash: number
@@ -125,7 +133,7 @@ export type WorldState = Wardrobe & {
   labor?: string
   gear?: Record<string, boolean>
   access?: Access
-  berth?: { zone: number; at: number; paid: number; ready: number; notified: boolean }
+  berth?: Berth
   civic?: CivicState
   legacyPacked?: number
   packingCarry?: number
@@ -296,6 +304,8 @@ export type WorldState = Wardrobe & {
   refueling?: boolean
   parked?: boolean
   cat?: StreetCatState
+  oldRegister?: number
+  refuges?: number[]
   failure: string
   ending?: string
 }
