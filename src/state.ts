@@ -1,3 +1,5 @@
+import type { CampBay, CampShift } from './camp'
+import type { LocalHeatState } from './local-heat'
 import type { OutfitState } from './outfit'
 import type { HeatFrame } from './exposure'
 import type { TransitShift } from './transit'
@@ -207,7 +209,7 @@ export type WorldState = Wardrobe & {
   phoneOff?: boolean
   mobileShift?: { plan: string }
   transitShift?: TransitShift
-  campShift?: { kind: string; minutes?: number; rest?: '' | 'seat' | 'bed'; head?: '' | 'front' | 'rear' }
+  campShift?: CampShift
   hawkerShift?: { kind: string }
   missedJobs?: string[]
   inside?: { zone: number; floor: number; until?: number } | null
@@ -225,6 +227,9 @@ export type WorldState = Wardrobe & {
   heatAt?: number
   heatLog?: HeatFrame[]
   outfit?: OutfitState
+  campBay?: CampBay
+  localHeat?: LocalHeatState
+  packUntil?: number
   failure: string
   ending?: string
 }
