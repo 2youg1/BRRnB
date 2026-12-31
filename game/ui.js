@@ -29,6 +29,8 @@
     H,
   } = W
   const slot = Slot.open()
+  const { createSaveTransfer } = require('../src/save-transfer.ts')
+  const transfer = createSaveTransfer(Slot)
   const cfg = {
     sound: true,
     still: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -863,70 +865,56 @@
   }
   function downloadSave(share) {
     if (!slot.value) return
-    try {
-      const data = Slot.exportText(slot.value, share)
-      const file = new Blob([data], { type: 'application/json' })
-      const url = URL.createObjectURL(file)
-      const link = document.createElement('a')
-      link.href = url
-      const stamp = '第' + day(slot.value) + '天-' + clock(slot.value.t).replace(':', '')
-      link.download =
-        'BRRnB-' + (share ? '副本-' : '备份-') + stamp + '-' + WorldSeed.code(slot.value.seed) + '.json'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10000)
-      if (file.size > Slot.limit) show('已请求下载。这份档案超过导入上限，请保留原进度。', true)
-      else show(share ? '正在下载分享副本，已略去问津对话。' : '正在下载完整备份，包含问津对话。')
-    } catch {
-      show('未能导出存档，请检查浏览器的下载设置。', true)
-    }
+    const stamp = '第' + day(slot.value) + '天-' + clock(slot.value.t).replace(':', '')
+    const name = 'BRRnB-' + (share ? '副本-' : '备份-') + stamp + '-' + WorldSeed.code(slot.value.seed) + '.json'
+    const result = transfer.save(slot.value, share, name)
+    if (result._tag === 'Failure') show(result.failure.reason, true)
+    else show(result.success.message, result.success.warn)
   }
   function importSave() {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = '.json,application/json'
+    const load = transfer.select()
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) return
-      if (file.size > Slot.limit) return show('文件超过 3 MB，请选择游戏导出的 JSON。', true)
-      try {
-        const { state, reason } = Slot.read(await file.text())
-        if (!state) return show(reason, true)
-        if (get() !== 'settings' || pending) return
-        const replacing = slot.value
-        const caption = when(state.t) + ' · ' + zones[state.loc][0] + ' · ' + cash(state.l.cash)
-        const journal = state.chats
-          ? '含问津对话。'
-          : replacing?.chats
-            ? '不含问津对话。载入后，本机的对话也会被替换。'
-            : '不含问津对话。'
-        const action = replacing
-          ? '将替换本机第 ' + day(replacing) + ' 天 ' + clock(replacing.t) + ' 的进度。'
-          : '从这份存档继续。'
-        const body =
-          note(caption) +
-          note(WorldSeed.code(state.seed)) +
-          note(journal) +
-          note(action) +
-          (replacing ? act('backuphere', '先下载当前进度', 'glass') : '')
-        ask(
-          '载入第 ' + day(state) + ' 天的存档？',
-          action,
-          '载入',
-          () => {
-            const result = slot.replaceImport(state)
-            if (!result.ok) {
-              drawPanel()
-              show(result.reason, true)
-              return
-            }
-            resume()
-          },
-          body,
-          'save-ticket'
-        )
-      } catch {
-        show('读不到这份存档。原进度未变。', true)
-      }
+      const result = await load(file)
+      if (!result || get() !== 'settings' || pending) return
+      if (result._tag === 'Failure') return show(result.failure.reason, true)
+      const state = result.success
+      const replacing = slot.value
+      const caption = when(state.t) + ' · ' + zones[state.loc][0] + ' · ' + cash(state.l.cash)
+      const journal = state.chats
+        ? '含问津对话。'
+        : replacing?.chats
+          ? '不含问津对话。载入后，本机的对话也会被替换。'
+          : '不含问津对话。'
+      const action = replacing
+        ? '将替换本机第 ' + day(replacing) + ' 天 ' + clock(replacing.t) + ' 的进度。'
+        : '从这份存档继续。'
+      const body =
+        note(caption) +
+        note(WorldSeed.code(state.seed)) +
+        note(journal) +
+        note(action) +
+        (replacing ? act('backuphere', '先下载当前进度', 'glass') : '')
+      ask(
+        '载入第 ' + day(state) + ' 天的存档？',
+        action,
+        '载入',
+        () => {
+          const result = slot.replaceImport(state)
+          if (!result.ok) {
+            drawPanel()
+            show(result.reason, true)
+            return
+          }
+          resume()
+        },
+        body,
+        'save-ticket'
+      )
     }
     input.click()
   }
@@ -1199,6 +1187,7 @@
       path = ['shift']
     const key = get(),
       oldEl = $('.scroll')
+    if (key !== 'settings' || pending) transfer.cancel()
     if (priorPane !== key || pending) {
       if (priorPane === 'energy') ForecourtRoom.pause()
       else Venues.get(priorPane)?.view().pause?.()
