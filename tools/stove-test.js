@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
+const { W } = require('../src/core.ts')
 const service = require('./stove-service.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function base(...ids) {

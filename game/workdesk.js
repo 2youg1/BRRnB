@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { missedCall } = require('../src/freight-call.ts')
   const street = (n) => W.zones[n][0]
   const building = (j) => Shangnanze.streets[j.zone][j.site]
   const two = (n) => String(n).padStart(2, '0')
@@ -695,7 +696,6 @@
       fields +
       (q.wait ? pair('等登记', short(q.wait)) : '') +
       (!loaded ? pair('含赶路、等候和开工', timeLeft(q.minutes)) : '') +
-      (q.issue ? '<p class="wd-due">' + q.issue + '</p>' : '') +
       (s.loc === j.from ? pair('工票', Dispatch.explain(Dispatch.freight(s, j))) : '') +
       '<div class="wd-settlement">' +
       pair('应结', yen(q.gross)) +
@@ -711,17 +711,11 @@
       : s.loc === j.from
         ? Admission.card(Admission.freight(s, j, reserved ? 'load' : 'reserve'))
         : note('工票和车厢到场核。')
-    const missed = j.replyBy && s.t >= j.callAt
-    const phone =
-      !reserved && remote === 'remote' && j.deadline - s.t > 17 * 60
-        ? note('留单后货主会来电确认。登记前请保持开机。')
-        : !j.replyBy
-          ? ''
-          : !missed || !W.power(s).usable
-            ? note('约 ' + W.clock(j.callAt) + ' 货主会来电确认，' + W.clock(j.replyBy) + ' 前联系不上就换人。') +
-              (!W.power(s).usable ? row('nav:phone', '查看手机', s.phoneOff ? '已关机' : '屏幕没亮') : '')
-            : note('未接来电 · ' + W.clock(j.callAt) + '　请在 ' + W.clock(j.replyBy) + ' 前联系货主。') +
-              primary('replyJob', '给货主回电 · 2 分钟')
+    const missed = reserved && missedCall(s, W.power(s).usable)
+    const phone = missed
+      ? note('未接来电 · ' + W.clock(missed.time) + '　' + htmlText(missed.name)) +
+        primary('replyJob', '给货主回电 · 2 分钟')
+      : ''
     const options = !reserved
       ? s.job
         ? row('nav:job', '已有运单', s.job.name)

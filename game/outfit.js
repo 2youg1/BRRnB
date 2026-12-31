@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   const cellLimit = 1000
   const stock = [
     ['保暖鞋垫', '毛毡贴底。趁干爽垫进靴子，挡一班的地凉。', 19, 0, 108, '衣着'],
@@ -201,7 +202,7 @@
   }
   const activeReason = (s, id) => (live(s, id) ? inUse[id] || '刚用过，先歇一会儿。' : '')
   const grid = (s) => globalThis.Disruption?.grid?.(s) || {}
-  const warmFlask = (s) => s.flask?.sips && s.t - s.flask.filled < 6 * H
+  const warmFlask = (s) => reachableFlask(s)?.sips && s.t - s.flask.filled < 6 * H
   const towel = (s) => s.cabin?.water >= 1 || s.cabin?.trim >= 1
   const wet = (s) => (s.physio?.wet || 0) > 1
   function chargeMinutes(s, dark = false) {
@@ -295,7 +296,7 @@
         6,
         activeReason(s, 'd59') ||
           pair(s, 'd59', 'd60') ||
-          (water(s) && !s.flask?.sips ? '水压低，壶里也没水。' : '')
+          (water(s) && !reachableFlask(s)?.sips ? '水压低，壶里也没水。' : '')
       )
     } else if (id === 'd74') {
       add(
@@ -341,7 +342,7 @@
       add('ice', '冷柜换冰', 8 + q.delay, activeReason(s, id), 3 + q.fee)
     } else if (id === 'd87' || id === 'd88') nav('kitchen', id === 'd87' ? '带餐具去开伙' : '带开罐器去开伙')
     else if (id === 'd96') {
-      const { length, width } = Cargo.plan(s.bed, s.locker, 0, Garage.model(s))
+      const { length, width } = Cargo.interior(s.bed, s.locker, Garage.model(s))
       nav('cargo', length ? '看货位 · ' + length * 20 + ' × ' + width * 20 + ' 厘米' : '看货位')
     } else if (['d91', 'd92', 'd99'].includes(id)) nav('battery', '查看自备电源')
     else if (Provisions.item(id).group === '五金' && vehicle(s)) nav('retrofit', '查看驻车改造')

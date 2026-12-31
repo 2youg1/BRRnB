@@ -9,9 +9,7 @@ function electric(s, next) {
 }
 
 if (require.main === module) {
-  for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot'])
-    require('../game/' + file + '.js')
-  const { W, Slot } = globalThis
+  const { W, Slot } = require('../src/core.ts')
   function action(s, ...cmd) {
     const r = W.step(s, ...cmd)
     assert.ifError(r.error)

@@ -1,7 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + k + '.js')
-const { W, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
 const key = 'shangnanze.2030.game.2'
 const backup = key + '.prev'
 const memory = new Map()
@@ -61,7 +60,7 @@ same(open().value, start)
 full = false
 spare = true
 assert.equal(recovered.write(packed), true)
-assert.equal(recovered.notice, '')
+assert.match(recovered.notice, /备用副本.*当前进度已保存/)
 same(open().value, packed)
 assert.equal(memory.has(backup), false)
 spare = false

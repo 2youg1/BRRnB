@@ -3,8 +3,8 @@ const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = globalThis
+const { W } = require('../src/core.ts')
+const { HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = globalThis
 const { H, D } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const status = HousePower.status

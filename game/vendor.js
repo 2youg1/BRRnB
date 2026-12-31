@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { fitDeck } = require('../src/fit-space.ts')
   const roles = {
     courier: ['骑手跑腿', 'shop', '取餐箱与借车码', 4, 12, '借站里的单车，同街拼送。', '车篮租金', '配送费'],
     freight: ['小货快运', 'jobs', '厢体查验与运单章', 12, 22, '用自己的车，落地交货。', '过路与绑带', '运费'],
@@ -224,7 +225,7 @@
           flag(s.door >= 4, '尾门卡不住，修好锁扣再验车。') ||
           flag(s.odor >= 2, '车厢有味，先清洗。') ||
           flag(
-            !Cargo.plan(s.bed, s.locker, q.cages, van, s.retrofit?.rail).fits,
+            !fitDeck(van, s.bed, s.locker, q.cages, s.retrofit?.rail, s.fitout).fits,
             '要空出 ' + q.cages + ' 个货笼。'
           ) ||
           access ||

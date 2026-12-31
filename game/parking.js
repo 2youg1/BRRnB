@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
 
   const H = 3600
   const D = 24 * H
@@ -496,7 +497,9 @@
       loss,
       quality: Math.round(quality * 100) / 100,
       yard: !!yard,
-      ...(!yard && cover(p.local[s.loc]) <= s.t && !booking(s) ? { forceWake: clearance(s) } : {}),
+      ...(!yard && cover(p.local[s.loc]) <= s.t && !booking(s)
+        ? { unregistered: true, forceWake: clearance(s) }
+        : {}),
       movement,
       text: name + '。' + body + (yard ? movement?.text || '' : ''),
     }
@@ -568,10 +571,11 @@
         return {
           ...full,
           forceWake,
+          unregistered: true,
           late: 15 + read(s).delay,
           quality: 0.72,
           broken: true,
-          text: '不办停车票。值班员最晚 ' + deadline(s, forceWake) + ' 敲窗清场，闹钟不生效。',
+          text: '车停在路边，没有夜间停车票。',
         }
       }
     }
@@ -587,7 +591,7 @@
   function enter(s, kind, api, minutes, quote, keepDelay = false) {
     if (!vehicle(s) || (kind === 'hotel' && impounded(s))) return
     const ticket = quote || plan(s, kind, minutes)
-    if (ticket.issue) throw Error(ticket.issue)
+    if (ticket.issue) reject(ticket.issue)
     const p = ensure(s)
     if (kind === 'stranded' || kind === 'lot') {
       p.delay = 0
@@ -616,7 +620,7 @@
         if (line?.label === '休息泊位' && line.at === s.t && line.amount === -ticket.fee * 100 && !line.restBay) {
           line.restBay = { zone: s.loc, lot: serial(s), until: ticket.until }
           api?.note?.(s, '休息泊位', ticket.text)
-        } else if (quote) throw Error('还没有这张休息泊位收据。')
+        } else if (quote) reject('还没有这张休息泊位收据。')
         area.credit = 0
         area.until = 0
         area.grace = Math.max(area.grace, ticket.until + 3 * H)

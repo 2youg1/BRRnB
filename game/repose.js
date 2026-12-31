@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const H = 3600,
     D = 24 * H,
     moveMinutes = 15
@@ -109,7 +110,7 @@
   const previewAPI = {
     weather: (...args) => W.weather(...args),
     assert(ok, reason) {
-      if (!ok) throw Error(reason)
+      if (!ok) reject(reason)
     },
     note() {},
   }
@@ -178,7 +179,7 @@
     s.bedComfort = context.comfort
     return { ...context, to, mid }
   }
-  function time(s, kind, minutes, projection) {
+  function time(s, kind, minutes) {
     const f = drive(s)
     const rough = kind === 'rough'
     const curb = rough ? Parking.plan(s, kind, f.wish) : null
@@ -199,26 +200,24 @@
       (wet ? 15 : 0) +
       (Metabolism.appetite(s) > 0.64 ? 8 : 0) +
       (Palate.level(s) > 58 ? 7 : 0)
-    const start = projection ? 0 : (W.delayFor(s, 'sleep', kind)?.delay || 0) + lot + (lining.late || 0)
+    const start = (W.delayFor(s, 'sleep', kind)?.delay || 0) + lot + (lining.late || 0)
     const needPatch = kind === 'heat' || kind === 'quilt'
     const heating = needPatch && !(s.packUntil > s.t)
-    const settling = projection
-      ? 0
-      : f.insomnia
-        ? 45
-        : five(
-            clip(
-              20 -
-                f.drowsy * 0.27 -
-                f.fatigue * 0.12 +
-                Physiology.sleepDelay(s) * 0.5 +
-                Math.max(0, discomfort - (s.relax || 0)) +
-                (kind === 'quilt' ? 0 : (room?.delay || 0) * 0.25),
-              heating ? preheat : 5,
-              85
-            )
+    const settling = f.insomnia
+      ? 45
+      : five(
+          clip(
+            20 -
+              f.drowsy * 0.27 -
+              f.fatigue * 0.12 +
+              Physiology.sleepDelay(s) * 0.5 +
+              Math.max(0, discomfort - (s.relax || 0)) +
+              (kind === 'quilt' ? 0 : (room?.delay || 0) * 0.25),
+            heating ? preheat : 5,
+            85
           )
-    const fallen = projection || !f.insomnia
+        )
+    const fallen = !f.insomnia
     const potential = fallen ? wish : 0
     const patrol = parking.forceWake == null ? Infinity : Math.max(0, (parking.forceWake - s.t) / 60)
     const target = Math.min(alarm ?? Infinity, potential + settling + start)
@@ -248,10 +247,10 @@
       wet,
     }
   }
-  function plan(s, kind, _booked = 0, minutes, projection = false) {
+  function plan(s, kind, _booked = 0, minutes) {
     if (!types.includes(kind) || (minutes != null && !presets.includes(minutes)))
       return { issue: '请重新选住处和闹钟。' }
-    const q = time(s, kind, minutes, projection)
+    const q = time(s, kind, minutes)
     const { parking, stay, hotel, room, estimate } = q
     const kit = Retrofit.plan(s, kind, estimate, false, q)
     const lining = Thermal.plan(s, hotel ? 'hotel' : kind, W.forecast(s), estimate)
@@ -310,15 +309,14 @@
       : [
           kit.text,
           parking.issue ||
-            (kind === 'rough' && parking.forceWake
-              ? '最晚 ' + W.clock(parking.forceWake) + ' 清场，闹钟不生效。'
-              : kind === 'stranded' ||
-                  kind === 'lot' ||
-                  parking.storage ||
-                  parking.included ||
-                  parking.loading?.extra
-                ? parking.text
-                : ''),
+            (kind === 'rough' ||
+            kind === 'stranded' ||
+            kind === 'lot' ||
+            parking.storage ||
+            parking.included ||
+            parking.loading?.extra
+              ? parking.text
+              : ''),
           CabinAir.warning(s, estimate),
         ]
           .filter(Boolean)
@@ -485,9 +483,9 @@
     const draw = WorldSeed.stream(s.seed, 'sleep.urge', s.loc, s.t)
     return draw(1000) < 15 + 2.4 * (urge - 75)
   }
-  function rest(s, plan, api, projection = false, alarm = false) {
-    const { kind, hotel, room, late, estimate } = plan
-    const stop = projection ? { elapsed: estimate, reason: 'alarm' } : interruption(s, plan)
+  function rest(s, plan, api, alarm) {
+    const { kind, hotel, room, late } = plan
+    const stop = interruption(s, plan)
     if (stop.reason === 'natural' && alarm && !plan.parking.forceWake) stop.reason = 'alarm'
     const { elapsed } = stop
     const origin = s.t
@@ -530,7 +528,7 @@
         stop.reason = 'cold'
         break
       }
-      if (!projection && s.asleep && !s.failure && !s.airWake && needsToilet(s, minutes)) {
+      if (s.asleep && !s.failure && !s.airWake && needsToilet(s, minutes)) {
         stop.reason = 'urge'
         break
       }
@@ -560,7 +558,6 @@
       'freezing',
     ])
       delete s[k]
-    if (projection) return { cold: cold > 0, minutes, airWake }
     const weak = effective < 0.58 * minutes || cold > minutes * 0.45
     const fresh = Physiology.record(s, start, effective)
     if (minutes > 0) {
@@ -640,11 +637,7 @@
       else Winter.checkin(s, kind, q.estimate, api)
     } else if (q.fee) api.pay(s, '休息泊位', q.fee)
     Parking.enter(s, q.hotel ? 'hotel' : kind, api, q.estimate, q.parking)
-    return rest(s, q, api, false, minutes != null || (kind === 'hotel' && !!Inn.ring(s)))
-  }
-  function project(s, api, minutes) {
-    s.inside = null
-    return rest(s, plan(s, 'park', 0, minutes, true), api, true, true)
+    return rest(s, q, api, minutes != null || (kind === 'hotel' && !!Inn.ring(s)))
   }
   function valid(s) {
     const d = s.dream
@@ -673,7 +666,6 @@
     shelter,
     standby,
     act,
-    project,
     valid,
     presets,
     moveMinutes,

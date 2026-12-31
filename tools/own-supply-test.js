@@ -3,8 +3,8 @@ const stove = require('./stove-service.js')
 const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
-const { W, Power, CabinAir, Charging, HousePower, Supply, Kitchen, Provisions, Garage, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Power, CabinAir, Charging, HousePower, Supply, Kitchen, Provisions, Garage } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...args) {

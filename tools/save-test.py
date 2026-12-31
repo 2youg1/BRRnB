@@ -123,6 +123,9 @@ def exercise(browser, url, work):
     assert after["t"] == active["t"] + 1800
     first.evaluate("quota='spare'")
     advance(first, 60, backup=False)
+    click(first, "nav:settings")
+    warning(first, "当前进度已保存")
+    click(first, "close")
     current = disk(first)
     assert current["t"] == after["t"] + 3600 and disk(first, spare) is None
     first.evaluate("quota='always'")
@@ -300,5 +303,79 @@ def transfer(browser, url, work):
     print("Seed replay, paid knowledge, full backup, private copy, preview, rollback and cross-profile transfer passed",flush=True)
 
 
+def late_game(browser, url, work):
+    errors = []
+    context = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    context.on("page", lambda page: page.on("pageerror", lambda e: errors.append(str(e))))
+    page = visit(context, url)
+    page.evaluate("""() => {
+      const slot = Slot.open()
+      slot.configure({still:true, sound:false, big:true})
+      const city = W.step(W.create(2030), 'leave').s
+      const joined = W.step(city, 'aiPlan', 'c').s
+      let s = W.step(joined, 'ask', 'c', {id:'', text:'下雪了，公厕在哪里？'}).s
+      for (let i = 0; i < 1800; i++) s.history.push({at:s.t, title:'街口 '+i, text:'沿着车辙往前走。'})
+      if (!slot.write(s)) throw Error(slot.notice)
+      for (const id of ['toilet-0', '']) {
+        const turn = W.step(s, 'mark', id)
+        if (turn.error || turn.s.t !== s.t || !slot.write(turn.s)) throw Error(turn.error || slot.notice)
+        s = turn.s
+      }
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    click(page, "continue", "nav:phone", "nav:assistant")
+    original = page.evaluate("Slot.open().value")
+    assert "waypoint" not in original and len(original["history"]) >= 1800
+    second = visit(context, url)
+    click(second, "continue", "nav:settings")
+    button = page.locator('button[data-go="nav:mark:toilet-0"]:visible').first
+    button.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => Slot.open().value.waypoint === 'toilet-0'")
+    active = page.evaluate("Slot.open().value")
+    assert active["t"] == original["t"] and active["history"] == original["history"]
+    assert page.evaluate("""key => {
+        const copy = k => JSON.parse(localStorage[k])[0]
+        return copy(key) !== copy(key+'.prev') &&
+          localStorage[key].length * 2 < Slot.exportText(Slot.open().value).length
+    }""", key)
+    warning(second, "另一个窗口")
+    assert download(second, work, "older-world") == original
+    second.close()
+    page.reload(wait_until="domcontentloaded")
+    click(page, "continue", "nav:settings")
+    assert download(page, work, "late-world") == active
+    assert download(page, work, "late-share", "share") == {k: v for k, v in active.items() if k != "chats"}
+    recipient = browser.new_context(reduced_motion="reduce")
+    recipient.on("page", lambda tab: tab.on("pageerror", lambda e: errors.append(str(e))))
+    target = visit(recipient, url)
+    click(target, "nav:settings")
+    with target.expect_file_chooser() as chooser:
+        click(target, "import")
+    chooser.value.set_files(work / "late-world.json")
+    click(target, "yes")
+    target.wait_for_function("() => Slot.open().value?.waypoint === 'toilet-0'")
+    assert target.evaluate("Slot.open().value") == active
+    recipient.close()
+    page.evaluate("""key => {
+      localStorage.removeItem(key+'.journals.'+JSON.parse(localStorage[key])[0])
+    }""", key)
+    page.reload(wait_until="domcontentloaded")
+    click(page, "nav:settings")
+    warning(page, "已读取最近")
+    assert download(page, work, "late-recovered") == original
+    click(page, "close", "continue", "nav:settings", "abandon", "yes")
+    page.wait_for_selector('button[data-go="start"]')
+    assert page.evaluate("""key => localStorage[key] === 'null' &&
+        !Object.keys(localStorage).some(k => k.startsWith(key+'.')) &&
+        Slot.open().preferences().big""", key)
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_selector('button[data-go="start"]')
+    assert not page.locator('[data-go="continue"]').count()
+    context.close()
+    assert not errors, errors
+    print("Long journals, keyboard mark, stale copy, recovery, private export and deletion passed", flush=True)
+
+
 if __name__ == "__main__":
-    web["check"](exercise, transfer)
+    web["check"](exercise, transfer, late_game)

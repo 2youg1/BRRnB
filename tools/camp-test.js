@@ -1,8 +1,9 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + part + '.js')
+const { W, Slot } = require('../src/core.ts')
+const { mirrorReadings, guideRails } = require('../src/parking.ts')
 const { play, gesture } = require('./camp-driver.js')
-const { W, Camp, Slot, Parking, Moisture, Energy, Garage, Metabolism } = globalThis
+const { Camp, Parking, Moisture, Energy, Garage, Metabolism } = globalThis
 const json = (s) => JSON.parse(JSON.stringify(s))
 function night(seed = 2030, loc = 2, day = 1, hour = 22) {
   const s = W.step(W.create(seed), 'leave').s
@@ -70,7 +71,16 @@ function envelope() {
         const first = Camp.track(s, c)
         assert.ok(first.issue)
         assert.ok(Math.min(first.left, first.right) > 4)
-        if (b.type === 'wall') assert.ok(first.mark > 16)
+        if (b.type === 'wall') {
+          assert.ok(first.mark > 16)
+          assert.equal(mirrorReadings(first).text, '车尾还没到青线。')
+        }
+        const rails = guideRails(first, first.car, c.steer)
+        const corners = Camp.corners(first, first.car)
+        assert.equal(rails[0].length, 17)
+        assert.deepEqual(rails[0][0], corners[3])
+        assert.deepEqual(rails[1][0], corners[2])
+        assert.equal(first.warning, undefined)
         for (let j = 0; j < b.ticks + b.lead; j++) {
           c.moves.push(j >= b.lead && j < b.lead + b.turn ? 3 - b.sign * 2 : 3)
           const q = Camp.track(s, c)
@@ -78,6 +88,11 @@ function envelope() {
           if (j === b.ticks + b.lead - 1) {
             assert.equal(q.issue, '')
             assert.equal(Math.round(q.back), 37)
+            const readings = mirrorReadings(q)
+            assert.equal(readings.heading, '近乎平行')
+            assert.equal(readings.rear, '约半米')
+            assert.deepEqual(mirrorReadings({ ...q, issue: '不同的准入结果' }), readings)
+            assert.equal(guideRails(q, q.car, 0)[0].length, rails[0].length)
             assert.ok(Math.abs(q.car.a) < 1e-6)
           }
         }

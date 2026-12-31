@@ -2,6 +2,7 @@
   'use strict'
   if (!globalThis.Film) require('./film.js')
   if (!globalThis.htmlText) require('./plain-text.js')
+  const { missedCall } = require('../src/freight-call.ts')
   let serial = 0
   const list = (n, render) => Array.from({ length: n }, (_, i) => render(i)).join('')
   const svg = (cls, box, body) =>
@@ -558,11 +559,12 @@
             'hs-urgent'
           )
         : ''
+      const caller = missedCall(s, W.power(s).usable)
       return (
         '<div class="hs-home">' +
         stamp +
-        (s.job?.replyBy && s.t >= s.job.callAt
-          ? row('nav:job', '未接来电 · ' + s.job.name, clock(s.job.replyBy) + ' 前回电', '回执', 'phone')
+        (caller
+          ? row('nav:job', '未接来电 · ' + htmlText(caller.name), clock(caller.time), '回拨', 'phone')
           : '') +
         (missed ? row('nav:history', missed.title, missed.text, '', 'phone') : '') +
         (arrival ? row('nav:aisle:orders', '取件通知', arrival.address, '查看', 'food') : '') +
@@ -1110,8 +1112,10 @@
     function plot(series, unit, k, label) {
       const n = series.length
       const values = series.map((r) => r.value)
-      const lo = Math.min(...values),
-        hi = Math.max(...values)
+      const intervals = series.some((p) => p.range)
+      const spans = series.map((p) => p.range || [p.value, p.value])
+      const lo = Math.min(...spans.map((v) => v[0])),
+        hi = Math.max(...spans.map((v) => v[1]))
       const money = k === 'bank'
       const bars = k === 'jobs'
       const fmt = (v) => (money ? cash(Math.round(v * 100)) : v + unit)
@@ -1123,9 +1127,8 @@
             ? 54
             : Math.round(90 - (72 * (v - lo)) / (hi - lo))
       const pairs = values.map((v, i) => [x(i), y(v)])
-      const caption = (i) => series[i].label + ' · ' + fmt(values[i])
-      const cursor = values.findIndex((v) => v === lo)
-      const highlights = hi !== lo && k === 'info'
+      const caption = (i) =>
+        series[i].label + ' · ' + (series[i].range ? '预报 ' + spans[i].join('～') + unit : fmt(values[i]))
       const initial = 0
       const stations = series
         .map((_, i) => {
@@ -1163,14 +1166,18 @@
         '<defs><linearGradient id="' +
         uid +
         '" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>'
+      const intervalPath = () =>
+        [
+          ...spans.map(([low], i) => x(i) + ',' + y(low)),
+          ...spans.map(([, high], i) => x(i) + ',' + y(high)).reverse(),
+        ].join(' ')
+      const area = intervals
+        ? '<polygon points="' + intervalPath() + '" fill="currentColor" opacity=".24"/>'
+        : wash + '<polygon points="12,101 ' + coords + ' 288,101" fill="url(#' + uid + ')"/>'
       const trail = bars
         ? ''
-        : wash +
-          '<polygon points="12,101 ' +
-          coords +
-          ' 288,101" fill="url(#' +
-          uid +
-          ')"/><polyline points="' +
+        : area +
+          '<polyline points="' +
           coords +
           '" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" pathLength="1"/>'
       const zero =
@@ -1185,20 +1192,11 @@
         '<path class="hs-ray" transform="translate(' +
         x(initial) +
         ' 0)" d="M0 5v95" stroke="#fff" opacity=".5"/>'
-      const minimum =
-        highlights && cursor !== initial
-          ? '<circle cx="' +
-            x(cursor) +
-            '" cy="' +
-            y(lo) +
-            '" r="5" fill="#aceeff" stroke="#193856" stroke-width="1.7"/>'
-          : ''
       const chart =
         '<path d="M12 16H288M12 54H288M12 94H288" stroke="currentColor" opacity=".2" stroke-dasharray="2 3"/>' +
         trail +
         zero +
         stations +
-        minimum +
         guide +
         '<circle class="hs-seek" cx="' +
         x(initial) +
@@ -1212,8 +1210,9 @@
         (n > 5 ? '<small>' + series[Math.floor(n / 2)].label + '</small>' : '') +
         (n > 1 ? '<small>' + series.at(-1).label + '</small>' : '') +
         '</div>'
-      const extent =
-        n === 1
+      const extent = intervals
+        ? '色带为预报范围'
+        : n === 1
           ? k === 'usage'
             ? '当前时段'
             : '仅今日'
@@ -1285,7 +1284,7 @@
             ' · 先付 ¥' +
             q.advance +
             '<br>' +
-            (q.issue || q.payday) +
+            q.payday +
             '</small>'
           const role = (j.from === s.loc ? ' hs-near' : '') + (j.delay ? '' : ' hs-cash')
           const route = '<span class="hs-route">' + zones[j.from][0] + next + zones[j.to][0] + '</span>'
@@ -1420,9 +1419,7 @@
     function info(tier) {
       const w = forecast(s)
       const a = W.weather(s)
-      const dates = Array.from({ length: Math.min(101 - day(s), tier === 3 ? 4 : 1) }, (_, i) =>
-        forecast(s, day(s) + i)
-      )
+      const { days: dates, issued } = Climate.days(s, tier, a)
       const min = Math.min(...dates.map((d) => d.low))
       const range = Math.max(...dates.map((d) => d.high)) - min || 1
       const dark = W.minute(s) < 360 || W.minute(s) >= 1080
@@ -1443,11 +1440,11 @@
       )
       const daily = dates
         .map(
-          ({ low, high, sky }, i) =>
+          ({ low, high }, i) =>
             '<div class="hs-daily"><span>' +
             (i ? date(s.t + i * D).week : '今天') +
             '　' +
-            sky +
+            (i ? '预报' : '实测') +
             '</span><b>' +
             low +
             '°</b><i><i style="left:' +
@@ -1463,7 +1460,7 @@
         local +
         (globalThis.Gridline?.card(s, tier) || '') +
         insight('info') +
-        title('上南泽全市', '最低 / 最高') +
+        title('本区气温', issued === undefined ? '今日已观测' : clock(issued) + ' 发布') +
         daily +
         title('桥况快讯', clock(s.t)) +
         note(

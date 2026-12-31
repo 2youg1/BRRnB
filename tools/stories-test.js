@@ -4,8 +4,8 @@ const { dine } = require('./play-service.js')
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Stories } = globalThis
+const { W } = require('../src/core.ts')
+const { Stories } = globalThis
 const majors = new Set(['plow', 'tire', 'pipes', 'check', 'grid', 'detour', 'screen', 'spill', 'ramp', 'kitchen'])
 const minor = {
   van: 'travel',

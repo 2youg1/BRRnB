@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict')
 const { visit, command } = require('./salvage-service.js')
 const retail = require('./retail-service.js')
-for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world', 'resale']) require('../game/' + p + '.js')
-const { Provisions: I, Resale: R, W } = globalThis
+const { W } = require('../src/core.ts')
+const { Provisions: I, Resale: R } = globalThis
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const base = W.step(W.create(2030), 'leave').s
 function at(day = 1, zone = 4) {

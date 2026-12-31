@@ -1,8 +1,8 @@
 'use strict'
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = globalThis
+const { W } = require('../src/core.ts')
+const { CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = globalThis
 const { D, H } = W
 const actionResult = require('./follow-route.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))

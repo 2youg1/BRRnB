@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   const ink = '#11172a',
     slate = '#25344a',
     dusk = '#392232',
@@ -569,7 +570,16 @@
     const by = small ? shelf + h * 0.83 : shelf + h * 0.79
     const ax = small ? w * 0.227 : w * 0.514
     const k = Math.min(1.37, small ? (h * 0.27) / 60 : (h * 0.59) / 60, w * 0.0027)
-    flask(c, g, ax - 10 * k, by - 13, k, s.flask?.sips || 0, s.flask && s.t - s.flask.filled < 6 * W.H)
+    if (reachableFlask(s))
+      flask(
+        c,
+        g,
+        ax - 10 * k,
+        by - 13,
+        k,
+        reachableFlask(s)?.sips || 0,
+        s.flask && s.t - s.flask.filled < 6 * W.H
+      )
     packet(c, ax + 21 * k, by - 9, k * 0.8)
     write(ax, by + 5, small ? w * 0.45 : w * 0.25, 22, '水与暖贴', 'tag')
     hit(
@@ -833,7 +843,7 @@
     }
     e(ax, t, 10, 10, ink)
     e(ax, t, 7, 7, brass)
-    const gear = !!s.flask && !s.flask.sips
+    const gear = !!reachableFlask(s) && !s.flask.sips
     write(ax, by, w * 0.31, 31, held === 'flask' && gear ? '开水 ¥2' : '公共水台', 'tag')
     hit(
       'water',
@@ -880,9 +890,9 @@
     }
     const col = (i) => w * (small ? ((i % 3) + 0.5) / 3 : (i + 0.5) / 6)
     const row = (i) => mid + hgt * (small ? (i < 3 ? 0.315 : 0.796) : 0.686)
-    const warm = s.flask?.sips && s.t - s.flask.filled < 6 * W.H
-    const sip = !!s.flask?.sips
-    if (s.flask) {
+    const warm = reachableFlask(s)?.sips && s.t - s.flask.filled < 6 * W.H
+    const sip = !!reachableFlask(s)?.sips
+    if (reachableFlask(s)) {
       flask(c, g, col(0), row(0), k, s.flask.sips, warm)
       target(
         'flask',
@@ -1318,7 +1328,7 @@
     c.path([bagX - 8, loft - 21, bagX - 8, loft - 27, bagX + 8, loft - 27, bagX + 8, loft - 21], ink, 3)
     hit('luggage', bagX, loft - 16, 55, 37, '@gear', '摸行囊里的暖具')
     const fx = w * 0.389
-    if (s.flask) flask(c, g, fx, loft, 0.73, s.flask.sips, s.t - s.flask.filled < 6 * W.H)
+    if (reachableFlask(s)) flask(c, g, fx, loft, 0.73, s.flask.sips, s.t - s.flask.filled < 6 * W.H)
     else cup(c, g, fx, loft, 0.93, false)
     hit('kettle', fx, loft - 16, 49, 41, '@bottle', '查床头水量')
     S([left, loft + 4, right, loft + 4, w - 12, foot + 6, 10, foot + 6], ink)

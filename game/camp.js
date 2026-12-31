@@ -1,5 +1,8 @@
 ;(() => {
   'use strict'
+  const { moveBedding, checkClearance } = require('../src/fitout.ts')
+  const { heaterPanel } = require('../src/berth-heater.ts')
+  const { trackVehicle, corners } = require('../src/parking.ts')
   const H = 3600
   const nights = ['park', 'heat', 'rough', 'stranded', 'lot']
   const curb = (kind) => kind === 'rough' || kind === 'stealth'
@@ -73,106 +76,8 @@
     return { bays, bus, depart, gone: depart <= s.t, shield, side, wind: breeze.dir }
   }
   const bay = (s, c = s.campShift) => layout(s, c).bays[c.spot] || { id: -1, type: 'here', name: names.here }
-  function shape(s, c) {
-    const truck = vehicle(s)
-    const slot = bay(s, c)
-    const { sign, turn, ticks, lead } = slot
-    const angle = sign * turn * 0.16
-    const head = truck.front + 74
-    const step = truck.radius * 0.16
-    const center = -sign * truck.radius * (1 - Math.cos(angle)) - step * lead * Math.sin(angle)
-    const line = lead ? head + (lead * step + truck.rear) * Math.cos(angle) : 0
-    const target =
-      truck.radius * Math.sin(Math.abs(angle)) + (ticks - turn) * step + lead * step * Math.cos(angle)
-    const rearLine = head + target + truck.rear + 37
-    const lip = rearLine - truck.length - 105
-    return {
-      ...truck,
-      slot,
-      head,
-      step,
-      rearLine,
-      line,
-      lip,
-      initial: { x: center, y: head, a: angle },
-    }
-  }
-  function wheels(p, angle, distance, radius) {
-    const k = angle / (2 * radius)
-    const a = p.a + k * distance
-    const x = p.x + (k ? (Math.cos(p.a) - Math.cos(a)) / k : Math.sin(a) * distance)
-    const y = p.y + (k ? (Math.sin(a) - Math.sin(p.a)) / k : Math.cos(a) * distance)
-    return { x, y, a }
-  }
-  function corners(g, p) {
-    const e = Math.cos(p.a)
-    const n = Math.sin(p.a)
-    const point = (x, y) => ({ x: p.x + x * e + y * n, y: p.y + y * e - x * n })
-    const r = g.width / 2
-    return [point(-r, -g.front), point(r, -g.front), point(r, g.rear), point(-r, g.rear)]
-  }
-  function clearance(g, p) {
-    const edges = corners(g, p)
-    const xs = []
-    for (let i = 0; i < 4; i++) {
-      const a = edges[i],
-        b = edges[(i + 1) % 4]
-      if (a.y >= g.lip) xs.push(a.x)
-      if (a.y < g.lip !== b.y < g.lip) xs.push(a.x + (b.x - a.x) * ((g.lip - a.y) / (b.y - a.y)))
-    }
-    const y = edges.map((e) => e.y)
-    const front = Math.min(...y)
-    const back = g.rearLine - Math.max(...y)
-    const left = g.slot.width / 2 + Math.min(...xs)
-    const right = g.slot.width / 2 - Math.max(...xs)
-    const bump =
-      back < 4
-        ? 'stop'
-        : left < 4
-          ? 'left'
-          : right < 4
-            ? 'right'
-            : front < 2 || Math.abs(p.a) > 1.1 || Math.abs(p.x) > 382
-              ? 'lane'
-              : ''
-    const issue =
-      back > 74 || front < g.lip
-        ? '车头还在过道上。'
-        : Math.abs(p.a) > 0.091
-          ? '车身斜着，试试往前带一把。'
-          : Math.min(left, right) < 15
-            ? '车门贴着旁边的车打不开。'
-            : ''
-    return { back, left, right, bump, issue }
-  }
-  function roll(g, p, input) {
-    const direction = Math.sign(input)
-    const steer = ((Math.abs(input) - 1) % 5) - 2
-    const dist = (direction * g.step) / (Math.abs(input) > 5 ? 4 : 1)
-    let car = p
-    for (let j = 1; j <= 16; j++) {
-      const next = wheels(p, steer, (dist * j) / 16, g.radius)
-      const { bump } = clearance(g, next)
-      if (bump) return { car, bump }
-      car = next
-    }
-    return { car, bump: '' }
-  }
   function track(s, c = s.campShift) {
-    const g = shape(s, c)
-    let result = { car: g.initial, bump: '' }
-    for (const input of c.moves) result = roll(g, result.car, input)
-    const { car, bump } = result
-    const arc = []
-    let warning = ''
-    for (let i = 0; i <= 16; i++) {
-      const tip = wheels(car, c.steer, (g.step * i) / 4, g.radius)
-      arc.push(tip)
-      warning = clearance(g, tip).bump
-      if (warning) break
-    }
-    const mark = g.line ? g.line - car.y - g.rear * Math.cos(car.a) : 0
-    return { ...g, car, arc, warning, mark, ...clearance(g, car), bump }
+    return trackVehicle(vehicle(s), bay(s, c), c.moves)
   }
   const key = (s, cmd, kind) =>
     cmd === 'sleep' && nights.includes(kind)
@@ -257,6 +162,24 @@
     c.steer = 0
     c.rest = ''
     c.head = ''
+  }
+  function heater(s) {
+    const c = s.campShift,
+      r = s.retrofit
+    if (c?.stage !== 'cabin' || !nights.includes(c.kind) || !r?.installed?.unit) return null
+    const dial = heaterPanel({
+      mode: r.mode,
+      power: r.power,
+      capacity: HousePower.capacity(s),
+      reserve: CabinAir.reserve(s),
+      protection: !!CabinAir.blocked(s),
+      locked: !!(s.parking?.hold || s.retrofitShift),
+    })
+    const positions = dial.positions.map((item) => {
+      const q = Retrofit.offer(s, item.id)
+      return { ...item, name: q.name, disabled: item.disabled || !!q.reason }
+    })
+    return { ...dial, positions, name: positions.find((item) => item.selected)?.name }
   }
   function act(s, action, v = '', api) {
     const cabin = s.campShift?.stage === 'cabin' && ['bed', 'drape', 'vent', 'wipe'].includes(action)
@@ -377,11 +300,18 @@
       return
     }
     check(c.stage === 'cabin', '先把车停稳。')
+    if (action === 'heater') {
+      check(valid(s) && Retrofit.valid(s) && CabinAir.valid(s), '暖器没有响应。')
+      const setting = heater(s)?.positions.find(({ id }) => id === v)
+      check(setting && !setting.disabled, '暖器开关没动。')
+      return PowerBay.act(s, v, '', api)
+    }
     if (action === 'bed') {
       check(!c.rest && (v === 'seat' || v === 'spread' || v === 'lay'), '先把枕头挪开。')
       if (v === 'lay') {
         check(W.folds[s.bed] && !W.spread(s.bed), '车里没收着寝具。')
-        s.bed = W.folds[s.bed]
+        if (!moveBedding(s)) s.bed = W.folds[s.bed]
+        checkClearance(s)
         api.advance(s, 10 + (W.delayFor(s, 'move', 'bed')?.delay || 0), 'handling')
         if (s.airWake || !s.campShift) return
         api.note(s, '放下寝具', W.bedName(s) + (s.odor ? '，垫布摸着湿漉漉的。' : '。'))
@@ -550,6 +480,7 @@
     valid,
     key,
     guard,
+    heater,
     finish,
     layout,
     bay,

@@ -3,8 +3,7 @@ const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
 const Thermal = require('../game/thermal.js')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const integrated = process.argv.includes('--integrated')
 const clear = { low: -18, sky: '晴', storm: false }
 const storm = { low: -18, sky: '冻雨', storm: true }

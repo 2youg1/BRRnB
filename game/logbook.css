@@ -19,10 +19,8 @@
   padding: 8px 12px;
 }
 .lb-band,
-.lb-space,
 .lb .lb-move,
 .lb-values,
-.lb-bays,
 .lb-wet,
 .lb-stub {
   display: flex;
@@ -38,7 +36,6 @@
 }
 .lb-band b,
 .lb-band small,
-.lb-move small,
 .lb-move b,
 .lb-values small,
 .lb-values b,
@@ -47,7 +44,6 @@
   display: block;
 }
 .lb-band small,
-.lb-move small,
 .lb-values small,
 .lb-park .lb-rate small {
   font-size: 0.82em;
@@ -66,61 +62,16 @@
   color: #b6e5e9;
   padding: 5px 6px;
 }
-.lb-plan {
-  padding: 12px 12px 8px;
-  background: linear-gradient(180deg, #122134, #102134);
-  border-bottom: 1px solid #34495a;
-}
-.lb-space {
-  font-size: 0.94em;
-  padding: 9px 13px 4px;
-  color: var(--hint);
-}
-.lb-space b {
-  color: var(--foam);
-  font-size: 1.1em;
-}
-.lb-bays {
-  padding: 2px 13px 11px;
-  gap: 4px;
-}
-.lb-bays > i {
-  height: 9px;
-  flex: 1;
-  background: #324e66;
-  box-shadow: inset 0 1px #4d697f;
-}
-.lb-bays .lb-occupied {
-  background: #ffaf53;
-  box-shadow: inset 0 1px #ffe2ab;
-}
-.lb-bays .lb-await {
-  background: repeating-linear-gradient(115deg, #69bbac 0 5px, #498d8c 5px 9px);
-}
-.lb-load {
-  font-size: 0.86em;
-  padding: 4px 13px 10px;
-  color: var(--lamp);
-}
 .lb .lb-move {
   position: relative;
   border: 1px solid #4c6c87;
-  border-left: 4px solid #76abb7;
   min-height: 63px;
   width: 100%;
   text-align: left;
   background: #19314a;
   padding: 8px 14px 8px 11px;
   color: #edf4f8;
-  margin: 6px 0;
-}
-.lb-move em {
-  text-align: right;
-  font-style: normal;
-  white-space: nowrap;
-}
-.lb-move em b {
-  color: var(--lamp);
+  margin: 0;
 }
 .lb .lb-move:active {
   transform: translateY(2px);
@@ -240,19 +191,12 @@
   .lb-wet {
     gap: 5px;
   }
-  .lb .lb-plan {
-    padding: 7px 5px;
-  }
   .lb .lb-move {
     padding: 8px;
   }
-  .lb .lb-bays {
-    padding: 1px 8px 9px;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lb-wet i > i,
-  .lb-bays i {
+  .lb-wet i > i {
     animation: lb-read 0.3s ease-out;
     transform-origin: left;
   }

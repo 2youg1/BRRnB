@@ -300,8 +300,7 @@ console.log('连续十四晚各睡 8、6、4 小时后的积欠', debts)
 console.log('身体量表、环境、趋势、非线性恢复与动作验证通过')
 
 if (process.argv.includes('--integrated')) {
-  for (const file of ['power', 'ledger', 'cargo', 'incidents', 'world']) require('../game/' + file + '.js')
-  const { W } = globalThis
+  const { W } = require('../src/core.ts')
   let s = W.create(2030)
   const act = (...args) => {
     const step = W.step(s, ...args)

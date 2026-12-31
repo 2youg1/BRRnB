@@ -139,9 +139,6 @@
 .fn-van {
   width: min(61%, 220px);
 }
-.fn-van .cargo-cutaway > div {
-  display: none;
-}
 .fn-fold {
   display: grid;
   gap: 6px;

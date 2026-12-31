@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + name + '.js')
-const { W, Airwave: R, Slot, Nightmail, Driving, Venues } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Airwave: R, Nightmail, Driving, Venues } = globalThis
 const { D, H } = W
 const route = require('./follow-route.js')
 const lottery = require('./lottery-service.js')

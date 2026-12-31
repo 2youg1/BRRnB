@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const D = 86400,
     H = 3600
   const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n))
@@ -157,7 +158,7 @@
   function relocation(s, count = 1) {
     if (!count) return null
     const v = status(s)
-    if (!v || !int(count, 1, 4)) throw Error('请核对车辆和挪车次数。')
+    if (!v || !int(count, 1, 4)) reject('请核对车辆和挪车次数。')
     const km = count / 2
     const used = count * (v.start + Math.ceil(v.rate / 2))
     const unfit = CabinAir.driveIssue(s) || globalThis.Metabolism?.moveIssue(s)
@@ -172,7 +173,7 @@
   function reposition(s, movement) {
     if (!movement || movement.blocked) return
     const t = write(s)
-    if (t.raw !== movement.from || movement.used > t.raw) throw Error('车辆余量已变，请重新找位。')
+    if (t.raw !== movement.from || movement.used > t.raw) reject('车辆余量已变，请重新找位。')
     t.raw -= movement.used
     t.prime = 0
     Garage.drive(s, 2 * movement.count, movement.km)

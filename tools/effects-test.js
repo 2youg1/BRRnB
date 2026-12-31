@@ -3,8 +3,7 @@ const { repair } = require('./play-service.js')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const restore = (s) => JSON.parse(JSON.stringify(s))
 
 function act(s, ...args) {

@@ -1,8 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world']) require('../game/' + name + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const { D, H, weather, outlook, forecast } = W
 const fields = [
   'temp',
@@ -93,14 +92,26 @@ function forecastGrid(s) {
     const end = Math.min(W.end, (W.day(s) + days) * D)
     const first = s.t - (s.t % step) + step
     const expected = Array.from({ length: Math.max(0, (end - first) / step) }, (_, i) => first + i * step)
-    const peak = (forecast(s).coldest - 1) * D + 2 * H
-    if (points === extended && peak > s.t && peak < end) expected.push(peak)
-    expected.sort((a, b) => a - b)
     assert.equal(points.length, expected.length)
     points.forEach((p, i) => {
       assert.equal(p.at, expected[i])
       assert.ok(p.at > s.t && p.at < end)
-      assert.deepEqual(p, weather({ ...s, t: p.at }))
+      assert.equal(p.issued, s.t - (s.t % (6 * H)))
+      assert.ok(p.issued <= s.t && p.issued < p.at)
+      assert.ok(p.sky && p.dir && p.shelter && p.regime)
+      assert.deepEqual(Object.keys(p).sort(), ['at', 'dir', 'issued', 'ranges', 'regime', 'shelter', 'sky'])
+      assert.equal(Object.keys(p.ranges).length, 10)
+      for (const [low, high] of Object.values(p.ranges))
+        assert.ok(Number.isFinite(low) && Number.isFinite(high) && low <= high)
+      for (const index of [0, 1]) {
+        assert.ok(p.ranges.feel[index] <= p.ranges.temp[index])
+        assert.ok(p.ranges.dew[index] <= p.ranges.temp[index])
+        assert.ok(p.ranges.gust[index] >= p.ranges.wind[index])
+      }
+      assert.ok(p.ranges.temp[0] < p.ranges.temp[1])
+      assert.ok(p.ranges.rh[0] > 0 && p.ranges.rh[1] <= 100)
+      assert.ok(p.ranges.wind[0] >= 0 && p.ranges.precip[0] >= 0 && p.ranges.visibility[0] > 0)
+      if (p.at % D === 0) assert.deepEqual(p.ranges.uv, [0, 0])
       stats.forecasts++
     })
   }

@@ -59,13 +59,15 @@ bun install --frozen-lockfile
 bun run build
 ```
 
+源码版的[三维车厢和装卸](docs/CARGO.md)需要浏览器支持 WebGL 2。薄壁短厢可打开工具袋布置车内，长轴车和保温厢保留原有的铺盖与工具箱位置。
+
 构建完成后打开[开始游戏.html](开始游戏.html)。如果浏览器限制本地文件，运行 `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web`，再访问 [127.0.0.1:8000](http://127.0.0.1:8000/)。
 
 </details>
 
 ### 存档与分享
 
-游戏只有一个当前存档。浏览器按站点分别保存进度，切换启动方式或浏览器前，先在设置里导出「完整备份」。
+游戏只有一个当前存档。浏览器按站点分别保存进度，切换启动方式或浏览器前，先在设置里导出「完整备份」。源码版可读取 v0.2.0 存档，写入后会使用分段自动存档。若打算回到旧版，请保留升级前的完整备份。
 
 | 想怎么玩 | 在哪儿操作 |
 | --- | --- |
@@ -125,6 +127,7 @@ bun run build
 | 类型、目录、忽略规则与代码质量 | `bun run check` 和 `bun run lint` |
 | 模拟回归，或只跑一个模块 | `bun run test` 或 `node tools/charging-test.js` |
 | 无界面模拟两个冬天 | `node tools/season-study.js --seeds=上南泽 --policies=prepared,frugal --restoreEvery=1` |
+| [跨版本回放](docs/REPLAY.md) | `bun run replay`，构建后用 `bun run replay:browser` 和 Chromium 对照 |
 | 网页操作与自动保存 | 构建后运行 `bun run browser`，需要 Python Playwright 和 Chromium |
 | 全套检查与构建 | `bun run verify` |
 | 运行本机启动器 | `bun run build:native` 后执行 `./dist/BRRnB` |

@@ -4,8 +4,7 @@ const { dine } = require('./play-service.js')
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + part + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const { calendar } = require('../fixtures/winter.json')
 const dateOf = (day) => {
   const { year, md } = W.date((day - 1) * W.D)
@@ -103,7 +102,12 @@ function deferredJob() {
   const j = order(s, 'lock')
   s = act(s, 'reserve', j.id)
   s = act(s, 'move', 'bed')
-  refused(s, 'load')
+  const start = W.step(s, 'load')
+  assert.equal(start.error, undefined)
+  assert.ok(start.s.dockShift)
+  assert.equal(Dock.board(start.s).plan.fits, false)
+  assert.equal(start.s.l.cash, s.l.cash - j.cost * 100)
+  assert.ok(W.validSave(restore(start.s)))
   s = act(s, 'move', 'locker')
   s = act(s, 'move', 'bed')
   const cash = s.l.cash

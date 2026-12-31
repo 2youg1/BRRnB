@@ -1,8 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { Solvency: S, W, Ledger: L, Garage: G, Benefits: B } = globalThis
+const { W } = require('../src/core.ts')
+const { Solvency: S, Ledger: L, Garage: G, Benefits: B } = globalThis
 const { D, H } = W
 const create = (savings = 0) => W.step(W.create(2030, 'start', false, { savings, months: 0 }), 'leave').s
 const copy = (s) => JSON.parse(JSON.stringify(s))

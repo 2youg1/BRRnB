@@ -1,8 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'tower'])
-  require('../game/' + file + '.js')
+const { W } = require('../src/core.ts')
+require('../game/tower.js')
 const fresh = () => W.step(W.create(2030), 'leave').s
 const hubs = Object.keys(Blocks.hubs).map(Number)
 assert.equal(hubs.length, 8)

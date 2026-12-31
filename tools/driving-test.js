@@ -3,8 +3,8 @@ const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + id + '.js')
-const { W, Slot, Driving, Energy, Garage } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Driving, Energy, Garage } = globalThis
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const read = (s) => Slot.read(JSON.stringify(s)).state
 const at = (hour = 10, seed = 2030) => {

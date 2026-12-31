@@ -83,8 +83,7 @@ for (const [i, t] of Tracks.entries()) {
 }
 console.log('OST files verified', Tracks.length, 'tracks', total.toFixed(3), 'seconds')
 
-for (const piece of ['power', 'cargo', 'incidents', 'ledger', 'world']) require(join(dir, 'game', piece + '.js'))
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const handlers = {}
 let storage = null
 const decks = []

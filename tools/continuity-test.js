@@ -2,8 +2,8 @@
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Winter, Ledger, Dispatch, Frost } = globalThis
+const { W } = require('../src/core.ts')
+const { Winter, Ledger, Dispatch, Frost } = globalThis
 const { D, H } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const read = (s) => W.restore(copy(s))

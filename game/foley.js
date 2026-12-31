@@ -334,6 +334,21 @@ function touch(value, s, still = false) {
   else if (k === 'lotteryview')
     tone = a === 'lamp' ? 'clasp' : a === 'bird' ? 'pin' : a === 'hold' ? 'pocket' : 'page'
   else if (k === 'tellerview') tone = a === 'bird' ? 'punch' : 'page'
+  else if (k === 'coach')
+    tone =
+      a === 'tools'
+        ? 'clasp'
+        : a === 'book'
+          ? 'page'
+          : a === 'keys'
+            ? 'tap'
+            : a === 'heat'
+              ? 'dial'
+              : a === 'wire'
+                ? 'pin'
+                : a === 'lift'
+                  ? 'canvas'
+                  : 'hand'
   else if (k === 'forecourtview') tone = a === 'gear' ? 'dial' : 'pencil'
   else if (k === 'laundryview') {
     tone = ['brush', 'spray', 'wring'].includes(a)
@@ -744,7 +759,7 @@ function action(old, s, args, still = false) {
     } else if (key === 'brake' || key === 'stay') gesture('clasp')
     else if (key === 'listen') gesture('motor')
     else if (key === 'wipe') gesture('mist')
-    else if (key === 'vent' || key === 'steer') gesture('dial')
+    else if (key === 'vent' || key === 'steer' || key === 'heater') gesture('dial')
     else if (key === 'leave') gesture('latch')
     else gesture('canvas')
   } else if (cmd === 'laundry') {

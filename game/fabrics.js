@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
 
+  const { replaceBedding } = require('../src/fitout.ts')
   const stock = {
     jacket: ['加绒外套', 169, 'coat', '聚酯纤维抓绒 · 网眼里布', 270, 5, 0.8, 1.6, 0.36, 0.36],
     quilted: ['旧式棉袄', 89, 'coat', '纯棉面布 · 棉絮填充 · 双排扣', 530, 7, 1.72, 0.43, 0.88, 0.61],
@@ -23,6 +24,10 @@
   const accessories = {
     pouch: ['卷口防潮袋', 46, '透明夹网布 · 双重封边'],
     cloth: ['擦水布', 12, '超细纤维 · 蜂窝纹'],
+    lamp: ['检修灯', 38, '铁丝护笼 · 带线 6 米'],
+    shelf: ['壁挂层板', 66, '旧货架拆件 · 一对角撑'],
+    boots: ['防水工靴', 59, '橡胶底 · 帆布里衬'],
+    wrap: ['厢壁隔热毯', 85, '5 平方米 · 铝膜压棉'],
     mesh: ['架空隔潮网', 75, '聚丙烯 · 三维编织'],
   }
   const catalog = Object.fromEntries(
@@ -30,11 +35,11 @@
   )
   for (const [id, [name, price]] of Object.entries(accessories)) catalog[id] = [name, price, 'gear', 1]
   const depot = [
-    ['cloth', 'quilted'],
+    ['cloth', 'quilted', 'lamp', 'shelf', 'wrap'],
     ['shell', 'pouch', 'cloth'],
     ['quilted', 'wool', 'felt', 'mesh', 'cloth'],
     ['down', 'duvet', 'pouch', 'shell'],
-    ['quilted', 'mesh', 'cloth', 'pouch'],
+    ['quilted', 'mesh', 'cloth', 'pouch', 'boots', 'lamp', 'shelf', 'wrap'],
     ['felt', 'cloth', 'mesh'],
     ['shell', 'wool', 'cloth', 'pouch'],
     ['duvet', 'down', 'wool'],
@@ -75,11 +80,13 @@
       s.gear[id] = true
     } else if (x.form === 'coat') change(s, id)
     else {
-      s.bed = x.form
+      const problem = replaceBedding(s, x.form)
+      if (problem) return problem
       s.bedding = id
       delete s.items.bag
       if (s.cabin) s.cabin.bedding = 0
     }
+    return ''
   }
   function valid(s) {
     return (

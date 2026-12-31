@@ -164,7 +164,7 @@
   }
   function birdsEye(p, x, y, maxW, maxH, rail) {
     const s = p.m.s
-    const q = Cargo.plan(s.bed, s.locker, 6, Garage.model(s), rail)
+    const q = Cargo.interior(s.bed, s.locker, Garage.model(s), rail)
     const k = Math.min(maxW / q.length, maxH / q.width)
     const dx = x - k * q.length * 0.5,
       dy = y - k * q.width * 0.5
@@ -180,14 +180,10 @@
       p.rect(u, b, ww, hh, edge)
       p.rect(u + 1, b + 1, ww - 2, hh - 2, c)
     }
-    for (const box of q.cages) block(box, '#396575', silver)
     block(q.bed, '#976c4b', paper)
     block(q.locker, '#ad5538', '#f29360')
     block(q.rack, '#bb8435', gold)
-    if (q.rack) {
-      for (let i = 0; i < (q.length - 3) * k; i += 6) p.line(dx + i, dy + 2 * k, dx + i + k, dy, '#f39c72')
-    } else p.rect(dx - 3, dy, 3, q.width * k, mint)
-    return q.capacity
+    if (!q.rack) p.rect(dx - 3, dy, 3, q.width * k, mint)
   }
   function mounting(p) {
     const { m, w, edge, narrow, f, ledge } = p
@@ -220,8 +216,8 @@
         [0.18, 'wall'],
         [0.82, 'tail'],
       ]) {
-        const n = birdsEye(p, w * u, cy, w * 0.27, 49, rail)
-        const txt = (rail === 'wall' ? '壁轨' : '尾架') + ' ' + n + ' 笼'
+        birdsEye(p, w * u, cy, w * 0.27, 49, rail)
+        const txt = rail === 'wall' ? '贴墙壁轨' : '落地尾架'
         tag(p, w * u, cy + 35, txt, rail === 'wall' ? mint : gold)
         if (sites.includes(rail)) p.hit('retrofit:place:' + rail, txt, w * u, cy + 5, w * 0.3, 77, { spot: rail })
       }

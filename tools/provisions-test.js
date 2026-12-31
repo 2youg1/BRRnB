@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world', 'sources']) require('../game/' + id + '.js')
-const { W, Provisions: P, Metabolism: M, Library, Sources } = globalThis
+const { W } = require('../src/core.ts')
+const { Provisions: P, Metabolism: M, Library, Sources } = globalThis
 const template = W.step(W.create(2030), 'leave').s
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const base = () => clone(template)

@@ -4,8 +4,7 @@ const { dine } = require('./play-service.js')
 const assert = require('node:assert/strict')
 const Exposure = require('../game/exposure.js')
 const complete = require('./play-work.js')
-for (const file of ['power', 'ledger', 'cargo', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W } = globalThis
+const { W } = require('../src/core.ts')
 const H = 3600
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const fresh = () => ({

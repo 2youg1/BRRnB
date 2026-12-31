@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
-const { W, Parking, Garage, Solvency, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Parking, Garage, Solvency } = globalThis
 const { H, D } = W
 
 function car(hour, savings = 0, loc = 0) {
@@ -48,6 +48,18 @@ for (const loc of [0, 2]) {
   assert.equal(wake.tank.raw, 0)
   assert.equal(Parking.due(wake), 0)
   const noon = car(13, 0, loc)
+  for (const kind of ['stranded', 'rough']) {
+    const s = structuredClone(noon)
+    if (kind === 'rough') delete s.tank
+    const plan = W.sleepPlan(s, kind, 0, 480)
+    if (plan.parking.yard) continue
+    assert.ok(plan.parking.unregistered)
+    assert.ok(plan.parking.forceWake > s.t)
+    for (const text of [plan.notice, plan.parking.text]) {
+      assert.ok(!text.includes(W.clock(plan.parking.forceWake)))
+      assert.doesNotMatch(text, /一定叫醒|闹钟不生效|最晚|清场叫醒/)
+    }
+  }
   const day = step(noon, 'sleep', 'stranded', 90)
   assert.ok(day.t - noon.t >= 2 * H && day.t - noon.t <= 3 * H)
   assert.equal(day.dream.reason, 'patrol')

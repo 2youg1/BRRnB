@@ -1,8 +1,10 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'icons', 'atlas-art', 'atlas'])
-  require('../game/' + file + '.js')
+const { W } = require('../src/core.ts')
+require('../game/icons.js')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
 
 const A = AtlasArt,
   C = Shangnanze

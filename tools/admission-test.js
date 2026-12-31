@@ -1,8 +1,9 @@
 'use strict'
 const { launder } = require('./play-service.js')
 const assert = require('node:assert/strict')
-for (const part of ['power', 'cargo', 'ledger', 'incidents', 'world', 'tower']) require('../game/' + part + '.js')
-const { W, Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/tower.js')
+const { Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = globalThis
 const base = W.step(W.create(2030), 'leave').s
 function at(loc, h, m = 0, d = h < 10 ? 2 : 1) {
   const t = (d - 1) * W.D + h * W.H + m * 60

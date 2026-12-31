@@ -2,8 +2,8 @@
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + file + '.js')
-const { W, Slot, Hydration, Metabolism, Journey, Provisions } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Hydration, Metabolism, Journey, Provisions } = globalThis
 const { H, D } = W
 const saved = (s) => Slot.read(JSON.stringify(s)).state
 function base(seed = 2030, hour = 18, loc = 2) {

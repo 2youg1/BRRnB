@@ -78,25 +78,21 @@ def paintwork(browser, url, work):
         if game.button('close').count():
             go('close')
         go('nav:cargo')
-        cut=page.locator('.cargo-cutaway svg').first
-        for k in ('cab','stripe','box'):
-            assert cut.locator('[fill="#'+paint[k]+'"]').count(),(key,k)
+        page.locator('.cg-bay [data-vehicle][data-ready]').wait_for()
+        page.locator('button[data-lens="street"]').click()
+        assert page.evaluate('s=>Cargo.rig(s).paint',game.data())==paint
         page.screenshot(path=web['root']/'local'/('paint-'+key+'-plan.png'))
         go('close','atlas','nav:area:1')
         game.button('travel:1').click()
         game.drive()
         assert game.data()['loc']==1
-        side=page.locator('.ra-arrive .ra-motor')
+        side=page.locator('.ra-arrive [data-street][data-ready] .van-canvas')
         side.wait_for()
-        for k in ('cab','stripe','box'):
-            assert side.locator('[fill="#'+paint[k]+'"]').count(),(key,k)
-        assert side.locator('text').text_content()==('上南泽' if key=='home' else '北 '+key[1:])
-        assert side.evaluate("""(g,style)=>{
-            const emblem=g.querySelector('path[d="'+Motorpool.emblem(style)+'"]').getBoundingClientRect()
-            const badge=g.querySelector('text').getBoundingClientRect()
-            return emblem.right<badge.left && emblem.width>0
-        }""",paint['style'])
-        assert bool(side.locator('.ra-vapor').count())==(paint['drive']!='electric')
+        truck=page.evaluate("s=>Cargo.rig(s)",game.data())
+        assert truck['badge']==('上南泽' if key=='home' else '北 '+key[1:])
+        assert truck['emblem']==page.evaluate('style=>Motorpool.emblem(style)',paint['style'])
+        assert truck['paint']==paint
+        assert bool(page.locator('.ra-arrive .ra-vapor').count())==(paint['drive']!='electric')
         page.wait_for_timeout(1250)
         game.layout()
         page.screenshot(path=web['root']/'local'/('paint-'+key+'-road.png'))

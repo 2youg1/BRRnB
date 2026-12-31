@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const f of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f + '.js')
+const { W, Slot } = require('../src/core.ts')
 const counter = require('./hawker-service.js')
 const clone = structuredClone
 function doIt(s, ...args) {

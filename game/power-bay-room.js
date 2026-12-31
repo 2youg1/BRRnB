@@ -284,10 +284,7 @@
       )
       lines.push('留起步和 ' + r.distance + ' km。行车电与驻车电分表。')
     } else lines.push(q.detail)
-    if (P.mounts(r.a))
-      lines.push(
-        (r.side === 'tail' ? '尾架占 40 × 40 cm' : '壁轨不占地板') + '，可推 ' + P.capacity(s, r.side) + ' 笼。'
-      )
+    if (P.mounts(r.a)) lines.push(P.mountName(r.side))
     if (r.cm) lines.push('实测 ' + r.cm + ' cm · 固定件随车交割。')
     lines.push(q.refund ? '原路退 ¥' + q.refund : q.fee ? '本次付 ¥' + q.fee : '本次 ¥0')
     return lines
@@ -316,7 +313,7 @@
         status.pack.until ? '租到 ' + W.when(status.pack.until) : '电源已接通',
       ]
     const second = P.mounts(r.a)
-      ? (r.side === 'tail' ? '尾架' : '壁轨') + ' · 直推 ' + P.capacity(s, r.side) + ' 笼'
+      ? P.mountName(r.side)
       : r.a === 'service'
         ? '滤芯已换，格栅无霜'
         : trays.trim.includes(r.a)
@@ -422,7 +419,8 @@
   function view(s) {
     const m = model(s)
     current = m
-    const back = m.r && !m.r.paid ? '<button class="pb-back" data-go="retrofit:leave">撤回</button>' : ''
+    const back =
+      m.r && P.canWithdraw(s, m.r) ? '<button class="pb-back" data-go="retrofit:leave">撤回</button>' : ''
     const label = m.loc + ' · ' + m.name
     const notice = hints(m)
     return [

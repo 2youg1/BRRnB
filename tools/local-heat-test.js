@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const key of ['power', 'cargo', 'ledger', 'incidents', 'world', 'checkup-view', 'slot'])
-  require('../game/' + key + '.js')
-const { LocalHeat: L, W, Frost, Exposure, Clinic, Provisions, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+require('../game/checkup-view.js')
+const { LocalHeat: L, Frost, Exposure, Clinic, Provisions } = globalThis
 const { D, H } = W
 const json = (s) => JSON.parse(JSON.stringify(s))
 const api = { assert: assert.ok, note() {} }

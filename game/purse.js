@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const scan = 9
   const notes = (s) => s.l.notes ?? 0
   const digital = (s) => Ledger.mobile(s.l)
@@ -12,27 +13,25 @@
     return useNotes ? Math.min(notes(s), amount) : Math.max(0, amount - digital(s))
   }
   function tender(s, amount, online = false, repaying = false) {
-    if (!Number.isSafeInteger(amount) || amount < 0 || amount > s.l.cash) throw Error('余额不足，交易未完成。')
+    if (!Number.isSafeInteger(amount) || amount < 0 || amount > s.l.cash) reject('余额不足，交易未完成。')
     if (!amount) return { paper: 0, channel: '' }
     const mobile = digital(s)
     const network = Ledger.network(s)
     if (online && !repaying && amount > network.limit)
-      throw Error('本区信号弱，线上单笔限 ¥' + network.limit / 100 + '。换个街区再试。')
-    if (online && mobile < amount) throw Error('电子余额不足。存入现钞后再试。')
-    if (online && !repaying && s.l.bill?.arrears) throw Error('上期账单尚有欠付。钱包里可以补扣。')
-    if (online && !chargeable(s))
-      throw Error(s.phoneOff ? '手机已关机，先开机。' : '付款码没有亮起来。充电后再试。')
+      reject('本区信号弱，线上单笔限 ¥' + network.limit / 100 + '。换个街区再试。')
+    if (online && mobile < amount) reject('电子余额不足。存入现钞后再试。')
+    if (online && !repaying && s.l.bill?.arrears) reject('上期账单尚有欠付。钱包里可以补扣。')
+    if (online && !chargeable(s)) reject(s.phoneOff ? '手机已关机，先开机。' : '付款码没有亮起来。充电后再试。')
     const paper = paperPart(s, amount, online)
     if (paper < amount && !Power.spend(s, 'wallet', scan + network.extra, W.phoneTemp(s)))
-      throw Error('付款码没亮，现金也不够。钱包里有插卡应急线。')
+      reject('付款码没亮，现金也不够。钱包里有插卡应急线。')
     return { paper, channel: method(paper, amount) }
   }
   function pay(s, title, yuan, online = false) {
     if (yuan === 0) return
     const amount = Math.round(yuan * 100)
     const { paper, channel } = amount < 0 ? { paper: amount, channel: 'paper' } : tender(s, amount, online)
-    if (!Ledger.post(s.l, 'pay' + ++s.seq, title, -amount, s.t, -paper, channel))
-      throw Error('款项未结，请核对余额。')
+    if (!Ledger.post(s.l, 'pay' + ++s.seq, title, -amount, s.t, -paper, channel)) reject('款项未结，请核对余额。')
   }
   function cashpoint(s) {
     const near = kiosk(s.loc)

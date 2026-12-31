@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + id + '.js')
-const { W, Benefits: B, Ledger, Supply, Purse } = globalThis
+const { W } = require('../src/core.ts')
+const { Benefits: B, Ledger, Supply, Purse } = globalThis
 const { H, D } = W
 const dates = [28, 59, 90].map((n) => n * D)
 const clone = (s) => JSON.parse(JSON.stringify(s))

@@ -1,3 +1,4 @@
+import { arrange, cellCm, clearanceCm, shortSide, shortVan } from './clearance.js'
 import { validWater, personal, sizes, initial, tickWater, drink } from './routine.js'
 import { span, fasteners, wiring } from './spans.js'
 export const faces = { F: '地板', L: '左壁', R: '右壁', T: '厢顶' }
@@ -14,7 +15,7 @@ export const types = {
   inlet: { name: '进风口', size: [4, 4], faces: 'LR', limit: 1 },
   flask: { name: '保温瓶', size: [3, 3], faces: 'F', limit: 1 },
   mug: { name: '搪瓷小碗', size: [4, 3], faces: 'F', limit: 1 },
-  boots: { name: '湿工靴', size: [7, 7], faces: 'F', limit: 1 },
+  boots: { name: '防水工靴', size: [7, 7], faces: 'F', limit: 1 },
   heater: { name: '驻车电暖器', size: [10, 6], faces: 'LR', limit: 1 },
 }
 export const circuits = {
@@ -288,7 +289,8 @@ function at(i) {
   if (r < 98) return [x, 98 - r, 34]
   return [x, 0, 132 - r]
 }
-const lattice = Array.from({ length: 53 * ring }, (_, i) => at(i))
+let surface
+const grid = () => (surface ??= Array.from({ length: 53 * ring }, (_, i) => at(i)))
 function number([x, y, z]) {
   const r = z === 0 ? y : y === 32 ? 32 + z : z === 34 ? 98 - y : 132 - z
   return (r % ring) * 53 + x
@@ -305,6 +307,7 @@ export function anchor(s, t) {
   return pos(o)
 }
 function blocked(s, key, a, b) {
+  const lattice = grid()
   const objects = s.items.filter((o) => o.t !== 'quilt' && o.t !== a && o.t !== b).map(volume)
   if (s.pack && a !== 'pack') objects.push(socket)
   const forbidden = new Uint8Array(lattice.length)
@@ -320,6 +323,7 @@ function blocked(s, key, a, b) {
   return forbidden
 }
 function path(a, b, off) {
+  const lattice = grid()
   const start = number(a),
     end = number(b)
   if (
@@ -655,7 +659,7 @@ export function night(s, fumes = 'none', actions = {}) {
   }
 }
 
-export function cargo(s, lines = routes(s)) {
+export function cargoObstacles(s, lines = routes(s)) {
   const obstacles = s.items
     .filter((o) => o.t !== 'quilt')
     .map((o) => ({ ...volume(o), name: title(o), id: o.id }))
@@ -670,37 +674,41 @@ export function cargo(s, lines = routes(s)) {
         obstacles.push({ ...boxForRun(a, b, hose ? 0.75 : 0.1), name: line.name })
       }
     }
-  const candidates = [],
-    blocks = new Map()
-  for (let x = 0; x <= 36; x += 4)
-    for (let y = 0; y <= 16; y += 4)
-      for (const [w, d] of [
-        [24, 16],
-        [16, 24],
-      ]) {
-        if (x + w > 52 || y + d > 32) continue
-        const c = { x, y, w, d, z: 0, h: 22 }
-        const clear = { ...c, w: 52 - x }
-        let ok = true
-        for (const o of obstacles)
-          if (hits(o, clear)) {
-            blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: o.x + o.w > 36 })
-            ok = false
-          }
-        if (ok) candidates.push(c)
-      }
-  let cages = []
-  function fit(chosen, next) {
-    if (chosen.length > cages.length) cages = chosen
-    for (let i = 0; i < next.length && cages.length < 4 && chosen.length + next.length - i > cages.length; i++) {
-      const c = next[i]
-      fit(
-        [...chosen, c],
-        next.slice(i + 1).filter((other) => !hits(c, other))
-      )
-    }
-  }
-  fit([], candidates)
+  return obstacles
+}
+
+const unit = cellCm / 5
+const clearance = clearanceCm / 5
+export function cargoFloor(s, lines = routes(s)) {
+  return cargoObstacles(s, lines)
+    .filter((o) => o.x < shortVan[0] * unit && o.z < clearance && o.z + o.h > 0)
+    .map((o) => ({
+      x: o.x / unit,
+      y: o.y / unit,
+      w: o.w / unit,
+      h: o.d / unit,
+      baseCm: o.z * 5,
+      name: o.name,
+      id: o.id,
+    }))
+}
+
+export function cargo(s, lines = routes(s)) {
+  const [length, width] = shortVan
+  const floor = cargoFloor(s, lines)
+  const blocks = new Map()
+  const tail = length - shortSide
+  const cells = arrange(length, width, floor, (o) => {
+    blocks.set(o.id || o.name, { id: o.id, name: o.name, tail: o.x + o.w > tail })
+  })
+  const cages = cells.map((c) => ({
+    x: c.x * unit,
+    y: c.y * unit,
+    w: c.w * unit,
+    d: c.h * unit,
+    z: 0,
+    h: clearance,
+  }))
   return {
     cages,
     capacity: cages.length,

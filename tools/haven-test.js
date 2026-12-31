@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
+const { W } = require('../src/core.ts')
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function input(s, ...args) {
   const before = copy(s)

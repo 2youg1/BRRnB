@@ -2,7 +2,7 @@
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-for (const name of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + name + '.js')
+const { W } = require('../src/core.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function step(s, ...args) {
   const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
@@ -91,14 +91,14 @@ for (const channel of ['body', 'info']) {
       const before = clone(user)
       const data = W.project(user, channel)
       assert.deepEqual(user, before)
-      if (channel === 'body') assert.equal(data.outside.samples.length, 5)
-      else assert.ok(data.open && data.shut)
+      if (channel === 'body') assert.equal(data.at(-1).t, user.t)
+      else assert.ok(data.inside && data.outside)
       user.p.charge = 0
       assert.equal(W.project(user, channel), null)
     }
   }
 }
-console.log('Instruments: both price ladders, unchanged expiry, independent projections and power loss passed.')
+console.log('Instruments: both price ladders, unchanged expiry, current readings and power loss passed.')
 
 const deep = W.create(2030, 'ice')
 const heated = step(deep, 'care', 'warm')

@@ -2,9 +2,10 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-for (const name of ['masthead', 'power', 'cargo', 'ledger', 'incidents', 'world', 'atlas-art'])
-  require('../game/' + name + '.js')
-const { Masthead: M, W, AtlasArt } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/masthead.js')
+require('../game/atlas-art.js')
+const { Masthead: M, AtlasArt } = globalThis
 const ui = { act: (go, t, c) => '<button class="' + c + '" data-go="' + go + '">' + t + '</button>', I: (k) => k }
 const paths = new Set()
 const check = (s, expected) => {

@@ -1,8 +1,12 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['power', 'cargo', 'ledger', 'incidents', 'world', 'atlas-art', 'atlas', 'road-art'])
-  require('../game/' + file + '.js')
-const { W, Garage: G, Motorpool: M, Ledger: L, Resale } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
+require('../game/road-art.js')
+require('../game/cockpit.js')
+require('../game/curb.js')
+const { Garage: G, Motorpool: M, Ledger: L, Resale } = globalThis
 const ride = require('./follow-route.js')
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const start = (seed = 2030) => W.step(W.create(seed), 'leave').s
@@ -19,24 +23,21 @@ const ui = {
 function atCurb(s, p) {
   const saved = JSON.stringify(s)
   const curb = Journey.curb(s, ui)
-  const side = curb.match(/class="ra-motor".*?<\/svg>/s)[0]
-  const overhead = Cargo.own(s, 0)
+  const overhead = Cargo.own(s)
   assert.equal(JSON.stringify(s), saved)
   if (!p) {
-    assert.match(side, /沧城公交/)
-    assert.doesNotMatch(curb, /class="cargo-cutaway"|北 \d\d/)
-    assert.doesNotMatch(overhead, /<svg/)
+    assert.match(curb, /沧城公交/)
+    assert.doesNotMatch(curb, /data-vehicle|北 \d\d/)
+    assert.doesNotMatch(overhead, /data-vehicle/)
     return
   }
-  assert.doesNotMatch(side, /沧城公交|undefined|NaN/)
-  assert.ok(side.includes('>' + (p.id ? '北 ' + p.id.slice(1) : '上南泽') + '</text>'))
-  assert.ok(side.includes(M.emblem(p.style)))
-  assert.equal(side.includes('ra-vapor'), p.drive !== 'electric')
-  for (const key of ['cab', 'box', 'stripe']) {
-    const q = 'fill="#' + p[key] + '"'
-    assert.ok(side.includes(q), key)
-    assert.ok(overhead.includes(q), key)
-  }
+  assert.match(curb, /data-street/)
+  assert.doesNotMatch(curb, /沧城公交|undefined|NaN/)
+  const rig = Cargo.rig(s)
+  assert.equal(rig.badge, p.id ? '北 ' + p.id.slice(1) : '上南泽')
+  assert.equal(rig.emblem, M.emblem(p.style))
+  assert.equal(curb.includes('ra-vapor'), p.drive !== 'electric')
+  for (const key of ['cab', 'box', 'stripe']) assert.equal(rig.paint[key], p[key])
   assert.ok(curb.includes(overhead))
 }
 function run(s, ...args) {

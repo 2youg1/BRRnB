@@ -1,8 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'ledger', 'power', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Nightmail: N } = globalThis
+const { W } = require('../src/core.ts')
+const { Nightmail: N } = globalThis
 const clone = (s) => JSON.parse(JSON.stringify(s))
 
 function run(s, ...args) {

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   const minute = 60,
     H = 60 * minute,
     D = 24 * H
@@ -374,7 +375,7 @@
       if (bottle) {
         if (hand || hasPatch) add('stop:bottle', '收好热水袋', '倒空后再装。', 1, 0, awake)
       } else {
-        if (s.flask && Provisions.has(s, 'd10')) {
+        if (reachableFlask(s) && Provisions.has(s, 'd10')) {
           const unable = s.flask.apple
             ? '壶里是苹果水。'
             : s.flask.sips < 2

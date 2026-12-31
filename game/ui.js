@@ -1,5 +1,8 @@
 ;(() => {
   'use strict'
+  const { missedCall } = require('../src/freight-call.ts')
+  const { cabinEditor } = require('../src/cabin-editor.ts')
+  const { vehiclePanel } = require('../src/vehicle-view.ts')
   const $ = (s) => document.querySelector(s)
   const root = $('#scene'),
     panels = $('#panels'),
@@ -28,7 +31,12 @@
     D,
     H,
   } = W
+  const { createVenueViews } = require('../src/venue-views.ts')
+  const { submitTo } = require('../src/player.ts')
+  const venueViews = createVenueViews(globalThis)
   const slot = Slot.open()
+  const { createSaveTransfer } = require('../src/save-transfer.ts')
+  const transfer = createSaveTransfer(Slot)
   const cfg = {
     sound: true,
     still: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -76,7 +84,8 @@
   function persist(fresh = false) {
     if (!s) return
     const prior = slot.notice
-    if (!slot.write(s, fresh) && slot.notice !== prior) show(slot.notice, true)
+    slot.write(s, fresh)
+    if (slot.notice && slot.notice !== prior) show(slot.notice, true)
   }
   const cash = (n) =>
     '¥' + (n / 100).toLocaleString('zh-CN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 })
@@ -120,6 +129,10 @@
     clearTimeout(toastId)
     toastId = setTimeout(() => (box.className = ''), 3900)
   }
+  const submit = submitTo(W.step, ({ command, cause }) => {
+    console.error('操作异常', command, cause)
+    show('这一步没能完成，进度停在操作前。可以先在设置里导出存档。', true)
+  })
   function pauseScene() {
     document.body.classList.toggle('ob-paused', document.hidden)
     Foley.pause(document.hidden || (!!s?.prologue && root.inert))
@@ -310,8 +323,8 @@
                 '　' +
                 (s.loaded
                   ? '去交付'
-                  : job.replyBy && s.t >= job.callAt && power(s).usable
-                    ? clock(job.replyBy) + ' 前回电'
+                  : missedCall(s, power(s).usable)
+                    ? '未接来电'
                     : hm(job.close * 60) + ' 前到场') +
                 I('arrow'),
               'activejob'
@@ -615,9 +628,7 @@
       line(r.via, timeLeft(r.min) + ' · ' + text) +
       (r.energy && r.fee ? line('出发前需付', fee(r.fee)) : '') +
       (r.notice ? note(r.notice) : '') +
-      (s.job && !s.loaded && s.job.from === n && s.t + r.min * 60 >= s.job.deadline
-        ? note('到达前留单将过期。')
-        : '') +
+      (s.job && !s.loaded && s.job.from === n ? note('运单登记截止 ' + clock(s.job.deadline)) : '') +
       (s.loaded
         ? row('nav:job', '先送货', s.job.name)
         : (r.energy?.add && s.l.cash < r.fee * 100
@@ -834,7 +845,19 @@
   const doorText = () =>
     s.door >= 4 ? '合到一半又弹开' : s.door >= 2 ? '锁舌有点涩' : s.door ? '落锁有一声轻响' : '锁扣严丝合缝'
   const odorText = () => (s.odor >= 2 ? '垫布里渗出鱼腥味' : s.odor ? '地板上有一圈潮印' : '干燥，无异味')
-  const cargo = () => Logbook.cargo(s, { ...ui, car, dealer, cabinLink, foodBag, doorText, odorText, town })
+  const cargo = () =>
+    Logbook.cargo(s, {
+      ...ui,
+      back: path.length > 1,
+      cat: CatView.link(s, ui),
+      car,
+      dealer,
+      cabinLink,
+      foodBag,
+      doorText,
+      odorText,
+      town,
+    })
   const cabinLink = () =>
     !s.loaded ? row('nav:cabin', car() ? '车窗与寝具' : '手机维护', Moisture.summary(s), '', 'truck') : ''
   const handset = () => Handset.view(s, { ...ui, icon, buyRows, cabinLink, bank, cash, money, battery })
@@ -863,70 +886,56 @@
   }
   function downloadSave(share) {
     if (!slot.value) return
-    try {
-      const data = Slot.exportText(slot.value, share)
-      const file = new Blob([data], { type: 'application/json' })
-      const url = URL.createObjectURL(file)
-      const link = document.createElement('a')
-      link.href = url
-      const stamp = '第' + day(slot.value) + '天-' + clock(slot.value.t).replace(':', '')
-      link.download =
-        'BRRnB-' + (share ? '副本-' : '备份-') + stamp + '-' + WorldSeed.code(slot.value.seed) + '.json'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10000)
-      if (file.size > Slot.limit) show('已请求下载。这份档案超过导入上限，请保留原进度。', true)
-      else show(share ? '正在下载分享副本，已略去问津对话。' : '正在下载完整备份，包含问津对话。')
-    } catch {
-      show('未能导出存档，请检查浏览器的下载设置。', true)
-    }
+    const stamp = '第' + day(slot.value) + '天-' + clock(slot.value.t).replace(':', '')
+    const name = 'BRRnB-' + (share ? '副本-' : '备份-') + stamp + '-' + WorldSeed.code(slot.value.seed) + '.json'
+    const result = transfer.save(slot.value, share, name)
+    if (result._tag === 'Failure') show(result.failure.reason, true)
+    else show(result.success.message, result.success.warn)
   }
   function importSave() {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = '.json,application/json'
+    const load = transfer.select()
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) return
-      if (file.size > Slot.limit) return show('文件超过 3 MB，请选择游戏导出的 JSON。', true)
-      try {
-        const { state, reason } = Slot.read(await file.text())
-        if (!state) return show(reason, true)
-        if (get() !== 'settings' || pending) return
-        const replacing = slot.value
-        const caption = when(state.t) + ' · ' + zones[state.loc][0] + ' · ' + cash(state.l.cash)
-        const journal = state.chats
-          ? '含问津对话。'
-          : replacing?.chats
-            ? '不含问津对话。载入后，本机的对话也会被替换。'
-            : '不含问津对话。'
-        const action = replacing
-          ? '将替换本机第 ' + day(replacing) + ' 天 ' + clock(replacing.t) + ' 的进度。'
-          : '从这份存档继续。'
-        const body =
-          note(caption) +
-          note(WorldSeed.code(state.seed)) +
-          note(journal) +
-          note(action) +
-          (replacing ? act('backuphere', '先下载当前进度', 'glass') : '')
-        ask(
-          '载入第 ' + day(state) + ' 天的存档？',
-          action,
-          '载入',
-          () => {
-            const result = slot.replaceImport(state)
-            if (!result.ok) {
-              drawPanel()
-              show(result.reason, true)
-              return
-            }
-            resume()
-          },
-          body,
-          'save-ticket'
-        )
-      } catch {
-        show('读不到这份存档。原进度未变。', true)
-      }
+      const result = await load(file)
+      if (!result || get() !== 'settings' || pending) return
+      if (result._tag === 'Failure') return show(result.failure.reason, true)
+      const state = result.success
+      const replacing = slot.value
+      const caption = when(state.t) + ' · ' + zones[state.loc][0] + ' · ' + cash(state.l.cash)
+      const journal = state.chats
+        ? '含问津对话。'
+        : replacing?.chats
+          ? '不含问津对话。载入后，本机的对话也会被替换。'
+          : '不含问津对话。'
+      const action = replacing
+        ? '将替换本机第 ' + day(replacing) + ' 天 ' + clock(replacing.t) + ' 的进度。'
+        : '从这份存档继续。'
+      const body =
+        note(caption) +
+        note(WorldSeed.code(state.seed)) +
+        note(journal) +
+        note(action) +
+        (replacing ? act('backuphere', '先下载当前进度', 'glass') : '')
+      ask(
+        '载入第 ' + day(state) + ' 天的存档？',
+        action,
+        '载入',
+        () => {
+          const result = slot.replaceImport(state)
+          if (!result.ok) {
+            drawPanel()
+            show(result.reason, true)
+            return
+          }
+          resume()
+        },
+        body,
+        'save-ticket'
+      )
     }
     input.click()
   }
@@ -954,7 +963,9 @@
       own && s.mode === 'city' && !s.bench && !s.shift && path.at(-2) !== 'care'
         ? row('nav:care', '补给与休息', '喝水 · 暖手 · 活动肩背 · 晾衣')
         : ''
-    return (tier === 3 ? (own ? '' : Projection.view(s, k, ui)) + Library.excerpt(s, k) : '') + action + link
+    return (
+      (tier === 3 ? (own ? '' : Projection.view(W.project(s, k))) + Library.excerpt(s, k) : '') + action + link
+    )
   }
   function instruments(key) {
     const [view, k] = key.split(':')
@@ -974,7 +985,7 @@
           tier,
           heat: tier >= 2 ? Exposure.series(s) : null,
           photo: heroPhoto(),
-          forecast: tier === 3 ? W.project(s, 'body') : null,
+          log: tier === 3 ? W.project(s, 'body') : null,
           stamp: when(s.t),
           rows,
           conditions: W.environment(s, tier),
@@ -982,14 +993,15 @@
         },
       }
     }
-    const stamp = (p) => ({ ...p, stamp: date(p.at).md.replace('月', '.').replace('日', '') + ' ' + clock(p.at) })
+    const labelTime = (at) => date(at).md.replace('月', '.').replace('日', '') + ' ' + clock(at)
+    const stamp = (p) => ({ ...p, stamp: labelTime(p.at) })
     return {
       weather: {
         tier,
         current: stamp(W.weather(s)),
         points:
           tier === 3
-            ? W.outlook(s, 2).map(stamp)
+            ? W.outlook(s, 2).map((p) => ({ ...stamp(p), issuedAt: labelTime(p.issued) }))
             : tier === 2
               ? Array.from({ length: Math.min(6, Math.floor(s.t / H)) }, (_, i) =>
                   stamp(W.weather(s, s.t - (i + 1) * H))
@@ -1028,8 +1040,8 @@
         money,
         heroPhoto,
       })
-    const venue = Venues.get(type)
-    if (venue) return venue.view().view(s, { ...ui, I, cash })
+    const venue = venueViews.get(type)
+    if (venue) return venue.room.view(s, { ...ui, I, cash })
     switch (type) {
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
@@ -1149,7 +1161,7 @@
       case 'building':
         return [C.streets[a][b], area(+a, +b)]
       case 'cargo':
-        return ['我的货厢', CatView.link(s, ui) + cargo()]
+        return ['我的货厢', (car() && !s.parking?.hold ? '' : CatView.link(s, ui)) + cargo()]
       case 'phone':
         return ['', handset().phone()]
       case 'plans':
@@ -1190,7 +1202,6 @@
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
     const shift = Venues.active(s)
     if (shift && s.mode === 'city' && ![shift, 'settings', 'credits'].includes(get())) path = [shift]
-    if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
     if (s?.vendor?.shift && !shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && !s.transitShift && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get()))
@@ -1199,9 +1210,10 @@
       path = ['shift']
     const key = get(),
       oldEl = $('.scroll')
+    if (key !== 'settings' || pending) transfer.cancel()
     if (priorPane !== key || pending) {
       if (priorPane === 'energy') ForecourtRoom.pause()
-      else Venues.get(priorPane)?.view().pause?.()
+      else venueViews.pause(priorPane)
     }
     const scroll = oldEl?.scrollTop || 0
     if (priorPane !== key && (priorPane?.startsWith('aisle:') || priorPane === 'pantry') && key !== 'pantry')
@@ -1239,7 +1251,7 @@
       (/^rest(:|$)/.test(key) && /^rest(:|$)/.test(priorPane))
     if (!priorPane && key) beforePanel = document.activeElement?.dataset?.go
     const prevFocus = document.activeElement?.dataset?.go
-    const venue = Venues.get(key)
+    const venue = venueViews.get(key)
     const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
     const handoff = key === 'shift' && Bench.handoff(s)
     const newLeg = handoff && oldEl?.querySelector('.wd-haul')?.dataset.leg !== String(s.bench.step)
@@ -1248,14 +1260,14 @@
       ['settings', 'credits'].includes(key) &&
       path.some(
         (k) =>
-          Venues.get(k) ||
+          venueViews.get(k) ||
           k === 'energy' ||
           (k === 'journey' && !s.journey?.bus) ||
           (k === 'shift' && Driving.active(s))
       )
     const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
     panels.classList.toggle('resting', resting)
-    if (venue && !same) venue.view().enter(s)
+    if (venue && !same) venue.room.enter(s)
     if (key === 'energy' && !same) ForecourtRoom.enter(s)
     const lesson = key.startsWith('guide:') ? FirstNight.view(s, key, ui) : null
     const [title, content] = lesson ? [lesson.title, lesson.body] : key ? pane() : ['', '']
@@ -1298,6 +1310,7 @@
     const type =
       sheetType +
       (venue ? ' ' + venue.skin : '') +
+      (key === 'cargo' && car() && !s.parking?.hold ? ' coach' : '') +
       (key === 'energy' ? ' forecourt' : '') +
       (key === 'curb' ? ' curbside' : '') +
       (premium ? ' ultra' : '') +
@@ -1322,7 +1335,7 @@
               title: title || '手机',
               type: lesson ? 'first-night mounted' : type,
               locked: !!pending,
-              header: lesson?.header ?? tools + top,
+              header: key === 'cargo' && car() && !s.parking?.hold ? '' : (lesson?.header ?? tools + top),
               body: content,
               tower,
               ...instruments(key),
@@ -1331,6 +1344,14 @@
           : undefined,
       prompt,
     })
+    vehiclePanel(panels, () => Cargo.rig(s), cfg.still)
+    cabinEditor(
+      panels,
+      s,
+      () => Cargo.inspect(s),
+      (change) => run(['fitout', change], 'same'),
+      feedback
+    )
     updateFilm()
     if (wasPlaying && !stage && !resting && !key && !cfg.still)
       $('#world').animate([{ opacity: 0.48 }, { opacity: 1 }], { duration: 240, easing: 'steps(8,end)' })
@@ -1341,24 +1362,27 @@
     if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
     if (key === 'curb') Curb.mount()
     if (venue)
-      venue.view().mount(
+      venueViews.mount(
+        venue,
         same,
         cfg.still,
+        !!pending,
         (ms) => {
           if (Venues.active(s) !== key) return false
           const prior = s
-          const result = W.step(s, key, 'clock', String(ms))
-          if (result.error) return false
+          const args = [key, 'clock', String(ms)]
+          const result = submit(s, args)
+          if (!result || result.error) return false
           applyStep(result.s, result.events)
           persist()
-          if (venue.view().continuous) {
+          if (venue.room.continuous) {
             if (Venues.active(s) !== key) {
-              venue.view().after(prior, s, [key, 'clock', String(ms)], result.events)
+              venue.room.after(prior, s, args, result.events)
               if (s.mode !== 'city') path = []
               render()
               return false
             }
-            Foley.action(prior, s, [key, 'clock', String(ms)], cfg.still)
+            Foley.action(prior, s, args, cfg.still)
             return s
           }
           return true
@@ -1378,10 +1402,9 @@
         { duration: 210, easing: 'ease-out' }
       )
     const focusKey = same ? prevFocus : !key ? beforePanel : ''
-    const counterpart = focusKey?.replace?.(
-      /^checkup:(drop|add):/,
-      (_, action) => 'checkup:' + (action === 'drop' ? 'add' : 'drop') + ':'
-    )
+    const counterpart = focusKey
+      ?.replace?.(/^checkup:(drop|add):/, (_, action) => 'checkup:' + (action === 'drop' ? 'add' : 'drop') + ':')
+      .replace(/^camp:heater:(off|night|auto)$/, 'campview:heater')
     const focus = pending
       ? $('.confirm button')
       : lesson
@@ -1473,10 +1496,11 @@
   function run(args, next = '', quiet = false) {
     const old = s,
       oldPanel = get()
-    const r = W.step(s, ...args)
+    const r = submit(s, args)
+    if (!r) return drawPanel()
     if (r.error) {
       if (cfg.sound) Foley.reject?.(args, s, cfg.still)
-      if (Venues.get(oldPanel)?.view().reject?.(r.error)) return
+      if (venueViews.get(oldPanel)?.room.reject?.(r.error)) return
       drawPanel()
       show(r.error, true)
       $('.sheet:not(.stage)')?.animate(
@@ -1490,13 +1514,11 @@
       $('#notice').classList.contains('rejected')
     )
       $('#notice').className = ''
-    const moving = args[1] === 'locker' ? 'locker' : 'bed'
-    const oldRect = $('.cargo-cutaway .' + moving)?.getBoundingClientRect()
     if (args[0] === 'grocer' || (args[0] === 'platform' && args[1] === 'takeout')) Aisle.clear(true)
     applyStep(r.s, r.events)
     Journey.prepare?.(old, s, args)
     const shift = Venues.active(s)
-    if (s.mode === 'city') Venues.get(oldPanel)?.view().after(old, s, args, r.events)
+    if (s.mode === 'city') venueViews.get(oldPanel)?.room.after(old, s, args, r.events)
     if (
       s.mode === 'end' ||
       args[0] === 'mark' ||
@@ -1509,65 +1531,16 @@
     else if (['stream', 'openStream'].includes(args[0]) && !power(s).usable) path = ['phone']
     else if (['stream', 'openStream'].includes(args[0]) && Frost.canShelter(s) && !Frost.canShelter(old))
       path = ['care']
-    else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
-    else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
-    else if (old.hikeShift)
-      path = [Hike.urgent(s) ? 'care' : old.hikeShift.from ? 'time:street' : 'area:' + s.loc]
-    else if (old.transitShift?.kind === 'stroll') path = ['time:street']
-    else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
-    else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
-    else if (old.pickupShift) path = [args[1] === 'sign' ? 'pantry' : 'area:' + s.loc]
-    else if (old.retailShift)
-      path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
-    else if (old.mobileShift && !s.bench && !s.shift)
-      path = [Mobile.service(old.mobileShift) ? 'area:' + s.loc : 'battery']
-    else if (old.tellerShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['teller']
-    else if (old.outpatientShift)
-      path = [
-        old.outpatientShift.origin === 'file'
-          ? 'checkup'
-          : old.outpatientShift.origin === 'nose'
-            ? 'nose'
-            : args[1] === 'collect'
-              ? 'outpatient'
-              : 'area:' + s.loc,
-      ]
-    else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
-    else if (old.studyShift) path = Study.exit(old, args[2])
-    else if (old.postShift) path = [args[1] === 'leave' ? 'area:' + s.loc : 'post']
-    else if (old.havenShift) {
-      const dest = {
-        news: 'winter',
-        area: 'area:' + old.havenShift.focus,
-        mail: 'dispatch',
-        civic: 'benefits',
-        care: 'care',
-        inn: 'inn',
-      }[args[2]]
-      path = [dest || 'area:' + s.loc]
-    } else if (old.waterpostShift) path = []
-    else if (old.lotteryShift) path = ['area:' + s.loc]
-    else if (old.airwaveShift) path = [Airwave.parked(s) ? old.airwaveShift.from : 'area:' + s.loc]
-    else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
-    else if (old.campShift)
-      path =
-        args[0] === 'camp' || Camp.ticket(old.campShift.kind)
-          ? [
-              Camp.ticket(old.campShift.kind)
-                ? 'parking'
-                : 'rest' + (old.campShift.minutes ? ':' + old.campShift.minutes : ''),
-            ]
-          : []
-    else if (old.journey || old.loc !== s.loc) path = ['curb']
-    else if (s.bench || s.shift) path = ['shift']
-    else if (old.dockShift) path = s.job ? ['job'] : []
-    else if (old.forecourtShift) path = s.job ? ['job'] : ['energy']
-    else if (oldPanel.startsWith('quick:')) path = []
-    else if (next === 'same' && s.job === null && get() === 'job') path = []
-    else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
+    else {
+      const returning = venueViews.destination(old, s, args)
+      if (returning) path = returning
+      else if (oldPanel.startsWith('quick:')) path = []
+      else if (next === 'same' && s.job === null && get() === 'job') path = []
+      else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
+    }
     if (s.mode === 'office' && args[0] === 'take') path = oldPanel.startsWith('drawer:') ? [oldPanel] : []
     persist()
     const steering =
@@ -1594,35 +1567,8 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && !Venues.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && !venueViews.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
-    if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
-      const item = $('.cargo-cutaway .' + moving)
-      const rect = item?.getBoundingClientRect()
-      if (rect) {
-        item.style.transformOrigin = '0 0'
-        item.style.transformBox = 'fill-box'
-        const x =
-          ((oldRect.left - rect.left) * $('.cargo-cutaway>svg').viewBox.baseVal.width) /
-          $('.cargo-cutaway>svg').getBoundingClientRect().width
-        item.animate(
-          [
-            {
-              transform:
-                'translateX(' +
-                x +
-                'px) scale(' +
-                oldRect.width / rect.width +
-                ',' +
-                oldRect.height / rect.height +
-                ')',
-            },
-            { transform: 'translate(0,0) scale(1,1)' },
-          ],
-          { duration: 365, easing: 'cubic-bezier(.37,.05,.22,1)' }
-        )
-      }
-    }
     const last = r.events.find((e) =>
       /^(签收|签退|交班|换电|充电|续费|修好|还清|面试结果|休息日|找回|取回|换下)/.test(e.title)
     )
@@ -1692,9 +1638,7 @@
   function clicked(value) {
     const [k, a, b] = value.split(':')
     const confirm = (name, body, btn, args, next = 'same') => {
-      const issue = s && W.delayFor(s, ...args)
-      const wait = issue ? ' ' + issue.title + '，本次含 ' + issue.delay + ' 分钟等候。' : ''
-      ask(name, body + wait, btn, () => run(args, next), '', get() === 'bar' ? 'br-sign' : '')
+      ask(name, body, btn, () => run(args, next), '', get() === 'bar' ? 'br-sign' : '')
     }
     if (k === 'backuphere' && pending?.style === 'save-ticket') return downloadSave(false)
     if (k === 'yes' && pending) {
@@ -1799,8 +1743,10 @@
         '清空本局自动存档，回到标题。想留一份进度，可以先返回设置，选「完整备份」。',
         '确认放弃',
         () => {
-          if (slot.abandon()) clicked('home')
-          else {
+          if (slot.abandon()) {
+            clicked('home')
+            if (slot.notice) show(slot.notice, true)
+          } else {
             drawPanel()
             show(slot.notice, true)
           }
@@ -1856,7 +1802,7 @@
     if (k === 'cabin' && a === 'repair') return run(['mobile', 'door', 'port'], '', true)
     if (k === 'mobile') return run([k, a, b], '', true)
     if (k === 'airwave' && a === 'enter') return run([k, a, b], '', true)
-    const room = Venues.get(get())?.view()
+    const room = venueViews.get(get())?.room
     if (get() === 'energy' && k === 'forecourtview') {
       ForecourtRoom.select(s, a, b)
       drawPanel()
@@ -2229,14 +2175,7 @@
       }
       case 'handset':
         if (a === 'off')
-          confirm(
-            '关机',
-            '关机要 3 分钟，开机要 5 分钟。关机能省下待机的电，但接不到电话和消息。' +
-              (s.job?.replyBy ? '手上这单还需要回执。' : ''),
-            '关机',
-            [k, a],
-            'phone'
-          )
+          confirm('关机', '关机要 3 分钟，开机要 5 分钟。关机时收不到电话和消息。', '关机', [k, a], 'phone')
         else run([k, a], 'phone')
         break
       case 'replyJob':
@@ -2299,7 +2238,7 @@
               (fare ? '，出车 ¥' + fare : '') +
               '。装货约 ' +
               loadMin(s, s.job) +
-              ' 分钟。未通过不扣款，中途交班不退。',
+              ' 分钟。开工后交班不退。',
             route.energy?.add ? '先去补给站核单' : '付 ¥' + (s.job.cost + fare) + ' · 领货',
             ['load'],
             'job'
@@ -2375,7 +2314,11 @@
                   : a === 'rough'
                     ? '路边休息'
                     : '停好车休息'
-        const schedule = plan.parking.forceWake ? '街边留宿' : minutes ? '闹钟 · ' + timeLeft(minutes) : '自然醒'
+        const schedule = plan.parking.unregistered
+          ? '街边留宿'
+          : minutes
+            ? '闹钟 · ' + timeLeft(minutes)
+            : '自然醒'
         const atmosphere = [plan.feel, Repose.here(s, a)].filter(Boolean).join(' · ')
         const cost = plan.parking.due ? '先不付款。' : '本次费用 ¥' + plan.fee + '。'
         const detail = [
@@ -2408,7 +2351,7 @@
       !value.startsWith('task:') &&
       !value.startsWith('drive:') &&
       !(
-        Venues.get(get()) &&
+        venueViews.get(get()) &&
         (value.startsWith(get() + 'view:') || (Venues.active(s) && value.startsWith(get() + ':')))
       ) &&
       now - lastPick < 280 &&

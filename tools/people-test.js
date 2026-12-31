@@ -1,9 +1,8 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'thermal', 'city', 'blocks', 'people', 'world'])
-  require('../game/' + part + '.js')
-const { W, Faces, Blocks, Echoes, Shangnanze: city } = globalThis
+const { W } = require('../src/core.ts')
+const { Faces, Blocks, Echoes, Shangnanze: city } = globalThis
 const { all, person } = Faces
 const long = all.filter((p) => p.kind === 'long')
 const shorts = all.filter((p) => p.kind === 'short')

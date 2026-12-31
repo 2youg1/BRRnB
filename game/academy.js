@@ -150,7 +150,7 @@
       if (j.review.energy) api.energy(s, j.review.energy, 'work')
       s.inside = null
       s.shift = { academy: true, zone, day: j.day, pay: j.pay, weather: j.weather, episode: episode(s, j.done) }
-      api.work(s, j.first)
+      api.work(s, j.first, cmd, a)
       return
     }
     const p = s.shift
@@ -163,7 +163,7 @@
     )
     assert(scene(p) && p.pick === undefined, '值班簿上没有待填的交班栏。')
     p.pick = pick
-    api.work(s, 330 + 30 * pick)
+    api.work(s, 330 + 30 * pick, cmd, a)
     return
   }
   const offer = (s, pick) => Bench.pay(s, s.shift.pay + pick * overtime).gross

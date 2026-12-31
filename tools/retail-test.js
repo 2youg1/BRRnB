@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['incidents', 'power', 'ledger', 'cargo', 'world', 'slot']) require('../game/' + file + '.js')
+const { W, Slot } = require('../src/core.ts')
 const helper = require('./retail-service.js')
-const { W, Retail: R, Grocer: G, Provisions: P, Slot } = globalThis
+const { Retail: R, Grocer: G, Provisions: P } = globalThis
 const { H, D } = W
 const home = W.step(W.create(2030), 'leave').s
 function at(loc = 0, t = 18 * H) {

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from camp_play import reverse
 from retail_play import shop_one
 from laundry_play import wash_mat
 from workshop_play import service as workshop_service
@@ -70,6 +71,14 @@ class Game:
         for action in actions:
             if os.environ.get("TRACE_STEPS"):
                 print("→", action, flush=True)
+            if action.startswith(('move:', 'nav:cabin', 'nav:job', 'nav:retrofit', 'nav:garage', 'curtain:','air')) and page.locator('.cg-bay').count() and not self.button(action).count():
+                for panel in ('tools','book'):
+                    if page.locator(f'.cg-bay [data-panel="{panel}"] [data-go="{action}"]').count():
+                        toggle = page.locator(f'.cg-bay [data-open="{panel}"]')
+                        if not toggle.is_visible():
+                            page.keyboard.press('Escape')
+                        toggle.click()
+                        break
             if action == "nav:time" and not self.button(action).count():
                 self.go("nav:maptools")
             if action == "escape":
@@ -145,18 +154,8 @@ def park(game, action):
         game.go("camp:stay")
     else:
         page.locator('.cp-bayrow[data-space="open"]').click()
-        for _ in range(14):
-            if page.locator('.cp-drive .cp-gold').count():
-                game.go('camp:brake')
-                break
-            angle = page.locator('.cp-angle span').first.inner_text()
-            direction = '0' if '右' in angle else '4' if '左' in angle else '2'
-            steer = 'camp:steer:' + direction
-            if not page.locator('.cp-steer [data-go="' + steer + '"][aria-pressed="true"]').count():
-                game.go(steer)
-            game.go("camp:roll:back")
-        else:
-            raise AssertionError("Could not park")
+        reverse(game)
+        game.go('camp:brake')
     if game.data()["campShift"]["stage"] == "cabin":
         action_id = 'spread' if game.button('camp:bed:spread').count() else 'seat'
         game.go("camp:bed:" + action_id, "camp:head:rear")
@@ -318,7 +317,8 @@ def test_layover(browser, base, _work):
     game.reload()
     go("nav:rest", "nav:rest:360")
     park(game, "sleep:stranded:360")
-    assert "闹钟" in page.locator(".confirm").inner_text()
+    detail = page.locator(".confirm").inner_text()
+    assert "街边应急留宿" in detail and "闹钟" not in detail, detail
     go("no", "camp:leave")
     park(game, "sleep:lot:360")
     go("yes")
@@ -558,7 +558,9 @@ def run(browser, base, work):
             button.click()
             assert_page()
         if index == 6:
-            assert '能装 3 笼' in pg.locator('.fn-demo').inner_text()
+            assert '能装' not in pg.locator('.fn-demo').inner_text()
+            assert pg.locator('.fn-demo [data-vehicle]').count() == 1
+            assert not pg.locator('.fn-demo .fn-pick').count()
         assert data() == before
     go('close')
     assert game.button('nav:phone').last.is_visible()
@@ -1020,7 +1022,12 @@ def test_phone(browser, base, _work):
     game.layout()
     seed(reserve=True)
     before = data()
-    go('nav:phone','nav:battery','handset:off','no')
+    go('nav:job')
+    assert not game.button('replyJob').count()
+    assert '货主会来电' not in page.locator('.sheet').inner_text()
+    assert '10:15' not in page.locator('.sheet').inner_text()
+    assert '10:45' not in page.locator('.sheet').inner_text()
+    go('close','nav:phone','nav:battery','handset:off','no')
     assert data()==before
     go('handset:off','yes')
     assert data()['phoneOff'] and data()['t']==before['t']+180
@@ -1029,15 +1036,25 @@ def test_phone(browser, base, _work):
     assert not page.locator('.hs-launch, .hs-cell, .hs-signal').count()
     go('close','nav:time')
     assert not game.button('app:fun').count()
-    go('walk:turn','close','nav:phone','handset:on')
+    go('walk:turn','close','nav:job')
+    assert '未接来电' not in page.locator('.sheet').inner_text()
+    assert not game.button('replyJob').count() and game.button('load').count()
+    go('close','nav:phone','handset:on')
     assert data()['p']==before['p'] and 'phoneOff' not in data()
     assert '未接来电' in page.locator('.sheet').inner_text()
     game.layout()
-    go('nav:job','replyJob')
+    go('nav:job')
+    assert '10:15' in page.locator('.sheet').inner_text()
+    assert '10:45' not in page.locator('.sheet').inner_text()
+    go('replyJob')
     assert 'replyBy' not in data()['job']
     assert game.button('load').count()
     seed(reserve=True)
-    go('nav:phone','nav:battery','handset:off','yes','close','nav:time','walk:far','close','nav:phone','handset:on')
+    go('nav:phone','nav:battery','handset:off','yes','close','nav:time','walk:far','close')
+    game.reload()
+    go('nav:job')
+    assert '未接来电' not in page.locator('.sheet').inner_text() and game.button('load').count()
+    go('close','nav:phone','handset:on')
     assert not data()['job'] and '另找司机' in page.locator('.sheet').inner_text()
     game.layout()
     game.close()

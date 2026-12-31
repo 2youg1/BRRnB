@@ -2,8 +2,8 @@
 const { transact } = require('./motors-service.js')
 const { repair } = require('./play-service.js')
 const assert = require('node:assert/strict')
-for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
-const { W, Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = globalThis
+const { W } = require('../src/core.ts')
+const { Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = globalThis
 const { D, H } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(

@@ -1,5 +1,5 @@
 import { Shelf, type Catalog } from './shelf'
-import { Weather, type Reading } from './weather'
+import { Weather, type WeatherModel } from './weather'
 import { Vitals, type VitalsModel } from './vitals'
 import { createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/web'
@@ -24,7 +24,7 @@ type Dialog = {
   type: string
   locked: boolean
   tower?: Tower
-  weather?: { current: Reading; points: Reading[]; tier: number; zone: string }
+  weather?: WeatherModel
   vitals?: VitalsModel
   catalog?: Catalog
 }

@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
 const bank = require('./teller-service.js')
-for (const id of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + id + '.js')
-const { W, Teller: R, Ledger: L } = globalThis
+const { W } = require('../src/core.ts')
+const { Teller: R, Ledger: L } = globalThis
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function branch(t = 12 * H, loc = 3, savings = 680) {

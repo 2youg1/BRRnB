@@ -6,7 +6,7 @@ from pathlib import Path
 
 web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
 passenger = json.loads(subprocess.check_output(["node", "-e", """
-for (const f of ['power','cargo','ledger','incidents','world']) require('./game/'+f)
+const { W } = require('./src/core.ts')
 const s=W.step(W.create(2030),'leave').s
 const seller=W.step(s,'garage','review','sell').s
 console.log(JSON.stringify(require('./tools/motors-service').transact(seller,'sell')))

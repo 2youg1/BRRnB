@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const trim = ['floor', 'pane', 'liner', 'seal']
   const fits = [...trim, 'cell', 'remount', 'unit', 'unit-new', 'fan']
   const modes = ['night', 'off', 'auto']
@@ -11,7 +12,7 @@
   const switches = (a) => !trim.includes(a) && a !== 'service'
   const counter = (a) => deliveries.includes(a) && a !== 'collect'
   const ok = (condition, reason = '这道工序对不上工单。') => {
-    if (!condition) throw Error(reason)
+    if (!condition) reject(reason)
   }
   const natural = (x, max) => Number.isSafeInteger(x) && x >= 0 && x <= max
   const integer = (v, max) => {
@@ -35,8 +36,8 @@
       }
     return Retrofit.offer(s, a)
   }
-  const length = (s) => Cargo.plan(s.bed, s.locker, 0, Garage.model(s)).length * 20
-  const capacity = (s, rail) => Cargo.plan(s.bed, s.locker, 0, Garage.model(s), rail).capacity
+  const length = (s) => Cargo.interior(s.bed, s.locker, Garage.model(s)).length * 20
+  const mountName = (side) => (side === 'tail' ? '尾架 · 40 × 40 cm' : '壁轨 · 贴墙固定')
   function site(s, p) {
     if (mounts(p.a)) return p.a === 'cell' ? ['wall', 'tail'] : [s.retrofit.rail === 'tail' ? 'wall' : 'tail']
     if (p.a === 'floor') return ['floor']
@@ -217,9 +218,7 @@
     else if (a === 'collect') HousePower.receive(s)
     else if (a !== 'cabin') Retrofit.complete(s, a, p.side)
     const name = a === 'fan' ? '排风与双探头' : a === 'collect' ? '驻车电池交付' : quote(s, a)?.name || '驻车电源'
-    const rail = mounts(a)
-      ? (p.side === 'tail' ? '尾架' : '壁轨') + ' · 可直推 ' + capacity(s, p.side) + ' 笼。'
-      : ''
+    const rail = mounts(a) ? mountName(p.side) + '。' : ''
     const message = mobile(a)
       ? (a === 'cabin' ? '动力电转出 ' : '驻车桩补入 ') + p.sent * 5 + ' Wh。'
       : a === 'collect'
@@ -228,11 +227,16 @@
     api.note(s, name, message)
     p.done = true
   }
+  const canWithdraw = (s, p) => !p.paid || (!p.done && mounts(p.a) && !!Retrofit.mountIssue(s, p.side))
   function sign(s, p, api) {
     ok(p.checked, '还没勾选施工项目。')
     const q = quote(s, p.a, p.distance)
     ok(q && !q.reason && q.fee === p.fee && q.min === p.min, q?.reason || '报价已变，请重开单。')
     const a = p.a
+    if (mounts(a)) {
+      const problem = Retrofit.mountIssue(s, p.side)
+      ok(!problem, problem)
+    }
     if (deliveries.includes(a)) {
       HousePower.act(s, a, api)
       if (counter(a)) {
@@ -297,7 +301,7 @@
       ok(false, q?.reason || '先量车、核对铭牌和工单。')
     }
     if (cmd === 'leave' && empty) {
-      ok(!p.paid || p.done, '师傅还没交车。')
+      ok(p.done || canWithdraw(s, p), '师傅还没交车。')
       delete s.retrofitShift
       return
     }
@@ -616,12 +620,13 @@
     start,
     stock,
     site,
-    capacity,
+    mountName,
     length,
     wiring,
     route,
     mobile,
     mounts,
+    canWithdraw,
     span,
     tol,
     marks,

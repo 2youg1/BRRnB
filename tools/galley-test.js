@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
 const dine = require('./galley-service.js')
-for (const key of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + key + '.js')
-const { W, Slot, Galley: G, Winter } = globalThis
+const { W, Slot, WorldSeed } = require('../src/core.ts')
+const { Galley: G, Winter } = globalThis
 const { H, D } = W
 const origin = W.step(W.create(2030), 'leave').s
 function base(t = 12 * H, loc = 1) {

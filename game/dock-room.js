@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { canRearrange, moveLabel } = require('../src/handling.ts')
   const talks = [
     '头一笼留在外头。上回有人把猫的晚饭也压在最里头了。',
     '白漆是我拿修正液点的。钩子认环，棘爪认齿。',
@@ -60,9 +61,9 @@
       return '把' + q.kit[1] + '放到同号的' + q.kit[0] + '上。'
     }
     if (what === 'push') {
-      if (chosen < 0) return '先卸的靠门。整笼推进车厢，刻线间隔 20 厘米。'
-      if (p.boxes[chosen]) return '推不动就把外边这笼拉回空车。'
-      return Dock.fit(p, cursor) || '挪到空地，轻点笼子放稳。方向键微调，R 转向。'
+      if (chosen < 0) return '推车上是整笼的货。刻线间隔 20 厘米。'
+      if (p.boxes[chosen]) return '这笼已在厢里，车轮还没锁。'
+      return '拖动或用方向键对位，R 转向，按下回车推入。'
     }
     const item = q.load[chosen]
     const band = p.bands[chosen]
@@ -103,6 +104,11 @@
     const weather = W.weather(s, s.t, zone)
     if (p) choose(p, what)
     if (what === 'push' && !cursor) cursor = Dock.shape(q.length - (turn ? 4 : 6), 0, turn)
+    const moves = []
+    if (p && canRearrange(p, what) && chosen < 0) {
+      if (q.bed) moves.push({ item: 'bed', label: moveLabel(s, 'bed') })
+      if (q.locker) moves.push({ item: 'locker', label: moveLabel(s, 'locker') })
+    }
     const review = p ? null : Admission.freight(s, j)
     const water = Exposure.choices(p?.drop ? { ...s, workZone: zone } : s).find((v) => v[0] === 'water')[2]
     const m = (scene = {
@@ -113,6 +119,7 @@
       p,
       q,
       review,
+      moves,
       water,
       act: ui.act,
       chosen,
@@ -153,7 +160,7 @@
       name,
       '<div class="dk-room dk-' +
         what +
-        '"><canvas aria-hidden="true"></canvas><div class="dk-field"></div>' +
+        '"><canvas class="dk-yard" aria-hidden="true"></canvas><div class="dk-van"><span class="van-status" role="status"></span></div><canvas class="dk-hands" aria-hidden="true"></canvas><div class="dk-field"></div>' +
         heading +
         ticket +
         quit +
@@ -167,7 +174,7 @@
     motion = key
     if (key === 'lid') lid = +v === lid ? -1 : +v
     if (key === 'select') {
-      chosen = +v
+      chosen = scene.what === 'push' && chosen === +v && !scene.p.boxes[chosen] ? -1 : +v
       cursor = null
     }
     if (key === 'rotate') {
@@ -181,7 +188,7 @@
       const p = scene.p
       const advice =
         scene.what === 'push'
-          ? '宽边进不去，就转个向。工具箱后头那片推不到。'
+          ? '这批笼子的轮子不拐弯，从厢口一直推到底。'
           : scene.what === 'mat' && p.damp
             ? '刮板就在地上。趁没压住，用板子往外赶水。'
             : talks[0]
@@ -232,6 +239,11 @@
     motion = cmd === 'load' ? 'load' : key
     target = Number(v?.split('.')[0])
     if (!s.dockShift) return
+    if (key === 'move' || key === 'push') {
+      const current = Dock.board(s)
+      if (key === 'move' || !current.boxes[target]) speech = current.reply
+      return
+    }
     if (key === 'water') {
       speech = events.at(-1)?.text || ''
       return
@@ -319,9 +331,11 @@
     const root = document.querySelector('.dk-room')
     if (!root || !scene) return
     const m = scene
+    m.model = Motorpool.paintwork(m.s) ? Cargo.rig(m.s, m.p, m.weather) : null
+    m.still = still
     const get = (q) => root.querySelector(q)
     const field = get('.dk-field'),
-      canvas = get('canvas'),
+      canvas = get('.dk-yard'),
       talk = get('.dk-talk'),
       note = get('.dk-note')
     const controller = new AbortController()
@@ -367,8 +381,7 @@
       render()
     }
     const report = (r) => {
-      const why = Dock.fit(m.p, r)
-      talk.textContent = why || '距车头 ' + r.x * 20 + ' 厘米，距上沿 ' + r.y * 20 + ' 厘米。'
+      talk.textContent = '车头起第 ' + (r.x + 1) + ' 格，上沿起第 ' + (r.y + 1) + ' 格。'
     }
     const aim = (r) => {
       cursor = m.cursor = r
@@ -382,9 +395,8 @@
       return { x: ((e.clientX - b.left) * m.w) / b.width, y: ((e.clientY - b.top) * m.h) / b.height }
     }
     const location = (x, y) => {
-      const a = m.deck,
-        r = Dock.shape(0, 0, turn)
-      return bounded(m.q, (x - a.x) / m.cell - r.w / 2, (y - a.y) / m.cell - r.h / 2)
+      const r = Dock.shape(0, 0, turn)
+      return bounded(m.q, ...m.grid.location(x, y, r))
     }
     const inside = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
     const held = (e) => drag && e.pointerId === drag.id
@@ -425,7 +437,7 @@
             ? m.deck.w - 12
             : a.key === 'nudge' || a.key === 'free' || (a.key === 'close' && m.p.shut)
               ? 40
-              : m.door.h * m.van.k * 0.85
+              : m.door.h * 0.85
         a.amount = Math.min(1, Math.max(0, v / range))
       }
       if (a.kind === 'fork' || a.kind === 'position') {

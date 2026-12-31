@@ -2,20 +2,14 @@
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-for (const part of [
-  'cargo',
-  'power',
-  'ledger',
-  'incidents',
-  'city',
-  'world',
-  'atlas-art',
-  'atlas',
-  'road-art',
-  'transit-room',
-])
-  require('../game/' + part + '.js')
-const { W, Journey, Atlas, AtlasArt, Tasks } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
+require('../game/road-art.js')
+require('../game/transit-room.js')
+require('../game/cockpit.js')
+require('../game/curb.js')
+const { Journey, Atlas, AtlasArt, Tasks } = globalThis
 const ui = Object.fromEntries(
   ['line', 'row', 'fee', 'note', 'primary'].map((k) => [k, (...args) => args.join(' ')])
 )

@@ -2,26 +2,9 @@
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const moduleName of [
-  'cargo',
-  'power',
-  'ledger',
-  'incidents',
-  'thermal',
-  'city',
-  'blocks',
-  'trades',
-  'people',
-  'academy',
-  'tasks',
-  'exposure',
-  'bench',
-  'world',
-]) {
-  require('../game/' + moduleName + '.js')
-}
+const { W } = require('../src/core.ts')
 const play = require('./play-work.js')
-const { W, Academy, Blocks, Trades, Ledger, Tasks } = globalThis
+const { Academy, Blocks, Trades, Ledger, Tasks } = globalThis
 const restore = (s) => JSON.parse(JSON.stringify(s))
 const zone = 8
 const ui = {

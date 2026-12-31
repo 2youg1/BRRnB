@@ -1,8 +1,11 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'city', 'world', 'atlas-art', 'atlas', 'road-art'])
-  require('../game/' + part + '.js')
-const { W, Atlas, RoadArt } = globalThis
+const { W } = require('../src/core.ts')
+require('../game/atlas-art.js')
+require('../game/atlas.js')
+require('../game/road-art.js')
+require('../game/cockpit.js')
+const { Atlas, RoadArt } = globalThis
 
 function tags(s, from, to) {
   const weather = W.weather(s, s.t, to)

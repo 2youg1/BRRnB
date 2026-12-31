@@ -1,8 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'city', 'fabrics', 'moisture', 'world', 'slot'])
-  require('../game/' + name + '.js')
-const { W, Mobile, Charging, Purse, Power, Moisture, Slot, Ledger } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Mobile, Charging, Purse, Power, Moisture, Ledger } = globalThis
 const { command } = require('./mobile-service.js')
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function check(s) {

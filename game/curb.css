@@ -207,13 +207,6 @@
 .curbside [data-ra-shot='1'] .ra-chart.cb-portrait {
   width: min(94vw, calc((100dvh - 11em) * 0.83));
 }
-.curbside .ra-film .ra-cut .cargo-cutaway {
-  width: 100%;
-  max-height: calc(100dvh - 9em);
-}
-.curbside .ra-film .ra-cut .cargo-cutaway svg {
-  max-height: calc(100dvh - 11.5em);
-}
 .curbside [data-ra-shot]:not([data-ra-shot='0']) .ra-reading {
   text-shadow: none;
   font-size: 1em;
@@ -658,4 +651,10 @@
   #panels .curbside .cb-backstreet .cb-prop {
     height: calc(68% - 1.6em);
   }
+}
+
+.curbside .ra-film .ra-cut .van-stage {
+  aspect-ratio: 1.77;
+  height: auto;
+  max-height: calc(100dvh - 11.5em);
 }

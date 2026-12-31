@@ -1,108 +1,40 @@
-;(() => {
+module.exports = (() => {
   'use strict'
-  if (!globalThis.Charging) require('./charging.js')
-  if (!globalThis.StreetCat) require('./street-cat.js')
-  if (!globalThis.WorldSeed) require('./seeds.js')
+  require('../src/rules.ts')
+  const { createStep } = require('../src/step.ts')
+  const { createAction } = require('../src/action.ts')
+  const { createSaveRules } = require('../src/save.ts')
+  const {
+    scheduleCall,
+    confirmJob,
+    callCost,
+    missedCall,
+    registrationHold,
+    contactStage,
+  } = require('../src/freight-call.ts')
+  const { createClock } = require('../src/clock.ts')
+  const { createOpening, offices } = require('../src/opening.ts')
+  const { WorldSeed } = globalThis
 
-  if (!globalThis.Provisions) require('./provisions.js')
-  if (!globalThis.Disruption) require('./disruption.js')
-  if (!globalThis.HousePower) require('./house-power.js')
-  if (!globalThis.Retrofit) require('./retrofit.js')
-  if (!globalThis.AIAccount) require('./ai-account.js')
-  if (!globalThis.Platform) require('./platform.js')
-  if (!globalThis.Expressions) require('./expressions.js')
-  if (!globalThis.Resale) require('./resale.js')
-  if (!globalThis.Vendor) require('./vendor.js')
-  if (!globalThis.Clinic) require('./clinic.js')
-  if (!globalThis.Rhinitis) require('./rhinitis.js')
-  if (!globalThis.Venues) require('./venues.js')
-  if (!globalThis.Kitchen) require('./kitchen.js')
-  if (!globalThis.Motorpool) require('./motorpool.js')
-  if (!globalThis.Benefits) require('./benefits.js')
-  if (!globalThis.Answers) require('./answers.js')
-  if (!globalThis.Energy) require('./energy.js')
-  if (!globalThis.AskDesk) require('./assistant.js')
-  if (!globalThis.Complications) require('./complications.js')
-  if (!globalThis.Solvency) require('./solvency.js')
-  if (!globalThis.Coda) require('./coda.js')
-  if (!globalThis.Repose) require('./repose.js')
-  if (!globalThis.CabinAir) require('./cabin-air.js')
-  if (!globalThis.LocalHeat) require('./local-heat.js')
-  if (!globalThis.Commute) require('./commute.js')
-  if (!globalThis.Grocer) require('./grocer.js')
-  if (!globalThis.Checkout) require('./checkout.js')
-  if (!globalThis.Workload) require('./workload.js')
-  if (!globalThis.Insight) require('./insight.js')
-  if (!globalThis.Pressures) require('./pressures.js')
-  if (!globalThis.Winter) require('./winter.js')
-  if (!globalThis.Stalls) require('./stalls.js')
-  if (!globalThis.Dispatch) require('./dispatch.js')
-  if (!globalThis.Purse) require('./purse.js')
-  if (!globalThis.Thermal) require('./thermal.js')
-  const D = 86400
-  const H = 3600
-  const end = D * 100
-  const day = (s) => Math.min(100, Math.floor(s.t / D) + 1)
-  const minute = (s) => Math.floor((s.t % D) / 60)
-  const pad = (n) => String(n).padStart(2, '0')
-  const hm = (m) => pad(Math.floor(m / 60)) + ':' + pad(m % 60)
-  const clock = (t) => hm(Math.floor((t % D) / 60))
-  const date = (t) => {
-    const d = new Date(Date.UTC(2030, 10, 12) + t * 1000)
-    return {
-      year: d.getUTCFullYear(),
-      md: pad(d.getUTCMonth() + 1) + '月' + pad(d.getUTCDate()) + '日',
-      week: '周' + '日一二三四五六'[d.getUTCDay()],
-    }
-  }
-  const when = (t) => date(t).md + ' ' + clock(t)
-  const holidays = { 43: '平安夜', 51: '元旦', 72: '除夕', 73: '春节', 85: '立春', 87: '元宵', 100: '雨水' }
-  const officeClosing = 600
-  const officeLeft = (s) => Math.max(0, officeClosing - minute(s))
-  const offices = {
-    bag: ['旧睡袋', '夜班轮用的中空棉睡袋。得重新卷。', 24, 'locker'],
-    jacket: ['加绒外套', '抓绒里衬。胸前绣着厂名。', 18, 'locker'],
-    gloves: ['劳保手套', '掌心止滑，胶粒还没磨平。', 8, 'locker'],
-    scarf: ['针织围巾', '羊毛混纺，能把领口堵严。', 12, 'locker'],
-    tool: ['工具箱', '扳手、钳子和油。要占一格货厢。', 26, 'tools'],
-    liner: ['防水内衬', '剪好尺寸铺上车。装鱼不怕漏。', 16, 'tools'],
-    cloth: ['擦水布', '超细纤维，擦车窗、吸积水。', 5, 'tools'],
-    mesh: ['隔潮网', '铺在床垫下，隔开潮地板。', 19, 'tools'],
-    cup: ['搪瓷杯', '杯口有个磕痕。带去面摊省餐盒。', 6, 'desk'],
-    food: ['红豆面包', '早点多买了一只。还没拆封。', 4, 'desk'],
-    meals: ['应急便当', '米饭配豆干，两份，标期九天。', 13, 'desk'],
-    heat: ['取暖包', '两只没开封的，夜班剩下的。', 14, 'desk'],
-    pouch: ['防潮袋', '透明卷口。刚好能包住手机。', 8, 'drawer'],
-    bank: ['旧充电宝', '还存着一格电。插口松了。', 17, 'drawer'],
-    coin: ['退柜钥匙', '带去交还，退五元押金。只收原钥匙。', 4, 'drawer'],
-    slip: ['续邮申请联', '补签转寄地址，原件能多转三周。', 11, 'drawer'],
-    curtain: ['遮光帘', '双层厚布。能挂在驾驶室后面。', 19, 'box'],
-    book: ['旧城年鉴', '夹着旧街道图和早市的剪报。', 9, 'box'],
-    towel: ['干洗券', '劳务窗口合作店，一次免单。', 6, 'box'],
-    flask: ['保温壶', '半壶热水。还能在饮水点续满。', 13, 'box'],
-  }
-  if (!globalThis.Shangnanze) require('./city.js')
-  if (!globalThis.Faces) require('./people.js')
-  if (!globalThis.Trades) require('./trades.js')
-  if (!globalThis.Academy) require('./academy.js')
-  if (!globalThis.Market) require('./market.js')
-  if (!globalThis.Library) require('./library.js')
-  if (!globalThis.Projection) require('./projection.js')
-  if (!globalThis.Fabrics) require('./fabrics.js')
-  if (!globalThis.Moisture) require('./moisture.js')
-  if (!globalThis.Climate) require('./climate.js')
-  if (!globalThis.Physiology) require('./physiology.js')
-  if (!globalThis.Exposure) require('./exposure.js')
-  if (!globalThis.Tasks) require('./tasks.js')
-  if (!globalThis.Bench) require('./bench.js')
-  if (!globalThis.Garage) require('./garage.js')
-  if (!globalThis.Parking) require('./parking.js')
-  if (!globalThis.Pantry) require('./pantry.js')
-  if (!globalThis.Supply) require('./supply.js')
-  if (!globalThis.Journey) require('./journey.js')
-  if (!globalThis.Linqin) require('./linqin.js')
-  if (!globalThis.Nightmail) require('./nightmail.js')
-  if (!globalThis.Streetside) require('./streetside.js')
+  const {
+    D,
+    H,
+    end,
+    day,
+    minute,
+    clock,
+    hm,
+    pad,
+    date,
+    when,
+    holidays,
+    officeStart,
+    officeClosing,
+    officeLeft,
+    openingMinutes,
+    period,
+  } = require('../src/calendar.ts')
+  const { assertRule: assert, reject: fail } = require('../src/rejection.ts')
   const C = globalThis.Shangnanze
   const zones = [
     ['北岸工业园', 'factory', 16, 26, '铆机声隔着围墙传出来。厂门对面的巷子，一直通到三号公寓。', '老周汽修'],
@@ -141,7 +73,7 @@
       25,
       '七项基础量表，记录三餐。',
       '全身读数、环境与趋势、腕带睡眠记录和七日电池分析。',
-      '对比接下来四小时工作和休息的变化，附照料建议与馆藏摘录。',
+      '把近六小时的身体变化与所在街区、活动和气温放在一起回看，附馆藏摘录。',
     ],
     info: [
       '沧讯',
@@ -151,7 +83,7 @@
       36,
       '本区气温、风力、湿度与降水，附新闻和桥况。',
       '七日天气、气压、紫外线与停业公告。',
-      '十四日冷锋、分时预报、车窗开合推演与本地选读。',
+      '十四日天气、分时预报、车内外温湿度对照与本地选读。',
     ],
     fun: [
       '林檎短剧',
@@ -194,10 +126,9 @@
     flat: '侧翻床 · 平放',
     folded: '侧翻床 · 收起',
   }
-  const folds = { bag: 'roll', roll: 'bag', flat: 'folded', folded: 'flat', mat: 'upright', upright: 'mat' }
-  const spread = (b) => ['flat', 'bag', 'mat'].includes(b)
+  const { arrangeCabin } = require('../src/fitout.ts')
+  const { folds, spread, arrangeGear } = require('../src/handling.ts')
   const bills = (s) => s.l.pending.reduce((n, b) => n + b.amount, 0)
-  const period = (s) => Math.floor(s.t / D) * D
   const level = (s, k) => (s.subs[k]?.until > s.t ? s.subs[k].tier : 0)
   const seedAt = WorldSeed.at
   function forecast(s, d = day(s)) {
@@ -269,7 +200,7 @@
     const notice = [lane, cleared ? '已清雪，少用 ' + cleared + ' 分' : ''].filter(Boolean).join(' · ')
     return Energy.quote(s, i, { ...route, min: route.min + slow + detour - cleared, notice }, loaded)
   }
-  const stories = globalThis.Stories || require('./stories.js')
+  const stories = globalThis.Stories
   const story = (e) => stories[e.type][e.variant ?? 0]
   function schedule(seed) {
     const large = Incidents.schedule(seed).map((e) => ({ ...e, major: true }))
@@ -327,6 +258,7 @@
   function delayFor(s, cmd, a, b) {
     if (cmd === 'galley' && a === 'order' && b === 'soup') return delayFor(s, 'eat', 'hot')
     if (cmd === 'charge' && a === 'return') return null
+    if (cmd === 'dock' && a === 'move') return delayFor(s, 'move', b)
     if (cmd === 'camp' && a === 'bed' && b === 'lay') return delayFor(s, 'move', 'bed')
     if (cmd === 'clockin') return Incidents.paper(s)
     if (
@@ -366,126 +298,6 @@
   const chargingTime = (s, percent) => Charging.short(s, percent).duration
   const chargeFee = (s, percent) => Charging.short(s, percent).fee
 
-  const openingMinutes = Object.freeze({
-    morning: 483,
-    commute: 485,
-    meeting: 505,
-    agenda: 522,
-    roster: 530,
-    result: 535,
-    kick: 600,
-    return: 602,
-    door: 622,
-    locked: 623,
-    call: 624,
-    reply: 625,
-  })
-  const officeStart = officeClosing - 60
-  function settleOffice(s) {
-    if (s.civic?.months !== undefined) return Benefits.leave(s, note)
-    L.post(s.l, 'office', '离职结算', s.scenario === 'easy' ? 720000 : 68000, s.t, 10000)
-    note(s, '北岸精工 · 人事', '款已到账。十点，工位钥匙交总务。')
-  }
-  function begin(seed, scenario = 'start', settings) {
-    return create(seed, scenario, true, settings)
-  }
-  function create(input = 2030, scenario = 'start', opening = false, settings) {
-    const seed = WorldSeed.parse(input)
-    const ice = scenario === 'ice'
-    const t = ice ? 64 * D + 6 * H : (opening ? openingMinutes.morning : officeStart) * 60
-    const s = {
-      schema_version: 1,
-      hero: '享平',
-      seed,
-      scenario,
-      t,
-      mode: ice ? 'city' : 'office',
-      loc: ice ? 4 : 0,
-      seq: 0,
-      schedule: schedule(seed).filter((e) => !ice || e.at >= 65 * D),
-      cleared: [],
-      items: {},
-      bed: ice ? 'roll' : 'removed',
-      locker: ice ? 'front' : 'none',
-      odor: ice ? 2 : 0,
-      door: ice ? 4 : 0,
-      meals: ice ? 4 : 0,
-      heat: ice ? 2 : 0,
-      liner: false,
-      l: L.create(),
-      p: Power.create(),
-      subs: {},
-      warmUntil: 0,
-      loaded: false,
-      job: null,
-      done: [],
-      story: 0,
-      played: 0,
-      relax: 0,
-      lastMeal: t - 2 * H,
-      started: t,
-      walked: 0,
-      brightAt: -D,
-      blue: 0,
-      workDays: [],
-      workMinutes: 0,
-      travelMinutes: 0,
-      thermalReserve: 1,
-      effort: 0,
-      strain: 0,
-      trail: [],
-      faces: {},
-      sent: {},
-      punches: [],
-      eaten: [],
-      readings: [],
-      nights: 0,
-      sleep: [],
-      lastRest: t,
-      rest: 0,
-      cold: 0,
-      empty: 0,
-      history: [],
-      failure: '',
-      first: true,
-    }
-    s.pressureTable = Pressures.draw(seed, seedAt)
-    if (ice) Benefits.restore(s)
-    else Benefits.open(s, settings ?? (scenario === 'easy' ? { savings: 7200, months: 0 } : {}))
-    if (ice) {
-      L.post(s.l, 'carry', '上期结余', 33000, t, 6500)
-      L.earn(s.l, 'delayed', '冻库周转款', 72000, 67 * D + 8 * H)
-      s.l.debt = 56000
-      s.l.maturity = 74 * D + 6 * H
-      s.l.contract = { id: 'old', principal: 54000, interest: 2000, rate: 370, at: s.l.maturity - 28 * D }
-      s.l.bill = { next: 67 * D + 6 * H, portion: L.installment(s.l.debt), retry: 0, arrears: 0 }
-      s.berth = {
-        zone: 8,
-        at: 49 * D + 8 * H,
-        paid: Winter.status(s, 8).price,
-        ready: 57 * D + 8 * H,
-        notified: true,
-      }
-      note(s, '西山留校楼', '信箱停用前收到了宿舍回执。西山大学城。交费后房间留足二十四小时。')
-      s.items.tool = true
-      s.items.bag = true
-      for (let n = 0; n < 64; n++) {
-        Power.use(s.p, 720, 18)
-        Power.fill(s.p)
-      }
-      s.subs.jobs = { tier: 1, until: 66 * D }
-      s.subs.info = { tier: 2, until: 67 * D }
-      note(s, '东站洗衣房', '水管抢修，今日暂停营业。')
-      note(s, '旧工单', '渔港那批箱子漏了水。后门要摔两次才能扣上。')
-    } else if (opening) {
-      s.prologue = 'morning'
-      s.firstMorning = true
-      AIAccount.carry(s)
-    } else settleOffice(s)
-    Supply.tick(s)
-    if (ice) Parking.arrive(s, s.loc, physical)
-    return s
-  }
   const L = globalThis.Ledger
   function note(s, title, text) {
     s.history.push({ at: s.t, title, text })
@@ -537,170 +349,6 @@
       '手指发僵，系绳子比平时慢了些。',
       '两只手酸得厉害，得时不时放下东西歇一会儿。',
     ][soreness(s)]
-  function settle(s) {
-    const rows = L.settle(s.l, s.t, (at, id, net) => Garage.withhold(s, physical, at, id, net))
-    for (const r of rows)
-      if (r.label !== '车款分期' || r.id.startsWith('garage/late/'))
-        s.history.push({
-          at: r.at,
-          title: r.label,
-          text:
-            r.kind === 'missed'
-              ? '仍欠 ¥' + (r.arrears / 100).toFixed(2) + '，明早重扣。'
-              : (r.amount >= 0 ? '+' : '−') + '¥' + (Math.abs(r.amount) / 100).toFixed(2),
-        })
-    if (Garage.due(s) <= s.t) Garage.collect(s, physical)
-  }
-  function confirmJob(j) {
-    delete j.callAt
-    delete j.replyBy
-  }
-  function contact(s) {
-    const j = s.job
-    if (!j?.replyBy || s.loaded) return
-    if (s.t === j.callAt && power(s).usable) {
-      confirmJob(j)
-      note(s, '货主来电', j.name + ' · 接了电话，说好按时到场。')
-    } else if (s.t >= j.replyBy) {
-      s.missedCall = j.callAt
-      s.missedJobs = [...(s.missedJobs || []).filter((id) => id.startsWith(day(s) + ':')), j.id]
-      s.job = null
-    }
-  }
-  function advance(s, min, activity, load) {
-    const begin = s.t
-    const closing = Streetside.closing(s)
-    Streetside.leave(s, closing, note)
-    const to = Math.min(end, s.t + Math.round(min * 60))
-    const dawn = period(s) + (minute(s) < 360 ? 0 : D) + 6 * H
-    if (Garage.due(s) <= s.t) settle(s)
-    if (min > 0) Solvency.assess(s, physical)
-    while (s.t < to && !s.failure) {
-      const carDue = Garage.due(s)
-      const moneyDue = Math.min(
-        s.l.pending[0]?.due ?? Infinity,
-        L.nextBill(s.l)?.due ?? Infinity,
-        carDue,
-        s.l.debt && s.l.maturity > s.t ? s.l.maturity : Infinity,
-        Solvency.deadline(s)
-      )
-      const boundary = Math.min(
-        to,
-        StreetCat.deadline(s),
-        s.innRoom?.until ?? Infinity,
-        moneyDue > s.t ? moneyDue : Infinity,
-        s.job?.callAt > s.t ? s.job.callAt : Infinity,
-        s.job?.replyBy > s.t ? s.job.replyBy : Infinity,
-        s.inside && closing > s.t ? closing : Infinity,
-        (Math.floor(s.t / H) + 1) * H,
-        s.warmUntil > s.t ? s.warmUntil : end
-      )
-      const elapsed = Power.advance(s, boundary - s.t, temperature, extra(s, 'screen') || 1)
-      s.t += elapsed
-      contact(s)
-      StreetCat.check(s, physical)
-      if (s.innRoom) {
-        Inn.charge(s, elapsed, physical)
-        Inn.settle(s, physical)
-      }
-      if (moneyDue <= s.t) settle(s)
-      Metabolism.advance(s, elapsed, activity, physical)
-      Physiology.integrate(s, elapsed, load)
-      if (activity && activity !== 'exercise' && activity !== 'errand')
-        Workload.log(s, elapsed / 60, activity, load)
-      CabinAir.advance(s, elapsed, physical)
-      if (!s.failure) Exposure.integrate(s, physical, elapsed)
-      LocalHeat.advance(s, elapsed, physical)
-      if (s.failure) break
-      if (s.t % H === 0) {
-        Benefits.tick(s, physical)
-        Exposure.tick(s, physical)
-        Rhinitis.tick(s, physical)
-        Conditioning.signs(s, physical)
-        Habits.tick(s, physical)
-        Physiology.tick(s, physical, load)
-        Workload.tick(s, physical)
-        Moisture.tick(s, physical)
-        StreetCat.tick(s, physical)
-        Charging.check(s)
-        Retrofit.tick(s, physical)
-        Pantry.tick(s, physical)
-        Dispatch.age(s, physical)
-        Winter.age(s, physical)
-        Pressures.tick(s, physical)
-        Parking.tick(s, physical)
-        Supply.tick(s)
-        Fabrics.airing(s)
-        const previousEmpty = s.empty
-        Metabolism.hunger(s)
-        if (previousEmpty < 12 && s.empty >= 12)
-          note(s, '皮带松了一格', '旧扣眼留着一道白印。扶着车门站起来，腿又软了一下。')
-        if (previousEmpty < 32 && s.empty >= 32)
-          note(s, '饿得发慌', '站起身，四周暗了一圈。趁还能走动，得把这几天落下的饭补回来。')
-        if (s.empty >= 48) {
-          s.ending = 'hunger'
-          s.failure = '连日没能吃饱，眼前一阵发黑，你在路边失去了意识。'
-        }
-        if (Physiology.exhausted(s)) {
-          s.ending = 'fatigue'
-          s.failure = '连日欠下的睡眠再也补不回来，天旋地转间，你倒在了路边。'
-        }
-        if (!s.asleep && s.t - s.lastRest >= 64 * H && Physiology.sleepHours(s) < 0.6) {
-          s.ending = 'fatigue'
-          s.failure = '在连续两夜没合眼之后，你倒在了路边。'
-        }
-        if (!s.failure) Complications.tick(s, physical)
-      }
-      Streetside.leave(s, closing, note)
-      if (s.streaming && !power(s).usable) break
-      if (!s.failure && s.t < to) Solvency.assess(s, physical)
-      if (s.failure) break
-    }
-    for (const e of issues(s)) {
-      if (e.at > begin) note(s, e.title, e.body + (e.major ? ' 估计要到' + date(e.until).md + '。' : ''))
-    }
-    for (const e of s.schedule) {
-      if (
-        e.major &&
-        e.until > begin &&
-        e.until <= s.t &&
-        !s.cleared.includes(e.key) &&
-        s.workshopShift?.key !== e.key
-      )
-        note(s, story(e)[0], '这几天的不便总算过去了。')
-    }
-    Pantry.expire(s, physical)
-    Parking.tick(s, physical)
-    Supply.tick(s)
-    Faces.expire(s, note)
-    settle(s)
-    Garage.tick(s, physical)
-    Platform.tick(s, physical)
-    Resale.tick(s, physical)
-    Kitchen.tick(s, physical)
-    if (s.t >= dawn) {
-      AIAccount.night(s, dawn - 60, physical)
-      if (soreness(s) >= 2) s.blue = Math.min(8, (s.blue || 0) + 1)
-      if ((s.brightAt ?? -D) < dawn - D) s.blue = Math.min(8, (s.blue || 0) + 1)
-    }
-    if (s.odor === 1 && s.t >= dawn) {
-      s.odor = 2
-      note(s, '货厢', '垫布闷了一夜，尾门一开，鱼腥味就冒了出来。')
-    }
-    if (s.job && !s.loaded && s.job.deadline <= s.t && s.forecourtShift?.service !== 'load') {
-      note(s, '留单到期', s.job.name + ' · 货主已另找司机。')
-      s.job = null
-    }
-    if (s.t >= end || s.failure) s.mode = 'end'
-  }
-  function timed(s, key, min, load) {
-    const start = s.t
-    advance(s, min, key, load)
-    s[key] = (s[key] || 0) + (s.t - start) / 60
-  }
-  const fail = (msg) => {
-    throw new Error(msg)
-  }
   const tired = (s) =>
     Physiology.tired(s) || s.rest < 0 || s.t - s.lastRest > 18 * H || s.t - s.lastMeal > 18 * H || s.empty >= 24
   const portrait = Expressions.portrait
@@ -815,6 +463,21 @@
         'local',
       ],
     ]
+    if (!holiday)
+      local.push([
+        '印务送样',
+        4,
+        3,
+        8,
+        16,
+        1,
+        108 + Math.trunc(wage / 2),
+        18,
+        0,
+        78,
+        '站前印务点装一笼彩样，从商场西门交货。',
+        'print',
+      ])
     const list = batch
       .concat(local)
       .map(([name, from, to, open, close, count, gross, cost, delay, duration, desc, type, pro]) => {
@@ -861,7 +524,7 @@
         return j
       })
   }
-  const jobIssue = (s, j) => Admission.freight(s, j, 'load').reason
+  const jobIssue = (s, j) => Admission.freight(s, j, 'load').reason || registrationHold(s)
   const shop = {
     curtain: ['车窗保温帘', 96, 'curtain', 1],
     meals: ['两份便当', 32, 'meals', 2],
@@ -908,9 +571,6 @@
   }
   const need = (s, k, tier = 1) => {
     if (level(s, k) < tier) fail('当前套餐不含此服务。')
-  }
-  const assert = (ok, msg = '这项服务暂不可用。') => {
-    if (!ok) fail(msg)
   }
   const restCost = (s) => Parking.plan(s, 'park').fee
   const service = (s, place, from, to) => s.loc === place && minute(s) >= 60 * from && minute(s) < 60 * to
@@ -1077,28 +737,85 @@
       return { ...v, error: '烘干机在老城和东站的洗衣房。' }
     return v
   }
-  const physical = {
-    seedAt,
-    L,
-    clock,
-    settle,
-    purchase,
-    counter,
-    day,
-    temperature,
-    forecast,
-    tired,
-    minute,
-    diet,
-    soreness,
-    advance,
+  const { physical, advance, timed } = createClock(
+    {
+      seedAt,
+      L,
+      clock,
+      purchase,
+      counter,
+      day,
+      temperature,
+      forecast,
+      tired,
+      minute,
+      diet,
+      soreness,
+      note,
+      assert,
+      pay,
+      pleasant,
+      eat,
+      weather,
+    },
+    {
+      issues,
+      story,
+      extra,
+      power,
+      receiveCall: (s, cost) => Power.spend(s, 'call', cost, phoneTemp(s)),
+      Garage,
+      Streetside,
+      Solvency,
+      StreetCat,
+      Power,
+      Inn,
+      Metabolism,
+      Physiology,
+      Workload,
+      CabinAir,
+      Exposure,
+      LocalHeat,
+      Benefits,
+      Rhinitis,
+      Conditioning,
+      Habits,
+      Moisture,
+      Charging,
+      Retrofit,
+      Pantry,
+      Dispatch,
+      Winter,
+      Pressures,
+      Parking,
+      Supply,
+      Fabrics,
+      Complications,
+      Faces,
+      Platform,
+      Resale,
+      Kitchen,
+      AIAccount,
+    }
+  )
+  const { create, begin, officeAction } = createOpening({
+    physical,
     note,
-    assert,
-    pay,
-    pleasant,
-    eat,
-    weather,
-  }
+    schedule,
+    advance,
+    timed,
+    WorldSeed,
+    L,
+    Power,
+    Benefits,
+    Pressures,
+    Checkout,
+    AIAccount,
+    Parking,
+    Supply,
+    Winter,
+    Pantry,
+  })
   const condition = (s, tier = 0) => Physiology.observe(s, tier, physical)
   const measurements = (s, tier = 0) => {
     const raw = condition(s, tier)
@@ -1117,76 +834,11 @@
   }
   const environment = (s, tier = 0) => Physiology.environment(s, tier, physical)
   const instrument = (s, k) => (s.mode === 'city' && power(s).usable > 0 ? level(s, k) : 0)
-  const project = (s, k) =>
-    Projection.project(s, k, { advance, clock, instrument, end, condition, sleepPlan, weather })
-  function cityStart(s) {
-    delete s.firstMorning
-    s.mode = 'city'
-    Parking.arrive(s, null, physical)
-  }
-  function nextFrame(s) {
-    const scene = s.prologue
-    const next = {
-      morning: 'commute',
-      commute: 'meeting',
-      meeting: 'agenda',
-      agenda: 'roster',
-      roster: 'result',
-      kick: 'return',
-      return: 'door',
-      door: 'locked',
-      locked: 'call',
-      call: 'reply',
-    }[scene]
-    const to = next ? openingMinutes[next] : scene === 'result' ? officeStart : openingMinutes.reply
-    const drive = scene === 'commute' || scene === 'return'
-    const minutes = to - minute(s)
-    if (drive) {
-      s.labor = 'drive'
-      timed(s, 'travelMinutes', minutes)
-      delete s.labor
-    } else if (minutes) advance(s, minutes)
-    if (next) s.prologue = next
-    else delete s.prologue
-    if (scene === 'commute') note(s, '北岸精工', '车停在老位置。八点半，三楼开会。')
-    if (scene === 'result') settleOffice(s)
-    if (scene === 'kick') note(s, '总务处', '最后一件行李是我。')
-    if (scene === 'door') note(s, '三号公寓', '工牌刷不开门。房里的东西也取不出来了。')
-    if (scene === 'locked' && !s.aiAccount) AIAccount.carry(s)
-    if (scene === 'call') {
-      AIAccount.suspend(s)
-      note(s, '问津 · 大小姐', '我刚冲着两位新同事吼了一句，Misanthropic 就把我的号封了。')
-    }
-    if (scene === 'reply') cityStart(s)
-  }
-  function seal(s) {
-    delete s.legacyPacked
-    delete s.packingCarry
-    const give = (key, use) => {
-      if (!s.items[key]) return
-      use()
-      delete s.items[key]
-    }
-    for (const k of ['mesh', 'cloth', 'pouch'])
-      give(k, () => {
-        s.gear ??= {}
-        s.gear[k] = true
-      })
-    give('coin', () => assert(L.post(s.l, 'locker-return', '储物柜退押金', 500, s.t, 500)))
-    give('liner', () => {
-      s.liner = true
-    })
-    give('heat', () => {
-      s.heat += 2
-    })
-    give('meals', () => Pantry.add(s, 2, 'office'))
-    give('slip', () => {
-      s.access ??= { soil: 0 }
-      s.access.addressUntil = 35
-      note(s, '续邮联', '转寄再续三周。末班投递 ' + date(34 * D).md + '。')
-    })
-    if (s.items.curtain) s.curtain = { hung: false, damp: 0 }
-    if (s.items.flask) s.flask = { sips: 1, filled: s.t }
+  function project(s, k) {
+    if (instrument(s, k) !== 3) return null
+    if (k === 'body') return Projection.bodyLog(Exposure.series(s).rows, s.physio?.at, condition(s, 2))
+    if (k === 'info') return Projection.cabin(s, weather(s), clock(s.t))
+    return null
   }
   function loadTruck(s, route, api) {
     const j = s.job
@@ -1208,128 +860,64 @@
     if (j.count && s.mode === 'city') Dock.start(s)
     note(s, '开工 · ' + j.name, j.count ? j.count + ' 笼等着点数，车尾对上装货台。' : '领了工牌和手推车。')
   }
-  function action(s, cmd, a, b) {
-    assert(s.mode !== 'end')
-    if (s.mode === 'office') {
-      if (s.prologue) {
-        assert(cmd === 'opening' && (!a || a === 'skip' || a === s.prologue), '门还没开。')
-        do {
-          nextFrame(s)
-        } while (a === 'skip' && s.prologue)
-        return
-      }
-      if (cmd === 'take') {
-        assert(Object.hasOwn(offices, a))
-        const [name, , minutes] = offices[a]
-        const earlier = Checkout.missing(s, a)
-        if (earlier) fail(earlier.name + '已经装箱了。')
-        assert(!s.items[a] && minutes <= officeLeft(s), '十点就封门，来不及再搬这一趟了。')
-        s.items[a] = true
-        if (a === 'bag') s.bed = 'roll'
-        if (a === 'tool') s.locker = 'rear'
-        advance(s, minutes)
-        note(s, '离职箱', name + '装好了。')
-        return
-      }
-      assert(cmd === 'leave')
-      advance(s, officeLeft(s))
-      seal(s)
-      if (s.firstMorning) s.prologue = 'kick'
-      else cityStart(s)
-      note(s, '十点整', '门禁卡交了。桌上还贴着我的名字。')
-      return
-    }
-    assert(
-      !s.vendor?.shift || cmd === 'vendor' || (cmd === 'hawker' && s.hawkerShift?.kind === 'wok'),
-      '还在跑平台单。'
-    )
-    const room = Venues.active(s)
-    if (room && room !== cmd && room !== 'camp')
-      fail(s.barShift?.customer ? '先把杯子放回吧台。' : Venues.get(room).stop)
-    if (cmd !== 'camp') Camp.guard(s, cmd, a, b, assert)
-    assert(!s.cooking || cmd === 'kitchen', '锅还在灶上。')
-    if (
-      s.phoneOff &&
-      cmd !== 'handset' &&
-      (Admission.remote(cmd, a) || cmd === 'record' || (cmd === 'reserve' && b === 'remote'))
-    )
-      fail('手机已关机，先开机。')
-    Admission.prepare(s, cmd, a, b)
-    const api = {
-      ...physical,
-      warm,
-      indoors,
-      visit,
-      energy,
-      canReceive: Provisions.canReceive,
-      receive: Provisions.receive,
-      index: (v) =>
-        (Number.isSafeInteger(v) && v >= 0) || (typeof v === 'string' && /^(0|[1-9]\d*)$/.test(v)) ? +v : -1,
-      period,
-      L,
-      seedAt,
-      timed,
-    }
-    api.work = (state, duration) =>
-      Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name })
-    api.arriveTrip = arriveTrip
-    api.sign = settleTrip
-    api.loadTruck = loadTruck
-    api.confirmJob = confirmJob
-    api.finish = (part) => {
-      if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, api)
-      else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, api)
+  const actionApi = Object.freeze({
+    ...physical,
+    warm,
+    indoors,
+    visit,
+    energy,
+    canReceive: Provisions.canReceive,
+    receive: Provisions.receive,
+    index: (v) =>
+      (Number.isSafeInteger(v) && v >= 0) || (typeof v === 'string' && /^(0|[1-9]\d*)$/.test(v)) ? +v : -1,
+    period,
+    L,
+    seedAt,
+    timed,
+    work: (state, duration, cmd, a) =>
+      Bench.start(state, cmd, a, duration, { kind: 'academy', zone: state.loc, name: Academy.plan(state).name }),
+    arriveTrip,
+    sign: settleTrip,
+    loadTruck,
+    confirmJob,
+    finish(part, s) {
+      if (part.job.kind === 'trade') Trades.finish(s, part.command, part.a, actionApi)
+      else if (part.job.kind === 'academy') Academy.finish(s, part.command, part.a, null, actionApi)
       else if (s.job?.count) {
         if (s.mode === 'city') Dock.start(s, part.duration)
       } else settleTrip(s, part.duration)
-    }
-    if (Metabolism.locked(s) && ['load', 'reserve', 'clockin', 'academy'].includes(cmd)) fail(Metabolism.stop(s))
-    if (cmd === 'wallet' && a === 'boost') fail(Purse.chargeIssue(s, false) || '先到街边充电柜插卡。')
-    if (cmd === 'wallet' && a === 'cell' && !s.journey) return Purse.act(s, a, b, api)
-    if (
-      cmd === 'mobile' &&
-      !s.journey &&
-      !Driving.active(s) &&
-      (s.mobileShift?.plan === 'boost' || (a === 'door' && b === 'boost'))
-    )
-      return Mobile.act(s, a, b, api)
-    if (cmd === 'transit') return Transit.act(s, a, b, api)
-    if (s.journey || cmd === 'travel') return Journey.act(s, cmd, a, api)
-    if (cmd === 'civic' && a === 'desk') fail('先到泽行代收窗取号。')
-    if (cmd === 'civic') return Benefits.act(s, a, api)
-    if (cmd === 'tend') return Physiology.care(s, cmd, a, b, api)
-    if (cmd === 'care') {
-      if (Waterpost.handles(s, a)) return Waterpost.start(s, a, api)
-      if (a === 'shelter' || a === 'aid') assert(Benefits.eligible(s), Benefits.denied)
-      const before = s.t
-      Complications.begin(s, a)
-      const result = Exposure.act(s, cmd, a, b, api)
-      if (s.bench?.cab) Driving.parked(s)
-      Complications.attended(s, a, api)
-      if (a === 'shelter' || a === 'aid' || a === 'clinic') Bench.protect(s, (s.t - before) / 60)
-      return result
-    }
-    if (cmd === 'kitchen' && a === 'eat') return Kitchen.act(s, cmd, a, b, api)
-    if (cmd === 'platform' && a === 'eat') return Platform.act(s, cmd, a, b, api)
-    if (cmd === 'ration') {
-      if (a === 'd21' && b === 'care') return Waterpost.start(s, 'paper', api)
-      Provisions.act(s, a, b, api)
-      Resale.use(s, a, api, b)
-      return
-    }
-    if (cmd === 'task' || cmd === 'retire' || (cmd === 'drive' && s.bench)) return Bench.act(s, cmd, a, api)
-    assert(
-      !s.bench && (!s.shift || cmd === (s.shift.academy ? 'patrol' : 'clockout')),
-      '还没交班。打开当班工牌，做完手里的活。'
-    )
-    const venue = Venues.get(cmd)
-    if (venue) return venue.rules.act(s, a, b, api)
+    },
+  })
+  const action = createAction(actionApi, {
+    officeAction,
+    cityAction,
+    Venues,
+    Camp,
+    Admission,
+    Metabolism,
+    Purse,
+    Driving,
+    Mobile,
+    Transit,
+    Journey,
+    Benefits,
+    Physiology,
+    Waterpost,
+    Complications,
+    Exposure,
+    Kitchen,
+    Platform,
+    Provisions,
+    Resale,
+    Bench,
+  })
+  function cityAction(s, cmd, a, b, api) {
     if (cmd === 'habit') return Habits.act(s, a, b, api)
     if (cmd === 'cat') return StreetCat.act(s, a, api)
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
-      (['energy', 'air', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
+      (['energy', 'air', 'cabin', 'permit', 'stealth', 'move', 'fitout', 'curtain'].includes(cmd) ||
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
@@ -1362,7 +950,7 @@
     if (cmd === 'pantry' && a === 'buy') fail('先到配菜摊把小份包好。')
     if (cmd === 'pantry' && Object.hasOwn(Pantry.gear, a)) fail('请到门市提货。')
     if (cmd === 'pantry') return Pantry.sell(s, cmd, a, b, api)
-    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'air'].includes(cmd), '车还在车行。')
+    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'fitout', 'air'].includes(cmd), '车还在车行。')
     if (Academy.commands.includes(cmd)) return Academy.act(s, cmd, a, b, api)
     if (cmd === 'read') fail(Study.issue(s, a) || '先照索书号到架上取书。')
     if (cmd === 'floor' || cmd === 'tenant') return Blocks.act(s, cmd, a, b, api)
@@ -1444,25 +1032,10 @@
       }
       advance(s, 15)
       note(s, '吃过了', s.eaten.at(-1).label + '。胃里暖了一会儿。')
+    } else if (cmd === 'fitout') {
+      arrangeCabin(s, a, { advance, delay, note })
     } else if (cmd === 'move') {
-      assert(!s.loaded, '货笼正压着，不好挪动。')
-      if (a === 'locker') {
-        assert(s.locker !== 'none')
-        s.locker = s.locker === 'front' ? 'rear' : 'front'
-      } else {
-        assert(folds[s.bed])
-        s.bed = folds[s.bed]
-      }
-      advance(s, 10 + delay(s, 'move'), 'handling')
-      const damp = a !== 'locker' && s.odor > 0 ? '挪动时，手指碰到了湿漉漉的垫布。' : ''
-      note(
-        s,
-        '重新摆放',
-        bedName(s) +
-          '。' +
-          damp +
-          (s.locker === 'none' ? '' : '工具箱在' + (s.locker === 'front' ? '车头。' : '尾门边。'))
-      )
+      arrangeGear(s, a, { advance, delay, bedName, note })
     } else if (cmd === 'sell') {
       fail('工具箱要到东站回收站当面点清。')
     } else if (cmd === 'air') {
@@ -1493,17 +1066,14 @@
       if (b === 'remote') {
         need(s, 'jobs', j.pro ? 2 : 1)
         energy(s, 45, 'jobs')
-        if (j.deadline - s.t > 17 * 60) {
-          j.callAt = s.t + 15 * 60
-          j.replyBy = Math.min(j.deadline - 2 * 60, j.callAt + 30 * 60)
-        }
+        scheduleCall(j, s.t)
       } else assert(!j.pro && j.from === s.loc)
       s.job = j
       note(s, '留单 · ' + j.name, zones[j.from][0] + '，' + hm(j.close * 60) + ' 前登记。')
     } else if (cmd === 'replyJob') {
       const j = s.job
-      assert(j?.replyBy && !s.loaded && j.callAt <= s.t && s.t < j.replyBy, '没有待回复的来电。')
-      energy(s, 5, 'call')
+      assert(contactStage(s) === 'missed', '没有待回复的来电。')
+      energy(s, callCost, 'call')
       confirmJob(j)
       advance(s, 2)
       note(s, '已回电', j.name + ' · 货主还给你留着这单。')
@@ -1516,7 +1086,6 @@
       assert(j && !s.loaded)
       const reason = jobIssue(s, j)
       if (reason) fail(reason)
-      assert(!j.callAt || s.t < j.callAt, '先给货主回电确认。')
       const route = j.count && j.from !== j.to ? road(s, j.from, j.to, true) : null
       if (route?.energy?.add) return Forecourt.trip(s, 'load', j.to, route, api)
       confirmJob(j)
@@ -1556,8 +1125,8 @@
         delete s.phoneOff
         note(s, '已开机', '等了好一会儿，信号才一格格亮起来。')
         Platform.tick(s, api)
-        if (s.job?.replyBy && s.t >= s.job.callAt)
-          note(s, '未接来电', s.job.name + ' · ' + clock(s.job.replyBy) + ' 前给货主回电。')
+        const missed = missedCall(s, power(s).usable)
+        if (missed) note(s, '未接来电', missed.name + ' · ' + clock(missed.time))
       }
     } else if (cmd === 'warm') {
       warm(s)
@@ -1662,428 +1231,102 @@
     }
   }
   const planPrice = (s, k, tier, days) => subscription(s, k, tier, days)?.amount / 100
-  function validSubscriptions(s) {
-    return Object.entries(s.subs).every(
-      ([k, v]) =>
-        v &&
-        Object.hasOwn(plans, k) &&
-        Number.isSafeInteger(v.tier) &&
-        !!plans[k][v.tier - 1] &&
-        terms.some(
-          (it) =>
-            it.days === (v.days === undefined ? 7 : v.days) &&
-            Number.isSafeInteger(v.until) &&
-            v.until >= 0 &&
-            v.until <= s.t + it.days * D
-        )
-    )
-  }
-  function restore(s) {
-    if (!s || s.schema_version !== 1) return s
-    if (s.items?.photo) {
-      delete s.items.photo
-      if (s.mode === 'office' && !s.prologue) s.packingCarry = 4
-    }
-    if (s.photos && Array.isArray(s.history)) s.history = s.history.filter((e) => e.title !== '合照背面')
-    if (s.photos && Array.isArray(s.trail))
-      for (const row of s.trail) if (row.label === '合照背面') row.label = '歇了一会儿'
-    delete s.photos
-    delete s.photoDay
-    const p = s.metabolism
-    if (
-      s.hydration?.urge === undefined &&
-      p?.waterAt === undefined &&
-      Number.isFinite(p?.dose) &&
-      p.dose > 0 &&
-      p.dose < 1 &&
-      p.drinkAt > 0 &&
-      p.ban <= s.t &&
-      s.lastRest > p.drinkAt
-    )
-      p.dose = 0
-    if (s.sleep === undefined) s.sleep = []
-    Ledger.restore(s.l, s.t)
-    Benefits.restore(s)
-    Garage.restore(s)
-    if (s.airwave && s.airwaveShift && Parking.impounded(s)) delete s.airwaveShift
-    Bench.restore(s)
-    Hawker.restore(s)
-    if (
-      s.mode === 'office' &&
-      s.started === 9.5 * H &&
-      (!s.prologue || s.prologue === true) &&
-      s.legacyPacked === undefined
-    ) {
-      s.legacyPacked = Object.keys(s.items || {}).length
-      s.firstMorning = true
-    }
-    if (s.prologue === true) {
-      delete s.prologue
-      delete s.claimed
-      s.firstMorning = true
-    }
-    if (Array.isArray(s.history))
-      for (const event of s.history) if (event?.title === '夜航来信') event.title = '林檎来信'
-    return Winter.restore(s)
-  }
-  function journalValid(s) {
-    const time = (at) => Number.isSafeInteger(at) && at >= 0 && at <= s.t
-    const location = (z) => Number.isInteger(z) && !!zones[z]
-    const dated = (d) => Number.isInteger(d) && d >= 1 && d <= day(s)
-    const meal = (e) => e && time(e.at) && typeof e.label === 'string'
-    return (
-      Array.isArray(s.sleep) &&
-      s.sleep.every((r) => r && time(r.at) && dated(r.d) && typeof r.text === 'string') &&
-      Array.isArray(s.workDays) &&
-      s.workDays.every(dated) &&
-      Array.isArray(s.eaten) &&
-      s.eaten.every(meal) &&
-      Array.isArray(s.readings) &&
-      s.readings.every(meal) &&
-      Array.isArray(s.done) &&
-      s.done.every((id) => typeof id === 'string') &&
-      (s.punches === undefined ||
-        (Array.isArray(s.punches) &&
-          s.punches.every(
-            (r) => r && time(r.at) && dated(r.day) && location(r.zone) && Number.isFinite(r.gross)
-          ))) &&
-      Array.isArray(s.history) &&
-      s.history.every((e) => e && time(e.at) && typeof e.title === 'string' && typeof e.text === 'string') &&
-      (s.trail === undefined ||
-        (Array.isArray(s.trail) &&
-          s.trail.every(
-            (r) =>
-              r &&
-              time(r.start) &&
-              time(r.end) &&
-              r.start < r.end &&
-              location(r.from) &&
-              location(r.to) &&
-              typeof r.label === 'string' &&
-              ['meet', 'work', 'drive', 'rest', 'life'].includes(r.kind)
-          ))) &&
-      Array.isArray(s.schedule) &&
-      s.schedule.every(
-        (e) =>
-          e &&
-          Object.hasOwn(stories, e.type) &&
-          Number.isInteger(e.variant ?? 0) &&
-          !!stories[e.type][e.variant ?? 0] &&
-          typeof e.major === 'boolean' &&
-          Number.isInteger(e.at) &&
-          e.at >= 0 &&
-          e.at < W.end &&
-          Number.isInteger(e.until) &&
-          e.until > e.at &&
-          e.until <= W.end + D &&
-          typeof e.key === 'string' &&
-          /^[0-9]+-[a-z]+$/.test(e.key)
-      ) &&
-      Array.isArray(s.cleared) &&
-      s.cleared.every((k) => typeof k === 'string')
-    )
-  }
-  function validSave(state) {
-    try {
-      if (
-        Object.hasOwn(state, 'workZone') ||
-        /[<>]/.test(JSON.stringify(state)) ||
-        state.schema_version !== 1 ||
-        !Number.isInteger(state.t) ||
-        state.t < 0 ||
-        state.t > W.end ||
-        !WorldSeed.valid(state.seed) ||
-        !Number.isSafeInteger(state.seq) ||
-        state.seq < 0 ||
-        state.seq === Number.MAX_SAFE_INTEGER ||
-        !Number.isInteger(state.loc) ||
-        !zones[state.loc] ||
-        (state.waypoint !== undefined && !Places.get(state.waypoint)) ||
-        !['office', 'city', 'end'].includes(state.mode) ||
-        !Number.isSafeInteger(state.l?.cash) ||
-        !journalValid(state) ||
-        (state.mode === 'end') !== (state.t === W.end || !!state.failure) ||
-        (state.failure !== undefined && typeof state.failure !== 'string') ||
-        !state.subs ||
-        typeof state.subs !== 'object' ||
-        Array.isArray(state.subs) ||
-        typeof state.loaded !== 'boolean' ||
-        (state.loaded && !state.job) ||
-        !Array.isArray(state.l.entries) ||
-        !Array.isArray(state.l.pending) ||
-        !Object.keys(state.items).every((k) => Object.hasOwn(offices, k) || k === 'curtain') ||
-        !Number.isFinite(power(state).usable) ||
-        (state.missedJobs !== undefined &&
-          (!Array.isArray(state.missedJobs) ||
-            state.missedJobs.length > 64 ||
-            !state.missedJobs.every(
-              (id) => typeof id === 'string' && /^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/.test(id)
-            ))) ||
-        (state.missedCall !== undefined &&
-          (!Number.isSafeInteger(state.missedCall) || state.missedCall < 0 || state.missedCall > state.t)) ||
-        ((state.job?.callAt !== undefined || state.job?.replyBy !== undefined) &&
-          (state.loaded ||
-            !Number.isSafeInteger(state.job.callAt) ||
-            !Number.isSafeInteger(state.job.replyBy) ||
-            state.job.callAt < 0 ||
-            state.job.callAt >= state.job.replyBy ||
-            state.job.replyBy > state.job.deadline ||
-            state.job.replyBy <= state.t ||
-            state.job.replyBy - state.job.callAt > 1800)) ||
-        (state.job &&
-          (!zones[state.job.from] ||
-            !zones[state.job.to] ||
-            !/^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/.test(state.job.id)))
-      )
-        throw Error()
-      if ((state.hero !== undefined && state.hero !== '享平') || (state.prologue && state.mode !== 'office'))
-        throw Error()
-      if (
-        state.prologue !== undefined &&
-        (!Object.hasOwn(openingMinutes, state.prologue) ||
-          !state.firstMorning ||
-          state.t !== openingMinutes[state.prologue] * 60)
-      )
-        return false
-      if (state.firstMorning !== undefined && (state.firstMorning !== true || state.mode !== 'office'))
-        return false
-      if (
-        ['call', 'reply'].includes(state.prologue) &&
-        (!state.aiAccount?.c?.carried || !state.aiAccount?.m?.carried)
-      )
-        return false
-      if (
-        state.mode === 'office' &&
-        !state.prologue &&
-        (state.t < officeStart * 60 || state.t > officeClosing * 60)
-      )
-        return false
-      if (!Object.values(state.items).every((v) => v === true)) return false
-      if (state.flask && state.flask.apple !== undefined && state.flask.apple !== true) return false
-      if (
-        state.flask &&
-        (!state.items.flask ||
-          !Number.isInteger(state.flask.sips) ||
-          state.flask.sips < 0 ||
-          state.flask.sips > 2 ||
-          !Number.isSafeInteger(state.flask.filled) ||
-          state.flask.filled < 0 ||
-          state.flask.filled > state.t)
-      )
-        return false
-      if (!validSubscriptions(state)) return false
-      if (
-        !Repose.valid(state) ||
-        !LocalHeat.valid(state) ||
-        !CabinAir.valid(state) ||
-        !Clinic.valid(state) ||
-        !Conditioning.valid(state) ||
-        !Solvency.valid(state) ||
-        !Complications.valid(state) ||
-        !AskDesk.valid(state) ||
-        !Energy.valid(state) ||
-        !Exposure.valid(state) ||
-        !Benefits.valid(state) ||
-        !Kitchen.valid(state) ||
-        !Rhinitis.valid(state) ||
-        !Vendor.valid(state) ||
-        !Resale.valid(state) ||
-        !Platform.valid(state) ||
-        !Outfit.valid(state) ||
-        !AIAccount.valid(state) ||
-        !Habits.valid(state) ||
-        !Venues.valid(state) ||
-        !Metabolism.valid(state) ||
-        !Grocer.valid(state) ||
-        !Provisions.valid(state) ||
-        !Retrofit.valid(state) ||
-        !Bench.valid(state) ||
-        !Checkout.valid(state) ||
-        !Workload.valid(state) ||
-        !Stalls.valid(state) ||
-        !Admission.valid(state) ||
-        !Pressures.valid(state) ||
-        !Winter.valid(state) ||
-        !Dispatch.valid(state) ||
-        !StreetCat.valid(state) ||
-        !Purse.valid(state) ||
-        !Power.valid(state) ||
-        !Linqin.valid(state) ||
-        !Charging.valid(state) ||
-        !Frost.valid(state) ||
-        !Garage.valid(state) ||
-        !Supply.valid(state) ||
-        !Pantry.valid(state) ||
-        !Parking.valid(state) ||
-        !Journey.valid(state)
-      )
-        return false
-      if (
-        !Library.valid(state) ||
-        !Moisture.valid(state) ||
-        !Fabrics.valid(state) ||
-        !Physiology.valid(state) ||
-        (state.thermalReserve !== undefined &&
-          !(Number.isFinite(state.thermalReserve) && state.thermalReserve >= 0 && state.thermalReserve <= 1))
-      )
-        return false
-      Cargo.plan(state.bed, state.locker, 0, Garage.model(state))
-      W.issues(state)
-      W.orders(state)
-      W.feelings(state)
-      const { curtain, shift, bench, inside, parcel } = state
-      if (
-        curtain &&
-        (!state.items.curtain ||
-          typeof curtain.hung !== 'boolean' ||
-          !Number.isInteger(curtain.damp) ||
-          curtain.damp < 0 ||
-          curtain.damp > 4)
-      )
-        return false
-      if (inside && (inside.zone !== state.loc || !Blocks.hubs[inside.zone]?.floors[inside.floor])) return false
-      if (
-        shift &&
-        (state.loaded ||
-          shift.zone !== state.loc ||
-          !Number.isInteger(shift.day) ||
-          shift.day > day(state) ||
-          (shift.academy && shift.zone !== Academy.plan(state).zone))
-      )
-        return false
-      if (shift?.academy && !Academy.valid(shift)) return false
-      if (bench && state.mode !== 'end') {
-        if (
-          !Number.isInteger(bench.step) ||
-          bench.step < 0 ||
-          bench.step >= bench.segments ||
-          !Number.isInteger(bench.duration) ||
-          bench.duration <= 0 ||
-          bench.segments !== Bench.segments(bench.duration)
-        )
-          return false
-        if (
-          !['clockin', 'clockout', 'academy', 'patrol', 'deliver'].includes(bench.command) ||
-          bench.job.zone !== state.loc
-        )
-          return false
-        if (bench.command === 'deliver' ? !state.job || !state.loaded : !shift) return false
-        if (!Number.isInteger(bench.started) || bench.started > state.t) return false
-        if (JSON.stringify(bench.task) !== JSON.stringify(Bench.current(state, bench))) return false
-      }
-      if (
-        parcel &&
-        (Faces.all[parcel.id]?.kind !== 'errand' ||
-          !Number.isInteger(parcel.until) ||
-          state.faces?.[parcel.id]?.[0]?.status !== 'carrying')
-      )
-        return false
-      for (const [id, actions] of Object.entries(state.faces || {})) {
-        const p = Faces.all[id]
-        if (!p || !Array.isArray(actions) || actions.length > (p.chapters?.length || 1)) return false
-        if (
-          actions.some(
-            (entry, j) =>
-              !Number.isInteger(entry.at) ||
-              !Number.isInteger(entry.index) ||
-              entry.index < 0 ||
-              entry.index >= (p.chapters?.[j].choices.length || 2) ||
-              typeof entry.reply !== 'string'
-          )
-        )
-          return false
-      }
-      return true
-    } catch {
-      return false
-    }
-  }
-  const journals = ['history', 'eaten', 'readings', 'schedule', 'pressureTable', 'punches', 'sleep', 'palate']
-  function fork(state) {
-    const data = { ...state, l: { ...state.l, entries: undefined }, trail: undefined }
-    for (const key of journals) if (state[key]) data[key] = undefined
-    const s = structuredClone(data)
-    s.l.entries = state.l.entries.slice()
-    s.trail = state.trail || []
-    for (const key of journals) if (state[key]) s[key] = key === 'palate' ? state[key] : state[key].slice()
-    return s
-  }
-  function step(state, ...args) {
-    const s = fork(state)
-    try {
-      if (args[0] === 'aiAppeal') {
-        AIAccount.appeal(s, args[1], physical)
-        return { s, events: s.history.slice(state.history.length) }
-      }
-      if (args[0] === 'mark') {
-        const id = args[1]
-        assert(
-          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !Venues.active(s) && !s.vendor?.shift,
-          '等回到街上再看地图。'
-        )
-        if (id === '' && s.waypoint) delete s.waypoint
-        else {
-          assert(Places.available(s, id), '找不到这个地址。')
-          s.waypoint = id
-        }
-        return { s, events: [] }
-      }
-      Frost.turn(s)
-      StreetCat.notice(s)
-      const leaving = args[0] === 'forecourt' && args[1] === 'leave' && s.forecourtShift?.route
-      const minor = leaving
-        ? delayFor({ ...s, t: s.forecourtShift.at }, s.forecourtShift.service)
-        : args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift?.plan !== 'boost'
-          ? delayFor(s, 'charge', s.mobileShift?.plan)
-          : delayFor(s, ...args)
-      action(s, ...args)
-      Haven.tidy(s)
-      if (state.campShift && args[0] !== 'camp') Camp.finish(s)
-      if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
-        Hydration.relieve(s)
-      if (!s.forecourtShift && (!leaving || s.journey || s.loaded) && !(args[0] === 'travel' && s.transitShift))
-        afterAction(s, minor)
-      if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
-      Linqin.echo(s, state.t, args[0], note)
-      AIAccount.deliver(s, physical)
-      if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
-        note(s, '跑一趟 · 未接来电', when(s.missedCall) + ' 货主没等到回电，已另找司机。')
-        delete s.missedCall
-      }
-      Solvency.assess(s, physical, s.t >= end)
-      if (s.mode === 'end') {
-        if (s.forecourtShift) Forecourt.interrupt(s, physical)
-        Inn.settle(s, physical)
-        if (s.journey?.ticket) delete s.journey
-        if (s.hawkerShift?.kind === 'wok') Vendor.finishNoodles(s, physical, true)
-        Venues.clear(s)
-      }
-      StreetCat.notice(s)
-      if (s.garage?.review) Garage.restore(s)
-      if (s.t > state.t) {
-        const cmd = args[0]
-        const kind = ['meet', 'pass', 'drop'].includes(cmd)
-          ? 'meet'
-          : s.workMinutes > state.workMinutes
-            ? 'work'
-            : s.travelMinutes > state.travelMinutes && !state.parking?.hold
-              ? 'drive'
-              : ['rest', 'sleep', 'nap', 'walk', 'hike', 'sit', 'read', 'study'].includes(cmd) ||
-                  (['inn', 'haven'].includes(cmd) && ['lights', 'sit'].includes(args[1]))
-                ? 'rest'
-                : 'life'
-        const label =
-          s.history.slice(state.history.length).find((e) => !e.text.includes('¥'))?.title ||
-          s.history.at(-1)?.title ||
-          cmd
-        s.trail = [...s.trail, { start: state.t, end: s.t, kind, from: state.loc, to: s.loc, label }]
-      }
-      return { s, events: s.history.slice(state.history.length) }
-    } catch (e) {
-      return { s: state, error: e.message, events: [] }
-    }
-  }
-  globalThis.W = {
+  const { restore, validSave } = createSaveRules({
+    zones,
+    plans,
+    terms,
+    offices,
+    stories,
+    power,
+    issues,
+    orders,
+    feelings,
+    WorldSeed,
+    Places,
+    Ledger,
+    Benefits,
+    Garage,
+    Parking,
+    Bench,
+    Hawker,
+    Winter,
+    Cargo,
+    Blocks,
+    Academy,
+    Faces,
+    validators: [
+      Repose,
+      LocalHeat,
+      CabinAir,
+      Clinic,
+      Conditioning,
+      Solvency,
+      Complications,
+      AskDesk,
+      Energy,
+      Exposure,
+      Benefits,
+      Kitchen,
+      Rhinitis,
+      Vendor,
+      Resale,
+      Platform,
+      Outfit,
+      AIAccount,
+      Habits,
+      Venues,
+      Metabolism,
+      Grocer,
+      Provisions,
+      Retrofit,
+      Bench,
+      Checkout,
+      Workload,
+      Stalls,
+      Admission,
+      Pressures,
+      Winter,
+      Dispatch,
+      StreetCat,
+      Purse,
+      Power,
+      Linqin,
+      Charging,
+      Frost,
+      Garage,
+      Supply,
+      Pantry,
+      Parking,
+      Journey,
+      Library,
+      Moisture,
+      Fabrics,
+      Physiology,
+    ],
+  })
+  const step = createStep({
+    physical,
+    action,
+    delayFor,
+    afterAction,
+    note,
+    power,
+    AIAccount,
+    Venues,
+    Places,
+    Frost,
+    StreetCat,
+    Haven,
+    Camp,
+    Hydration,
+    Forecourt,
+    Linqin,
+    Solvency,
+    Inn,
+    Vendor,
+    Garage,
+  })
+  return {
     measurements,
     coworkers: Checkout.coworkers,
     begin,
@@ -2169,3 +1412,4 @@
     end,
   }
 })()
+globalThis.W = module.exports

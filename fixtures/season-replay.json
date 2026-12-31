@@ -1,0 +1,81 @@
+{
+  "recordedAt": "e414665743041fc1e8a94380b19f0958d5226bbb",
+  "cases": [
+    {
+      "seed": 2030,
+      "policy": "prepared",
+      "days": 100,
+      "finished": true,
+      "ending": null,
+      "commands": 11467,
+      "rejected": 0,
+      "acceptedWithoutTimeChange": 6903,
+      "cashCents": 36400,
+      "checkpoints": 100,
+      "through": {
+        "1192": "365732f29479817553c03e66e17bbddcf2a03df1e1280c9de62d01305b60b96a",
+        "2330": "23c20c084f8cbc606671767991e59ae927a7a670c2d4aa8088a70781a6859264",
+        "3415": "da2aecc72c08abacc8c9725f2492ebb60cac8929437c76e410bd0c733609fc41",
+        "4597": "627929d69123e82988ff07efa34f01b85d43a666535e130a79563410f988cc76",
+        "5544": "7d60055354df17efeeac2fee25e728a0960f7b1e98532bc2220bbbf60b5b3f17",
+        "6946": "400de4b4be63546966c7c9b4c3b141f188bd93abcde1062f936a612688c76236",
+        "8014": "ae00b2d89d91f98f872e211712718cb82464573fb65854a0143178ff3c0187cb",
+        "9136": "4dd68d06562e343b32b5d500b83c28e7be09039e1bf0d8e5c03f5b98b64db615",
+        "10276": "b815c4c5cdeed005944ad292a97d49ebefdc5074a41731cc53ed140436ba0c9f",
+        "11467": "5400e4d52c860901c512504c83730ada9edef9dd890282aaf98ce40d2e228969"
+      }
+    },
+    {
+      "seed": "BRR-6B5E-631B-B073-51F7",
+      "policy": "prepared",
+      "days": 61,
+      "finished": false,
+      "ending": "fatigue",
+      "commands": 7067,
+      "rejected": 0,
+      "acceptedWithoutTimeChange": 4316,
+      "cashCents": 149300,
+      "checkpoints": 60,
+      "through": {
+        "1162": "7c864541b20c1110bfa470a585dfbd90090ee21fcf783c2f510b152b70debdaf",
+        "2241": "dcc62aedde14f95b7c42138a6036f9bd8ea6d222e50bc89d8f1e155db4365838",
+        "3355": "53aaf2fd209cc4378efbc0326a99eec2d002c5b2b6da62f886c6fbb8f3e16284",
+        "4512": "c7fcac7afea4943456f617f66a3982b18236a53f1cbbd6e25e58270f5c4acdfc",
+        "5952": "378383d30124f196c5cfc5556163911335f327cf176046d71f224db5059ba37b",
+        "7067": "3e4edd38e759e3fc025c61ec3ea0d20414a14808d2c50a70f902ad000070b0ae"
+      }
+    },
+    {
+      "seed": 2030,
+      "policy": "frugal",
+      "days": 20,
+      "finished": false,
+      "ending": "hunger",
+      "commands": 1157,
+      "rejected": 37,
+      "acceptedWithoutTimeChange": 760,
+      "cashCents": 908500,
+      "checkpoints": 20,
+      "through": {
+        "602": "16625769726cfe3789d748e63ca6655268ae3b0e476482573550d34b6cde9f2e",
+        "1157": "e9e8eaf6a21df872975d85e3f56734755eb804fc801b43e25230f6df0a044ec6"
+      }
+    }
+  ],
+  "revisions": [
+    {
+      "commit": "c4fa50b",
+      "seed": "BRR-6B5E-631B-B073-51F7",
+      "policy": "prepared",
+      "reason": "接听货主来电消耗手机电量，第 4082、4083 步由充电 60 分钟付 6 元变为 61 分钟付 9 元。",
+      "previous": {
+        "cashCents": 149600,
+        "through": {
+          "4512": "648de52b47b783a7b07ce4f70be5b95b62b0b23205910cf5f57d45ba72753821",
+          "5952": "80a3da7df03895a47d1245ffcf1e287dbb0500d6fcd73514130f00faeedb8d44",
+          "7067": "eb4d5de5c89f837793c85c8b591b86176eff5882d3276d36c024bb77ba8a1b16"
+        }
+      }
+    }
+  ]
+}

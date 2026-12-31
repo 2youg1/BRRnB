@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const file of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + file + '.js')
-const { W, Power, Blocks, Purse, Charging } = globalThis
+const { W } = require('../src/core.ts')
+const { Power, Blocks, Purse, Charging } = globalThis
 
 function step(s, ...args) {
   const r = require('./mobile-service.js').play(s, ...args)

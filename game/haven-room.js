@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   let state,
     dispose,
     held = '',
@@ -30,7 +31,7 @@
       const i = (s.loc + W.day(s) + saying++) % tales.length
       word = tales[i]
     } else if (a === 'bottle')
-      word = s.flask?.sips
+      word = reachableFlask(s)?.sips
         ? '保温壶里剩 ' +
           s.flask.sips +
           ' 杯。' +

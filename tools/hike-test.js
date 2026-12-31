@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const f of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f)
-const { Hike: H, W, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Hike: H } = globalThis
 const transit = require('./transit-service')
 const base = W.step(W.create(2030), 'leave').s
 function start(loc = 7, minute = 1140, day = 1) {

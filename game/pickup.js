@@ -95,7 +95,8 @@
       return
     }
     assert(action === 'sign' && b === id && q.checked === q.lines.length, '还有东西没点清。')
-    if (Platform.collect(s, q, api)) delete s.pickupShift
+    Platform.collect(s, q, api)
+    delete s.pickupShift
   }
   function valid(s) {
     const p = s.pickupShift

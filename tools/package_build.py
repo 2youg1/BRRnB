@@ -17,7 +17,7 @@ def archive(folder, title, files):
             entry = zipfile.ZipInfo(title + "/" + name, (2026, 1, 1, 0, 0, 0))
             entry.create_system = 3
             entry.external_attr = (0o100755 if name == LAUNCHER else 0o100644) << 16
-            if path.suffix not in {".png", ".gif", ".mp3", ".woff2"}:
+            if path.suffix not in {".png", ".webp", ".gif", ".mp3", ".woff2"}:
                 entry.compress_type = zipfile.ZIP_DEFLATED
             with path.open("rb") as source, output.open(entry, "w") as member:
                 shutil.copyfileobj(source, member, 1024 * 1024)

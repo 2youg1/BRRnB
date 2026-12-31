@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const p of ['power', 'cargo', 'ledger', 'incidents', 'world']) require('../game/' + p + '.js')
-const { Platform: P, Provisions: I, Grocer: G, W } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Platform: P, Provisions: I, Grocer: G } = globalThis
 const roundtrip = (s) => JSON.parse(JSON.stringify(s))
 function at(z = 0, d = 1, h = 10) {
   const s = W.step(W.create(2030), 'leave').s
@@ -173,6 +173,31 @@ function temperature() {
   refuse(ticket, 'platform', 'takeout', { items: { [hot.id]: 1 } })
   console.log('Hot meals', sku, 'regular', q.min, q.fee, 'express', fast.min, fast.fee, 'coldest', peak)
 }
+function fittedDelivery() {
+  const start = at(5)
+  I.receive(start, I.item('d04'), 1)
+  Fabrics.buy(start, 'bag')
+  const order = mart(start, { mat: 1, d06: 1 })
+  const floor = { f: 'F', z: 0, turn: 0 }
+  const blocked = apply(order, 'fitout', { _tag: 'Install', t: 'bin', u: 12, v: 4, ...floor })
+  const ready = next(blocked, 'wait')
+  const returned = next(ready, 'collect')
+  assert.equal(returned.t, ready.t + P.orders(ready)[0].seconds)
+  assert.equal(returned.pickupShift, undefined)
+  assert.equal(returned.bedding, 'bag')
+  assert.deepEqual(returned.fitout, ready.fitout)
+  assert.equal(returned.heat, ready.heat)
+  assert.equal(P.orders(returned)[0].id, 1)
+  const saved = Slot.read(JSON.stringify(returned))
+  assert.ok(saved.state, saved.reason)
+  const moved = apply(saved.state, 'fitout', { _tag: 'Place', id: 1, u: 6, v: 18, ...floor })
+  const done = next(moved, 'collect')
+  assert.equal(done.bedding, 'mat')
+  assert.equal(done.heat, ready.heat + 1)
+  assert.equal(done.l.cash, ready.l.cash)
+  assert.equal(P.orders(done).length, 0)
+  assert.ok(Slot.read(JSON.stringify(done)).state)
+}
 function groceries() {
   const s = at(5)
   const items = { v03: 4, d06: 3 }
@@ -219,6 +244,7 @@ function groceries() {
 }
 checks()
 temperature()
+fittedDelivery()
 groceries()
 console.log(
   'Platform: quotes, admission, allocations, schedules, inventory, collection, reloading and hot food verified.'

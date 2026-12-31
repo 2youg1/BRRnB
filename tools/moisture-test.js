@@ -2,9 +2,8 @@
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-for (const name of ['cargo', 'power', 'ledger', 'incidents', 'city', 'fabrics', 'moisture', 'world'])
-  require('../game/' + name + '.js')
-const { W, Fabrics, Moisture: M } = globalThis
+const { W } = require('../src/core.ts')
+const { Fabrics, Moisture: M } = globalThis
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const ui = {

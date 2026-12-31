@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.WorldSeed) require('./seeds.js')
 
@@ -62,10 +63,10 @@
     return p ? Math.max(0, p.payload(s) + p.mass(key) * n - p.capacity(s)) : 0
   }
   function checkMass(s, key, n) {
-    if (excess(s, key, n)) throw Error('食袋已经装不下了。')
+    if (excess(s, key, n)) reject('食袋已经装不下了。')
   }
   function add(s, count, channel = 'local') {
-    if (!whole(count) || count < 1) throw Error('份数不对。')
+    if (!whole(count) || count < 1) reject('份数不对。')
     if (channel !== 'office') checkMass(s, 'meal', count)
     const p = ensure(s)
     const days = channel === 'local' && s.loc === 1 ? shortLife(s) : pick.meal.days

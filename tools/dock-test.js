@@ -1,9 +1,11 @@
 'use strict'
 const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
-for (const part of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + part + '.js')
-const { W, Dock, Cargo, Slot, Hydration, Tasks, Garage } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Dock, Cargo, Hydration, Tasks, Garage } = globalThis
 const { command, finish } = require('./dock-service.js')
+const V = require('../prototypes/cabin/layout.js')
+const { fitDeck, gearConflict } = require('../src/fit-space.ts')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const restore = (s) => {
   const saved = Slot.read(JSON.stringify(s))
@@ -57,6 +59,51 @@ function replay(s) {
   }
   return s
 }
+function printRun() {
+  const offer = job(4, 'print', 'removed', 'front')
+  Fabrics.buy(offer, 'mat')
+  const blank = V.empty()
+  const mat = { ...V.create(blank, 'mat', 'F'), u: 40, v: 18, fold: true }
+  offer.fitout = V.put(blank, mat)
+  const deck = fitDeck('thin', offer.bed, offer.locker, 1, undefined, offer.fitout)
+  assert.equal(deck.bed, null)
+  assert.equal(deck.free, 13 * 8 - 3 * 3.5 - 4 - 24)
+  assert.match(gearConflict('thin', 'upright', 'rear', undefined, offer.fitout), /工具箱/)
+  assert.match(gearConflict('thin', 'upright', 'none', 'tail', V.put(blank, { ...mat, v: 0 })), /尾架/)
+  assert.deepEqual(
+    fitDeck('long', 'upright', 'front', 1, undefined, offer.fitout),
+    Cargo.plan('upright', 'front', 1, 'long')
+  )
+  const start = step(offer, 'load')
+  const opened = act(start, 'open')
+  assert.match(reject(opened, 'dock', 'move', 'bed'), /三折床垫/)
+  assert.match(reject(opened, 'dock', 'move', 'locker'), /工具箱/)
+  const altered = clone(opened)
+  altered.fitout.items[0].u--
+  assert.equal(Dock.valid(altered), false)
+  delete altered.fitout
+  assert.equal(Dock.valid(altered), false)
+  const ordered = clone(opened)
+  ordered.fitout.items[0] = Object.fromEntries(Object.entries(mat).reverse())
+  assert.ok(Dock.valid(ordered))
+  let ready = opened
+  while (Dock.stage(Dock.board(ready)) !== 'push') ready = step(ready, ...command(ready))
+  const board = Dock.board(ready)
+  assert.match(Dock.fit(board, Dock.shape(2, 4, 0)), /三折床垫/)
+  assert.ok(!Dock.positions(board, 0).some((r) => r.x === 2 && r.y === 4))
+  const bump = restore(act(ready, 'push', '0.2.4.0'))
+  assert.equal(bump.t - ready.t, 120)
+  assert.equal(Dock.board(bump).boxes[0], null)
+  assert.match(Dock.board(bump).reply, /三折床垫/)
+  const loaded = replay(bump)
+  assert.equal(loaded.job.loadSpent, W.loadMin(offer, offer.job) + 2)
+  const unloading = arrival(loaded)
+  const done = replay(unloading)
+  assert.equal(done.workMinutes - unloading.workMinutes, 12)
+  assert.equal(done.t - unloading.t, 12 * 60)
+}
+
+printRun()
 const original = job(0, 'lock')
 reject(original, 'dock', 'open')
 reject(original, 'deliver')
@@ -159,7 +206,12 @@ const broken = clone(norm)
 broken.job.stow.pop()
 assert.equal(W.validSave(broken), false)
 const wrong = act(ready, 'push', first + '.0.0.0')
-reject(wrong, 'dock', 'push', second + '.2.1.0')
+const bump = act(wrong, 'push', second + '.2.1.0')
+assert.equal(bump.t, wrong.t + 120)
+assert.equal(bump.workMinutes, wrong.workMinutes + 2)
+assert.deepEqual(Dock.board(bump).boxes, Dock.board(wrong).boxes)
+assert.match(Dock.board(restore(bump)).reply, /号笼挡着/)
+reject(bump, 'dock', 'move', 'bed')
 const reversed = act(wrong, 'push', second + '.6.0.0')
 reject(reversed, 'dock', 'close')
 reject(reversed, 'dock', 'pull', String(first))
@@ -301,7 +353,72 @@ assert.ok(!resigned.job && !resigned.loaded && !resigned.dockShift)
 assert.ok(resigned.done.includes(start.job.id))
 reject(resigned, 'dock', 'quit')
 const crowded = job(4, 'move', 'flat', 'none')
-reject(crowded, 'load')
+const dockPaid = step(crowded, 'load')
+assert.equal(dockPaid.l.cash, crowded.l.cash - 100 * (crowded.job.cost + dockPaid.job.route.fee))
+assert.equal(Dock.board(dockPaid).plan.fits, false)
+reject(dockPaid, 'dock', 'move', 'bed')
+reject(dockPaid, 'move', 'bed')
+const open = act(dockPaid, 'open')
+reject(open, 'dock', 'move', 'locker')
+reject(open, 'dock', 'move', 'screen')
+reject(open, 'dock', 'move', 'bed.5')
+const stuck = clone(open)
+stuck.schedule.push({ key: '1-drawer', at: 0, until: W.D, variant: 0, type: 'drawer', major: false })
+const delayed = act(restore(stuck), 'move', 'bed')
+assert.equal(delayed.workMinutes - stuck.workMinutes, 105)
+assert.ok(delayed.cleared.includes('1-drawer'))
+const again = act(restore(delayed), 'move', 'bed')
+assert.equal(again.t - delayed.t, 600)
+assert.equal(again.bed, open.bed)
+assert.equal(again.l.cash, dockPaid.l.cash)
+const adjusted = act(restore(open), 'move', 'bed')
+assert.equal(adjusted.bed, 'folded')
+assert.equal(adjusted.workMinutes - open.workMinutes, 10)
+assert.equal(adjusted.t, open.t + 600)
+const startedLate = replay(adjusted)
+assert.equal(startedLate.job.loadSpent, W.loadMin(crowded, crowded.job) + 10)
+assert.equal(startedLate.l.cash, dockPaid.l.cash)
+assert.ok(Dock.manifest(restore(startedLate)).plan.fits)
+const abandon = act(restore(open), 'quit')
+assert.equal(abandon.l.cash, dockPaid.l.cash)
+assert.equal(abandon.job, null)
+for (const mutate of [
+  (s) => (s.bed = 'flat'),
+  (s) => (s.job.rig.bed = 'folded'),
+  (s) => (s.dockShift.steps.at(-1)[2] = 1),
+  (s) => s.dockShift.steps.at(-1).pop(),
+  (s) => s.dockShift.steps.pop(),
+]) {
+  const invalid = clone(adjusted)
+  mutate(invalid)
+  assert.equal(W.validSave(invalid), false, String(mutate))
+}
+for (const badMove of ['crate', 'none', '', '__proto__', undefined]) reject(crowded, 'move', badMove)
+
+const racked = job(4, 'move', 'roll', 'rear')
+let pushing = step(racked, 'load')
+while (Dock.stage(Dock.board(pushing)) !== 'push') pushing = step(pushing, ...command(pushing))
+const firstBox = step(pushing, ...command(pushing))
+reject(firstBox, 'dock', 'move', 'locker')
+const retracted = act(restore(firstBox), 'pull', String(Dock.board(firstBox).boxes.findIndex(Boolean)))
+const rearranged = act(restore(retracted), 'move', 'locker')
+assert.equal(rearranged.locker, 'front')
+assert.equal(rearranged.t - pushing.t, (4 + 4 + 10) * 60)
+const afterReturn = replay(rearranged)
+assert.equal(afterReturn.job.loadSpent, W.loadMin(racked, racked.job) + 18)
+assert.ok(Dock.manifest(restore(afterReturn)).plan.fits)
+assert.ok(replay(arrival(restore(afterReturn))).punches.length)
+const closingWindow = {
+  ...crowded,
+  t: crowded.job.deadline - 599,
+  lastMeal: crowded.job.deadline - 600,
+  lastRest: crowded.job.deadline - 1800,
+}
+const miss = step(closingWindow, 'move', 'bed')
+assert.equal(miss.bed, 'folded')
+assert.ok(miss.t >= crowded.job.deadline)
+assert.equal(miss.job, null)
+reject(miss, 'load')
 const folded = step(crowded, 'move', 'bed')
 const three = step(folded, 'load')
 const loaded = replay(three)

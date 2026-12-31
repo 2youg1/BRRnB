@@ -1,5 +1,7 @@
 ;(() => {
   'use strict'
+  const { gate, loadingFloor, apron, motion } = require('../src/dock-view.ts')
+  const { vehicleDock } = require('../src/vehicle-view.ts')
   const {
     ink,
     navy,
@@ -20,7 +22,6 @@
     hazard,
   } = DockYard
   const { wood, crate, topper, drawBand, buckle, ring, gauge, hand } = DockCases
-  const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
   const { round } = Math
   const name = (b) => b.number + ' 号 · ' + b.tag
   const rect = (x, y, w, h) => ({ x: round(x), y: round(y), w: round(w), h: round(h) })
@@ -92,178 +93,59 @@
     } else bevel(p, u, deskY, table, 5, '#a56843')
     m.waterJug = { x: waterX, y: deskY, k: waterScale }
   }
-  function miniature(p, m, van) {
-    const { paint: v } = m
-    const { x, y, w, h } = van
-    p.placed(x, y, w / 164, () => {
-      const r = round((h * 164) / w)
-      p.rect(5, 0, 52, r - 1, ink)
-      p.rect(7, 2, 47, r - 4, '#' + v.cab)
-      p.rect(9, 5, 43, r - 9, '#' + v.stripe)
-      p.rect(9, r * 0.2, 11, r * 0.61, navy)
-      p.rect(11, r * 0.23, 5, r * 0.54, steel)
-      p.rect(21, 4, 32, r - 8, '#' + v.cab)
-      for (let i = 29; i < 48; i += 5) p.rect(i, 7, 2, r - 14, '#f1e8cb4a')
-      p.shape(
-        [
-          8,
-          r * 0.23,
-          13,
-          r * 0.13,
-          25,
-          r * 0.09,
-          20,
-          r * 0.24,
-          20,
-          r * 0.73,
-          25,
-          r * 0.91,
-          13,
-          r * 0.87,
-          8,
-          r * 0.77,
-        ],
-        ink
-      )
-      p.shape(
-        [
-          10,
-          r * 0.24,
-          16,
-          r * 0.13,
-          22,
-          r * 0.12,
-          18,
-          r * 0.25,
-          18,
-          r * 0.74,
-          21,
-          r * 0.87,
-          16,
-          r * 0.86,
-          10,
-          r * 0.76,
-        ],
-        steel
-      )
-      p.shape([10, r * 0.32, 17, r * 0.25, 17, r * 0.7, 10, r * 0.74], navy)
-      p.line(11, r * 0.45, 17, r * 0.31, '#90c5ce', 2)
-      p.line(11, r * 0.72, 17, r * 0.58, '#76b2c353', 3)
-      for (const t of [r * 0.33, r * 0.63]) p.line(16, t, 11, t + r * 0.18, ink)
-      p.rect(23, r * 0.12, 2, r * 0.75, '#fff7c773')
-      p.rect(33, r * 0.42, 14, r * 0.18, '#' + v.stripe)
-      p.rect(35, r * 0.45, 10, r * 0.12, '#' + v.cab)
-
-      for (const b of [2, r - 3]) bevel(p, 12, b - 2, 7, 4, steel, 1)
-      for (const b of [8, r - 14]) bevel(p, 5, b, 4, 6, light, 1)
-      if (v.type === 'insulated') {
-        bevel(p, 39, 5, 12, r - 11, chrome)
-        for (let i = 7; i < r - 10; i += 4) p.rect(41, i, 7, 2, steel)
-      }
-    })
-  }
-  function truck(p, m) {
-    if (!m.paint) return
-    const { w, h } = p
-    const { portrait, front, paint: v } = m
-    const high = v.type === 'long',
-      cold = v.type === 'insulated'
-    const rx = high ? 218 : cold ? 202 : 188
-    const rw = cold ? 104 : high ? 113 : 109
-    m.door = rect(rx, 9, rw, high ? 135 : cold ? 131 : 114)
-    const width = rx + rw + 13,
-      height = m.door.h + 42
-    const base = front ? (m.order ? (portrait ? 0.562 : 0.674) : portrait ? 0.62 : 0.735) * h : m.floor + 4
-    const k = front
-      ? Math.min((w * 0.693) / width, (base - h * 0.146) / height)
-      : Math.min((w * 0.34) / width, (m.floor - 18) / height)
-    const x = round(front ? w * 0.391 - (width * k) / 2 : w * (portrait ? 0.529 : 0.405) - (width * k) / 2)
-    const y = round(base - height * k)
-    m.van = { x, y, k }
-    p.placed(x, y, k, () => {
-      DockYard.side(p, m)
-      const gate = m.door
-      const { x: g, y: b, w: u, h: d } = gate
-      p.rect(g + 1, b + 6, u - 2, d - 8, navy)
-      p.rect(g + 8, b + 18, u - 16, d - 36, ink)
-      p.shape([g, b + d, g + 18, b + d - 20, g + u - 18, b + d - 20, g + u, b + d], '#564c51')
-      for (let j = 0; j < 5; j++)
-        p.line(g + 5 + j * (u - 8) * 0.25, b + d, g + 19 + j * (u - 39) * 0.25, b + d - 20, steel)
-      for (const j of [g + 4, g + u - 10]) {
-        p.rect(j, b + 18, 5, d - 26, '#353f52')
-        for (let t = 25; t < d - 10; t += 5) p.rect(j + 1, b + t, 3, 2, ink)
-      }
-      p.rect(g + 21, b + 11, u - 42, 4, light)
-      p.halo(g + u / 2, b + 16, 54, '#f8b45d62')
-      if (m.p?.boxes.some(Boolean)) {
-        for (const [i, r] of [...m.p.boxes.entries()].filter((a) => a[1]).sort((a, b) => a[1].x - b[1].x)) {
-          const dx = g + 9 + (r.y / m.q.width) * (u - 18),
-            dy = b + 35 + (r.x / m.q.length) * (d - 80)
-          const span = (r.h / m.q.width) * (u - 18)
-          crate(p, m, dx, dy, span, d - 11 - (dy - b), i, true)
-          if (m.p.bands[i] !== -1) {
-            const loose = Dock.slack(m.p, i)
-            drawBand(p, dx + span * 0.63, dy + 3, dx + span * (loose ? 0.35 : 0.62), b + d - 12, 4)
-            buckle(p, dx + span * (loose ? 0.44 : 0.62), b + d - 24, 0.72)
-          }
-          stencil(p, dx + span * 0.32, b + d - 28, String(m.q.load[i].number), ink, paper, 11)
-        }
-      }
-      if (!front) DockYard.shutter(p, m, 1)
-    })
-    if (!front) return
+  function gateControls(m) {
+    if (!m.model) return
+    const { x, body, base, door, frame } = gate(m)
+    m.door = door
+    m.frame = frame
+    if (!m.front) return
+    const { x: dx, y: dy, h, w } = door
     if (m.order) {
-      const cy = y + (height - 41) * k
-      zone(m, 'nav:cargo', '整理货厢', x + 50 * k, cy, 78 * k, 58 * k, 'dk-cab', '整理货厢')
-      if (m.broken) {
-        const { x: u, y: v, h, w } = m.door
+      zone(m, 'nav:cargo', '整理货厢', x + body * 0.265, base - 9, 78, 42, 'dk-cab', '整理货厢')
+      if (m.broken)
         zone(
           m,
           'nav:workshop',
           '带着车钥匙去修尾门',
-          x + (u + w / 2) * k,
-          y + (v + h - 35) * k,
-          Math.max(54, 72 * k),
-          Math.max(41, 42 * k),
+          dx,
+          dy + h * 0.66,
+          Math.max(54, w * 0.73),
+          41,
           'dk-repair',
           '去修尾门'
         )
-      }
-    } else {
-      const jam = m.what === 'jam',
-        close = m.p.open
-      const go = jam ? 'nudge:' + m.p.jam : close ? m.what : m.p.shut ? 'close' : 'open'
-      const tag = jam ? '← 推箱角' : close ? '↓ 拉下尾门' : m.p.shut ? '锁门 →' : '↑ 掀开尾门'
-      const door = m.door
-      const dx = x + (door.x + door.w * 0.5) * k,
-        dy = y + (close ? door.y + 10 : door.y + door.h - (jam ? 6 : m.p.shut ? 30 : 14)) * k
-      zone(m, 'dock:' + go, tag, dx, dy, Math.max(62, door.w * 0.81 * k), Math.max(34, 39 * k), 'dk-handle', tag)
-      if (m.p.shut && !m.p.drop)
-        zone(
-          m,
-          'dock:reopen',
-          '再掀一次，检查织带',
-          dx,
-          y + (door.y + door.h * 0.29) * k,
-          Math.max(53, door.w * k * 0.68),
-          Math.max(30, door.h * k * 0.23),
-          'dk-check',
-          '再掀门'
-        )
-      if (close && !m.p.drop) {
-        zone(
-          m,
-          'dockview:adjust',
-          '回去查织带',
-          dx,
-          y + (door.y + door.h * 0.69) * k,
-          Math.max(51, door.w * k * 0.62),
-          Math.max(29, door.h * k * 0.38),
-          'dk-check',
-          '查织带'
-        )
-      }
+      return
     }
+    const jam = m.what === 'jam',
+      close = m.p.open
+    const go = jam ? 'nudge:' + m.p.jam : close ? m.what : m.p.shut ? 'close' : 'open'
+    const tag = jam ? '← 推箱角' : close ? '↓ 拉下尾门' : m.p.shut ? '锁门 →' : '↑ 掀开尾门'
+    const handleY = dy + h * (close ? 0.063 : jam ? 0.81 : m.p.shut ? 0.9 : 0.865)
+    zone(m, 'dock:' + go, tag, dx, handleY, Math.max(59, w * 0.86), Math.max(31, h * 0.24), 'dk-handle', tag)
+    if (m.p.shut && !m.p.drop)
+      zone(
+        m,
+        'dock:reopen',
+        '再掀一次，检查织带',
+        dx,
+        dy + h * 0.25,
+        Math.max(52, w * 0.74),
+        Math.max(28, h * 0.23),
+        'dk-check',
+        '再掀门'
+      )
+    if (close && !m.p.drop)
+      zone(
+        m,
+        'dockview:adjust',
+        '回去查织带',
+        dx,
+        dy + h * 0.69,
+        Math.max(52, w * 0.73),
+        Math.max(28, h * 0.26),
+        'dk-check',
+        '查织带'
+      )
   }
   function yard(p, m) {
     const { w, h, rect: fill } = p
@@ -386,7 +268,7 @@
       if (m.lid === i && !hold) square(p, up, gold)
       const over = d?.over === 'dock:stack:' + i
       crate(p, m, down.x, down.y, down.w, down.h, i, done, true)
-      if (over) square(p, down, d.index >= 0 && q.load[d.index].lid === i ? teal : red, true)
+      if (over) square(p, down, paper, true)
       const { x } = mid(down)
       stencil(p, x, down.y + down.h * 0.69, b.number + ' ' + q.kit[0], ink, paper, 12)
       stencil(p, x, down.y + down.h + 8, done ? '已配齐' : b.tag, done ? teal : gold)
@@ -401,139 +283,8 @@
       hand(p, d.x + 7, d.y + 5, 0.8, true)
     }
   }
-  function rails(p, m) {
-    const { q } = m
-    const d = m.deck
-    const { x, y, w, h } = d
-    const a = round(m.cell * 2.76)
-    p.ellipse(x + w * 0.38, y + h + 13, w * 0.65, 14, '#0a132773')
-    p.rect(x - a + 7, y + 5, w + a + 9, h + 12, ink)
-    miniature(p, m, rect(x - a, y + 4, a * 2.94, h - 6))
-    const frame = '#' + m.paint.box
-    const stripe = '#' + m.paint.stripe
-    bevel(p, x - 7, y - 12, w + 17, h + 24, frame, 3)
-    p.rect(x - 2, y - 3, w + 5, h + 6, ink)
-    for (const z of [y - 10, y + h + 5]) {
-      p.rect(x - 5, z, w + 13, 4, stripe)
-      p.rect(x - 5, z + 3, w + 13, 1, '#fff5e083')
-      for (let i = 0; i < q.length; i++) {
-        const at = x + i * m.cell
-        if (i % 3 === 0) bevel(p, at, z - 1, 9, 6, steel, 1)
-        bolt(p, at + 3, z + 1)
-      }
-      bevel(p, x + w - 5, z - 1, 12, 6, red, 1)
-      p.rect(x + w - 4, z, 8, 2, '#ff8660')
-    }
-    for (const j of [y + 4, y + h - 18]) {
-      bevel(p, x + w + 5, j, 5, 14, navy, 1)
-      p.rect(x + w + 6, j + 1, 3, 5, red)
-      p.rect(x + w + 6, j + 7, 3, 3, amber)
-      p.rect(x + w + 6, j + 11, 3, 2, light)
-    }
-    bevel(p, x + w + 9, y + h * 0.29, 9, h * 0.42, steel, 1)
-    hazard(p, x + w + 10, y + h * 0.29 + 2, 6, round(h * 0.42 - 5))
-    stencil(
-      p,
-      x + w * 0.5,
-      y - 21,
-      '车头 ← ' + q.length * 20 + ' × ' + q.width * 20 + ' cm → 尾门',
-      paper,
-      '#1b3049',
-      12
-    )
-    p.rect(x, y, w, h, m.s.liner ? '#597e8a' : '#734d3d')
-    for (let j = 0; j < h; j += 9) {
-      p.rect(x, y + j, w, 1, '#050e2899')
-      p.rect(x, y + j + 1, w, 1, '#ffc68766')
-      p.patch(x, y + j, w, 7, salt, w * 0.19, 8)
-    }
-    p.patch(x, y, w, h, salt, (w * h) / 25, 3, 2)
-  }
-  function bed(p, m) {
-    const { q, s } = m
-    if (q.bed) {
-      const { x, y, w, h } = m.area(q.bed)
-      const roll = s.bed === 'roll' || s.bed === 'bag'
-      bevel(p, x, y, w, h - 1, roll ? '#974638' : '#637687', 1)
-      p.rect(x + 2, y + 2, w - 3, h - 6, roll ? '#c16342' : '#a9b4b0')
-      for (let i = x + 6; i < x + w - 4; i += 8) {
-        p.rect(i, y + 1, 1, h - 3, '#03143148')
-        p.rect(i + 1, y + 1, 1, h - 3, '#ffe9b760')
-      }
-      if (w > h * 1.52) bevel(p, x + 3, y + 2, Math.min(24, w * 0.2), Math.max(h - 7, 3), paper, 1)
-      for (const i of [x + w * 0.26, x + w * 0.75]) p.rect(i, y, 3, h, navy)
-      if (w > 50) stencil(p, x + w / 2, y + h / 2, '寝具', paper, '#24324dea', 10)
-    }
-    if (q.rack) {
-      const { x, y, w, h } = m.area(q.rack)
-      const start = q.bed ? m.area(q.bed).x + m.area(q.bed).w : m.deck.x
-      for (let a = start; a < x - 7; a += 7) p.line(a, y + h - 1, a + 6, y + 1, '#f7b64f72', 2)
-      if (x - start > 82) stencil(p, x - 44, y + h / 2, '尾架挡道', paper, '#643320', 10)
-      bevel(p, x, y, w, h - 1, '#25616a', 1)
-      p.rect(x + 3, y + 3, w - 6, h - 7, '#182c43')
-      for (const dx of [4, w - 8]) bevel(p, x + dx, y + 4, 4, 4, tin, 1)
-      const u = x + w * (m.what === 'mat' || m.what === 'roll' ? 0.36 : 0.5),
-        v = y + h / 2
-      p.shape(
-        [u - 2, v - 8, u + 5, v - 8, u + 1, v - 2, u + 6, v - 2, u - 5, v + 9, u - 2, v + 2, u - 6, v + 2],
-        gold
-      )
-    }
-    if (q.locker) {
-      const { x, y, w, h } = m.area(q.locker)
-      bevel(p, x, y, w, h - 1, '#b85033', 1)
-      p.rect(x + 3, y + 2, w - 6, h - 4, '#db7143')
-      p.rect(x + 1, y + h * 0.5, w - 2, 2, '#562332')
-      for (const i of [x + 4, x + w - 8]) bevel(p, i, y + h * 0.5 - 2, 4, 6, tin, 1)
-      p.path(
-        [
-          x + w * 0.37,
-          y + h * 0.54,
-          x + w * 0.37,
-          y + h * 0.67,
-          x + w * 0.62,
-          y + h * 0.67,
-          x + w * 0.62,
-          y + h * 0.54,
-        ],
-        ink,
-        2
-      )
-    }
-  }
-  function cloth(p, m, portion) {
-    const { x, y, w, h } = m.deck
-    const edge = round((1 - portion) * w)
+  function waterMark(p, m) {
     const active = ['mat', 'roll', 'scrape'].includes(m.what)
-    if (portion > 0) {
-      p.rect(x + edge, y, w - edge, h, '#275979')
-      for (let i = 0; i < h; i += 4) {
-        p.rect(x + edge, y + i, w - edge, 1, '#81b1c845')
-        p.rect(x + edge, y + i + 2, w - edge, 1, '#08132f33')
-      }
-      p.clip([x + edge, y, x + w, y, x + w, y + h, x + edge, y + h], () => {
-        for (let j = 0; j < m.q.length; j++) {
-          const a = x + j * m.cell
-          p.rect(a, y, 1, h, '#1127408a')
-          p.rect(a + 1, y, 1, h, '#b9e0dc47')
-          for (let i = 0; i < m.q.width; i++) {
-            const b = y + i * m.cell
-            if (!j) p.rect(x, b, w, 1, '#091a3866')
-            p.rect(a, b, 2, 2, '#d4e3bf92')
-          }
-        }
-        p.fade(x, y, w, h, '#000c285e', '#4890b019')
-        if (m.p.drop && m.q.kit[2] === 'fish' && !m.s.liner) {
-          for (let i = 0; i < 19; i++) {
-            const b = y + 7 + ((i * i * 53) % (h - 14))
-            p.ellipse(x + 10 + ((i * 31) % (w - 20)), b, 4 + (i % 16), 2 + (i % 7), '#101d366b')
-            p.rect(x + 7 + ((i * 31) % (w - 20)), b, 5, 1, '#74d7e24e')
-          }
-        }
-      })
-      p.rect(x + edge, y, w - edge, 2, '#478b99')
-      p.rect(x + edge, y + h - 2, w - edge, 2, '#102c43')
-    }
     if (m.p.damp && active) {
       const { x: a, y: b } = mid(m.stain)
       for (let i = 0; i < 17; i++) {
@@ -544,37 +295,15 @@
       }
       if (m.what === 'scrape') p.shape([a + 18, b - 7, a + 33, b + 9, a + 11, b + 7], teal)
     }
-    bed(p, m)
-    if (active && m.what !== 'scrape') {
-      const a = x + clamp(edge, 5, w - 6)
-      bevel(p, a - 5, y - 2, 11, h + 4, '#398ab1')
-      p.rect(a - 3, y - 1, 2, h + 1, '#8acbd6')
-      p.rect(a + 2, y - 1, 1, h + 1, '#174263')
-      for (const b of [y + 3, y + h - 8]) bevel(p, a - 6, b, 13, 5, tin, 1)
-      const b = y + h * 0.5
-      bevel(p, a - 8, b - 13, 16, 26, navy, 1)
-      bevel(p, a - 3, b - 11, 7, 22, gold, 1)
-    }
   }
   function deck(p, m) {
     const { w, h } = p
     const { q, portrait, what } = m
     const mat = ['mat', 'roll', 'scrape'].includes(what)
-    const cell = Math.min(
-      ((portrait ? 0.958 : mat ? 0.827 : 0.598) * w) / (q.length + 4.3),
-      (h * (portrait ? (mat ? 0.41 : 0.275) : 0.446)) / q.width
-    )
-    const left = portrait
-      ? round((w - (q.length + 4) * cell) / 2)
-      : mat
-        ? round((w - (q.length + 4) * cell) / 2)
-        : round((w * 0.619 - (q.length + 4) * cell) / 2)
-    const y = round((portrait ? (mat ? 0.51 : 0.438) : 0.573) * h - (cell * q.width) / 2)
-    const x = round(left + 3 * cell)
-    m.deck = rect(x, y, q.length * cell, q.width * cell)
-    m.cell = cell
-    m.area = (r) => rect(x + r.x * cell, y + r.y * cell, r.w * cell, r.h * cell)
-    const boundary = round(y + q.width * cell + 20)
+    const grid = (m.grid = loadingFloor(m))
+    const { deck, cell, row, area, boundary } = grid
+    Object.assign(m, { deck, cell, row, area })
+    const { x, y } = deck
     const base = portrait ? boundary + 4 : round(h * 0.294)
     m.apron = portrait
       ? rect(w * 0.03, base, w * 0.94, h * 0.88 - base)
@@ -597,7 +326,24 @@
         buckle(p, a + 16, b + 16, 0.81)
       }
     }
-    rails(p, m)
+    const { length, width } = m.q
+    const tagY = Math.max(m.floor + 8, grid.top - 4)
+    stencil(
+      p,
+      x + deck.w * 0.46,
+      tagY,
+      '车头  ←  ' + length * 20 + ' × ' + width * 20 + ' cm  →  尾门',
+      paper,
+      navy,
+      11
+    )
+    for (const { item, label } of m.moves) {
+      const r = m.area(q[item])
+      const u = item === 'bed' ? r.x + Math.min(39, r.w * 0.5) : r.x + r.w * 0.5
+      const v = item === 'bed' ? r.y + 6 : r.y + r.h - 8
+      const a = item === 'locker' && r.x > x ? Math.min(u - 22, x + m.deck.w - 69) : Math.max(u + 20, x + 38)
+      zone(m, 'dock:move:' + item, (item === 'locker' ? '工具箱 · ' : '') + label, a, v, 65, 41, 'dk-gear', label)
+    }
     if (mat) {
       const { w: dx, h: dy } = m.deck
       const b = what === 'mat',
@@ -615,7 +361,7 @@
           b ? '← 铺开' : '卷起 →'
         )
       if (m.p.damp) {
-        const edge = (q.bed?.h ?? 0) * cell
+        const edge = (q.bed?.h ?? 0) * row
         m.stain = rect(x + dx * 0.65 - 23, y + edge + (dy - edge) * (q.stain ? 0.68 : 0.35) - 18, 46, 36)
         const u = mid(m.stain)
         const key = what === 'scrape' ? 'scrape' : 'wipe'
@@ -638,7 +384,7 @@
     }
     for (const [i, r] of m.p.boxes.entries()) {
       if (!r) continue
-      const area = m.area(r)
+      const area = m.grid.boxArea(r)
       const { x: a, y: b } = mid(area)
       const held = m.p.bands[i] !== -1
       const text = name(q.load[i]) + (held ? (Dock.slack(m.p, i) ? '，织带松' : '，已系紧') : '')
@@ -908,7 +654,7 @@
     p.line(x, y, x + 12, y + 10, amber, 4)
     p.line(x, y - 1, x + 11, y + 9, gold)
   }
-  function freight(p, m, d, fraction) {
+  function freight(p, m, d) {
     const { q, what, chosen, p: state } = m
     const moving = d?.kind === 'fork' || d?.kind === 'box' || d?.kind === 'pull'
     const id = moving ? d.index : chosen
@@ -916,52 +662,24 @@
     if (ghost) {
       const cursor = d?.cursor || m.cursor
       const r = m.area(cursor)
-      const problem = Dock.fit(state, cursor)
-      const c = problem ? '#ff7350' : teal
-      const end = m.deck.x + m.deck.w
-      for (const j of [r.y, r.y + r.h]) p.line(r.x, j, end, j, c, 2, 4)
-      p.rect(r.x, r.y, end - r.x, r.h, c + '44')
-      p.ctx.globalAlpha = 0.72
-      crate(p, m, r.x + 1, r.y + 2, r.w - 2, r.h - 3, id, true)
-      p.ctx.globalAlpha = 1
-      square(p, r, c)
-      stencil(p, mid(r).x, mid(r).y, (problem ? '受阻' : '推入') + q.load[id].number, ink, c, 11)
+      square(p, r, paper)
+      stencil(p, mid(r).x, mid(r).y, '推入 ' + q.load[id].number, ink, paper, 11)
     }
     for (const [i, b] of q.load.entries()) {
       const slot = state.boxes[i]
-      const r = slot ? m.area(slot) : m.carts[i]
-      if (!r) continue
-      const movingHere = moving && id === i
-      if (movingHere && !slot) continue
-      if (movingHere) p.ctx.globalAlpha = 0.4
-      const arrival = m.motion === 'push' && m.target === i && slot
-      const x = arrival ? r.x + (m.deck.x + m.deck.w - r.x - r.w * 0.65) * (1 - fraction) : r.x
-      if (slot) {
-        crate(p, m, x + 1, r.y + 1, r.w - 2, r.h - 3, i, true)
-        const tied = state.bands[i] >= 0
-        const loose = tied && Dock.slack(state, i)
-        const center = x + r.w * 0.5
-        if (tied) {
-          const X = x + r.w * 0.67
-          drawBand(p, X, r.y, X + (loose ? 7 : 0), r.y + r.h - 2, 4)
-          buckle(p, X + (loose ? 4 : 0), r.y + r.h * 0.61, Math.min(1, m.cell * 0.09))
-        }
-        const n = state.ratchet && tied && state.teeth[i] < 0 ? '挂钩' : loose ? '带松' : tied ? '已系' : b.tag
-        stencil(p, center, r.y + r.h * 0.31, String(b.number), ink, paper, 13)
-        stencil(p, center, r.y + r.h * 0.68, n, loose ? gold : tied ? teal : light, '#131d34d9', 10)
-      } else {
-        crate(p, m, r.x, r.y, r.w, r.h, i, true, true)
-        stencil(
-          p,
-          mid(r).x,
-          r.y + r.h * 0.66,
-          what === 'land' ? String(b.number) : b.number + ' ' + b.tag,
-          ink,
-          paper,
-          11
-        )
-      }
-      p.ctx.globalAlpha = 1
+      const r = slot ? m.grid.boxArea(slot) : m.carts[i]
+      if (!r || (moving && id === i && !slot)) continue
+      const badge =
+        slot && state.bands[i] >= 0
+          ? state.ratchet && state.teeth[i] < 0
+            ? '挂钩'
+            : Dock.slack(state, i)
+              ? '带松'
+              : '已系'
+          : b.tag
+      const text = String(b.number) + (what === 'land' && !slot ? '' : ' ' + badge)
+      const center = mid(r)
+      stencil(p, center.x, center.y + r.h * 0.29, text, slot ? paper : ink, slot ? '#09182bde' : paper, 11)
       if (i === id && !moving) square(p, r, gold)
     }
     if (m.hook) belt(p, m, d)
@@ -969,7 +687,6 @@
     if (moving && d.onDeck && ghost) hand(p, d.x + 9, d.y + 6, 0.83, true)
     else if (moving) {
       const size = round(Math.min(67, m.cell * 4.3))
-      crate(p, m, d.x - size * 0.5, d.y - size * 0.42, size, size * 0.84, id, true, true)
       stencil(p, d.x, d.y - 6, String(q.load[id].number), ink, paper)
       hand(p, d.x + size * 0.42, d.y + 2, 0.76, true)
     }
@@ -986,6 +703,8 @@
     const paint = Motorpool.paintwork(m.s),
       plate = Motorpool.current(m.s)
     const room = CampPixel.create(canvas, 593, w, h)
+    const hands = CampPixel.create(canvas.parentElement.querySelector('.dk-hands'), 319, w, h)
+    const host = canvas.parentElement.querySelector('.dk-van')
     const bg = document.createElement('canvas')
     const p = CampPixel.create(bg, m.zone * 701 + 113, w, h)
     const front = ['order', 'gate', 'jam'].includes(m.what) || (['close', 'shut'].includes(m.what) && !m.adjust)
@@ -1017,19 +736,26 @@
       deck: null,
       stain: null,
       squeegee: null,
-      van: null,
       paper: null,
       cat: null,
     })
     DockYard.shed(p, m)
     operator(p, m)
-    truck(p, m)
+    if (front || m.what === 'stack') gateControls(m)
     if (front) yard(p, m)
     else if (m.what === 'stack') shelf(p, m)
-    else deck(p, m)
+    else {
+      deck(p, m)
+      m.frame = apron(m, m.grid)
+    }
+    const update = m.model
+      ? vehicleDock(host, () => m.model, front ? 'gate' : m.what === 'stack' ? 'shed' : 'deck', m.still, m.frame)
+      : null
     function draw(t, d, f = 1) {
       const { ctx } = room
       ctx.drawImage(bg, 0, 0)
+      hands.ctx.clearRect(0, 0, w, h)
+      update?.(motion(m, d))
       DockYard.air(room, m, t)
       const c = m.clerk,
         j = m.waterJug
@@ -1042,38 +768,17 @@
       if (front) {
         const a = m.cat
         DockYard.cat(room, a.x, a.y, a.k, t, m.pet)
-        if (m.van) {
-          const closed = !m.p?.open
-          const pull = d?.kind === 'swipe' ? d.amount : 0
-          const jam = m.what === 'jam'
-          room.placed(m.van.x, m.van.y, m.van.k, () => {
-            const lock = m.p?.shut && d?.key !== 'reopen'
-            DockYard.shutter(room, m, jam ? 0.23 : lock ? 0 : closed ? pull : 1 - pull)
-            if (lock || m.broken) DockYard.latch(room, m, pull)
-            if (jam) {
-              const r = m.door,
-                k = m.p.jam
-              const x = r.x + r.w * 0.29 - pull * 27,
-                y = r.y + r.h - 29
-              crate(room, m, x, y, 51, 30, k, true)
-              drawBand(room, x + 16, y + 2, x + 7, y + 28)
-              stencil(room, x + 31, y + 11, String(m.q.load[k].number), ink, paper, 11)
-            }
-          })
-          if (d?.kind === 'swipe') hand(room, d.x + 5, d.y + 6, 1.08, true)
-        }
+        if (d?.kind === 'swipe') hand(hands, d.x + 5, d.y + 6, 1.08, true)
       } else if (m.what === 'stack') shelfFrame(room, m, d, f)
       else {
         const sliding = d?.kind === 'swipe' && ['mat', 'roll'].includes(d.key)
-        const amount = sliding ? d.amount : 0
-        const portion = m.p.mat ? 1 - amount : amount
-        cloth(room, m, portion)
+        waterMark(hands, m)
         if (m.squeegee) {
           const a = d?.kind === 'blade' ? d : m.squeegee
-          squeegee(room, a.x, a.y)
+          squeegee(hands, a.x, a.y)
         }
-        if (sliding || d?.kind === 'blade') hand(room, d.x + 8, d.y + 3, 0.86, true)
-        freight(room, m, d, f)
+        if (sliding || d?.kind === 'blade') hand(hands, d.x + 8, d.y + 3, 0.86, true)
+        freight(hands, m, d)
       }
     }
     draw(0)

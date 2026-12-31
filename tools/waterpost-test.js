@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const f of ['cargo', 'power', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + f + '.js')
-const { W, Waterpost: R, Hydration: Y, Provisions: P } = globalThis
+const { W, Slot } = require('../src/core.ts')
+const { Waterpost: R, Hydration: Y, Provisions: P } = globalThis
 const helper = require('./waterpost-service.js')
 const { H, D } = W
 const save = (s) => Slot.decode(JSON.stringify(s))

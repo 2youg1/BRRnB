@@ -634,7 +634,7 @@
     phone.style.setProperty('--qd-v', vp.height + 'px')
     phone.style.setProperty('--qd-top', vp.offsetTop + 'px')
   }
-  if (typeof document !== 'undefined') {
+  function bind() {
     let writing = false,
       ended = -Infinity
     const field = (e) => e.target.closest?.('.qd input') && !e.target.closest('[inert]')
@@ -709,6 +709,7 @@
     window.visualViewport?.addEventListener('scroll', resize)
   }
   globalThis.AskDesk = Object.freeze({
+    bind,
     view,
     act,
     valid,

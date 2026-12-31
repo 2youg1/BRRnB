@@ -1,0 +1,200 @@
+import type { FitPlan } from './fit-space'
+import type { Bedding, Locker } from './handling'
+import type { OpeningScene } from './calendar'
+
+export type Seed = number | string
+export type Scenario = 'start' | 'easy' | 'ice'
+export type StartSettings = { savings?: number; months?: number }
+export type WorldEvent = Readonly<{ at: number; title: string; text: string }>
+export type TrailEntry = Readonly<{
+  start: number
+  end: number
+  kind: 'meet' | 'work' | 'drive' | 'rest' | 'life'
+  from: number
+  to: number
+  label: string
+}>
+export type LedgerEntry = Readonly<
+  {
+    id: string
+    label: string
+    amount: number
+    at: number
+    advance?: number
+    notes?: number
+    channel?: string
+  } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
+>
+export type LedgerState = {
+  cash: number
+  notes?: number
+  debt: number
+  maturity: number
+  remainder: number
+  closedAt: number | null
+  contract: { id: string; principal: number; interest: number; rate: number; at: number } | null
+  bill?: { next: number; portion: number; retry: number; arrears: number } | null
+  pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
+  entries: LedgerEntry[]
+}
+type Meal = Readonly<{ at: number; label: string }>
+type Job = {
+  id: string
+  name: string
+  from: number
+  to: number
+  count: number
+  deadline: number
+  callAt?: number
+  replyBy?: number
+}
+export type Incident = Readonly<{
+  key: string
+  type: string
+  variant?: number
+  major: boolean
+  at: number
+  until: number
+}>
+export type WorldState = {
+  schema_version: 1
+  hero: string
+  seed: Seed
+  scenario: Scenario
+  mode: 'office' | 'city' | 'end'
+  prologue?: OpeningScene
+  story: number
+  played: number
+  relax: number
+  walked: number
+  first: boolean
+  sent: Record<string, number>
+  labor?: string
+  gear?: Record<string, boolean>
+  access?: { soil: number; addressUntil?: number }
+  berth?: { zone: number; at: number; paid: number; ready: number; notified: boolean }
+  civic?: { since: number; auto: boolean; settled: number; savings?: number; months?: number }
+  legacyPacked?: number
+  packingCarry?: number
+  firstMorning?: boolean
+  done: string[]
+  aiAccount?: { c?: { carried?: boolean }; m?: { carried?: boolean } }
+  curtain?: { hung: boolean; damp: number }
+  flask?: { apple?: boolean; sips: number; filled: number }
+  shift?: { zone: number; day: number; academy?: boolean }
+  bench?: {
+    step: number
+    segments: number
+    duration: number
+    command: string
+    job: { zone: number }
+    started: number
+    task: unknown
+    cab?: unknown
+  }
+  parcel?: { id: number; until: number } | null
+  faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
+  t: number
+  loc: number
+  seq: number
+  l: LedgerState
+  p: { capacity: number; charge: number; cycles: number; fullCharges: number; remainder: number }
+  subs: Record<string, { tier: number; until: number; days?: number }>
+  items: Record<string, boolean>
+  bed: Bedding
+  locker: Locker
+  fitout?: FitPlan
+  kitchen?: { boxes: { bowl?: string }[] }
+  portableRemainder?: number
+  pantry?: { box: boolean; bag: boolean }
+  provisions?: { goods: Record<string, { qty: number }>; cells: number }
+  odor: number
+  door: number
+  meals: number
+  heat: number
+  liner: boolean
+  job: Job | null
+  loaded: boolean
+  started: number
+  warmUntil: number
+  brightAt: number
+  blue: number
+  cold: number
+  chill?: number
+  exposureAt?: number
+  empty: number
+  rest: number
+  lastMeal: number
+  lastRest: number
+  nights: number
+  strain: number
+  effort: number
+  thermalReserve: number
+  workMinutes: number
+  travelMinutes: number
+  workDays: number[]
+  history: WorldEvent[]
+  trail: readonly TrailEntry[]
+  schedule: Incident[]
+  cleared: string[]
+  pressureTable: Readonly<{ key: string; at: number; until: number; permanent: boolean }>[]
+  eaten: Meal[]
+  readings: Meal[]
+  punches: Readonly<{ zone: number; day: number; at: number; gross: number; hit?: boolean }>[]
+  sleep: Readonly<{ d: number; text: string; at: number }>[]
+  palate?: readonly Readonly<{ at: number; parts: Readonly<Record<string, number>>; kcal: number }>[]
+  waypoint?: string
+  parking?: { hold?: unknown }
+  journey?: { ticket?: unknown }
+  cooking?: unknown
+  vendor?: { shift?: unknown }
+  barShift?: { customer?: unknown }
+  phoneOff?: boolean
+  forecourtShift?: { at: number; service: string; route?: unknown }
+  mobileShift?: { plan: string }
+  transitShift?: unknown
+  campShift?: { kind: string; minutes?: number; rest?: '' | 'seat' | 'bed'; head?: '' | 'front' | 'rear' }
+  hawkerShift?: { kind: string }
+  missedJobs?: string[]
+  inside?: { zone: number; floor: number; until?: number } | null
+  innRoom?: { until: number }
+  asleep?: boolean
+  streaming?: boolean
+  workshopShift?: { key: string }
+  missedCall?: number
+  garage?: { review?: unknown; type?: string }
+  failure: string
+  ending?: string
+}
+
+export type StepResult =
+  { s: WorldState; events: WorldEvent[]; error?: undefined } | { s: WorldState; events: []; error: string }
+
+export type SlotRead = { state: WorldState; reason: '' } | { state: null; reason: string }
+export type SlotStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> &
+  Partial<Pick<Storage, 'length' | 'key'>>
+type Preferences = Partial<Record<'sound' | 'still' | 'big' | 'neutral', boolean>>
+export interface OpenSlot {
+  readonly value: WorldState | null
+  readonly notice: string
+  write(state: WorldState, fresh?: boolean): boolean
+  abandon(): boolean
+  replaceImport(state: WorldState): { ok: boolean; reason: string }
+  preferences(): Preferences
+  configure(settings: Preferences): void
+  changed(event: { key: string | null }): boolean
+}
+export interface SlotApi {
+  readonly limit: number
+  open(store?: () => SlotStorage): OpenSlot
+  exportText(state: WorldState, share?: boolean): string
+  read(text: string): SlotRead
+  decode(text: string): WorldState | null
+}
+export interface SeedApi {
+  parse(value?: Seed): Seed
+  code(seed: Seed): string
+  valid(value: unknown): value is Seed
+  at: (seed: Seed, index: number, channel?: string, ...keys: Seed[]) => number
+  stream(seed: Seed, channel: string, ...keys: Seed[]): (size: number) => number
+}

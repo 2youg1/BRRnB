@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   const A = WaterpostArt,
     R = Waterpost
   const local = [
@@ -542,7 +543,7 @@
             hit('drain', ':drain', '倒掉杯里的水，重新接水', w * 0.112, cm, slim ? 55 : 83, 49, '倒掉', 'tag')
           hit('drip', ':pour:5', '小阀，接五毫升', w * 0.112, counter - 32, slim ? 52 : 78, 50, '小口', 'tag', 16)
         }
-        if (bottle || (s.flask && !s.flask.sips)) {
+        if (bottle || (reachableFlask(s) && !s.flask.sips)) {
           const label = bottle ? (slim ? '接杯' : '接杯水') : '续壶 ¥2'
           hit(
             'switch',
