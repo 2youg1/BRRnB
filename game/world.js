@@ -2,6 +2,7 @@ module.exports = (() => {
   'use strict'
   require('../src/rules.ts')
   const { createStep } = require('../src/step.ts')
+  const { createSaveRules } = require('../src/save.ts')
   const { createClock } = require('../src/clock.ts')
   const { WorldSeed } = globalThis
 
@@ -1460,342 +1461,79 @@ module.exports = (() => {
     }
   }
   const planPrice = (s, k, tier, days) => subscription(s, k, tier, days)?.amount / 100
-  function validSubscriptions(s) {
-    return Object.entries(s.subs).every(
-      ([k, v]) =>
-        v &&
-        Object.hasOwn(plans, k) &&
-        Number.isSafeInteger(v.tier) &&
-        !!plans[k][v.tier - 1] &&
-        terms.some(
-          (it) =>
-            it.days === (v.days === undefined ? 7 : v.days) &&
-            Number.isSafeInteger(v.until) &&
-            v.until >= 0 &&
-            v.until <= s.t + it.days * D
-        )
-    )
-  }
-  function restore(s) {
-    if (!s || s.schema_version !== 1) return s
-    if (s.items?.photo) {
-      delete s.items.photo
-      if (s.mode === 'office' && !s.prologue) s.packingCarry = 4
-    }
-    if (s.photos && Array.isArray(s.history)) s.history = s.history.filter((e) => e.title !== '合照背面')
-    if (s.photos && Array.isArray(s.trail))
-      for (const row of s.trail) if (row.label === '合照背面') row.label = '歇了一会儿'
-    delete s.photos
-    delete s.photoDay
-    const p = s.metabolism
-    if (
-      s.hydration?.urge === undefined &&
-      p?.waterAt === undefined &&
-      Number.isFinite(p?.dose) &&
-      p.dose > 0 &&
-      p.dose < 1 &&
-      p.drinkAt > 0 &&
-      p.ban <= s.t &&
-      s.lastRest > p.drinkAt
-    )
-      p.dose = 0
-    if (s.sleep === undefined) s.sleep = []
-    Ledger.restore(s.l, s.t)
-    Benefits.restore(s)
-    Garage.restore(s)
-    if (s.airwave && s.airwaveShift && Parking.impounded(s)) delete s.airwaveShift
-    Bench.restore(s)
-    Hawker.restore(s)
-    if (
-      s.mode === 'office' &&
-      s.started === 9.5 * H &&
-      (!s.prologue || s.prologue === true) &&
-      s.legacyPacked === undefined
-    ) {
-      s.legacyPacked = Object.keys(s.items || {}).length
-      s.firstMorning = true
-    }
-    if (s.prologue === true) {
-      delete s.prologue
-      delete s.claimed
-      s.firstMorning = true
-    }
-    if (Array.isArray(s.history))
-      for (const event of s.history) if (event?.title === '夜航来信') event.title = '林檎来信'
-    return Winter.restore(s)
-  }
-  function journalValid(s) {
-    const time = (at) => Number.isSafeInteger(at) && at >= 0 && at <= s.t
-    const location = (z) => Number.isInteger(z) && !!zones[z]
-    const dated = (d) => Number.isInteger(d) && d >= 1 && d <= day(s)
-    const meal = (e) => e && time(e.at) && typeof e.label === 'string'
-    return (
-      Array.isArray(s.sleep) &&
-      s.sleep.every((r) => r && time(r.at) && dated(r.d) && typeof r.text === 'string') &&
-      Array.isArray(s.workDays) &&
-      s.workDays.every(dated) &&
-      Array.isArray(s.eaten) &&
-      s.eaten.every(meal) &&
-      Array.isArray(s.readings) &&
-      s.readings.every(meal) &&
-      Array.isArray(s.done) &&
-      s.done.every((id) => typeof id === 'string') &&
-      (s.punches === undefined ||
-        (Array.isArray(s.punches) &&
-          s.punches.every(
-            (r) => r && time(r.at) && dated(r.day) && location(r.zone) && Number.isFinite(r.gross)
-          ))) &&
-      Array.isArray(s.history) &&
-      s.history.every((e) => e && time(e.at) && typeof e.title === 'string' && typeof e.text === 'string') &&
-      (s.trail === undefined ||
-        (Array.isArray(s.trail) &&
-          s.trail.every(
-            (r) =>
-              r &&
-              time(r.start) &&
-              time(r.end) &&
-              r.start < r.end &&
-              location(r.from) &&
-              location(r.to) &&
-              typeof r.label === 'string' &&
-              ['meet', 'work', 'drive', 'rest', 'life'].includes(r.kind)
-          ))) &&
-      Array.isArray(s.schedule) &&
-      s.schedule.every(
-        (e) =>
-          e &&
-          Object.hasOwn(stories, e.type) &&
-          Number.isInteger(e.variant ?? 0) &&
-          !!stories[e.type][e.variant ?? 0] &&
-          typeof e.major === 'boolean' &&
-          Number.isInteger(e.at) &&
-          e.at >= 0 &&
-          e.at < W.end &&
-          Number.isInteger(e.until) &&
-          e.until > e.at &&
-          e.until <= W.end + D &&
-          typeof e.key === 'string' &&
-          /^[0-9]+-[a-z]+$/.test(e.key)
-      ) &&
-      Array.isArray(s.cleared) &&
-      s.cleared.every((k) => typeof k === 'string')
-    )
-  }
-  function validSave(state) {
-    try {
-      if (
-        Object.hasOwn(state, 'workZone') ||
-        /[<>]/.test(JSON.stringify(state)) ||
-        state.schema_version !== 1 ||
-        !Number.isInteger(state.t) ||
-        state.t < 0 ||
-        state.t > W.end ||
-        !WorldSeed.valid(state.seed) ||
-        !Number.isSafeInteger(state.seq) ||
-        state.seq < 0 ||
-        state.seq === Number.MAX_SAFE_INTEGER ||
-        !Number.isInteger(state.loc) ||
-        !zones[state.loc] ||
-        (state.waypoint !== undefined && !Places.get(state.waypoint)) ||
-        !['office', 'city', 'end'].includes(state.mode) ||
-        !Number.isSafeInteger(state.l?.cash) ||
-        !journalValid(state) ||
-        (state.mode === 'end') !== (state.t === W.end || !!state.failure) ||
-        (state.failure !== undefined && typeof state.failure !== 'string') ||
-        !state.subs ||
-        typeof state.subs !== 'object' ||
-        Array.isArray(state.subs) ||
-        typeof state.loaded !== 'boolean' ||
-        (state.loaded && !state.job) ||
-        !Array.isArray(state.l.entries) ||
-        !Array.isArray(state.l.pending) ||
-        !Object.keys(state.items).every((k) => Object.hasOwn(offices, k) || k === 'curtain') ||
-        !Number.isFinite(power(state).usable) ||
-        (state.missedJobs !== undefined &&
-          (!Array.isArray(state.missedJobs) ||
-            state.missedJobs.length > 64 ||
-            !state.missedJobs.every(
-              (id) => typeof id === 'string' && /^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/.test(id)
-            ))) ||
-        (state.missedCall !== undefined &&
-          (!Number.isSafeInteger(state.missedCall) || state.missedCall < 0 || state.missedCall > state.t)) ||
-        ((state.job?.callAt !== undefined || state.job?.replyBy !== undefined) &&
-          (state.loaded ||
-            !Number.isSafeInteger(state.job.callAt) ||
-            !Number.isSafeInteger(state.job.replyBy) ||
-            state.job.callAt < 0 ||
-            state.job.callAt >= state.job.replyBy ||
-            state.job.replyBy > state.job.deadline ||
-            state.job.replyBy <= state.t ||
-            state.job.replyBy - state.job.callAt > 1800)) ||
-        (state.job &&
-          (!zones[state.job.from] ||
-            !zones[state.job.to] ||
-            !/^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/.test(state.job.id)))
-      )
-        throw Error()
-      if ((state.hero !== undefined && state.hero !== '享平') || (state.prologue && state.mode !== 'office'))
-        throw Error()
-      if (
-        state.prologue !== undefined &&
-        (!Object.hasOwn(openingMinutes, state.prologue) ||
-          !state.firstMorning ||
-          state.t !== openingMinutes[state.prologue] * 60)
-      )
-        return false
-      if (state.firstMorning !== undefined && (state.firstMorning !== true || state.mode !== 'office'))
-        return false
-      if (
-        ['call', 'reply'].includes(state.prologue) &&
-        (!state.aiAccount?.c?.carried || !state.aiAccount?.m?.carried)
-      )
-        return false
-      if (
-        state.mode === 'office' &&
-        !state.prologue &&
-        (state.t < officeStart * 60 || state.t > officeClosing * 60)
-      )
-        return false
-      if (!Object.values(state.items).every((v) => v === true)) return false
-      if (state.flask && state.flask.apple !== undefined && state.flask.apple !== true) return false
-      if (
-        state.flask &&
-        (!state.items.flask ||
-          !Number.isInteger(state.flask.sips) ||
-          state.flask.sips < 0 ||
-          state.flask.sips > 2 ||
-          !Number.isSafeInteger(state.flask.filled) ||
-          state.flask.filled < 0 ||
-          state.flask.filled > state.t)
-      )
-        return false
-      if (!validSubscriptions(state)) return false
-      if (
-        !Repose.valid(state) ||
-        !LocalHeat.valid(state) ||
-        !CabinAir.valid(state) ||
-        !Clinic.valid(state) ||
-        !Conditioning.valid(state) ||
-        !Solvency.valid(state) ||
-        !Complications.valid(state) ||
-        !AskDesk.valid(state) ||
-        !Energy.valid(state) ||
-        !Exposure.valid(state) ||
-        !Benefits.valid(state) ||
-        !Kitchen.valid(state) ||
-        !Rhinitis.valid(state) ||
-        !Vendor.valid(state) ||
-        !Resale.valid(state) ||
-        !Platform.valid(state) ||
-        !Outfit.valid(state) ||
-        !AIAccount.valid(state) ||
-        !Habits.valid(state) ||
-        !Venues.valid(state) ||
-        !Metabolism.valid(state) ||
-        !Grocer.valid(state) ||
-        !Provisions.valid(state) ||
-        !Retrofit.valid(state) ||
-        !Bench.valid(state) ||
-        !Checkout.valid(state) ||
-        !Workload.valid(state) ||
-        !Stalls.valid(state) ||
-        !Admission.valid(state) ||
-        !Pressures.valid(state) ||
-        !Winter.valid(state) ||
-        !Dispatch.valid(state) ||
-        !StreetCat.valid(state) ||
-        !Purse.valid(state) ||
-        !Power.valid(state) ||
-        !Linqin.valid(state) ||
-        !Charging.valid(state) ||
-        !Frost.valid(state) ||
-        !Garage.valid(state) ||
-        !Supply.valid(state) ||
-        !Pantry.valid(state) ||
-        !Parking.valid(state) ||
-        !Journey.valid(state)
-      )
-        return false
-      if (
-        !Library.valid(state) ||
-        !Moisture.valid(state) ||
-        !Fabrics.valid(state) ||
-        !Physiology.valid(state) ||
-        (state.thermalReserve !== undefined &&
-          !(Number.isFinite(state.thermalReserve) && state.thermalReserve >= 0 && state.thermalReserve <= 1))
-      )
-        return false
-      Cargo.plan(state.bed, state.locker, 0, Garage.model(state))
-      W.issues(state)
-      W.orders(state)
-      W.feelings(state)
-      const { curtain, shift, bench, inside, parcel } = state
-      if (
-        curtain &&
-        (!state.items.curtain ||
-          typeof curtain.hung !== 'boolean' ||
-          !Number.isInteger(curtain.damp) ||
-          curtain.damp < 0 ||
-          curtain.damp > 4)
-      )
-        return false
-      if (inside && (inside.zone !== state.loc || !Blocks.hubs[inside.zone]?.floors[inside.floor])) return false
-      if (
-        shift &&
-        (state.loaded ||
-          shift.zone !== state.loc ||
-          !Number.isInteger(shift.day) ||
-          shift.day > day(state) ||
-          (shift.academy && shift.zone !== Academy.plan(state).zone))
-      )
-        return false
-      if (shift?.academy && !Academy.valid(shift)) return false
-      if (bench && state.mode !== 'end') {
-        if (
-          !Number.isInteger(bench.step) ||
-          bench.step < 0 ||
-          bench.step >= bench.segments ||
-          !Number.isInteger(bench.duration) ||
-          bench.duration <= 0 ||
-          bench.segments !== Bench.segments(bench.duration)
-        )
-          return false
-        if (
-          !['clockin', 'clockout', 'academy', 'patrol', 'deliver'].includes(bench.command) ||
-          bench.job.zone !== state.loc
-        )
-          return false
-        if (bench.command === 'deliver' ? !state.job || !state.loaded : !shift) return false
-        if (!Number.isInteger(bench.started) || bench.started > state.t) return false
-        if (JSON.stringify(bench.task) !== JSON.stringify(Bench.current(state, bench))) return false
-      }
-      if (
-        parcel &&
-        (Faces.all[parcel.id]?.kind !== 'errand' ||
-          !Number.isInteger(parcel.until) ||
-          state.faces?.[parcel.id]?.[0]?.status !== 'carrying')
-      )
-        return false
-      for (const [id, actions] of Object.entries(state.faces || {})) {
-        const p = Faces.all[id]
-        if (!p || !Array.isArray(actions) || actions.length > (p.chapters?.length || 1)) return false
-        if (
-          actions.some(
-            (entry, j) =>
-              !Number.isInteger(entry.at) ||
-              !Number.isInteger(entry.index) ||
-              entry.index < 0 ||
-              entry.index >= (p.chapters?.[j].choices.length || 2) ||
-              typeof entry.reply !== 'string'
-          )
-        )
-          return false
-      }
-      return true
-    } catch {
-      return false
-    }
-  }
+  const { restore, validSave } = createSaveRules({
+    zones,
+    plans,
+    terms,
+    offices,
+    stories,
+    power,
+    issues,
+    orders,
+    feelings,
+    WorldSeed,
+    Places,
+    Ledger,
+    Benefits,
+    Garage,
+    Parking,
+    Bench,
+    Hawker,
+    Winter,
+    Cargo,
+    Blocks,
+    Academy,
+    Faces,
+    validators: [
+      Repose,
+      LocalHeat,
+      CabinAir,
+      Clinic,
+      Conditioning,
+      Solvency,
+      Complications,
+      AskDesk,
+      Energy,
+      Exposure,
+      Benefits,
+      Kitchen,
+      Rhinitis,
+      Vendor,
+      Resale,
+      Platform,
+      Outfit,
+      AIAccount,
+      Habits,
+      Venues,
+      Metabolism,
+      Grocer,
+      Provisions,
+      Retrofit,
+      Bench,
+      Checkout,
+      Workload,
+      Stalls,
+      Admission,
+      Pressures,
+      Winter,
+      Dispatch,
+      StreetCat,
+      Purse,
+      Power,
+      Linqin,
+      Charging,
+      Frost,
+      Garage,
+      Supply,
+      Pantry,
+      Parking,
+      Journey,
+      Library,
+      Moisture,
+      Fabrics,
+      Physiology,
+    ],
+  })
   const step = createStep({
     physical,
     action,

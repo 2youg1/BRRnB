@@ -50,6 +50,23 @@ export type WorldState = {
   scenario: Scenario
   mode: 'office' | 'city' | 'end'
   prologue?: string
+  firstMorning?: boolean
+  done: string[]
+  aiAccount?: { c?: { carried?: boolean }; m?: { carried?: boolean } }
+  curtain?: { hung: boolean; damp: number }
+  flask?: { apple?: boolean; sips: number; filled: number }
+  shift?: { zone: number; day: number; academy?: boolean }
+  bench?: {
+    step: number
+    segments: number
+    duration: number
+    command: string
+    job: { zone: number }
+    started: number
+    task: unknown
+  }
+  parcel?: { id: number; until: number }
+  faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
   t: number
   loc: number
   seq: number
@@ -103,7 +120,7 @@ export type WorldState = {
   campShift?: unknown
   hawkerShift?: { kind: string }
   missedJobs?: string[]
-  inside?: { floor: number; until?: number } | null
+  inside?: { zone: number; floor: number; until?: number } | null
   innRoom?: { until: number }
   asleep?: boolean
   streaming?: boolean

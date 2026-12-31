@@ -22,8 +22,6 @@ export type {
 interface Simulation {
   create(input?: Seed, scenario?: Scenario, opening?: boolean, settings?: StartSettings): WorldState
   begin(seed?: Seed, scenario?: Scenario, settings?: StartSettings): WorldState
-  restore(state: unknown): unknown
-  validSave(state: unknown): boolean
 }
 
 export const W = runtime as Omit<typeof runtime, keyof Simulation> & Simulation

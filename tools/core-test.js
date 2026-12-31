@@ -117,3 +117,28 @@ assert.equal(trail.end, W.end)
 assert.equal(W.step(interrupted.s, 'wait', 30).s, interrupted.s)
 assert.deepEqual(touches, [])
 console.log('Simulation · rejected payments roll back, last-second wages settle and programming errors surface')
+
+const legacy = structuredClone(office)
+legacy.t += 4 * 60
+legacy.items.photo = true
+legacy.photos = 1
+legacy.photoDay = 1
+delete legacy.sleep
+legacy.history.push(
+  { at: legacy.t, title: '合照背面', text: '旧记录' },
+  { at: legacy.t, title: '夜航来信', text: '天气' }
+)
+const upgraded = Slot.read(JSON.stringify(legacy))
+assert.ok(upgraded.state, upgraded.reason)
+assert.equal(upgraded.state.packingCarry, 4)
+assert.equal(upgraded.state.items.photo, undefined)
+assert.equal(upgraded.state.history.at(-1).title, '林檎来信')
+assert.ok(!upgraded.state.history.some((entry) => entry.title === '合照背面'))
+assert.deepEqual(upgraded.state.sleep, [])
+assert.deepEqual(W.restore(structuredClone(upgraded.state)), upgraded.state)
+assert.equal(W.step(upgraded.state, 'leave').s.t, W.officeClosing * 60)
+assert.equal(W.validSave({ ...upgraded.state, schema_version: 2 }), false)
+assert.equal(W.validSave({ ...upgraded.state, history: [{ at: W.end, title: '', text: '' }] }), false)
+assert.equal(W.validSave({ ...upgraded.state, trail: [{ start: 1, end: 0 }] }), false)
+assert.deepEqual(touches, [])
+console.log('Simulation · old office packing time and journal migration survive a second restore')
