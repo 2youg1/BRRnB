@@ -3,19 +3,14 @@ import { day, end, H, minute, when } from './calendar.ts'
 import { articles, find, groups } from './catalogue.ts'
 import { assertRule } from './rejection.ts'
 import type { createSources } from './sources'
+import type { BlocksApi } from './blocks'
 import type { WorldState } from './state'
 
 type PageUI = {
   row(action: string, title: string, detail: string, value?: string, icon?: string): string
   note(text: string): string
 }
-type LibraryDesk = {
-  here(s: WorldState, z: number): number
-  plan(
-    s: WorldState,
-    z: number,
-    floor: number
-  ): { reason: string; reading: string; finish: number; peak: boolean }
+type LibraryDesk = Pick<BlocksApi, 'here' | 'plan'> & {
   draft(s: WorldState, id: string): number
   margin(s: WorldState, id: string, row: PageUI['row']): string
 }

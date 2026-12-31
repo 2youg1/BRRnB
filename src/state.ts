@@ -233,6 +233,8 @@ export type WorldState = Wardrobe & {
   localHeat?: LocalHeatState
   packUntil?: number
   galleyShift?: GalleyShift
+  docks?: Record<number, number>
+  stubs?: Record<string, number>
   failure: string
   ending?: string
 }
