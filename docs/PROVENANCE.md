@@ -37,7 +37,7 @@
 - [交班小摊](HAWKER.md)的摊车、摊主、候餐人、灯笼、轮轴、饮水机、锅火与盒饭由项目内[像素绘图代码](../game/hawker-art.js)和[实物交互](../game/hawker-room.js)绘制，沿用本作[像素画笔](../game/camp-pixel.js)、各区街景图和[拟音](../game/foley.js)。
 
 - [站棚、两侧公交、车厢、读卡机、旅客和过街路口](../game/transit-art.js)由项目内[像素画笔](../game/camp-pixel.js)绘制。车窗与街口远景取自本作各街区的街景图。车号和时刻表依照游戏路网生成。脚步、刷卡、车门和停车铃复用项目已有[拟音](../game/foley.js)。
-- [街口车辆](../game/road-art.js)和[货厢俯视图](../game/cargo.js)使用本项目的像素绘图代码。车漆与旧厂徽取自[虚构车源](../game/motorpool.js)，公交保留独立涂装。
+- [街口车辆](../game/road-art.js)、[货厢俯视图](../game/cargo.js)和[货厢试摆](../src/cargo.ts)使用本项目的原创像素绘图代码。停车位、车辙、厢灯、货笼轮廓和笼签均由程序绘制。车漆与旧厂徽取自[虚构车源](../game/motorpool.js)，公交保留独立涂装。
 - [街口步道](../game/curb.js)的积雪、铺砖、行人、停车表、路障、指路牌、钥匙、货笼和面摊由本项目用 SVG 按像素绘制。远处街景沿用各区原有街道图。
 
 - 游戏逻辑、SVG 地标、街景组件、车厢、界面与调频噪声在本项目中编写。游戏离线运行，地图、音乐与字体均随游戏提供。
@@ -61,7 +61,7 @@
 
 - 两家洗衣店和劳务合作点由项目内的[像素绘图](../game/laundry-art.js)和[操作台](../game/laundry-bench.js)绘制。洗护员、顾客、机具、工具、窗外列车、刺绣和布艺均为本项目原创。窗景沿用对应的街区像素画，声音沿用项目拟音。
 
-- [货棚、装卸工、猫和货车](../game/dock-yard.js)、[货物、推车、织带与棘轮](../game/dock-cases.js)以及[装卸现场](../game/dock-art.js)都由项目内原创像素绘图代码生成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../game/cargo.js)和已有[拟音](../game/foley.js)。
+- [货棚、装卸工、猫和货车](../game/dock-yard.js)、[货物、推车、织带与棘轮](../game/dock-cases.js)以及[装卸现场](../game/dock-art.js)都由项目内原创像素绘图代码生成。沿用街区远景、[车行涂装与车标](../game/motorpool.js)、[货厢尺寸与障碍](../game/cargo-space.js)和已有[拟音](../game/foley.js)。
 - [停车场](../game/camp-art.js)、[倒车镜与仪表](../game/camp-steer.js)和[车窗、票据、铺位](../game/camp-cab.js)以项目的街景图集为远景，用[原创像素绘图](../game/camp-pixel.js)绘制厢车、站房、灯具、值守员、班车和寝具。[风雪与灯光](../game/camp-life.js)按现场风力、天气和操作逐帧绘制。挪车、拉手刹、挂帘与刮霜使用[既有拟音](../game/foley.js)，没有新增外部图像或录音。
 
 - [街角自提柜](PICKUP.md)的骑手、电动车、柜门、封条、隔板和取件联由项目内[像素绘图](../game/pickup-art.js)和[场景](../game/pickup-room.js)原创。远景沿用所在街区，实物沿用[货架图样](../game/aisle.js)，通知、拉锁与拆包沿用项目[拟音](../game/foley.js)。
