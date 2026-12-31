@@ -195,7 +195,7 @@ function drink(s: State, v: Drink, taste: number) {
   if (p.dose >= 26) h.hangover = s.t + Math.min(24, 10 + Math.floor(p.dose / 5)) * H
 }
 export function createHabits(deps: Dependencies) {
-  function aftermath(s: Drinker, api: Actions) {
+  function aftermath(s: Drinker, api: Pick<Actions, 'advance' | 'weather' | 'note'>) {
     const { dose, drinkAt } = s.metabolism
     const draw = deps.stream(s.seed, 'habits.drink', drinkAt, s.loc)
     const excess = clamp((dose - 55) / (deps.maxDose - 55))

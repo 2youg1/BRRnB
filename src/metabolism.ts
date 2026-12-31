@@ -20,6 +20,7 @@ type State = WorldState & {
   barShift?: { phase?: string; id?: string }
 }
 type Food = {
+  name?: string
   id?: string
   kind?: string
   group?: string
@@ -36,6 +37,8 @@ type Food = {
   alcohol?: number
   nutrients: Nutrients
 }
+type Drink = Food & { alcohol: number; grams: number }
+const isDrink = (entry: Food | null): entry is Drink => !!entry?.alcohol && entry.grams !== undefined
 type Portion = { entry?: Food | null; side?: boolean; pulp?: number }
 type Events = { note?(s: State, title: string, text: string): void }
 type Cost = { busy: boolean; base: number; cold: number }
@@ -46,11 +49,14 @@ type Dependencies = {
     suggestion: (s: State) => string
     level(s: State): number
     valid(s: State): boolean
-    taste(s: State, label: string, entry: Food | null, n: Nutrients): { loss: number; used: boolean }
+    taste(s: State, label: string, entry: Food | undefined, n: Nutrients): { loss: number; used: boolean }
   }
-  Habits: { warmth(s: State): number; drink(s: State, entry: Food, taste: number): void }
+  Habits: {
+    warmth(s: State): number
+    drink(s: State, entry: Drink, taste: number): void
+  }
   Provisions?: {
-    find(name: string): Food | undefined
+    find(name: string): { nutrients?: Nutrients | null } | null
     powderWater(entry: Food): number
     plainWater(entry: Food): boolean
   }
@@ -659,7 +665,8 @@ export function createMetabolism(deps: Dependencies) {
   function ingest(s: State, label: string, opts: Portion = {}) {
     const { entry = null, side = false } = opts
     const base = entry?.nutrients || profile(label)
-    if (!base) reject('餐牌对不上，请再确认一遍。')
+    const drink = isDrink(entry) ? entry : null
+    if (!base || (entry?.alcohol && !drink)) reject('餐牌对不上，请再确认一遍。')
     const pulp = label === '热苹果水' && opts.pulp ? opts.pulp / 2 : 1
     const n =
       pulp === 1
@@ -679,7 +686,7 @@ export function createMetabolism(deps: Dependencies) {
     const additive = entry && supplement(entry)
     const beverage = entry ? liquid(entry) : label === '热苹果水'
     const extra = entry?.caffeine || 0
-    const alcohol = entry?.alcohol || 0
+    const alcohol = drink?.alcohol ?? 0
     const water = (entry?.water || 0) + (n.water || 0)
     const volume = (entry?.grams ?? Math.max(35, water + protein + carbs + fat + fiber + 6)) * (beverage ? 0 : 1)
     const rush = clamp(
@@ -734,13 +741,13 @@ export function createMetabolism(deps: Dependencies) {
     row.water += water
     row.portions++
     row.labels.push(label)
-    const taste = Palate.taste(s, label, entry, n)
+    const taste = Palate.taste(s, label, entry ?? undefined, n)
     const satisfaction = clamp((entry?.taste ?? 65) - taste.loss - 18 * burden(p), 0, 100)
     if (taste.used) {
       row.taste += satisfaction
       row.tasted++
     }
-    if (alcohol && entry) deps.Habits.drink(s, entry, satisfaction)
+    if (drink) deps.Habits.drink(s, drink, satisfaction)
     else if (entry && taste.used && satisfaction >= 84 && s.t - p.pleasantAt >= 10 * H) {
       s.blue = Math.max(0, (s.blue || 0) - 1)
       p.pleasantAt = s.t

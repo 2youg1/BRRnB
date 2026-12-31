@@ -1,3 +1,4 @@
+import type { DockVehicle } from './dock-state'
 import { H, end } from './calendar.ts'
 import { reachableFlask } from './luggage.ts'
 import { assertRule } from './rejection.ts'
@@ -25,10 +26,10 @@ type Dependencies = {
   Provisions: {
     has(s: State, id: string): boolean
     packed(s: State, id: string): boolean
-    item(id: string): { name: string; days: number; group: string }
+    item(id: string): { name: string; days: number; group: string } | null
     take(s: State, id: string): boolean
   }
-  Garage: { model(s: State): string }
+  Garage: { model(s: State): DockVehicle }
   Moisture: { canCharge(s: State): boolean; wipe(c: NonNullable<State['cabin']>, amount: number): void }
   Power: {
     ceiling: number
@@ -41,12 +42,12 @@ type Dependencies = {
     phoneTemp(s: State): number
     temperature(s: State): number
     forecast(s: State): { storm: boolean }
-    power(s: State): { usable: boolean }
+    power(s: State): { usable: number }
   }
   Disruption?: { grid?(s: State): { water: number } }
   Ledger: { network(s: State): { delay: number; fee: number } }
   Cargo: {
-    interior(bed: State['bed'], locker: State['locker'], model: string): { length: number; width: number }
+    interior(bed: State['bed'], locker: State['locker'], model: DockVehicle): { length: number; width: number }
   }
 }
 const cellLimit = 1000
@@ -261,9 +262,9 @@ export function createOutfit(deps: Dependencies) {
   const usePair = (id: string, other: string, main: string) => id === other || id === main
   const pair = (s: State, a: string, b: string) =>
     !owned(s, a)
-      ? '还缺' + deps.Provisions.item(a).name + '。'
+      ? '还缺' + (deps.Provisions.item(a)?.name ?? a) + '。'
       : !owned(s, b)
-        ? '还缺' + deps.Provisions.item(b).name + '。'
+        ? '还缺' + (deps.Provisions.item(b)?.name ?? b) + '。'
         : ''
   function gearReason(s: State, id: string) {
     switch (id) {
@@ -292,7 +293,7 @@ export function createOutfit(deps: Dependencies) {
       case 'd79':
         return !deps.W.forecast(s).storm ? '路面还不用清雪。' : ''
       case 'd85':
-        return !s.pantry?.lots.some((l) => l.until > s.t && deps.Provisions.item(l.key)?.days > 3)
+        return !s.pantry?.lots.some((l) => l.until > s.t && (deps.Provisions.item(l.key)?.days ?? 0) > 3)
           ? '食袋里没有长保干货。'
           : deps.Provisions.packed(s, 'd29')
             ? '干货盒里已经放了干燥剂。'
@@ -389,7 +390,7 @@ export function createOutfit(deps: Dependencies) {
       const { length, width } = deps.Cargo.interior(s.bed, s.locker, deps.Garage.model(s))
       nav('cargo', length ? '看货位 · ' + length * 20 + ' × ' + width * 20 + ' 厘米' : '看货位')
     } else if (['d91', 'd92', 'd99'].includes(id)) nav('battery', '查看自备电源')
-    else if (deps.Provisions.item(id).group === '五金' && vehicle(s)) nav('retrofit', '查看驻车改造')
+    else if (deps.Provisions.item(id)?.group === '五金' && vehicle(s)) nav('retrofit', '查看驻车改造')
     return out
   }
   function charge(s: State, out: Option, plug: boolean, api: Actions) {
@@ -483,7 +484,7 @@ export function createOutfit(deps: Dependencies) {
         s.cabin.trim = Math.max(0, s.cabin.trim - 9)
       }
     }
-    api.note(s, deps.Provisions.item(id).name, gear[k]?.[3] || out.title + '。')
+    api.note(s, deps.Provisions.item(id)?.name ?? out.title, gear[k]?.[3] || out.title + '。')
   }
   function remove(s: State, id: string) {
     if (!s.outfit || !unique(id)) return
