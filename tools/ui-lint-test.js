@@ -1,8 +1,12 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-const { inspect } = require('./ui-lint.js')
+const { inspect } = require('./ui-lint.ts')
 assert.deepEqual(inspect('test.html', '<span>信任 75/100</span>'), [1])
+assert.deepEqual(inspect('test.css', "b::after {\n  content: '耐心 +5 点';\n}"), [2])
+assert.deepEqual(inspect('test.css', 'b::after { content: attr(data-value) "/100" }'), [1])
+assert.deepEqual(inspect('test.css', 'b::after { content: attr(data-volume) "/100 mL" }'), [])
+assert.deepEqual(inspect('test.css', '/* content: "+3 分"; */ b { --content: "80/100" }'), [])
 for (const bad of [
   "const label = '耐心 +5 点'",
   "const label = '熟练度 −3 分'",
