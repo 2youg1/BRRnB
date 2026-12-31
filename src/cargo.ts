@@ -74,6 +74,7 @@ export function cargoBay(b: Bay) {
       </div>
       <div class="cg-pocket-tabs"></div>
     </section>
+    <span class="cg-match" aria-hidden="true" hidden></span>
     <div class="cg-work" hidden></div>
     <div class="cg-pick" role="group" hidden></div>
   </div>`

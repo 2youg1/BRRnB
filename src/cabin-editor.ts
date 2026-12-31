@@ -8,6 +8,7 @@ import type { Survey } from './vehicle'
 import { cast, bench } from './angles'
 import type { CabinStage, ContactPoint, Contact } from './coachwork'
 import { miniature, handSymbol } from './cabin-instruments'
+import { toolRoll, pullTab, type Pocket } from './tool-roll'
 import { actionWheel, type HandAction, type Selection } from './cabin-wheel'
 
 type Run = (cmd: FitCommand) => void
@@ -39,10 +40,6 @@ export function cabinEditor(
   const stage: CabinStage = find('[data-vehicle]')
   const pick = find('.cg-pick')
   const work = find('.cg-work')
-  const parts = find('.cg-parts')
-  const fixed = find('.cg-fixed')
-  const tabs = find('.cg-pocket-tabs')
-  const moves = find('.cg-moves')
   const tools = find('[data-panel="tools"]')
   const book = find('[data-panel="book"]')
   const panelsByName = { tools, book }
@@ -56,6 +53,16 @@ export function cabinEditor(
     return `<button type="button" data-cabin="${k}" class="${style}">${t}</button>`
   }
   const wheel = actionWheel(stage, pick, signal)
+  const roll = toolRoll(bay, stage, signal)
+  const cancelPull = pullTab(
+    bay,
+    roll,
+    (sheet) => {
+      feedback('coach:' + sheet)
+      open(sheet)
+    },
+    signal
+  )
   let held: Aim | undefined
   const draw = () => {
     stage.preview = held?.o
@@ -68,6 +75,8 @@ export function cabinEditor(
       held = undefined
       draw()
     }
+    cancelPull()
+    roll.mark()
     wheel.hide()
     delete stage.dataset.grasp
     delete stage.dataset.pull
@@ -104,32 +113,31 @@ export function cabinEditor(
     const spare = (Object.keys(contents) as FitType[]).filter(
       (t) => canPlace && contents[t] && !own(t) && !p.boxed?.some((o) => o.t === t)
     )
-    const item = (t: FitType, name: string) => miniature(t) + '<span>' + name + '</span>'
-    const loose = spare.map((t) => button('add-' + t, item(t, names[t].name), () => install(t)))
-    const mounted = p.items.map((o) =>
-      button('select-' + o.id, item(o.t, label(o) + (o.t === 'bin' && p.boxed ? ' · 已扣' : '')), () =>
-        select(o, locate('obj' + o.id))
-      )
-    )
-    const tags = read().freight.map((v) =>
-      button('freight-' + v.id, v.number + ' 号笼', () => crate(v.id, locate('cage' + v.id)), 'cg-tag')
-    )
-    const haveKit = moves.childElementCount > 0 || loose.length > 0
-    const inUse = mounted.length + tags.length > 0
-    parts.innerHTML = loose.join('') + (!inUse && !haveKit ? '<p>袋里空空的。</p>' : '')
-    fixed.innerHTML = tags.join('') + mounted.join('')
-    function unfold(installed: boolean) {
-      fixed.hidden = !installed
-      parts.hidden = moves.hidden = installed
-      for (const key of tabs.querySelectorAll('button'))
-        key.setAttribute('aria-pressed', String((key.dataset.cabin === 'fitted') === installed))
-      find('.cg-pockets').scrollTop = 0
-    }
-    tabs.innerHTML =
-      haveKit && inUse
-        ? button('spare', '随车物件', () => unfold(false)) + button('fitted', '厢内', () => unfold(true))
-        : ''
-    unfold(!haveKit && inUse)
+    const loose = spare.map((t): Pocket => {
+      const lift = () => install(t)
+      return { key: `add-${t}`, name: names[t].name, icon: t, inspect: lift, lift }
+    })
+    const mounted = p.items.map((o): Pocket => {
+      const handle = 'obj' + o.id
+      return {
+        key: `select-${o.id}`,
+        handle,
+        name: label(o) + (o.t === 'bin' && p.boxed ? ' · 已扣' : ''),
+        icon: o.t,
+        inspect: () => select(o, locate(handle)),
+        lift: canPlace ? () => aim({ o: { ...o }, added: false }) : undefined,
+      }
+    })
+    const tags = read().freight.map((v): Pocket => {
+      const handle = 'cage' + v.id
+      return {
+        key: `freight-${v.id}`,
+        name: v.number + ' 号笼',
+        handle,
+        inspect: () => crate(v.id, locate(handle)),
+      }
+    })
+    roll.populate(loose, [...tags, ...mounted])
   }
 
   function show(selection: Selection) {
@@ -344,7 +352,10 @@ export function cabinEditor(
   }
   stage.hand = {
     point: hit,
-    project: wheel.project,
+    project() {
+      wheel.project()
+      roll.project()
+    },
     hold(point, e) {
       hit(point)
       return wheel.start(e)
@@ -365,24 +376,26 @@ export function cabinEditor(
     },
     { once: true }
   )
-  type Pull = { id: number; x: number; y: number; take: Press; active: boolean }
+  type Pull = { id: number; x: number; y: number; take: Press; active: boolean; scroll: boolean }
   let pull: Pull | undefined
   bay.addEventListener(
     'pointerdown',
     (e) => {
       if (e.button || !e.isPrimary || !(e.target instanceof Element)) return
-      const button = e.target.closest<HTMLButtonElement>(
-        '.cg-parts button,.cg-fixed [data-cabin^="select-"],.cg-grip,[data-cabin="lift"]'
-      )
+      const button = e.target.closest<HTMLButtonElement>('[data-lift],.cg-grip,[data-cabin="lift"]')
       if (!button) return
       const key = button.dataset.cabin ?? 'lift'
       if (!canPlace || (key === 'lift' && !stage.dataset.grasp)) return
-      const stored = key.startsWith('select-') ? p.items.find((o) => 'select-' + o.id === key) : undefined
-      const take = stored
-        ? () => aim({ o: { ...stored }, added: false })
-        : (wheel.action(key) ?? actions.get(key))
+      const take = roll.lift(key) ?? wheel.action(key)
       if (!take) return
-      pull = { id: e.pointerId, x: e.clientX, y: e.clientY, take, active: false }
+      pull = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        take,
+        active: false,
+        scroll: e.pointerType === 'touch' && button.hasAttribute('data-lift'),
+      }
       button.setPointerCapture(e.pointerId)
     },
     { signal }
@@ -391,6 +404,10 @@ export function cabinEditor(
     if (!pull || pull.id !== e.pointerId) return
     if (!pull.active) {
       if (Math.hypot(pull.x - e.clientX, pull.y - e.clientY) < 9) return
+      if (pull.scroll && Math.abs(pull.y - e.clientY) > Math.abs(pull.x - e.clientX)) {
+        pull = undefined
+        return
+      }
       pull.active = true
       bay!.setPointerCapture(e.pointerId)
       feedback('coach:lift')
@@ -435,7 +452,7 @@ export function cabinEditor(
       const { open: id, cabin, dismiss, lens } = b.dataset
       if (!b.dataset.go) feedback('coach:' + (id ?? (lens ? 'keys' : (cabin?.split('-')[0] ?? 'hand'))))
       if (id === 'tools' || id === 'book') open(id)
-      else if (cabin) (wheel.action(cabin) ?? actions.get(cabin))?.()
+      else if (cabin) (wheel.action(cabin) ?? roll.action(cabin) ?? actions.get(cabin))?.()
       else if (dismiss !== undefined || lens) clear()
     },
     { signal }

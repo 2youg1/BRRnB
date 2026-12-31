@@ -465,16 +465,30 @@
 .cg-pocket-tabs button:before {
   content: '';
   position: absolute;
-  inset: 4px -7px;
+  inset: 0;
   z-index: -1;
-  background: var(--noise), linear-gradient(#6c3821, #442419);
-  outline: 1px dashed #c69462;
-  outline-offset: -4px;
-  border: 1px solid #291e13;
-  border-radius: 3px;
-  box-shadow:
-    inset 0 1px #d8aa7466,
-    1px 2px 4px #0009;
+  background: url('art/cabin-ticket.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px #160c04ac);
+}
+.cg-seam .cg-dismiss,
+.cg-paper .cg-dismiss {
+  padding-bottom: 3px;
+  min-width: 4.8em;
+  font: 900 0.93em/1.3 var(--serif);
+  color: #392415;
+  text-shadow: 0 1px 0 #ffedad66;
+}
+.cg-bag,
+.cg-journal,
+.cg-seam,
+.cg-paper .cg-dismiss {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.cg-bay[data-pulling] :is(.cg-pouch, .cg-paper) {
+  animation: none;
+  cursor: grabbing;
 }
 .cg-paper {
   --piece: url('art/cabin-pages.webp');
@@ -654,7 +668,8 @@
 }
 .cg-seam .cg-dismiss {
   bottom: 1%;
-  left: 71%;
+  left: 68%;
+  transform: rotate(1.5deg);
 }
 .cg-pockets {
   position: relative;
@@ -732,25 +747,24 @@
   transform: rotate(3deg);
   justify-content: center;
 }
-.cg-pockets button:is(:focus-visible, :hover) .cg-prop {
-  transform: translateY(-6%) scale(1.1);
+.cg-pockets button:is(:focus-visible, [data-held], :hover) .cg-prop {
+  transform: translateY(-12%) rotate(-3deg) scale(1.1);
   filter: brightness(1.17) drop-shadow(1px 9px 5px #080603bb);
 }
-.cg-parts button,
 .cg-wheel [data-cabin='lift'],
 .cg-grip {
   touch-action: none;
   user-select: none;
 }
-.cg-parts button,
-.cg-fixed [data-cabin^='select-'],
+.cg-pockets [data-lift],
 .cg-wheel [data-cabin='lift'],
 .cg-bay:has([data-grasp]) .cg-grip,
 .cg-bay .van-stage[data-reach][data-pull]:not([data-aim]) {
   cursor: grab;
 }
-.cg-fixed [data-cabin^='select-'] {
+.cg-pockets [data-lift] {
   touch-action: pan-y;
+  user-select: none;
 }
 .cg-fixed {
   grid-template-columns: repeat(auto-fit, minmax(min(4.8em, 100%), 1fr));
@@ -812,6 +826,10 @@
   transform: translateY(-4%) rotate(-8deg) scale(1.08);
 }
 
+.cg-pockets button[data-held] span {
+  filter: brightness(1.4) sepia(0.17);
+  color: #ffe399;
+}
 .cg-pockets button:active {
   cursor: grabbing;
 }
@@ -836,7 +854,7 @@
   height: 17cqw;
   min-height: 50px;
   flex: none;
-  gap: 1.8em;
+  gap: 1.4%;
   padding-bottom: 1%;
 }
 .cg-pouch:after {
@@ -846,21 +864,60 @@
   min-height: 50px;
 }
 .cg-pocket-tabs button {
-  min-height: 44px;
-  min-width: 3.4em;
+  min-height: max(44px, 11cqw);
+  width: 29%;
   position: relative;
   isolation: isolate;
-  font: 700 0.9em/1.35 var(--serif);
-  letter-spacing: 0.12em;
-  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28em;
+  font: 800 4.1cqw/1.35 var(--serif);
+  color: #392414;
+  padding: 0 0 3px;
+  transform: rotate(1.8deg);
+  filter: brightness(0.72) sepia(0.32);
+  transition:
+    transform 0.15s var(--snap),
+    filter 0.18s;
+}
+.cg-pocket-tabs i {
+  color: #813821;
+  font:
+    700 0.87em/1 'Zeyin Mono',
+    monospace;
+  border-left: 1px solid #8a5b3b88;
+  padding-left: 0.23em;
 }
 .cg-pocket-tabs button[aria-pressed='true'] {
-  color: #282116;
-  transform: rotate(-2deg);
+  transform: translateY(-8%) rotate(-2.4deg);
+  filter: brightness(1.14) drop-shadow(0 4px 2px #15070188);
 }
-.cg-pocket-tabs button[aria-pressed='true']:before {
-  outline-color: #95724c;
-  background: var(--noise), #dac79c;
+.cg-dismiss:is(:focus-visible, :hover),
+.cg-pocket-tabs button:hover {
+  filter: brightness(1.12) sepia(0.2);
+}
+.cg-bay .cg-pocket-tabs button:active,
+.cg-bay .cg-dismiss:active {
+  transform: translateY(2px);
+}
+.cg-match {
+  position: absolute;
+  pointer-events: none;
+  translate: -50% -50%;
+  width: 25px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #f6d693;
+  background: radial-gradient(circle, #fff9c9 10%, #e9b466 16%, #14100463 23%, transparent 26%);
+  filter: drop-shadow(0 1px 3px #1c0f00);
+  animation: cg-find 0.2s var(--snap);
+}
+@keyframes cg-find {
+  from {
+    transform: scale(1.8);
+    opacity: 0.2;
+  }
 }
 .cg-bay .van-stage[data-reach]:not([data-aim]) {
   cursor: pointer;
@@ -1474,6 +1531,9 @@
   .cg-pouch {
     width: min(345px, 100% - 20px);
     max-height: calc(100% - 61px);
+  }
+  .cg-pocket-tabs button {
+    min-height: 44px;
   }
   .cg-pocket-tabs,
   .cg-pouch:after {

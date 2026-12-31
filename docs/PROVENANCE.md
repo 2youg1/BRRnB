@@ -28,7 +28,7 @@
 
 - [空货厢 WebGPU 样车](../prototypes/cabin/winter.html)是项目原创界面试作。车体、压筋、车门、驾驶室、铺位、用电和通风设备、货笼与线管由程序几何和 WGSL 绘制。背包复用[游戏货架](../game/aisle.js)按商品编号绘制的图标，其他试装件使用[原创像素图形](../prototypes/cabin/bag.js)。港口远景取自项目已有的[上南泽原画](../game/art/title-empty.png)，保留原图，只在着色器内选择可见区域。使用系统字体，没有外部模型或录音。源码随附 [MPL 声明](../prototypes/cabin/LICENSE)，原画仍按下文的生成素材说明处理。发行包使用其中的几何、尺寸和安装规则，独立的 WebGPU 试验页面留在源码里。
 - [三维车厢](../src/babylon.ts)使用项目原创的[车体和装具](../src/coach-parts.ts)、[寝具与设备](../src/furnishings.ts)和从样车移植的 [GLSL 材质](../src/coach-material.ts)。照明、阴影和后处理由[车辆渲染器](../src/coach-pass.ts)生成。
-- [车内界面](../src/cabin-instruments.ts)使用 `game/art/cabin-*.webp` 共 19 张原创素材。工具袋、缝边、口袋、行车簿和纸页、钟表底座、拨键、旋钮、按下和弹起的圆形按钮、方向键与尺带由 Codex 在 Blender 4.3.2 中程序建模和渲染。物件小样图集同样为项目制作。未引入外部模型、贴图或字体。
+- [车内界面](../src/cabin-instruments.ts)使用 `game/art/cabin-*.webp` 共 20 张原创素材。工具袋、缝边、口袋、行车簿和纸页、钟表底座、拨键、旋钮、按下和弹起的圆形按钮、皮边布签、方向键与尺带由 Codex 在 Blender 4.3.2 中程序建模和渲染。物件小样图集同样为项目制作。未引入外部模型、贴图或字体。
 
 - [九种影调](../prototypes/film/index.html)与[昼夜试映室](../prototypes/film/cycle.html)使用游戏已有的港口、车站、城区和办公室原画，以及样车在[空厢](../prototypes/film/stills/empty-bay.png)、[过夜](../prototypes/film/stills/cabin-midnight.png)、[朝外](../prototypes/film/stills/open-door.png)、[枕边](../prototypes/film/stills/from-bed.png)和[车尾](../prototypes/film/stills/ajar-van.png)的实机画面。试验用查找表由[项目代码](../prototypes/film/grades.js)生成。电影名称只标示色彩参考，未引入电影素材或外部查找表。源码随附 [MPL 声明](../prototypes/film/LICENSE)。
 
