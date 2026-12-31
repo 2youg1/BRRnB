@@ -1,3 +1,5 @@
+import type { GalleyShift } from './galley'
+import type { ParkingState, RestBay } from './parking-rules'
 import type { CampBay, CampShift } from './camp'
 import type { LocalHeatState } from './local-heat'
 import type { OutfitState } from './outfit'
@@ -50,7 +52,7 @@ export type LedgerEntry = Readonly<
     notes?: number
     channel?: string
   } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
->
+> & { restBay?: RestBay }
 export type LedgerState = {
   cash: number
   notes?: number
@@ -63,7 +65,7 @@ export type LedgerState = {
   pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
   entries: LedgerEntry[]
 }
-type Meal = Readonly<{ at: number; label: string; groups?: number; full?: boolean; batch?: number }>
+type Meal = { readonly at: number; readonly label: string; groups?: number; full?: boolean; batch?: number }
 type Job = {
   id: string
   name: string
@@ -201,7 +203,7 @@ export type WorldState = Wardrobe & {
   sleep: Readonly<{ d: number; text: string; at: number }>[]
   palate?: readonly Readonly<{ at: number; parts: Readonly<Record<string, number>>; kcal: number }>[]
   waypoint?: string
-  parking?: { hold?: unknown }
+  parking?: ParkingState
   journey?: JourneyRecord
   cooking?: Cooking
   vendor?: { shift?: unknown }
@@ -230,6 +232,7 @@ export type WorldState = Wardrobe & {
   campBay?: CampBay
   localHeat?: LocalHeatState
   packUntil?: number
+  galleyShift?: GalleyShift
   failure: string
   ending?: string
 }

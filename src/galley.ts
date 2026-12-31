@@ -27,7 +27,7 @@ const isShift = Schema.is(Schema.Union([diningTicket, cookingTicket]))
 type Dining = DeepMutable<typeof diningTicket.Type>
 type Work = DeepMutable<typeof cookingTicket.Type>
 export type GalleyShift = Dining | Work
-type State = WorldState & { galleyShift?: GalleyShift; warming?: boolean }
+type State = WorldState
 type Meal = {
   name: string
   kind: string

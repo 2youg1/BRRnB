@@ -1,6 +1,6 @@
 import { reject, assertRule } from './rejection.ts'
 import { H, D, end as winterEnd } from './calendar.ts'
-import type { WorldState, LedgerEntry, SeedApi } from './state'
+import type { WorldState, SeedApi } from './state'
 import type { CampBay, CampShift } from './camp'
 export type RestBay = { zone: number; lot: number; until: number }
 type Area = { grace: number; permit: number; until: number; credit: number }
@@ -25,9 +25,8 @@ export type ParkingState = {
   manifest?: { day: number; loads: Load[] }
   hold?: { at: number; amount: number }
 }
-type State = Omit<WorldState, 'punches' | 'l' | 'parking' | 'job'> & {
+type State = Omit<WorldState, 'punches' | 'job'> & {
   parking?: ParkingState
-  l: Omit<WorldState['l'], 'entries'> & { entries: (LedgerEntry & { restBay?: RestBay })[] }
   punches: (WorldState['punches'][number] & { academy?: boolean; job?: string })[]
   job: (NonNullable<WorldState['job']> & { route?: unknown }) | null
   campBay?: CampBay
