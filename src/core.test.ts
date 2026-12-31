@@ -25,6 +25,10 @@ export type CommandChecks = [
 ]
 
 export type StateChecks = [
+  Expect<[2030, 'ice'] extends Parameters<typeof W.begin> ? true : false>,
+  Reject<[2030, 'other'] extends Parameters<typeof W.create> ? true : false>,
+  Reject<['seed', 'start', { savings: string }] extends Parameters<typeof W.begin> ? true : false>,
+  Reject<string extends ReturnType<typeof W.begin>['t'] ? true : false>,
   Expect<Step['events'][number] extends WorldEvent ? true : false>,
   Expect<Extract<Step, { error: string }>['events']['length'] extends 0 ? true : false>,
   Reject<null extends ReturnType<typeof W.create> ? true : false>,

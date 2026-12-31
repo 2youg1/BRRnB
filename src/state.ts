@@ -1,3 +1,5 @@
+import type { OpeningScene } from './calendar'
+
 export type Seed = number | string
 export type Scenario = 'start' | 'easy' | 'ice'
 export type StartSettings = { savings?: number; months?: number }
@@ -49,7 +51,37 @@ export type WorldState = {
   seed: Seed
   scenario: Scenario
   mode: 'office' | 'city' | 'end'
-  prologue?: string
+  prologue?: OpeningScene
+  story: number
+  played: number
+  relax: number
+  walked: number
+  first: boolean
+  sent: Record<string, number>
+  labor?: string
+  gear?: Record<string, boolean>
+  access?: { soil: number; addressUntil?: number }
+  berth?: { zone: number; at: number; paid: number; ready: number; notified: boolean }
+  civic?: { since: number; auto: boolean; settled: number; savings?: number; months?: number }
+  legacyPacked?: number
+  packingCarry?: number
+  firstMorning?: boolean
+  done: string[]
+  aiAccount?: { c?: { carried?: boolean }; m?: { carried?: boolean } }
+  curtain?: { hung: boolean; damp: number }
+  flask?: { apple?: boolean; sips: number; filled: number }
+  shift?: { zone: number; day: number; academy?: boolean }
+  bench?: {
+    step: number
+    segments: number
+    duration: number
+    command: string
+    job: { zone: number }
+    started: number
+    task: unknown
+  }
+  parcel?: { id: number; until: number }
+  faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
   t: number
   loc: number
   seq: number
@@ -103,7 +135,7 @@ export type WorldState = {
   campShift?: unknown
   hawkerShift?: { kind: string }
   missedJobs?: string[]
-  inside?: { floor: number; until?: number } | null
+  inside?: { zone: number; floor: number; until?: number } | null
   innRoom?: { until: number }
   asleep?: boolean
   streaming?: boolean
@@ -142,6 +174,6 @@ export interface SeedApi {
   parse(value?: Seed): Seed
   code(seed: Seed): string
   valid(value: unknown): value is Seed
-  at(seed: Seed, index: number, channel?: string, ...keys: Seed[]): number
+  at: (seed: Seed, index: number, channel?: string, ...keys: Seed[]) => number
   stream(seed: Seed, channel: string, ...keys: Seed[]): (size: number) => number
 }
