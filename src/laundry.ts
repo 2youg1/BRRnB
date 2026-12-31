@@ -656,7 +656,7 @@ export function createLaundry(deps: Dependencies) {
     if (m.stage === 'collect' && b === m.number) return 2
     return 0
   }
-  function machine(s: State, order: Self) {
+  function machine(s: State, order: Self): LaundryMachine | null {
     const first = { ...s, t: order.at }
     const item = services(first, true).find((r) => r.key === order.key)
     if (!item || item.reason || gate(first) || order.at + item.min * 60 > closing(first)) return null
