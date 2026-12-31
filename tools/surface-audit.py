@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright, Error as BrowserError
 
 root = pathlib.Path(__file__).resolve().parents[1]
 fixture = """
-for (const id of ['power','cargo','ledger','incidents','world']) require('./game/'+id+'.js')
+const { W, Supply, Rhinitis, Workload } = require('./tools/game.ts').runtime
 const step=(s,...cmd)=>{
  const r=W.step(s,...cmd)
  if(r.error)throw Error(cmd+' '+r.error)
@@ -121,16 +121,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def inventory():
-    folder = root/"game"
-    ui = (folder/"ui.js").read_text()
+    folder = root/"src"
+    ui = (folder/"ui.ts").read_text()
     chunk = ui[ui.index('function pane('):ui.index("function drawPanel(")]
     cases = re.findall(r"case '([^']+)':", chunk)
     for module, table in (("Kitbag","titles"),("Folio","books")):
         if module+".handles(type)" in chunk:
-            names = re.search(r"const "+table+r"\s*=\s*\{([^}]*)\}",(folder/(module.lower()+".js")).read_text())
+            names = re.search(r"const "+table+r"\s*=\s*\{([^}]*)\}",(folder/(module.lower()+".ts")).read_text())
             cases.extend(re.findall(r"(?:^|,)\s*([a-zA-Z0-9]+):",names[1]))
     callers = {}
-    for path in sorted(folder.glob("*.js")):
+    for path in sorted(folder.glob("*.ts")):
         for key in set(re.findall(r"nav:([a-zA-Z0-9]+)", path.read_text())):
             callers.setdefault(key, []).append(path.name)
     return {key:callers.get(key, []) for key in cases}
