@@ -1,10 +1,12 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import type { WorldState } from '../src/core'
+
 const { W } = runtime
 const { Atlas, RoadArt } = runtime
 
-function tags(s, from, to) {
+function tags(s: WorldState, from: number, to: number) {
   const weather = W.weather(s, s.t, to)
   const stops = Atlas.itinerary(s, from, to)
   const points = Atlas.route(s, from, to)
@@ -16,6 +18,9 @@ function tags(s, from, to) {
     stage: 'arrive',
     bus: true,
     part: 1,
+    high: false,
+    condition: '',
+    started: s.t,
     was: 0,
     weather,
     wasWeather: weather,
@@ -24,22 +29,21 @@ function tags(s, from, to) {
   check(wide, from, to, stops, false)
   check(upright, from, to, stops, true)
 }
-function check(view, from, to, stops, portrait) {
+function check(view: string, from: number, to: number, stops: readonly number[], portrait: boolean) {
   const chart = view.split('class="ra-lead"')[0]
-  const [, w, h] = chart.match(/viewBox="0 0 (\d+) (\d+)"/)
+  const [, w, h] = required(chart.match(/viewBox="0 0 (\d+) (\d+)"/))
   assert.equal(+w, portrait ? 216 : 400)
   assert(portrait ? +h >= 158 && +h <= 258 : +h === 174)
   const nodes = [...chart.matchAll(/<g transform="translate\((\d+) (\d+)\) scale\(1\)">(.*?)<\/g>/g)]
   assert.equal(nodes.length, stops.length)
-  const trace = chart
-    .match(/<path d="M([L,\d]+)" fill="none"/)[1]
+  const trace = required(chart.match(/<path d="M([L,\d]+)" fill="none"/))[1]
     .split('L')
     .map((s) => s.split(',').map(Number))
   const labels = [portrait ? [189, 2, 213, 39] : [373, 66, 397, 103]]
   for (const i of [0, nodes.length - 1]) {
     const [, x, y, body] = nodes[i]
     const tag = W.zones[stops[i]][0]
-    const text = body.match(/<text x="(-?\d+)" y="(-?\d+)".*?>(.*?)<\/text>/)
+    const text = required(body.match(/<text x="(-?\d+)" y="(-?\d+)".*?>(.*?)<\/text>/))
     assert.equal(text[3], tag)
     const cx = +x + Number(text[1]),
       top = +y + Number(text[2]) - 13,
@@ -48,7 +52,7 @@ function check(view, from, to, stops, portrait) {
       right = cx + half,
       bottom = top + 17
     const reason = [from, to, tag, left, top, right, bottom].join(' ')
-    assert.ok(left >= 0 && top >= 0 && right <= w && bottom <= h, reason)
+    assert.ok(left >= 0 && top >= 0 && right <= +w && bottom <= +h, reason)
     for (const [l, t, r, b] of labels) assert.ok(left > r || right < l || top > b || bottom < t, reason)
     for (const [n, [, px, py]] of nodes.entries()) {
       const margin = n === 0 || n === nodes.length - 1 ? 9 : 4

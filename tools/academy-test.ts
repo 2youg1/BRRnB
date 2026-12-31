@@ -1,15 +1,18 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Exposure, Frost, Metabolism } = runtime
-const { dine } = require('./play-service.ts')
+import { runtime } from './game.ts'
+import { dine } from './play-service.ts'
+import assert from 'node:assert/strict'
+import play from './play-work.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, restored as restoreState, jsonCopy } from './service.ts'
 
-const assert = require('node:assert/strict')
+const { Exposure, Frost, Metabolism } = runtime
+
 const { W } = runtime
-const play = require('./play-work.ts').default
+
 const { Academy, Blocks, Trades, Ledger, Tasks } = runtime
-const restore = (s) => JSON.parse(JSON.stringify(s))
+const restore = jsonCopy
 const zone = 8
-const ui = {
+const ui: Parameters<typeof Academy.view>[1] = {
   line: (a, b) => a + ' ' + b,
   note: (t) => t,
   label: (t) => t,
@@ -21,25 +24,25 @@ const ui = {
   primary: (id, t) => '<button data-go="' + id + '">' + t + '</button>',
 }
 
-function act(s, ...args) {
+function act(s: WorldState, ...args: WorldCommand) {
   const result = play(s, ...args)
-  assert.equal(result.error, undefined, [W.when(s.t), ...args, result.error].join(' '))
+  assert.equal(result.error, undefined, [W.when(s.t), JSON.stringify(args), result.error].join(' '))
   assert.equal(result.s.failure, '')
   assert.ok(!result.s.bench)
   return result.s
 }
 
-function denied(s, ...args) {
+function denied(s: unknown, ...args: unknown[]) {
   const old = structuredClone(s)
-  const result = play(s, ...args)
-  assert.ok(result.error, 'unexpected success: ' + args.join(' '))
+  const result = Reflect.apply(play, undefined, [s, ...args]) as ReturnType<typeof play>
+  assert.ok(result.error, 'unexpected success: ' + JSON.stringify(args))
   assert.doesNotMatch(result.error, /Cannot read|not a function|undefined/)
   assert.deepEqual(result.s, old)
   assert.deepEqual(result.events, [])
   assert.deepEqual(s, old)
 }
 
-function night(day = 1, minute = 1200, seed = 2030) {
+function night(day = 1, minute = 1200, seed: WorldState['seed'] = 2030): WorldState {
   const base = act(W.create(seed), 'leave')
   const t = (day - 1) * W.D + minute * 60
   return {
@@ -80,24 +83,28 @@ function hiring() {
   assert.equal(Academy.plan(night(1, 1319)).pay, 176)
   assert.equal(Academy.plan(night(1, 1230)).pay, 200)
   assert.equal(Academy.plan(night(1, 1200)).pay, 208)
-  const ice = W.restore({ ...night(65), scenario: 'ice', civic: undefined })
+  const ice = restoreState({ ...night(65), scenario: 'ice', civic: undefined })
   assert.ok(W.forecast(ice).storm)
   assert.equal(Academy.plan(ice).weather, 18)
   const start = act(ice, 'academy')
   const patrol = W.step(start, 'patrol', 0)
   assert.equal(patrol.error, undefined)
-  const task = patrol.s.bench.task
-  const response = task.items.findIndex((_, i) => Tasks.grade(task, i).ok)
+  const task = required(patrol.s.bench).task
+  const response = task.items.findIndex((_, i) => required(Tasks.grade(task, i)).ok)
   const outside = W.step(patrol.s, 'task', response).s
   assert.ok(Frost.canShelter(outside))
   const recovered = W.step(outside, 'care', 'shelter').s
   assert.ok(!Frost.canShelter(recovered))
   assert.equal(
-    play(
-      recovered,
-      'task',
-      recovered.bench.task.items.findIndex((_, i) => Tasks.grade(recovered.bench.task, i).ok)
-    ).s.punches.at(-1).gross,
+    required(
+      play(
+        recovered,
+        'task',
+        required(recovered.bench).task.items.findIndex(
+          (_, i) => required(Tasks.grade(required(recovered.bench).task, i)).ok
+        )
+      ).s.punches.at(-1)
+    ).gross,
     226
   )
   assert.equal(W.day(act(act(night(99, 1319), 'academy'), 'patrol', 1)), 100)
@@ -107,8 +114,8 @@ function payroll() {
   const s = night()
   const signed = act(s, 'academy')
   assert.equal(W.clock(signed.t), '00:30')
-  assert.equal(signed.shift.academy, true)
-  assert.equal(signed.shift.day, 1)
+  assert.equal(required(signed.shift).academy, true)
+  assert.equal(required(signed.shift).day, 1)
   assert.equal(signed.workMinutes, 270)
   assert.equal(signed.l.cash, s.l.cash)
   assert.equal(signed.punches.length, 0)
@@ -130,14 +137,14 @@ function payroll() {
   for (const pick of [0, 1]) {
     const paid = act(signed, 'patrol', pick)
     const gross = 208 + 24 * pick
-    assert.deepEqual(act(restore(signed), 'patrol', String(pick)), paid)
+    assert.deepEqual(act(restore(signed), 'patrol', `${pick}`), paid)
     assert.equal(paid.shift, null)
     assert.equal(W.clock(paid.t), pick ? '06:30' : '06:00')
     assert.equal(paid.workMinutes, 600 + 30 * pick)
     assert.deepEqual(paid.workDays, [1])
     assert.equal(paid.l.cash, s.l.cash + gross * 100)
     assert.equal(W.bills(paid), 0)
-    assert.equal(paid.l.entries.at(-1).kind, 'wage')
+    assert.equal(required(paid.l.entries.at(-1)).kind, 'wage')
     assert.equal(paid.punches.length, 1)
     const slip = paid.punches[0]
     assert.equal(slip.academy, true)
@@ -160,7 +167,7 @@ function payroll() {
   const paid = act(act(loan, 'academy'), 'patrol', 0)
   assert.equal(loan.l.debt - paid.l.debt, 208 * 25)
   assert.equal(paid.l.cash - loan.l.cash, 208 * 75)
-  assert.equal(paid.l.entries.at(-1).kind, 'deduction')
+  assert.equal(required(paid.l.entries.at(-1)).kind, 'deduction')
 }
 
 function daySleep() {
@@ -173,11 +180,12 @@ function daySleep() {
   denied({ ...paid, l: { ...paid.l, cash: 0, notes: 0 } }, 'sleep', 'park', 360)
   const breakfast = dine(act(restore(paid), 'travel', 2))
   const plan = W.sleepPlan(breakfast, 'park', 0, 360)
+  assert.ok('wish' in plan)
   assert.equal(plan.wish, 360)
   assert.ok(plan.fee > 0)
   const awake = act(breakfast, 'sleep', 'park', 360)
   assert.ok(awake.t > breakfast.t)
-  assert.ok(awake.dream.minutes >= 45 && awake.dream.minutes <= 360)
+  assert.ok(required(awake.dream).minutes >= 45 && required(awake.dream).minutes <= 360)
   assert.equal(awake.l.cash, breakfast.l.cash - plan.fee * 100)
   assert.equal(awake.lastRest, awake.t)
   assert.equal(awake.workMinutes, paid.workMinutes)
@@ -188,27 +196,30 @@ function daySleep() {
 function stories() {
   const seed = night(1, 1260, 275)
   const seen = new Set()
-  let history = []
+  let history: WorldState['punches'] = []
   for (let i = 0; i < 9; i++) {
     const s = { ...night([1, 31, 79][Math.floor(i / 3)] + (i % 3), 1260, seed.seed), punches: history }
     const signed = act(s, 'academy')
+    assert.ok(signed.shift?.academy)
     const episode = signed.shift.episode
     assert.ok(!seen.has(episode))
     seen.add(episode)
     const early = act(signed, 'patrol', 0)
     const late = act(signed, 'patrol', 1)
-    assert.notEqual(early.history.at(-1).text, late.history.at(-1).text)
+    assert.notEqual(required(early.history.at(-1)).text, required(late.history.at(-1)).text)
     assert.equal(Trades.plan(late, zone).level, 0)
     history = late.punches
   }
   assert.equal(seen.size, 9)
-  assert.equal(history.at(-1).episode, 8)
+  const last = history.at(-1)
+  assert.ok(last?.academy)
+  assert.equal(last.episode, 8)
 }
 
 function pauses() {
   const s = night()
   const first = W.step(s, 'academy').s
-  assert.equal(first.bench.job.kind, 'academy')
+  assert.equal(required(first.bench).job.kind, 'academy')
   const cancelled = W.step(first, 'retire').s
   assert.equal(cancelled.shift, null)
   assert.equal(cancelled.l.cash, s.l.cash)
@@ -216,8 +227,8 @@ function pauses() {
   const water = W.step(restore(first), 'care', 'water')
   assert.ok(!water.error && water.s.t > first.t)
   const extra = water.s.t - first.t
-  const task = water.s.bench.task
-  const miss = task.items.findIndex((_, i) => !Tasks.grade(task, i).ok)
+  const task = required(water.s.bench).task
+  const miss = task.items.findIndex((_, i) => !required(Tasks.grade(task, i)).ok)
   assert.ok(miss >= 0)
   const delayed = act(water.s, 'task', miss)
   assert.equal(delayed.t, W.D + W.H / 2 + extra + 15 * 60)
@@ -228,35 +239,38 @@ function pauses() {
   assert.ok(Academy.canDoze(paid))
 
   const patrol = W.step(restore(delayed), 'patrol', 1).s
-  assert.equal(patrol.bench.job.kind, 'academy')
+  assert.equal(required(patrol.bench).job.kind, 'academy')
+  assert.ok(patrol.shift?.academy)
   assert.equal(patrol.shift.pick, 1)
   const quit = act(patrol, 'retire')
   assert.ok(!quit.shift && !quit.punches.length && !Academy.canDoze(quit))
   assert.equal(quit.l.cash, s.l.cash)
   denied(quit, 'patrol', 0)
   const cold = { ...restore(patrol), thirst: 99, chill: 96, meals: 1, lastMeal: patrol.t - W.D }
-  denied(cold, 'task', cold.bench.task.answer)
+  denied(cold, 'task', required(cold.bench).task.answer)
   const fed = W.step(cold, 'care', 'meal').s
   assert.equal(fed.meals, 0)
-  assert.ok(fed.thirst > 70 && fed.thirst < cold.thirst)
+  assert.ok(required(fed.thirst) > 70 && required(fed.thirst) < cold.thirst)
   assert.equal(
-    Metabolism.chart(fed).at(-1).water - Metabolism.chart(cold).at(-1).water,
-    Metabolism.profile('便当').water
+    required(Metabolism.chart(fed).at(-1)).water - required(Metabolism.chart(cold).at(-1)).water,
+    required(Metabolism.profile('便当')).water
   )
-  denied(fed, 'task', fed.bench.task.answer)
+  denied(fed, 'task', required(fed.bench).task.answer)
   const warm = W.step(fed, 'care', 'warm').s
-  assert.ok(warm.chill > 0 && warm.chill < fed.chill)
+  assert.ok(required(warm.chill) > 0 && required(warm.chill) < required(fed.chill))
   assert.equal(Exposure.warning(warm), '')
   assert.equal(warm.t, patrol.t + 50 * 60)
-  const stopped = play(restore(warm), 'task', warm.bench.task.answer)
-  assert.match(stopped.error, /嗓子干/)
-  assert.ok(stopped.s.bench.step > warm.bench.step && stopped.s.workMinutes > warm.workMinutes)
+  const stopped = play(restore(warm), 'task', required(warm.bench).task.answer)
+  assert.match(required(stopped.error), /嗓子干/)
+  assert.ok(
+    required(stopped.s.bench).step > required(warm.bench).step && stopped.s.workMinutes > warm.workMinutes
+  )
   const hydrated = W.step(W.step(restore(warm), 'care', 'water').s, 'care', 'water').s
-  assert.ok(hydrated.thirst < warm.thirst)
-  const released = act(restore(hydrated), 'task', hydrated.bench.task.answer)
+  assert.ok(required(hydrated.thirst) < required(warm.thirst))
+  const released = act(restore(hydrated), 'task', required(hydrated.bench).task.answer)
   assert.equal(released.t, hydrated.t + 360 * 60)
   assert.equal(released.workMinutes, 645)
-  assert.equal(released.punches.at(-1).pick, 1)
+  assert.equal(required(released.punches.at(-1)).pick, 1)
   assert.ok(Academy.canDoze(released))
 }
 

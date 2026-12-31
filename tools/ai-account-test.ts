@@ -1,39 +1,42 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as CampDriver from './camp-driver.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, rawStep, jsonCopy } from './service.ts'
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { AIAccount: A, Power, Disruption } = runtime
 const { H, D } = W
-const copy = (v) => JSON.parse(JSON.stringify(v))
+const copy = jsonCopy
 const city = (seed = 2030) => act(W.create(seed), 'leave')
 const begin = (seed = 2030, k = 'm') => act(city(seed), 'aiPlan', k)
-const api = {
+const api: Parameters<typeof A.use>[3] = {
+  pay: () => assert.fail('不应扣款'),
   seedAt: W.seedAt,
-  note: (s, title, text) => s.history.push({ at: s.t, title, text }),
-  assert: (condition, reason) => assert.ok(condition, reason),
-  advance: (s, m) => {
+  note: (s: WorldState, title: string, text: string) => s.history.push({ at: s.t, title, text }),
+  assert: (condition: unknown, reason: string) => assert.ok(condition, reason),
+  advance: (s: WorldState, m: number) => {
     s.t += m * 60
   },
-  energy: (s, n) => assert.ok(Power.use(s.p, n, W.phoneTemp(s))),
-  pleasant: (s) => {
+  energy: (s: WorldState, n: number) => assert.ok(Power.use(s.p, n, W.phoneTemp(s))),
+  pleasant: (s: WorldState) => {
     s.brightAt = s.t
     s.blue = Math.max(0, s.blue - 3)
   },
 }
-function act(s, ...cmd) {
+function act(s: WorldState, ...cmd: WorldCommand) {
   const before = copy(s)
-  const r = require('./camp-driver.ts').play(s, ...cmd)
-  assert.equal(r.error, undefined, [...cmd, r.error].join(' '))
+  const r = CampDriver.play(s, ...cmd)
+  assert.equal(r.error, undefined, [JSON.stringify(cmd), r.error].join(' '))
   assert.deepEqual(before, copy(s))
-  assert.ok(W.validSave(copy(r.s)), cmd.join(' '))
+  assert.ok(W.validSave(copy(r.s)), JSON.stringify(cmd))
   assert.deepEqual(W.restore(copy(r.s)), copy(r.s))
   return r.s
 }
-function reject(s, ...cmd) {
+function reject(s: WorldState, ...cmd: unknown[]) {
   const before = copy(s)
-  const r = W.step(s, ...cmd)
-  assert.ok(r.error, cmd.join(' '))
+  const r = rawStep(s, ...cmd)
+  assert.ok(r.error, JSON.stringify(cmd))
   assert.doesNotMatch(r.error, /Cannot read|undefined|is not a function/)
   assert.equal(r.s, s)
   assert.deepEqual(before, copy(s))
@@ -46,7 +49,7 @@ function prices() {
   for (const [k, name, price] of [
     ['c', 'CloseSI', 199],
     ['m', 'Misanthropic', 159],
-  ]) {
+  ] as const) {
     const s = act(start, 'aiPlan', k)
     const q = A.status(s, k)
     assert.ok(q.active)
@@ -64,7 +67,7 @@ function prices() {
     assert.ok(A.quote(expiry, k, true).reason)
     const bought = act(expiry, 'aiPlan', k)
     assert.equal(A.status(bought, k).until, q.until + 30 * D)
-    assert.equal(bought.l.entries.at(-1).amount, -price * 100)
+    assert.equal(required(bought.l.entries.at(-1)).amount, -price * 100)
     assert.equal(A.status({ ...start, t: 99 * D }, k).overhang, 29 * D)
     for (const patch of [
       { until: 0 },
@@ -75,17 +78,17 @@ function prices() {
       { at: s.t + 1, until: s.t + 1 + 30 * D },
     ]) {
       const v = copy(s)
-      Object.assign(v.aiAccount[k], patch)
+      Object.assign(required(v.aiAccount?.[k]), patch)
       assert.equal(W.validSave(v), false)
     }
     assert.equal(A.valid({ ...s, l: start.l }), false)
   }
   for (const aiAccount of [null, [], {}, 'word', { checked: 1 }, { x: {} }])
-    assert.equal(A.valid({ ...start, aiAccount }), false)
+    assert.equal(A.valid(Object.assign({ ...start }, { aiAccount })), false)
   const blocked = copy(start)
-  blocked.l.bill = { arrears: 20 }
+  Reflect.set(blocked.l, 'bill', { arrears: 20 })
   assert.match(A.status(blocked, 'c').reason, /欠费/)
-  blocked.l.bill = null
+  Reflect.set(blocked.l, 'bill', null)
   blocked.p.charge = 18
   reject(blocked, 'aiPlan', 'c')
   blocked.p.charge = 200
@@ -102,7 +105,7 @@ function requests() {
     ['c', true, 1, 8],
     ['m', true, 3, 0],
     ['c', false, 2, 0],
-  ]) {
+  ] as const) {
     const old = copy(s)
     const q = A.quote(s, k, chat)
     assert.deepEqual(A.quote(s, k, chat), q)
@@ -116,7 +119,7 @@ function requests() {
     total += benefit
     assert.equal(s.relax, total)
     assert.equal(s.blue, total ? 3 : 6)
-    assert.ok(s.physio.eyes > old.physio.eyes)
+    assert.ok(required(s.physio).eyes > required(old.physio).eyes)
     assert.equal(A.status(s, k).used, serial)
     assert.ok(A.valid(copy(s)))
   }
@@ -130,21 +133,25 @@ function requests() {
   assert.throws(() => A.use(poor, 'm', true, api), /电量/)
   assert.equal(poor.p.charge, 1)
   const unpaid = copy(s)
-  unpaid.l.bill = { arrears: 200 }
+  Reflect.set(unpaid.l, 'bill', { arrears: 200 })
   assert.match(A.quote(unpaid, 'm', true).reason, /欠费/)
   const old = A.quote(s, 'm', false)
   try {
-    runtime.Disruption = {
+    Reflect.set(runtime, 'Disruption', {
       ...Disruption,
-      grid: (...args) => ({ ...Disruption.grid(...args), signal: 0.53, power: 0.9 }),
-    }
+      grid: (...args: Parameters<typeof Disruption.grid>) => ({
+        ...Disruption.grid(...args),
+        signal: 0.53,
+        power: 0.9,
+      }),
+    })
     assert.match(A.status(city(), 'm').reason, /60/)
     reject(city(), 'aiPlan', 'm')
     const weak = A.quote(s, 'm', false)
     assert.equal(weak.reason, '')
     assert.ok(weak.energy > old.energy)
   } finally {
-    runtime.Disruption = Disruption
+    Reflect.set(runtime, 'Disruption', Disruption)
   }
 }
 function review() {
@@ -197,7 +204,7 @@ function review() {
   assert.match(A.quote(trial, 'm', true).reason, /封/)
   assert.ok(A.valid(copy(trial)))
   const submitted = act(trial, 'aiAppeal', trial.t)
-  assert.equal(submitted.aiAccount.mail.at(-1).sent, trial.t)
+  assert.equal(required(submitted.aiAccount?.mail?.at(-1)).sent, trial.t)
   reject(submitted, 'aiAppeal', trial.t)
   const renewed = act(trial, 'aiPlan', 'm')
   assert.ok(!A.status(renewed, 'm').banned)
@@ -217,7 +224,7 @@ function review() {
   const used = copy(source)
   A.use(used, 'm', false, api)
   used.t = 20 * H
-  const settle = (s) => {
+  const settle = (s: WorldState) => {
     while (s.t < awake) s = act(s, 'wait', 30)
     return s
   }
@@ -231,10 +238,10 @@ function review() {
   let bans = 0
   const base = { ...used, t: awake }
   for (let seed = 0; seed < 100000; seed++) {
-    const v = { ...base, seed, aiAccount: { m: { ...base.aiAccount.m } }, history: [] }
+    const v = { ...base, seed, aiAccount: { m: { ...required(base.aiAccount?.m) } }, history: [] }
     if (A.night(v, start, api)) bans++
   }
-  assert.ok(bans >= 4600 && bans <= 5400, bans)
+  assert.ok(bans >= 4600 && bans <= 5400, String(bans))
   console.log('十万组第一夜种子，M 实用后封号次数', bans)
 }
 function appeals() {
@@ -243,7 +250,7 @@ function appeals() {
   reject(start, 'aiAppeal', ban - 1)
   reject({ ...start, phoneOff: true }, 'aiAppeal', ban)
   const old = copy(start)
-  delete old.aiAccount.mail
+  delete required(old.aiAccount).mail
   assert.ok(W.validSave(old))
   const sent = act(start, 'aiAppeal', ban)
   assert.deepEqual(act(old, 'aiAppeal', ban), sent)
@@ -259,7 +266,7 @@ function appeals() {
   assert.equal(A.mail(reply)[0].delivered, true)
   assert.ok(A.status(reply, 'm').banned)
   reject(reply, 'aiAppeal', ban)
-  const receipts = (s) => s.history.filter((e) => e.title === '邮件 · Misanthropic')
+  const receipts = (s: WorldState) => s.history.filter((e) => e.title === '邮件 · Misanthropic')
   assert.equal(receipts(act(reply, 'wait', 30)).length, 1)
   const off = act({ ...sent, t: due - 60 }, 'handset', 'off')
   assert.equal(receipts(off).length, 0)

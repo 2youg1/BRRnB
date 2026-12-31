@@ -1,64 +1,73 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { RadioTicket } from '../src/airwave'
+import { required, rawStep } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import route from './follow-route.ts'
+import * as lottery from './lottery-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+
 const { Parking } = runtime
-const assert = require('node:assert/strict')
+
 const { W, Slot } = runtime
 const { Airwave: R, Nightmail, Driving, Venues } = runtime
 const { D, H } = W
-const route = require('./follow-route.ts').default
-const lottery = require('./lottery-service.ts')
+
 const clone = structuredClone
 const base = W.step(W.create(2030), 'leave').s
 function fixture(hour = 22, loc = 0, day = 1) {
   const t = (day - 1) * D + hour * H
   return { ...clone(base), loc, t, lastMeal: t, lastRest: t - 5 * H }
 }
-function read(s) {
+function read(s: WorldState) {
   const { state, reason } = Slot.read(JSON.stringify(s))
   assert.ok(state, reason)
   assert.deepEqual(state.airwave, s.airwave)
   return state
 }
-function step(s, ...args) {
+function step(s: WorldState, ...args: WorldCommand) {
   const before = clone(s)
   const out = W.step(s, ...args)
   assert.deepEqual(s, before)
-  assert.equal(out.error, undefined, args.join(' ') + ' · ' + out.error)
+  assert.equal(out.error, undefined, JSON.stringify(args) + ' · ' + out.error)
   assert.ok(W.validSave(out.s))
   return read(out.s)
 }
-function refuse(s, ...args) {
+function refuse(s: WorldState, ...args: unknown[]) {
   const before = clone(s)
-  const out = W.step(s, ...args)
-  assert.ok(out.error, args.join(' '))
+  const out = rawStep(s, ...args)
+  assert.ok(out.error, JSON.stringify(args))
   assert.doesNotMatch(out.error, /undefined|not a function|cannot read/i)
   assert.equal(out.s, s)
   assert.deepEqual(s, before)
   assert.deepEqual(out.events, [])
 }
-const args = (s, a, n) => ['airwave', a, String(s.airwave.rev) + (n === undefined ? '' : '.' + n)]
-const turn = (s, a, n) => step(s, ...args(s, a, n))
-const deny = (s, a, n) => refuse(s, ...args(s, a, n))
-const enter = (s) => step(s, 'airwave', 'enter', 'radio')
-const aim = (s, n) => (s.airwave.dial === n ? s : turn(s, 'dial', n))
-const clip = (s, station) => turn(aim(s, station.fm), 'record')
-const begin = (s) => {
+const args = (s: WorldState, a: string, n?: number | string | null): WorldCommand => [
+  'airwave',
+  a,
+  String(required(s.airwave).rev) + (n === undefined ? '' : '.' + n),
+]
+const turn = (s: WorldState, a: string, n?: number | string | null) => step(s, ...args(s, a, n))
+const deny = (s: WorldState, a: string, n?: string | number | null) => refuse(s, ...args(s, a, n))
+const enter = (s: WorldState) => step(s, 'airwave', 'enter', 'radio')
+const aim = (s: WorldState, n: number) => (required(s.airwave).dial === n ? s : turn(s, 'dial', n))
+const clip = (s: WorldState, station: { fm: number }) => turn(aim(s, station.fm), 'record')
+const begin = (s: WorldState) => {
   const r = R.report(s)
   return turn(clip(clip(s, r.first), r.second), 'flip')
 }
-const mark = (s, i, error = false) => {
+const mark = (s: WorldState, i: number, error = false) => {
   const r = R.report(s)
   const word = i ? r.condition : r.road
   const n = (r.choices[i].indexOf(word) + Number(error)) % 3
   return turn(s, 'write', String(i) + n)
 }
-const written = (s) => mark(mark(begin(enter(s)), 0), 1)
-const post = (s) => turn(written(s), 'send')
-const reply = (s) => turn(aim(s, 1061), 'read')
-function patrol(s) {
+const written = (s: WorldState) => mark(mark(begin(enter(s)), 0), 1)
+const post = (s: WorldState) => turn(written(s), 'send')
+const reply = (s: WorldState) => turn(aim(s, 1061), 'read')
+function patrol(s: WorldState) {
   const dry = { ...clone(s), tank: { id: 'thin-0', raw: 0, last: -1, prime: 0 } }
   delete dry.parking
-  Parking.arrive(dry)
+  Parking.arrive(dry, null)
   dry.t = 11 * H - 5
   return read(dry)
 }
@@ -68,7 +77,7 @@ assert.ok(Parking.impounded(impound))
 assert.ok(!R.parked(impound) && !Venues.active(impound))
 assert.equal(impound.t, 11 * H)
 assert.deepEqual(R.ticket(impound), R.ticket(onAir))
-for (const from of ['radio', 'cabin']) {
+for (const from of ['radio', 'cabin'] as const) {
   refuse(impound, 'airwave', 'enter', from)
   const legacy = { ...impound, airwaveShift: { from } }
   deny(legacy, 'record')
@@ -84,18 +93,18 @@ assert.ok(!held.history.some((e) => e.title === '废票背面'))
 const booth = step(held, 'camp', 'permit')
 const released = step(step(booth, 'camp', 'stay'), 'permit')
 assert.ok(R.parked(released))
-assert.ok(R.ticket(turn(enter(released), 'send')).sent)
+assert.ok(required(R.ticket(turn(enter(released), 'send'))).sent)
 const active = enter(fixture())
 assert.equal(Venues.active(active), 'airwave')
-assert.equal(R.ticket(active).paper, -1)
+assert.equal(required(R.ticket(active)).paper, -1)
 assert.equal(R.report(active).first.fm, 968)
 assert.equal(R.report(active).second.fm, 1035)
 assert.equal(R.report(active).road, '雪线支路')
 for (const candidate of [
   W.create(),
   active,
-  { ...base, garage: { type: 'none' } },
-  { ...base, parking: { hold: {} } },
+  Object.assign({ ...base }, { garage: { type: 'none' } }),
+  Object.assign({ ...base }, { parking: { hold: {} } }),
   { ...base, loaded: true },
 ])
   refuse(candidate, 'airwave', 'enter', 'radio')
@@ -128,7 +137,7 @@ deny(mark(mark(wrong, 1), 0, true), 'send')
 const correct = mark(wrong, 1)
 const submit = args(correct, 'send')
 const sent = step(correct, ...submit)
-assert.equal(R.ticket(sent).sent, sent.t)
+assert.equal(required(R.ticket(sent)).sent, sent.t)
 assert.ok(R.ready(sent))
 assert.ok(R.waiting(sent))
 assert.ok(!R.waiting({ ...sent, phoneOff: true }))
@@ -139,9 +148,9 @@ deny(sent, 'read')
 const opened = reply(sent)
 assert.equal(opened.t - sent.t, 20)
 assert.equal(opened.t - active.t, 82)
-assert.equal(R.ticket(opened).read, opened.t)
-assert.equal(opened.history.at(-1).title, '夜泊回信')
-assert.match(opened.history.at(-1).text, /雪线支路/)
+assert.equal(required(R.ticket(opened)).read, opened.t)
+assert.equal(required(opened.history.at(-1)).title, '夜泊回信')
+assert.match(required(opened.history.at(-1)).text, /雪线支路/)
 assert.deepEqual(opened.l, active.l)
 assert.equal(opened.played, 0)
 assert.equal(opened.story, 0)
@@ -160,17 +169,20 @@ assert.equal(W.day(midnight), 2)
 assert.equal(midnight.t, D + 16)
 assert.ok(!R.next(midnight))
 const recovered = turn({ ...opened, t: D + 10 * H }, 'next')
-assert.equal(recovered.airwave.tickets.length, 2)
-assert.deepEqual(recovered.airwave.tickets[0], R.ticket(opened))
+assert.equal(required(recovered.airwave).tickets.length, 2)
+assert.deepEqual(required(recovered.airwave).tickets[0], R.ticket(opened))
 deny(recovered, 'next')
 const nearClose = aim({ ...day, t: D + 5 * H - 7, lastMeal: D, lastRest: D - H }, 1061)
 const cut = turn(nearClose, 'read')
 assert.equal(cut.t, D + 5 * H)
-assert.ok(!R.ticket(cut).read)
+assert.ok(!required(R.ticket(cut)).read)
 assert.ok(nearClose.p.charge - cut.p.charge > 2 && nearClose.p.charge - cut.p.charge < 3)
 deny(cut, 'read')
 const later = reply({ ...cut, t: D + 22 * H, lastMeal: D + 22 * H, lastRest: D + 15 * H })
-assert.deepEqual(later.history.at(-1).text, Nightmail.reply(day, R.ticket(day), R.report(day)))
+assert.deepEqual(
+  required(later.history.at(-1)).text,
+  Nightmail.reply(day, required(R.ticket(day)), R.report(day))
+)
 assert.equal(later.history.filter((e) => e.title === '夜泊回信').length, 1)
 
 for (const action of ['send', 'read']) {
@@ -182,7 +194,7 @@ for (const action of ['send', 'read']) {
   deny({ ...warm, p: { ...s.p, charge: cost - 0.01 } }, action)
   const interrupted = turn({ ...warm, p: { ...s.p, charge: cost } }, action)
   assert.deepEqual(R.ticket(interrupted), R.ticket(s))
-  assert.equal(interrupted.history.at(-1).title, '电台断讯')
+  assert.equal(required(interrupted.history.at(-1)).title, '电台断讯')
   assert.equal(interrupted.p.charge, 0)
   assert.equal(interrupted.t - s.t, 20)
 }
@@ -197,25 +209,25 @@ assert.equal(clip(dark, R.report(dark).first).t - dark.t, 12)
 const stopped = turn({ ...correct, t: W.end - 7, lastMeal: W.end - 10, lastRest: W.end - 2 * H }, 'send')
 assert.equal(stopped.t, W.end)
 assert.equal(stopped.mode, 'end')
-assert.ok(!R.ticket(stopped).sent && !Venues.active(stopped))
+assert.ok(!required(R.ticket(stopped)).sent && !Venues.active(stopped))
 assert.ok(correct.p.charge - stopped.p.charge < 4)
 const final = clip(
   { ...active, t: W.end - 6, lastMeal: W.end - 10, lastRest: W.end - 2 * H },
   R.report(active).first
 )
 assert.equal(final.mode, 'end')
-assert.equal(R.ticket(final).clips, 0)
+assert.equal(required(R.ticket(final)).clips, 0)
 assert.ok(!R.notice(fixture(12, 0, 100)).includes('明日'))
 
 for (const [d, z, text] of [
   [28, 4, '东站洗衣房停水'],
   [66, 9, '热水袋暂停灌装'],
-]) {
+] as const) {
   const s = fixture(12, z, d)
   const check = () => {
     assert.ok(R.notice(s).includes('明日'))
     assert.ok(!R.notice(s).includes(text))
-    const v = R.report(s, { at: s.t, zone: z })
+    const v = R.report(s, { at: s.t, zone: z, paper: -1, back: false, clips: 0, marks: [] })
     assert.ok(!v.clips.join('').includes(text))
     assert.ok(!Nightmail.reply(s, { at: s.t, zone: z }, v).includes(text))
   }
@@ -240,28 +252,28 @@ refuse(free, 'listen', 'film')
 
 const scratch = lottery.play(fixture(10, 4), 10, step)
 const scratchDone = reply(post({ ...scratch, t: 22 * H }))
-const paper = R.ticket(scratchDone).paper
-assert.equal(R.stub(scratchDone, paper, 22 * H).stamp, '核销')
+const paper = required(R.ticket(scratchDone)).paper
+assert.equal(required(R.stub(scratchDone, paper, 22 * H)).stamp, '核销')
 assert.deepEqual(scratchDone.lottery, scratch.lottery)
 assert.deepEqual(scratchDone.l, scratch.l)
 refuse(turn(scratchDone, 'leave'), 'lottery', 'claim')
 const unclaimed = step(step(fixture(10, 4), 'lottery', 'choose', '0'), 'lottery', 'pay', 'mobile')
 assert.equal(R.stub(unclaimed, unclaimed.l.entries.length - 1, unclaimed.t), null)
 const permit = route(base, 'permit').s
-const until = permit.parking.local[0].permit
-assert.equal(R.ticket(enter({ ...permit, t: until - 1 })).paper, -1)
+const until = required(permit.parking).local[0].permit
+assert.equal(required(R.ticket(enter({ ...permit, t: until - 1 }))).paper, -1)
 const clipped = reply(post({ ...permit, t: until }))
-const used = R.stub(clipped, R.ticket(clipped).paper, clipped.t)
+const used = required(R.stub(clipped, required(R.ticket(clipped)).paper, clipped.t))
 assert.equal(used.name, '北岸换班场')
 assert.equal(used.stamp, '过期')
-assert.equal(clipped.parking.local[0].permit, until)
+assert.equal(required(clipped.parking).local[0].permit, until)
 assert.deepEqual(clipped.l, permit.l)
-assert.equal(R.ticket(turn({ ...clipped, t: D + 12 * H }, 'next')).paper, -1)
+assert.equal(required(R.ticket(turn({ ...clipped, t: D + 12 * H }, 'next'))).paper, -1)
 for (const [from, to] of [
   [2, 8],
   [7, 11],
-]) {
-  const road = step(fixture(13, from), 'travel', String(to))
+] as const) {
+  const road = step(fixture(13, from), 'travel', `${to}`)
   assert.ok(R.tunnel(Driving.observe(road)))
   refuse(road, 'airwave', 'enter', 'radio')
   assert.ok(!R.tunnel({ road: Driving.observe(road).road, a: { bay: 'here' } }))
@@ -270,17 +282,17 @@ for (const [from, to] of [
 for (const patch of [
   (q) => (q.clips = 1),
   (q) => (q.marks[0] = -1),
-  (q) => q.read++,
+  (q) => (q.read = required(q.read) + 1),
   (q) => (q.zone = -1),
   (q) => delete q.sent,
   (q) => delete q.read,
   (q) => q.marks.push(1),
   (q) => (q.paper = 0),
-  (q) => (q.code = 10),
+  (q) => Reflect.set(q, 'code', 10),
   (q) => (q.at = W.end),
-]) {
+] satisfies ((q: RadioTicket) => unknown)[]) {
   const corrupt = clone(opened)
-  patch(R.ticket(corrupt))
+  patch(required(R.ticket(corrupt)))
   assert.equal(W.validSave(corrupt), false)
 }
 for (const patch of [
@@ -292,7 +304,7 @@ for (const patch of [
   assert.ok(!W.validSave({ ...opened, airwave: { ...opened.airwave, ...patch } }))
 for (let d = 1; d <= 100; d++)
   for (let z = 0; z < 24; z++) {
-    const q = { at: (d - 1) * D + 10 * H, zone: z }
+    const q = { at: (d - 1) * D + 10 * H, zone: z, paper: -1, back: false, clips: 0, marks: [] }
     const row = R.report(base, q)
     assert.ok(row.road && row.target && row.condition)
     assert.notEqual(row.first.fm, row.second.fm)

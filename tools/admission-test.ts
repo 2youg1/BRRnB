@@ -1,55 +1,72 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { jsonCopy, required, restored as restoreState } from './service.ts'
+import { runtime } from './game.ts'
+import { launder } from './play-service.ts'
+import assert from 'node:assert/strict'
+import * as TellerService from './teller-service.ts'
+import * as TransitService from './transit-service.ts'
+import * as RetailService from './retail-service.ts'
+import * as StudyService from './study-service.ts'
+import FollowRoute from './follow-route.ts'
+import PlayWork from './play-work.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+
 const { Frost } = runtime
-const { launder } = require('./play-service.ts')
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = runtime
 const base = W.step(W.create(2030), 'leave').s
-function at(loc, h, m = 0, d = h < 10 ? 2 : 1) {
+function at(loc: number, h: number, m = 0, d = h < 10 ? 2 : 1) {
   const t = (d - 1) * W.D + h * W.H + m * 60
-  return W.restore({ ...structuredClone(base), t, loc, lastRest: t, lastMeal: t, schedule: [], civic: undefined })
+  return restoreState({
+    ...structuredClone(base),
+    t,
+    loc,
+    lastRest: t,
+    lastMeal: t,
+    schedule: [],
+    civic: undefined,
+  })
 }
-function act(s, ...args) {
+function act(s: WorldState, ...args: WorldCommand) {
   const r =
     args[0] === 'wallet'
-      ? require('./teller-service.ts').play(s, ...args)
+      ? TellerService.play(s, ...args)
       : args[0] === 'walk'
-        ? require('./transit-service.ts').play(s, ...args)
-        : require('./retail-service.ts').play(s, ...args)
-  assert.equal(r.error, undefined, [s.loc, W.when(s.t), ...args, r.error].join(' '))
+        ? TransitService.play(s, ...args)
+        : RetailService.play(s, ...args)
+  assert.equal(r.error, undefined, [s.loc, W.when(s.t), JSON.stringify(args), r.error].join(' '))
   assert.equal(r.s.failure, '')
   assert.ok(Admission.valid(r.s))
   return r.s
 }
-function refused(s, ...args) {
+function refused(s: WorldState, ...args: WorldCommand) {
   const old = structuredClone(s)
   const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  assert.ok(r.error, JSON.stringify(args))
   assert.doesNotMatch(r.error, /undefined|Cannot read|is not a function/)
   assert.deepEqual(r.s, old)
   assert.deepEqual(s, old)
   return r.error
 }
-function reload(s) {
-  const state = JSON.parse(JSON.stringify(s))
+function reload(s: WorldState) {
+  const state = jsonCopy(s)
   assert.ok(W.validSave(state))
   return state
 }
-const enter = (s, id) => act(s, 'floor', id)
-const read = (s, k) => require('./study-service.ts').visit(s, act, Library.articles[k].id)
+const enter = (s: WorldState, id: number) => act(s, 'floor', id)
+const read = (s: WorldState, k: number) => StudyService.visit(s, act, Library.articles[k].id)
 function reading() {
   const source = at(8, 10)
   const t = enter(source, 4)
   let s = read(t, 0)
   const until = t.t + 135 * 60
-  assert.equal(s.inside.until, until)
+  assert.equal(required(s.inside).until, until)
   s = read(reload(s), 1)
   assert.equal(s.l.cash, source.l.cash)
   assert.match(refused(s, 'read', Library.articles[2].id), /余 15 分钟/)
   assert.match(refused(s, 'tenant', 4), /余 15 分钟/)
   Admission.voucher(s, 100)
-  assert.equal(s.inside.until, until)
+  assert.equal(required(s.inside).until, until)
   s = act(s, 'wait', 360)
   assert.equal(s.inside, null)
   assert.equal(s.t, until)
@@ -60,10 +77,10 @@ function reading() {
   assert.equal(s.t, until + 43 * 60)
   assert.equal(read(enter(s, 4), 2).l.cash, source.l.cash)
   s = enter(at(8, 9), 2)
-  const before = s.inside.until
+  const before = required(s.inside).until
   s = enter(read(s, 0), 4)
-  assert.equal(s.inside.until, before)
-  assert.equal(read(s, 1).inside.until, before)
+  assert.equal(required(s.inside).until, before)
+  assert.equal(required(read(s, 1).inside).until, before)
   assert.ok(Blocks.plan(at(8, 7, 59), 8, 2).reason)
   assert.ok(Blocks.plan(at(8, 20, 58), 8, 2).reason)
   assert.match(Library.opening(enter(at(8, 17, 3), 4)), /闭馆/)
@@ -73,13 +90,13 @@ function reading() {
   assert.equal(late.inside, null)
   const early = read(enter(at(8, 11), 2), 0)
   assert.equal(Library.opening(early), '')
-  for (const crowded of [at(8, 12), at(8, 10, 0, 6), { ...at(8, 10, 0, 65), scenario: 'ice' }]) {
+  for (const crowded of [at(8, 12), at(8, 10, 0, 6), { ...at(8, 10, 0, 65), scenario: 'ice' as const }]) {
     const f = Blocks.plan(crowded, 8, 2)
     assert.equal(f.seats, 0)
     assert.match(f.reading, /满座/)
-    assert.ok(Blocks.plan(crowded, 8, 4).seats > 0)
+    assert.ok(required(Blocks.plan(crowded, 8, 4).seats) > 0)
     const a = enter(crowded, 2)
-    assert.equal(a.inside.until - a.t, 25 * 60)
+    assert.equal(required(a.inside?.until) - a.t, 25 * 60)
     refused(a, 'tenant', 2)
     refused(a, 'read', Library.articles[0].id)
     assert.equal(Library.opening(enter(a, 4)), '')
@@ -100,14 +117,14 @@ function residents() {
     const f = Blocks.floor(p)
     if (f) {
       doors++
-      assert.ok(Faces.person(s, p.id).reason)
+      assert.ok(required(Faces.person(s, p.id)).reason)
       s = enter(s, f.id)
     }
-    const v = Faces.person(s, p.id)
+    const v = required(Faces.person(s, p.id))
     assert.equal(v.reason, '', p.name)
-    const index = v.scene.choices.findIndex((c) => !c.cost && !c.needs)
+    const index = required(v.scene).choices.findIndex((c) => !c.cost && !c.needs)
     assert.ok(index >= 0, p.name)
-    assert.ok(act(s, 'meet', p.id, index).faces[p.id].length)
+    assert.ok(required(act(s, 'meet', p.id, index).faces)[p.id].length)
   }
   assert.equal(doors, 15)
   assert.equal(Faces.all.length, 144)
@@ -122,33 +139,33 @@ function visitors() {
     [8, 45],
     [10, 70],
     [11, 45],
-  ]) {
+  ] as const) {
     const initial = at(z, 11)
     const arrived = enter(initial, 1)
     assert.equal(Streetside.closing(arrived), arrived.t + duration * 60)
     const exit = act(reload(arrived), 'wait', 360)
-    assert.equal(exit.t, arrived.inside.until)
+    assert.equal(exit.t, required(arrived.inside).until)
     assert.equal(exit.inside, null)
     refused(exit, 'floor', 1)
     const job = enter(exit, 0)
-    assert.equal(job.inside.direct, true)
+    assert.equal(required(job.inside).direct, true)
     refused(job, 'wait', 30)
     const covered = act(exit, 'walk', 'porch')
     assert.deepEqual(covered.indoor, exit.indoor)
     const tour = act(initial, 'walk', 'porch')
-    assert.equal(tour.indoor[z].visitor, initial.t + duration * 60)
+    assert.equal(required(tour.indoor)[z].visitor, initial.t + duration * 60)
     assert.equal(tour.inside, null)
     Admission.voucher(exit, 0)
     refused(exit, 'floor', 1)
     Admission.voucher(exit, 8)
     Admission.voucher(exit, 8)
     const receipt = enter(exit, 1)
-    assert.equal(receipt.inside.until, exit.t + 65 * 60)
+    assert.equal(required(receipt.inside).until, exit.t + 65 * 60)
     assert.equal(act(receipt, 'wait', 180).inside, null)
     const staff = { ...initial, docks: { [z]: initial.t + W.D } }
     const free = enter(staff, 1)
     const pause = act(free, 'wait', 30)
-    assert.equal(enter(pause, 0).inside.until, free.inside.until)
+    assert.equal(required(enter(pause, 0).inside).until, required(free.inside).until)
     assert.notEqual(Blocks.plan(act(free, 'wait', 180), z, 1).gate.label, '工牌通道')
   }
   const close = act(enter(at(3, 11), 1), 'wait', 30)
@@ -194,28 +211,29 @@ function working() {
   s = act(reload(s), 'tend', 'dry')
   assert.equal(s.l.cash, cash - 500)
   assert.equal(Admission.breakPlan(s).fee, 5)
-  const answer = (t) => t.items.findIndex((_, n) => Tasks.grade(t, n).ok)
-  s = act(s, 'task', answer(s.bench.task))
+  const answer = (t: Parameters<typeof Tasks.grade>[0]) =>
+    t.items.findIndex((_, n: number) => required(Tasks.grade(t, n)).ok)
+  s = act(s, 'task', answer(required(s.bench).task))
   assert.ok(s.workMinutes >= 90)
   assert.equal(Admission.breakPlan(s).fee, 0)
   s = act(s, 'tend', 'dry')
   assert.equal(Admission.breakPlan(s).fee, 5)
   s = act(s, 'clockout', 0)
-  s = act(s, 'task', answer(s.bench.task))
+  s = act(s, 'task', answer(required(s.bench).task))
   assert.equal(s.inside, null)
   assert.ok(s.workMinutes > 120 && s.t > start + 135 * 60)
   assert.equal(s.shift, null)
   assert.ok(W.validSave(s))
   const first = act(at(4, 22), 'care', 'warm')
   assert.equal(Admission.breakPlan(first).fee, 0)
-  assert.equal(first.inside.until, first.t + 40 * 60)
+  assert.equal(required(first.inside).until, first.t + 40 * 60)
   const extra = act(first, 'care', 'warm')
   assert.equal(Admission.breakPlan(extra).fee, 9)
   const last = act(extra, 'care', 'warm')
   assert.equal(Admission.breakPlan(last).open, false)
   refused(last, 'tend', 'dry')
   refused(last, 'care', 'warm')
-  const urgent = { ...first, l: { ...first.l, cash: 0, notes: 0 }, frost: { ...first.frost, load: 70 } }
+  const urgent = { ...first, l: { ...first.l, cash: 0, notes: 0 }, frost: { ...required(first.frost), load: 70 } }
   assert.ok(Frost.canShelter(urgent))
   assert.equal(act(urgent, 'care', 'shelter').l.cash, 0)
 }
@@ -229,14 +247,14 @@ console.log(
 )
 function approvals() {
   const { Trades, Academy, Bench } = runtime
-  const missing = (q) => q.failed.map((t) => t.name)
+  const missing = (q: { failed: readonly { name: string }[] }) => q.failed.map((t) => t.name)
   for (let seed = 2020; seed < 2040; seed++) {
     const city = act(act(act(W.begin(seed), 'opening', 'skip'), 'leave'), 'opening', 'skip')
     const starting = Trades.plan(city, 0)
     assert.ok(starting.review.open)
     assert.equal(starting.review.reason, '')
     assert.equal(starting.reason, '')
-    const first = W.orders(city).find((j) => j.type === 'local')
+    const first = required(W.orders(city).find((j) => j.type === 'local'))
     assert.ok(Admission.freight(city, first, 'reserve').open)
     assert.ok(Admission.freight(city, first, 'load').open)
   }
@@ -253,9 +271,9 @@ function approvals() {
     assert.doesNotMatch(Admission.card(q), /undefined|NaN/)
   }
   const v = at(0, 10)
-  v.physio.eyes = 85
-  v.physio.wet = 91
-  v.frost.numb = 60
+  required(v.physio).eyes = 85
+  required(v.physio).wet = 91
+  required(v.frost).numb = 60
   const review = Trades.plan(v, 0).review
   assert.deepEqual(missing(review), ['辨读细字', '手指灵活', '干燥衣袖'])
   assert.match(Admission.card(review), /nav:care/)
@@ -269,7 +287,7 @@ function approvals() {
   const coat = act(slope, 'buy', 'jacket')
   assert.deepEqual(missing(Trades.plan(coat, 9).review), ['防护手套'])
   refused(coat, 'clockin', 9)
-  const trip = require('./follow-route.ts').default
+  const trip = FollowRoute
   const outbound = trip(coat, 'travel', 0)
   assert.ok(!outbound.error, outbound.error)
   const equipped = act(outbound.s, 'buy', 'gloves')
@@ -281,7 +299,7 @@ function approvals() {
   assert.ok(signed.bench)
   const desk = at(5, 10, 0, 4)
   desk.p.charge = 0
-  desk.access.addressUntil = 2
+  required(desk.access).addressUntil = 2
   const incomplete = Trades.plan(desk, 5).review
   for (const field of ['任意两天出工记录', '回执地址', '报到楼层', '手机可用电量'])
     assert.ok(missing(incomplete).includes(field))
@@ -289,15 +307,17 @@ function approvals() {
   const approved = at(0, 10)
   const assigned = act(approved, 'clockin', 0)
   const legacy = reload(assigned)
-  legacy.physio.eyes = 95
-  delete legacy.shift.attendance
+  required(legacy.physio).eyes = 95
+  delete required(legacy.shift).attendance
   assert.ok(W.validSave(legacy))
   assert.ok(Bench.hiring(legacy, 0).tests.some((t) => t[1]))
-  const answers = require('./play-work.ts').default
+  const answers = PlayWork
   const finished = answers(
     legacy,
     'task',
-    legacy.bench.task.items.findIndex((_, n) => Tasks.grade(legacy.bench.task, n).ok)
+    required(legacy.bench).task.items.findIndex(
+      (_, n) => required(Tasks.grade(required(legacy.bench).task, n)).ok
+    )
   )
   assert.ok(!finished.error, finished.error)
   assert.ok(finished.s.shift)
@@ -321,7 +341,7 @@ function approvals() {
   assert.equal(Academy.plan(lamp).review.energy, 0)
   const dark = act(lamp, 'academy')
   assert.equal(dark.p.charge, 0)
-  assert.ok(dark.shift.academy)
+  assert.ok(required(dark.shift).academy)
   const booth = enter({ ...at(5, 10, 0, 4), workDays: [1, 2] }, 0)
   const scanned = act(booth, 'clockin', 5)
   assert.equal(scanned.p.charge, booth.p.charge - 65)
@@ -332,8 +352,8 @@ function approvals() {
   const normal = at(8, 20)
   assert.ok(Academy.plan(normal).review.open)
   const source = at(0, 10)
-  const order = W.orders(source).find((j) => j.type === 'lock')
-  source.physio.eyes = 90
+  const order = required(W.orders(source).find((j) => j.type === 'lock'))
+  required(source.physio).eyes = 90
   assert.match(refused(source, 'reserve', order.id), /望远/)
   const fresh = act(source, 'tend', 'look')
   const held = act(fresh, 'reserve', order.id)
@@ -341,7 +361,7 @@ function approvals() {
   held.l.notes = 0
   held.l.cash = 0
   held.thirst = 95
-  const review2 = Admission.freight(held, held.job, 'load')
+  const review2 = Admission.freight(held, required(held.job), 'load')
   assert.ok(missing(review2).includes('车门封签'))
   assert.ok(missing(review2).includes('班前补给'))
   assert.ok(missing(review2).some((s) => s.startsWith('垫付')))

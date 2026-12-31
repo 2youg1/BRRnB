@@ -1,25 +1,28 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import { required, rawStep } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as MobileService from './mobile-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+
 const { W } = runtime
 const { Power, Blocks, Purse, Charging } = runtime
 
-function step(s, ...args) {
-  const r = require('./mobile-service.ts').play(s, ...args)
-  assert.equal(r.error, undefined, [...args, r.error].join(' '))
+function step(s: WorldState, ...args: WorldCommand) {
+  const r = MobileService.play(s, ...args)
+  assert.equal(r.error, undefined, [JSON.stringify(args), r.error].join(' '))
   assert.ok(W.validSave(JSON.parse(JSON.stringify(r.s))))
   return r.s
 }
-function refuse(s, ...args) {
+function refuse(s: WorldState, ...args: unknown[]) {
   const before = structuredClone(s)
-  const result = W.step(s, ...args)
-  assert.ok(result.error, args.join(' '))
+  const result = rawStep(s, ...args)
+  assert.ok(result.error, JSON.stringify(args))
   assert.deepEqual(result.s, before)
   assert.deepEqual(s, before)
   return result.error
 }
-function wallet(s, ...expected) {
-  const show = (v) => v
+function wallet(s: WorldState, ...expected: string[]) {
+  const show = (v: string | number) => String(v)
   const html = Purse.view(s, { row: show, note: show, label: show, cash: show, line: show, act: show })
   assert.equal(Purse.canBoost(s), expected.includes('wallet:boost'))
   assert.deepEqual(html.match(/wallet:(?:cell|boost)/g) || [], expected)
@@ -37,7 +40,7 @@ function empty(z = 0) {
 
 let desks = 0
 for (const [zone, hub] of Object.entries(Blocks.hubs)) {
-  const desk = hub.floors.find((f) => f.kind === 'desk')
+  const desk = required(hub.floors.find((f) => f.kind === 'desk'))
   const s = empty(+zone)
   Power.replace(s.p)
   s.p.charge = 0
@@ -69,8 +72,8 @@ const full = step(study, 'tenant', 2)
 assert.equal(full.p.charge, full.p.capacity)
 assert.equal(full.p.fullCharges, 1)
 const wet = structuredClone(study)
-wet.cabin.blocked = true
-wet.cabin.port = 65
+required(wet.cabin).blocked = true
+required(wet.cabin).port = 65
 wet.items.bank = true
 assert.match(wallet(wet), /先晾干或送检/)
 const dry = step(wet, 'tenant', 2)
@@ -104,9 +107,9 @@ assert.equal(boost.p.charge, 45)
 assert.equal(boost.p.cycles, 1)
 assert.equal(boost.l.cash, bank.l.cash - 300)
 assert.equal(boost.l.notes, bank.l.notes)
-assert.equal(boost.l.entries.at(-1).channel, 'card')
+assert.equal(required(boost.l.entries.at(-1)).channel, 'card')
 assert.equal(boost.warmUntil, bank.warmUntil)
-assert.deepEqual(boost.parking.local[0].grace, bank.parking.local[0].grace)
+assert.deepEqual(required(boost.parking).local[0].grace, required(bank.parking).local[0].grace)
 assert.ok(boost.items.bank)
 refuse(boost, 'wallet', 'boost')
 const cold = empty()
@@ -127,7 +130,7 @@ refuse(broke, 'wallet', 'boost')
 for (const [id, duration, added] of [
   ['cell', 18, 280],
   ['boost', 15, 45],
-]) {
+] as const) {
   const night = structuredClone(bank)
   night.t = W.D - 5 * 60
   night.lastMeal = night.lastRest = night.t
@@ -146,13 +149,13 @@ for (const action of [
   ['wallet', 'cell'],
   ['wallet', 'boost'],
   ['tenant', 2],
-]) {
+] satisfies WorldCommand[]) {
   const start = empty(8)
   start.items.bank = true
   start.t += 45 * 60
   const s = step(start, 'floor', 2)
   s.empty = 47.8
-  Object.assign(s.metabolism, { bank: -2800, kcalTrend: 400, delta: -8.2, pending: 0 })
+  Object.assign(required(s.metabolism), { bank: -2800, kcalTrend: 400, delta: -8.2, pending: 0 })
   assert.ok(W.validSave(s))
   const stopped = step(s, ...action)
   assert.equal(stopped.mode, 'end')
@@ -181,7 +184,7 @@ function shared() {
   const seated = step(rented, 'floor', 3)
   assert.match(Blocks.plan(seated, 1, 3).text, /共享充电宝/)
   const occupied = step(seated, 'tenant', 3)
-  assert.equal(occupied.borrowedPower.spent - seated.borrowedPower.spent, 18 * 40 * 1000)
+  assert.equal(required(occupied.borrowedPower).spent - required(seated.borrowedPower).spent, 18 * 40 * 1000)
   assert.equal(occupied.p.cycles, seated.p.cycles)
   assert.ok(occupied.p.charge > seated.p.charge)
   assert.ok(occupied.p.charge - seated.p.charge <= 18 * 40)
@@ -190,13 +193,13 @@ function shared() {
   wallet(off, 'wallet:cell')
   assert.equal(Blocks.here(off, 1), 3)
   const wall = step(off, 'tenant', 3)
-  assert.equal(wall.borrowedPower.spent, off.borrowedPower.spent)
+  assert.equal(required(wall.borrowedPower).spent, required(off.borrowedPower).spent)
   assert.equal(wall.p.charge - off.p.charge, 40 * (36 - 0.25))
   assert.equal(wall.p.cycles, off.p.cycles + 1)
   assert.ok(!Charging.connected(off))
   const plugged = step(off, 'wallet', 'cell')
   assert.equal(Blocks.here(plugged, 1), 3)
-  assert.equal(plugged.borrowedPower.spent, off.borrowedPower.spent)
+  assert.equal(required(plugged.borrowedPower).spent, required(off.borrowedPower).spent)
   assert.ok(!plugged.items.bank)
   assert.ok(plugged.p.charge - off.p.charge <= 280)
   const done = step(plugged, 'charge', 'return')

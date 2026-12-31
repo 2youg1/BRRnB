@@ -1,21 +1,20 @@
-'use strict'
+import assert from 'node:assert/strict'
+import { basename, dirname, resolve } from 'node:path'
+import { registerHooks } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
-const assert = require('node:assert/strict')
-const { basename, dirname, resolve } = require('node:path')
-const { registerHooks } = require('node:module')
-const { fileURLToPath } = require('node:url')
-const gameModules = []
+const gameModules: string[] = []
 const imports = registerHooks({
   load(url, context, next) {
     if (url.startsWith('file:')) {
       const path = fileURLToPath(url)
-      if (dirname(path) === resolve(__dirname, '../src')) gameModules.push(basename(path))
+      if (dirname(path) === resolve(import.meta.dirname, '../src')) gameModules.push(basename(path))
     }
     return next(url, context)
   },
 })
 
-const touches = []
+const touches: string[] = []
 for (const name of [
   'document',
   'window',
@@ -37,7 +36,7 @@ for (const name of [
   })
 }
 
-const { W, WorldSeed, Slot, isWorldCommand, simulation: runtime } = require('../src/core.ts')
+const { W, WorldSeed, Slot, isWorldCommand, simulation: runtime } = await import('../src/core.ts')
 const { Ledger } = runtime
 for (const name of ['W', 'WorldSeed', 'Slot']) assert.equal(Object.hasOwn(globalThis, name), false)
 const seed = WorldSeed.parse('上南泽')
@@ -83,7 +82,7 @@ for (const invalid of [
 assert.ok(isWorldCommand(['take', 'bag']))
 assert.ok(W.step(packed.s, 'take', 'bag').error)
 
-function freeze(value) {
+function freeze<const T>(value: T): T {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value
   for (const child of Object.values(value)) freeze(child)
   return Object.freeze(value)
@@ -92,11 +91,11 @@ function freeze(value) {
 const penniless = W.step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave').s
 const before = Slot.exportText(penniless)
 const refused = W.step(freeze(penniless), 'subscribe', 'jobs', 1)
-assert.match(refused.error, /余额不足/)
+assert.match(refused.error ?? '', /余额不足/)
 assert.equal(refused.s, penniless)
 assert.deepEqual(refused.events, [])
 assert.equal(Slot.exportText(penniless), before)
-assert.throws(() => W.step({ ...office, items: null }, 'take', 'bag'), TypeError)
+assert.throws(() => W.step(Object.assign({ ...office }, { items: null }), 'take', 'bag'), TypeError)
 
 const t = W.end - 37
 const last = { ...structuredClone(city.s), t, lastMeal: t, lastRest: t }
@@ -111,17 +110,18 @@ assert.equal(last.l.pending.length, 1)
 assert.deepEqual(interrupted.events, interrupted.s.history.slice(last.history.length))
 assert.equal(interrupted.events.filter((event) => event.title === '末班工资').length, 1)
 const trail = interrupted.s.trail.at(-1)
+assert.ok(trail)
 assert.equal(trail.start, t)
 assert.equal(trail.end, W.end)
 assert.equal(W.step(interrupted.s, 'wait', 30).s, interrupted.s)
 console.log('Simulation · rejected payments roll back, last-second wages settle and programming errors surface')
 
-const legacy = structuredClone(office)
+const legacy = { ...structuredClone(office), photos: 0, photoDay: 0 }
 legacy.t += 4 * 60
 legacy.items.photo = true
 legacy.photos = 1
 legacy.photoDay = 1
-delete legacy.sleep
+Reflect.deleteProperty(legacy, 'sleep')
 legacy.history.push(
   { at: legacy.t, title: '合照背面', text: '旧记录' },
   { at: legacy.t, title: '夜航来信', text: '天气' }
@@ -133,11 +133,11 @@ const upgraded = Slot.read(JSON.stringify(legacy))
 assert.ok(upgraded.state, upgraded.reason)
 assert.equal(upgraded.state.packingCarry, 4)
 assert.equal(upgraded.state.items.photo, undefined)
-assert.equal(upgraded.state.history.at(-1).title, '林檎来信')
+assert.equal(upgraded.state.history.at(-1)?.title, '林檎来信')
 assert.ok(!upgraded.state.history.some((entry) => entry.title === '合照背面'))
 assert.deepEqual(upgraded.state.sleep, [])
 assert.deepEqual(W.restore(legacy), upgraded.state)
-assert.equal(oldEvent.title, '夜航来信')
+assert.equal(oldEvent?.title, '夜航来信')
 assert.equal(oldRoute.label, '合照背面')
 assert.equal(legacy.trail[0].label, '歇了一会儿')
 assert.deepEqual(W.restore(structuredClone(upgraded.state)), upgraded.state)
@@ -163,15 +163,15 @@ for (const [field, value] of [
   ['lastRest', {}],
   ['empty', null],
   ['chill', []],
-]) {
+] as const) {
   const invalid = { ...office, [field]: value }
   assert.equal(W.validSave(invalid), false, field)
   assert.equal(Slot.read(JSON.stringify(invalid)).state, null, field)
 }
 const sparse = { ...office }
-delete sparse.faces
-delete sparse.sent
-delete sparse.travelMinutes
+Reflect.deleteProperty(sparse, 'faces')
+Reflect.deleteProperty(sparse, 'sent')
+Reflect.deleteProperty(sparse, 'travelMinutes')
 assert.ok(Slot.read(JSON.stringify(sparse)).state)
 console.log('Simulation · invalid inventories, contacts and clocks are rejected before play')
 
@@ -188,10 +188,14 @@ assert.equal(lunch.error, undefined)
 assert.equal(wait.error, undefined)
 assert.equal(lunch.s.meals, branch.meals - 1)
 assert.equal(wait.s.meals, branch.meals)
-assert.ok(lunch.s.palate.at(-1).kcal > branch.palate.at(-1).kcal)
+const served = lunch.s.palate?.at(-1),
+  previous = branch.palate?.at(-1)
+assert.ok(served && previous && served.kcal > previous.kcal)
 assert.deepEqual(wait.s.palate, branch.palate)
 assert.equal(Slot.exportText(branch), snapshot)
-assert.deepEqual(W.step(Slot.decode(snapshot), 'eat', 'meal'), lunch)
+const decoded = Slot.decode(snapshot)
+assert.ok(decoded)
+assert.deepEqual(W.step(decoded, 'eat', 'meal'), lunch)
 console.log('Simulation · branches preserve earlier meals and shared journal rows')
 
 imports.deregister()

@@ -1,11 +1,13 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
+import { required } from './service.ts'
+import type { WorldState } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+
 const { W } = runtime
 const { Coda: C, Garage, Benefits } = runtime
-const ui = {
+const ui: Parameters<typeof C.view>[1] = {
   line: (k, n) => '<p>' + k + ' ' + n + '</p>',
   act: (go, text) => '<button data-go="' + go + '">' + text + '</button>',
   note: (t) => t,
@@ -31,10 +33,14 @@ const art = {
   removeAttribute() {},
   setAttribute() {},
 }
-globalThis.document = { getElementById: () => art }
-globalThis.Image = class {}
+Object.assign(globalThis, { document: { getElementById: () => art }, Image: class {} })
 for (const [k, failure] of previous) {
-  const s = { ...base, t: k === 'spring' ? W.end : 68 * W.D + 22 * W.H, mode: 'end', failure }
+  const s: WorldState = {
+    ...base,
+    t: k === 'spring' ? W.end : 68 * W.D + 22 * W.H,
+    mode: 'end' as const,
+    failure,
+  }
   assert.equal(C.key(s), k)
   s.ending = k
   assert.equal(C.key({ ...s, failure: '旧档' }), k)
@@ -43,7 +49,7 @@ for (const [k, failure] of previous) {
   const saved = structuredClone(s)
   C.mount(s, true)
   const view = C.view(s, ui)
-  assert.equal(C.current().key, k)
+  assert.equal(required(C.current()).key, k)
   assert.ok(view.includes('cd-' + k))
   assert.ok(view.includes('第 ' + (k === 'spring' ? 100 : 69) + ' 天'))
   for (const cmd of ['nav:history', 'home', 'nav:ribbon']) assert.ok(view.includes('data-go="' + cmd + '"'))
@@ -67,15 +73,21 @@ for (const [k, failure] of previous) {
   assert.deepEqual(saved, s)
   C.clear()
   assert(!C.current())
-  const data = fs.readFileSync(path.join(__dirname, '../game/art/last-' + k + '.png'))
+  const data = fs.readFileSync(path.join(import.meta.dirname, '../game/art/last-' + k + '.png'))
   assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [1672, 941])
 }
-const poor = {
+const poor: WorldState = {
   ...base,
-  mode: 'end',
+  mode: 'end' as const,
   t: 68 * W.D,
-  garage: { type: 'none' },
-  l: { ...base.l, cash: 37, notes: 0, pending: [{ amount: 450 }], debt: 73000 },
+  garage: { ...required(base.garage), type: 'none' },
+  l: {
+    ...base.l,
+    cash: 37,
+    notes: 0,
+    pending: [{ amount: 450, id: 'due', label: '待结工钱', due: base.t + W.D }],
+    debt: 73000,
+  },
 }
 const money = C.balances(poor)
 assert(money.unpaid > 0)

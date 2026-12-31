@@ -1,8 +1,9 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+
 const { Atlas, AtlasArt, Dispatch, Faces, Parking, Shangnanze, Supply, Trades, Winter } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 
 const A = AtlasArt,
@@ -14,7 +15,7 @@ assert.equal(W.forecast(normal).storm, false)
 assert.equal(W.forecast(ice).storm, true)
 assert.equal(A.places.length, W.zones.length)
 assert.equal(new Set(A.places.map((p) => p.join(','))).size, W.zones.length)
-const line = (a, b) => a.join(',') + ' ' + b.join(',')
+const line = (a: readonly number[], b: readonly number[]) => a.join(',') + ' ' + b.join(',')
 const edges = new Set()
 for (const path of A.roads)
   for (let i = 1; i < path.length; i++) {
@@ -62,7 +63,7 @@ for (const model of ['thin', 'long', 'insulated', 'none'])
   for (const tier of [0, 1, 2, 3])
     for (const charge of [0, 1000]) {
       const s = fresh()
-      s.garage = { type: model }
+      Reflect.set(s, 'garage', { type: model })
       s.p.charge = charge
       s.subs.jobs = { tier, until: s.t + W.D }
       const before = JSON.stringify(s)
@@ -78,9 +79,9 @@ for (const model of ['thin', 'long', 'insulated', 'none'])
         if (local) {
           const j = Trades.plan(s, d.n)
           assert.equal(d.price, Trades.amount(j))
-          if (j.listing.open) assert.ok(d.parts.includes(j.listing.remaining))
+          if (j.listing.open) assert.ok(d.parts.includes(String(j.listing.remaining)))
         } else if (visible) {
-          const q = Dispatch.published(s, d.n)
+          const q = required(Dispatch.published(s, d.n))
           assert.equal(d.price, q.market.price)
           assert.equal(d.parts, q.label)
           assert.ok(d.notice.includes(q.mark))
@@ -94,7 +95,7 @@ for (const model of ['thin', 'long', 'insulated', 'none'])
         assert.equal(d.parking, Parking.nightRate({ ...s, loc: d.n }))
         if (d.mealIndex < 0) assert.equal(d.cost, W.bowlPrice(s))
         else {
-          const meal = W.visitPlan(s, d.n, d.mealIndex)
+          const meal = required(W.visitPlan(s, d.n, d.mealIndex))
           assert.ok(meal.meal)
           assert.equal(meal.fee, d.cost)
           assert.equal(meal.title, d.meal)
@@ -110,7 +111,11 @@ for (const model of ['thin', 'long', 'insulated', 'none'])
     }
 
 const crowded = fresh()
-crowded.pressureTable = ['overnight', 'lanes'].map((key) => ({ key, at: 0, until: W.end }))
+Reflect.set(
+  crowded,
+  'pressureTable',
+  ['overnight', 'lanes'].map((key) => ({ key, at: 0, until: W.end }))
+)
 const regular = Atlas.detail(normal, 2)
 const changed = Atlas.detail(crowded, 2)
 assert.ok(regular.r.min > 30)
@@ -124,14 +129,14 @@ assert.deepEqual(
   W.zones.map((_, n) => n).filter((n) => Atlas.detail(receipt, n).winter.room),
   [2, 7, 8, 10, 14, 19]
 )
-receipt.berth = { zone: 2, ready: receipt.t + 8 * W.D, at: receipt.t }
+Reflect.set(receipt, 'berth', { zone: 2, ready: receipt.t + 8 * W.D, at: receipt.t })
 assert.equal(Atlas.detail(receipt, 2).shelter, '已登记')
 receipt.t += 8 * W.D
 assert.equal(Atlas.detail(receipt, 2).shelter, '已启用')
-receipt.reports = { 1: { until: 100 } }
+Reflect.set(receipt, 'reports', { 1: { until: 100 } })
 assert.equal(Atlas.detail(receipt, 1).parts, '')
 receipt.subs.jobs = { tier: 2, until: W.end }
-assert.equal(Atlas.detail(receipt, 1).parts, Dispatch.published(receipt, 1).label)
+assert.equal(Atlas.detail(receipt, 1).parts, required(Dispatch.published(receipt, 1)).label)
 assert.equal(Atlas.detail({ ...receipt, loc: 1 }, 1).parts, '暂停录用')
 receipt.p.charge = 0
 assert.equal(Atlas.detail(receipt, 1).parts, '')
@@ -141,9 +146,9 @@ night.t = 23 * W.H + 59 * 60
 assert.match(Atlas.detail(night, 1).arrival, /^次日 /)
 assert.equal(Atlas.detail(night, 0).mealIndex, -1)
 const id = Faces.all.findIndex((p) => p.kind === 'errand')
-night.parcel = { id }
+Reflect.set(night, 'parcel', { id })
 assert.ok(Atlas.view(night).includes('data-camera="target"'))
-night.job = { from: 3, to: 7 }
+Reflect.set(night, 'job', { from: 3, to: 7 })
 for (const loaded of [true, false]) {
   night.loaded = loaded
   const goal = loaded ? 7 : 3
@@ -207,7 +212,7 @@ for (const d of [peak - 4, peak, peak + 1, peak + 4])
 winter.t = (peak - 3) * W.D + 12 * W.H
 winter.soupStubs = { [winter.loc]: W.day(winter) }
 assert.match(Atlas.detail(winter, winter.loc).tip, /已兑/)
-winter.supply.bins.fill(0)
+required(winter.supply).bins.fill(0)
 assert.equal(Atlas.detail(winter, winter.loc).meal, '暂无餐食')
 assert.equal(states.size, 4)
 assert.deepEqual([...nextDay].sort(), ['limited', 'locked', 'open'])

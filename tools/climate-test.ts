@@ -1,8 +1,10 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required, jsonCopy } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import type { WorldState } from '../src/core'
+
 const { Frost } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { D, H, weather, outlook, forecast } = W
 const fields = [
@@ -21,14 +23,14 @@ const fields = [
   'elevation',
   'stationPressure',
   'cloud',
-]
+] as const
 const winter = W.create(2030, 'ice')
-const spot = (day, hour, loc) => weather(winter, (day - 1) * D + hour * H, loc)
+const spot = (day: number, hour: number, loc: number) => weather(winter, (day - 1) * D + hour * H, loc)
 const stats = { points: 0, seams: 0, wetDays: 0, forecasts: 0 }
 
-function verifyPoint(p, f, t) {
+function verifyPoint(p: ReturnType<typeof weather>, f: ReturnType<typeof forecast>, t: number) {
   assert.equal(p.at, t)
-  for (const key of ['sky', 'storm', 'low', 'high']) assert.equal(p[key], f[key])
+  for (const key of ['sky', 'storm', 'low', 'high'] as const) assert.equal(p[key], f[key])
   for (const key of fields) assert.ok(Number.isFinite(p[key]), key)
   assert.match(p.dir, /^[东西南北]{1,2}风$/)
   assert.ok(p.degrees >= 0 && p.degrees < 360)
@@ -45,11 +47,11 @@ function verifyPoint(p, f, t) {
   stats.points++
 }
 
-function winterGrid(s) {
+function winterGrid(s: WorldState) {
   const before = structuredClone(s)
   const shelters = new Set()
   for (let zone = 0; zone < W.zones.length; zone++) {
-    const history = []
+    const history: number[] = []
     for (let d = 1; d <= 100; d++) {
       const daily = forecast(s, d)
       let total = 0
@@ -57,10 +59,19 @@ function winterGrid(s) {
         const t = (d - 1) * D + h * H
         const p = weather(s, t, zone)
         verifyPoint(p, daily, t)
-        if (t >= 3 * H) assert.ok(Math.abs(p.trend - (p.pressure - history.at(-3))) < 1e-8)
+        if (t >= 3 * H) assert.ok(Math.abs(p.trend - (p.pressure - required(history.at(-3)))) < 1e-8)
         if (d > 1 && h === 0) {
           const prior = weather(s, t - 1, zone)
-          for (const key of ['temp', 'pressure', 'wind', 'gust', 'dew', 'precip', 'visibility', 'feel']) {
+          for (const key of [
+            'temp',
+            'pressure',
+            'wind',
+            'gust',
+            'dew',
+            'precip',
+            'visibility',
+            'feel',
+          ] as const) {
             assert.ok(
               Math.abs(prior[key] - p[key]) <= 0.101,
               [s.seed, zone, d, key, prior[key], p[key]].join(' ')
@@ -82,7 +93,7 @@ function winterGrid(s) {
   assert.deepEqual(s, before)
 }
 
-function forecastGrid(s) {
+function forecastGrid(s: WorldState) {
   const before = structuredClone(s)
   assert.deepEqual(outlook(s, 0), [])
   const standard = outlook(s, 1)
@@ -90,7 +101,7 @@ function forecastGrid(s) {
   for (const [points, step, days] of [
     [standard, 6 * H, 1],
     [extended, 3 * H, 3],
-  ]) {
+  ] as const) {
     const end = Math.min(W.end, (W.day(s) + days) * D)
     const first = s.t - (s.t % step) + step
     const expected = Array.from({ length: Math.max(0, (end - first) / step) }, (_, i) => first + i * step)
@@ -125,7 +136,7 @@ function forecastGrid(s) {
   assert.deepEqual(s, before)
 }
 
-function coldestHour(s) {
+function coldestHour(s: WorldState) {
   const coldest = forecast(s).coldest
   const day = (coldest - 1) * D
   assert.equal(forecast(s, coldest).low, -47)
@@ -142,16 +153,20 @@ function coldestHour(s) {
     const min = weather(s, peak, zone).temp
     assert.ok(min > -50 && min < -44)
   }
-  const start = { ...s, mode: 'city', t: peak, loc: 21, lastMeal: peak, lastRest: peak }
+  const start = { ...s, mode: 'city' as const, t: peak, loc: 21, lastMeal: peak, lastRest: peak }
   const work = { ...start, t: peak + H, labor: 'outside' }
   const coat = { ...work, items: { jacket: true, gloves: true } }
   const indoor = { ...start, t: peak + H, labor: 'inside' }
   Frost.advance(work, W, H)
   Frost.advance(coat, W, H)
   Frost.advance(indoor, W, H)
-  assert.ok(Frost.level(work) >= 3 && work.frost.bite > 0 && Frost.canShelter(work))
-  assert.ok(Frost.level(coat) >= 3 && coat.frost.load < work.frost.load && coat.frost.bite < work.frost.bite)
-  assert.ok(!work.failure && !indoor.failure && !indoor.frost.load && !indoor.frost.bite)
+  assert.ok(Frost.level(work) >= 3 && required(work.frost).bite > 0 && Frost.canShelter(work))
+  assert.ok(
+    Frost.level(coat) >= 3 &&
+      required(coat.frost).load < required(work.frost).load &&
+      required(coat.frost).bite < required(work.frost).bite
+  )
+  assert.ok(!work.failure && !indoor.failure && !required(indoor.frost).load && !required(indoor.frost).bite)
 }
 
 assert.equal(W.zones.length, 24)
@@ -161,7 +176,7 @@ for (const t of [0, 6 * H, 6 * H + 49, 23 * H + 3599, 50 * D, 63 * D + 14 * H, 9
   forecastGrid({ ...winter, t })
 assert.deepEqual(weather(winter, -1), weather(winter, 0))
 assert.deepEqual(weather(winter, W.end), weather(winter, W.end - 1))
-assert.deepEqual(weather(winter), weather(JSON.parse(JSON.stringify(winter))))
+assert.deepEqual(weather(winter), weather(jsonCopy(winter)))
 assert.equal(weather(winter).temp, W.temperature(winter))
 assert.equal(spot(1, 1, 2).regime, '低处起雾')
 assert.ok(spot(1, 1, 2).visibility < spot(1, 1, 7).visibility)
