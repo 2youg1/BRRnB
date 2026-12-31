@@ -1,33 +1,40 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Benefits, Solvency } = runtime
-const { transact } = require('./motors-service.ts')
+import { runtime } from './game.ts'
+import { transact } from './motors-service.ts'
+import assert from 'node:assert/strict'
+import { play } from './teller-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, rawStep, restored as restoreState, jsonCopy } from './service.ts'
 
-const assert = require('node:assert/strict')
-const { play } = require('./teller-service.ts')
+const { Benefits, Solvency } = runtime
+
 const { W } = runtime
 const { Ledger: L, Garage: G } = runtime
 const { D, H } = W
-const clone = (s) => JSON.parse(JSON.stringify(s))
-const initial = (seed) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s
-function act(s, ...args) {
+const clone = jsonCopy
+const initial = (seed?: number) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s
+function act(s: WorldState, ...args: WorldCommand) {
   const before = clone(s)
   const r = play(s, ...args)
-  assert.equal(r.error, undefined, [args.join('/'), r.error].join(' '))
+  assert.equal(r.error, undefined, [JSON.stringify(args), r.error].join(' '))
   assert.deepEqual(clone(s), before)
-  assert.ok(W.validSave(clone(r.s)), args.join('/'))
+  assert.ok(W.validSave(clone(r.s)), JSON.stringify(args))
   return r.s
 }
-function deny(s, ...args) {
+function deny(s: WorldState, ...args: unknown[]) {
   const before = clone(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join('/'))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.doesNotMatch(r.error, /undefined|Cannot read|is not a function/)
   assert.deepEqual(clone(s), before)
   assert.deepEqual(r.s, s)
 }
-const api = { L, assert: (v, msg) => assert.ok(v, msg), note() {} }
-function advance(s, t) {
+const api: Parameters<typeof G.tick>[1] = {
+  L,
+  assert: (v, msg) => assert.ok(v, msg),
+  note() {},
+  pay: () => assert.fail(),
+}
+function advance(s: WorldState, t: number) {
   s.t = t
   L.settle(s.l, s.t, (at) => G.withhold(s, api, at))
   G.tick(s, api)
@@ -35,17 +42,17 @@ function advance(s, t) {
   assert.ok(G.valid(s))
   return s
 }
-function wages(s, each = 46000) {
+function wages(s: WorldState, each = 46000) {
   assert(L.earn(s.l, 'earned-A', '旧班 A', each, s.t + 60))
   assert(L.earn(s.l, 'earned-B', '旧班 B', each, s.t + D))
   return advance(s, s.t + 2 * D)
 }
-function meet(s, id) {
+function meet(s: WorldState, id: string) {
   const linked = act(s, 'garage', 'contact', id)
-  linked.loc = G.appointment(linked).where
+  linked.loc = required(G.appointment(linked)).where
   return linked
 }
-function sign(s, op, type) {
+function sign(s: WorldState, op: string, type?: string) {
   if (type && !G.here(s, type)) s = meet(s, type)
   if (op === 'sell') s = { ...s, loc: 0 }
   const reviewed = act(s, 'garage', 'review', op + (type ? '-' + type : ''))
@@ -64,7 +71,7 @@ function cashAndCard() {
   deny(a, 'wallet', 'draw', '300')
   const before = clone(a)
   const failed = play(a, 'wallet', 'draw', '300')
-  assert.match(failed.error, /可取余额不足/)
+  assert.match(required(failed.error), /可取余额不足/)
   assert.deepEqual(clone(a), before)
   assert.deepEqual(failed.s.l, a.l)
   assert.equal(failed.s.t, a.t)
@@ -95,9 +102,9 @@ function cashAndCard() {
   assert.equal(L.retry(l, due), false)
   assert.equal(l.cash, 2106)
   assert.equal(l.debt, 55256)
-  assert.equal(L.nextBill(l).due, due + 7 * D)
-  assert.equal(l.entries.at(-1).interest, 3150)
-  assert.equal(l.entries.at(-1).principal, 4744)
+  assert.equal(required(L.nextBill(l)).due, due + 7 * D)
+  assert.equal(required(l.entries.at(-1)).interest, 3150)
+  assert.equal(required(l.entries.at(-1)).principal, 4744)
   assert.equal(new Set(l.entries.map((r) => r.id)).size, l.entries.length)
   assert.ok(L.valid(l, due))
 }
@@ -135,7 +142,7 @@ function renewal() {
   assert.ok(L.post(flat, 'eat', '生活费', -60000, 11 * H))
   L.settle(flat, 70 * D)
   assert.equal(flat.debt, 63150)
-  assert.equal(flat.bill.arrears, flat.debt)
+  assert.equal(required(flat.bill).arrears, flat.debt)
   assert.equal(flat.cash, 0)
   assert.deepEqual(L.settle(flat, 70 * D), [])
   assert.ok(L.earn(flat, 'late', '工钱', 10000, 70 * D + H))
@@ -146,7 +153,7 @@ function renewal() {
   L.settle(flat, 70 * D + 6 * H)
   assert.equal(flat.cash, 0)
   assert.equal(flat.debt, 55750)
-  assert.equal(flat.bill.arrears, 55750)
+  assert.equal(required(flat.bill).arrears, 55750)
   assert.equal(L.valid(flat, 70 * D + 6 * H), true)
 }
 
@@ -155,15 +162,23 @@ function tradeIn() {
   assert.ok(L.post(rich.l, 'budget', '存款', 980000, rich.t))
   const s = act(act(rich, 'subscribe', 'bank', 2), 'borrow', 'app', '200')
   const before = G.position(s)
-  const q = G.quote(s, 'finance', 'long')
+  const q = required(G.quote(s, 'finance', 'long'))
   const after = sign(s, 'finance', 'long')
-  const receipt = after.l.entries.find((e) => e.handover)
-  assert.equal(receipt.handover.principal, q.principal)
-  assert.equal(receipt.amount, q.gross - q.transfer - q.old - q.price + q.principal - q.upfront)
+  const receipt = required(after.l.entries.find((e) => e.handover))
+  assert.equal(required(receipt.handover).principal, q.principal)
+  assert.equal(
+    receipt.amount,
+    required(q.gross) -
+      required(q.transfer) -
+      required(q.old) -
+      required(q.price) +
+      required(q.principal) -
+      required(q.upfront)
+  )
   assert.equal(after.l.vehiclePrincipal, q.principal)
   assert.equal(G.position(after).turnover, s.l.debt)
   assert.ok(G.position(after).net < before.net)
-  const sale = G.quote(after, 'sell')
+  const sale = required(G.quote(after, 'sell'))
   const closed = sign(after, 'sell')
   assert.equal(G.position(closed).net, G.position(after).net)
   assert.equal(closed.l.cash, after.l.cash + sale.cash)
@@ -172,16 +187,16 @@ function tradeIn() {
   assert.equal(closed.l.vehiclePrincipal, undefined)
   assert.equal(closed.l.debt, s.l.debt)
   const underwater = sign(closed, 'finance', 'thin')
-  const sell = G.quote(underwater, 'sell')
-  assert.ok(sell.net > 0 && sell.net < sell.gross)
-  const swap = G.quote(underwater, 'finance', 'long')
-  assert.equal(swap.principal, Math.ceil((swap.price - swap.net) / 2))
-  assert.equal(swap.cash, swap.net - swap.price + swap.principal - swap.upfront)
+  const sell = required(G.quote(underwater, 'sell'))
+  assert.ok(required(sell.net) > 0 && required(sell.net) < required(sell.gross))
+  const swap = required(G.quote(underwater, 'finance', 'long'))
+  assert.equal(swap.principal, Math.ceil((required(swap.price) - required(swap.net)) / 2))
+  assert.equal(swap.cash, required(swap.net) - required(swap.price) + swap.principal - required(swap.upfront))
   const swapped = sign(underwater, 'finance', 'long')
-  assert.equal(G.debt(swapped), swap.principal + swap.fee)
+  assert.equal(G.debt(swapped), swap.principal + required(swap.fee))
   assert.ok(G.position(swapped).net < G.position(underwater).net)
   const corrupt = clone(swapped)
-  corrupt.garage.loan.balance--
+  required(corrupt.garage?.loan).balance--
   assert.equal(W.validSave(corrupt), false)
   const copy = clone(underwater)
   delete copy.l.vehiclePrincipal
@@ -219,15 +234,15 @@ function dualDebits() {
   assert.ok(L.post(p.l, 'fund', '分期自备款', 520000, p.t))
   assert.ok(L.borrow(p.l, 'a', L.quote(p.l, p.t).available, p.t))
   const active = sign(p, 'finance', 'long')
-  const due = L.nextBill(active.l).due
-  assert.ok(L.post(active.l, 'need', '此前开销', -active.l.cash, active.t, -active.l.notes))
+  const due = required(L.nextBill(active.l)).due
+  assert.ok(L.post(active.l, 'need', '此前开销', -active.l.cash, active.t, -required(active.l.notes)))
   const wage = 8500
   assert.ok(L.earn(active.l, 'a1', '午班', wage, due))
   assert.ok(L.earn(active.l, 'a2', '午班', 500, due))
   const batch = advance(clone(active), due)
   assert.equal(G.debt(active) - G.debt(batch), 0)
   assert.equal(active.l.debt - batch.l.debt, wage + 500)
-  assert.equal(batch.l.bill.arrears, active.l.bill.portion - (wage + 500 - 2250))
+  assert.equal(required(batch.l.bill).arrears, required(active.l.bill).portion - (wage + 500 - 2250))
   assert.equal(batch.l.cash, 0)
   const expected = clone(batch)
   advance(batch, due)
@@ -243,8 +258,8 @@ function dualDebits() {
   assert.deepEqual([tiny.l.cash, tiny.l.debt, G.debt(tiny)], [batch.l.cash, batch.l.debt, G.debt(batch)])
   assert.ok(L.earn(tiny.l, 'next', '明早结', 30000, due + D))
   advance(tiny, due + D)
-  assert.equal(tiny.l.bill.arrears, 0)
-  assert.equal(tiny.garage.loan.unpaid, undefined)
+  assert.equal(required(tiny.l.bill).arrears, 0)
+  assert.equal(Reflect.get(required(tiny.garage?.loan), 'unpaid'), undefined)
 }
 
 function migrate() {
@@ -254,46 +269,46 @@ function migrate() {
     delete old.l.notes
     delete old.l.bill
     for (const e of old.l.entries) {
-      delete e.notes
-      delete e.channel
+      Reflect.deleteProperty(e, 'notes')
+      Reflect.deleteProperty(e, 'channel')
     }
     const past = clone(old)
-    const restored = W.restore(old)
+    const restored = restoreState(old)
     assert.ok(W.validSave(restored))
     assert.equal(restored.l.cash, past.l.cash)
     assert.equal(restored.l.debt, past.l.debt)
     assert.equal(restored.l.maturity, past.l.maturity)
     assert.equal(restored.l.notes, 0)
-    assert.equal(restored.l.bill.next, L.firstBill(old.t))
+    assert.equal(required(restored.l.bill).next, L.firstBill(old.t))
     assert.deepEqual(clone(W.restore(clone(restored))), clone(restored))
     for (const change of [
-      (l) => {
+      (l: WorldState['l']) => {
         delete l.bill
       },
-      (l) => {
+      (l: WorldState['l']) => {
         l.debt--
       },
-      (l) => {
+      (l: WorldState['l']) => {
         l.debt = 0
         l.bill = null
         l.closedAt = old.t
       },
-      (l) => {
-        l.bill.next++
+      (l: WorldState['l']) => {
+        required(l.bill).next++
       },
-      (l) => {
-        l.contract.at--
+      (l: WorldState['l']) => {
+        required(l.contract).at--
       },
-      (l) => {
+      (l: WorldState['l']) => {
         l.pending.push({ id: 'x', label: 'x', due: old.t + 3, amount: -50 })
       },
-      (l) => {
+      (l: WorldState['l']) => {
         l.pending.push({ id: l.entries[0].id, label: 'x', due: old.t + 30 * D, amount: 50 })
       },
-      (l) => {
+      (l: WorldState['l']) => {
         l.remainder = -1
       },
-      (l) => {
+      (l: WorldState['l']) => {
         l.notes = l.cash + 1
       },
     ]) {
@@ -308,15 +323,15 @@ function changedReview() {
   const start = wages({ ...initial(), t: 28 * D + 10 * H })
   const bank = meet(act(start, 'subscribe', 'bank', 2), 'insulated')
   const first = act(bank, 'garage', 'review', 'finance-insulated')
-  const unsigned = first.garage.review.cash
+  const unsigned = required(first.garage?.review).cash
   const borrowed = act(first, 'borrow', 'app')
-  assert.equal(borrowed.garage.review, null)
+  assert.equal(required(borrowed.garage).review, null)
   deny(borrowed, 'garage', 'finance', 'insulated')
   const updated = act(borrowed, 'garage', 'review', 'finance-insulated')
-  assert.equal(updated.garage.review.cash, unsigned)
+  assert.equal(required(updated.garage?.review).cash, unsigned)
   const cleared = act(updated, 'repay', 'app')
-  assert.equal(cleared.garage.review, null)
-  assert.equal(G.quote(cleared, 'finance', 'insulated').cash, unsigned)
+  assert.equal(required(cleared.garage).review, null)
+  assert.equal(required(G.quote(cleared, 'finance', 'insulated')).cash, unsigned)
 }
 
 function assetLoop() {
@@ -332,17 +347,18 @@ function assetLoop() {
         L.settle(s.l, s.t)
       }
       const original = G.position(s)
-      const sold = G.quote(s, 'sell')
-      const gone = { ...s, garage: { type: 'none' }, l: { ...s.l, cash: s.l.cash + sold.cash } }
+      const sold = required(G.quote(s, 'sell'))
+      const gone = { ...s, l: { ...s.l, cash: s.l.cash + sold.cash } }
+      Reflect.set(gone, 'garage', { type: 'none' })
       assert.equal(G.position(gone).net, original.net)
       for (const kind of types) {
         const q = G.quote(gone, 'finance', kind)
         assert.equal(!!q, d <= 70)
         if (!q) continue
-        const bestPrivate = Math.floor(q.price * 0.86) - 8000
-        assert.ok(gone.l.cash + q.cash + bestPrivate - q.principal - q.fee < original.net)
-        assert.equal(q.rows[1].at, s.t + 30 * D)
-        assert.equal(q.fee + q.upfront, Math.round((q.gap * 7) / 100))
+        const bestPrivate = Math.floor(required(q.price) * 0.86) - 8000
+        assert.ok(gone.l.cash + q.cash + bestPrivate - required(q.principal) - required(q.fee) < original.net)
+        assert.equal(required(q.rows)[1].at, s.t + 30 * D)
+        assert.equal(required(q.fee) + required(q.upfront), Math.round((required(q.gap) * 7) / 100))
         count++
       }
     }
@@ -358,19 +374,24 @@ migrate()
 changedReview()
 assetLoop()
 function installments() {
-  const api = { L, assert: (v, msg) => assert.ok(v, msg), note() {} }
+  const api: Parameters<typeof G.tick>[1] = {
+    L,
+    assert: (v, msg) => assert.ok(v, msg),
+    note() {},
+    pay: () => assert.fail(),
+  }
   const seed = W.step(W.create(2030, 'start', false, { savings: 3000, months: 0 }), 'leave').s
   assert.equal(seed.l.cash, 300000)
   const arrived = meet(seed, 'm00')
-  const q = G.quote(arrived, 'buy', 'm00')
-  assert.ok(q.price > seed.l.cash)
+  const q = required(G.quote(arrived, 'buy', 'm00'))
+  assert.ok(required(q.price) > seed.l.cash)
   const byTerm = []
   for (let n = 2; n <= 4; n++) {
     const label = 'finance' + n
     const boundary = (100 - 30 * (n - 1)) * D
     assert.ok(G.quote({ ...seed, t: boundary - 1 }, label, 'm00'))
     assert.equal(G.quote({ ...seed, t: boundary }, label, 'm00'), null)
-    const plan = G.quote(arrived, label, 'm00')
+    const plan = required(G.quote(arrived, label, 'm00'))
     const s = sign(arrived, label, 'm00'),
       rows = G.schedule(s)
     byTerm.push(plan)
@@ -380,11 +401,11 @@ function installments() {
     assert.equal(rows[0].total, -plan.cash)
     assert.equal(
       rows.reduce((a, r) => a + r.principal, 0),
-      q.price - q.net
+      required(q.price) - required(q.net)
     )
     assert.equal(
       rows.reduce((a, r) => a + r.fee, 0),
-      Math.round(((q.price - q.net) * 7 * (n - 1)) / 100)
+      Math.round(((required(q.price) - required(q.net)) * 7 * (n - 1)) / 100)
     )
     assert.equal(
       G.debt(s),
@@ -393,7 +414,9 @@ function installments() {
     assert.equal(G.due(s), arrived.t + 30 * D)
     const partial = clone(s),
       bad = clone(s)
-    bad.garage.loan.base++
+    const badLoan = required(bad.garage?.loan)
+    assert.ok('base' in badLoan)
+    badLoan.base++
     assert(!G.valid(bad))
     assert(L.post(s.l, 'large', '储蓄', 1200000, s.t))
     for (const r of rows.slice(1)) {
@@ -411,7 +434,7 @@ function installments() {
     assert.equal(G.due(s), Infinity)
     assert.equal(s.l.vehiclePrincipal, undefined)
     const due = G.due(partial)
-    assert(L.post(partial.l, 'spend', '之前的支出', -partial.l.cash, partial.t, -partial.l.notes))
+    assert(L.post(partial.l, 'spend', '之前的支出', -partial.l.cash, partial.t, -required(partial.l.notes)))
     assert(L.earn(partial.l, 'hourly', '月初工钱', 4829, due))
     advance(partial, due)
     const owing = rows[1].total - 4829
@@ -449,8 +472,12 @@ function installments() {
     assert.equal(G.due(sold), Infinity)
     assert.equal(G.position(sold).net, G.position(paid).net)
   }
-  assert.ok(byTerm[0].cash < byTerm[1].cash && byTerm[1].cash < byTerm[2].cash)
-  assert.ok(byTerm[0].fee < byTerm[1].fee && byTerm[1].fee < byTerm[2].fee)
+  assert.ok(
+    required(byTerm[0]).cash < required(byTerm[1]).cash && required(byTerm[1]).cash < required(byTerm[2]).cash
+  )
+  assert.ok(
+    required(byTerm[0]?.fee) < required(byTerm[1]?.fee) && required(byTerm[1]?.fee) < required(byTerm[2]?.fee)
+  )
   const tiny = meet(initial(), 'm00')
   const offer = act(tiny, 'garage', 'review', 'finance4-m00')
   deny(offer, 'garage', 'finance4', 'm00')
@@ -464,35 +491,48 @@ function preciseCollection() {
   const base = W.step(W.create(2030), 'leave').s
   let lot = meet(base, 'm00')
   lot = transact(lot, 'check', 'm00', act)
-  const charge = G.quote(lot, 'finance4', 'm00')
+  const charge = required(G.quote(lot, 'finance4', 'm00'))
   for (const [tender, paper] of [
     ['paper', true],
     ['mobile', false],
-  ]) {
+  ] as const) {
     const s = clone(lot)
     s.tender = tender
     if (paper) assert(L.post(s.l, 'arrive', '备用现金', 0, s.t, -charge.cash, 'card'))
     else s.p.charge = 1000
     const x = sign(s, 'finance4', 'm00')
-    const bill = x.l.entries.findLast((r) => r.handover)
+    const bill = required(
+      x.l.entries
+        .slice()
+        .reverse()
+        .find((r) => r.handover)
+    )
     assert.equal(bill.amount, charge.cash)
     assert.equal(bill.channel, tender)
     assert.equal(bill.notes, paper ? charge.cash : 0)
   }
   const purse = act(clone(lot), 'wallet', 'paper')
   const signed = sign(purse, 'finance4', 'm00')
-  assert.equal(signed.l.entries.findLast((r) => r.handover).channel, 'mix')
+  assert.equal(
+    required(
+      signed.l.entries
+        .slice()
+        .reverse()
+        .find((r) => r.handover)
+    ).channel,
+    'mix'
+  )
   const due = G.due(signed)
   assert.notEqual(due % H, 0)
   signed.t = due - 16 * 60
   signed.lastRest = signed.lastMeal = signed.t
-  assert(L.post(signed.l, 'spent', '本月开销', -signed.l.cash, signed.t, -signed.l.notes))
+  assert(L.post(signed.l, 'spent', '本月开销', -signed.l.cash, signed.t, -required(signed.l.notes)))
   assert(L.earn(signed.l, 'salary', '当天到账', 13891, due))
   const at = act(signed, 'wait', 30)
-  assert.equal(at.l.entries.at(-1).at, due)
-  assert.equal(at.l.entries.at(-1).amount, -13891)
+  assert.equal(required(at.l.entries.at(-1)).at, due)
+  assert.equal(required(at.l.entries.at(-1)).amount, -13891)
   const missed = G.arrears(at)
-  assert.equal(missed, charge.rows[1].total - 13891)
+  assert.equal(missed, required(charge.rows)[1].total - 13891)
   for (let i = 1; i <= 3; i++) {
     const cut = G.due(at)
     assert.equal(cut, due + i * D)
@@ -502,11 +542,11 @@ function preciseCollection() {
     const income = i === 3 ? left + 1200 : 2311
     assert(L.earn(at.l, 'later' + i, '补发工资', income, cut))
     const newer = act(clone(at), 'wait', 30)
-    assert.equal(newer.l.entries.at(-1).at, cut)
-    assert.equal(newer.l.entries.at(-1).amount, -Math.min(left, income))
+    assert.equal(required(newer.l.entries.at(-1)).at, cut)
+    assert.equal(required(newer.l.entries.at(-1)).amount, -Math.min(left, income))
     assert.equal(G.arrears(newer), Math.max(0, left - income))
     Object.assign(at, newer)
   }
-  assert.equal(G.due(at), charge.rows[2].at)
+  assert.equal(G.due(at), required(charge.rows)[2].at)
 }
 preciseCollection()

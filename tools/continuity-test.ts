@@ -1,35 +1,38 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { through } = require('./follow-route.ts').default
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import * as CampDriver from './camp-driver.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { sleepPlan, required, rawStep, restored as restoreState, jsonCopy } from './service.ts'
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { Winter, Ledger, Dispatch, Frost } = runtime
 const { D, H } = W
-const copy = (v) => JSON.parse(JSON.stringify(v))
-const read = (s) => W.restore(copy(s))
-const ui = Object.fromEntries(['row', 'label', 'line', 'note'].map((k) => [k, (...v) => v.join('|')]))
-const act = (s, ...cmd) => {
-  const r = require('./camp-driver.ts').play(s, ...cmd)
-  assert.equal(r.error, undefined, [W.when(s.t), ...cmd, r.error].join(' '))
-  assert.ok(W.validSave(copy(r.s)), cmd.join('/'))
-  assert.deepEqual(read(r.s), copy(r.s), cmd.join('/'))
+const copy = jsonCopy
+const read = (s: WorldState) => restoreState(copy(s))
+const line = (...v: unknown[]) => v.join('|')
+const ui = { row: line, label: line, line, note: line }
+const act = (s: WorldState, ...cmd: WorldCommand) => {
+  const r = CampDriver.play(s, ...cmd)
+  assert.equal(r.error, undefined, [W.when(s.t), JSON.stringify(cmd), r.error].join(' '))
+  assert.ok(W.validSave(copy(r.s)), JSON.stringify(cmd))
+  assert.deepEqual(read(r.s), copy(r.s), JSON.stringify(cmd))
   return r.s
 }
-const refused = (s, ...cmd) => {
-  const r = W.step(s, ...cmd)
-  assert.ok(r.error, cmd.join('/'))
+const refused = (s: WorldState, ...cmd: unknown[]) => {
+  const r = rawStep(s, ...cmd)
+  assert.ok(r.error, JSON.stringify(cmd))
   assert.equal(s, r.s)
 }
 
 function legacyIce() {
   const s = W.create(2030, 'ice')
-  delete s.pressureTable
+  Reflect.deleteProperty(s, 'pressureTable')
   delete s.berth
   delete s.l.notes
   delete s.l.bill
-  delete s.l.entries[0].notes
-  delete s.l.entries[0].channel
+  Reflect.deleteProperty(s.l.entries[0], 'notes')
+  Reflect.deleteProperty(s.l.entries[0], 'channel')
   s.history = s.history.slice(1)
   s.heat = 1
   s.meals = 2
@@ -49,11 +52,11 @@ function boundaries() {
       [end - 46 * 60, true],
       [end - 45 * 60, false],
       [end, false],
-    ]) {
+    ] as const) {
       const fresh = { ...city, t }
       assert.equal(W.winter(read(fresh)).transfer, false)
       const old = copy(fresh)
-      delete old.pressureTable
+      Reflect.deleteProperty(old, 'pressureTable')
       const converted = read(old)
       assert.deepEqual(read(converted), converted)
       assert.ok(Winter.valid(converted))
@@ -71,13 +74,13 @@ function boundaries() {
     assert.ok(!W.winter(s).transfer)
   }
   const regular = W.create(2030, 'ice')
-  delete regular.pressureTable
+  Reflect.deleteProperty(regular, 'pressureTable')
   const restored = read(regular)
   assert.deepEqual(restored.berth, regular.berth)
   const released = read(act(restored, 'winter', 'release'))
   assert.equal(W.winter(released).transfer, false)
   const early = W.create()
-  delete early.pressureTable
+  Reflect.deleteProperty(early, 'pressureTable')
   const inCity = act(read(early), 'leave')
   inCity.t = 63 * D
   assert.equal(W.winter(read(inCity)).transfer, false)
@@ -92,11 +95,12 @@ function incoming() {
   assert.ok(W.validSave(s))
   assert.ok(W.winter(s).transfer)
   assert.deepEqual(read(s), s)
-  for (const k of ['history', 't', 'items', 'heat', 'meals', 'p', 'trail']) assert.deepEqual(old[k], s[k])
-  for (const k of ['pending', 'entries', 'cash', 'debt', 'contract', 'remainder'])
+  for (const k of ['history', 't', 'items', 'heat', 'meals', 'p', 'trail'] as const)
+    assert.deepEqual(old[k], s[k])
+  for (const k of ['pending', 'entries', 'cash', 'debt', 'contract', 'remainder'] as const)
     assert.deepEqual(old.l[k], s.l[k])
   assert.equal(s.l.notes, 0)
-  assert.equal(Ledger.nextBill(s.l).due, 71 * D + 6 * H)
+  assert.equal(required(Ledger.nextBill(s.l)).due, 71 * D + 6 * H)
   assert.equal(Dispatch.hasAddress(s), false)
   assert.match(Winter.link(s, ui), /补登/)
   assert.match(Winter.view(s, ui), /旧名册/)
@@ -105,7 +109,7 @@ function incoming() {
   return through(act, act(s, 'travel', 8))
 }
 
-function signed(s) {
+function signed(s: WorldState) {
   const q = W.winter(s)
   assert.equal(q.reason, '')
   assert.equal(q.price, 35)
@@ -118,11 +122,11 @@ function signed(s) {
   const out = act(s, 'winter', 'register')
   assert.equal(out.l.cash, s.l.cash - 3500)
   assert.equal(out.t, q.ready)
-  assert.equal(out.berth.paid, 35)
+  assert.equal(required(out.berth).paid, 35)
   assert.ok(W.winter(out).open)
   assert.equal(W.winter(out).transfer, false)
-  assert.equal(W.sleepPlan(out, 'berth').fee, q.night)
-  assert.equal(W.sleepPlan(out, 'berth').peril, false)
+  assert.equal(sleepPlan(out, 'berth').fee, q.night)
+  assert.equal(sleepPlan(out, 'berth').peril, false)
   assert.ok(!W.winter({ ...out, loc: 7 }).open)
   refused(out, 'winter', 'register')
   const released = read(act(out, 'winter', 'release'))
@@ -131,19 +135,20 @@ function signed(s) {
   assert.equal(W.winter(released).transfer, false)
   assert.ok(!W.validSave({ ...released, oldRegister: s.t }))
   for (const edit of [
-    (f) => {
-      f.berth.paid++
+    (f: WorldState) => {
+      required(f.berth).paid++
     },
-    (f) => {
-      f.berth.ready++
+    (f: WorldState) => {
+      required(f.berth).ready++
     },
-    (f) => {
-      f.berth.zone = 7
+    (f: WorldState) => {
+      required(f.berth).zone = 7
     },
-    (f) => {
-      f.l.entries.at(-1).amount++
+    (f: WorldState) => {
+      const e = required(f.l.entries.at(-1))
+      Reflect.set(e, 'amount', e.amount + 1)
     },
-    (f) => {
+    (f: WorldState) => {
       f.pressureTable = W.create(2030).pressureTable
     },
   ]) {
@@ -154,7 +159,7 @@ function signed(s) {
   return out
 }
 
-function savingsForRoom(s, fee) {
+function savingsForRoom(s: WorldState, fee: number) {
   refused(s, 'sleep', 'berth')
   const funded = copy(s)
   assert.ok(fee > funded.l.cash / 100)
@@ -162,7 +167,7 @@ function savingsForRoom(s, fee) {
   assert.ok(W.validSave(funded))
   return funded
 }
-function firstNight(start) {
+function firstNight(start: WorldState) {
   let s = act(act(start, 'eat', 'meals'), 'permit')
   const local = W.orders(s).find((j) => j.type === 'local' && j.from === s.loc)
   assert.ok(local)
@@ -180,13 +185,13 @@ function firstNight(start) {
   assert.equal(W.day(slept), 66)
   assert.equal(slept.mode, 'city')
   assert.equal(slept.l.cash, 0)
-  assert.equal(Winter.held(slept).paid, fee)
-  assert.equal(Winter.held(slept).until, dinner.t + D)
+  assert.equal(required(Winter.held(slept)).paid, fee)
+  assert.equal(required(Winter.held(slept)).until, dinner.t + D)
   assert.equal(slept.l.entries.filter((r) => r.label.startsWith('旧册补登')).length, 1)
   assert.deepEqual(slept.l.pending, start.l.pending)
 }
 
-function nightShift(s) {
+function nightShift(s: WorldState) {
   for (const zone of [2, 7, 8, 10, 14, 19]) {
     const at = copy(s)
     at.t = 64 * D + 21 * H
@@ -199,8 +204,8 @@ function nightShift(s) {
     const funded = savingsForRoom(reserved, q.night)
     const slept = act(funded, 'sleep', 'berth')
     assert.equal(slept.l.cash, 0)
-    assert.equal(Winter.held(slept).paid, q.night)
-    assert.equal(Winter.held(slept).until, reserved.t + D)
+    assert.equal(required(Winter.held(slept)).paid, q.night)
+    assert.equal(required(Winter.held(slept)).until, reserved.t + D)
     assert.equal(slept.mode, 'city')
   }
 }
