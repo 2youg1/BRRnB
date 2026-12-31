@@ -1,15 +1,20 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as WaterpostService from './waterpost-service.ts'
+import * as SeasonBot from './season-bot.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, restored as restoreState, jsonCopy } from './service.ts'
+
 const { Supply } = runtime
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Complications: C, Workload } = runtime
 const { H, D } = W
-const copy = (s) => JSON.parse(JSON.stringify(s))
-const rig = (mask = 15, extra = {}) => {
+const copy = jsonCopy
+const rig = (mask = 15, extra: object = {}) => {
   const t = 4 * D
   return {
-    mode: 'city',
+    mode: 'city' as const,
     t,
     lastRest: t,
     lastMeal: t,
@@ -19,17 +24,19 @@ const rig = (mask = 15, extra = {}) => {
     physio: { debt: mask & 4 ? 52 : 0 },
     workload: { back: mask & 8 ? 53 : 0 },
     schedule: [],
-    history: [],
+    history: [] as WorldState['history'],
     ...extra,
   }
 }
-const note = (s, title, text) => s.history.push({ at: s.t, title, text })
-function hours(s, n) {
+const note = (s: WorldState, title: string, text: string) => s.history.push({ at: s.t, title, text })
+type Rig = ReturnType<typeof rig> &
+  Partial<Pick<WorldState, 'failure' | 'ending' | 'complications' | 'sleepQuality' | 'asleep'>>
+function hours(s: Rig, n: number) {
   for (let i = 0; i < n && !s.failure; i++) {
     s.t += H
     s.lastRest = s.lastMeal = s.t
-    C.tick(s, { note })
-    assert.ok(C.valid(s), JSON.stringify(s.complications))
+    Reflect.apply(C.tick, undefined, [s, { note }])
+    assert.ok(Reflect.apply(C.valid, undefined, [s]), JSON.stringify(s.complications))
   }
   return s
 }
@@ -38,7 +45,14 @@ for (let mask = 0; mask < 15; mask++) {
   assert.ok(!s.failure)
   assert.ok((s.complications?.risk || 0) <= 28)
 }
-const symptom = (variant) => ({ key: '4-spill', at: 4 * D, until: 7 * D, major: true, type: 'spill', variant })
+const symptom = (variant: number) => ({
+  key: '4-spill',
+  at: 4 * D,
+  until: 7 * D,
+  major: true,
+  type: 'spill',
+  variant,
+})
 for (const condition of [
   { schedule: [symptom(0)] },
   { rhinitis: { burden: 100 } },
@@ -70,16 +84,16 @@ for (const extra of [
   const s = hours(rig(15, extra), 48)
   assert.ok(!s.failure)
   const when = copy(s)
-  C.tick(s, { note })
+  Reflect.apply(C.tick, undefined, [s, { note }])
   assert.deepEqual(s, when)
   const t = hours(s, 24)
   assert.deepEqual(hours(when, 24), t)
   assert.equal(t.ending, 'health')
   assert.ok(t.failure)
-  assert.ok(t.t - t.complications.first >= 2 * D)
-  assert.ok(t.t - t.complications.alarm >= 12 * H)
+  assert.ok(t.t - required(t.complications).first >= 2 * D)
+  assert.ok(t.t - required(t.complications).alarm >= 12 * H)
   assert.equal(t.history.length, 5)
-  assert.equal(C.observe(t)[0].level, 4)
+  assert.equal((Reflect.apply(C.observe, undefined, [t]) as ReturnType<typeof C.observe>)[0].level, 4)
   console.log(
     'Overlap hours',
     t.t / H - 96,
@@ -88,18 +102,18 @@ for (const extra of [
   )
 }
 const rescue = hours(rig(), 45)
-assert.ok(C.alert(rescue))
+assert.ok(Reflect.apply(C.alert, undefined, [rescue]))
 const rest = hours({ ...copy(rescue), asleep: true, sleepQuality: 0.96, chill: 0, thirst: 0, empty: 0 }, 9)
-assert.ok(rest.complications.risk < rescue.complications.risk)
-assert.ok(rest.complications.risk > 0)
+assert.ok(required(rest.complications).risk < required(rescue.complications).risk)
+assert.ok(required(rest.complications).risk > 0)
 assert.ok(!hours(rest, 50).complications)
-const shield = hours({ ...copy(rescue), inside: true }, 50)
+const shield = hours(Object.assign(copy(rescue), { inside: true }), 50)
 assert.ok(!shield.failure)
 const acute = { ...copy(rescue), failure: '在先', ending: 'cold', t: rescue.t + H }
 const old = copy(acute)
-C.tick(acute, { note })
+Reflect.apply(C.tick, undefined, [acute, { note }])
 assert.deepEqual(acute, old)
-assert.ok(C.valid({ t: 0 }))
+assert.ok(Reflect.apply(C.valid, undefined, [{ t: 0 }]))
 for (const change of [
   { risk: 101 },
   { risk: -1 },
@@ -112,31 +126,41 @@ for (const change of [
   { noted: 5 },
   { first: -2 },
 ]) {
-  assert.ok(!C.valid({ ...rescue, complications: { ...rescue.complications, ...change } }))
+  assert.ok(
+    !Reflect.apply(C.valid, undefined, [{ ...rescue, complications: { ...rescue.complications, ...change } }])
+  )
 }
-function step(s, ...args) {
-  const q = require('./waterpost-service.ts').play(s, ...args)
-  assert.ok(!q.error, String(args) + ' ' + q.error)
-  assert.ok(W.validSave(q.s), 'unrestorable ' + args)
+function step(s: WorldState, ...args: WorldCommand) {
+  const q = WaterpostService.play(s, ...args)
+  assert.ok(!q.error, JSON.stringify(args) + ' ' + q.error)
+  assert.ok(W.validSave(q.s), 'unrestorable ' + JSON.stringify(args))
   return q.s
 }
 const city = step(W.create(2030), 'leave')
 const morning = 5 * D + 6 * H
-const strain = {
-  ...copy(city),
+const strain = Object.assign(copy(city), {
   t: morning,
   lastRest: morning - H,
   lastMeal: morning - 13 * H,
   chill: 95,
   thirst: 82,
-  frost: { at: morning, bite: 58, numb: 0, load: 0, seen: false, damp: 0, flare: 0, pernio: 0 },
-}
-strain.physio.debt = 36
+  frost: {
+    at: morning,
+    bite: 58,
+    numb: 0,
+    load: 0,
+    seen: false,
+    damp: 0,
+    flare: 0,
+    pernio: 0,
+  },
+})
+required(strain.physio).debt = 36
 strain.items.scarf = true
 Supply.tick(strain)
 assert.ok(W.validSave(strain))
 assert.equal(strain.complications, undefined)
-function unattended(s, stop = morning + 54 * H) {
+function unattended(s: WorldState, stop = morning + 54 * H) {
   for (let i = 0; i < 25 && s.mode === 'city' && s.t < stop; i++)
     s = step(s, 'wait', s.t + 3 * H <= stop ? 180 : 60)
   return s
@@ -145,16 +169,16 @@ const unprotected = copy(strain)
 delete unprotected.items.scarf
 const frostFirst = unattended(unprotected)
 assert.equal(frostFirst.ending, 'frost')
-assert.ok(frostFirst.complications.risk < 100)
+assert.ok(required(frostFirst.complications).risk < 100)
 const neglected = unattended(strain)
 assert.equal(neglected.ending, 'health')
-assert.equal(neglected.complications.risk, 100)
-assert.ok(neglected.t - neglected.complications.first >= 2 * D)
-assert.ok(neglected.t - neglected.complications.alarm >= 12 * H)
+assert.equal(required(neglected.complications).risk, 100)
+assert.ok(neglected.t - required(neglected.complications).first >= 2 * D)
+assert.ok(neglected.t - required(neglected.complications).alarm >= 12 * H)
 assert.ok(neglected.t - morning >= 2 * D)
 const saved = step(strain, 'care', 'shelter')
 assert.equal(strain.l.cash, saved.l.cash)
-assert.ok(saved.frost.seen)
+assert.ok(required(saved.frost).seen)
 const paired = unattended(saved, neglected.t)
 assert.equal(paired.t, neglected.t)
 assert.equal(paired.mode, 'city')
@@ -179,10 +203,10 @@ const fixture = () => {
   return q
 }
 const original = fixture()
-assert.equal(C.panel(city, {}), '')
+assert.equal(C.panel(city, { row: () => assert.fail() }), '')
 assert.ok(W.step(city, 'care', 'consult').error)
 assert.equal(step(original, 'wait', 60).ending, 'health')
-assert.equal(step(W.restore(copy(original)), 'wait', 60).failure, step(original, 'wait', 60).failure)
+assert.equal(step(restoreState(copy(original)), 'wait', 60).failure, step(original, 'wait', 60).failure)
 const warm = step(step(original, 'care', 'warm'), 'care', 'snack')
 assert.equal(step(warm, 'wait', 60).mode, 'city')
 for (const action of ['water', 'warm', 'snack']) {
@@ -205,27 +229,36 @@ const before = copy(failed)
 assert.ok(W.step(failed, 'care', 'consult').error)
 assert.deepEqual(failed, before)
 const frost = fixture()
-frost.frost = { at: frost.t, load: 62, numb: 63, bite: 52, damp: 0, pernio: 0, flare: 0, seen: false }
+Reflect.set(frost, 'frost', {
+  at: frost.t,
+  load: 62,
+  numb: 63,
+  bite: 52,
+  damp: 0,
+  pernio: 0,
+  flare: 0,
+  seen: false,
+})
 assert.ok(W.step(frost, 'care', 'consult').error)
 const front = step(frost, 'care', 'shelter')
-assert.ok(front.frost.seen)
-assert.ok(front.complications.risk < 84)
+assert.ok(required(front.frost).seen)
+assert.ok(required(front.complications).risk < 84)
 const sick = copy(frost)
 sick.t = 65 * D
 sick.lastMeal = sick.t - H
 sick.lastRest = sick.t - H
-sick.frost.at = sick.t
+required(sick.frost).at = sick.t
 sick.complications.at = sick.t
 Supply.tick(sick)
 assert.ok(W.step(sick, 'care', 'shelter').error)
 const privateAid = step(sick, 'care', 'clinic')
-assert.ok(privateAid.frost.seen && privateAid.complications.risk < 72)
+assert.ok(required(privateAid.frost).seen && required(privateAid.complications).risk < 72)
 assert.ok(!W.validSave({ ...original, complications: { ...original.complications, at: 3 } }))
 console.log(
   'Complications: 15 exclusions, 5 cumulative paths, grace, save, clinic, cash, shelter, unpaid services and recovery passed'
 )
 if (process.argv.includes('--season')) {
-  const { simulate } = require('./season-bot.ts')
+  const { simulate } = SeasonBot
   for (const seed of [2030, 2031, 2032]) {
     let peak = 0
     const r = simulate(seed, 'prepared', {

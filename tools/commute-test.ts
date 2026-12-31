@@ -1,36 +1,40 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { transact } = require('./motors-service.ts')
-const { through } = require('./follow-route.ts').default
-const assert = require('node:assert/strict')
+import type { WorkRoad } from '../src/work-state'
+import { runtime } from './game.ts'
+import { transact } from './motors-service.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, rawStep, restored as restoreState, jsonCopy } from './service.ts'
+
 const { W, Slot } = runtime
 const { Commute: C, Dispatch, Supply, Laundry, Ledger, Disruption, Pressures } = runtime
-const clone = (v) => JSON.parse(JSON.stringify(v))
-const ui = Object.fromEntries(['label', 'line', 'note', 'row'].map((k) => [k, (...v) => v.join('|')]))
-function act(s, ...cmd) {
+const clone = jsonCopy
+const line = (...v: unknown[]) => v.join('|')
+const ui = { label: line, line, note: line, row: line }
+function act(s: WorldState, ...cmd: WorldCommand) {
   const original = clone(s)
   const r = W.step(s, ...cmd)
-  assert.equal(r.error, undefined, cmd.join('/') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(cmd) + ' ' + r.error)
   assert.deepEqual(clone(s), original)
-  assert.ok(W.validSave(clone(r.s)), cmd.join('/'))
-  assert.deepEqual(clone(W.step(W.restore(original), ...cmd).s), clone(r.s))
+  assert.ok(W.validSave(clone(r.s)), JSON.stringify(cmd))
+  assert.deepEqual(clone(W.step(restoreState(original), ...cmd).s), clone(r.s))
   return r.s
 }
-function deny(s, ...cmd) {
+function deny(s: WorldState, ...cmd: unknown[]) {
   const original = clone(s)
-  const r = W.step(s, ...(cmd.length ? cmd : ['laundry', 'use', 'cuff']))
+  const r = rawStep(s, ...(cmd.length ? cmd : ['laundry', 'use', 'cuff']))
   assert.ok(r.error)
   assert.doesNotMatch(r.error, /undefined|not a function|cannot read/i)
   assert.equal(s, r.s)
   assert.deepEqual(clone(s), original)
 }
-function clean(s, ...args) {
+function clean(s: WorldState, ...args: [string, (string | number)?]) {
   const result = act(s, 'laundry', ...args)
   const saved = Slot.decode(JSON.stringify(result))
   assert.deepEqual(saved, clone(result))
   return saved
 }
-function wash(s) {
+function wash(s: WorldState) {
   const c = Laundry.cuff(s)
   const seen = clean(s, 'use', 'cuff')
   deny(seen, 'laundry', 'probe', c.side === 'l' ? 'r' : 'l')
@@ -43,7 +47,7 @@ function wash(s) {
   deny(paid, 'laundry', 'scrub', '0' + c.marks[2])
   deny(paid, 'laundry', 'stamp', c.number)
   const switched = clone(paid)
-  switched.l.entries.at(-1).label = '其他收费'
+  Reflect.set(required(switched.l.entries.at(-1)), 'label', '其他收费')
   assert.equal(Slot.decode(JSON.stringify(switched)), null)
   const abort = clean(paid, 'quit')
   assert.equal(abort.l.cash, paid.l.cash)
@@ -52,7 +56,7 @@ function wash(s) {
   deny(stripped, 'laundry', 'scrub', '0' + c.marks[0])
   const washed = clean(clean(stripped, 'scrub', '2' + c.marks[2]), 'scrub', '1' + c.marks[1])
   deny(washed, 'laundry', 'hang', '00')
-  const left = [0, 1, 2].find((n) => n !== c.blocked && n + c.width <= 4 && n + c.width !== c.blocked)
+  const left = required([0, 1, 2].find((n) => n !== c.blocked && n + c.width <= 4 && n + c.width !== c.blocked))
   const dry = clean(washed, 'hang', String(left) + (left + c.width))
   deny(
     dry,
@@ -68,14 +72,15 @@ function wash(s) {
   const issued = clean(dry, 'stamp', c.number)
   assert.equal(issued.laundryShift, undefined)
   deny(issued, 'laundry', 'stamp', c.number)
-  last.access.cuff = issued.access.cuff
+  required(last.access).cuff = required(issued.access).cuff
   assert.equal(Slot.decode(JSON.stringify(last)), null)
   return issued
 }
 let driver = W.begin(2030, 'start', { savings: 3000, months: 2 })
-for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip']]) driver = act(driver, ...cmd)
+for (const cmd of [['opening', 'skip'], ['leave'], ['opening', 'skip']] satisfies WorldCommand[])
+  driver = act(driver, ...cmd)
 const foot = transact(act(driver, 'garage', 'review', 'sell'), 'sell', undefined, act)
-function fixture(loc, min = 480, base = foot) {
+function fixture(loc: number, min = 480, base = foot) {
   const t = W.D + min * 60
   const s = {
     ...clone(base),
@@ -112,18 +117,18 @@ assert.equal(C.until({ ...washed, t: q.until }), 0)
 const legacy = clone(source)
 assert.ok(Ledger.post(legacy.l, 'pay' + ++legacy.seq, '南湾早班 · 袖口快洗', -900, source.t))
 legacy.t += 600
-assert.equal(C.until(Slot.decode(JSON.stringify(legacy))), q.until)
+assert.equal(C.until(required(Slot.decode(JSON.stringify(legacy)))), q.until)
 assert.equal(C.until({ ...legacy, t: q.until }), 0)
 deny(washed)
 deny(fixture(11, 389))
 deny(fixture(11, 491))
 deny({ ...source, t: W.D + 490 * 60 + 1 })
 deny({ ...source, l: { ...source.l, cash: 899 } })
-deny({ ...source, job: { type: 'local' } })
+deny(Object.assign({ ...source }, { job: { type: 'local' } }))
 deny({ ...source, loaded: true })
 deny(fixture(10))
 deny({ ...source, access: { soil: 0 } })
-deny({ ...source, pressureTable: [{ key: 'linen', at: 0, until: W.end }] })
+deny({ ...source, pressureTable: [{ key: 'linen', at: 0, until: W.end, permanent: false }] })
 const water = { ...source, seed: 2031, t: 68 * W.D + 7 * W.H, pressureTable: [] }
 assert.ok(!Pressures.has(water, 'linen') && Disruption.grid(water, 11).water < 0.55)
 assert.match(C.quick(water).reason, /减供/)
@@ -149,12 +154,18 @@ for (const [from, to] of [
   [10, 4],
   [15, 16],
   [23, 18],
-]) {
+] as const) {
   const s = fixture(from, 475)
-  const regular = { bus: true, min: 62, fee: 3, notice: '支路限行' }
+  const regular: Pick<WorkRoad, 'shuttle'> & { bus: boolean; fee: number; min: number; notice: string } = {
+    bus: true,
+    min: 62,
+    fee: 3,
+    notice: '支路限行',
+  }
   const fast = C.route(s, from, to, regular)
   assert.equal(fast.fee, 5)
   assert.equal(fast.min, 52)
+  assert.ok(fast.shuttle)
   assert.equal(fast.shuttle.ride, 42)
   assert.equal(fast.shuttle.wait, 5)
   assert.equal(fast.shuttle.walk, 5)
@@ -164,19 +175,23 @@ for (const [from, to] of [
   assert.ok(!C.board(fixture(from, 475, driver)))
   assert.equal(C.route(s, from, to, regular, true), regular)
   assert.equal(C.route(s, from, to, regular, false).min, 52)
-  assert.equal(C.route({ ...s, job: {} }, from, to, regular), regular)
+  assert.equal(C.route(Object.assign({ ...s }, { job: {} }), from, to, regular), regular)
   assert.equal(C.route({ ...s, loaded: true }, from, to, regular), regular)
   assert.equal(C.route(s, to, from, regular), regular)
   assert.equal(C.route(s, from, 11, regular), regular)
   for (const m of [405, 421, 465, 481]) assert.equal(C.route(fixture(from, m), from, to, regular), regular)
   for (const m of [406, 420, 466, 480]) assert.ok(C.route(fixture(from, m), from, to, regular).shuttle)
-  const cancelled = { ...s, t: s.t + W.D, pressureTable: [{ key: 'ferries', at: 0, until: W.end }] }
-  assert.ok(!C.board(cancelled).available)
+  const cancelled: WorldState = {
+    ...s,
+    t: s.t + W.D,
+    pressureTable: [{ key: 'ferries', at: 0, until: W.end, permanent: false }],
+  }
+  assert.ok(!required(C.board(cancelled)).available)
   const route = W.road(s, from, to)
   assert.ok(route.shuttle)
   const going = act(s, 'travel', to)
   assert.equal(going.loc, from)
-  assert.ok(going.journey.bus)
+  assert.ok(required(going.journey).bus)
   deny(going, 'drive', 'on')
   const here = through(act, going)
   assert.equal(here.loc, to)

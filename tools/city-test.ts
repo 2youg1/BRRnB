@@ -1,28 +1,34 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Avenue, RoadArt } = runtime
-const { repair } = require('./play-service.ts')
-const { dine } = require('./play-service.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import { repair } from './play-service.ts'
+import { dine } from './play-service.ts'
+import assert from 'node:assert/strict'
+import PlayWork from './play-work.ts'
+import * as HotelService from './hotel-service.ts'
+import * as BathService from './bath-service.ts'
+import * as StudyService from './study-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
 
-const assert = require('node:assert/strict')
+const { Avenue, RoadArt } = runtime
+
 const { W } = runtime
 const { Winter, Ledger, Pressures, Shangnanze: city } = runtime
 const districts = W.zones.map((_, i) => i)
 const start = (seed = 2030) => act(W.create(seed), 'leave')
-const drive = (s, n) => (s.loc === n ? s : act(s, 'travel', n))
-const outer = (j) => j.type !== 'supply' && j.count && (j.from >= 6 || j.to >= 6)
+const drive = (s: WorldState, n: number) => (s.loc === n ? s : act(s, 'travel', n))
+const outer = (j: NonNullable<WorldState['job']>) => j.type !== 'supply' && j.count && (j.from >= 6 || j.to >= 6)
 
-function act(s, ...args) {
-  const result = require('./play-work.ts').default(s, ...args)
-  assert.equal(result.error, undefined, [W.when(s.t), s.loc, ...args, result.error].join(' '))
+function act(s: WorldState, ...args: WorldCommand) {
+  const result = PlayWork(s, ...args)
+  assert.equal(result.error, undefined, [W.when(s.t), s.loc, JSON.stringify(args), result.error].join(' '))
   assert.equal(result.s.failure, '')
   return result.s
 }
 
-function denied(s, ...args) {
+function denied(s: WorldState, ...args: unknown[]) {
   const before = structuredClone(s)
-  const result = require('./play-work.ts').default(s, ...args)
-  assert.ok(result.error, 'unexpected success: ' + args.join(' '))
+  const result = Reflect.apply(PlayWork, undefined, [s, ...args]) as ReturnType<typeof PlayWork>
+  assert.ok(result.error, 'unexpected success: ' + JSON.stringify(args))
   assert.deepEqual(result.events, [])
   assert.deepEqual(result.s, before)
   assert.deepEqual(s, before)
@@ -53,10 +59,10 @@ function roads() {
         const graph = city.network(W.zones, W.forecast(s).storm)
         assert.equal(leg.via, back.via.split(' › ').reverse().join(' › '))
         assert.equal(leg.km, back.km)
-        assert.equal(leg.energy.km, leg.km)
-        assert.equal(leg.fee, leg.energy.purchase + leg.energy.toll)
-        assert.equal(leg.energy.total, leg.energy.value + leg.energy.toll)
-        assert.equal(leg.min - leg.energy.delay, back.min - back.energy.delay)
+        assert.equal(required(leg.energy).km, leg.km)
+        assert.equal(leg.fee, required(leg.energy).purchase + required(leg.energy).toll)
+        assert.equal(required(leg.energy).total, required(leg.energy).value + required(leg.energy).toll)
+        assert.equal(leg.min - required(leg.energy).delay, back.min - required(back.energy).delay)
         for (const k of districts) assert.ok(graph[i][j].min <= graph[i][k].min + graph[k][j].min)
         const arrived = act(s, 'travel', j)
         assert.equal(arrived.loc, j)
@@ -64,8 +70,11 @@ function roads() {
         assert.equal(arrived.travelMinutes, s.travelMinutes + leg.min)
         assert.equal(arrived.l.cash, s.l.cash - leg.fee * 100)
         assert.equal(arrived.workMinutes, 0)
-        assert.equal(arrived.tank.raw, leg.energy.from + leg.energy.add - leg.energy.used)
-        assert.equal(arrived.garage.distance, (s.garage?.distance || 0) + leg.km)
+        assert.equal(
+          required(arrived.tank).raw,
+          required(leg.energy).from + required(leg.energy).add - required(leg.energy).used
+        )
+        assert.equal(required(arrived.garage).distance, (s.garage?.distance || 0) + leg.km)
       }
     }
   }
@@ -73,7 +82,7 @@ function roads() {
     [3, 9, '松岭盘山路', '内环 › 东山高架'],
     [3, 11, '跨湾大桥', '内环 › 南湾大道'],
     [0, 11, '北岸桥 › 南湾大道', '雪线支路 › 外环 6 段 › 铁路外环 › 南湾大道'],
-  ]) {
+  ] as const) {
     assert.equal(W.road(normal, i, j).via, before)
     assert.equal(W.road(ice, i, j).via, after)
     assert.ok(W.road(ice, i, j).min > W.road(normal, i, j).min)
@@ -81,12 +90,12 @@ function roads() {
   for (const [i, j] of [
     [0, 4],
     [8, 9],
-  ]) {
+  ] as const) {
     const leg = W.road(normal, i, j)
     const snow = W.road(ice, i, j)
     assert.equal(snow.km, leg.km)
-    assert.equal(snow.min - snow.energy.delay, leg.min - leg.energy.delay + 45)
-    assert.equal(snow.energy.toll, leg.energy.toll + 9)
+    assert.equal(snow.min - required(snow.energy).delay, leg.min - required(leg.energy).delay + 45)
+    assert.equal(required(snow.energy).toll, required(leg.energy).toll + 9)
     assert.equal(snow.bridge, true)
   }
   denied(normal, 'travel', districts.length)
@@ -94,7 +103,7 @@ function roads() {
 }
 
 function freight() {
-  const names = new Set()
+  const names = new Set<string>()
   const ids = new Set()
   for (const seed of [2030, 2031]) {
     const base = start(seed)
@@ -113,10 +122,10 @@ function freight() {
       ids.add(job.id)
       const s = drive(base, job.from)
       const held = act(s, 'reserve', job.id)
-      assert.equal(held.job.name, job.name)
+      assert.equal(required(held.job).name, job.name)
       const loaded = act(held, 'load')
-      assert.deepEqual(loaded.job.route, W.road(held, job.from, job.to, true))
-      assert.equal(loaded.l.cash, s.l.cash - (job.cost + loaded.job.route.fee) * 100)
+      assert.deepEqual(required(loaded.job?.route), W.road(held, job.from, job.to, true))
+      assert.equal(loaded.l.cash, s.l.cash - (job.cost + required(loaded.job?.route).fee) * 100)
       const site = city.roles[s.loc].findIndex((_, i) => W.visitPlan(loaded, s.loc, i)?.open)
       assert.ok(site >= 0)
       denied(loaded, 'visit', s.loc, site)
@@ -124,10 +133,10 @@ function freight() {
       assert.equal(paid.loc, job.to)
       assert.equal(paid.loaded, false)
       assert.equal(paid.job, null)
-      const stop = loaded.job.route.energy.delay
+      const stop = required(loaded.job?.route).energy.delay
       const load = W.loadMin(held, job)
-      const haul = W.haulMinutes(loaded, loaded.job)
-      assert.equal(Boolean(loaded.job.pumpTicket), stop > 0)
+      const haul = W.haulMinutes(loaded, required(loaded.job))
+      assert.equal(Boolean(required(loaded.job).pumpTicket), stop > 0)
       assert.equal(loaded.workMinutes, stop + load)
       assert.equal(paid.workMinutes, stop + load + haul)
       assert.equal(paid.t - held.t, 60 * (stop + load + haul))
@@ -155,7 +164,18 @@ function freight() {
 }
 
 function overnightAndRepairs() {
-  const rooms = { 2: 152, 7: 128, 8: 112, 10: 188, 12: 105, 14: 104, 16: 125, 19: 138, 20: 98, 22: 158 }
+  const rooms: Record<number, number> = {
+    2: 152,
+    7: 128,
+    8: 112,
+    10: 188,
+    12: 105,
+    14: 104,
+    16: 125,
+    19: 138,
+    20: 98,
+    22: 158,
+  }
   assert.deepEqual(city.rooms, rooms)
   for (const n of districts) {
     const s = { ...drive(start(), n), t: 20 * W.H }
@@ -164,6 +184,7 @@ function overnightAndRepairs() {
     assert.equal(act(s, 'sleep', 'park').l.cash, s.l.cash - city.parking[n] * 100)
     for (const guest of [s, storm]) {
       const room = Winter.quote(guest, 'hotel')
+      assert.ok('indoors' in room)
       const open =
         !!rooms[n] && room.indoors.severity !== 3 && (!W.forecast(guest).storm || [8, 10, 14, 19].includes(n))
       assert.equal(room.open, open)
@@ -181,42 +202,43 @@ function overnightAndRepairs() {
         denied(guest, 'sleep', 'hotel')
         assert.ok(Ledger.post(funded.l, 'room-fund', '测试补存', room.fee * 100, funded.t))
       } else assert.equal(room.fee, rooms[n])
-      const sleep = (state) => {
-        const result = require('./hotel-service.ts').play(state, 'sleep', 'hotel')
+      const sleep = (state: WorldState) => {
+        const result = HotelService.play(state, 'sleep', 'hotel')
         assert.equal(result.error, undefined)
         assert.equal(result.s.failure, '')
-        return result
+        assert.ok('plan' in result && result.plan && 'fallen' in result.plan)
+        return { s: result.s, plan: result.plan }
       }
       let { plan, s: stay } = sleep(funded)
       if (!plan.fallen) {
-        assert.equal(stay.dream.reason, 'insomnia')
-        assert.equal(stay.dream.minutes, 0)
+        assert.equal(required(stay.dream).reason, 'insomnia')
+        assert.equal(required(stay.dream).minutes, 0)
         assert.equal(stay.nights, 0)
         assert.equal(stay.l.cash, funded.l.cash - room.fee * 100)
         const rested = act(stay, 'room', 180)
         const again = sleep(rested)
         plan = again.plan
-        assert.ok(plan.fallen && plan.stay.covered)
+        assert.ok(plan.fallen && required(plan.stay).covered)
         assert.equal(plan.fee, 0)
         stay = again.s
       }
       assert.equal(stay.l.cash, funded.l.cash - room.fee * 100)
-      assert.equal(Winter.held(stay).paid, room.fee)
-      assert.equal(Winter.held(stay).until, funded.t + W.D)
-      assert.equal(stay.l.entries.at(-1).label, city.lodging(n))
+      assert.equal(required(Winter.held(stay)).paid, room.fee)
+      assert.equal(required(Winter.held(stay)).until, funded.t + W.D)
+      assert.equal(required(stay.l.entries.at(-1)).label, city.lodging(n))
       assert.equal(stay.nights, 1)
       assert.equal(stay.cold, 0)
-      if (stay.dream.reason === 'noise' || plan.broken) assert.equal(stay.rest, -1)
+      if (required(stay.dream).reason === 'noise' || plan.broken) assert.equal(stay.rest, -1)
       else assert.equal(stay.rest, 1)
-      assert.equal(stay.dream.kind, 'hotel')
-      assert.ok(stay.dream.minutes > 0 && stay.dream.minutes <= plan.wish)
+      assert.equal(required(stay.dream).kind, 'hotel')
+      assert.ok(required(stay.dream).minutes > 0 && required(stay.dream).minutes <= plan.wish)
     }
     if (![0, 6].includes(n)) denied(storm, 'workshop', 'inspect')
   }
   for (const [n, fee, minutes, close] of [
     [0, 95, 35, 19],
     [6, 66, 70, 16],
-  ]) {
+  ] as const) {
     const truck = drive(W.create(2030, 'ice'), n)
     denied(truck, 'fix', 'shop')
     denied(truck, 'fix', 'self')
@@ -255,7 +277,7 @@ function visits() {
       assert.doesNotMatch(art, /undefined|NaN/)
     }
     assert.ok(W.shopKeys(s).length)
-    const local = W.orders(s).find((j) => j.type === 'local')
+    const local = required(W.orders(s).find((j) => j.type === 'local'))
     assert.deepEqual([local.open, local.close], city.shifts[n])
     const worked = act(act(act(s, 'reserve', local.id), 'load'), 'deliver')
     assert.equal(worked.loc, n)
@@ -263,7 +285,7 @@ function visits() {
     const moved = drive(worked, (n + 1) % districts.length)
     assert.ok(!W.orders(moved).some((j) => j.type === 'local'))
     for (const [i, role] of city.roles[n].entries()) {
-      const plan = W.visitPlan(s, n, i)
+      const plan = required(W.visitPlan(s, n, i))
       if (!['meal', 'warm', 'read', 'show', 'board', 'bath'].includes(role)) {
         assert.equal(plan, undefined)
         denied(s, 'visit', n, i)
@@ -291,33 +313,33 @@ function visits() {
         role === 'meal'
           ? dine(open, 'local')
           : role === 'bath'
-            ? require('./bath-service.ts').visit(open, act)
+            ? BathService.visit(open, act)
             : role === 'read'
-              ? require('./study-service.ts').visit(open, act)
-              : act(open, 'visit', String(n), String(i))
-      assert.equal(next.l.cash, open.l.cash - plan.fee * 100)
-      assert.equal(next.t, t + plan.min * 60)
+              ? StudyService.visit(open, act)
+              : act(open, 'visit', `${n}`, `${i}`)
+      assert.equal(required(next).l.cash, open.l.cash - plan.fee * 100)
+      assert.equal(required(next).t, t + plan.min * 60)
       if (role === 'meal') {
         meals++
         assert.deepEqual([plan.title, plan.fee], city.stalls[n])
-        const dining = next.t - Math.min(15, plan.min) * 60
-        assert.equal(next.lastMeal, dining)
-        assert.equal(next.eaten.at(-1).at, dining)
-        assert.equal(next.eaten.at(-1).label, plan.title)
-        assert.equal(next.breakDay, undefined)
+        const dining = required(next).t - Math.min(15, plan.min) * 60
+        assert.equal(required(next).lastMeal, dining)
+        assert.equal(required(required(next).eaten.at(-1)).at, dining)
+        assert.equal(required(required(next).eaten.at(-1)).label, plan.title)
+        assert.equal(required(next).breakDay, undefined)
       } else {
         breaks++
-        assert.equal(next.breakDay, W.day(next))
-        assert.equal(next.warmUntil, next.t + W.H)
-        assert.equal(next.strain, open.strain - plan.rest)
-        assert.equal(next.relax, plan.rest)
-        denied(next, 'visit', n, i)
+        assert.equal(required(next).breakDay, W.day(required(next)))
+        assert.equal(required(next).warmUntil, required(next).t + W.H)
+        assert.equal(required(next).strain, open.strain - plan.rest)
+        assert.equal(required(next).relax, plan.rest)
+        denied(required(next), 'visit', n, i)
       }
     }
   }
-  const read = require('./study-service.ts').visit(drive(base, 8), act)
+  const read = StudyService.visit(drive(base, 8), act)
   const lunch = dine(act(read, 'wait', 60), 'local')
-  assert.ok(W.visitPlan(lunch, 8, 4).open)
+  assert.ok(required(W.visitPlan(lunch, 8, 4)).open)
   denied(lunch, 'visit', 8, 4)
   denied(base, 'visit', -1, 0)
   denied(base, 'visit', districts.length, 1)

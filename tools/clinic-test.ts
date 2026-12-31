@@ -1,24 +1,28 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as OutpatientService from './outpatient-service.ts'
+import type { WorldState } from '../src/core'
+import { required, restored as restoreState, jsonCopy } from './service.ts'
+
 const { Benefits, Complications, Conditioning, Supply } = runtime
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Clinic: C, CheckupView: V } = runtime
-const keys = ['bp', 'glucose', 'a1c', 'ldl', 'tg']
-const clone = (s) => JSON.parse(JSON.stringify(s))
+const keys = ['bp', 'glucose', 'a1c', 'ldl', 'tg'] as const
+const clone = jsonCopy
 const markup = {
-  act: (id, body, css, attr) =>
+  act: (id: string, body: string, css?: string, attr?: string) =>
     '<button data-go="' + id + '" class="' + css + '" ' + (attr || '') + '>' + body + '</button>',
-  row: (id, title, desc) => [id, title, desc].join('|'),
+  row: (id: string, title: string, desc: string) => [id, title, desc].join('|'),
 }
 function base(loc = 9, seed = 2030) {
   const s = W.step(W.create(seed), 'leave').s
   s.loc = loc
   return s
 }
-function success(s, a, b) {
+function success(s: WorldState, a: string, b?: string) {
   const before = structuredClone(s)
-  const r = require('./outpatient-service.ts').play(s, 'checkup', a, b)
+  const r = OutpatientService.play(s, 'checkup', a, b)
   assert.equal(r.error, undefined, [W.when(s.t), a, b, r.error].join(' '))
   assert.deepEqual(s, before)
   assert.equal(r.s.failure, '')
@@ -26,7 +30,7 @@ function success(s, a, b) {
   assert.ok(W.validSave(clone(r.s)), a)
   return r.s
 }
-function reject(s, a, b, match) {
+function reject(s: WorldState, a: string, b?: string, match?: RegExp) {
   const before = structuredClone(s)
   const r = W.step(s, 'checkup', a, b)
   assert.ok(r.error, [a, b].join(' '))
@@ -36,12 +40,12 @@ function reject(s, a, b, match) {
   assert.deepEqual(r.s, before)
   assert.deepEqual(s, before)
 }
-function charged(s, a) {
+function charged(s: WorldState, a: string) {
   const q = C.quote(s, a)
   assert.equal(q.issue, '')
   const r = success(s, a)
-  assert.equal(r.t - s.t, q.min * 60)
-  assert.equal(s.l.cash - r.l.cash, 100 * q.price)
+  assert.equal(r.t - s.t, required(q.min) * 60)
+  assert.equal(s.l.cash - r.l.cash, 100 * required(q.price))
   assert.ok(!r.warming)
   return r
 }
@@ -61,7 +65,7 @@ function offices() {
   const quotes = []
   for (const loc of [9, 19, 3]) {
     const t = base(loc),
-      q = C.site(t)
+      q = required(C.site(t))
     quotes.push(q)
     assert.equal(q.public, loc !== 3)
     assert.equal(q.issue, '')
@@ -70,12 +74,12 @@ function offices() {
       q.price
     )
     reject({ ...t, t: q.open * 60 - 1 }, 'take', undefined, /挂号/)
-    assert.equal(C.site({ ...t, t: q.open * 60 }).issue, '')
+    assert.equal(required(C.site({ ...t, t: q.open * 60 })).issue, '')
     const limit = (q.close - q.min) * 60
-    assert.equal(C.site({ ...t, t: limit }).issue, '')
+    assert.equal(required(C.site({ ...t, t: limit })).issue, '')
     reject({ ...t, t: limit + 1 }, 'take', undefined, /挂号/)
     reject({ ...t, l: { ...t.l, cash: q.price * 100 - 1 } }, 'take', undefined, /不够/)
-    reject({ ...t, job: { id: 1 } }, 'visit')
+    reject(Object.assign({ ...t }, { job: { id: 1 } }), 'visit')
     const v = charged(t, 'take')
     assert.equal(C.reports(v).length, 1)
     const report = C.reports(v)[0]
@@ -91,7 +95,7 @@ function offices() {
     )
     const { sbp, dbp, glucose, a1c, ldl, tg, gap } = Conditioning.sample(v)
     assert.deepEqual(report, { t: v.t, loc, price: q.price, sbp, dbp, glucose, a1c, ldl, tg, gap })
-    assert.deepEqual(C.reports(W.restore(clone(v))), C.reports(v))
+    assert.deepEqual(C.reports(restoreState(clone(v))), C.reports(v))
     const away = { ...v, loc: 0 }
     const copy = structuredClone(away)
     const html = V.view(away, markup)
@@ -106,21 +110,23 @@ function offices() {
     assert.ok(C.lines(held).every((l) => l.last === v.t))
     if (!q.public) {
       const partly = success(held, 'drop', 'tg')
-      assert.equal(C.quote(held, 'lab').price - C.quote(partly, 'lab').price, q.tests[4])
+      assert.equal(required(C.quote(held, 'lab').price) - required(C.quote(partly, 'lab').price), q.tests[4])
     }
   }
-  for (const f of ['visit', 'review', 'med', 'nose', 'price'])
-    assert.ok(quotes[2][f] > 2 * quotes[1][f] && quotes[1][f] >= quotes[0][f])
+  for (const f of ['visit', 'review', 'med', 'nose', 'price'] as const)
+    assert.ok(
+      required(quotes[2])[f] > 2 * required(quotes[1])[f] && required(quotes[1])[f] >= required(quotes[0])[f]
+    )
 }
 function access() {
   const owed = base()
-  owed.t = Benefits.status(owed).next + 10 * W.H
+  owed.t = required(Benefits.status(owed).next) + 10 * W.H
   owed.lastMeal = owed.lastRest = owed.t
   Supply.tick(owed)
   assert.equal(Benefits.status(owed).balance, 1000)
   for (const loc of [9, 19]) {
     const v = { ...owed, loc }
-    assert.match(C.site(v).issue, /专项扣除/)
+    assert.match(required(C.site(v)).issue, /专项扣除/)
     for (const a of ['take', 'visit']) reject(v, a, undefined, /专项扣除/)
     assert.match(V.view(v, markup), /nav:benefits/)
   }
@@ -139,21 +145,21 @@ function repeats() {
     [9, 2041, 5],
     [19, 2041, 5],
     [19, 2030, 0],
-  ]) {
+  ] as const) {
     const measured = charged(base(loc, seed), 'take')
     const open = charged(measured, 'visit')
-    assert.equal(C.order(open).keys.length, n)
+    assert.equal(required(C.order(open)).keys.length, n)
     assert.ok(C.lines(open).every((l) => l.last === measured.t))
     const canceled = success(open, 'cancel')
     const next = charged(canceled, 'visit')
-    assert.deepEqual(C.order(next).keys, C.order(open).keys)
+    assert.deepEqual(required(C.order(next)).keys, required(C.order(open)).keys)
   }
 }
 function options() {
   const s = base(3)
   const visit = charged(s, 'visit')
-  assert.equal(C.order(visit).stage, 'request')
-  assert.equal(C.order(visit).keys.length, 5)
+  assert.equal(required(C.order(visit)).stage, 'request')
+  assert.equal(required(C.order(visit)).keys.length, 5)
   assert.equal(C.reports(visit).length, 0)
   reject(visit, 'visit')
   reject(visit, 'take')
@@ -179,13 +185,13 @@ function options() {
     let partial = none
     const use = keys.filter((k, i) => mask & (1 << i))
     for (const k of use.slice().reverse()) partial = success(partial, 'add', k)
-    assert.deepEqual(C.order(partial).keys, use)
+    assert.deepEqual(required(C.order(partial)).keys, use)
     const expected = C.lines(partial)
       .filter((x) => x.selected)
       .reduce((n, x) => n + x.price, 0)
     assert.equal(C.quote(partial, 'lab').price, expected)
     const lab = charged(partial, 'lab')
-    assert.equal(C.order(lab).stage, 'review')
+    assert.equal(required(C.order(lab)).stage, 'review')
     const report = C.reports(lab)[0]
     assert.equal(report.price, expected)
     for (const k of keys) assert.equal(Object.hasOwn(report, k === 'bp' ? 'sbp' : k), use.includes(k))
@@ -201,17 +207,17 @@ function options() {
     const back = charged(lab, 'review')
     assert.deepEqual(C.reports(back), [report])
     if (C.order(back)) {
-      assert.equal(C.order(back).stage, 'fill')
+      assert.equal(required(C.order(back)).stage, 'fill')
       const got = charged(back, 'fill')
       assert.equal(C.order(got), null)
-      assert.equal(got.clinic.care[C.order(back).kind].t, got.t)
-      assert.equal(got.clinic.care[C.order(back).kind].loc, 3)
+      assert.equal(required(got.clinic?.care[required(C.order(back)?.kind)]).t, got.t)
+      assert.equal(required(got.clinic?.care[required(C.order(back)?.kind)]).loc, 3)
       assert.deepEqual(C.reports(got), [report])
       reject(got, 'fill')
     }
   }
   const expired = clone(visit)
-  expired.t = C.expires(C.order(expired))
+  expired.t = C.expires(required(C.order(expired)))
   expired.lastMeal = expired.lastRest = expired.t
   assert.ok(C.expired(expired))
   reject(expired, 'lab')
@@ -219,7 +225,7 @@ function options() {
   assert.match(V.view(expired, markup), /过期|到期/)
   assert.equal(C.order(success(expired, 'cancel')), null)
 }
-function symptoms(loc, seed, pressure = 116) {
+function symptoms(loc: number, seed: number, pressure = 116) {
   const s = base(loc, seed)
   s.conditioning = {
     at: s.t,
@@ -239,9 +245,9 @@ function symptoms(loc, seed, pressure = 116) {
   assert.ok(W.validSave(s))
   return s
 }
-function returnVisit(s) {
+function returnVisit(s: WorldState) {
   let req = charged(s, 'visit')
-  for (const k of C.order(req).keys) req = success(req, 'drop', k)
+  for (const k of required(C.order(req)).keys) req = success(req, 'drop', k)
   return charged(req, 'review')
 }
 function pharmacy() {
@@ -249,12 +255,12 @@ function pharmacy() {
     [9, 2031],
     [19, 2060],
     [3, 2036],
-  ]) {
+  ] as const) {
     const s = symptoms(loc, seed)
     s.complications = { at: s.t, first: s.t, risk: 55, alarm: -1, visit: -1, noted: 3 }
     assert.ok(V.view(s, markup).includes(Complications.observe(s)[0].reading))
     const v = returnVisit(s)
-    const full = C.order(v)
+    const full = required(C.order(v))
     assert.equal(full.kind, 'recovery')
     assert.equal(full.stage, 'fill')
     const basket = C.lines(v)
@@ -262,18 +268,19 @@ function pharmacy() {
       basket.map((x) => x.key),
       ['core', 'other', 'bag']
     )
+    assert.ok('group' in basket[0] && 'group' in basket[1] && 'group' in basket[2])
     assert.equal(basket[0].group, basket[1].group)
     assert.notEqual(basket[1].group, basket[2].group)
-    assert.equal(basket[0].price, C.site(v).med)
+    assert.equal(basket[0].price, required(C.site(v)).med)
     assert.ok(basket[1].price > basket[0].price)
     assert.equal((V.view(v, markup).match(/ck-choice/g) || []).length, 3)
     reject(v, 'drop', 'tg')
     reject(v, 'drop', 'constructor')
     reject(v, 'add', 'core')
     reject({ ...v, loc: 0 }, 'fill')
-    reject({ ...v, l: { ...v.l, cash: C.quote(v, 'fill').price * 100 - 1 } }, 'fill', undefined, /不够/)
+    reject({ ...v, l: { ...v.l, cash: required(C.quote(v, 'fill').price) * 100 - 1 } }, 'fill', undefined, /不够/)
     let empty = v
-    for (const k of full.drugs) empty = success(empty, 'drop', k)
+    for (const k of required(full.drugs)) empty = success(empty, 'drop', k)
     assert.equal(empty.t, v.t)
     assert.deepEqual(empty.l, v.l)
     reject(empty, 'fill')
@@ -292,7 +299,7 @@ function pharmacy() {
       )
       assert.equal(q.min, (loc === 3 ? 7 : 12) + 3 * (list.length - 1))
       const got = charged(order, 'fill')
-      const r = C.receipt(got)
+      const r = required(C.receipt(got))
       assert.equal(r.t, got.t)
       assert.deepEqual(
         r.lines.map((l) => l.key),
@@ -302,13 +309,13 @@ function pharmacy() {
       const drug = !!(mask & 3)
       assert.equal(C.active(got, 'recovery'), drug)
       assert.equal(C.active(got, 'followup'), false)
-      assert.equal(got.complications.visit, drug ? got.t : -1)
-      assert.equal(v.complications.risk - got.complications.risk, drug ? 22 : 0)
+      assert.equal(required(got.complications).visit, drug ? got.t : -1)
+      assert.equal(required(v.complications).risk - required(got.complications).risk, drug ? 22 : 0)
       assert.equal(C.active(got, 'recovery', got.t + 24 * W.H - 1), drug)
       assert.equal(C.active(got, 'recovery', got.t + 24 * W.H), false)
       assert.equal(C.active(got, 'recovery', got.t - 1), false)
       assert.equal(C.order(got), null)
-      const again = charged(W.restore(clone(order)), 'fill')
+      const again = charged(restoreState(clone(order)), 'fill')
       assert.deepEqual(clone(again), clone(got))
       assert.match(V.view(got, markup), /药房收据/)
       reject(got, 'fill')
@@ -324,11 +331,11 @@ function pharmacy() {
           { drugs: [] },
         ]) {
           const bad = clone(got)
-          Object.assign(bad.clinic.pickup, edit)
+          Object.assign(required(bad.clinic?.pickup), edit)
           assert.ok(!W.validSave(bad))
         }
       }
-      if (mask === 4) assert.equal(C.lines(returnVisit(got)).find((l) => l.key === 'bag').last, got.t)
+      if (mask === 4) assert.equal(required(C.lines(returnVisit(got)).find((l) => l.key === 'bag')).last, got.t)
     }
     for (const edit of [
       { kind: [] },
@@ -338,29 +345,29 @@ function pharmacy() {
       { drugs: ['bag', 'noise'] },
     ]) {
       const bad = clone(v)
-      Object.assign(bad.clinic.order, edit)
+      Object.assign(required(bad.clinic?.order), edit)
       assert.ok(!C.valid(bad))
     }
   }
   const t = symptoms(9, 2031, 154)
   const measured = charged(t, 'take')
   const sheet = returnVisit(measured)
-  assert.equal(C.order(sheet).kind, 'followup')
+  assert.equal(required(C.order(sheet)).kind, 'followup')
   const follow = charged(sheet, 'fill')
   assert.ok(C.active(follow, 'followup'))
   const urgent = returnVisit(follow)
-  assert.equal(C.order(urgent).kind, 'recovery')
+  assert.equal(required(C.order(urgent)).kind, 'recovery')
   const both = charged(urgent, 'fill')
   assert.ok(C.active(both, 'recovery'))
   assert.ok(C.active(both, 'followup'))
   assert.ok(C.active(both, 'followup', follow.t + 14 * 24 * W.H - 1))
   assert.ok(!C.active(both, 'followup', follow.t + 14 * 24 * W.H))
-  assert.ok(C.active({ t: 0, clinic: { care: { recovery: { t: 0 } } } }, 'recovery'))
+  assert.ok(Reflect.apply(C.active, undefined, [{ t: 0, clinic: { care: { recovery: { t: 0 } } } }, 'recovery']))
   const same = clone(both)
-  delete same.clinic.care.followup
+  delete required(same.clinic).care.followup
   for (const v of [both, same]) {
     const met = {
-      ...v.metabolism,
+      ...required(v.metabolism),
       salt: 5500,
       kcalTrend: 2250,
       freeSugar: 145,
@@ -369,7 +376,8 @@ function pharmacy() {
     }
     Conditioning.advance(v, v.t, v.t + 24 * W.H, 'errand', met)
   }
-  for (const k of ['pressure', 'gly', 'ldl', 'tg']) assert.ok(both.conditioning[k] < same.conditioning[k], k)
+  for (const k of ['pressure', 'gly', 'ldl', 'tg'] as const)
+    assert.ok(required(both.conditioning)[k] < required(same.conditioning)[k], k)
 }
 function history() {
   let s = base(3)
@@ -392,7 +400,7 @@ function history() {
   const chart = V.view(r, markup)
   assert.ok(chart.includes('5 次 · mmol/L'))
   const a = charged(r, 'review')
-  const b = charged(W.restore(clone(r)), 'review')
+  const b = charged(restoreState(clone(r)), 'review')
   assert.deepEqual(clone(a), clone(b))
   for (const edit of [
     { t: s.t + 1 },
@@ -408,7 +416,7 @@ function history() {
     { note: '伪造' },
   ]) {
     const bad = clone(s)
-    Object.assign(bad.clinic.reports[0], edit)
+    Object.assign(required(bad.clinic).reports[0], edit)
     assert.ok(!C.valid(bad))
     assert.ok(!W.validSave(bad))
   }
@@ -422,11 +430,11 @@ function history() {
     { stage: 'fill', kind: 'false' },
   ]) {
     const bad = clone(v)
-    Object.assign(bad.clinic.order, edit)
+    Object.assign(required(bad.clinic?.order), edit)
     assert.ok(!C.valid(bad))
   }
   for (const reports of [null, previous, [previous[0], previous[0]]])
-    assert.ok(!C.valid({ ...v, clinic: { ...v.clinic, reports } }))
+    assert.ok(!Reflect.apply(C.valid, undefined, [{ ...v, clinic: { ...v.clinic, reports } }]))
 }
 offices()
 access()

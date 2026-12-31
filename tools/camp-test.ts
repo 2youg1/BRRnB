@@ -1,51 +1,65 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { CampShift } from '../src/camp'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { mirrorReadings, guideRails } from '../src/parking.ts'
+import { play, gesture } from './camp-driver.ts'
+import FollowRoute from './follow-route.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { sleepPlan, required, rawStep, jsonCopy } from './service.ts'
+
 const { CabinAir, Power, Supply } = runtime
-const assert = require('node:assert/strict')
+
 const { W, Slot } = runtime
-const { mirrorReadings, guideRails } = require('../src/parking.ts')
-const { play, gesture } = require('./camp-driver.ts')
+
 const { Camp, Parking, Moisture, Energy, Garage, Metabolism } = runtime
-const json = (s) => JSON.parse(JSON.stringify(s))
+const json = jsonCopy
 function night(seed = 2030, loc = 2, day = 1, hour = 22) {
   const s = W.step(W.create(seed), 'leave').s
   const t = (day - 1) * W.D + hour * W.H
-  Object.assign(s, { mode: 'city', loc, t, bed: 'bag', lastMeal: t, lastRest: t - 15 * W.H, schedule: [] })
+  Object.assign(s, {
+    mode: 'city' as const,
+    loc,
+    t,
+    bed: 'bag',
+    lastMeal: t,
+    lastRest: t - 15 * W.H,
+    schedule: [],
+  })
   Supply.tick(s)
-  Parking.arrive(s)
+  Parking.arrive(s, null)
   return s
 }
-function step(s, ...args) {
+function step(s: WorldState, ...args: WorldCommand) {
   const before = structuredClone(s)
   const r = W.step(s, ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   assert.deepEqual(s, before)
-  assert.ok(r.s.t >= s.t && W.validSave(r.s), args.join(' '))
+  assert.ok(r.s.t >= s.t && W.validSave(r.s), JSON.stringify(args))
   return r.s
 }
-function deny(s, ...args) {
+function deny(s: WorldState, ...args: unknown[]) {
   const before = structuredClone(s)
-  const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  const r = rawStep(s, ...args)
+  assert.ok(r.error, JSON.stringify(args))
   assert.equal(r.s, s)
   assert.deepEqual(before, s)
   assert.deepEqual(r.events, [])
 }
-function saved(s) {
+function saved(s: WorldState) {
   const copy = Slot.read(JSON.stringify(s)).state
   assert.deepEqual(copy, json(s))
   return copy
 }
-function choice(s, type) {
-  return Camp.layout(s).bays.find((b) => b.type === type).id
+function choice(s: WorldState, type: string) {
+  return required(Camp.layout(s).bays.find((b) => b.type === type)).id
 }
-function steer(s, kind = 'park', type = 'open', minutes = 480) {
+function steer(s: WorldState, kind = 'park', type = 'open', minutes = 480) {
   const order = step(s, 'camp', kind, minutes)
   return step(order, 'camp', 'choose', choice(order, type))
 }
-function finish(s) {
+function finish(s: WorldState) {
   for (let i = 0; i < 18; i++) {
-    const keys = gesture(s)
+    const keys = gesture(s, 'park')
     if (!keys) return s
     s = step(s, ...keys)
   }
@@ -55,11 +69,27 @@ function envelope() {
   const signatures = new Set()
   const options = new Set()
   let count = 0
-  for (const type of ['thin', 'long', 'insulated']) {
+  for (const type of ['thin', 'long', 'insulated'] as const) {
     const s = night()
-    s.garage = { ...s.garage, type }
+    Reflect.set(s, 'garage', { ...s.garage, type })
     for (let i = 0; i < 100; i++) {
-      const c = { site: i * W.D + 20 * W.H, kind: i % 2 ? 'park' : 'rough', moves: [], steer: 0 }
+      const c: CampShift = {
+        at: s.t,
+        zone: i % 24,
+        lot: 0,
+        spot: -1,
+        minutes: 480,
+        wiped: 0,
+        shade: false,
+        stage: 'drive',
+        heard: false,
+        rest: '',
+        head: '',
+        site: i * W.D + 20 * W.H,
+        kind: i % 2 ? 'park' : 'rough',
+        moves: [],
+        steer: 0,
+      }
       s.loc = i % 24
       const l = Camp.layout(s, c)
       signatures.add(l.bays.map((b) => b.type).join('/'))
@@ -82,7 +112,7 @@ function envelope() {
         assert.equal(rails[0].length, 17)
         assert.deepEqual(rails[0][0], corners[3])
         assert.deepEqual(rails[1][0], corners[2])
-        assert.equal(first.warning, undefined)
+        assert.equal(Reflect.get(first, 'warning'), undefined)
         for (let j = 0; j < b.ticks + b.lead; j++) {
           c.moves.push(j >= b.lead && j < b.lead + b.turn ? 3 - b.sign * 2 : 3)
           const q = Camp.track(s, c)
@@ -93,7 +123,7 @@ function envelope() {
             const readings = mirrorReadings(q)
             assert.equal(readings.heading, '近乎平行')
             assert.equal(readings.rear, '约半米')
-            assert.deepEqual(mirrorReadings({ ...q, issue: '不同的准入结果' }), readings)
+            assert.deepEqual(mirrorReadings(Object.assign({ ...q }, { issue: '不同的准入结果' })), readings)
             assert.equal(guideRails(q, q.car, 0)[0].length, rails[0].length)
             assert.ok(Math.abs(q.car.a) < 1e-6)
           }
@@ -128,7 +158,7 @@ deny(poor, 'camp', 'plain')
 deny(poor, 'camp', 'permit')
 deny({ ...base, heat: 0 }, 'camp', 'heat', 480)
 deny({ ...base, heat: 0 }, 'camp', 'warm')
-const exact = W.sleepPlan(base, 'park', 0, 480).fee * 100
+const exact = sleepPlan(base, 'park', 0, 480).fee * 100
 const coins = { ...base, l: { ...base.l, cash: exact, notes: exact }, p: { ...base.p, charge: 0 } }
 deny({ ...coins, l: { ...coins.l, notes: exact - 1 } }, 'camp', 'park', 480)
 const allowed = step(coins, 'camp', 'park', 480)
@@ -158,9 +188,9 @@ assert.deepEqual(step(gate, 'camp', 'leave'), base)
 let beam
 for (let i = 0; i < 70 && !beam; i++) {
   const entrance = W.step(night(i), 'camp', 'park').s
-  if (Camp.layout(entrance).bays.find((b) => b.type === 'beam').issue) beam = entrance
+  if (required(Camp.layout(entrance).bays.find((b) => b.type === 'beam')).issue) beam = entrance
 }
-deny(beam, 'camp', 'choose', choice(beam, 'beam'))
+deny(required(beam), 'camp', 'choose', choice(required(beam), 'beam'))
 const alley = steer(base)
 deny(alley, 'camp', 'steer', '1.5')
 deny(alley, 'camp', 'roll', 'slam')
@@ -174,12 +204,12 @@ const repair = step(saved(hit), 'camp', 'roll', 'pull')
 assert.ok(!Camp.track(repair).bump)
 const retry = step(repair, 'camp', 'again')
 assert.equal(retry.t, repair.t + 120)
-assert.equal(retry.campShift.stage, 'choose')
-const slot = step(alley, ...gesture(alley))
+assert.equal(required(retry.campShift).stage, 'choose')
+const slot = step(alley, ...required(gesture(alley, 'park')))
 const halfway = step(slot, 'camp', 'roll', 'back')
 const cabin = finish(halfway)
 assert.deepEqual(finish(saved(halfway)), cabin)
-assert.ok(cabin.campShift.rest && cabin.campShift.head)
+assert.ok(required(cabin.campShift).rest && required(cabin.campShift).head)
 assert.equal(cabin.t, base.t)
 assert.equal(cabin.l.cash, base.l.cash)
 for (const field of [
@@ -201,11 +231,11 @@ deny(cabin, 'permit')
 for (const kind of ['park', 'rough']) {
   const stopped = kind === 'park' ? cabin : finish(steer(base, kind))
   const exited = saved(step(stopped, 'camp', 'leave'))
-  assert.equal(exited.campBay?.spot, stopped.campShift.spot, '离开页面后实际泊位应保留')
+  assert.equal(exited.campBay?.spot, required(stopped.campShift).spot, '离开页面后实际泊位应保留')
   assert.equal(exited.t, stopped.t)
   assert.equal(exited.l.cash, stopped.l.cash)
   const reopened = step(exited, 'camp', kind, 480)
-  assert.equal(Camp.current(reopened)?.spot, stopped.campShift.spot)
+  assert.equal(Camp.current(reopened)?.spot, required(stopped.campShift).spot)
   deny(reopened, 'camp', 'choose', choice(reopened, 'bus'))
   assert.deepEqual(step(reopened, 'camp', 'leave'), exited)
   const stayed = step(saved(reopened), 'camp', 'stay')
@@ -217,7 +247,10 @@ for (const kind of ['park', 'rough']) {
   deny(across, 'camp', 'choose', choice(across, 'lock'))
   const changed = step(saved(across), 'camp', 'choose', choice(across, 'open'))
   assert.equal(changed.t - stopped.t, 300, '进出街边前后也要挪车')
-  assert.equal(Energy.status(stopped).raw - Energy.status(changed).raw, Energy.relocation(stopped).used)
+  assert.equal(
+    required(Energy.status(stopped)).raw - required(Energy.status(changed)).raw,
+    Energy.relocation(stopped).used
+  )
   assert.equal(changed.campBay, undefined)
   const turned = step(saved(changed), 'camp', 'leave')
   assert.equal(turned.t, changed.t)
@@ -226,16 +259,19 @@ for (const kind of ['park', 'rough']) {
   const direct = step(stopped, 'camp', 'again')
   assert.equal(moved.t, direct.t)
   assert.equal(moved.t - stopped.t, 5 * 60)
-  assert.equal(Energy.status(moved).raw, Energy.status(direct).raw)
-  assert.equal(Energy.status(stopped).raw - Energy.status(moved).raw, Energy.relocation(stopped).used)
+  assert.equal(required(Energy.status(moved)).raw, required(Energy.status(direct)).raw)
+  assert.equal(
+    required(Energy.status(stopped)).raw - required(Energy.status(moved)).raw,
+    Energy.relocation(stopped).used
+  )
   assert.equal(moved.campBay, undefined)
-  assert.equal(step(moved, 'camp', 'choose', choice(moved, 'bus')).campShift.stage, 'drive')
+  assert.equal(required(step(moved, 'camp', 'choose', choice(moved, 'bus')).campShift).stage, 'drive')
 }
 assert.equal(step(halfway, 'camp', 'leave').t, halfway.t + 120)
 assert.equal(step(alley, 'camp', 'leave').t, alley.t)
 const paid = step(saved(cabin), 'sleep', 'park', 480)
 assert.equal(paid.l.entries.filter((e) => e.restBay).length, 1)
-assert.equal(base.l.cash - paid.l.cash, 100 * W.sleepPlan(base, 'park', 0, 480).fee)
+assert.equal(base.l.cash - paid.l.cash, 100 * sleepPlan(base, 'park', 0, 480).fee)
 assert.ok(!paid.campShift && paid.campBay)
 deny(paid, 'sleep', 'park', 480)
 const again = step(saved(paid), 'camp', 'park', 90)
@@ -246,11 +282,14 @@ deny(second, 'sleep', 'park', 90)
 deny(second, 'camp', 'head', 'front')
 const somewhere = step(second, 'camp', 'again')
 assert.equal(somewhere.t, second.t + 300)
-assert.equal(Energy.status(somewhere).raw, Energy.status(second).raw - Energy.relocation(second).used)
+assert.equal(
+  required(Energy.status(somewhere)).raw,
+  required(Energy.status(second)).raw - Energy.relocation(second).used
+)
 assert.ok(!somewhere.campBay)
 const travel = step(paid, 'travel', 3)
 deny(travel, 'drive', 'on')
-const arrived = require('./follow-route.ts').default.through(step, saved(travel))
+const arrived = FollowRoute.through(step, saved(travel))
 assert.equal(arrived.loc, 3)
 assert.ok(!arrived.campBay && !arrived.journey)
 const day = night(2030, 2, 1, 16)
@@ -262,7 +301,7 @@ deny(ticket, 'permit')
 deny(ticket, 'camp', 'permit')
 const hand = step(saved(slip), 'camp', 'leave')
 assert.equal(hand.l.cash, day.l.cash)
-assert.equal(hand.campBay.spot, slip.campShift.spot)
+assert.equal(required(hand.campBay).spot, required(slip.campShift).spot)
 const payLater = step(saved(hand), 'camp', 'permit')
 deny(payLater, 'camp', 'choose', choice(payLater, 'bus'))
 const settled = step(step(payLater, 'camp', 'stay'), 'permit')
@@ -271,7 +310,7 @@ assert.equal(settled.t, ticket.t)
 const fee = play(base, 'shelter', 'plain').s
 assert.equal(fee.l.entries.filter((e) => e.restBay).length, 1)
 const drunk = night()
-Object.assign(drunk.metabolism, { dose: 85, ban: drunk.t + W.D, drinkAt: drunk.t })
+Object.assign(required(drunk.metabolism), { dose: 85, ban: drunk.t + W.D, drinkAt: drunk.t })
 assert.ok(Metabolism.intoxicated(drunk))
 const idle = step(drunk, 'camp', 'park')
 deny(idle, 'camp', 'choose', choice(idle, 'open'))
@@ -291,30 +330,30 @@ cold.curtain = { hung: false, damp: 1 }
 cold.bed = 'roll'
 cold.cabin = { ...Moisture.initial(W.weather(cold)), water: 130, frost: 112 }
 let prep = steer(cold, 'park', 'bus')
-while (prep.campShift.stage === 'drive') prep = step(prep, ...gesture(prep))
+while (required(prep.campShift).stage === 'drive') prep = step(prep, ...required(gesture(prep, 'park')))
 deny(prep, 'camp', 'bed', 'spread')
 const laid = step(prep, 'camp', 'bed', 'lay')
 assert.equal(laid.bed, 'bag')
 assert.equal(laid.t, prep.t + 600)
 const hung = step(laid, 'camp', 'drape')
-assert.ok(hung.curtain.hung)
+assert.ok(required(hung.curtain).hung)
 assert.equal(hung.t, laid.t + 600)
 const wipe = step(saved(hung), 'camp', 'wipe', 0)
-assert.ok(wipe.cabin.water < hung.cabin.water)
+assert.ok(required(wipe.cabin).water < required(hung.cabin).water)
 deny(wipe, 'camp', 'wipe', 0)
 deny(wipe, 'camp', 'wipe', 3)
 const clean = step(step(wipe, 'camp', 'wipe', 1), 'camp', 'wipe', 2)
 assert.equal(clean.t, hung.t + 300)
-assert.equal(clean.cabin.water, 0)
-assert.ok(!clean.cabin.vent)
+assert.equal(required(clean.cabin).water, 0)
+assert.ok(!required(clean.cabin).vent)
 const air = step(clean, 'camp', 'vent')
-assert.ok(air.cabin.vent)
+assert.ok(required(air.cabin).vent)
 const front = step(air, 'camp', 'head', 'front')
 const rear = step(front, 'camp', 'head', 'rear')
-assert.ok(Camp.effect(front, front.t).warmth < Camp.effect(rear, rear.t).warmth)
+assert.ok(required(Camp.effect(front, front.t)).warmth < required(Camp.effect(rear, rear.t)).warmth)
 const l = Camp.layout(rear)
 const bus = step(rear, 'sleep', 'park', 480)
-assert.equal(bus.dream.reason, 'noise')
+assert.equal(required(bus.dream).reason, 'noise')
 assert.equal(bus.t, l.depart)
 assert.ok(bus.history.some((r) => r.text.includes(l.bus[2])))
 const dawn = night(2030, 2, 2, 5.25)
@@ -323,22 +362,24 @@ assert.equal(Camp.layout(window).gone, false)
 const empty = step(window, 'camp', 'vent')
 assert.ok(Camp.layout(empty).gone)
 assert.ok(empty.history.some((e) => e.title === '班车出发'))
-assert.equal(Camp.effect(empty, empty.t).noise, 1)
+assert.equal(required(Camp.effect(empty, empty.t)).noise, 1)
 const wall = finish(steer(base, 'park', 'wall'))
-assert.ok(Camp.effect(wall, wall.t).warmth > 0)
-assert.ok(Camp.effect(wall, wall.t).noise < Camp.effect(cabin, cabin.t).noise)
-assert.ok(Camp.effect(step(cabin, 'camp', 'shade'), cabin.t).noise < 1)
+assert.ok(required(Camp.effect(wall, wall.t)).warmth > 0)
+assert.ok(required(Camp.effect(wall, wall.t)).noise < required(Camp.effect(cabin, cabin.t)).noise)
+assert.ok(required(Camp.effect(step(cabin, 'camp', 'shade'), cabin.t)).noise < 1)
 const yard = night(2030, 5, 1, 19)
 for (let day = 1; day < 70; day++) {
   yard.t += W.D
   Supply.tick(yard)
 }
-Parking.arrive(yard)
+Parking.arrive(yard, null)
 yard.lastMeal = yard.t
 yard.lastRest = yard.t - 15 * W.H
 assert.ok(CabinAir.site(yard).high && CabinAir.site(yard).active)
 const emergency = step(finish(steer(yard)), 'camp', 'vent')
-assert.ok(!emergency.campShift && emergency.airWake === undefined && emergency.cabinAir.load > 0)
+assert.ok(
+  !emergency.campShift && Reflect.get(emergency, 'airWake') === undefined && required(emergency.cabinAir).load > 0
+)
 assert.ok(emergency.history.some((e) => e.title === '货棚警报'))
 const end = night(2030, 2, 100, 23)
 end.t = W.end - 60
