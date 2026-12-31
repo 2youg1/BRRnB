@@ -1,3 +1,5 @@
+import type { Tank } from './energy'
+import type { ForecourtShift, PumpVoucher } from './forecourt'
 import type { GrocerState, PantryState, SupplyState } from './grocer-state'
 import type { WorkloadState } from './workload'
 import type { HabitsState } from './habits'
@@ -192,6 +194,10 @@ export type WorldState = Wardrobe & {
   streaming?: boolean
   workshopShift?: { key: string }
   missedCall?: number
+  tank?: Tank
+  forecourtShift?: ForecourtShift
+  pumpVoucher?: PumpVoucher
+  pumpShift?: number
   garage?: { review?: unknown; type?: string }
   failure: string
   ending?: string
