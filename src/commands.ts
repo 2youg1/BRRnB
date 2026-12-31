@@ -1,3 +1,5 @@
+import type { VenueKey } from './venues'
+
 type Field<T> = (value: unknown) => value is T
 type ArgumentsOf<T extends readonly Field<unknown>[]> = T extends readonly [
   Field<infer Head>,
@@ -83,7 +85,7 @@ const venueActions = {
   transit: action,
   waterpost: action,
   workshop: action,
-} as const
+} as const satisfies Record<VenueKey, typeof action>
 
 const commands = {
   opening: [optional(text)],

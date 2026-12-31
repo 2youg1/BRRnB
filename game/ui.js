@@ -28,6 +28,9 @@
     D,
     H,
   } = W
+  const { createVenueViews } = require('../src/venue-views.ts')
+  const { submitTo } = require('../src/player.ts')
+  const venueViews = createVenueViews(globalThis)
   const slot = Slot.open()
   const { createSaveTransfer } = require('../src/save-transfer.ts')
   const transfer = createSaveTransfer(Slot)
@@ -122,6 +125,10 @@
     clearTimeout(toastId)
     toastId = setTimeout(() => (box.className = ''), 3900)
   }
+  const submit = submitTo(W.step, ({ command, cause }) => {
+    console.error('操作异常', command, cause)
+    show('这一步没能完成，进度停在操作前。可以先在设置里导出存档。', true)
+  })
   function pauseScene() {
     document.body.classList.toggle('ob-paused', document.hidden)
     Foley.pause(document.hidden || (!!s?.prologue && root.inert))
@@ -1016,8 +1023,8 @@
         money,
         heroPhoto,
       })
-    const venue = Venues.get(type)
-    if (venue) return venue.view().view(s, { ...ui, I, cash })
+    const venue = venueViews.get(type)
+    if (venue) return venue.room.view(s, { ...ui, I, cash })
     switch (type) {
       case 'setup':
         return ['新的冬天', Benefits.opening(openingTerms, ui)]
@@ -1178,7 +1185,6 @@
     if (Rhinitis.pending(s) && !['settings', 'credits'].includes(get())) path = ['ticket']
     const shift = Venues.active(s)
     if (shift && s.mode === 'city' && ![shift, 'settings', 'credits'].includes(get())) path = [shift]
-    if (s?.cooking && s.mode === 'city' && !['kitchen', 'settings', 'credits'].includes(get())) path = ['kitchen']
     if (s?.vendor?.shift && !shift && s.mode === 'city' && !['vendor', 'settings', 'credits'].includes(get()))
       path = ['vendor']
     if (s?.journey && !s.transitShift && s.mode === 'city' && !['journey', 'settings', 'credits'].includes(get()))
@@ -1190,7 +1196,7 @@
     if (key !== 'settings' || pending) transfer.cancel()
     if (priorPane !== key || pending) {
       if (priorPane === 'energy') ForecourtRoom.pause()
-      else Venues.get(priorPane)?.view().pause?.()
+      else venueViews.pause(priorPane)
     }
     const scroll = oldEl?.scrollTop || 0
     if (priorPane !== key && (priorPane?.startsWith('aisle:') || priorPane === 'pantry') && key !== 'pantry')
@@ -1228,7 +1234,7 @@
       (/^rest(:|$)/.test(key) && /^rest(:|$)/.test(priorPane))
     if (!priorPane && key) beforePanel = document.activeElement?.dataset?.go
     const prevFocus = document.activeElement?.dataset?.go
-    const venue = Venues.get(key)
+    const venue = venueViews.get(key)
     const driving = (key === 'journey' && !s.journey.bus) || (key === 'shift' && Driving.active(s))
     const handoff = key === 'shift' && Bench.handoff(s)
     const newLeg = handoff && oldEl?.querySelector('.wd-haul')?.dataset.leg !== String(s.bench.step)
@@ -1237,14 +1243,14 @@
       ['settings', 'credits'].includes(key) &&
       path.some(
         (k) =>
-          Venues.get(k) ||
+          venueViews.get(k) ||
           k === 'energy' ||
           (k === 'journey' && !s.journey?.bus) ||
           (k === 'shift' && Driving.active(s))
       )
     const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
     panels.classList.toggle('resting', resting)
-    if (venue && !same) venue.view().enter(s)
+    if (venue && !same) venue.room.enter(s)
     if (key === 'energy' && !same) ForecourtRoom.enter(s)
     const lesson = key.startsWith('guide:') ? FirstNight.view(s, key, ui) : null
     const [title, content] = lesson ? [lesson.title, lesson.body] : key ? pane() : ['', '']
@@ -1330,24 +1336,27 @@
     if (key === 'energy') ForecourtRoom.mount(same, cfg.still)
     if (key === 'curb') Curb.mount()
     if (venue)
-      venue.view().mount(
+      venueViews.mount(
+        venue,
         same,
         cfg.still,
+        !!pending,
         (ms) => {
           if (Venues.active(s) !== key) return false
           const prior = s
-          const result = W.step(s, key, 'clock', String(ms))
-          if (result.error) return false
+          const args = [key, 'clock', String(ms)]
+          const result = submit(s, args)
+          if (!result || result.error) return false
           applyStep(result.s, result.events)
           persist()
-          if (venue.view().continuous) {
+          if (venue.room.continuous) {
             if (Venues.active(s) !== key) {
-              venue.view().after(prior, s, [key, 'clock', String(ms)], result.events)
+              venue.room.after(prior, s, args, result.events)
               if (s.mode !== 'city') path = []
               render()
               return false
             }
-            Foley.action(prior, s, [key, 'clock', String(ms)], cfg.still)
+            Foley.action(prior, s, args, cfg.still)
             return s
           }
           return true
@@ -1462,10 +1471,11 @@
   function run(args, next = '', quiet = false) {
     const old = s,
       oldPanel = get()
-    const r = W.step(s, ...args)
+    const r = submit(s, args)
+    if (!r) return drawPanel()
     if (r.error) {
       if (cfg.sound) Foley.reject?.(args, s, cfg.still)
-      if (Venues.get(oldPanel)?.view().reject?.(r.error)) return
+      if (venueViews.get(oldPanel)?.room.reject?.(r.error)) return
       drawPanel()
       show(r.error, true)
       $('.sheet:not(.stage)')?.animate(
@@ -1485,7 +1495,7 @@
     applyStep(r.s, r.events)
     Journey.prepare?.(old, s, args)
     const shift = Venues.active(s)
-    if (s.mode === 'city') Venues.get(oldPanel)?.view().after(old, s, args, r.events)
+    if (s.mode === 'city') venueViews.get(oldPanel)?.room.after(old, s, args, r.events)
     if (
       s.mode === 'end' ||
       args[0] === 'mark' ||
@@ -1498,65 +1508,16 @@
     else if (['stream', 'openStream'].includes(args[0]) && !power(s).usable) path = ['phone']
     else if (['stream', 'openStream'].includes(args[0]) && Frost.canShelter(s) && !Frost.canShelter(old))
       path = ['care']
-    else if (s.cooking) path = ['kitchen']
     else if (s.vendor?.shift) path = ['vendor']
     else if (s.journey) path = ['journey']
     else if (s.parking?.hold && (old.loc !== s.loc || !old.parking?.hold)) path = ['area:' + s.loc]
-    else if (old.retrofitShift) path = [old.retrofitShift.from === 'air' ? 'cabin' : old.retrofitShift.from]
-    else if (old.hikeShift)
-      path = [Hike.urgent(s) ? 'care' : old.hikeShift.from ? 'time:street' : 'area:' + s.loc]
-    else if (old.transitShift?.kind === 'stroll') path = ['time:street']
-    else if (old.transitShift && old.loc === s.loc && args[1] === 'leave') path = ['area:' + s.loc]
-    else if (old.produceShift) path = [args[2] === 'pantry' ? 'pantry' : 'area:' + s.loc]
-    else if (old.pickupShift) path = [args[1] === 'sign' ? 'pantry' : 'area:' + s.loc]
-    else if (old.retailShift)
-      path = [args[2] === 'pantry' ? 'pantry' : args[2] === 'cat' ? 'cat:food' : 'area:' + s.loc]
-    else if (old.mobileShift && !s.bench && !s.shift)
-      path = [Mobile.service(old.mobileShift) ? 'area:' + s.loc : 'battery']
-    else if (old.tellerShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['teller']
-    else if (old.outpatientShift)
-      path = [
-        old.outpatientShift.origin === 'file'
-          ? 'checkup'
-          : old.outpatientShift.origin === 'nose'
-            ? 'nose'
-            : args[1] === 'collect'
-              ? 'outpatient'
-              : 'area:' + s.loc,
-      ]
-    else if (old.salvageShift) path = args[1] === 'leave' ? ['area:' + s.loc] : ['salvage']
-    else if (old.studyShift) path = Study.exit(old, args[2])
-    else if (old.postShift) path = [args[1] === 'leave' ? 'area:' + s.loc : 'post']
-    else if (old.havenShift) {
-      const dest = {
-        news: 'winter',
-        area: 'area:' + old.havenShift.focus,
-        mail: 'dispatch',
-        civic: 'benefits',
-        care: 'care',
-        inn: 'inn',
-      }[args[2]]
-      path = [dest || 'area:' + s.loc]
-    } else if (old.waterpostShift) path = []
-    else if (old.lotteryShift) path = ['area:' + s.loc]
-    else if (old.airwaveShift) path = [Airwave.parked(s) ? old.airwaveShift.from : 'area:' + s.loc]
-    else if (old.innShift || old.bathShift) path = ['area:' + s.loc]
-    else if (old.campShift)
-      path =
-        args[0] === 'camp' || Camp.ticket(old.campShift.kind)
-          ? [
-              Camp.ticket(old.campShift.kind)
-                ? 'parking'
-                : 'rest' + (old.campShift.minutes ? ':' + old.campShift.minutes : ''),
-            ]
-          : []
-    else if (old.journey || old.loc !== s.loc) path = ['curb']
-    else if (s.bench || s.shift) path = ['shift']
-    else if (old.dockShift) path = s.job ? ['job'] : []
-    else if (old.forecourtShift) path = s.job ? ['job'] : ['energy']
-    else if (oldPanel.startsWith('quick:')) path = []
-    else if (next === 'same' && s.job === null && get() === 'job') path = []
-    else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
+    else {
+      const returning = venueViews.destination(old, s, args)
+      if (returning) path = returning
+      else if (oldPanel.startsWith('quick:')) path = []
+      else if (next === 'same' && s.job === null && get() === 'job') path = []
+      else if (next !== 'same') path = next ? (isPhone(next) && next !== 'phone' ? ['phone', next] : [next]) : []
+    }
     if (s.mode === 'office' && args[0] === 'take') path = oldPanel.startsWith('drawer:') ? [oldPanel] : []
     persist()
     const steering =
@@ -1583,7 +1544,7 @@
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
-    if (s.mode === 'city' && !Venues.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
+    if (s.mode === 'city' && !venueViews.get(shift)?.ownReceipt) Purse.pulse(old, s, cfg.still, cash)
     if (old.prologue || s.prologue || Rhinitis.pending(s)) return
     if (args[0] === 'move' && !cfg.still && oldPanel === 'cargo' && oldRect) {
       const item = $('.cargo-cutaway .' + moving)
@@ -1845,7 +1806,7 @@
     if (k === 'cabin' && a === 'repair') return run(['mobile', 'door', 'port'], '', true)
     if (k === 'mobile') return run([k, a, b], '', true)
     if (k === 'airwave' && a === 'enter') return run([k, a, b], '', true)
-    const room = Venues.get(get())?.view()
+    const room = venueViews.get(get())?.room
     if (get() === 'energy' && k === 'forecourtview') {
       ForecourtRoom.select(s, a, b)
       drawPanel()
@@ -2397,7 +2358,7 @@
       !value.startsWith('task:') &&
       !value.startsWith('drive:') &&
       !(
-        Venues.get(get()) &&
+        venueViews.get(get()) &&
         (value.startsWith(get() + 'view:') || (Venues.active(s) && value.startsWith(get() + ':')))
       ) &&
       now - lastPick < 280 &&
