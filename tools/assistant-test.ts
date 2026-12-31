@@ -89,8 +89,8 @@ const emotions = [
   '笑话',
 ]
 for (const k of ['m', 'c'] as const) {
-  const variations = emotions.map((question) =>
-    AskDesk.reaction(k, { ...required(firstDay.chats?.c)[0], question })
+  const variations = emotions.map(
+    (question) => Reflect.apply(AskDesk.reaction, undefined, [k, { question }]) as number
   )
   assert.equal(new Set(variations).size, 16)
   for (const look of variations) assert.match(AskDesk.expression(k, look), new RegExp('data-look="' + look + '"'))
