@@ -26,7 +26,7 @@ type Dependencies = {
   Icon: (key: string) => string
 }
 export function createCatView(deps: Dependencies) {
-  const { StreetCat: cat, Icon } = deps
+  const cat = deps.StreetCat
   const paw =
     '<svg class="icon" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true"><path fill="#b57257" d="M6 9h8v2h2v2h2v4h-2v2h-4v-1H8v1H4v-2H2v-4h2v-2h2Z"/><path fill="#ffcb90" d="M6 8h8v2h2v2h2v4h-2v1h-4v-1H8v1H4v-1H2v-4h2v-2h2ZM5 1h4v5H5zm6 0h4v5h-4zM0 5h4v5H0zm16 0h4v5h-4z"/></svg>'
   const frames: Record<string, string> = {
@@ -70,14 +70,14 @@ export function createCatView(deps: Dependencies) {
   const prefix = '小黄毛 · '
   const goodbye = (s: Adopted) => (s.cat.phase === 'dead' ? '小黄毛没能熬过严寒' : '小黄毛饿得跑走了')
   const records = (s: Adopted) => s.history.filter((e) => e.at >= s.cat.adopted && e.title.startsWith(prefix))
-  function map(s: State, ui: Ui) {
+  function map(s: State, ui: Pick<Ui, 'act'>) {
     if (cat.parted(s) && s.t - s.cat.ended < time.D)
-      return ui.act('nav:cat', goodbye(s) + Icon('arrow'), 'activejob')
+      return ui.act('nav:cat', goodbye(s) + deps.Icon('arrow'), 'activejob')
     const z = cat.street(s)
     if (z >= 0)
       return ui.act(
         address(s, z),
-        thumb('street') + (z === s.loc ? '街边 · 受伤的橘猫' : district(z) + ' · 苹果箱') + Icon('arrow'),
+        thumb('street') + (z === s.loc ? '街边 · 受伤的橘猫' : district(z) + ' · 苹果箱') + deps.Icon('arrow'),
         'activejob cat-flag'
       )
     if (!cat.home(s)) return ''
@@ -96,16 +96,16 @@ export function createCatView(deps: Dependencies) {
                 ? '伤爪还悬着'
                 : ''
     return text
-      ? ui.act('nav:cat', thumb(cover(s)) + '小黄毛 · ' + text + Icon('arrow'), 'activejob cat-flag')
+      ? ui.act('nav:cat', thumb(cover(s)) + '小黄毛 · ' + text + deps.Icon('arrow'), 'activejob cat-flag')
       : ''
   }
-  function link(s: State, ui: Ui, encounter = false) {
+  function link(s: State, ui: Pick<Ui, 'act' | 'row'>, encounter = false) {
     if (cat.parted(s))
       return encounter ? '' : ui.row('nav:cat:book', '苹果箱里的小票', '和小黄毛同行的日子', '', 'list')
     const row = (image: string, title: string, text: string) =>
       ui.act(
         'nav:cat',
-        thumb(image) + '<span><b>' + title + '</b><small>' + text + '</small></span>' + Icon('arrow'),
+        thumb(image) + '<span><b>' + title + '</b><small>' + text + '</small></span>' + deps.Icon('arrow'),
         'row cat-link'
       )
     if (encounter && cat.street(s) === s.loc) return row('street', '受伤的橘猫', '卷帘门下，苹果箱动了一下。')
@@ -114,7 +114,7 @@ export function createCatView(deps: Dependencies) {
       cat.issue(s) || (cat.hissing(s) ? '耳朵又没了。' : cat.episode(s)?.title || '同行第 ' + cat.days(s) + ' 天')
     return row(cover(s), '小黄毛', text)
   }
-  function vetLink(s: State, ui: Ui, z: number) {
+  function vetLink(s: State, ui: Pick<Ui, 'row'>, z: number) {
     const v = cat.clinics[z]
     if (!v || s.waypoint === 'vet-' + z) return ''
     return ui.row(
@@ -217,9 +217,9 @@ export function createCatView(deps: Dependencies) {
             '喂猫',
             cat.hungry(s) ? '碗空了' : '余 ' + (stock(s, 'd89') + stock(s, 'd90')) + ' 份'
           ) +
-          tile('nest', Icon('jacket'), '暖窝', cat.heated(s) ? '暖贴还热着' : '暖贴 ' + s.heat + ' 包') +
+          tile('nest', deps.Icon('jacket'), '暖窝', cat.heated(s) ? '暖贴还热着' : '暖贴 ' + s.heat + ' 包') +
           tile('play', paw, '陪陪它', cat.match(s) ? '纸团杯开赛' : '看它的脸色') +
-          tile('clinic', Icon('pin'), '宠物医院', s.cat.treated ? '复诊与急诊' : '前爪待包扎') +
+          tile('clinic', deps.Icon('pin'), '宠物医院', s.cat.treated ? '复诊与急诊' : '前爪待包扎') +
           '</div>' +
           (story
             ? ui.act(
@@ -228,7 +228,7 @@ export function createCatView(deps: Dependencies) {
                   '<span><small>猫又在忙什么</small><b>' +
                   story.title +
                   '</b></span>' +
-                  Icon('arrow'),
+                  deps.Icon('arrow'),
                 'row cat-link cat-story'
               )
             : '')) +
