@@ -10,7 +10,7 @@ web = runpy.run_path(str(here / "web-test.py"))
 replay = here / "replay.mts"
 continuous = {
     "cabin": "bedding frost glass port temp trim vapor water",
-    "cabinAir": "co2 load",
+    "cabinAir": "co2 co load",
     "frost": "damp residual",
     "handset": "temp",
     "hydration": "filtering gap load pending recent urge",

@@ -15,6 +15,17 @@ class Comparison(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, r"physio.sleep\[0\]"):
             compare(a, b, 1, {}, True)
 
+    def test_cabin_air_rounding(self):
+        node = {"cabinAir": {"co": 0.9937496883318955}}
+        browser = {"cabinAir": {"co": 0.9937496883318953}}
+        fields = {}
+        compare(node, browser, 1943, fields, False)
+        self.assertLess(fields["cabinAir.co"], 1e-9)
+        with self.assertRaisesRegex(AssertionError, r"cabinAir\.co"):
+            compare(node, browser, 1943, {}, True)
+        with self.assertRaisesRegex(AssertionError, r"cabinAir\.co"):
+            compare(node, {"cabinAir": {"co": 0.99374969}}, 1943, {}, False)
+
     def test_gameplay_is_exact(self):
         for a, b in (
             ({"t": 100}, {"t": 101}),
