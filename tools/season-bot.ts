@@ -1,10 +1,29 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { runtime } from './game.ts'
 import type { WorldState, LedgerEntry, Seed, StepResult, WorldCommand, StartSettings } from '../src/core'
 import type { WorkPunch, Freight } from '../src/work-state'
 import type { RetrofitPart } from '../src/vehicle-power'
 import solve from './season-solver.ts'
+import { required } from './service.ts'
+import * as post from './post-service.ts'
+import * as teller from './teller-service.ts'
+import * as hawker from './hawker-service.ts'
+import * as market from './produce-service.ts'
+import * as retail from './retail-service.ts'
+import * as bath from './bath-service.ts'
+import * as haven from './shelter-service.ts'
+import * as hotel from './hotel-service.ts'
+import * as waterpost from './waterpost-service.ts'
+import workshopService from './workshop-service.ts'
+import * as laundry from './laundry-service.ts'
+import * as pickup from './pickup-service.ts'
+import * as mobileService from './mobile-service.ts'
+import * as bay from './power-bay-service.ts'
+import * as campDriver from './camp-driver.ts'
+import * as route from './follow-route.ts'
+import * as transit from './transit-service.ts'
+import * as forecourt from './forecourt-service.ts'
+import * as dock from './dock-service.ts'
 
 const {
   Admission,
@@ -41,43 +60,6 @@ const {
   Platform,
   Rhinitis,
 } = runtime
-type Step = (previous: WorldState, ...args: WorldCommand) => WorldState | null
-type Handles = { handles(state: WorldState, ...args: WorldCommand): boolean }
-type Service = Handles & { command(state: WorldState, ...args: WorldCommand): WorldCommand }
-type Visit<T> = Handles & { visit(state: WorldState, step: Step, ...args: WorldCommand): T }
-type Driver = { command(state: WorldState): WorldCommand }
-type Action = [string, (string | number)?]
-const require = createRequire(import.meta.url)
-const post: Service = require('./post-service.js')
-const teller: Service = require('./teller-service.js')
-const mobileService: Service = require('./mobile-service.js')
-const bay: Handles & Driver & { open(...args: WorldCommand): WorldCommand } = require('./power-bay-service.js')
-const hawker: Handles & {
-  command(state: WorldState, kind: string, id: string | number | undefined | null): WorldCommand
-} = require('./hawker-service.js')
-const market: Visit<WorldState | null> = require('./produce-service.js')
-const retail: Visit<WorldState | null> = require('./retail-service.js')
-const bath: Handles & { visit(state: WorldState, step: Step): WorldState | null } = require('./bath-service.js')
-const haven: Visit<boolean> = require('./shelter-service.js')
-const hotel: Visit<boolean> = require('./hotel-service.js')
-const campDriver: {
-  gesture(state: WorldState, kind: string, minutes: unknown): WorldCommand | null
-} = require('./camp-driver.js')
-const route: {
-  pedal(key: string): boolean
-  guard(): (input: WorldCommand) => void
-  next(state: WorldState): WorldCommand
-} = require('./follow-route.js')
-const transit: Driver = require('./transit-service.js')
-const waterpost: Driver = require('./waterpost-service.js')
-const forecourt: Driver = require('./forecourt-service.js')
-const dock: Driver = require('./dock-service.js')
-const workshopService: (state: WorldState) => Action = require('./workshop-service.js')
-const laundry: { next(state: WorldState): Action } = require('./laundry-service.js')
-const pickup: {
-  ticket(state: WorldState, quote: Parameters<typeof Platform.ticket>[1]): ReturnType<typeof Platform.ticket>
-  visit(state: WorldState, step: Step, id: number): WorldState | null
-} = require('./pickup-service.js')
 
 export const policies = [
   'prepared',
@@ -95,6 +77,20 @@ export const policies = [
 export type Policy = (typeof policies)[number]
 type Counts = Record<string, number>
 type DayActions = { attempts: number; rejected: number; charges: number; subscriptions: string[] }
+type CalendarDay = Partial<DayActions> & {
+  day: number
+  date: string
+  income: number
+  spent: number
+  wages: number
+  earned: number
+  cash: number
+  due: number
+  worked: boolean
+  jobs: string[]
+  food: string[]
+  minutes: Counts
+}
 type FirstCold = {
   day: number
   cash: number
@@ -229,7 +225,7 @@ export function cashflow(s: WorldState) {
 }
 
 function calendar(s: WorldState, actions: Partial<Record<number, DayActions>>) {
-  const rows = Array.from({ length: W.day(s) }, (_, i) => ({
+  const rows = Array.from({ length: W.day(s) }, (_, i): CalendarDay => ({
     day: i + 1,
     date: W.date(i * W.D).md,
     income: 0,
@@ -239,8 +235,8 @@ function calendar(s: WorldState, actions: Partial<Record<number, DayActions>>) {
     cash: 0,
     due: 0,
     worked: s.workDays.includes(i + 1),
-    jobs: new Array<string>(),
-    food: new Array<string>(),
+    jobs: [],
+    food: [],
     minutes: {},
     ...actions[i + 1],
   }))
@@ -318,10 +314,10 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     retailInputs = 0,
     roadInputs = 0,
     pedalStrokes = 0
+  const progress: { firstCold: FirstCold | null } = { firstCold: null }
   let calls = 0,
     alert = 0,
     registered = 0,
-    firstCold: FirstCold | null = null,
     loans = 0,
     attempts = 0,
     stopped = ''
@@ -355,6 +351,9 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
   let overnightLow: number | undefined
   const outsideNow = () => W.temperature(s)
   const expectedLow = () => Math.min(overnightLow ?? outsideNow(), outsideNow())
+  function attempt(_before: WorldState, ...input: WorldCommand) {
+    return act(...input) ? s : null
+  }
   function act(...args: WorldCommand): boolean {
     if (s.mode === 'end') return false
     if (post.handles(s, ...args)) {
@@ -412,23 +411,23 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       return true
     }
     if (market.handles(s, ...args)) {
-      const done = market.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      const done = market.visit(s, attempt, ...args)
       if (s.produceShift) assert.ok(act('produce', 'leave', 'return'))
       return !!done && !done.produceShift && done.mode === 'city'
     }
     if (retail.handles(s, ...args)) {
-      const done = retail.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      const done = retail.visit(s, attempt, ...args)
       if (s.retailShift) assert.ok(act('retail', 'leave', 'return'))
       return !!done && !done.retailShift && done.mode === 'city'
     }
     if (bath.handles(s, ...args)) {
-      const done = bath.visit(s, (_, ...input) => (act(...input) ? s : null))
+      const done = bath.visit(s, attempt)
       if (s.bathShift) assert.ok(act('bath', 'leave', 'forfeit'))
       return !!done && !done.bathShift && done.mode === 'city'
     }
     if (haven.handles(s, ...args)) {
       const today = d()
-      const done = haven.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      const done = haven.visit(s, attempt, ...args)
       if (done) {
         increment(commands, args[0] + (args[0] === 'room' ? '' : ' ' + describe(args[1])))
         if (args[0] === 'sleep' && s.dream) increment(awakenings, s.dream.reason)
@@ -437,7 +436,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       return done
     }
     if (hotel.handles(s, ...args)) {
-      const finished = hotel.visit(s, (_, ...input) => (act(...input) ? s : null), ...args)
+      const finished = hotel.visit(s, attempt, ...args)
       if (finished && args[0] === 'sleep') {
         increment(commands, 'sleep hotel')
         if (s.dream) increment(awakenings, s.dream.reason)
@@ -547,7 +546,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       while (s.hikeShift && s.mode === 'city') assert.ok(act(...transit.command(s)))
     }
     if (args[0] !== 'waterpost' && s.waterpostShift) {
-      while (s.waterpostShift && s.mode === 'city') assert.ok(act(...waterpost.command(s)))
+      while (s.waterpostShift && s.mode === 'city') assert.ok(act(...required(waterpost.command(s))))
     }
     if (args[0] !== 'forecourt') {
       while (s.forecourtShift && s.mode === 'city') {
@@ -748,7 +747,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
   function groceries(cold: boolean) {
     if (!city() || cash() < 100) return
     const qty = (keys: string[]) => keys.reduce((n, id) => n + Provisions.qty(s, id), 0)
-    const extra = preparing && !firstCold && alertRange <= 4
+    const extra = preparing && !progress.firstCold && alertRange <= 4
     const target = extra ? 6 : cold ? 3 : 2
     if (qty(trailMix) >= (extra ? target : 1) && qty(produce)) return
     const shops = Grocer.channels(s).filter((v) => v.id !== 'online' && v.open)
@@ -855,7 +854,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     if (!act('grocer', 'online', pickup.ticket(s, q))) return
     const parcel = Platform.orders(s).at(-1)
     if (parcel?.action === 'wait' && !act('platform', 'wait', parcel.id)) return
-    if (parcel && city()) pickup.visit(s, (_, ...input) => (act(...input) ? s : null), parcel.id)
+    if (parcel && city()) pickup.visit(s, attempt, parcel.id)
   }
   function provisions() {
     if (!city() || cheap || !preparing || minute() > 1290 || cash() < 145) return
@@ -1117,7 +1116,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       }
     }
     const buffer = options.reserve ?? Benefits.takeHome
-    const accident = firstCold ? 0 : (options.buffer ?? Benefits.monthly)
+    const accident = progress.firstCold ? 0 : (options.buffer ?? Benefits.monthly)
     return buffer + accident + unpaid + fitting + batteryCost + dailyCost * Math.min(30, 101 - d())
   }
   function buyForVan(k: string) {
@@ -1127,7 +1126,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
   function outfit() {
     if (!city() || !preparing) return
     const pack = battery()
-    if (firstCold && ready) {
+    if (progress.firstCold && ready) {
       if (pack?.pack?.kind === 'rent' && expectedLow() > -24 && W.temperature(s) > -22) {
         if (!station() && !commute(4)) return
         waitUntil(480)
@@ -1178,7 +1177,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       if (s.bed !== 'removed' && s.door < 3 && s.items.curtain && !s.odor) ready = d()
     }
     if (
-      !firstCold &&
+      !progress.firstCold &&
       ready &&
       !camp &&
       ((alertRange >= 0 && alertRange <= 3) || noticeSeen('旅店联合通告')) &&
@@ -1244,7 +1243,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     const covered = s.berth && s.t >= s.berth.ready && cold
     if (covered && s.berth && s.loc !== s.berth.zone) commute(s.berth.zone)
     if (
-      !(van && camp && (!firstCold || cold)) &&
+      !(van && camp && (!progress.firstCold || cold)) &&
       !covered &&
       W.restCost(s) > 26 &&
       cash() > 85 &&
@@ -1360,8 +1359,8 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     charge(260)
     const bulletin = outlook(day)
     const cold = Winter.kitchen(s).limited || bulletin.alert.startsWith('持续严寒')
-    if (cold && !firstCold)
-      firstCold = {
+    if (cold && !progress.firstCold)
+      progress.firstCold = {
         day,
         cash: cash(),
         meals: stock('meals'),
@@ -1382,19 +1381,19 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       heating(cold)
     } else if (!cold) register()
     const normal = options.reserve ?? 2650
-    const extra = bufferDay && !firstCold ? (options.buffer ?? 7 * 90) : 0
+    const extra = bufferDay && !progress.firstCold ? (options.buffer ?? 7 * 90) : 0
     const escrow =
       cheap || !civil.next ? 0 : Math.round(Benefits.monthly * Math.max(0, 1 - (civil.next - s.t) / W.D / 16))
     const reserve = van
       ? reserveCash(Benefits.status(s))
       : escrow +
         Math.min(
-          cheap ? 260 : alert && !firstCold ? (options.coldReserve ?? 3800) : normal + extra,
+          cheap ? 260 : alert && !progress.firstCold ? (options.coldReserve ?? 3800) : normal + extra,
           (101 - day) * (cheap ? 48 : 120)
         )
     const want = overtime || cash() < 150 || net() < reserve
     const recovery = van && (W.tired(s) || Workload.sensation(s) || W.temperature(s) < -25)
-    const fitting = van && preparing && !firstCold
+    const fitting = van && preparing && !progress.firstCold
     const decision =
       cold && !overtime
         ? 'weather'
@@ -1428,7 +1427,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
         if (!stand.packReason) act('stall', 'half', stand.id)
       }
     }
-    if (preparing && !firstCold && (!van || ready || battery()?.order)) provisions()
+    if (preparing && !progress.firstCold && (!van || ready || battery()?.order)) provisions()
     if (van) groceries(cold)
     if (
       van &&
@@ -1568,10 +1567,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     const key = (p: WorkPunch) => p.job || p.zone
     return i && key(list[i - 1]) !== key(p)
   }).length
-  function coldSnapshot(): FirstCold | null {
-    return firstCold
-  }
-  const result = {
+  return {
     seed,
     policy,
     startingItems,
@@ -1603,7 +1599,7 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     forewarned,
     registered,
     preparing,
-    firstCold: coldSnapshot(),
+    firstCold: progress.firstCold,
     bufferDay,
     quiet: record,
     severeOff,
@@ -1636,8 +1632,8 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
     sales,
     calls,
     s,
+    ...(options.days ? { log: days, calendar: calendar(s, actions) } : {}),
   }
-  return { ...result, ...(options.days ? { log: days, calendar: calendar(s, actions) } : {}) }
 }
 
 if (import.meta.main) {
