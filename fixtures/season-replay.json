@@ -34,15 +34,15 @@
       "commands": 7067,
       "rejected": 0,
       "acceptedWithoutTimeChange": 4316,
-      "cashCents": 149600,
+      "cashCents": 149300,
       "checkpoints": 60,
       "through": {
         "1162": "7c864541b20c1110bfa470a585dfbd90090ee21fcf783c2f510b152b70debdaf",
         "2241": "dcc62aedde14f95b7c42138a6036f9bd8ea6d222e50bc89d8f1e155db4365838",
         "3355": "53aaf2fd209cc4378efbc0326a99eec2d002c5b2b6da62f886c6fbb8f3e16284",
-        "4512": "648de52b47b783a7b07ce4f70be5b95b62b0b23205910cf5f57d45ba72753821",
-        "5952": "80a3da7df03895a47d1245ffcf1e287dbb0500d6fcd73514130f00faeedb8d44",
-        "7067": "eb4d5de5c89f837793c85c8b591b86176eff5882d3276d36c024bb77ba8a1b16"
+        "4512": "c7fcac7afea4943456f617f66a3982b18236a53f1cbbd6e25e58270f5c4acdfc",
+        "5952": "378383d30124f196c5cfc5556163911335f327cf176046d71f224db5059ba37b",
+        "7067": "3e4edd38e759e3fc025c61ec3ea0d20414a14808d2c50a70f902ad000070b0ae"
       }
     },
     {
@@ -59,6 +59,22 @@
       "through": {
         "602": "16625769726cfe3789d748e63ca6655268ae3b0e476482573550d34b6cde9f2e",
         "1157": "e9e8eaf6a21df872975d85e3f56734755eb804fc801b43e25230f6df0a044ec6"
+      }
+    }
+  ],
+  "revisions": [
+    {
+      "commit": "c4fa50b",
+      "seed": "BRR-6B5E-631B-B073-51F7",
+      "policy": "prepared",
+      "reason": "接听货主来电消耗手机电量，第 4082、4083 步由充电 60 分钟付 6 元变为 61 分钟付 9 元。",
+      "previous": {
+        "cashCents": 149600,
+        "through": {
+          "4512": "648de52b47b783a7b07ce4f70be5b95b62b0b23205910cf5f57d45ba72753821",
+          "5952": "80a3da7df03895a47d1245ffcf1e287dbb0500d6fcd73514130f00faeedb8d44",
+          "7067": "eb4d5de5c89f837793c85c8b591b86176eff5882d3276d36c024bb77ba8a1b16"
+        }
       }
     }
   ]

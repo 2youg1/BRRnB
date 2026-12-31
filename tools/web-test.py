@@ -317,7 +317,8 @@ def test_layover(browser, base, _work):
     game.reload()
     go("nav:rest", "nav:rest:360")
     park(game, "sleep:stranded:360")
-    assert "闹钟" in page.locator(".confirm").inner_text()
+    detail = page.locator(".confirm").inner_text()
+    assert "街边应急留宿" in detail and "闹钟" not in detail, detail
     go("no", "camp:leave")
     park(game, "sleep:lot:360")
     go("yes")

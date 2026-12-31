@@ -102,7 +102,12 @@ function deferredJob() {
   const j = order(s, 'lock')
   s = act(s, 'reserve', j.id)
   s = act(s, 'move', 'bed')
-  refused(s, 'load')
+  const start = W.step(s, 'load')
+  assert.equal(start.error, undefined)
+  assert.ok(start.s.dockShift)
+  assert.equal(Dock.board(start.s).plan.fits, false)
+  assert.equal(start.s.l.cash, s.l.cash - j.cost * 100)
+  assert.ok(W.validSave(restore(start.s)))
   s = act(s, 'move', 'locker')
   s = act(s, 'move', 'bed')
   const cash = s.l.cash
