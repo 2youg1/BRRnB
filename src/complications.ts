@@ -14,7 +14,6 @@ type State = WorldState & {
   workload?: WorkloadState
   metabolism?: MetabolismState
   frost?: FrostState
-  warming?: boolean
   reading?: boolean
   freezing?: boolean
   sleepQuality?: number

@@ -1,3 +1,9 @@
+import type { BarShift } from './mixology'
+import type { DispatchReport, Access } from './dispatch'
+import type { CivicState } from './benefits'
+import type { StudyNote, StudyShift } from './study'
+import type { ComplicationsState } from './complications'
+import type { ClinicState } from './clinic'
 import type { StallsState, HawkerShift } from './stalls'
 import type { IndoorPermit } from './admission'
 import type { RetailShift } from './retail'
@@ -108,9 +114,9 @@ export type WorldState = Wardrobe & {
   sent: Record<string, number>
   labor?: string
   gear?: Record<string, boolean>
-  access?: { soil: number; addressUntil?: number }
+  access?: Access
   berth?: { zone: number; at: number; paid: number; ready: number; notified: boolean }
-  civic?: { since: number; auto: boolean; settled: number; savings?: number; months?: number }
+  civic?: CivicState
   legacyPacked?: number
   packingCarry?: number
   firstMorning?: boolean
@@ -216,7 +222,7 @@ export type WorldState = Wardrobe & {
   journey?: JourneyRecord
   cooking?: Cooking
   vendor?: { shift?: unknown }
-  barShift?: { customer?: unknown }
+  barShift?: BarShift
   phoneOff?: boolean
   mobileShift?: { plan: string }
   transitShift?: TransitShift
@@ -253,6 +259,12 @@ export type WorldState = Wardrobe & {
   retailShift?: RetailShift
   indoor?: Record<number, IndoorPermit>
   stalls?: StallsState
+  reports?: Record<number, DispatchReport>
+  breakDay?: number
+  studyShift?: StudyShift
+  studyNotes?: StudyNote[]
+  clinic?: ClinicState
+  complications?: ComplicationsState
   failure: string
   ending?: string
 }

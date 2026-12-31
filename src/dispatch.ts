@@ -16,11 +16,8 @@ type Punch = WorldState['punches'][number] & { academy?: boolean; job?: string }
 interface State extends WorldState {
   access?: Access
   reports?: Record<number, DispatchReport>
-  warming?: boolean
   lodging?: string
-  physio?: { wet: number; grit: number }
   punches: Punch[]
-  journey?: { ticket?: unknown; left?: number }
 }
 type Html = (...parts: string[]) => string
 export type DispatchUi = { label: Html; note: Html; line: Html; row: Html }

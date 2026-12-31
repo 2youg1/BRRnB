@@ -1,7 +1,7 @@
 import { WorldSeed } from './seeds.ts'
 import { Shangnanze } from './city.ts'
 import { Thermal } from './thermal.ts'
-import { day, minute, date, clock, hm, D } from './calendar.ts'
+import { day, minute, date, clock, hm, H, D } from './calendar.ts'
 import { assertRule as assert } from './rejection.ts'
 import type { AdmissionApi } from './admission'
 import type { WorldState as State } from './state'
