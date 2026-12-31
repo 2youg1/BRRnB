@@ -11,8 +11,8 @@ import { Shangnanze } from './city.ts'
 import { clock } from './calendar.ts'
 import { WorldSeed } from './seeds.ts'
 import { closest, element } from './room-elements.ts'
-import type { createJourney } from './journey'
-type View = Parameters<Parameters<typeof createJourney>[0]['Curb']['view']>
+import type { RoadViews } from './journey'
+type View = Parameters<RoadViews['Curb']['view']>
 type Ui = View[1] & { destination?: (zone: number) => string }
 type Dependencies = {
   Garage: GarageApi

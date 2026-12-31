@@ -44,6 +44,39 @@ type Surface = {
   via: string
   notice?: string
 }
+export type RoadViews = {
+  AtlasArt: { places: readonly Point[]; link(from: number, to: number): Point[] }
+  Atlas: {
+    itinerary(s: State, from: number, to: number): number[]
+    route(s: State, from: number, to: number): Point[]
+  }
+  RoadArt: {
+    film(
+      s: State,
+      scene: Cut & {
+        from: number
+        to: number
+        stage: string
+        stops: number[]
+        points: Point[]
+        high: boolean
+        weather: RoadWeather
+        wasWeather: RoadWeather
+        condition: string
+        part: number
+        bus: boolean
+        bridge?: boolean
+        started: number
+        cockpit?: Cockpit | false
+      }
+    ): string
+  }
+  TransitRoom: { view(s: State): readonly [string, string] }
+  Cockpit: { logbook(s: State, film: string, text: string, pause?: boolean): string }
+  Curb: {
+    view(s: State, ui: Ui, art: { film: string; weather: RoadWeather }, ledger: string, parking: Scout): string
+  }
+}
 type Dependencies = {
   Driving: DrivingApi
   WorldSeed: Pick<SeedApi, 'stream'>
@@ -77,40 +110,10 @@ type Dependencies = {
   Exposure: { act(s: State, cmd: string, a: string, b: null, api: Actions): void }
   Parking: { arrive(s: State, from: number, api: Actions): void; scout(s: State, z: number, at?: number): Scout }
   Bench: { worked(s: State): number }
-  AtlasArt: { places: readonly Point[]; link(from: number, to: number): Point[] }
-  Atlas: {
-    itinerary(s: State, from: number, to: number): number[]
-    route(s: State, from: number, to: number): Point[]
-  }
   network(storm: boolean): TravelMap
-  RoadArt: {
-    film(
-      s: State,
-      scene: Cut & {
-        from: number
-        to: number
-        stage: string
-        stops: number[]
-        points: Point[]
-        high: boolean
-        weather: RoadWeather
-        wasWeather: RoadWeather
-        condition: string
-        part: number
-        bus: boolean
-        bridge?: boolean
-        started: number
-        cockpit?: Cockpit | false
-      }
-    ): string
-  }
   Admission: { breakPlan(s: State): { where: string; fee: number } }
-  TransitRoom: { view(s: State): readonly [string, string] }
   Dispatch: { clue(s: State, z: number): string }
-  Cockpit: { logbook(s: State, film: string, text: string, pause?: boolean): string }
-  Curb: {
-    view(s: State, ui: Ui, art: { film: string; weather: RoadWeather }, ledger: string, parking: Scout): string
-  }
+  screens: RoadViews
   escape(text: string): string
 }
 function journey(s: State) {
@@ -346,9 +349,9 @@ export function createJourney(deps: Dependencies) {
       const j = old.journey
       if (j.ticket) {
         const leg = deps.Transit.cut(old, s)
-        const points = [deps.AtlasArt.places[leg.stops[0]]]
+        const points = [deps.screens.AtlasArt.places[leg.stops[0]]]
         for (let i = 1; i < leg.stops.length; i++)
-          points.push(...deps.AtlasArt.link(leg.stops[i - 1], leg.stops[i]).slice(1))
+          points.push(...deps.screens.AtlasArt.link(leg.stops[i - 1], leg.stops[i]).slice(1))
         cuts.set(s, { ...leg, points })
         return
       }
@@ -398,8 +401,8 @@ export function createJourney(deps: Dependencies) {
     const freight = s.loaded || !!cut.unload
     const network = deps.network(deps.W.forecast(start).storm)
     const r = road.route || network[from][to]
-    const stops = deps.Atlas.itinerary(start, from, to)
-    const points = deps.Atlas.route(start, from, to)
+    const stops = deps.screens.Atlas.itinerary(start, from, to)
+    const points = deps.screens.Atlas.route(start, from, to)
     let sample = from,
       nearest = Infinity
     let elapsed = 0
@@ -432,7 +435,7 @@ export function createJourney(deps: Dependencies) {
               : weather.gust >= 14
                 ? '阵风较强'
                 : '')
-    const film = deps.RoadArt.film(s, {
+    const film = deps.screens.RoadArt.film(s, {
       from,
       to,
       stage,
@@ -504,7 +507,7 @@ export function createJourney(deps: Dependencies) {
     return '手脚还算暖和'
   }
   function view(s: State, { note, row, line, primary, fee }: Ui) {
-    if (s.transitShift) return deps.TransitRoom.view(s)[1]
+    if (s.transitShift) return deps.screens.TransitRoom.view(s)[1]
     const j = journey(s)
     const arrival = s.t + j.left * 60
     const car = !j.bus
@@ -552,7 +555,7 @@ export function createJourney(deps: Dependencies) {
             'back'
           )
         : '')
-    return car ? deps.Cockpit.logbook(s, film, log, pause) : log
+    return car ? deps.screens.Cockpit.logbook(s, film, log, pause) : log
   }
   function enRoute(s: State, cut: Cut | undefined) {
     if (!cut?.road || cut.unload) return ''
@@ -588,7 +591,7 @@ export function createJourney(deps: Dependencies) {
       cut?.unload ? 'unload' : 'arrive',
       parking.high
     )
-    return deps.Curb.view(s, ui, art, enRoute(s, cut), parking)
+    return deps.screens.Curb.view(s, ui, art, enRoute(s, cut), parking)
   }
   function freight(s: State) {
     if (!drive(s)) return ''

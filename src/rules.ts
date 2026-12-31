@@ -1,3 +1,4 @@
+import type { RoadViews } from './journey'
 import type { SimulationServices } from './services'
 import { createAcademy } from './academy.ts'
 import { createAdmission } from './admission.ts'
@@ -120,48 +121,21 @@ import type { FilmApi } from './film'
 import type { ForecourtRoomApi } from './forecourt-room'
 import type { PowerBayRoomApi } from './power-bay-room'
 
-type RoadViews = Pick<
-  Parameters<typeof createJourney>[0],
-  'AtlasArt' | 'Atlas' | 'RoadArt' | 'TransitRoom' | 'Cockpit' | 'Curb'
->
 export type RuleViews = RoadViews & {
   Icon: (name: string) => string
   Film: FilmApi
-  Logbook: NonNullable<Parameters<typeof createParking>[0]['Logbook']>
-  Aisle: NonNullable<Parameters<typeof createAskDesk>[0]['Aisle']>
+  Logbook: NonNullable<Parameters<typeof createParking>[0]['views']>['Logbook']
+  Aisle: NonNullable<Parameters<typeof createAskDesk>[0]['views']>['Aisle']
   ForecourtRoom: Pick<ForecourtRoomApi, 'entrance'>
   PowerBayRoom: Pick<PowerBayRoomApi, 'view'>
 }
 export class Simulation {
-  readonly views: Partial<RuleViews> = {}
-  screen<Key extends keyof RuleViews>(key: Key) {
-    const screen = this.views[key]
-    if (!screen) throw new Error('未挂载场景 ' + key)
-    return screen
+  get views(): RuleViews | undefined {
+    return undefined
   }
-  get AtlasArt() {
-    return this.screen('AtlasArt')
-  }
-  get Atlas() {
-    return this.screen('Atlas')
-  }
-  get RoadArt() {
-    return this.screen('RoadArt')
-  }
-  get TransitRoom() {
-    return this.screen('TransitRoom')
-  }
-  get Cockpit() {
-    return this.screen('Cockpit')
-  }
-  get Curb() {
-    return this.screen('Curb')
-  }
-  get Logbook() {
-    return this.views.Logbook
-  }
-  get Aisle() {
-    return this.views.Aisle
+  get screens(): RuleViews {
+    if (!this.views) throw new Error('尚未挂载游戏界面')
+    return this.views
   }
   get M() {
     return this.Motorpool
@@ -264,7 +238,7 @@ export class Simulation {
   readonly Retrofit = Object.freeze({
     ...connectRetrofit(this),
     link: (s: State, ui: Parameters<typeof retrofitLink>[2]): string => retrofitLink(this, s, ui),
-    view: (s: State) => this.screen('PowerBayRoom').view(s)[1],
+    view: (s: State) => this.screens.PowerBayRoom.view(s)[1],
   })
   readonly AIAccount: SimulationServices['AIAccount'] = createAIAccount(this)
   readonly Sections = Sections
@@ -284,7 +258,7 @@ export class Simulation {
     reason: (s) => this.Benefits.reason(s),
     photo: (...args) => this.Expressions.photo(...args),
     zone: (z) => this.W.zones[z][0],
-    icon: (id) => this.screen('Icon')(id),
+    icon: (id) => this.screens.Icon(id),
   })
   readonly Kitchen: SimulationServices['Kitchen'] = createKitchen(this)
   readonly Motorpool: ReturnType<typeof createMotorpool> = createMotorpool(this)
@@ -475,7 +449,7 @@ function connectEnergy(game: Simulation) {
     },
     moveIssue: (s) => game.Metabolism?.moveIssue(s),
     view(s, ui) {
-      return game.screen('ForecourtRoom').entrance(s, ui)
+      return game.screens.ForecourtRoom.entrance(s, ui)
     },
   })
 }

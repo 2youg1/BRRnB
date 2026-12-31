@@ -32,7 +32,7 @@ export function createCargo(game: Simulation) {
       board,
       game.Motorpool.badgeNumber(s),
       game.Motorpool.emblem(paint.style),
-      game.views.Film?.profile(game.W.minute(s), game.views.Film.load()) ?? { amount: 0, blend: 0, frost: 0 },
+      game.views?.Film.profile(game.W.minute(s), game.views.Film.load()) ?? { amount: 0, blend: 0, frost: 0 },
       game.CabinAir.motor(s)
     )
   }

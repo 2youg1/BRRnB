@@ -178,7 +178,9 @@ function update(time: number, cfg: { neutral?: boolean; still?: boolean }) {
   document.documentElement.style.setProperty('--evening', n.toFixed(4))
   queue()
 }
-window.addEventListener('resize', queue)
+export function bindFilmLifecycle() {
+  window.addEventListener('resize', queue)
+}
 export const FilmScene = Object.freeze({ update, prefs })
 
 export type FilmSceneApi = typeof FilmScene

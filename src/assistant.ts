@@ -53,7 +53,7 @@ type Dependencies = {
   }
   AIAccount: AIAccountApi
   Ledger: LedgerApi
-  Aisle?: { art(item: Item | null): string }
+  views?: { Aisle?: { art(item: Item | null): string } }
   Provisions: { item(id: string): Item | null }
   Rhinitis: { learn(s: State): void }
   Places: { get: (id: string) => { zone: number; id: string; name: string; district: string } | null }
@@ -274,7 +274,7 @@ export function createAskDesk(deps: Dependencies) {
   const chip = (x: string) =>
     x
       ? '<span class="qd-subject">' +
-        (x !== 'nose' && deps.Aisle ? deps.Aisle.art(deps.Provisions.item(x)) : '') +
+        (x !== 'nose' && deps.views?.Aisle ? deps.views?.Aisle.art(deps.Provisions.item(x)) : '') +
         deps.htmlText(label(x)) +
         '</span>'
       : ''

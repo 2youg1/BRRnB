@@ -746,7 +746,7 @@ export function createWinter(deps: Services) {
         ? row('winter:rent:berth', '宿舍入住', when(s.t + D) + ' 退房 · 含停车', '¥' + q.night)
         : ''
     const sleepRow = (kind: string) => {
-      const plan = deps.Repose.plan(s, kind, 0, undefined)
+      const plan = deps.Repose.plan(s, kind)
       const name = kind === 'quilt' ? '宿舍 · 先暖一暖' : '宿舍 · 自然醒'
       if (!('fee' in plan)) return note(name + ' · ' + plan.issue)
       const issue = plan.issue || (!plan.stay?.open && plan.stay?.reason)

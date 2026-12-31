@@ -95,7 +95,7 @@ type Dependencies = {
     art(lot: unknown): string
     legacy(s: State, model: string): string
   }
-  Logbook?: { skyline(s: State, height: number, night: boolean): string }
+  views?: { Logbook?: { skyline(s: State, height: number, night: boolean): string } }
 }
 const sites: [name: string, chance: number, lot: string][] = [
   ['北岸换班场', 35, '停炉厂外的旧料坪'],
@@ -875,7 +875,7 @@ export function createParking(deps: Dependencies) {
     const source = deps.Motorpool
     const lot = source?.card(s, source?.current(s))
     const van = source ? (lot ? source.art(lot) : source.legacy(s, model(s))) : ''
-    const window = deps.Logbook?.skyline(s, 40, night) || rect(0, 0, 192, 40, '527182')
+    const window = deps.views?.Logbook?.skyline(s, 40, night) || rect(0, 0, 192, 40, '527182')
     const city =
       window + rect(0, 40, 192, 38, road) + rect(0, 37, 192, 4, '89a2b1') + rect(0, 37, 192, 2, 'c3d4dc')
     const lane =

@@ -8,9 +8,9 @@ import { WorldSeed } from './seeds.ts'
 import { AtlasArt } from './atlas-art.ts'
 import { minute } from './calendar.ts'
 import { element, closest } from './room-elements.ts'
-import type { createJourney } from './journey'
+import type { RoadViews } from './journey'
 import type { RoadWeather } from './driving'
-type Scene = Parameters<Parameters<typeof createJourney>[0]['RoadArt']['film']>[1]
+type Scene = Parameters<RoadViews['RoadArt']['film']>[1]
 type Location = string | number | readonly unknown[]
 type Options = {
   from?: Location

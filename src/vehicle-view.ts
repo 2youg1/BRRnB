@@ -174,7 +174,9 @@ export function vehicleDock(
   }
 }
 
-window.addEventListener('pagehide', release)
-window.addEventListener('pageshow', (e) => {
-  if (e.persisted && slot?.host.isConnected && slot.host.clientWidth) activate()
-})
+export function bindVehicleLifecycle() {
+  window.addEventListener('pagehide', release)
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && slot?.host.isConnected && slot.host.clientWidth) activate()
+  })
+}
