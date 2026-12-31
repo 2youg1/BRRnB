@@ -97,6 +97,12 @@ const revised = act(act(sign, 'check'), 'revise')
 assert.equal(P.stage(revised), 'mount')
 assert.equal(revised.retrofitShift.checked, false)
 const ready = act(sign, 'check')
+for (const field of ['min', 'fee']) {
+  const outdated = clone(ready)
+  outdated.retrofitShift[field]++
+  assert.match(deny(outdated, 'sign'), /报价已变/)
+  assert.equal(W.validSave(outdated), false)
+}
 const poor = clone(ready)
 assert(Ledger.post(poor.l, 'audit', '留付款差额', 10899 - poor.l.cash, poor.t, -poor.l.notes))
 deny(read(poor), 'sign')
@@ -144,6 +150,8 @@ deny(wire, 'undo')
 spoil(wire, { cable: String(spec.broken[0]) })
 const plugged = end(wire, 'dial')
 const path = plugged.retrofitShift.cable
+deny(wire, 'clip', path[0] + spec.broken[1])
+deny(plugged, 'reset')
 assert.deepEqual(act(wire, 'clip', path), plugged)
 assert.equal(P.stage(act(plugged, 'undo')), 'wire')
 deny(plugged, 'test')
