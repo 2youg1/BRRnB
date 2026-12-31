@@ -76,7 +76,8 @@
   function persist(fresh = false) {
     if (!s) return
     const prior = slot.notice
-    if (!slot.write(s, fresh) && slot.notice !== prior) show(slot.notice, true)
+    slot.write(s, fresh)
+    if (slot.notice && slot.notice !== prior) show(slot.notice, true)
   }
   const cash = (n) =>
     '¥' + (n / 100).toLocaleString('zh-CN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 })
@@ -1799,8 +1800,10 @@
         '清空本局自动存档，回到标题。想留一份进度，可以先返回设置，选「完整备份」。',
         '确认放弃',
         () => {
-          if (slot.abandon()) clicked('home')
-          else {
+          if (slot.abandon()) {
+            clicked('home')
+            if (slot.notice) show(slot.notice, true)
+          } else {
             drawPanel()
             show(slot.notice, true)
           }
