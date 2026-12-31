@@ -1,27 +1,32 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { jsonCopy, rawStep, restored } from './service.ts'
+import { runtime } from './game.ts'
+import { transact } from './motors-service.ts'
+import assert from 'node:assert/strict'
+import travel from './follow-route.ts'
+import { play, mark, next } from './lottery-service.ts'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Garage, Grocer, Ledger, Supply } = runtime
-const { transact } = require('./motors-service.ts')
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Lottery: L } = runtime
-const travel = require('./follow-route.ts').default
-const { play, mark, next } = require('./lottery-service.ts')
+
 const copy = structuredClone
 const initial = W.step(W.create(2030), 'leave').s
 const at = (hour = 10, minute = 0) => ({ ...copy(initial), loc: L.zone, t: hour * W.H + minute * 60 })
-function run(s, ...args) {
+function run(s: State, ...args: Command) {
   const before = copy(s)
   const out = travel(s, ...args)
-  assert.equal(out.error, undefined, args.join(' ') + ' ' + out.error)
+  assert.equal(out.error, undefined, JSON.stringify(args) + ' ' + out.error)
   assert.deepEqual(s, before)
   assert.ok(L.valid(out.s))
-  assert.ok(W.validSave(JSON.parse(JSON.stringify(out.s))))
+  assert.ok(W.validSave(jsonCopy(out.s)))
   return out.s
 }
-function refused(s, ...args) {
+function refused(s: State, ...args: unknown[]) {
   const before = copy(s)
-  const result = W.step(s, ...args)
+  const result = rawStep(s, ...args)
   assert.ok(result.error)
   assert.doesNotMatch(result.error, /not a function|undefined|Cannot read/)
   assert.deepEqual(result.s, before)
@@ -66,7 +71,7 @@ refused(W.step(cold, 'lottery', 'choose', '3').s, 'lottery', 'pay', 'mobile')
 const cash = at()
 cash.p.charge = 0
 const paper = play(cash, 10, run)
-assert.equal(paper.l.entries.findLast((x) => x.label.startsWith('旧市票款')).channel, 'paper')
+assert.equal(required(paper.l.entries.findLast((x) => x.label.startsWith('旧市票款'))).channel, 'paper')
 assert.equal(paper.t, cash.t + 9 * 60)
 const close = play(at(18, 51), 20, run)
 assert.equal(W.minute(close), 19 * 60)
@@ -79,7 +84,7 @@ assert.equal(Garage.model(sold), 'none')
 const bus = run(sold, 'travel', L.zone)
 assert.equal(bus.loc, L.zone)
 assert.ok(bus.l.entries.some((q) => q.label.includes('公交')))
-assert.equal(play(bus, 20, run).lottery.tickets, '2')
+assert.equal(required(play(bus, 20, run).lottery).tickets, '2')
 const outside = at()
 const scene = run(outside, 'grocer', 'mart', { items: { d13: 1 } })
 const voucher = Grocer.coupon(scene)
@@ -89,25 +94,25 @@ const bought = play(scene, 20, run)
 assert.deepEqual(Grocer.coupon(bought), voucher)
 assert.equal(Grocer.water(bought).paid, water.paid)
 assert.ok(bought.p.charge < scene.p.charge)
-assert.equal(bought.l.entries.findLast((x) => x.label.startsWith('旧市票款')).amount, -2000)
-let state = at()
+assert.equal(required(bought.l.entries.findLast((x) => x.label.startsWith('旧市票款'))).amount, -2000)
+let state: State = at()
 const before = copy(state)
-const value = (s) => s.l.entries.findLast((q) => q.label.startsWith('旧市兑付'))?.amount || 0
+const value = (s: State) => s.l.entries.findLast((q) => q.label.startsWith('旧市兑付'))?.amount || 0
 const sample = play(state, 10, run)
 assert.equal(value(sample), value(play(at(17), 10, run)))
 assert.equal(value(sample), value(play(car, 10, run)))
-assert.deepEqual(play(W.restore(copy(state)), 10, run), sample)
-assert.deepEqual(W.restore(copy(sample)).lottery, sample.lottery)
+assert.deepEqual(play(restored(copy(state)), 10, run), sample)
+assert.deepEqual(restored(copy(sample)).lottery, sample.lottery)
 for (let i = 0; i < 24; i++) {
   const next = play(state, i % 2 ? 20 : 10, run)
   const lines = next.l.entries.slice(state.l.entries.length)
   assert.ok(lines.every((v) => v.kind === 'cash'))
-  assert.equal(lines.length, lines.at(-1).amount > 0 ? 2 : 1)
+  assert.equal(lines.length, required(lines.at(-1)).amount > 0 ? 2 : 1)
   assert.equal(
     next.l.cash - state.l.cash,
     lines.reduce((sum, v) => sum + v.amount, 0)
   )
-  assert.equal(next.lottery.tickets.length, i + 1)
+  assert.equal(required(next.lottery).tickets.length, i + 1)
   assert.equal(next.t - state.t, 9 * 60)
   state = next
 }
@@ -123,18 +128,19 @@ for (const bad of [
   { ...state.lottery, at: state.t + 1 },
   { ...state.lottery, tickets: '2'.repeat(6601) },
 ])
-  assert.equal(L.valid({ ...state, lottery: bad }), false)
+  assert.equal(L.valid(Object.assign({ ...state }, { lottery: bad })), false)
 const corrupt = copy(state)
-corrupt.l.entries.findLast((q) => q.label.startsWith('旧市兑付')).amount++
+const corruptPayout = required(corrupt.l.entries.findLast((q) => q.label.startsWith('旧市兑付')))
+Object.assign(corruptPayout, { amount: corruptPayout.amount + 1 })
 assert.equal(W.validSave(corrupt), false)
 delete corrupt.lottery
 assert.equal(L.valid(corrupt), false)
-const get = (s, a, b) => run(s, 'lottery', a, b)
-const bad = (s, a, b) => refused(s, 'lottery', a, b)
-const roundTrip = (s) => {
-  const stored = JSON.parse(JSON.stringify(s))
+const get = (s: State, a: string, b?: string | number) => run(s, 'lottery', a, b)
+const bad = (s: State, a: string, b?: unknown) => refused(s, 'lottery', a, b)
+const roundTrip = (s: State) => {
+  const stored = jsonCopy(s)
   assert.ok(W.validSave(stored))
-  const out = W.restore(stored)
+  const out = restored(stored)
   assert.deepEqual(out.lottery, s.lottery)
   assert.deepEqual(out.lotteryShift, s.lotteryShift)
   return out
@@ -148,13 +154,13 @@ const partial = get(coin, 'rub', '0,9;28,9')
 assert.equal(first.l.cash, choice.l.cash - 1000)
 assert.deepEqual(first.l, returned.l)
 assert.equal(first.t - choice.t, 300)
-assert.equal(first.lottery.open.change, 10)
+assert.equal(required(required(first.lottery).open).change, 10)
 assert.equal(L.book(first).rows[0].paid, null)
 assert.deepEqual(L.numbers(first).cells, [null, null, null])
 assert.ok(L.numbers(partial).cells[0])
 assert.deepEqual(L.numbers(partial).cells.slice(1), [null, null])
 assert.equal(get(choice, 'leave').lottery, undefined)
-assert.equal(get(choice, 'choose', '3').lotteryShift.slot, 3)
+assert.equal(required(get(choice, 'choose', '3').lotteryShift).slot, 3)
 for (const q of [choice, first, returned, spread, coin, partial]) {
   refused(q, 'travel', 2)
   refused(q, 'scratch', '10')
@@ -179,9 +185,9 @@ for (const [key, val] of [
   ['mark', 1],
   ['change', 1],
   ['paid', 50],
-]) {
+] as const) {
   const invalid = copy(partial)
-  invalid.lottery.open[key] = val
+  Object.assign(required(required(invalid.lottery).open), { [key]: val })
   assert.equal(W.validSave(invalid), false)
 }
 const resume = get(partial, 'leave')
@@ -204,14 +210,14 @@ bad(paid, 'claim')
 bad(paid, 'choose', '3')
 const done = get(roundTrip(paid), 'leave')
 bad(done, 'claim')
-assert.equal(play(done, 20, run).lottery.tickets, '12')
+assert.equal(required(play(done, 20, run).lottery).tickets, '12')
 const previous = copy(sample)
-delete previous.lottery.last
+delete required(previous.lottery).last
 assert.deepEqual(roundTrip(previous).lottery, previous.lottery)
 for (const slot of [0, 1, 2]) {
   const a = play(at(), 10, run, slot)
   assert.equal(value(a), value(sample))
-  assert.equal(a.lottery.tickets, '1')
+  assert.equal(required(a.lottery).tickets, '1')
   assert.equal(a.t, sample.t)
 }
 const key = get(spread, 'tool', 'key')
@@ -236,15 +242,15 @@ const nextDay = { ...copy(closedTicket), t: W.D + 10 * W.H, lastRest: W.D + 9 * 
 Supply.tick(nextDay)
 const payout = get(get(roundTrip(nextDay), 'unclip'), 'claim')
 assert.equal(payout.l.cash - nextDay.l.cash, 5000)
-assert.equal(payout.l.notes - nextDay.l.notes, 5000)
+assert.equal(required(payout.l.notes) - required(nextDay.l.notes), 5000)
 assert.equal(payout.t, nextDay.t)
 bad(roundTrip(payout), 'claim')
 const samePrice = play(win, 20, run, 5)
 assert.equal(value(samePrice), value(payout))
 assert.equal(samePrice.l.cash, payout.l.cash)
 const oldPaid = copy(samePrice)
-delete oldPaid.lottery.last
-oldPaid.l.entries.find((r) => r.label.startsWith('旧市兑付')).at = win.t
+delete required(oldPaid.lottery).last
+Object.assign(required(oldPaid.l.entries.find((r) => r.label.startsWith('旧市兑付'))), { at: win.t })
 roundTrip(oldPaid)
 const mixed = get(at(), 'choose', '0')
 const mixBefore = copy(mixed)
@@ -254,7 +260,7 @@ const dead = copy(mixed)
 dead.p.charge = 0
 bad(dead, 'pay', 'mobile')
 const allPaper = get(dead, 'pay', 'paper')
-assert.equal(allPaper.l.notes, dead.l.notes - 1000)
+assert.equal(allPaper.l.notes, required(dead.l.notes) - 1000)
 const partialPay = copy(mixed)
 partialPay.l.notes = 500
 assert.equal(L.method(partialPay, 10, 'paper').paper, 500)
@@ -262,16 +268,17 @@ const noCash = copy(mixed)
 noCash.l.notes = 0
 bad(noCash, 'pay', 'paper')
 bad(noCash, 'pay', 'twenty')
-const heavy = {
+const heavy: State = {
+  ...initial,
   mode: 'city',
   seed: 2030,
   t: 0,
   loc: L.zone,
-  l: { entries: [], cash: 14000000, notes: 14000000 },
+  l: { ...initial.l, entries: [], cash: 14000000, notes: 14000000 },
   history: [],
 }
 const api = {
-  pay: (s, label, amount) =>
+  pay: (s: State, label: string, amount: number) =>
     s.l.entries.push({
       id: 'pay' + s.l.entries.length,
       kind: 'cash',
@@ -281,31 +288,39 @@ const api = {
       channel: 'paper',
       notes: -amount * 100,
     }),
-  advance: (s, min) => {
+  advance: (s: State, min: number) => {
     s.t += min * 60
   },
   assert: assert.ok,
-  note: (s, title, text) => s.history.push({ at: s.t, title, text }),
+  note: (s: State, title: string, text: string) => s.history.push({ at: s.t, title, text }),
 }
 for (let d = 0; d < 100; d++) {
   heavy.t = d * W.D + 9 * W.H
   for (let i = 0; i < 66; i++) {
     do {
       const [a, b] = next(heavy, 3, 'paper')
-      L.act(heavy, a, b, api)
+      L.act(heavy, a, b ?? '', api)
     } while (heavy.lotteryShift)
   }
 }
 assert.ok(L.valid(heavy))
-assert.equal(heavy.lottery.tickets.length, 6600)
+assert.equal(required(heavy.lottery).tickets.length, 6600)
 const records = heavy.l.entries.filter((v) => v.amount > 0)
 assert.ok(records.every((v) => v.amount <= 50000))
-const bytes = (v) => Buffer.byteLength(JSON.stringify(v))
+const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v))
 console.log(
   'Extreme synthetic stress, 6600 receipts, summary bytes',
   bytes(heavy.lottery),
   'with ledger + diary',
-  bytes(heavy),
+  bytes({
+    mode: heavy.mode,
+    seed: heavy.seed,
+    t: heavy.t,
+    loc: heavy.loc,
+    l: { entries: heavy.l.entries, cash: heavy.l.cash, notes: heavy.l.notes },
+    history: heavy.history,
+    lottery: heavy.lottery,
+  }),
   'realized payout',
   records.reduce((sum, v) => sum + v.amount, 0) / 660000
 )
