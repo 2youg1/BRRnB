@@ -33,6 +33,8 @@ export type StateChecks = [
   Expect<Extract<Step, { error: string }>['events']['length'] extends 0 ? true : false>,
   Reject<null extends ReturnType<typeof W.create> ? true : false>,
   Reject<string extends Step['s']['l']['cash'] ? true : false>,
+  Reject<'push' extends keyof WorldState['trail'] ? true : false>,
+  Reject<'push' extends keyof NonNullable<WorldState['palate']> ? true : false>,
   Reject<'lobby' extends Step['s']['mode'] ? true : false>,
   Expect<null extends ReturnType<typeof Slot.read>['state'] ? true : false>,
 ]

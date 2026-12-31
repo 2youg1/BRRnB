@@ -4,24 +4,26 @@ import type { OpeningScene } from './calendar'
 export type Seed = number | string
 export type Scenario = 'start' | 'easy' | 'ice'
 export type StartSettings = { savings?: number; months?: number }
-export type WorldEvent = { at: number; title: string; text: string }
-export type TrailEntry = {
+export type WorldEvent = Readonly<{ at: number; title: string; text: string }>
+export type TrailEntry = Readonly<{
   start: number
   end: number
   kind: 'meet' | 'work' | 'drive' | 'rest' | 'life'
   from: number
   to: number
   label: string
-}
-export type LedgerEntry = {
-  id: string
-  label: string
-  amount: number
-  at: number
-  advance?: number
-  notes?: number
-  channel?: string
-} & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
+}>
+export type LedgerEntry = Readonly<
+  {
+    id: string
+    label: string
+    amount: number
+    at: number
+    advance?: number
+    notes?: number
+    channel?: string
+  } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
+>
 export type LedgerState = {
   cash: number
   notes?: number
@@ -34,7 +36,7 @@ export type LedgerState = {
   pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
   entries: LedgerEntry[]
 }
-type Meal = { at: number; label: string }
+type Meal = Readonly<{ at: number; label: string }>
 type Job = {
   id: string
   name: string
@@ -45,7 +47,14 @@ type Job = {
   callAt?: number
   replyBy?: number
 }
-export type Incident = { key: string; type: string; variant?: number; major: boolean; at: number; until: number }
+export type Incident = Readonly<{
+  key: string
+  type: string
+  variant?: number
+  major: boolean
+  at: number
+  until: number
+}>
 export type WorldState = {
   schema_version: 1
   hero: string
@@ -82,7 +91,7 @@ export type WorldState = {
     task: unknown
     cab?: unknown
   }
-  parcel?: { id: number; until: number }
+  parcel?: { id: number; until: number } | null
   faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
   t: number
   loc: number
@@ -105,6 +114,8 @@ export type WorldState = {
   brightAt: number
   blue: number
   cold: number
+  chill?: number
+  exposureAt?: number
   empty: number
   rest: number
   lastMeal: number
@@ -117,15 +128,15 @@ export type WorldState = {
   travelMinutes: number
   workDays: number[]
   history: WorldEvent[]
-  trail: TrailEntry[]
+  trail: readonly TrailEntry[]
   schedule: Incident[]
   cleared: string[]
-  pressureTable: { key: string; at: number; until: number; permanent: boolean }[]
+  pressureTable: Readonly<{ key: string; at: number; until: number; permanent: boolean }>[]
   eaten: Meal[]
   readings: Meal[]
-  punches: { zone: number; day: number; at: number; gross: number; hit?: boolean }[]
-  sleep: { d: number; text: string; at: number }[]
-  palate?: { at: number; parts: Record<string, number>; kcal: number }[]
+  punches: Readonly<{ zone: number; day: number; at: number; gross: number; hit?: boolean }>[]
+  sleep: Readonly<{ d: number; text: string; at: number }>[]
+  palate?: readonly Readonly<{ at: number; parts: Readonly<Record<string, number>>; kcal: number }>[]
   waypoint?: string
   parking?: { hold?: unknown }
   journey?: { ticket?: unknown }

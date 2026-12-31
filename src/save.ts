@@ -1,5 +1,5 @@
 import { D, H, day, end, officeStart, officeClosing, openingMinutes } from './calendar.ts'
-import type { LedgerState, SeedApi, WorldState } from './state'
+import type { LedgerState, SeedApi, TrailEntry, WorldState } from './state'
 
 type LegacySave = Omit<WorldState, 'prologue'> & {
   prologue?: string | true
@@ -44,12 +44,47 @@ type SaveRules = {
   Faces: { all: Record<string, { kind?: string; chapters?: { choices: unknown[] }[] }> }
 }
 
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
 function versionOne(raw: unknown): raw is { schema_version: 1 } {
-  return !!raw && typeof raw === 'object' && 'schema_version' in raw && raw.schema_version === 1
+  return record(raw) && raw.schema_version === 1
 }
 
 const safeInteger = (value: unknown): value is number => Number.isSafeInteger(value)
 const jobId = /^[0-9]+:[a-z]+:(all|[0-9]|1[0-9]|2[0-3])$/
+
+function validFields(s: WorldState) {
+  if (![s.items, s.p, s.l, s.subs].every(record)) return false
+  if (![s.gear, s.faces, s.sent].every((v) => v === undefined || record(v))) return false
+  if (![s.first, s.liner].every((v) => v === undefined || typeof v === 'boolean')) return false
+  if (s.scenario !== undefined && !['start', 'easy', 'ice'].includes(s.scenario)) return false
+  return [
+    s.odor,
+    s.door,
+    s.warmUntil,
+    s.story,
+    s.played,
+    s.relax,
+    s.lastMeal,
+    s.started,
+    s.walked,
+    s.brightAt,
+    s.blue,
+    s.workMinutes,
+    s.travelMinutes,
+    s.effort,
+    s.strain,
+    s.nights,
+    s.lastRest,
+    s.rest,
+    s.cold,
+    s.empty,
+    s.chill,
+    s.exposureAt,
+  ].every((v) => v === undefined || (Number.isFinite(v) && Math.abs(v) <= Number.MAX_SAFE_INTEGER))
+}
 
 export function createSaveRules(rules: SaveRules) {
   const { zones, plans, terms, offices, stories, Garage, Bench, Blocks, Faces, Academy } = rules
@@ -79,7 +114,9 @@ export function createSaveRules(rules: SaveRules) {
     }
     if (s.photos && Array.isArray(s.history)) s.history = s.history.filter((e) => e.title !== '合照背面')
     if (s.photos && Array.isArray(s.trail))
-      for (const row of s.trail) if (row.label === '合照背面') row.label = '歇了一会儿'
+      s.trail = s.trail.map((row: TrailEntry) =>
+        row.label === '合照背面' ? { ...row, label: '歇了一会儿' } : row
+      )
     delete s.photos
     delete s.photoDay
     const p = s.metabolism
@@ -117,7 +154,10 @@ export function createSaveRules(rules: SaveRules) {
       s.firstMorning = true
     }
     if (Array.isArray(s.history))
-      for (const event of s.history) if (event?.title === '夜航来信') event.title = '林檎来信'
+      for (let i = 0; i < s.history.length; i++) {
+        const event = s.history[i]
+        if (event?.title === '夜航来信') s.history[i] = { ...event, title: '林檎来信' }
+      }
     return rules.Winter.restore(s)
   }
   function journalValid(s: WorldState) {
@@ -146,7 +186,7 @@ export function createSaveRules(rules: SaveRules) {
       (s.trail === undefined ||
         (Array.isArray(s.trail) &&
           s.trail.every(
-            (r) =>
+            (r: TrailEntry) =>
               r &&
               time(r.start) &&
               time(r.end) &&
@@ -179,6 +219,7 @@ export function createSaveRules(rules: SaveRules) {
   }
   function validHeader(state: WorldState) {
     if (
+      !validFields(state) ||
       Object.hasOwn(state, 'workZone') ||
       /[<>]/.test(JSON.stringify(state)) ||
       !Number.isInteger(state.t) ||
@@ -196,9 +237,6 @@ export function createSaveRules(rules: SaveRules) {
       !journalValid(state) ||
       (state.mode === 'end') !== (state.t === end || !!state.failure) ||
       (state.failure !== undefined && typeof state.failure !== 'string') ||
-      !state.subs ||
-      typeof state.subs !== 'object' ||
-      Array.isArray(state.subs) ||
       typeof state.loaded !== 'boolean' ||
       (state.loaded && !state.job) ||
       !Array.isArray(state.l.entries) ||
@@ -317,13 +355,19 @@ export function createSaveRules(rules: SaveRules) {
         state.faces?.[parcel.id]?.[0]?.status !== 'carrying')
     )
       return false
+    const known = (id: string) => /^\d+$/.test(id) && Object.hasOwn(Faces.all, id)
+    const recorded = (at: number) => Number.isSafeInteger(at) && at >= 0 && at <= state.t
+    for (const [id, at] of Object.entries(state.sent || {})) {
+      if (!known(id) || !recorded(at)) return false
+    }
     for (const [id, actions] of Object.entries(state.faces || {})) {
+      if (!known(id)) return false
       const p = Faces.all[id]
-      if (!p || !Array.isArray(actions) || actions.length > (p.chapters?.length || 1)) return false
+      if (!Array.isArray(actions) || actions.length > (p.chapters?.length || 1)) return false
       if (
         actions.some(
           (entry, j) =>
-            !Number.isInteger(entry.at) ||
+            !recorded(entry.at) ||
             !Number.isInteger(entry.index) ||
             entry.index < 0 ||
             entry.index >= (p.chapters?.[j].choices.length || 2) ||
