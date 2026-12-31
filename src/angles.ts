@@ -281,11 +281,29 @@ export function cast(camera: Camera, solids: readonly CoachSolid[], x: number, y
   }
 }
 
+function grips(solids: readonly CoachSolid[], handle: string) {
+  const area = ({ half: [a, b, c] }: CoachSolid) => a * b + a * c + b * c
+  return solids
+    .filter((piece) => piece.handle === handle)
+    .sort((a, b) => area(b) - area(a))
+    .slice(0, 5)
+}
+
+export function faceGrip(camera: Camera, orbit: Orbit, solids: readonly CoachSolid[], handle: string) {
+  if (orbit.lens !== 'berth' && orbit.lens !== 'rear') return
+  for (const grip of grips(solids, handle)) {
+    const [x, y, z] = move(camera.eyePos, grip.p, -1)
+    const pitch = Math.atan2(y, Math.hypot(x, z))
+    if (pitch < -1.4 || pitch > 1.51) continue
+    const target = { ...orbit, yaw: Math.atan2(x, z), pitch }
+    const hit = cast({ ...camera, ...axes(target) }, solids, 0, 0)
+    if (hit.handle === handle) return target
+  }
+}
+
 export function visibleGrip(camera: Camera, solids: readonly CoachSolid[], handle: string) {
   const { eyePos, viewForward, viewRight, viewUp, kx, ky, shiftX, shiftY, ortho } = camera
-  const area = ({ half: [a, b, c] }: CoachSolid) => a * b + a * c + b * c
-  const candidates = solids.filter((piece) => piece.handle === handle).sort((a, b) => area(b) - area(a))
-  for (const piece of candidates.slice(0, 5)) {
+  for (const piece of grips(solids, handle)) {
     const d = move(piece.p, eyePos, -1)
     const depth = ortho ? 1 : dot(d, viewForward)
     if (depth < 0.018) continue

@@ -62,6 +62,7 @@ export type CabinStage = HTMLElement & {
   }
   view?: {
     find(handle: string): ContactPoint | undefined
+    face(handle: string): ContactPoint | undefined
     aim(): void
   }
 }

@@ -109,7 +109,7 @@ export function cabinEditor(
     if (t === 'mat') o.fold = s.bed === 'upright'
     aim({ o, added: true })
   }
-  const locate = (handle: string) => stage.view?.find(handle)
+  const locate = (handle: string) => stage.view?.face(handle)
   function populate() {
     const spare = (Object.keys(contents) as FitType[]).filter(
       (t) => canPlace && contents[t] && !own(t) && !p.boxed?.some((o) => o.t === t)

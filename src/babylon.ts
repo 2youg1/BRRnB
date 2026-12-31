@@ -1,7 +1,7 @@
 import { coachPass, engineFor, type Frame } from './coach-pass'
 import { lighting, drinkLight, type CoachModel } from './coach-model'
 import { assemble, cabinScene } from './coach-parts'
-import { visibleGrip, cast, picture, bench, preset, type Camera, type Orbit } from './angles'
+import { visibleGrip, faceGrip, cast, picture, bench, preset, type Camera, type Orbit } from './angles'
 import type { CabinStage, EngineScript, Motion, VehicleRenderer } from './coachwork'
 import { xyz } from '../prototypes/cabin/fittings.js'
 import type { Truck } from './vehicle'
@@ -254,6 +254,16 @@ function createVehicle(): VehicleRenderer {
       surface.view = {
         find(handle) {
           return camera && geometry ? visibleGrip(camera, geometry.solids, handle) : undefined
+        },
+        face(handle) {
+          if (!camera || !geometry || editing) return
+          const at = visibleGrip(camera, geometry.solids, handle)
+          if (at) return at
+          const target = faceGrip(camera, orbit, geometry.solids, handle)
+          if (!target) return
+          Object.assign(orbit, target)
+          interact()
+          return { x: 0.5, y: 0.5 }
         },
         aim() {
           editing = surface.preview
