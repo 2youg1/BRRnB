@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel } from './camp-pixel.ts'
 import { required } from './garage-state.ts'
 import type { Send } from './room-elements'
@@ -336,7 +338,7 @@ export function createTransitRoom(deps: Dependencies) {
     )
     return route + bell + rail + out + back + itinerary
   }
-  function view(s: State): [string, string] {
+  function view(s: State): VenuePage {
     const u = required(s.transitShift)
     const mode = board && u.phase === 'stop' ? 'map' : u.phase
     const t: Controls = { s, u, mode, card, motion, stops: [], plans: [], notes: 0, token: '', z: s.loc }
@@ -427,12 +429,12 @@ export function createTransitRoom(deps: Dependencies) {
         '</div></section>',
     ]
   }
-  function after(old: State, s: State, args: string[]) {
+  function after(old: State, s: State, args: WorldCommand) {
     board = false
     card = false
     motion = {
       previous: old.transitShift,
-      action: args[1],
+      action: roomText(args[1]),
       z:
         old.transitShift?.kind === 'bus' && old.transitShift.phase === 'ride'
           ? deps.Transit.stops(old)[old.transitShift.cursor].z
@@ -454,7 +456,7 @@ export function createTransitRoom(deps: Dependencies) {
     if (a === 'map') board = !board
     if (a === 'card' || a === 'ready') card = !card
   }
-  function mount(same: boolean, still: boolean, _clock: unknown, send: Send) {
+  function mount(same: boolean, still: boolean, _clock: VenueClock, send: Send) {
     cleanup?.()
     const t = next,
       root = document.querySelector<HTMLElement>('.ts-scene')

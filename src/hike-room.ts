@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import type { HikeApi, HikeShift } from './hike'
 import type { HikeArtApi } from './hike-art'
@@ -38,10 +40,10 @@ export function createHikeRoom(deps: Dependencies) {
     lastAction = ''
     stride = null
   }
-  function after(old: State, s: State, args: string[]) {
-    lastAction = args[1]
+  function after(old: State, s: State, args: WorldCommand) {
+    lastAction = roomText(args[1])
     peek = ''
-    stride = lastAction === 'move' ? { u: R.ready(old), to: Number(args[2].split('.')[1]) } : null
+    stride = lastAction === 'move' ? { u: R.ready(old), to: Number(roomText(args[2]).split('.')[1]) } : null
   }
   function select(s: State, a: string, b: string) {
     album = a === 'book' ? +b : -1
@@ -146,7 +148,7 @@ export function createHikeRoom(deps: Dependencies) {
       '　A D 调焦　W S 曝光　空格拍照</div></div>'
     )
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     state = s
     const z = s.loc,
       u: Walker = R.ready(s),
@@ -224,7 +226,7 @@ export function createHikeRoom(deps: Dependencies) {
         '<canvas class="hk-hands" aria-hidden="true"></canvas>'
     return [R.title(z), '<div class="hk-world">' + body + '</div>']
   }
-  function mount(same: boolean, reduced: boolean, _clock: number, fire: Send) {
+  function mount(same: boolean, reduced: boolean, _clock: VenueClock, fire: Send) {
     pause()
     const root = document.querySelector<HTMLElement>('.hk-world')
     if (!root || root.closest('[inert]')) return

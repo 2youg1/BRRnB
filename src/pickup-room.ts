@@ -1,5 +1,7 @@
+import type { VenuePage, Confirmation, VenueClock } from './venue-views'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
-import { canvas, element, closest, type RoomCommand, type Send } from './room-elements.ts'
+import { canvas, element, closest, type Send } from './room-elements.ts'
 import { PickupArt } from './pickup-art.ts'
 import { D, day, clock, minute as minuteOfDay } from './calendar.ts'
 import type { WorldState as State } from './state'
@@ -48,11 +50,11 @@ export function createPickupRoom(services: Services) {
     pick = s.pickupShift?.id || destination
     destination = null
   }
-  function after(_old: State, _s: State, [, a]: RoomCommand) {
+  function after(_old: State, _s: State, [, a]: WorldCommand) {
     speech = ''
     focus = a === 'open' ? 'pull' : a === 'pull' ? 'tear' : 'pack'
   }
-  function confirm(s: State, a: string, b: string) {
+  function confirm(s: State, a: string, b: string): Confirmation {
     if (a !== 'drop') return null
     const q = services.Platform.orders(s).find((o) => String(o.id) === b)
     if (!q) return null
@@ -225,7 +227,7 @@ export function createPickupRoom(services: Services) {
       (next || hand || drop ? '<div class="pk-buttons">' + next + drop + hand + '</div>' : '')
     )
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     const stage = s.pickupShift?.stage
     const orders = services.Pickup.local(s)
     const q =
@@ -274,7 +276,7 @@ export function createPickupRoom(services: Services) {
         '</div></div>',
     ]
   }
-  function mount(_same: boolean, still: boolean, _tick: () => void, send: Send) {
+  function mount(_same: boolean, still: boolean, _tick: VenueClock, send: Send) {
     pause()
     const room = document.querySelector<HTMLElement>('.pk-room')
     if (!room || !screen) return

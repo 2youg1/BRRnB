@@ -8,7 +8,7 @@ import { canvas as findCanvas, element } from './room-elements.ts'
 import type { MotorpoolApi } from './motorpool'
 import type { MotorsRoadApi } from './motors-road'
 type Dependencies = { Motors: MotorsApi; Motorpool: MotorpoolApi; MotorsRoad: MotorsRoadApi }
-export type Clock = (input: string) => State | undefined | null | false
+export type Clock = (input: string) => State | undefined | null | boolean
 
 export function createMotorsCab(deps: Dependencies) {
   const button = (act: string, label: string, cls: string, details = '') =>
@@ -250,7 +250,7 @@ export function createMotorsCab(deps: Dependencies) {
     function commit(steps: number, angle: number, pedal: string) {
       const old = get()
       const next = clock(steps + ',' + angle + ',' + pedal)
-      if (!next) {
+      if (!next || next === true) {
         running = false
         interrupted = true
         reset()

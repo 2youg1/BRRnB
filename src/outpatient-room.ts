@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { CampPixel, context2d, type Pixels } from './camp-pixel.ts'
 import { element, closest, type Send } from './room-elements.ts'
@@ -40,7 +42,7 @@ export function createOutpatientRoom(deps: Dependencies) {
     document.querySelector<HTMLElement>('.op-exit')?.remove()
     withdraw = false
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     state = s
     return [
       deps.Clinic.site(s)?.name ?? '门诊',
@@ -266,11 +268,11 @@ export function createOutpatientRoom(deps: Dependencies) {
     if (a === 'reply' && p.kind)
       message = O.referral(s, p) ? '纸边还温着。收进夹子，或递到下一窗叫号。' : '纸边还温着。收好回单。'
   }
-  function after(old: State, s: State, args: string[]) {
+  function after(old: State, s: State, args: WorldCommand) {
     held = message = focus = ''
     withdraw = false
     const [, a, b] = args
-    motion = a
+    motion = roomText(a)
     const p = s.outpatientShift
     if (!p) return
     if (a === 'door' && p?.stage === 'queue')
@@ -285,7 +287,7 @@ export function createOutpatientRoom(deps: Dependencies) {
         ('group' in l ? l.group : '') +
         ' ' +
         (O.quote(s, p.kind).issue || '现在 ¥' + O.quote(s, p.kind).price + '。')
-      focus = 'outpatient:' + (a === 'drop' ? 'add' : 'drop') + ':' + b
+      focus = 'outpatient:' + (a === 'drop' ? 'add' : 'drop') + ':' + l.key
     }
     if (a === 'mark' && !O.numbered(p))
       message = O.topics(s).find((v) => v.key === b)?.text + '　' + worker(s, p) + '点了点头，等着签单。'
@@ -296,10 +298,10 @@ export function createOutpatientRoom(deps: Dependencies) {
       message = item.text + ' 记下「' + item.value + '」。'
     }
     if (a === 'reverse') {
-      held = String(b)
-      const l = O.parcels(s)[+b]
+      held = roomText(b)
+      const l = O.parcels(s)[Number(b)]
       message = l.label + '　' + l.tag + '，' + ('damaged' in l && l.damaged ? '纸封有裂口。' : '纸封完整。')
-      focus = 'outpatient:pack:' + b
+      focus = 'outpatient:pack:' + held
     }
   }
   function reject(why: string) {
@@ -337,7 +339,7 @@ export function createOutpatientRoom(deps: Dependencies) {
           '</i></span>') + leave
     )
   }
-  function mount(same: boolean, still: boolean, _tick: number, send: Send) {
+  function mount(same: boolean, still: boolean, _tick: VenueClock, send: Send) {
     pause()
     const container = document.querySelector<HTMLElement>('.op-room')
     if (!container) return

@@ -1,4 +1,6 @@
-import { listener, closest, element, type Send, type RoomCommand } from './room-elements.ts'
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
+import { listener, closest, element, type Send } from './room-elements.ts'
 import { clock, minute, when } from './calendar.ts'
 import type { createRetailArt, Mode } from './retail-art'
 import type { createRetail, RetailShift } from './retail'
@@ -155,28 +157,26 @@ export function createRetailRoom(services: Services) {
             : '“门市按组卖。看准工具箱的扳手，雪花印在保冷袋上。”'
     }
   }
-  function after(_old: Base, s: State, args: RoomCommand, events: readonly WorldEvent[]) {
-    action = String(args[1])
+  function after(_old: Base, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
+    action = roomText(args[1])
+    const input = roomText(args[2])
     motion = null
     const old = _old.retailShift
     if (old) {
       const selector = {
-        pick: '.rt-open, .rt-goods[data-id="' + String(args[2]) + '"]',
-        red: '.rt-open, .rt-goods[data-id="' + String(args[2]) + '"]',
-        lift: '.rt-load[data-i="' + String(args[2]) + '"]',
+        pick: '.rt-open, .rt-goods[data-id="' + input + '"]',
+        red: '.rt-open, .rt-goods[data-id="' + input + '"]',
+        lift: '.rt-load[data-i="' + input + '"]',
         bag: '.rt-held',
-        unpack: '.rt-bag[data-i="' + String(args[2]) + '"]',
+        unpack: '.rt-bag[data-i="' + input + '"]',
         aside: '.rt-held',
       }[action]
       const source = selector && document.querySelector<HTMLElement>(selector)
       if (source) {
         const rect = source.getBoundingClientRect()
         const id =
-          source.dataset.id ||
-          old.items[old.held]?.id ||
-          s.retailShift?.items[s.retailShift.held]?.id ||
-          String(args[2])
-        motion = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id, i: String(args[2]) }
+          source.dataset.id || old.items[old.held]?.id || s.retailShift?.items[s.retailShift.held]?.id || input
+        motion = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id, i: input }
       }
     }
     overlay = speech = ''
@@ -186,7 +186,7 @@ export function createRetailRoom(services: Services) {
       page = match ? Math.floor(rack.ids.indexOf(match) / size()) : 0
     }
     if (['pick', 'red'].includes(action)) {
-      const q = product(s, String(args[2]))
+      const q = product(s, input)
       speech = (action === 'red' ? '红签 · ' : '') + q.name + ' 落进篮子　¥' + R.cost(s, q, action === 'red')
     }
     if (action === 'swap' && s.retailShift?.handle) overlay = 'basket'
@@ -785,7 +785,7 @@ export function createRetailRoom(services: Services) {
       '</div>'
     )
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     const p = s.retailShift
     const mode = overlay || p.stage
     room = { s, mode }
@@ -822,7 +822,7 @@ export function createRetailRoom(services: Services) {
         '</div>',
     ]
   }
-  function mount(_same: boolean, still: boolean, _tick: number, invoke: Send) {
+  function mount(_same: boolean, still: boolean, _tick: VenueClock, invoke: Send) {
     pause()
     const node = document.querySelector<HTMLElement>('.rt-room')
     if (!node) return

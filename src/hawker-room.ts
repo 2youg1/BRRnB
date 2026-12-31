@@ -1,4 +1,6 @@
-import { listener, closest, element, type Send, type RoomCommand, type Box } from './room-elements.ts'
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
+import { listener, closest, element, type Send, type Box } from './room-elements.ts'
 import { context2d } from './camp-pixel.ts'
 import { day, minute, clock as clockAt } from './calendar.ts'
 import { HawkerArt } from './hawker-art.ts'
@@ -117,8 +119,8 @@ export function createHawkerRoom(services: Services) {
     guest = -1
     entry = true
   }
-  function after(before: State, s: State, args: RoomCommand, events: readonly WorldEvent[]) {
-    const a = String(args[1]),
+  function after(before: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
+    const a = roomText(args[1]),
       b = args[2]
     reason = speech = ''
     motion = a
@@ -895,7 +897,7 @@ export function createHawkerRoom(services: Services) {
       ? '<button type="button" data-go="' + o.action + '"' + attrs + '>' + label + '</button>'
       : '<div' + attrs + '>' + label + '</div>'
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     v = model(services, s, mode, motion, done, speech)
     const { p, q, hire, work, w, h, narrow, weather, notes, items, font } = v
     if (work) cooking(v)
@@ -963,7 +965,7 @@ export function createHawkerRoom(services: Services) {
         '</section>',
     ]
   }
-  function mount(same: boolean, still: boolean, _tick: number, send: Send) {
+  function mount(same: boolean, still: boolean, _tick: VenueClock, send: Send) {
     pause()
     const root = document.querySelector<HTMLElement>('.hw-world')
     if (!root) return

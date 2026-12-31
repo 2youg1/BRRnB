@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type Confirmation, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import type { WorldState as State } from './state'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
@@ -200,7 +202,7 @@ export function createStudyRoom(deps: Dependencies) {
         return '这一页收好了。'
     }
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     current = s
     const p = s.studyShift,
       n = deps.Study.record(s)
@@ -256,7 +258,7 @@ export function createStudyRoom(deps: Dependencies) {
       '</div></div>'
     return [name, stage]
   }
-  function confirm(s: State, a: string) {
+  function confirm(s: State, a: string): Confirmation {
     if (a !== 'turn' || !s.studyShift?.id || !deps.Study.local(s.studyShift.id)) return null
     const q = deps.Study.plan(s)
     if (!q?.fee) return null
@@ -312,7 +314,7 @@ export function createStudyRoom(deps: Dependencies) {
     focus = story = ''
     dialogue = 0
   }
-  function after(_old: State, s: State, [, a]: readonly string[]) {
+  function after(_old: State, s: State, [, a]: WorldCommand) {
     story = ''
     const next: Record<string, string> = {
       index: 'stack',
@@ -324,9 +326,9 @@ export function createStudyRoom(deps: Dependencies) {
       choose: 'write',
       write: 'leave',
     }
-    focus = next[a] || ''
+    focus = next[roomText(a)] || ''
   }
-  function mount(_same: boolean, still: boolean, _clock: number, send: (cmd: string) => void) {
+  function mount(_same: boolean, still: boolean, _clock: VenueClock, send: (cmd: string) => void) {
     pause()
     const container = document.querySelector<HTMLElement>('.su-room')
     if (!container) return

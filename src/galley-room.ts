@@ -1,5 +1,7 @@
+import { roomText, type VenuePage } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
-import { canvas as getCanvas, closest, element, type RoomCommand } from './room-elements.ts'
+import { canvas as getCanvas, closest, element } from './room-elements.ts'
 import { D, H, clock as clockAt } from './calendar.ts'
 import type { createGalley, GalleyShift } from './galley'
 import type { createGalleyArt } from './galley-art'
@@ -200,7 +202,7 @@ export function createGalleyRoom(services: Services) {
     served = null
     opened = performance.now()
   }
-  function view(s: State, ui: Ui) {
+  function view(s: State, ui: Ui): VenuePage {
     const p = s.galleyShift,
       port = s.loc === 1
     const q = port && !eating(p) ? G.current(s) : null
@@ -325,10 +327,10 @@ export function createGalleyRoom(services: Services) {
       served = null
     }
   }
-  function after(old: State, s: State, args: RoomCommand, events: readonly WorldEvent[]) {
+  function after(old: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
     const cmd = args[0],
-      a = String(args[1]),
-      raw = String(args[2] ?? '')
+      a = roomText(args[1]),
+      raw = roomText(args[2])
     if (cmd !== 'galley') return
     detach()
     hand = reply = choice = selection = ''

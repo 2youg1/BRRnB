@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type Confirmation } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { bunk, berthClock, pillowEnd } from './berth-controls.ts'
 import { mirrorReadings } from './parking.ts'
@@ -126,21 +128,21 @@ export function createCampRoom(deps: Dependencies) {
   function after(
     old: State,
     s: State,
-    args: string[],
+    args: WorldCommand,
     events: readonly { title: string; text: string }[] | undefined
   ) {
     const c = s.campShift
     if (!c) return
     const prev = old.campShift
     hover = ''
-    motion = args[1]
+    motion = roomText(args[1])
     reset = c.stage !== prev?.stage
     if (reset) tab = 'bed'
     fromCar = motion === 'roll' ? deps.Camp.track(old).car : null
     notice = ''
     if (motion === 'heater') {
       tab = 'bed'
-      const offer = deps.Retrofit.offer(s, args[2])
+      const offer = deps.Retrofit.offer(s, roomText(args[2]))
       if (offer) notice = '咔哒。拨片停在「' + offer.name + '」。'
     }
     if (motion === 'bed')
@@ -173,7 +175,7 @@ export function createCampRoom(deps: Dependencies) {
     const bus = events?.find((e) => e.title === '班车出发')
     if (bus) notice = bus.text
   }
-  function confirm(s: State, a: string, b?: string) {
+  function confirm(s: State, a: string, b?: string): Confirmation {
     const c = s.campShift
     if (a === 'again' && c?.stage !== 'drive')
       return ['换一排车位', deps.Energy.relocation(s).text + ' 绕到入口要 5 分钟。', '打灯出位']
@@ -186,6 +188,7 @@ export function createCampRoom(deps: Dependencies) {
           ' 分钟。',
         '放下来',
       ]
+    return null
   }
   function listen(s: State) {
     const b = deps.Camp.bay(s),
@@ -467,7 +470,7 @@ export function createCampRoom(deps: Dependencies) {
       text: paid ? '出票口露出半截小票。' : deps.Parking.scout(s, s.loc).text,
     }
   }
-  function view(s: State, ui: Ui) {
+  function view(s: State, ui: Ui): VenuePage {
     if (!parked(s)) return ['停车', deps.Parking.view(s, ui)]
     const c = s.campShift
     frame = s

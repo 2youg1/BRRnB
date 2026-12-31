@@ -1,5 +1,7 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
-import { canvas, element, closest, type RoomCommand, type Send } from './room-elements.ts'
+import { canvas, element, closest, type Send } from './room-elements.ts'
 import { LotteryArt as A } from './lottery-art.ts'
 import { D, day, minute, clock } from './calendar.ts'
 import type { createLottery } from './lottery'
@@ -83,7 +85,7 @@ export function createLotteryRoom(services: Services) {
     page = bird = 0
     point = [2, 9]
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     current = s
     const v = s.lotteryShift,
       w = services.W.weather(s)
@@ -104,8 +106,8 @@ export function createLotteryRoom(services: Services) {
         '<output aria-live="polite"></output></div>',
     ]
   }
-  function after(old: State, s: State, args: RoomCommand) {
-    last = String(args[1])
+  function after(old: State, s: State, args: WorldCommand) {
+    last = roomText(args[1])
     reply = mode = held = ''
     if (last === 'mark' && s.lottery?.open?.mark !== -1) reply = '林姨　票号朝上，递到我跟前的验票口。'
     if (last === 'change') reply = '十元找零收好。把出票口的纸往下抽。'
@@ -714,7 +716,7 @@ export function createLotteryRoom(services: Services) {
       y <= box[1] + box[3] + margin
     )
   }
-  function mount(same: boolean, reduced: boolean, _clock: () => void, fire: Send) {
+  function mount(same: boolean, reduced: boolean, _clock: VenueClock, fire: Send) {
     pause()
     const room = document.querySelector<HTMLElement>('.lo-room')
     if (!room || room.closest('[inert]')) return

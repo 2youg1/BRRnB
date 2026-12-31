@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel as C, type Pixels } from './camp-pixel.ts'
 import type { BathApi } from './bath'
 import type { BathArtApi, Frame, Scene, State, Model, Point, Target, Drag, Lock, Dial } from './bath-art'
@@ -30,7 +32,7 @@ export function createBathRoom(deps: Dependencies) {
     lock = null
     exiting = false
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     const q = B.profile(s)
     if (!q) throw new Error('浴场已关门。')
     const current = B.current(s, q)
@@ -126,10 +128,10 @@ export function createBathRoom(deps: Dependencies) {
             : '腕带背面刻着「' + q.number(m.tag) + '」。'
     }
   }
-  function after(old: State, s: State, args: string[]) {
+  function after(old: State, s: State, args: WorldCommand) {
     reply = held = focus = ''
     exiting = false
-    action = args[1]
+    action = roomText(args[1])
     lock = action === 'boots' ? scene.latch : null
     if (!s.bathShift) return
     const q = B.profile(s)
@@ -194,7 +196,7 @@ export function createBathRoom(deps: Dependencies) {
         : '<span class="bt-code">' + q.number(m.tag) + ' 柜' + br + q.finish + '</span>'
     return (exiting ? '' : address + info) + '<div class="bt-exit">' + exit + '</div>'
   }
-  function mount(same: boolean, still: boolean, _tick: number, send: (cmd: string) => void) {
+  function mount(same: boolean, still: boolean, _tick: VenueClock, send: (cmd: string) => void) {
     pause()
     const root = document.querySelector<HTMLElement>('.bt-room')
     if (!root) return

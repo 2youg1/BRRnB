@@ -1,3 +1,5 @@
+import type { VenuePage, Confirmation, VenueClock } from './venue-views'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { canRearrange, moveLabel } from './handling.ts'
 import { canvas as getCanvas, closest, element, type Send } from './room-elements.ts'
@@ -142,7 +144,7 @@ export function createDockRoom(deps: Dependencies) {
   function onDock(s: State): s is DockScene['s'] {
     return !!s.job?.count && s.loc === s.job.from && (!s.loaded || !!s.dockShift)
   }
-  function view(s: State, ui: Ui) {
+  function view(s: State, ui: Ui): VenuePage {
     if (!onDock(s)) return ['交接台', ui.note('这里按运单进场。') + ui.row('nav:area:' + s.loc, '回到街上')]
     const j = s.job
     const p = s.dockShift ? deps.Dock.board(s) : null
@@ -272,7 +274,7 @@ export function createDockRoom(deps: Dependencies) {
     if (key === 'park' || key === 'land') return String(chosen)
     return v
   }
-  function confirm(s: State, key: string) {
+  function confirm(s: State, key: string): Confirmation {
     if (key !== 'quit' || !s.job || !s.dockShift) return null
     const j = s.job
     const arrived = s.dockShift.trip
@@ -289,13 +291,13 @@ export function createDockRoom(deps: Dependencies) {
       '交班离场',
     ]
   }
-  function after(old: State, s: State, args: string[], events: readonly WorldEvent[]) {
+  function after(old: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
     const [cmd, key, v] = args
     if (cmd !== 'dock' && cmd !== 'load') return
     reset()
     motion = cmd === 'load' ? 'load' : key
-    target = Number(v?.split('.')[0])
-    if (!s.dockShift) return
+    target = v == null ? NaN : Number(String(v).split('.')[0])
+    if (!s.dockShift || cmd === 'load') return
     if (key === 'move' || key === 'push') {
       const current = deps.Dock.board(s)
       if (key === 'move' || !current.boxes[target]) speech = current.reply
@@ -387,7 +389,7 @@ export function createDockRoom(deps: Dependencies) {
     }
     return ''
   }
-  function mount(same: boolean, still: boolean, clock: number, play: Send) {
+  function mount(same: boolean, still: boolean, clock: VenueClock, play: Send) {
     pause()
     const parent = document.querySelector<HTMLElement>('.dk-room')
     if (!parent || !scene) return

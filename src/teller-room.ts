@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import { required } from './garage-state.ts'
 import { canvas as findCanvas, element } from './room-elements.ts'
@@ -80,7 +82,7 @@ export function createTellerRoom(deps: Dependencies) {
     reply = last = ''
     page = pecks = 0
   }
-  function view(s: State): [string, string] {
+  function view(s: State): VenuePage {
     current = s
     const v = s.tellerShift,
       weather = deps.W.weather(s)
@@ -145,11 +147,11 @@ export function createTellerRoom(deps: Dependencies) {
                   : '取号纸的齿印有点浅。'
   }
   const teller = (s: State) => (R.number(s).window === 1 ? '小陆' : '老陶')
-  function after(old: State, s: State, args: string[]) {
+  function after(old: State, s: State, args: WorldCommand) {
     page = 0
     reply = ''
-    last = args[1]
-    motion = args[2]
+    last = roomText(args[1])
+    motion = roomText(args[2])
     if (args[1] === 'tear' && !s.tellerShift) reply = '小陆　客户联夹好啦。下回在存折里翻。'
     if (args[1] === 'take') reply = '卡塞回了内袋。回单还烫手。'
     if (args[1] === 'cancel') reply = '单子作废，卡和钞票都收回来了。'
@@ -1231,7 +1233,7 @@ export function createTellerRoom(deps: Dependencies) {
       1.12
     )
   }
-  function mount(same: boolean, still: boolean, _clock: unknown, fire: Send) {
+  function mount(same: boolean, still: boolean, _clock: VenueClock, fire: Send) {
     pause()
     const nodeRoot = document.querySelector<HTMLElement>('.ze-room')
     if (!nodeRoot) return

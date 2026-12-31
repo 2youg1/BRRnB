@@ -1,3 +1,5 @@
+import type { VenuePage, VenueClock } from './venue-views'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import { canvas, element, closest, type Send } from './room-elements.ts'
@@ -520,7 +522,7 @@ export function createLaundryRoom(deps: Dependencies) {
       )
     if (!book && sizeOfList > 1) note(x, top + dh * (c ? 0.127 : 0.92), 90, i + 1 + ' / ' + sizeOfList, 'lw-tag')
   }
-  function view(s: State, ui: Ui) {
+  function view(s: State, ui: Ui): VenuePage {
     const site = shopAt(s)
     const order = s.laundryShift
     const q = order
@@ -604,8 +606,9 @@ export function createLaundryRoom(deps: Dependencies) {
       line++
     } else LaundryBench.choose(scene, a, b)
   }
-  function after(old: State, s: State, [k, a, b]: string[], events: readonly WorldEvent[]) {
+  function after(old: State, s: State, [k, a, input]: WorldCommand, events: readonly WorldEvent[]) {
     if (k !== 'laundry') return
+    const b = String(input ?? '')
     last = { job: scene.job, q: scene.q, m: scene.m, action: a, value: b }
     motion = a
     tip = ''
@@ -791,7 +794,7 @@ export function createLaundryRoom(deps: Dependencies) {
     stop?.()
     stop = null
   }
-  function mount(same: boolean, still: boolean, unused: number, act: Send) {
+  function mount(same: boolean, still: boolean, unused: VenueClock, act: Send) {
     pause()
     const container = document.querySelector<HTMLElement>('.lw-room')
     if (!container) return

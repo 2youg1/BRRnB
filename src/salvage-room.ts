@@ -1,5 +1,7 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
-import { canvas, element, closest, type RoomCommand, type Send } from './room-elements.ts'
+import { canvas, element, closest, type Send } from './room-elements.ts'
 import { clock } from './calendar.ts'
 import type { createSalvageArt } from './salvage-art'
 import type { createSalvage } from './salvage'
@@ -125,7 +127,7 @@ export function createSalvageRoom(services: Services) {
     ask = count = arrival = 0
     thread = -1
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     world = s
     const v = s.salvageShift,
       w = services.W.weather(s)
@@ -207,9 +209,9 @@ export function createSalvageRoom(services: Services) {
     if (a === 'stand') reply = '一杆秤，两头看。拨游砣，让表针回到中线。'
     if (a === 'anchor') reply = '先拿住左边的断头，再接到右侧同纹的孔眼。'
   }
-  function after(old: State, s: State, args: RoomCommand) {
+  function after(old: State, s: State, args: WorldCommand) {
     const cmd = args[0],
-      a = String(args[1])
+      a = roomText(args[1])
     arrival = ['part', 'scoop'].includes(a)
       ? (trade(s.salvageShift)?.pan ?? 0) ^ (trade(old.salvageShift)?.pan ?? 0)
       : 0
@@ -1152,7 +1154,7 @@ export function createSalvageRoom(services: Services) {
       )
     }
   }
-  function mount(same: boolean, still: boolean, _clock: number, fire: Send) {
+  function mount(same: boolean, still: boolean, _clock: VenueClock, fire: Send) {
     pause()
     const node = document.querySelector<HTMLElement>('.sl-room')
     if (!node) return

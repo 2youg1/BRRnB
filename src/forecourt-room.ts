@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type Confirmation } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import type { ForecourtApi } from './forecourt'
 import type { EnergyApi } from './energy'
 import type { SeedApi } from './state'
@@ -160,7 +162,7 @@ export function createForecourtRoom(deps: Dependencies) {
     if (key === 'hold') return String(credit)
     return v
   }
-  function confirm(s: State, key: string) {
+  function confirm(s: State, key: string): Confirmation {
     const p = scene
     if (p.phase === 'entrance') return null
     if (key === 'cancel' && p.swap && p.picked && p.picked < 4)
@@ -175,8 +177,8 @@ export function createForecourtRoom(deps: Dependencies) {
       ]
     return null
   }
-  function after(old: State, s: State, args: string[]) {
-    action = args[1]
+  function after(old: State, s: State, args: WorldCommand) {
+    action = roomText(args[1])
     speech = ''
     stroke = ''
     if (!s.forecourtShift) return
@@ -788,7 +790,7 @@ export function createForecourtRoom(deps: Dependencies) {
       ) + ticker(p, act)
     )
   }
-  function make(s: State, p: Display, act: Act): [string, string] {
+  function make(s: State, p: Display, act: Act): VenuePage {
     scene = { ...p, paint: required(deps.Motorpool.paintwork(s)) }
     if (p.phase === 'flow' && !p.v.ev && !gear) gear = p.vented ? 1 : 2
     const k = p.phase
@@ -827,7 +829,7 @@ export function createForecourtRoom(deps: Dependencies) {
     const p: Entrance = { ...F.entrance(s), phase: 'entrance', heat: false, reply: '', route: null }
     return make(s, p, ui.act)[1]
   }
-  function view(s: State, { act, note }: Ui): [string, string] {
+  function view(s: State, { act, note }: Ui): VenuePage {
     return s.forecourtShift ? make(s, F.board(s), act) : ['折返鸟', note('先到车道领单。')]
   }
   function mount(same: boolean, still: boolean) {

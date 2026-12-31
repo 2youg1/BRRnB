@@ -1,5 +1,7 @@
+import { roomText, type VenuePage } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
-import { listener, closest, element, canvas, type Send, type RoomCommand } from './room-elements.ts'
+import { listener, closest, element, canvas, type Send } from './room-elements.ts'
 import { clock as clockAt, date as dateAt, when } from './calendar.ts'
 import { isMode, type State, type Cooking, type Mode, type Provisions } from './kitchen-state.ts'
 import type { Good } from './grocer-state'
@@ -226,7 +228,7 @@ export function createStoveRoom(services: Services) {
     }
     routeKey = ''
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     const q = s.cooking
     const mode = q?.mode || session.mode
     model = {
@@ -354,10 +356,10 @@ export function createStoveRoom(services: Services) {
     else if (a === 'watch') u.notice = '定时器断火后，先看看饭。'
     else if (a === 'help') u.notice = hint(model)
   }
-  function after(old: State, s: State, args: RoomCommand, events: readonly WorldEvent[]) {
+  function after(old: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
     const u = session
-    const a = String(args[1]),
-      b = String(args[2] ?? '')
+    const a = roomText(args[1]),
+      b = roomText(args[2])
     if (args[0] === 'platform' && a === 'eat') {
       u.notice = events.at(-1)?.text || ''
       u.box = ''

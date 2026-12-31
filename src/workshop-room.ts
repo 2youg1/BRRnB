@@ -1,3 +1,5 @@
+import type { VenuePage, Confirmation } from './venue-views'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import { required } from './garage-state.ts'
 import type { WorkshopApi } from './workshop'
@@ -168,11 +170,11 @@ export function createWorkshopRoom(deps: Dependencies) {
     if (a === 'handle')
       message = current?.order ? '漆线没对上的那端还松着。' : '对准双三角的托点。升到白色记号，再打灯。'
   }
-  function after(old: State, s: State, args: string[], events: WorldEvent[]) {
+  function after(old: State, s: State, args: WorldCommand, events: WorldEvent[]) {
     if (args[0] !== 'workshop') return
     const [, a, b] = args
     actionAt = performance.now()
-    last = a + (b?.split('.')[0] ?? '')
+    last = a + String(b ?? '').split('.')[0]
     motion = a
     const p = s.workshopShift
     picked = topic = message = ''
@@ -350,7 +352,7 @@ export function createWorkshopRoom(deps: Dependencies) {
                       : '想挣工钱，翻翻夹子上的工单。接哪张，拿哪把钥匙。')
     return { ...m, name, text }
   }
-  function view(s: State, { act }: { act: (...args: string[]) => string }): [string, string] {
+  function view(s: State, { act }: { act: (...args: string[]) => string }): VenuePage {
     current = model(s)
     const { road, shop, p, q, name, text, weather, order } = current
     const title = road ? deps.W.zones[s.loc][0] + ' · 流动检修' : shop.name
@@ -923,24 +925,23 @@ export function createWorkshopRoom(deps: Dependencies) {
       next?.button?.focus({ preventScroll: true })
     })
   }
-  function confirm(s: State, a: string, b: string) {
+  function confirm(s: State, a: string, b: string): Confirmation {
     const p = s.workshopShift
     if (a === 'call') {
       const e = M.roadside(s, b)
-      return (
-        e && [
-          '联系流动师傅？',
-          deps.W.zones[s.loc][0] +
-            ' · ' +
-            e.title +
-            '。等师傅 5 分钟，验车 5 分钟。整修含工料 ¥' +
-            e.price +
-            '，全程 ' +
-            e.min +
-            ' 分钟。报价后再决定。',
-          '请师傅来',
-        ]
-      )
+      if (!e) return null
+      return [
+        '联系流动师傅？',
+        deps.W.zones[s.loc][0] +
+          ' · ' +
+          e.title +
+          '。等师傅 5 分钟，验车 5 分钟。整修含工料 ¥' +
+          e.price +
+          '，全程 ' +
+          e.min +
+          ' 分钟。报价后再决定。',
+        '请师傅来',
+      ]
     }
     if (p?.id === 'roadside') {
       const e = M.roadside(s, p.key, p.at)

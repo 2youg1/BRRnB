@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { required } from './garage-state.ts'
 import { canvas as findCanvas, element } from './room-elements.ts'
 import type { Send } from './room-elements'
@@ -87,7 +89,7 @@ export function createMobileRoom(deps: Dependencies) {
     trial = -1,
     release: (() => void) | null,
     lastTap: { x: number; y: number; time: number } | null
-  function view(s: State): [string, string] {
+  function view(s: State): VenuePage {
     current = s
     const p = s.mobileShift
     const place = deps.Mobile.service(p) ? '新湾数码' : '余电街柜'
@@ -263,21 +265,21 @@ export function createMobileRoom(deps: Dependencies) {
       message = detail[b] || talk(s) || ''
     }
   }
-  function after(old: State, s: State, args: string[]) {
+  function after(old: State, s: State, args: WorldCommand) {
     const pick = args[1] === 'part' ? 'part' : args[1] === 'pull' ? 'bay' : ''
-    const item = pick && document.querySelector('.mb-room [data-id="' + pick + args[2] + '"]')
+    const item = pick && document.querySelector('.mb-room [data-id="' + pick + roomText(args[2]) + '"]')
     const rect = item && item.getBoundingClientRect()
     from = rect
       ? {
           x: (rect.left + rect.width / 2) / innerWidth,
           y: (rect.top + rect.height / 2) / innerHeight,
-          index: +args[2],
+          index: Number(args[2]),
         }
       : null
     reference = false
     trial = -1
     message = ''
-    motion = args[1]
+    motion = roomText(args[1])
   }
   function enter() {
     lastTap = null
@@ -1177,7 +1179,7 @@ export function createMobileRoom(deps: Dependencies) {
     release = null
     current = null
   }
-  function mount(_same: boolean, still: boolean, _clock: unknown, play: Send) {
+  function mount(_same: boolean, still: boolean, _clock: VenueClock, play: Send) {
     const activeState = current
     pause()
     const nodeRoot = document.querySelector<HTMLElement>('.mb-room')

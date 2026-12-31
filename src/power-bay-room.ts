@@ -1,3 +1,5 @@
+import { roomText, type VenuePage } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { required } from './garage-state.ts'
 import { canvas as findCanvas, element } from './room-elements.ts'
 import type { Send } from './room-elements'
@@ -201,9 +203,9 @@ export function createPowerBayRoom(deps: Dependencies) {
     talk = 0
     say = ''
   }
-  function after(_old: State, s: State, args: string[]) {
+  function after(_old: State, s: State, args: WorldCommand) {
     say = ''
-    if (!s.retrofitShift && !['off', 'night', 'auto'].includes(args[1])) bin = 'main'
+    if (!s.retrofitShift && !['off', 'night', 'auto'].includes(roomText(args[1]))) bin = 'main'
     if (s.retrofitShift?.a === 'measure' && args[1] === 'tape') bin = 'main'
   }
   function hints(m: Model) {
@@ -466,7 +468,7 @@ export function createPowerBayRoom(deps: Dependencies) {
       '</span><canvas class="pb-trace" aria-hidden="true"></canvas></button></div></div>'
     )
   }
-  function view(s: State): [string, string] {
+  function view(s: State): VenuePage {
     const m = model(s)
     current = m
     const back =

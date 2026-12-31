@@ -1,5 +1,7 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { day, when, clock as clockAt } from './calendar.ts'
-import { listener, closest, element, type Send, type RoomCommand } from './room-elements.ts'
+import { listener, closest, element, type Send } from './room-elements.ts'
 import type { createProduceArt } from './produce-art'
 import type { createProduce, ProduceShift } from './produce'
 import type { SeedApi, WorldEvent } from './state'
@@ -202,10 +204,10 @@ export function createProduceRoom(services: Services) {
     }
     if (a === 'facts') panel = panel === 'facts' ? '' : 'facts'
   }
-  function after(old: State, state: State, args: RoomCommand, events: readonly WorldEvent[]) {
+  function after(old: State, state: State, args: WorldCommand, events: readonly WorldEvent[]) {
     const p = state.produceShift
     if (!p) return
-    const a = String(args[1])
+    const a = roomText(args[1])
     action = a
     talk = panel = ''
     tried = false
@@ -244,7 +246,7 @@ export function createProduceRoom(services: Services) {
     if (a === 'drop') talk = '“没要的我给你搁回去。”'
     if (a === 'coupon') talk = p.coupon ? '满 ¥30 抵 ¥6，这单不再领券。' : '把券放回了口袋。'
     if (a === 'bag') {
-      const i = +args[2]
+      const i = Number(args[2])
       const q = P.goods(state, p.lines[p.bags[i][p.bags[i].length - 1]].id)
       talk =
         q.name +
@@ -846,7 +848,7 @@ export function createProduceRoom(services: Services) {
       '</div>'
     )
   }
-  function view(state: State) {
+  function view(state: State): VenuePage {
     s = state
     const p = s.produceShift
     const stage = p.stage
@@ -863,7 +865,7 @@ export function createProduceRoom(services: Services) {
         '</div>',
     ]
   }
-  function mount(same: boolean, still: boolean, _clock: number, invoke: Send) {
+  function mount(same: boolean, still: boolean, _clock: VenueClock, invoke: Send) {
     pause()
     const node = document.querySelector<HTMLElement>('.pm-room')
     if (!node) return

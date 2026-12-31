@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import { required } from './garage-state.ts'
 import type { Send } from './room-elements'
@@ -42,7 +44,7 @@ export function createPostRoom(deps: Dependencies) {
     story = bus = 0
     text = motion = focus = ''
   }
-  function view(state: State): [string, string] {
+  function view(state: State): VenuePage {
     s = state
     return [
       deps.Post.name(s.loc) || '劳务窗口',
@@ -224,15 +226,15 @@ export function createPostRoom(deps: Dependencies) {
     }
     if (held) focus = 'ring'
   }
-  function after(old: State, now: State, [, a, b]: string[]) {
+  function after(old: State, now: State, [, a, b]: WorldCommand) {
     text = focus = ''
     held = false
-    motion = a
+    motion = roomText(a)
     const p = now.postShift
     if (a === 'pick') focus = 'post:queue'
     if (a === 'queue') focus = p?.key === 'mail' ? 'post:lift' : 'post:piece:0'
     if (a === 'lift') focus = 'post:piece:0'
-    if (a === 'piece' || a === 'wheel') focus = 'post:' + a + ':' + b
+    if (a === 'piece' || a === 'wheel') focus = 'post:' + a + ':' + roomText(b)
     if (a === 'stamp' && p?.stage === 'bench') {
       const q = deps.Post.form(now)
       text =
@@ -256,7 +258,7 @@ export function createPostRoom(deps: Dependencies) {
     node.classList.add('pt-warn')
     return true
   }
-  function mount(same: boolean, still: boolean, _tick: unknown, send: Send) {
+  function mount(same: boolean, still: boolean, _tick: VenueClock, send: Send) {
     pause()
     const nodeRoot = document.querySelector<HTMLElement>('.pt-room')
     if (!nodeRoot) return

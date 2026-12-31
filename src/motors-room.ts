@@ -1,3 +1,5 @@
+import type { VenuePage } from './venue-views'
+import type { WorldCommand } from './commands'
 import { required, type GarageState as State, type MotorsShift } from './garage-state.ts'
 import type { MotorsApi } from './motors'
 type Detail = ReturnType<MotorsApi['detail']>
@@ -656,7 +658,7 @@ export function createMotorsRoom(deps: Dependencies) {
     })
     return draw
   }
-  function view(s: State, ui: Ui): [string, string] {
+  function view(s: State, ui: Ui): VenuePage {
     world = s
     const u = s.motorsShift
     if (u?.trial) return ['北泽试车道', '<div class="mx-room">' + deps.MotorsCab.html(s) + '</div>']
@@ -726,10 +728,10 @@ export function createMotorsRoom(deps: Dependencies) {
     if (a === 'cup') hot = ['茶缸', mug[gossip++ % mug.length]]
     motion = a
   }
-  function after(old: State, s: State, args: string[], events: readonly WorldEvent[]) {
+  function after(old: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
     if (args[0] !== 'motors') return
     motion = args[1]
-    objection = args[2]
+    objection = String(args[2] ?? '')
     if (motion === 'meet') {
       page = 'scan'
       bid = 200

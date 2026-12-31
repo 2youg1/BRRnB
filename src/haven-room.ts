@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import type { HavenApi } from './haven'
@@ -86,19 +88,19 @@ export function createHavenRoom(deps: Dependencies) {
         (q.heat.lead || '')
     } else if (a === 'gear') word = deps.LocalHeat.options(s).notice || deps.LocalHeat.options(s).label
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     state = s
     return [
       '避寒站',
       '<div class="hv-world"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><div class="hv-items"></div><div class="hv-head"></div><div class="hv-caption" role="status"></div></div>',
     ]
   }
-  function after(before: State, s: State, [, key, val]: string[], events: readonly WorldEvent[]) {
-    motion = key
+  function after(before: State, s: State, [, key, val]: WorldCommand, events: readonly WorldEvent[]) {
+    motion = roomText(key)
     held = word = ''
     const p = s.havenShift
     if (!p) return
-    if (key === 'pin') word = '红线拴在了' + deps.W.zones[+val][0] + '。带上这张图，到站再核实。'
+    if (key === 'pin') word = '红线拴在了' + deps.W.zones[Number(val)][0] + '。带上这张图，到站再核实。'
     if (key === 'pack') {
       const status = deps.LocalHeat.options(s)
       word =
@@ -113,7 +115,7 @@ export function createHavenRoom(deps: Dependencies) {
     if (key === 'pay' && p.stage === 'cot')
       word =
         '实付 ¥' +
-        val +
+        roomText(val) +
         '。房卡到 ' +
         time.when(deps.Haven.own(s)?.until ?? s.t) +
         (deps.Haven.cot(s)?.plugged ? '，把被卷拉到枕头。' : '，把帘子拉到飘起的纸条。')
@@ -133,7 +135,7 @@ export function createHavenRoom(deps: Dependencies) {
     el.textContent = error
     return true
   }
-  function mount(same: boolean, still: boolean, _tick: number, send: (cmd: string) => void) {
+  function mount(same: boolean, still: boolean, _tick: VenueClock, send: (cmd: string) => void) {
     pause()
     const container = document.querySelector<HTMLElement>('.hv-world')
     if (!container) return

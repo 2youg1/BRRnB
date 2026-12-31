@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import type { WorldState as State, SeedApi } from './state'
 import { D, H, clock } from './calendar.ts'
 import { canvas as roomCanvas, closest, type Send } from './room-elements.ts'
@@ -760,7 +762,7 @@ export function createBarRoom({ W, Mixology, BarPixels, Habits, Hydration, Workl
     }
     return q.guest[1]
   }
-  function view(s: State, { act, row }: { act: Act; row: Act }) {
+  function view(s: State, { act, row }: { act: Act; row: Act }): VenuePage {
     const place = Habits.bars[s.loc]
     if (!place) return ['酒吧', row('nav:habits', '查看酒吧位置')]
     const p = s.barShift,
@@ -966,12 +968,7 @@ export function createBarRoom({ W, Mixology, BarPixels, Habits, Hydration, Workl
       motion = 'nod'
     }
   }
-  function after(
-    old: State,
-    s: State,
-    args: readonly string[],
-    events: readonly { title: string; text: string }[]
-  ) {
+  function after(old: State, s: State, args: WorldCommand, events: readonly { title: string; text: string }[]) {
     const [cmd, key, v] = args
     if (s.barShift?.customer || old.barShift?.customer) {
       served = null
@@ -981,7 +978,7 @@ export function createBarRoom({ W, Mixology, BarPixels, Habits, Hydration, Workl
       const d = beverage(p.id)
       if (!d) return
       const r = cupRecipe(d)
-      motion = key === 'watch' ? r.mix : p.phase === 'paid' && s.barShift ? 'order' : key
+      motion = key === 'watch' ? r.mix : p.phase === 'paid' && s.barShift ? 'order' : roomText(key)
       if (!s.barShift) {
         const away = events.find((e) => e.title === '回过神来')
         if (away) return
@@ -1004,7 +1001,7 @@ export function createBarRoom({ W, Mixology, BarPixels, Habits, Hydration, Workl
     } else if (cmd === 'bar') {
       served = null
       page = 'menu'
-      motion = key === 'mix' ? v : key
+      motion = key === 'mix' ? roomText(v) : key
       if (key === 'take') {
         const q = Mixology.ticket(old)
         if (!q) return
@@ -1426,7 +1423,7 @@ export function createBarRoom({ W, Mixology, BarPixels, Habits, Hydration, Workl
     abort?.abort()
     resize?.disconnect()
   }
-  function mount(same: boolean, still: boolean, _clock: unknown, play: Send) {
+  function mount(same: boolean, still: boolean, _clock: VenueClock, play: Send) {
     pause()
     const stage = document.querySelector<HTMLElement>('.br-stage')
     if (!stage) return

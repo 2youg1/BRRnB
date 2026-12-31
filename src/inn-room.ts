@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type Confirmation } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { CampPixel } from './camp-pixel.ts'
 import { element, canvas as findCanvas, closest } from './room-elements.ts'
@@ -203,11 +205,12 @@ export function createInnRoom(deps: Dependencies) {
     }
     motion = a
   }
-  function after(old: State, s: State, args: string[], events: readonly WorldEvent[]) {
+  function after(old: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
     const c = s.innShift
     if (!c) return
     const r = s.innRoom
-    const [, a, b] = args
+    const a = roomText(args[1]),
+      b = roomText(args[2])
     tried = 0
     number = a === 'call' ? 0 : -1
     motion = a
@@ -261,7 +264,7 @@ export function createInnRoom(deps: Dependencies) {
     if (a === 'lights') say = events.find((e) => e.title.includes('醒来') || e.title === '没睡着')?.text || ''
     if (a === 'wool') say = r.wool ? '盖上了，毛毯的分量一直压到脚背。' : '把毛毯卷起来搁在床尾。'
   }
-  function view(s: State, { act, cash }: Ui) {
+  function view(s: State, { act, cash }: Ui): VenuePage {
     const c = s.innShift,
       r = s.innRoom
     const scene = !c
@@ -1179,7 +1182,7 @@ export function createInnRoom(deps: Dependencies) {
     stop = () => {}
     next = null
   }
-  function confirm(s: State, a: string, b: string) {
+  function confirm(s: State, a: string, b: string): Confirmation {
     if (a === 'door') tried = +b
     return null
   }

@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import { required } from './garage-state.ts'
 import type { WorldEvent } from './state'
 import type { Send } from './room-elements'
@@ -37,15 +39,16 @@ export function createAirwaveRoom(deps: Dependencies) {
     const data = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : undefined
     return data?.pos ? '[data-pos="' + data.pos + '"]' : data?.wave ? '[data-wave="' + data.wave + '"]' : ''
   }
-  function after(old: State, s: State, args: string[], events: WorldEvent[]) {
-    last = args[1]
+  function after(old: State, s: State, args: WorldCommand, events: WorldEvent[]) {
+    last = roomText(args[1])
     hint = events.find((e) => e.title === '电台断讯')?.text || ''
     if (last === 'next') page = -1
     focus = focused()
   }
-  function select(s: State, action: string, n: number) {
-    if (action === 'page' && s.airwave.tickets[n]) {
-      page = +n
+  function select(s: State, action: string, value: string | number) {
+    const n = Number(value)
+    if (action === 'page' && String(value) === String(n) && s.airwave.tickets[n]) {
+      page = n
       last = 'page'
       focus = focused()
       hint = ''
@@ -259,7 +262,7 @@ export function createAirwaveRoom(deps: Dependencies) {
       '</section>'
     )
   }
-  function view(s: State): [string, string] {
+  function view(s: State): VenuePage {
     state = s
     const tickets = s.airwave.tickets
     const archive = page >= 0 && page < tickets.length - 1
@@ -292,7 +295,7 @@ export function createAirwaveRoom(deps: Dependencies) {
         '</div>',
     ]
   }
-  function mount(same: boolean, reduced: boolean, _clock: unknown, fire: Send) {
+  function mount(same: boolean, reduced: boolean, _clock: VenueClock, fire: Send) {
     pause()
     const desk = document.querySelector<HTMLElement>('.aw-desk')
     if (!desk || desk.closest('[inert]')) return

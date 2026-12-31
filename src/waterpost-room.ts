@@ -1,3 +1,5 @@
+import { roomText, type VenuePage, type VenueClock } from './venue-views.ts'
+import type { WorldCommand } from './commands'
 import * as time from './calendar.ts'
 import { CampPixel, type Pixels } from './camp-pixel.ts'
 import { element, type Send } from './room-elements.ts'
@@ -94,7 +96,7 @@ export function createWaterpostRoom(deps: Dependencies) {
     stamped = 0
     birth = performance.now()
   }
-  function view(s: State) {
+  function view(s: State): VenuePage {
     const p = s.waterpostShift
     if (!p) return ['街边小亭', '']
     const weather = deps.W.weather(s)
@@ -213,8 +215,9 @@ export function createWaterpostRoom(deps: Dependencies) {
         [local[s.loc], echoes, model.meter.text || '“走的时候看一眼挂钩，钱包手机别落下。”'][visits++ % 3]
     }
   }
-  function after(old: State, s: State, args: string[]) {
-    nudge = args[1]
+  function after(old: State, s: State, args: WorldCommand) {
+    nudge = roomText(args[1])
+    const hands = roomText(args[2])
     stamped = performance.now()
     held = reply = ''
     const p = s.waterpostShift
@@ -222,11 +225,11 @@ export function createWaterpostRoom(deps: Dependencies) {
     if (nudge === 'fare' && p.fare && !p.hook) reply = cost(s, p.fare) + '。再把包挂到空位。'
     if (nudge === 'place' && old.waterpostShift?.tap && p.ml && !p.spill)
       reply = '换了只手，杯里还剩 ' + p.ml + ' mL。'
-    if (nudge === 'hands' && p.hands === 'w' && (args[2].includes('s') || old.waterpostShift?.hands === 's'))
+    if (nudge === 'hands' && p.hands === 'w' && (hands.includes('s') || old.waterpostShift?.hands === 's'))
       reply = '掌心还留着柚子香。移到暖风下烘干。'
     if (nudge === 'hands' && p.hands === 'd')
       reply =
-        (old.waterpostShift?.hands === 's' || args[2].includes('s') ? '指缝里还有一股柚子香。' : '手烘干了。') +
+        (old.waterpostShift?.hands === 's' || hands.includes('s') ? '指缝里还有一股柚子香。' : '手烘干了。') +
         '把包从钩上取下来。'
   }
   function reject(note: string) {
@@ -670,7 +673,7 @@ export function createWaterpostRoom(deps: Dependencies) {
     if (id === 'push') return 'waterpost:push'
     return ''
   }
-  function mount(same: boolean, still: boolean, _clock: number, dispatch: Send) {
+  function mount(same: boolean, still: boolean, _clock: VenueClock, dispatch: Send) {
     pause()
     const container = document.querySelector<HTMLElement>('.wp-play')
     if (!container) return
