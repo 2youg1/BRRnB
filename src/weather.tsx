@@ -1,30 +1,12 @@
 import { createMemo, createSignal } from 'solid-js'
+import type { Channel, Interval, StationReading, WeatherReport } from './weather-report'
 
-export type Reading = {
-  at: number
-  temp: number
-  feel: number
-  wind: number
-  dir: string
-  gust: number
-  rh: number
-  pressure: number
-  uv: number
-  dew: number
-  precip: number
-  visibility: number
-  sky: string
-  trend: number
-  shelter: string
-  stamp: string
-  regime?: string
-  degrees?: number
-  stationPressure?: number
-  cloud?: number
-}
-
-type WeatherModel = { current: Reading; points: Reading[]; tier: number; zone: string }
-type Channel = 'temp' | 'feel' | 'wind' | 'gust' | 'rh' | 'precip' | 'pressure' | 'uv' | 'visibility' | 'dew'
+type Reading = StationReading & { stamp: string }
+type Estimate = WeatherReport & { stamp: string; issuedAt: string }
+type Sample = Reading | Estimate
+export type WeatherModel = { current: Reading; zone: string } & (
+  { tier: 0 | 1; points: [] } | { tier: 2; points: Reading[] } | { tier: 3; points: Estimate[] }
+)
 type Mode = {
   source: Channel
   label: string
@@ -44,35 +26,28 @@ const modes: Mode[] = [
   { source: 'dew', label: '露点', unit: '°C', decimals: 1 },
 ]
 const number = (n: number, decimals = 1) => n.toFixed(decimals).replace(/\.0$/, '').replace(/^-0$/, '0')
-const value = (n: number, mode: Mode) => number(n, mode.decimals) + (mode.unit ? ' ' + mode.unit : '')
-const change = (n: number) => (n > 0 ? '+' : '') + number(n)
-const clock = (r: Reading) => r.stamp.slice(-5)
-const tick = (n: number) => Array.from({ length: n }, (_, i) => i)
-const angles: Record<string, number> = {
-  北: 0,
-  东北: 45,
-  东: 90,
-  东南: 135,
-  南: 180,
-  西南: 225,
-  西: 270,
-  西北: 315,
+const estimated = (r: Sample): r is Estimate => 'ranges' in r
+const bounds = (r: Sample, key: Channel): Interval => (estimated(r) ? r.ranges[key] : [r[key], r[key]])
+const middle = ([low, high]: Interval) => (low + high) / 2
+function format(r: Sample, key: Channel, decimals = 1) {
+  const [low, high] = bounds(r, key)
+  return low === high ? number(low, decimals) : number(low, decimals) + '～' + number(high, decimals)
 }
-const bearing = (s: string) => angles[s.replace(/风$/, '')] ?? 0
-
-function outlook(r: Reading) {
-  if (r.temp <= -35) return ['极寒', '暂停露天作业。']
-  if (r.sky.includes('冻雨')) return ['冻雨', '挡风玻璃挂冰，动身前给绕路和除冰留些时间。']
-  if (r.feel <= -20) return ['严寒', '风刮得手指发僵。露天活中间找地方暖暖手，过夜前看看取暖包。']
-  if (r.gust >= 13) return ['阵风', '空旷处风急，开尾门前先收好手里的单子。']
-  if (r.sky.includes('雪')) return ['降雪', '雪往车里飘。晾帘子要久一些，装卸时留意地上的湿印。']
-  if (r.feel <= -10) return ['风寒', '到了背风处才好伸手。手机放进内袋，夜里记得把床铺开。']
-  if (r.temp <= 0) return ['低温', '车窗边冷，手机在外面放久了，可用的电会变少。']
-  return ['街面', '风没那么硬了。要出远门，先看看返程时的天色。']
+const value = (r: Sample, mode: Mode, key = mode.source) =>
+  format(r, key, mode.decimals) + (mode.unit ? ' ' + mode.unit : '')
+const change = (n: number) => (n > 0 ? '+' : '') + number(n)
+const clock = (r: Sample) => r.stamp.slice(-5)
+const tick = (n: number) => Array.from({ length: n }, (_, i) => i)
+function reportText(r: Sample) {
+  if (estimated(r)) return [r.regime, r.dir + '，风速约 ' + format(r, 'wind') + ' m/s。']
+  if (r.precip > 0) return ['街面', r.sky === '冻雨' ? '车窗上有细小的冰粒。' : '路灯底下看得见飘落的雨雪。']
+  if (r.visibility < 2) return ['街面', '远处的楼影有些模糊。']
+  if (r.gust >= 13) return ['街面', '路边的招牌被风吹得直响。']
+  if (r.temp <= -20) return ['街面', '呼出的白气一团团散开。']
+  return ['街面', r.shelter + '。']
 }
 
 function Windrose(props: { reading: Reading }) {
-  const angle = () => props.reading.degrees ?? bearing(props.reading.dir)
   return (
     <div class="wx-vane">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -100,7 +75,7 @@ function Windrose(props: { reading: Reading }) {
             西
           </text>
         </g>
-        <g class="wx-swivel" style={{ transform: 'rotate(' + angle() + 'deg)' }}>
+        <g class="wx-swivel" style={{ transform: 'rotate(' + props.reading.degrees + 'deg)' }}>
           <path d="M39 19Q60 9 81 19L72 34Q60 28 48 34Z" fill="#ffc16b" opacity=".18" />
           <path d="M50 18L60 36L70 18L60 22Z" fill="#ffc16b" />
         </g>
@@ -116,8 +91,8 @@ function Windrose(props: { reading: Reading }) {
   )
 }
 
-function Horizon(props: { reading: Reading }) {
-  const wet = () => /[雨雪]/.test(props.reading.sky)
+function Horizon(props: { reading: Sample }) {
+  const wet = () => !estimated(props.reading) && props.reading.precip > 0
   const night = () => clock(props.reading) < '06:00' || clock(props.reading) >= '18:00'
   return (
     <svg class="wx-harbor" viewBox="0 0 108 88" aria-hidden="true">
@@ -125,6 +100,12 @@ function Horizon(props: { reading: Reading }) {
       <circle cx="66" cy="38" r="29" stroke="#628695" fill="none" stroke-dasharray="1 4" />
       <circle cx="66" cy="38" r="20" fill={night() ? '#cee3da' : wet() ? '#abc9db' : '#ffc575'} />
       {night() && <circle cx="74" cy="33" r="16" fill="#285068" />}
+      {estimated(props.reading) && (
+        <g fill="#62899d">
+          <path d="M20 36a9 9 0 0 1 10-9a15 15 0 0 1 29-1a9 9 0 0 1 9 10Z" />
+          <path d="M57 46a7 7 0 0 1 7-7a11 11 0 0 1 21-2a8 8 0 0 1 10 9Z" fill="#90b3bd" />
+        </g>
+      )}
       <g class="wx-air" fill="none" stroke="#9ce0d6" stroke-width="1.4" stroke-linecap="round">
         <path d="M12 28h29a5 5 0 1 0-5-5M2 34h32M19 40h34a5 5 0 1 1-5 5" />
       </g>
@@ -145,11 +126,11 @@ function Horizon(props: { reading: Reading }) {
   )
 }
 
-function plot(samples: Reading[], mode: Mode) {
-  const first = samples.map((r) => r[mode.source])
+function plot(samples: Sample[], mode: Mode) {
+  const first = samples.map((r) => bounds(r, mode.source))
   const compare = mode.comparison
-  const second = compare ? samples.map((r) => r[compare]) : []
-  const readings = first.concat(second)
+  const second = compare ? samples.map((r) => bounds(r, compare)) : []
+  const readings = [...first, ...second].flat()
   const unit = mode.source === 'pressure' || mode.source === 'rh' ? 1 : 0.5
   const low = Math.floor(Math.min(...readings) / unit) * unit
   const high = Math.ceil(Math.max(...readings) / unit) * unit
@@ -160,7 +141,21 @@ function plot(samples: Reading[], mode: Mode) {
   const elapsed = samples[samples.length - 1].at - start || 1
   const x = (i: number) => Math.round((3000 * (samples[i].at - start)) / elapsed) / 10
   const points = (values: number[]) => values.map((v, i) => x(i) + ',' + y(v)).join(' ')
-  return { max, min, x, y, main: points(first), other: points(second) }
+  const envelope = (spans: Interval[]) =>
+    [
+      ...spans.map(([low], i) => x(i) + ',' + y(low)),
+      ...spans.map(([, high], i) => x(i) + ',' + y(high)).reverse(),
+    ].join(' ')
+  return {
+    max,
+    min,
+    x,
+    y,
+    main: points(first.map(middle)),
+    other: points(second.map(middle)),
+    band: envelope(first),
+    comparison: envelope(second),
+  }
 }
 
 export function Weather(props: { model: WeatherModel }) {
@@ -171,16 +166,23 @@ export function Weather(props: { model: WeatherModel }) {
   const archive = () => props.model.tier === 2
   const last = () => (paid() ? props.model.points.length : 0)
   const at = () => Math.min(cursor(), last())
-  const point = (i: number) => (i > 0 ? props.model.points[i - 1] : props.model.current)
+  const point = (i: number): Sample => (i > 0 ? props.model.points[i - 1] : props.model.current)
+  const release = () => (props.model.tier === 3 ? props.model.points[0]?.issuedAt : undefined)
   const extreme = (peak: boolean) => {
-    let result = 0
-    for (let i = 1; i <= last(); i++) {
-      if (peak ? point(i).gust > point(result).gust : point(i).temp < point(result).temp) result = i
+    let result = archive() ? 0 : 1
+    const rank = (i: number) => middle(bounds(point(i), peak ? 'gust' : 'temp'))
+    for (let i = result + 1; i <= last(); i++) {
+      if (peak ? rank(i) > rank(result) : rank(i) < rank(result)) result = i
     }
     return result
   }
   const current = () => point(at())
-  const risk = () => outlook(current())
+  const measured = () => {
+    const r = current()
+    return estimated(r) ? undefined : r
+  }
+  const report = () => reportText(current())
+  const display = (key: Channel, decimals = 1) => format(current(), key, decimals)
   const channel = () => modes[field() < (plus() ? 8 : 4) ? field() : 0]
   const graph = createMemo(() =>
     plot(paid() ? [props.model.current, ...props.model.points] : [props.model.current], channel())
@@ -222,29 +224,40 @@ export function Weather(props: { model: WeatherModel }) {
       </div>
       <div class="wx-summary">
         <div class="wx-reading">
-          <div class="wx-temp">
-            {number(current().temp)}
+          <div class={measured() ? 'wx-temp' : 'wx-temp wx-range'}>
+            {display('temp')}
             <small>°C</small>
           </div>
           <div class="wx-sky">
             <b>{current().sky}</b>
-            {paid() && <span>体感 {number(current().feel)}°</span>}
+            {paid() && <span>体感 {display('feel')}°</span>}
           </div>
         </div>
-        {paid() ? <Windrose reading={current()} /> : <Horizon reading={current()} />}
+        {paid() && measured() ? <Windrose reading={measured()!} /> : <Horizon reading={current()} />}
       </div>
-      <div class="wx-advice">
-        <b>{risk()[0]}</b>
-        <span>{risk()[1]}</span>
-      </div>
+      {(!paid() || !measured()) && (
+        <div class="wx-advice">
+          <b>{report()[0]}</b>
+          <span>{report()[1]}</span>
+        </div>
+      )}
       {paid() && (
         <>
           <div class="wx-loc">
-            {current().regime && <b>{current().regime}</b>}
+            {measured() && <b>{measured()!.regime}</b>}
             {current().shelter}
           </div>
           {last() > 0 && (
             <div class="wx-plot">
+              {release() && (
+                <div class="wx-issue">
+                  <span>{release()} 发布</span>
+                  <span>
+                    <i />
+                    预报范围
+                  </span>
+                </div>
+              )}
               <div class="wx-switch" role="group" aria-label="选择气象指标">
                 {modes.slice(0, plus() ? 8 : 4).map((m, i) => (
                   <button
@@ -264,7 +277,7 @@ export function Weather(props: { model: WeatherModel }) {
                     go(extreme(false))
                   }}
                 >
-                  最低 {number(point(extreme(false)).temp)}°
+                  {archive() ? '最低 ' + format(point(extreme(false)), 'temp') + '°' : '较冷时段'}
                 </button>
                 <button
                   type="button"
@@ -273,24 +286,27 @@ export function Weather(props: { model: WeatherModel }) {
                     go(extreme(true))
                   }}
                 >
-                  阵风峰值 {number(point(extreme(true)).gust)} m/s
+                  {archive() ? '阵风峰值 ' + format(point(extreme(true)), 'gust') + ' m/s' : '风大时段'}
                 </button>
               </div>
-              <div class={channel().source === 'temp' ? 'wx-channel wx-effect' : 'wx-channel'} aria-live="polite">
+              <div
+                class={measured() && channel().source === 'temp' ? 'wx-channel wx-effect' : 'wx-channel'}
+                aria-live="polite"
+              >
                 <span>
                   <i />
-                  {channel().label} <b>{value(current()[channel().source], channel())}</b>
+                  {channel().label} <b>{value(current(), channel())}</b>
                 </span>
-                {channel().source === 'temp' && (
+                {measured() && channel().source === 'temp' && (
                   <span class="wx-drop">
-                    风寒差<b>{change(Number((current().feel - current().temp).toFixed(1)))} °C</b>
+                    风寒差<b>{change(Number((measured()!.feel - measured()!.temp).toFixed(1)))} °C</b>
                   </span>
                 )}
                 {channel().comparison && (
                   <span class="wx-other">
                     <i />
                     {channel().comparison === 'feel' ? '体感' : '阵风'}{' '}
-                    <b>{value(current()[channel().comparison!], channel())}</b>
+                    <b>{value(current(), channel(), channel().comparison)}</b>
                   </span>
                 )}
               </div>
@@ -317,19 +333,16 @@ export function Weather(props: { model: WeatherModel }) {
                         stroke-dasharray="5 4"
                       />
                     )}
-                    {props.model.tier === 3 && (
-                      <defs>
-                        <linearGradient id="skyfill" x1="0" x2="0" y1="0" y2="1">
-                          <stop stop-color="#6fe2ff" stop-opacity=".48" />
-                          <stop offset="1" stop-color="#6585ff" stop-opacity="0" />
-                        </linearGradient>
-                      </defs>
+                    {release() ? (
+                      <>
+                        <polygon class="wx-band" points={graph().band} />
+                        {channel().comparison && (
+                          <polygon class="wx-band wx-compared" points={graph().comparison} />
+                        )}
+                      </>
+                    ) : (
+                      <polygon points={'0,105 ' + graph().main + ' 300,105'} fill="#61e3cb" opacity=".08" />
                     )}
-                    <polygon
-                      points={'0,105 ' + graph().main + ' 300,105'}
-                      fill={props.model.tier === 3 ? 'url(#skyfill)' : '#61e3cb'}
-                      opacity={props.model.tier === 3 ? 1 : 0.08}
-                    />
                     {channel().comparison && <polyline class="wx-line wx-dashed" points={graph().other} />}
                     <polyline class="wx-line wx-solid" points={graph().main} />
                     <line
@@ -344,8 +357,8 @@ export function Weather(props: { model: WeatherModel }) {
                   <i
                     class="wx-probe"
                     style={{
-                      left: graph().x(at()) / 3 + '%',
-                      top: graph().y(current()[channel().source]) / 1.12 + '%',
+                      left: 'clamp(5px, ' + graph().x(at()) / 3 + '%, 100% - 5px)',
+                      top: graph().y(middle(bounds(current(), channel().source))) / 1.12 + '%',
                     }}
                   />
                   <input
@@ -356,11 +369,16 @@ export function Weather(props: { model: WeatherModel }) {
                     step="1"
                     value={stamp(at())}
                     aria-valuetext={
+                      (measured() ? (at() ? '回看 ' : '实况 ') : '预报范围 ') +
                       current().stamp +
                       ' ' +
                       channel().label +
-                      value(current()[channel().source], channel()) +
-                      (channel().source === 'temp' ? ' 体感 ' + current().feel + ' °C' : '')
+                      value(current(), channel()) +
+                      (channel().comparison
+                        ? ' ' +
+                          (channel().comparison === 'feel' ? '体感 ' : '阵风 ') +
+                          value(current(), channel(), channel().comparison)
+                        : '')
                     }
                     onKeyDown={nudge}
                     onInput={(e) =>
@@ -398,32 +416,32 @@ export function Weather(props: { model: WeatherModel }) {
               </div>
             </div>
           )}
-          <div class="wx-stats">
+          <div class={measured() ? 'wx-stats' : 'wx-stats wx-intervals'}>
             <div>
               <span>阵风</span>
-              <b>{number(current().gust)} m/s</b>
+              <b>{display('gust')} m/s</b>
             </div>
             <div>
               <span>相对湿度</span>
-              <b>{number(current().rh, 0)}%</b>
+              <b>{display('rh', 0)}%</b>
             </div>
             <div>
               <span>降水</span>
-              <b>{number(current().precip)} mm/h</b>
+              <b>{display('precip')} mm/h</b>
             </div>
             {plus() && (
               <>
                 <div>
                   <span>紫外线指数</span>
-                  <b>{number(current().uv)}</b>
+                  <b>{display('uv')}</b>
                 </div>
                 <div>
                   <span>能见度</span>
-                  <b>{number(current().visibility)} km</b>
+                  <b>{display('visibility')} km</b>
                 </div>
                 <div>
                   <span>露点</span>
-                  <b>{number(current().dew)}°C</b>
+                  <b>{display('dew')}°C</b>
                 </div>
               </>
             )}
@@ -431,20 +449,20 @@ export function Weather(props: { model: WeatherModel }) {
           {plus() && (
             <div class="wx-pressure">
               <span>
-                海平面气压 <b>{number(current().pressure)} hPa</b>
+                海平面气压 <b>{display('pressure')} hPa</b>
               </span>
-              <span>
-                近 3 小时 <b>{change(current().trend)} hPa</b>
-              </span>
-              {current().stationPressure !== undefined && (
-                <span>
-                  本站气压 <b>{number(current().stationPressure!)} hPa</b>
-                </span>
-              )}
-              {current().cloud !== undefined && (
-                <span>
-                  云量 <b>{number(current().cloud!, 0)}%</b>
-                </span>
+              {measured() && (
+                <>
+                  <span>
+                    近 3 小时 <b>{change(measured()!.trend)} hPa</b>
+                  </span>
+                  <span>
+                    本站气压 <b>{number(measured()!.stationPressure)} hPa</b>
+                  </span>
+                  <span>
+                    云量 <b>{number(measured()!.cloud, 0)}%</b>
+                  </span>
+                </>
               )}
             </div>
           )}

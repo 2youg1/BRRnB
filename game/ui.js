@@ -982,14 +982,15 @@
         },
       }
     }
-    const stamp = (p) => ({ ...p, stamp: date(p.at).md.replace('月', '.').replace('日', '') + ' ' + clock(p.at) })
+    const labelTime = (at) => date(at).md.replace('月', '.').replace('日', '') + ' ' + clock(at)
+    const stamp = (p) => ({ ...p, stamp: labelTime(p.at) })
     return {
       weather: {
         tier,
         current: stamp(W.weather(s)),
         points:
           tier === 3
-            ? W.outlook(s, 2).map(stamp)
+            ? W.outlook(s, 2).map((p) => ({ ...stamp(p), issuedAt: labelTime(p.issued) }))
             : tier === 2
               ? Array.from({ length: Math.min(6, Math.floor(s.t / H)) }, (_, i) =>
                   stamp(W.weather(s, s.t - (i + 1) * H))
