@@ -40,18 +40,18 @@
     const early = !!s.berth && !s.berth.transfer && s.berth.at < deadline
     return { issued, deadline, start, end, early, posted: issued <= s.t && s.t < end }
   }
+  function publicSpell(s) {
+    if (!filing(s).posted) return null
+    const { first, last } = windows(s)
+    return { first, last }
+  }
   function advisory(s) {
     const timing = filing(s)
     if (!timing.posted) return null
     const { first, last, peak } = windows(s)
     const zone = s.loc
-    const local = W.weather(s, (peak - 1) * W.D + 2 * W.H, zone)
-    const cold =
-      W.day(s) < peak - 3
-        ? '晨间低温或低至 ' + Math.max(-45, Math.ceil(local.temp / 5) * 5) + '°C'
-        : W.day(s) <= peak
-          ? stamp(peak) + ' 凌晨局地约 ' + local.temp + '°C'
-          : '最冷时段已过，夜里仍有冰冻'
+    const local = Climate.warning(zone, W.day(s) >= peak - 3)
+    const cold = W.day(s) <= peak ? '预计凌晨低温 ' + local.range : '夜里仍有冰冻'
     const forecast = stamp(first) + ' 至 ' + stamp(last) + ' 持续严寒。' + local.shelter + '，' + cold + '。'
     const cap = '封冻期每 24 小时最高 ¥' + ceiling + '。'
     const registration = timing.early
@@ -185,7 +185,7 @@
     const timing = filing(s)
     if (d > last + 2 || (d < first - visible(s) && !timing.posted)) return ''
     if (d > last) return '封冻解除　旅店房价开始回落'
-    if (d >= peak - 3 && d <= peak) return '市气象台 · 寒潮　' + stamp(peak) + ' 局地 −50°C'
+    if (d >= peak - 3 && d <= peak) return '市气象台 · 寒潮　预计凌晨低温 ' + Climate.warning(s.loc, true).range
     if (d >= first - 1) return '持续严寒　旅店、宿舍按低温调价'
     if (timing.posted)
       return (
@@ -440,11 +440,7 @@
     if (d === first - 2)
       api.note(s, '旅店联合通告', stamp(first) + ' 凌晨起调度供暖。各处按低温调价，急转床每人限用两次。')
     if (d === peak - 3)
-      api.note(
-        s,
-        '市气象台 · 寒潮',
-        stamp(peak) + ' 凌晨，松岭果园局地最低 −50°C。货运、夜间取暖和电池都要受影响。'
-      )
+      api.note(s, '市气象台 · 寒潮', '松岭果园未来几夜气温可能降至 ' + Climate.warning(21, true).range + '。')
     if (d === last + 1) api.note(s, '换班的人', '招待所的房价降了一截。街角的水管还在渗水。')
   }
   function restore(s) {
@@ -749,6 +745,7 @@
     title,
     restore,
     advisory,
+    publicSpell,
     utility,
     held,
     current,

@@ -13,40 +13,38 @@
     if (tier < 2) return result
     const ultra = tier === 3
     const count = ultra ? 14 : 7
-    const temps = series(s, count, (d) => Math.round(W.weather(s, (d - 1) * W.D + 2 * W.H).temp * 10) / 10)
-    const cold = temps.reduce((a, b) => (b.value < a.value ? b : a))
-    const bad = temps.find((p) => p.value <= -34)
-    const ready = s.berth ? W.when(s.berth.ready) + ' 生效' : '办理需八天'
-    result.push({
-      title: '本地凌晨两点 · 未来 ' + temps.length + ' 天',
-      detail: cold.label + ' 最冷' + (bad ? '，' + bad.label + ' 起有强降温' : ''),
-      value: cold.value + '°',
-      series: temps,
-      unit: '°C',
-      go: 'nav:weather:info',
-    })
+    const report = Climate.report(s)
+    function hours(length, hour, field) {
+      return Array.from({ length: Math.min(length, 101 - W.day(s)) }, (_, i) => {
+        const at = (W.day(s) - 1 + i) * W.D + hour * W.H
+        const label = ago(at)
+        if (at <= s.t) return { label, value: W.weather(s, at)[field] }
+        const range = report.estimate(at).ranges[field]
+        return { label, range, value: Math.round((range[0] + range[1]) / 2) }
+      })
+    }
+    function trend(title, rows, go) {
+      const upcoming = rows.filter((r) => r.range)
+      const low = upcoming.length ? upcoming.reduce((a, b) => (b.value < a.value ? b : a)) : null
+      const detail = low ? W.when(report.issued) + ' 发布。' + low.label + ' 预计偏冷。' : '本站实测'
+      const value = low ? low.range.join('～') + '°' : rows[0].value + '°'
+      result.push({ title, detail, value, series: rows, unit: '°C', go })
+    }
+    const temps = hours(count, 3, 'temp')
+    trend('本区凌晨三点 · ' + temps.length + ' 天', temps, 'nav:weather:info')
     if (ultra) {
       const { first } = Winter.windows(s)
       const date = W.day(s)
-      if (first <= date + 13 && date <= first + 8)
+      if (first <= date + 13 && date <= first + 8) {
+        const ready = s.berth ? W.when(s.berth.ready) + ' 生效' : '办理需八天'
         result.push({
           title: '供热切换 · ' + ago((first - 1) * W.D) + ' 凌晨',
           detail: ready + '。' + (s.berth ? '回执只限登记点。' : '散客登记预计暂停九晚。'),
           value: s.berth ? W.zones[s.berth.zone][0] : '查看留位',
           go: 'nav:winter',
         })
-      const winds = series(s, Math.min(7, count), (d) => W.weather(s, (d - 1) * W.D + 8 * W.H).feel)
-      const coldest = winds.reduce((a, b) => (b.value < a.value ? b : a))
-      result.push({
-        title: '开工风冷 · 早八点',
-        detail:
-          coldest.label +
-          ' 风口体感最低。' +
-          (coldest.value < -28 ? '露天作业要分段安排。' : '注意桥面和迎风处。'),
-        value: coldest.value + '°',
-        series: winds,
-        unit: '°C',
-      })
+      }
+      trend('本区早八点 · 风寒体感', hours(7, 8, 'feel'))
     }
     return result
   }

@@ -60,12 +60,14 @@ const close = midnight(peak - 13) + 18 * H
 function warning() {
   const before = at(start, issue - 60, 5)
   assert.equal(Winter.advisory(before), null)
+  assert.equal(Winter.publicSpell(before), null)
   assert.equal(W.winter(before).alert, '')
   const local = act(before, 'wait', 30)
   const q = Winter.advisory(local)
   assert.equal(W.level(local, 'info'), 0)
   assert.equal(q.zone, local.loc)
   assert.equal(q.issued, issue)
+  assert.deepEqual(Winter.publicSpell(local), { first, last })
   assert.equal(q.deadline, close)
   assert.equal(q.start, midnight(first - 1) + 18 * H)
   assert.ok(q.registration.includes(W.when(close)))
@@ -94,7 +96,17 @@ function warning() {
   assert.match(HousePower.delivery(at(elsewhere, availability.ready)), /已到货/)
   assert.match(HousePower.delivery(at(elsewhere, availability.ready + 5 * D)), /退款/)
   assert.match(Winter.advisory(act(paid(local), 'civic', 'auto')).bill, /代扣 ¥1000/)
-  assert.match(W.winter(at(local, midnight(peak - 3), 21)).alert, /−50/)
+  const highland = at(local, midnight(peak - 3), 21)
+  const alert = W.winter(highland).alert
+  assert.match(alert, /寒潮.*预计.*至.*°C/)
+  assert.doesNotMatch(alert, /−50|-50|02:00/)
+  assert.match(Winter.advisory(highland).forecast, /高坡果园.*预计.*至/)
+  assert.doesNotMatch(Winter.advisory(highland).forecast, /−50|-50|02:00/)
+  const latest = act(at(local, midnight(peak - 3) + 6 * H - 60, 21), 'wait', 30)
+  const posted = latest.history.find((r) => r.title === '市气象台 · 寒潮')
+  assert.match(posted.text, /松岭果园.*可能.*至/)
+  assert.doesNotMatch(posted.text, /−50|-50|02:00/)
+  assert.equal(Winter.publicSpell(at(local, midnight(last) + 6 * H)), null)
   assert.equal(Winter.advisory(at(local, midnight(last) + 6 * H)), null)
 }
 function pricing() {
