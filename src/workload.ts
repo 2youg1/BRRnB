@@ -7,7 +7,6 @@ type State = WorldState & {
   physio?: { debt: number; sleep?: readonly number[] }
   sleepQuality?: number
   job?: { type?: string } | null
-  bench?: { a?: unknown }
 }
 type Job =
   number | string | { kind?: string; type?: string; count?: number; zone?: number; academy?: boolean } | undefined

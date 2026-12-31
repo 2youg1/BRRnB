@@ -32,7 +32,7 @@ type SaveRules = {
   Places: { get(id: string): unknown }
   Ledger: { restore(ledger: LedgerState, at: number): void }
   Benefits: Migration
-  Garage: Migration & { model(s: WorldState): string }
+  Garage: Migration & { model(s: WorldState): import('./dock-state').DockVehicle }
   Parking: { impounded(s: LegacySave): boolean }
   Bench: Migration & {
     segments(duration: number): number
@@ -40,10 +40,10 @@ type SaveRules = {
   }
   Hawker: Migration
   Winter: { restore(s: LegacySave): unknown }
-  Cargo: { plan(bed: string, locker: string, count: number, model: string): unknown }
+  Cargo: Pick<typeof import('./cargo-space'), 'plan'>
   Blocks: { hubs: Record<number, { floors: readonly unknown[] }> }
   Academy: { plan(s: WorldState): { zone: number }; valid(shift: Shift): boolean }
-  Faces: { all: Record<string, { kind?: string; chapters?: { choices: unknown[] }[] }> }
+  Faces: Pick<import('./people').FacesApi, 'all'>
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -340,15 +340,15 @@ export function createSaveRules(rules: SaveRules) {
     }
     for (const [id, actions] of Object.entries(state.faces || {})) {
       if (!known(id)) return false
-      const p = Faces.all[id]
-      if (!Array.isArray(actions) || actions.length > (p.chapters?.length || 1)) return false
+      const p = Faces.all[Number(id)]
+      if (!Array.isArray(actions) || actions.length > ('chapters' in p ? p.chapters.length : 1)) return false
       if (
         actions.some(
           (entry, j) =>
             !recorded(entry.at) ||
             !Number.isInteger(entry.index) ||
             entry.index < 0 ||
-            entry.index >= (p.chapters?.[j].choices.length || 2) ||
+            entry.index >= ('chapters' in p ? p.chapters[j].choices.length : 2) ||
             typeof entry.reply !== 'string'
         )
       )

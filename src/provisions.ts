@@ -5,6 +5,7 @@ import { H, end } from './calendar.ts'
 import { reachableFlask } from './luggage.ts'
 import { assertRule as assert } from './rejection.ts'
 import { createCatalog, type CatalogServices } from './provisions-catalog.ts'
+import type { Nutrients } from './nutrition'
 import type { createPantry } from './pantry'
 const supplies = Schema.Struct({
   goods: Schema.Record(Schema.String, Schema.Struct({ qty: positive })),
@@ -33,7 +34,7 @@ type Batch = {
 type Api = {
   note(this: void, s: State, title: string, text: string): void
   advance(this: void, s: State, min: number, kind?: 'handling'): void
-  eat(s: State, name: string, meal: { entry: Good & { water?: number } }): void
+  eat(s: State, name: string, meal: { entry: Good & { water?: number; nutrients: Nutrients } }): void
   pay(s: State, name: string, cost: number): void
 }
 type Services = CatalogServices & {
@@ -176,7 +177,7 @@ export function createProvisions(services: Services) {
       ? '食袋装不下，还要减 ' + Math.ceil((weight - capacity(s) - extra) / 100) / 10 + ' kg。'
       : ''
   }
-  function receive(s: State, entry: Pick<Good, 'id' | 'days'>, n: number) {
+  function receive(s: State, entry: { id: string; days?: number }, n: number) {
     const { id, days } = entry
     if (days) services.Pantry.receive(services.Pantry.ensure(s), s.t, id, n, days)
     else if (id === 'd02') s.items.cup = true
@@ -447,13 +448,15 @@ export function createProvisions(services: Services) {
       services.Pantry.openBottle(s, lot, left)
     } else if (!unique.has(id)) assert(take(s, id), '已经用完了。')
     if (serve) {
+      const { nutrients } = serve
+      assert(nutrients, '餐牌对不上，请再确认一遍。')
       const water = powderWater(serve)
       if (water && fluid(s) < 0.55) {
         const flask = reachableFlask(s)
         assert(flask?.sips, '水龙头没水。')
         flask.sips--
       }
-      api.eat(s, entry.name, { entry: water ? { ...serve, water } : serve })
+      api.eat(s, entry.name, { entry: { ...serve, nutrients, ...(water && { water }) } })
     }
     advance(s, op.minutes, key === 'wind' ? 'handling' : undefined)
     if (s.failure) return

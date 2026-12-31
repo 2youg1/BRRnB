@@ -25,7 +25,7 @@ type Road = {
 }
 type State = KitchenState & {
   vendor?: VendorState
-  forecourtShift?: { booking?: VendorBooking; to?: number; route?: Road }
+  forecourtShift?: { booking?: VendorBooking; to?: number; route?: Road | null }
   tender?: string
 }
 type Entry = VendorState['book'][number]

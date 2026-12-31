@@ -43,15 +43,19 @@ export type Freight = {
   gross: number
   delay: number
   open: number
-  type: string
   stow?: 'sealed' | DockStep[]
   route?: MeteredRoute
   roadSpent?: number
   loadSpent?: number
-  key?: import('./grocer-state').SupplyKey
-  priority?: number
-  qty?: number
-}
+} & (
+  | { type: 'supply'; key: import('./grocer-state').SupplyKey; priority: number; qty: number }
+  | {
+      type: 'fish' | 'clean' | 'lock' | 'move' | 'local' | 'print' | 'icebox' | 'outer'
+      key?: never
+      priority?: never
+      qty?: never
+    }
+)
 export type WorkCab = Cab
 export type BenchState = {
   command: string
@@ -84,7 +88,7 @@ export type WorkApi = {
   advance(this: void, s: WorkState, min: number): void
   energy(s: WorkState, n: number, app: string): void
   note(this: void, s: WorkState, title: string, message: string): void
-  work(s: WorkState, min: number, command: string, a: string | number): void
+  work(s: WorkState, min: number, command: string, a: string | number | null): void
   L: { earn(l: WorkState['l'], id: string, label: string, amount: number, due: number): boolean }
   seedAt: SeedApi['at']
 }

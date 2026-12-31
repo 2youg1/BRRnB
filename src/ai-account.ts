@@ -121,7 +121,7 @@ export function createAIAccount(deps: Dependencies) {
       (s.mode === 'city' && !s.journey && !s.cooking && !deps.Venues.active(s) && !s.vendor?.shift)
     )
   }
-  function appeal(s: State, at: number, api: Actions) {
+  function appeal(s: State, at: number, api: Pick<Actions, 'assert' | 'note'>) {
     api.assert(canRead(s) && deps.W.power(s).usable, '现在不能发邮件。')
     const box = mail(s)
     const thread = box.at(-1)
@@ -132,7 +132,7 @@ export function createAIAccount(deps: Dependencies) {
     api.note(s, '申诉已发送', '给 Misanthropic 的邮件已发出，副本留在手机里。')
   }
   const replyAt = (thread: Thread) => (thread.sent ?? NaN) + reviewTime
-  function deliver(s: State, api: Actions) {
+  function deliver(s: State, api: Pick<Actions, 'note'>) {
     if (!s.aiAccount?.mail) return
     for (const thread of s.aiAccount.mail) {
       if (thread.sent === undefined || thread.delivered || s.t < replyAt(thread)) continue
@@ -242,7 +242,7 @@ export function createAIAccount(deps: Dependencies) {
             : '手指还搁在键盘上，眼睛有些酸。'
     return { ...q, reply }
   }
-  function night(s: State, nightStartSec: number, api: Actions) {
+  function night(s: State, nightStartSec: number, api: Pick<Actions, 'note' | 'seedAt'>) {
     const a = s.aiAccount
     const r = a?.m
     if (

@@ -548,7 +548,8 @@ export function createKitchen(services: Services) {
           : ''
     return { fee: 9, min, reason: reason || payment(s, 9), qty: Math.min(180, 360 - cells) }
   }
-  function act(s: State, cmd: string, a: string, b: string, api: Api): boolean {
+  function act(s: State, cmd: string, a: string, value: string | number | null | undefined, api: Api): boolean {
+    const b = String(value ?? '')
     if (cmd !== 'kitchen') return false
     const { note, advance } = api
     if (s.cooking) return services.Stove.work(s, a, b, api)

@@ -47,18 +47,7 @@ type Vacancy = {
   listing: Listing
   until: number
 }
-type Freight = {
-  id: string
-  count: number
-  from: number
-  to: number
-  type: string
-  deadline: number
-  open: number
-  cost: number
-  key: string
-  qty: number
-}
+import type { Freight } from './work-state'
 type Ui = { row(cmd: string, title: string, value: string, fee: string, icon: string): string }
 type Dependencies = {
   Blocks: { hubs: Record<number, { name: string; floors: Floor[] }>; here(s: State, z: number): number }

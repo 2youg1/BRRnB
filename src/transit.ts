@@ -1,3 +1,4 @@
+import type { Motion } from './clock'
 import { clock, D, day, end } from './calendar.ts'
 import { assertRule } from './rejection.ts'
 import type { SeedApi, WorldState } from './state'
@@ -75,8 +76,8 @@ type Actions = {
   assert(ok: unknown, message: string): asserts ok
   index(v: Value): number
   note(s: State, name: string, text: string): void
-  timed(s: State, field: 'travelMinutes', min: number, load?: number[]): void
-  advance(s: State, min: number, tag?: string, load?: number[]): void
+  timed(s: State, field: 'travelMinutes', min: number, load?: Motion): void
+  advance(s: State, min: number, tag?: string, load?: Motion): void
   pay(s: State, name: string, amount: number): void
 }
 type Dependencies = {
@@ -410,7 +411,7 @@ export function createTransit(deps: Dependencies) {
     else if (where === 'warm') s.warming = true
     else s.walking = where
     try {
-      const load = rush ? [0.76, 0.46, 0.53] : undefined
+      const load: Motion | undefined = rush ? [0.76, 0.46, 0.53] : undefined
       if (u.kind !== 'stroll') api.timed(s, 'travelMinutes', min, load)
       else if (deps.Streetside.plan(s, u.which).loop) {
         const stop = Math.min(end, s.t + min * 60),

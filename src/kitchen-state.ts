@@ -2,6 +2,7 @@ import * as Schema from 'effect/Schema'
 import type { DeepMutable, Mutable } from 'effect/Types'
 import { natural, positive } from './grocer-state.ts'
 import type { createProvisions } from './provisions'
+import type { Nutrients } from './nutrition'
 import type { MealBox } from './platform-state'
 const { Struct, optional, Literal, Literals } = Schema
 export const names = { tap: '店里冲泡', van: '停车电煮', pan: '露天小炒', pot: '露天炖煮', bench: '借灶' }
@@ -91,7 +92,7 @@ export type CookingApi = {
   note(this: void, s: State, title: string, text: string): void
   advance(this: void, s: State, minutes: number, activity?: 'handling'): void
   counter(s: State, title: string, fee: number): void
-  eat(s: State, label: string, options: { entry: { grams: number; taste: number } }): void
+  eat(s: State, label: string, options: { entry: { grams: number; taste: number; nutrients: Nutrients } }): void
 }
 export type Facilities = {
   Provisions: Provisions

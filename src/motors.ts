@@ -17,6 +17,7 @@ type Dependencies = {
 }
 type Detail = Record<string, [string, string, string[], boolean] | [string, string]>
 
+type Settlement = Pick<Actions, 'assert' | 'note' | 'L'>
 export function createMotors(deps: Dependencies) {
   const desk = (s: State) => s.loc === 0 || s.loc === 4
   const opens = (s: State) => s.t % 86400 >= 28800 && s.t % 86400 < 64800
@@ -293,7 +294,7 @@ export function createMotors(deps: Dependencies) {
     row.motorKey = u.id
     u.trial = { bond: row.id, brake: false, notch: 0, road: 0 }
   }
-  function refund(s: State, u: MotorsShift, api: Actions) {
+  function refund(s: State, u: MotorsShift, api: Settlement) {
     const old = s.l.entries.find((row) => row.id === u.trial?.bond)
     api.assert(
       old?.motorKey === u.id &&
@@ -483,7 +484,7 @@ export function createMotors(deps: Dependencies) {
       order: '',
     }
   }
-  function leave(s: State, api: Actions, text: string) {
+  function leave(s: State, api: Settlement, text: string) {
     const u = required(s.motorsShift)
     if (u.trial) refund(s, u, api)
     if (s.garage) s.garage.review = null
@@ -648,7 +649,7 @@ export function createMotors(deps: Dependencies) {
     if (!p.odor) return { at: s.t + days * 86400, part: 'floor' }
     return null
   }
-  function tick(s: State, api: Actions) {
+  function tick(s: State, api: Settlement) {
     const u = s.motorsShift
     const endTrial =
       u?.trial &&

@@ -66,7 +66,8 @@ export function createPantry(services: Services) {
   const bounded = (n: number) => Math.max(0, Math.min(1, n))
   const whole = (n: number) => Number.isSafeInteger(n) && n >= 0
   const order = (a: Lot, b: Lot) => a.until - b.until || a.id - b.id
-  const byLabel = (a: Lot, b: Lot) =>
+  type Label = { id: string | number; printed?: number }
+  const byLabel = (a: Label, b: Label) =>
     (a.printed || Infinity) - (b.printed || Infinity) || String(a.id).localeCompare(String(b.id))
   const shortLife = (s: State, t = s.t) =>
     1 + (((services.WorldSeed.at(s.seed, 17 * Math.floor(t / D), 'pantry.days') % 3) + 3) % 3)

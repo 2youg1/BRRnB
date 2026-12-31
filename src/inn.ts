@@ -317,7 +317,7 @@ export function createInn(deps: Dependencies) {
           ? '手机还连着共享充电宝。'
           : ''
   }
-  function charge(s: State, elapsed: number, api: Actions) {
+  function charge(s: State, elapsed: number, api: Pick<Actions, 'note'>) {
     const r = room(s)
     if (!r || r.plug < 0) return
     const problem = socket(s, r.plug)
@@ -409,7 +409,7 @@ export function createInn(deps: Dependencies) {
     }
     s.l.entries[s.l.entries.length - 1].inn = { side: c.side, ticket }
   }
-  function checkout(s: State, api: Actions, late = false) {
+  function checkout(s: State, api: Pick<Actions, 'note' | 'L'>, late = false) {
     const r = booked(s)
     const ticket = r.ticket ? s.l.entries[ledgerIndex(s.l.entries, r.ticket)] : undefined
     check(!r.ticket || ticket, '找不到这张押金小票。')
@@ -444,7 +444,7 @@ export function createInn(deps: Dependencies) {
     if (s.innShift) s.innShift = { zone: r.zone, stage: 'receipt', id: r.id }
     delete s.innRoom
   }
-  function settle(s: State, api: Actions) {
+  function settle(s: State, api: Pick<Actions, 'note' | 'L'>) {
     if (s.innRoom?.alarm && typeof s.innRoom.alarm === 'object' && s.innRoom.alarm.at <= s.t)
       s.innRoom.alarm = null
     if (s.innRoom && (s.t >= s.innRoom.until || s.t >= winterEnd || s.mode === 'end')) checkout(s, api, true)

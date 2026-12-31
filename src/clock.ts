@@ -3,7 +3,7 @@ import { tickContact } from './freight-call.ts'
 import { Stories } from './stories.ts'
 import type { Incident, LedgerEntry, LedgerState, WorldState } from './state'
 
-type Motion = readonly [back: number, hand: number, focus: number]
+export type Motion = readonly [back: number, hand: number, focus: number]
 type Minutes = 'workMinutes' | 'travelMinutes'
 type Note = (s: WorldState, title: string, text: string) => void
 type Reading = (s: WorldState) => number
@@ -68,7 +68,12 @@ type ClockRules<P> = Record<Hourly | Completion, { tick: Tick<P> }> & {
 
 const future = (value: number | undefined, now: number) => (value !== undefined && value > now ? value : Infinity)
 
-export function createClock<P extends ClockBase>(base: P, rules: ClockRules<P>) {
+export function createClock<P extends ClockBase>(
+  base: P,
+  rules: ClockRules<
+    NoInfer<P> & { advance(s: WorldState, min: number, activity?: string, load?: Motion): void; settle: Update }
+  >
+) {
   const { L, note, soreness, temperature } = base
   const physical = { ...base, advance, settle }
   const { issues, extra, power } = rules

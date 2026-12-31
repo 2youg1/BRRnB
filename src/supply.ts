@@ -12,6 +12,7 @@ import {
   type SupplyState,
 } from './grocer-state.ts'
 type Shipment = SupplyState['transit'][number]
+import type { Freight } from './work-state'
 type SupplyJob = {
   id: string
   name: string
@@ -275,7 +276,7 @@ export function createSupply(services: Services) {
       ...best,
       gross,
       cost: 35,
-      type: 'supply',
+      type: 'supply' as const,
       count: 2,
       open: 6,
       close: 17,
@@ -292,17 +293,13 @@ export function createSupply(services: Services) {
       pro: false,
     }
   }
-  function dispatch(s: State, j: SupplyJob & { type: string }) {
+  function dispatch(s: State, j: Freight) {
     if (j.type === 'supply') remove(s, j.key, j.from, j.qty)
   }
-  function putBack(s: State, j: SupplyJob & { type: string }) {
+  function putBack(s: State, j: Freight) {
     if (j.type === 'supply' && s.supply) s.supply.bins[id(j.key, j.from)] += j.qty
   }
-  function receive(
-    s: State,
-    j: SupplyJob & { type: string },
-    note: (s: State, title: string, body: string) => void
-  ) {
+  function receive(s: State, j: Freight, note: (s: State, title: string, body: string) => void) {
     if (j.type !== 'supply' || !s.supply) return
     const p = s.supply
     p.bins[id(j.key, j.to)] += j.qty

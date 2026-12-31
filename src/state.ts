@@ -301,6 +301,7 @@ export type WorldState = Wardrobe & {
   workZone?: number
   linqin?: FeedProgress
   lodging?: string
+  tailgateOpen?: boolean
   refueling?: boolean
   parked?: boolean
   cat?: StreetCatState

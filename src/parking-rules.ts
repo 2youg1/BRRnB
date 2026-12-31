@@ -289,7 +289,7 @@ export function createParking(deps: Dependencies) {
     }
     return p
   }
-  function arrive(s: State, from: number, api: Actions) {
+  function arrive(s: State, from: number | null, api: Actions) {
     delete s.campBay
     if (!vehicle(s)) return
     const p = ensure(s)
@@ -751,7 +751,7 @@ export function createParking(deps: Dependencies) {
     if (!keepDelay) p.delay = 0
     p.position = ''
   }
-  function wake(s: State, kind: string, api: Actions, reason: string, blocked = false, ticket?: ParkingTicket) {
+  function wake(s: State, kind: string, api: Actions, reason = '', blocked = false, ticket?: ParkingTicket) {
     if (kind === 'lot' && vehicle(s)) {
       assertRule(ticket?.due != null, '还没有这张休息泊位收据。')
       const p = ensure(s)

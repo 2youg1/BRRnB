@@ -101,7 +101,7 @@ export function createAskDesk(deps: Dependencies) {
     const answer = reply(s, k, b)
     return deps.AIAccount.quote(s, k, answer.chat)
   }
-  function act(s: State, k: Provider, b: unknown, api: Actions) {
+  function act(s: State, k: string, b: unknown, api: Actions) {
     api.assert(party(k) && Boolean(s.mode === 'city'), '还不能在这里提问。')
     api.assert(!busy(s), busy(s))
     api.assert(clean(b), blocked)

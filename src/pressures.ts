@@ -223,7 +223,7 @@ function draw(seed: Seed, rand: SeedApi['at']) {
 }
 const catalog = (s: State) => s.pressureTable || []
 const current = (s: State, e: Pressure) => s.t >= e.at && s.t < e.until
-const has = (s: State, key: string) => catalog(s).some((e) => e.key === key && current(s, e))
+export const hasPressure = (s: State, key: string) => catalog(s).some((e) => e.key === key && current(s, e))
 const active = (s: State) =>
   catalog(s)
     .filter((e) => current(s, e))
@@ -294,5 +294,5 @@ export function createPressures(info: (s: State) => number) {
     return head + future
   }
 
-  return Object.freeze({ draw, valid, has, active, recent, view, tick, types })
+  return Object.freeze({ draw, valid, has: hasPressure, active, recent, view, tick, types })
 }

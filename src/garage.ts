@@ -7,6 +7,7 @@ import { interior } from './cargo-space.ts'
 import { assertRule } from './rejection.ts'
 import { D } from './calendar.ts'
 
+type Payment = Pick<Actions, 'assert' | 'L' | 'note' | 'pay'>
 type Dependencies = {
   M: MotorpoolApi
   WorldSeed: SeedApi
@@ -24,7 +25,7 @@ type Dependencies = {
     ready(s: State, action: string, id?: string): boolean
     discount(s: State, id: string, cap: number): number
     handoff(s: State, id: string): GarageData['seep'] | null
-    tick(s: State, api: Actions): void
+    tick(s: State, api: Payment): void
   }
   Energy?: { arrived(s: State): void; link(s: State, ui: Ui): string }
   Retrofit?: { swap(s: State): void }
@@ -317,7 +318,7 @@ export function createGarage(deps: Dependencies) {
     if (!debt.length) return Infinity
     return p.retry ? Math.min(p.retry, debt.find((r) => r.at > p.retry - D)?.at ?? Infinity) : debt[0].at
   }
-  function creditPayment(s: State, api: Actions, money: number, manual: boolean) {
+  function creditPayment(s: State, api: Payment, money: number, manual: boolean) {
     const loan = s.garage?.loan
     assertRule(s.garage && loan?.count)
     if (money) {
@@ -348,7 +349,7 @@ export function createGarage(deps: Dependencies) {
                 : '下期 ' + stamp(due(s)) + '。')
       )
   }
-  function collect(s: State, api: Actions) {
+  function collect(s: State, api: Payment) {
     if (due(s) > s.t) return
     creditPayment(s, api, Math.min(arrears(s), deps.Ledger.mobile(s.l)), false)
   }
@@ -424,7 +425,7 @@ export function createGarage(deps: Dependencies) {
     assertRule(q && q.gross !== undefined)
     return q
   }
-  function tick(s: State, api: Actions) {
+  function tick(s: State, api: Payment) {
     const g = s.garage
     if (!g) return
     if (g.review && g.review.at !== s.t) g.review = null
@@ -451,7 +452,7 @@ export function createGarage(deps: Dependencies) {
     deps.Motors?.tick(s, api)
   }
 
-  function withhold(s: State, api: Actions, at: number, id = '', net = 0) {
+  function withhold(s: State, api: Payment, at: number, id = '', net = 0) {
     const g = s.garage
     const loan = g?.loan
     if (!g || !loan) return

@@ -166,7 +166,7 @@ export function createAcademy(services: Services) {
     }
   }
 
-  function act(s: State, cmd: string, a: string | number, b: string | null, api: Api) {
+  function act(s: State, cmd: string, a: string | number | null, b: string | null, api: Api) {
     const { index } = api
     if (cmd === 'academy') {
       const j = plan(s)
@@ -178,7 +178,7 @@ export function createAcademy(services: Services) {
       return
     }
     const p = s.shift
-    const pick = index(a)
+    const pick = a == null ? -1 : index(a)
     assert(cmd === 'patrol' && p?.academy && p.zone === zone && s.loc === zone, '今晚没有领到这张夜班工牌。')
     assert(pick === 0 || pick === 1, '请在巡更簿上选一种交接方式。')
     assert(s.t >= p.day * D + H / 2 && !(s.punches || []).some((q) => q.day === p.day), '这张夜班工牌已经过期。')

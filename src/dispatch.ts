@@ -301,7 +301,7 @@ export function createDispatch(deps: Dependencies) {
     )
     return '　' + name + '停派至 ' + dayStamp(until) + '。'
   }
-  function age(s: State, api: Actions) {
+  function age(s: State, api: Pick<Actions, 'note'>) {
     if (s.t % H) return
     const book = (s.access ??= { soil: 0 })
     const dirtyBefore = dirty(s)
