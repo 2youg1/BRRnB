@@ -446,7 +446,7 @@ export function createCurb(deps: Dependencies) {
     const strip = element(site, '.cb-stores')
     const info = element(site, '.cb-legend')
     const detail = info.textContent
-    const person = element(strip, '.cb-walker')
+    const person = required(strip.querySelector('svg.cb-walker'))
     const approach = (read: HTMLElement | null) => {
       if (!read || person.parentElement === read) return
       const before = person.getBoundingClientRect()
@@ -458,7 +458,7 @@ export function createCurb(deps: Dependencies) {
       const after = person.getBoundingClientRect()
       const x = before.left - after.left,
         y = before.top - after.top
-      const moving = element(person, '.cb-step')
+      const moving = required(person.querySelector('g.cb-step'))
       moving.classList.toggle('cb-left', x > 0)
       if (document.body.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches)
         return

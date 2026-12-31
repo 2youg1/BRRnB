@@ -11,7 +11,6 @@ export function element(root: ParentNode, selector: string) {
 export function closest(target: EventTarget | null, selector: string) {
   return target instanceof Element ? target.closest<HTMLElement>(selector) : null
 }
-export type RoomCommand = readonly [string, ...(string | number)[]]
 export type Send = (command: string) => void
 export type Box = { x: number; y: number; w: number; h: number }
 
