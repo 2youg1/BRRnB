@@ -36,10 +36,6 @@ export function boxOnline(s: Sources) {
   const op = s.cooking
   return !!s.provisions?.cells && !(op && typeof op === 'object' && 'kind' in op && op.kind === 'cell')
 }
-export function canVent(s: Sources, live: boolean) {
-  const c = connections(s)
-  return c.independent ? boxOnline(s) && c.motor && c.free : live
-}
 export function useBox(s: Sources, seconds: number, blower: number, consume: boolean) {
   const p = s.provisions
   if (seconds <= 0 || !p || !s.fitout || !boxOnline(s)) return 0

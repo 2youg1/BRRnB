@@ -165,7 +165,7 @@ function createVehicle(): VehicleRenderer {
           cup: drinkLight(scene),
           wet: boots ? [...xyz(pos(boots) as [number, number, number]), t.dampness] : [0, 0, 0, 0],
           seconds: 0,
-          fan: 0,
+          motor: t.motor,
         }
         signature = id
       }

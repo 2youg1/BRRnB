@@ -290,21 +290,23 @@ export function fittings({ part, box, ball, rod, tube, bolt, ribs, pose, mark, b
         [0.1, 0.139, black],
       ])
         tube(0, 0, z, r, z > 0.1 ? 0.012 : 0.115, c, 6, rotX(pi / 2))
-      for (let j = 0; j < 6; j++) {
-        const a = (j * pi) / 3
-        box(
-          Math.cos(a) * 0.055,
-          Math.sin(a) * 0.055,
-          0.146,
-          0.079,
-          0.037,
-          0.008,
-          '787d77',
-          33,
-          0.004,
-          rotZ(a + 0.33)
-        )
-      }
+      if (power.spinning) tube(0, 0, 0.146, 0.097, 0.008, steel, 36, rotX(pi / 2))
+      else
+        for (let j = 0; j < 6; j++) {
+          const a = (j * pi) / 3
+          box(
+            Math.cos(a) * 0.055,
+            Math.sin(a) * 0.055,
+            0.146,
+            0.079,
+            0.037,
+            0.008,
+            '787d77',
+            33,
+            0.004,
+            rotZ(a + 0.33)
+          )
+        }
       tube(0, 0, 0.15, 0.025, 0.015, steel, 6, rotX(pi / 2))
       for (let j = -4; j <= 4; j++)
         box(0, j * 0.022, 0.158, 2 * Math.sqrt(0.0111 - (j * 0.022) ** 2), 0.005, 0.005, iron, 6)

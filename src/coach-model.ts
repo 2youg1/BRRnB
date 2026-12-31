@@ -48,6 +48,7 @@ export type CoachEnergy = {
   watts?: number
   working?: boolean
   fan?: boolean
+  spinning?: boolean
 }
 type Motion = { piece: CoachItem; turn: number; lift: number; amount: number }
 export type CoachScene = {

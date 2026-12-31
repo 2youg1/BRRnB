@@ -125,6 +125,15 @@ vec4 shade(vec3 p, vec3 n, vec3 tex, vec3 coord, vec4 paint, vec3 origin) {
       c += vec3(.17, .15, .12) * (1. - smoothstep(.005, .014, min(abs(band.x - .095), abs(band.y - .095))));
     }
   }
+  if (tag == 36) {
+    float radius = length(uv.xz);
+    float reveal = 1. - smoothstep(.84, 1., radius);
+    float drift = motion.x * 29. + 1.8 * radius;
+    float blades = cos(6. * (atan(uv.z, uv.x) - drift));
+    float blur = motion.y >= 10. ? .024 : .15;
+    float sweep = clamp(.36 / max(.18, radius) + blades * blur, 0., 1.);
+    c = mix(vec3(.026, .03, .036), c * .93, reveal * sweep);
+  }
   if (tag == 24) {
     c *= .67 + .32 * noise(area * vec2(3.4, 205.)) + .19 * grain + .14 * stain;
   }

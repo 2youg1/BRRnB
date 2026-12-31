@@ -1,4 +1,5 @@
-import { boxOnline, canVent, heating } from './fit-energy.ts'
+import type { CabinAirApi } from './cabin-air'
+import { boxOnline, heating } from './fit-energy.ts'
 import { types } from '../prototypes/cabin/layout.js'
 import { unit, type Fitting, type Furniture } from './coachwork.ts'
 import type { DockBoard, DockBox, DockDeck, DockKit, DockVehicle } from './dock-state'
@@ -46,7 +47,7 @@ export type Truck = Furniture &
   Conditions &
   Readonly<{
     fitout?: FitPlan
-    fan: boolean
+    motor: ReturnType<CabinAirApi['motor']>
     dampness: number
     portable: boolean
     grade: { amount: number; blend: number; frost: number }
@@ -111,7 +112,8 @@ export function truck(
   board: DockBoard | null,
   badge: string,
   emblem: string,
-  grade: Truck['grade']
+  grade: Truck['grade'],
+  motor: Truck['motor']
 ): Truck {
   const { layout, freight } = survey(s, paint.type, board)
   const parts = s.retrofit?.installed
@@ -122,7 +124,7 @@ export function truck(
     grade,
     dampness: Math.min(1, (s.cabin?.water ?? 0) / 100),
     portable: boxOnline(s),
-    fan: canVent(s, !!s.retrofit?.power) && !!s.cabinAir?.fan && !['none', 'off'].includes(s.cabinAir.fan),
+    motor,
     contents: {
       cup: !!s.items?.cup,
       flask: !!s.items?.flask,

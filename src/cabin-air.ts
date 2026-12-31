@@ -11,7 +11,7 @@ import {
   type CabinClock,
   type CabinState as State,
 } from './cabin-air-state.ts'
-import { canVent, connections, heating, useBox } from './fit-energy.ts'
+import { connections, heating, useBox } from './fit-energy.ts'
 import { handedOver, powerStatus, shops, vehicleLot, workshopOpen } from './vehicle-power.ts'
 import { heaterModes } from './retrofit.ts'
 import {
@@ -181,7 +181,16 @@ export function createCabinAir(deps: Dependencies) {
     if (deps.notes(s) < rig.fee * 100 && !deps.chargeable(s)) return '手机无法付款，现钞不够。'
     return ''
   }
-  const fan = (s: State) => fanPower(read(s), observe(s), canVent(s, reserve(s) > 0), occupied(s))
+  function motor(s: State, wired = connections(s)) {
+    const a = s.cabinAir
+    if (!a || a.fan === 'none') return 0
+    const live = !fanIssue(s, wired, wired.independent ? 0 : reserve(s, a))
+    return fanPower(a, observe(s), live, occupied(s))
+  }
+  function fan(s: State) {
+    const wired = connections(s)
+    return wired.independent && !wired.free ? 0 : motor(s, wired)
+  }
   function site(s: State, t = s.t): Site {
     const zone = vehicleZone(s)
     if (noCar(s) || s.transit || s.journey || s.airTow || !depot(zone)) return outside
@@ -313,7 +322,8 @@ export function createCabinAir(deps: Dependencies) {
     const insulate =
       (i.floor ? (spread ? 4 : 1) : 0) + (i.pane ? 3 : 0) + (i.liner ? 2 : 0) + (i.seal && !loose ? 3 : 0)
     const availableNow = reserve(s)
-    const blower = fanPower(read(s), c, canVent(s, availableNow > 0), true)
+    const wiring = connections(s)
+    const blower = fanPower(read(s), c, !fanIssue(s, wiring, availableNow), true)
     const wanted = heating(s, at) && !blocked(s) && availableNow > 0 ? heat(s, at) : 0
     const elapsed = bound((at - s.t) * 2, 1, 900)
     const { watts, fanPower: house } = allocation(
@@ -322,7 +332,7 @@ export function createCabinAir(deps: Dependencies) {
       wanted,
       elapsed,
       availableNow,
-      connections(s).independent ? 0 : blower
+      wiring.independent ? 0 : blower
     )
     const flow = house + useBox(s, elapsed, blower, false)
     const p = conditions(s, c, w, watts, flow, blower)
@@ -461,7 +471,7 @@ export function createCabinAir(deps: Dependencies) {
     const seen = a.fan !== 'none'
     const { state, usable, houseIssue, wiring, issue } = power(s, a)
     const motor = fanPower(a, c, !issue, occupied(s))
-    const noFlow = motor >= 4 && !wiring.free
+    const noFlow = motor >= 4 && wiring.independent && !wiring.free
     const heatIssue = r?.installed.unit && r.mode !== 'off' ? houseIssue || blocked(s) : ''
     const heater = r?.installed.unit ? (heatIssue ? '停机' : heaterModes[r.mode]) : '未安装'
     const house = houseIssue || Math.floor((100 * usable) / (unit * state.capacity)) + '% 可用'
@@ -599,6 +609,7 @@ export function createCabinAir(deps: Dependencies) {
     reserve,
     supply,
     heat,
+    motor,
     fan,
   })
 }

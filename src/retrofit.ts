@@ -44,6 +44,7 @@ type Dependencies = {
       shortfall: string
     }
     blocked(s: State): string
+    motor(s: State): number
     reserve(s: State): number
     reset(s: State): void
     swap(s: State): void
@@ -125,7 +126,7 @@ export function createRetrofit(deps: Dependencies) {
       return {
         bonus: 0,
         draw,
-        text: deps.air.reserve(s) > 0 ? '排风面板仍通电。' : '',
+        text: deps.air.motor(s) > 0 ? '排风面板仍通电。' : '',
         air: 0,
         heater: false,
       }
