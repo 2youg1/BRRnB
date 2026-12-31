@@ -520,13 +520,16 @@
     const p = s.platform
     api.advance(s, v.seconds / 60, 'handling')
     if (s.failure) return
-    const issue = receiveIssue(s, v.kind, v.lines)
+    const bed = v.lines.find((line) => bulky(line.id))
+    let issue = receiveIssue(s, v.kind, v.lines)
+    if (!issue && bed) issue = Fabrics.buy(s, bed.id)
     if (issue) {
       api.note(s, record(v, '放回柜中'), issue)
       return
     }
     p.orders = p.orders.filter((q) => q.id !== v.id)
     for (const line of v.lines) {
+      if (line === bed) continue
       if (v.kind === 'meal') {
         const row = {
           id: ++p.serial,
@@ -538,8 +541,6 @@
         }
         Pantry.handling(s, row, v)
         p.food.push(row)
-      } else if (bulky(line.id)) {
-        Fabrics.buy(s, line.id)
       } else if (line.days) {
         const lot = Pantry.receive(Pantry.ensure(s), v.placed, line.id, line.qty, line.days)
         Pantry.handling(s, lot, v)
@@ -551,7 +552,6 @@
       v.lines.map((l) => l.name + ' × ' + l.qty).join('、') +
         (v.kind === 'meal' ? (v.hotUntil > s.t ? '。盒底还热着。' : '。隔着袋子摸了摸，已经凉了。') : '。')
     )
-    return true
   }
   function act(s, cmd, a, b, api) {
     if (cmd !== 'platform') return false

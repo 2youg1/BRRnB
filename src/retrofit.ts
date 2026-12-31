@@ -1,7 +1,6 @@
 import { connections, heating, timerSeconds } from './fit-energy.ts'
-import { checkClearance } from './fitout.ts'
+import { mountIssue } from './fitout.ts'
 import { assertRule } from './rejection.ts'
-import { validate } from '../prototypes/cabin/layout.js'
 import { H } from './calendar.ts'
 import type { BatteryOffer, HousePowerApi } from './house-power.ts'
 import {
@@ -271,6 +270,11 @@ export function createRetrofit(deps: Dependencies) {
     return null
   }
   function complete(s: State, a: WorkshopAction, rail?: BatteryRail) {
+    const mounting = a === 'cell' || a === 'remount'
+    if (mounting) {
+      const problem = mountIssue(s, rail)
+      assertRule(!problem, problem)
+    }
     const r = (s.retrofit ??= issued(s))
     if (a === 'unit-new') {
       r.fresh = true
@@ -296,13 +300,7 @@ export function createRetrofit(deps: Dependencies) {
       r.mode = a
       if (a === 'off') delete r.preheatUntil
     }
-    if (s.fitout && (a === 'cell' || a === 'remount')) {
-      s.fitout.pack = r.rail !== 'tail'
-      assertRule(!s.fitout.links.heat || s.fitout.pack, '暖器专线还接在壁座上。')
-      const problem = validate(s.fitout)
-      assertRule(!problem, problem)
-      checkClearance(s)
-    }
+    if (mounting && s.fitout) s.fitout = { ...s.fitout, pack: r.rail !== 'tail' }
   }
   function valid(s: State): boolean {
     if (s.heaterRun !== undefined || !deps.power.valid(s)) return false
@@ -337,7 +335,7 @@ export function createRetrofit(deps: Dependencies) {
       (r.installed.unit || (r.mode === 'off' && !r.ice && !r.lint))
     )
   }
-  return { plan, enter, finish, tick, swap, valid, offer, complete, air, damp }
+  return { plan, enter, finish, tick, swap, valid, offer, mountIssue, complete, air, damp }
 }
 
 export type RetrofitApi = ReturnType<typeof createRetrofit>

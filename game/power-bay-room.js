@@ -419,7 +419,8 @@
   function view(s) {
     const m = model(s)
     current = m
-    const back = m.r && !m.r.paid ? '<button class="pb-back" data-go="retrofit:leave">撤回</button>' : ''
+    const back =
+      m.r && P.canWithdraw(s, m.r) ? '<button class="pb-back" data-go="retrofit:leave">撤回</button>' : ''
     const label = m.loc + ' · ' + m.name
     const notice = hints(m)
     return [

@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
 
+  const { replaceBedding } = require('../src/fitout.ts')
   const stock = {
     jacket: ['加绒外套', 169, 'coat', '聚酯纤维抓绒 · 网眼里布', 270, 5, 0.8, 1.6, 0.36, 0.36],
     quilted: ['旧式棉袄', 89, 'coat', '纯棉面布 · 棉絮填充 · 双排扣', 530, 7, 1.72, 0.43, 0.88, 0.61],
@@ -79,12 +80,13 @@
       s.gear[id] = true
     } else if (x.form === 'coat') change(s, id)
     else {
-      if (s.fitout) s.fitout.items = s.fitout.items.filter((o) => o.t !== 'mat')
-      s.bed = x.form
+      const problem = replaceBedding(s, x.form)
+      if (problem) return problem
       s.bedding = id
       delete s.items.bag
       if (s.cabin) s.cabin.bedding = 0
     }
+    return ''
   }
   function valid(s) {
     return (

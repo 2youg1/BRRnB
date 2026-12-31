@@ -14,7 +14,8 @@ import {
   type FitType,
   type FitPlan,
 } from './fit-space.ts'
-import type { VehiclePowerState } from './vehicle-power'
+import { installedRail, type BatteryRail, type VehiclePowerState } from './vehicle-power.ts'
+import type { Bedding } from './handling'
 import type { WorldState } from './state'
 import { assertRule } from './rejection.ts'
 
@@ -69,17 +70,16 @@ export const inUse = (s: WorldState, id: string) =>
     ({ t }) => Object.hasOwn(goods, t) && goods[t as keyof typeof goods] === id
   )
 const foldItem: (item: FitItem) => FitItem = folded
-const socket = (s: CabinOwner) => !!s.retrofit?.installed.cell && s.retrofit.rail !== 'tail'
 export function currentPlan(s: CabinOwner): FitPlan {
-  return s.fitout ?? { ...V.empty(), pack: socket(s) }
+  return s.fitout ?? { ...V.empty(), pack: installedRail(s) === 'wall' }
 }
 
 const fact = (message: string) =>
   message.replace(/[，。](先把|试试|移高|往高处|加密|换个|给固定点).*/, '').replace(/。$/, '')
-function issue(s: CabinOwner, plan: FitPlan): string {
+function issue(s: CabinOwner, plan: FitPlan, rail = installedRail(s) ?? undefined): string {
   const invalid = V.validate(plan)
   if (invalid) return fact(invalid)
-  if (plan.pack !== socket(s)) return '驻车电源座位置不符'
+  if (plan.pack !== (rail === 'wall')) return '驻车电源座位置不符'
   if (!packedCorrectly(plan)) return '箱内物件有误'
   if (plan.boxed?.some((x) => x.t === 'mug') && s.kitchen?.boxes?.some((b) => b.bowl === 'd32'))
     return '碗里还盛着饭'
@@ -102,7 +102,27 @@ function issue(s: CabinOwner, plan: FitPlan): string {
   for (const kind of Object.keys(stock.counts) as FitFix[]) {
     if (!product(s, supplies[kind])) return '工具袋里没有' + fasteners[kind].name
   }
-  return fact(gearConflict('thin', s.bed, s.locker, s.retrofit?.rail, plan))
+  return fact(gearConflict('thin', s.bed, s.locker, rail, plan))
+}
+
+export function replaceBedding(s: CabinOwner, bed: Extract<Bedding, 'roll' | 'upright' | 'folded'>) {
+  if (s.fitout) {
+    const mat = s.fitout.items.find((item) => item.t === 'mat')
+    const plan = mat ? removeItem(s.fitout, mat.id) : s.fitout
+    const problem = issue({ ...s, bed }, plan)
+    if (problem) return problem + '。'
+    if (plan.items.length) s.fitout = plan
+    else delete s.fitout
+  }
+  s.bed = bed
+  return ''
+}
+
+export function mountIssue(s: CabinOwner, rail: BatteryRail = 'wall') {
+  if (!s.fitout) return ''
+  if (rail === 'tail' && s.fitout.links.heat) return '暖器专线还接在壁座上。'
+  const reason = issue(s, { ...s.fitout, pack: rail === 'wall' }, rail)
+  return reason ? reason + '。' : ''
 }
 
 export function validFitout(s: CabinOwner) {

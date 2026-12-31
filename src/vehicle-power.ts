@@ -137,7 +137,7 @@ export function powerStatus(s: VehiclePowerState) {
 
 export type PowerStatus = ReturnType<typeof powerStatus>
 
-export function installedRail(s: VehiclePowerState): BatteryRail | null {
+export function installedRail(s: Pick<VehiclePowerState, 'retrofit'>): BatteryRail | null {
   if (!s.retrofit?.installed?.cell) return null
   return s.retrofit.rail ?? 'wall'
 }

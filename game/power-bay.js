@@ -227,11 +227,16 @@
     api.note(s, name, message)
     p.done = true
   }
+  const canWithdraw = (s, p) => !p.paid || (!p.done && mounts(p.a) && !!Retrofit.mountIssue(s, p.side))
   function sign(s, p, api) {
     ok(p.checked, '还没勾选施工项目。')
     const q = quote(s, p.a, p.distance)
     ok(q && !q.reason && q.fee === p.fee && q.min === p.min, q?.reason || '报价已变，请重开单。')
     const a = p.a
+    if (mounts(a)) {
+      const problem = Retrofit.mountIssue(s, p.side)
+      ok(!problem, problem)
+    }
     if (deliveries.includes(a)) {
       HousePower.act(s, a, api)
       if (counter(a)) {
@@ -296,7 +301,7 @@
       ok(false, q?.reason || '先量车、核对铭牌和工单。')
     }
     if (cmd === 'leave' && empty) {
-      ok(!p.paid || p.done, '师傅还没交车。')
+      ok(p.done || canWithdraw(s, p), '师傅还没交车。')
       delete s.retrofitShift
       return
     }
@@ -621,6 +626,7 @@
     route,
     mobile,
     mounts,
+    canWithdraw,
     span,
     tol,
     marks,

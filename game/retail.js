@@ -200,13 +200,17 @@
     if (s.failure) return
     for (const { gear } of q.lines) if (gear) Pantry.ensure(s)[gear] = true
     for (const { id, gear, field, qty, units, name, vehicle } of q.lines) {
-      if (Object.hasOwn(Fabrics.catalog, id)) Fabrics.buy(s, id)
-      else if (id === 'liner') s.liner = true
+      if (Object.hasOwn(Fabrics.catalog, id)) {
+        const problem = Fabrics.buy(s, id)
+        api.assert(!problem, problem)
+      } else if (id === 'liner') s.liner = true
       else if (field === 'meals') Pantry.add(s, qty * units, 'local')
       else if (field === 'heat') s.heat += qty * units
       else if (!gear) s.items[field] = true
-      if (id === 'tool') s.locker = 'rear'
-      if (field === 'bed' || id === 'tool') checkClearance(s)
+      if (id === 'tool') {
+        s.locker = 'rear'
+        checkClearance(s)
+      }
       api.note(
         s,
         '取货单',
