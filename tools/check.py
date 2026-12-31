@@ -21,8 +21,8 @@ def check_tree():
     relative = {f.relative_to(ROOT).as_posix() for f in files}
     expect(sorted(required - relative), [], "missing files")
     expect(len({s.casefold() for s in relative}), len(relative), "case collision")
-    legacy = sorted(name for name in relative if name.startswith(("game/", "src/", "native/")) and name.endswith((".js", ".jsx", ".mjs", ".cjs")))
-    expect(legacy, [], "JavaScript outside test tools")
+    legacy = sorted(name for name in relative if name.startswith(("game/", "src/", "native/", "tools/", "prototypes/")) and name.endswith((".js", ".jsx", ".mjs", ".cjs")))
+    expect(legacy, [], "JavaScript source")
     modules = {name for name in relative if name.startswith("src/") and name.endswith((".ts", ".tsx")) and not name.endswith(".d.ts")}
     queue = ["src/main.ts", "src/core.ts", "src/babylon.ts", "src/core.test.ts"]
     reachable = set()
@@ -52,7 +52,7 @@ def check_tree():
             raise ValueError(f"document name: {rel}")
         if rel.parts[0] in {"game", "tools"} and path.suffix in {".js", ".css", ".ts", ".mts"} and not re.fullmatch(r"[a-z0-9-]+\.[a-z]+", path.name):
             raise ValueError(f"module name: {rel}")
-        if rel.parts[0] == "tools" and path.suffix == ".js" and re.search(r"(^test-|tests?\.)", path.name) and not path.name.endswith("-test.js"):
+        if rel.parts[0] == "tools" and path.suffix in {".ts", ".mts"} and path.name != "test.ts" and re.search(r"(^test-|tests?\.)", path.name) and not path.name.endswith("-test.ts"):
             raise ValueError(f"unregistered test: {rel}")
         if path.suffix not in textfiles and path.name not in {"LICENSE", "NOTICE", ".editorconfig", ".gitignore", ".gitattributes"}:
             continue

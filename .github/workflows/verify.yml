@@ -42,7 +42,7 @@ jobs:
           bun run check
           bun run fmt:check
           bun run test
-          bun prototypes/cabin/layout-test.js
+          bun prototypes/cabin/layout-test.ts
       - name: Compare winter outcomes and restored checkpoints
         if: matrix.suite == 'replay'
         run: bun run replay
