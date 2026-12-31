@@ -1,72 +1,89 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { PowerEntry } from '../src/vehicle-power'
+import { required } from './service.ts'
+import { jsonCopy as clone, rawStep, restored as restoreSave } from './service.ts'
+import { runtime } from './game.ts'
+import * as bay from './power-bay-service.ts'
+import { transact } from './motors-service.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import type { WorldState as State } from '../src/core'
+import type { WorldCommand as Command } from '../src/core'
 const { Disruption, PowerBayRoom, Purse } = runtime
-const bay = require('./power-bay-service.ts')
-const { transact } = require('./motors-service.ts')
-const { through } = require('./follow-route.ts').default
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = runtime
 const { H, D } = W
-const clone = (s) => JSON.parse(JSON.stringify(s))
 const status = HousePower.status
-const offer = Retrofit.offer
-const view = (s) => {
+function offer(s: State, a: 'order-rent') {
+  const q = required(Retrofit.offer(s, a))
+  assert.ok('ready' in q && q.a === a)
+  return q
+}
+function refund(s: State) {
+  const q = required(Retrofit.offer(s, 'return'))
+  assert.ok('refund' in q && q.a === 'return')
+  return q.refund
+}
+const view = (s: State) => {
   PowerBayRoom.select(s, 'bin', 'cells')
   return [Retrofit.view(s), ...PowerBayRoom.menu(s, 'cells').map((item) => item.title)].join(' ')
 }
-const record = (s, type) => s.l.entries.findLast((r) => r.housePower?.action === type)
-function step(s, ...cmd) {
+function record(s: State, type: string) {
+  const rows: PowerEntry[] = s.l.entries
+  return required(rows.findLast((r) => r.housePower?.action === type))
+}
+function step(s: State, ...cmd: Command) {
   const before = clone(s)
   const r = bay.play(s, ...cmd)
-  const msg = [...cmd, W.when(s.t), s.loc, r.error, r.s.failure].join(' ')
+  const msg = JSON.stringify([...cmd, W.when(s.t), s.loc, r.error, r.s.failure])
   assert.equal(r.error, undefined, msg)
   assert.equal(r.s.failure, '', msg)
   assert.deepEqual(before, clone(s), msg)
   assert.ok(W.validSave(clone(r.s)), msg)
-  assert.deepEqual(W.restore(clone(r.s)), clone(r.s), msg)
-  assert.deepEqual(clone(bay.play(W.restore(before), ...cmd).s), clone(r.s), msg)
+  assert.deepEqual(restoreSave(clone(r.s)), clone(r.s), msg)
+  assert.deepEqual(clone(bay.play(restoreSave(before), ...cmd).s), clone(r.s), msg)
   return r.s
 }
-const fit = (s, a) => step(s, 'retrofit', a)
-function refuse(s, ...cmd) {
+const fit = (s: State, a: string) => step(s, 'retrofit', a)
+function refuse(s: State, ...cmd: unknown[]) {
   const before = clone(s)
-  const r = W.step(s, ...cmd)
-  assert.ok(r.error, cmd.join('/'))
+  const r = rawStep(s, ...cmd)
+  assert.ok(r.error, JSON.stringify(cmd))
   assert.doesNotMatch(r.error, /undefined|cannot read|is not a function/i)
   assert.deepEqual(r.events, [])
   assert.equal(r.s, s)
   assert.deepEqual(before, clone(s))
 }
-function corrupt(s, action, patch) {
+function corrupt(s: State, action: string, patch: (r: PowerEntry) => void) {
   const copy = clone(s)
-  patch(record(copy, action), copy)
-  assert.equal(W.validSave(copy), false, action + ' ' + patch)
+  patch(record(copy, action))
+  assert.equal(W.validSave(copy), false, action + ' ' + String(patch))
 }
 function open(seed = 2030) {
   const s = W.begin(seed, 'start', { savings: 3000, months: 2 })
   return step(step(step(s, 'opening', 'skip'), 'leave'), 'opening', 'skip')
 }
-function time(s, t, loc = s.loc) {
+function time(s: State, t: number, loc = s.loc) {
   const v = clone(s)
   Object.assign(v, { t, lastMeal: t, lastRest: t, loc, schedule: [] })
   Supply.tick(v)
   assert.ok(W.validSave(clone(v)), W.when(t))
   return v
 }
-function take(s) {
+function take(s: State) {
   const order = status(s).order
-  const pickup = time(s, order.ready, order.zone)
-  const q = offer(pickup, 'collect')
+  const pickup = time(s, required(order).ready, required(order).zone)
+  const q = required(Retrofit.offer(pickup, 'collect'))
+  assert.ok('total' in q && q.a === 'collect')
   const delivered = fit(pickup, 'collect')
-  assert.equal(q.total, order.total)
-  assert.equal(q.deposit, order.deposit)
-  assert.equal(q.fee + order.paid, order.total)
+  assert.equal(q.total, required(order).total)
+  assert.equal(q.deposit, required(order).deposit)
+  assert.equal(q.fee + required(order).paid, required(order).total)
   assert.equal(delivered.l.cash, pickup.l.cash - 100 * q.fee)
   assert.equal(delivered.t, pickup.t + q.min * 60)
   assert.ok(!status(delivered).order)
-  assert.equal(status(delivered).pack.at, delivered.t)
-  assert.equal(delivered.retrofit.power, (HousePower.capacity(delivered) * 7) / 10)
+  assert.equal(required(status(delivered).pack).at, delivered.t)
+  assert.equal(required(delivered.retrofit).power, (HousePower.capacity(delivered) * 7) / 10)
   refuse(delivered, 'retrofit', 'collect')
   return delivered
 }
@@ -77,12 +94,12 @@ assert.equal(HousePower.capacity(boot), 0)
 assert.equal(status(boot).pack, null)
 assert.match(view(boot), /预订新驻车电池/)
 assert.match(view(boot), /不含电池/)
-const q = offer(boot, 'order-rent')
+const q = required(offer(boot, 'order-rent'))
 assert.deepEqual([q.total, q.fee, q.deposit, q.min, q.zone], [1960, 180, 1200, 15, 0])
 const order = fit(boot, 'order-rent')
 const pending = status(order).order
-assert.equal(pending.ready, q.ready)
-assert.equal(pending.until, q.ready + 5 * D)
+assert.equal(required(pending).ready, q.ready)
+assert.equal(required(pending).until, q.ready + 5 * D)
 assert.equal(order.t - boot.t, 15 * 60)
 assert.equal(order.l.cash, boot.l.cash - 18000)
 assert.equal(order.l.notes, boot.l.notes)
@@ -99,7 +116,7 @@ assert.equal(cancelled.l.cash, boot.l.cash - 2000)
 assert.equal(cancelled.l.notes, boot.l.notes)
 assert.equal(status(cancelled).order, null)
 refuse(cancelled, 'retrofit', 'cancel')
-const expired = time(order, pending.until, 2)
+const expired = time(order, required(pending).until, 2)
 refuse(expired, 'retrofit', 'collect')
 expired.p.charge = 0
 const voided = fit(expired, 'cancel')
@@ -114,34 +131,35 @@ assert.equal(mixed.l.notes, boot.l.notes)
 assert.equal(mixed.l.cash, boot.l.cash - 2000)
 assert.equal(record(mixed, 'cancel').channel, 'mix')
 corrupt(order, 'order', (r) => {
+  assert.ok(r.housePower?.action === 'order')
   r.housePower.ready -= D
 })
 corrupt(order, 'order', (r) => {
-  r.housePower.zone = 7
+  required(r.housePower).zone = 7
 })
 corrupt(order, 'order', (r) => {
   delete r.housePower
 })
 corrupt(order, 'order', (r) => {
-  r.amount = -100
+  Object.assign(r, { amount: -100 })
 })
 corrupt(mixed, 'cancel', (r) => {
-  r.notes -= 200
+  Object.assign(r, { notes: required(r.notes) - 200 })
 })
 corrupt(mixed, 'cancel', (r) => {
-  r.housePower.source = 'pay0'
+  Object.assign(required(r.housePower), { source: 'pay0' })
 })
 corrupt(mixed, 'cancel', (r) => {
-  r.amount += 100
+  Object.assign(r, { amount: r.amount + 100 })
 })
 const mounted = fit(order, 'cell')
-assert.equal(mounted.retrofit.power, 0)
+assert.equal(required(mounted.retrofit).power, 0)
 assert.equal(HousePower.capacity(mounted), 0)
 refuse(mounted, 'retrofit', 'charge')
-refuse(time(order, pending.ready), 'retrofit', 'collect')
-refuse(time(mounted, pending.ready - 60), 'retrofit', 'collect')
-refuse(time(mounted, pending.ready, 4), 'retrofit', 'collect')
-refuse(time(mounted, pending.ready + 10 * H), 'retrofit', 'collect')
+refuse(time(order, required(pending).ready), 'retrofit', 'collect')
+refuse(time(mounted, required(pending).ready - 60), 'retrofit', 'collect')
+refuse(time(mounted, required(pending).ready, 4), 'retrofit', 'collect')
+refuse(time(mounted, required(pending).ready + 10 * H), 'retrofit', 'collect')
 const old = fit(mounted, 'unit')
 const fresh = fit(mounted, 'unit-new')
 assert.equal(old.l.cash - fresh.l.cash, 15800)
@@ -152,9 +170,9 @@ assert.equal(W.validSave({ ...clone(mounted), retrofit: { ...mounted.retrofit, p
 assert.equal(Retrofit.plan(old, 'heat', 240).draw, 0)
 assert.match(Retrofit.plan(old, 'heat', 240).text, /空着/)
 const rental = take(old)
-const end = status(rental).pack.until
+const end = required(status(rental).pack).until
 assert.equal(end, rental.t + 30 * D)
-assert.equal(rental.retrofit.power, 1260)
+assert.equal(required(rental.retrofit).power, 1260)
 assert.equal(status(rental).deposit, q.deposit)
 assert.equal(HousePower.capacity(rental), 1800)
 assert.equal(rental.l.cash, boot.l.cash - (q.total + 109 + 122) * 100)
@@ -163,23 +181,23 @@ refuse(rental, 'garage', 'review', 'sell')
 for (const action of ['order-rent', 'order-new', 'order-used', 'upgrade', 'cancel'])
   refuse(rental, 'retrofit', action)
 corrupt(rental, 'collect', (r) => {
-  r.housePower.zone = 4
+  required(r.housePower).zone = 4
 })
 corrupt(rental, 'collect', (r) => {
-  r.amount += 300
+  Object.assign(r, { amount: r.amount + 300 })
 })
 corrupt(rental, 'collect', (r) => {
-  r.housePower.source = 'pay0'
+  Object.assign(required(r.housePower), { source: 'pay0' })
 })
 corrupt(rental, 'collect', (r) => {
-  r.housePower.lot++
+  required(r.housePower).lot++
 })
 const charged = fit(rental, 'charge')
-assert.equal(charged.retrofit.power, 1800)
+assert.equal(required(charged.retrofit).power, 1800)
 const expiring = time(rental, end - H)
 assert.equal(Retrofit.plan(expiring, 'heat', 60).draw, 60)
 assert.equal(Retrofit.plan(expiring, 'heat', 61).draw, 0)
-const finish = time(rental, end - offer(expiring, 'charge').min * 60)
+const finish = time(rental, end - required(Retrofit.offer(expiring, 'charge')).min * 60)
 refuse(finish, 'retrofit', 'charge')
 const stopped = time(rental, end)
 assert.equal(status(stopped).live, false)
@@ -196,56 +214,58 @@ for (const place of HousePower.shops) {
   assert.equal(back.t - here.t, 35 * 60)
   assert.equal(back.l.cash, here.l.cash + 120000)
   assert.equal(back.l.notes, here.l.notes)
-  assert.equal(back.retrofit.power, 0)
-  assert.equal(back.retrofit.mode, 'off')
+  assert.equal(required(back.retrofit).power, 0)
+  assert.equal(required(back.retrofit).mode, 'off')
   assert.equal(status(back).deposit, 0)
   assert.equal(status(back).pack, null)
   assert.equal(HousePower.exitIssue(back), '')
   refuse(back, 'retrofit', 'return')
   refuse(back, 'retrofit', 'charge')
   corrupt(back, 'return', (r) => {
-    r.housePower.zone = 5
+    required(r.housePower).zone = 5
   })
   corrupt(back, 'return', (r) => {
-    r.amount += 100
+    Object.assign(r, { amount: r.amount + 100 })
   })
   corrupt(back, 'return', (r) => {
-    r.housePower.source = 'pay0'
+    Object.assign(required(r.housePower), { source: 'pay0' })
   })
 }
 const stranded = time(stopped, end, 3)
 stranded.p.charge = 0
-assert.ok(Ledger.post(stranded.l, 'clear', '提款耗尽', -stranded.l.cash, stranded.t, -stranded.l.notes, 'mix'))
+assert.ok(
+  Ledger.post(stranded.l, 'clear', '提款耗尽', -stranded.l.cash, stranded.t, -required(stranded.l.notes), 'mix')
+)
 assert.equal(stranded.l.cash, 0)
-assert.equal(offer(stranded, 'return').refund, 1110)
+assert.equal(refund(stranded), 1110)
 const courier = fit(stranded, 'return')
 assert.equal(courier.t - stranded.t, 110 * 60)
 assert.equal(courier.l.cash, 111000)
-assert.equal(courier.retrofit.power, 0)
+assert.equal(required(courier.retrofit).power, 0)
 assert.equal(courier.l.notes, 0)
 assert.equal(status(courier).pack, null)
 refuse(courier, 'retrofit', 'return')
 corrupt(courier, 'return', (r) => {
-  r.amount = 120000
+  Object.assign(r, { amount: 120000 })
 })
 corrupt(courier, 'return', (r) => {
-  r.housePower.desk = true
+  Object.assign(required(r.housePower), { desk: true })
 })
 const missing = clone(stranded)
 missing.garage = transact(step(boot, 'garage', 'review', 'sell'), 'sell', undefined, step).garage
 delete missing.retrofit
-assert.equal(offer(missing, 'return').refund, 1110)
+assert.equal(refund(missing), 1110)
 const recovery = bay.play(missing, 'retrofit', 'return')
 assert.equal(recovery.error, undefined)
 assert.equal(HousePower.exitIssue(recovery.s), '')
 assert.ok(HousePower.valid(recovery.s))
 const again = fit(fit(rental, 'return'), 'order-rent')
-assert.equal(again.retrofit.power, 0)
+assert.equal(required(again.retrofit).power, 0)
 assert.equal(HousePower.capacity(again), 0)
 assert.equal(again.l.cash, boot.l.cash - (760 + 109 + 122 + 180) * 100)
 const second = take(again)
 assert.equal(second.l.cash, boot.l.cash - (760 + 109 + 122 + 1960) * 100)
-assert.equal(second.retrofit.power, 1260)
+assert.equal(required(second.retrofit).power, 1260)
 const mixedRental = take(step(old, 'wallet', 'paper'))
 assert.equal(record(mixedRental, 'collect').notes, -10000)
 const restored = fit(mixedRental, 'return')
@@ -253,44 +273,44 @@ assert.equal(restored.l.notes, 10000)
 assert.equal(restored.l.cash, boot.l.cash - (760 + 109 + 122) * 100)
 assert.equal(record(restored, 'return').notes, 10000)
 assert.equal(record(restored, 'return').channel, 'mix')
-const box = { getAnimations: () => [], animate: () => {} }
-globalThis.document = { querySelector: () => box }
+const box = { innerHTML: '', getAnimations: () => [], animate: () => {} }
+Object.assign(globalThis, { document: { querySelector: () => box } })
 Purse.pulse(mixedRental, restored, false, (n) => '¥' + n / 100)
 assert.match(box.innerHTML, /现钞 ¥100<br>扫码 ¥1100/)
 Purse.pulse(paper, mixed, false, (n) => '¥' + n / 100)
 assert.match(box.innerHTML, /现钞 ¥100<br>扫码 ¥60/)
 Purse.pulse(boot, paper, false, (n) => '¥' + n / 100)
 assert.match(box.innerHTML, /现钞 ¥100<br>扫码 ¥80/)
-delete globalThis.document
+Reflect.deleteProperty(globalThis, 'document')
 const paid = fit(boot, 'cell')
 const used = take(fit(paid, 'order-used'))
 const bought = take(fit(paid, 'order-new'))
 assert.equal(HousePower.capacity(used), 1440)
 assert.equal(HousePower.capacity(bought), 1800)
-assert.equal(used.retrofit.power, 1008)
-assert.equal(fit(used, 'charge').retrofit.power, 1440)
+assert.equal(required(used.retrofit).power, 1008)
+assert.equal(required(fit(used, 'charge').retrofit).power, 1440)
 assert.equal(bought.l.cash, paid.l.cash - 489000)
 assert.equal(used.l.cash, paid.l.cash - 248000)
 assert.equal(status(used).deposit, 0)
-assert.equal(status(bought).pack.until, 0)
+assert.equal(required(status(bought).pack).until, 0)
 assert.ok(status(time(bought, W.end - 6 * H)).live)
 refuse(used, 'retrofit', 'order-new')
 refuse(bought, 'retrofit', 'upgrade')
 refuse(bought, 'retrofit', 'return')
 const trade = fit(used, 'upgrade')
-assert.equal(status(trade).pack.kind, 'used')
-assert.equal(status(trade).order.total, 3890)
+assert.equal(required(status(trade).pack).kind, 'used')
+assert.equal(required(status(trade).order).total, 3890)
 assert.equal(HousePower.capacity(trade), 1440)
 const keep = fit(trade, 'cancel')
 assert.equal(keep.l.cash, used.l.cash - 2000)
 assert.equal(HousePower.capacity(keep), 1440)
 assert.deepEqual(status(keep).pack, status(used).pack)
 const revised = take(fit(keep, 'upgrade'))
-assert.equal(status(revised).pack.kind, 'new')
+assert.equal(required(status(revised).pack).kind, 'new')
 assert.equal(HousePower.capacity(revised), 1800)
-assert.equal(revised.retrofit.power, 1260)
+assert.equal(required(revised.retrofit).power, 1260)
 assert.equal(revised.l.cash, keep.l.cash - 389000)
-assert.equal(revised.t - status(fit(keep, 'upgrade')).order.ready, 85 * 60)
+assert.equal(revised.t - required(status(fit(keep, 'upgrade')).order).ready, 85 * 60)
 refuse(revised, 'retrofit', 'upgrade')
 const sold = transact(step(revised, 'garage', 'review', 'sell'), 'sell', undefined, step)
 assert.equal(Garage.model(sold), 'none')
@@ -302,79 +322,79 @@ const upgraded = take(fresh)
 for (const [s, lint, ice] of [
   [upgraded, 70, 0],
   [rental, 100, 1],
-]) {
+] as const) {
   const run = clone(s)
   Retrofit.enter(run, 'heat', 100)
   run.t += 100 * 60
   Retrofit.finish(run)
-  assert.equal(run.retrofit.lint, lint)
-  assert.equal(run.retrofit.power, 1160)
+  assert.equal(required(run.retrofit).lint, lint)
+  assert.equal(required(run.retrofit).power, 1160)
   run.t = Math.ceil(run.t / H) * H
-  Object.assign(run.cabin, { glass: -4, water: 76, frost: 76 })
+  Object.assign(required(run.cabin), { glass: -4, water: 76, frost: 76 })
   Retrofit.tick(run)
-  assert.equal(run.retrofit.ice, ice)
+  assert.equal(required(run.retrofit).ice, ice)
 }
 let ev = step(boot, 'garage', 'contact', 'm02')
-ev = through(step, step(ev, 'travel', Garage.appointment(ev).where))
+ev = through(step, step(ev, 'travel', required(Garage.appointment(ev)).where))
 ev = transact(ev, 'check', 'm02', step)
 ev = transact(step(ev, 'garage', 'review', 'finance4-m02'), 'finance4', 'm02', step)
-assert.ok(Energy.status(ev).ev)
+assert.ok(required(Energy.status(ev)).ev)
 const booked = fit(ev, 'order-rent')
 const cleared = step(step(booked, 'garage', 'review', 'repay'), 'garage', 'repay')
 assert.equal(Garage.debt(cleared), 0)
 assert.deepEqual(status(cleared).order, status(booked).order)
-const socket = fit(time(cleared, cleared.t, status(cleared).order.zone), 'cell')
-assert.match(Energy.offer(socket, 'cabin').reason, /空着/)
+const socket = fit(time(cleared, cleared.t, required(status(cleared).order).zone), 'cell')
+assert.match(required(Energy.offer(socket, 'cabin', undefined)).reason, /空着/)
 refuse(socket, 'energy', 'cabin')
 const electric = take(socket)
-const transfer = Energy.offer(electric, 'cabin')
+const transfer = required(Energy.offer(electric, 'cabin', undefined))
 assert.equal(transfer.reason, '')
 const fed = step(electric, 'energy', 'cabin')
-assert.equal(fed.retrofit.power - electric.retrofit.power, transfer.n)
-assert.equal(Energy.status(electric).raw - Energy.status(fed).raw, transfer.n * 5)
+assert.equal(required(fed.retrofit).power - required(electric.retrofit).power, transfer.n)
+assert.equal(required(Energy.status(electric)).raw - required(Energy.status(fed)).raw, transfer.n * 5)
 const coldPack = clone(electric)
-coldPack.cabinAir.cell = 4
-assert.match(Energy.offer(coldPack, 'cabin').reason, /低于 5℃/)
+required(coldPack.cabinAir).cell = 4
+assert.match(required(Energy.offer(coldPack, 'cabin', undefined)).reason, /低于 5℃/)
 refuse(coldPack, 'energy', 'cabin')
-coldPack.cabinAir.cell = 5
-assert.match(Energy.offer(coldPack, 'cabin').reason, /外放温度保护/)
+required(coldPack.cabinAir).cell = 5
+assert.match(required(Energy.offer(coldPack, 'cabin', undefined)).reason, /外放温度保护/)
 refuse(coldPack, 'energy', 'cabin')
 const fan = step(electric, 'air', 'fit')
 const running = step(fan, 'air', 'high')
 const partial = step(running, 'air', 'vent')
-assert.ok(partial.cabinAir.credit > 0)
-const topping = Energy.offer(partial, 'cabin')
+assert.ok(required(partial.cabinAir).credit > 0)
+const topping = required(Energy.offer(partial, 'cabin', undefined))
 assert.equal(topping.reason, '')
 const toppedFan = step(partial, 'energy', 'cabin')
-assert.equal(toppedFan.retrofit.power, HousePower.capacity(partial))
-assert.equal(toppedFan.cabinAir.credit, 0)
-assert.ok(toppedFan.cabinAir.cell < 20)
-assert.equal(Energy.status(partial).raw - Energy.status(toppedFan).raw, topping.n * 5)
+assert.equal(required(toppedFan.retrofit).power, HousePower.capacity(partial))
+assert.equal(required(toppedFan.cabinAir).credit, 0)
+assert.ok(required(toppedFan.cabinAir).cell < 20)
+assert.equal(required(Energy.status(partial)).raw - required(Energy.status(toppedFan)).raw, topping.n * 5)
 assert.equal(toppedFan.t - partial.t, topping.min * 60)
-assert.equal(toppedFan.airCharging, undefined)
-const dead = time(electric, status(electric).pack.until)
+assert.equal('airCharging' in toppedFan ? toppedFan.airCharging : undefined, undefined)
+const dead = time(electric, required(status(electric).pack).until)
 refuse(dead, 'energy', 'cabin')
-const tiny = time(electric, status(electric).pack.until - transfer.min * 60)
+const tiny = time(electric, required(status(electric).pack).until - transfer.min * 60)
 refuse(tiny, 'energy', 'cabin')
 const late = time(boot, W.end - 5 * H)
 refuse(late, 'retrofit', 'order-rent')
 refuse(late, 'retrofit', 'order-used')
 const oldReceipt = clone(paid)
-oldReceipt.l.entries.at(-1).label = '车厢 · 驻车电源座'
-oldReceipt.retrofit.power = 1200
+Object.assign(required(oldReceipt.l.entries.at(-1)), { label: '车厢 · 驻车电源座' })
+required(oldReceipt.retrofit).power = 1200
 assert.ok(W.validSave(clone(oldReceipt)))
-assert.equal(HousePower.capacity(W.restore(clone(oldReceipt))), 1800)
-assert.equal(status(oldReceipt).pack.kind, 'legacy')
-assert.equal(W.restore(clone(paid)).retrofit.power, 0)
+assert.equal(HousePower.capacity(restoreSave(clone(oldReceipt))), 1800)
+assert.equal(required(status(oldReceipt).pack).kind, 'legacy')
+assert.equal(required(restoreSave(clone(paid)).retrofit).power, 0)
 refuse(oldReceipt, 'retrofit', 'order-rent')
 const dates = []
 for (const seed of [2030, 17, 701, 3031, 4096]) {
   const s = open(seed)
   const { first } = Winter.windows(s)
-  const when = (d, z) => offer({ ...s, loc: z, t: (d - 1) * D + 10 * H }, 'order-rent')
-  const early = when(first - 7, 4)
-  const last = when(first - 2, 4)
-  const arrival = (q) => W.day({ t: q.ready })
+  const when = (d: number, z: number) => offer({ ...s, loc: z, t: (d - 1) * D + 10 * H }, 'order-rent')
+  const early = required(when(first - 7, 4))
+  const last = required(when(first - 2, 4))
+  const arrival = (q: { ready: number }) => W.day({ t: q.ready })
   assert.ok(arrival(early) <= first)
   assert.ok(arrival(last) > first + 1)
   assert.ok(last.delay > early.delay)
@@ -382,7 +402,7 @@ for (const seed of [2030, 17, 701, 3031, 4096]) {
   for (const z of HousePower.shops) {
     let before = 0
     for (let d = 1; d <= 95; d++) {
-      const item = when(d, z)
+      const item = required(when(d, z))
       assert.ok(item.ready >= before)
       before = item.ready
       if (item.reason) continue
