@@ -1,8 +1,14 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import * as MobileService from './mobile-service.ts'
+import * as StudyService from './study-service.ts'
+import * as OutpatientService from './outpatient-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+
 const { Charging, Clinic, Conditioning, Grocer, Kitchen, Library, Metabolism, Platform, Winter } = runtime
-const { through } = require('./follow-route.ts').default
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Answers: A, Provisions: I } = runtime
 const seed = W.step(W.create(2030), 'leave')
@@ -16,7 +22,7 @@ const base = () => {
   return s
 }
 let checked = 0
-const ask = (s, question, id = '', history = [], k = 'm') => {
+const ask = (s: WorldState, question: string, id = '', history: Parameters<typeof A.answer>[4] = [], k = 'm') => {
   const r = A.answer(s, k, id, question, history)
   const tag = JSON.stringify({ k, id, question, text: r.text })
   assert.ok(r.text.length > 0 && r.text.length < 240, tag)
@@ -32,9 +38,9 @@ const ask = (s, question, id = '', history = [], k = 'm') => {
   checked++
   return r
 }
-function record(s, question, id = '', history = [], k = 'm') {
+function record(s: WorldState, question: string, id = '', history: Parameters<typeof A.answer>[4] = [], k = 'm') {
   const r = ask(s, question, id, history, k)
-  return { at: s.t, id: r.id, chat: r.chat, answer: r.text, question }
+  return { at: s.t, end: s.t, id: r.id, chat: r.chat, answer: r.text, question }
 }
 {
   const s = base(),
@@ -45,10 +51,10 @@ function record(s, question, id = '', history = [], k = 'm') {
     ['胶带', 'd76'],
     ['电工胶带', 'd92'],
     ['管箍', 'd100'],
-  ]) {
+  ] as const) {
     const q = ask(s, name + '多少钱？')
     assert.equal(q.id, id)
-    assert.ok(q.text.includes(I.item(id).name))
+    assert.ok(q.text.includes(required(I.item(id)).name))
   }
   for (const item of I.all) {
     const selected = ask(s, '这是什么？', item.id, [], 'c')
@@ -86,7 +92,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     history.push(record(s, '31 分钟怎么算？', '', history, provider))
     assert.match(ask(s, '那押金呢？', '', history, provider).text, /押金.*借还看电池页/)
     for (const id of ['d82', 'd83', 'v01']) {
-      const price = ask(s, I.item(id).name + '多少钱？', '', history, provider)
+      const price = ask(s, required(I.item(id)).name + '多少钱？', '', history, provider)
       assert.equal(price.id, id)
       assert.doesNotMatch(price.text, /共享|押金|借用/)
     }
@@ -103,7 +109,7 @@ function record(s, question, id = '', history = [], k = 'm') {
       ['公用插座多少瓦？', /公用插座.*10 W.*座位费/, 'h16'],
       ['储能箱能给手机充电吗？', /驻车电池.*储能箱.*20 W.*八成后/, 'h13'],
       ['手机充到 80% 怎么变慢了？', /八成.*一半.*5 W.*10 W.*20 W/, 'h12'],
-    ]) {
+    ] as const) {
       const res = ask(s, q, '', [], provider)
       assert.ok(!res.chat && res.links.some((v) => v.go === 'nav:battery'), q)
       assert.match(res.text, expected, q)
@@ -119,8 +125,8 @@ function record(s, question, id = '', history = [], k = 'm') {
     }
   }
   assert.deepEqual(s, old)
-  const step = (state, ...a) => {
-    const result = require('./mobile-service.ts').play(state, ...a)
+  const step = (state: WorldState, ...a: WorldCommand) => {
+    const result = MobileService.play(state, ...a)
     assert.equal(result.error, undefined)
     assert.ok(!result.s.failure && W.validSave(result.s))
     return result.s
@@ -129,8 +135,8 @@ function record(s, question, id = '', history = [], k = 'm') {
   const rented = step(seed.s, 'charge', 'take')
   assert.ok(Charging.connected(rented))
   assert.match(ask(rented, '怎么用自备充电宝？').text, /换线前先拔掉共享宝/)
-  assert.equal(Charging.status({ ...rented, t: rented.t + 30 * 60 }).fee, 3)
-  assert.equal(Charging.status({ ...rented, t: rented.t + 30 * 60 + 1 }).fee, 6)
+  assert.equal(required(Charging.status({ ...rented, t: rented.t + 30 * 60 })).fee, 3)
+  assert.equal(required(Charging.status({ ...rented, t: rented.t + 30 * 60 + 1 })).fee, 6)
   const arrived = through(step, step(rented, 'travel', 5))
   assert.equal(arrived.loc, 5)
   assert.ok(arrived.borrowedPower)
@@ -141,35 +147,35 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.ok(!returned.borrowedPower)
   assert.match(ask(returned, '租充电宝多少钱？').text, /城南货场每档 ¥2/)
   const empty = structuredClone(seed.s)
-  I.receive(empty, I.item('d83'), 1)
+  I.receive(empty, required(I.item('d83')), 1)
   const ready = step(empty, 'ration', 'd83', 'store')
-  assert.equal(ready.outfit.cells, 2)
+  assert.equal(required(ready.outfit).cells, 2)
   const used = step(ready, 'ration', 'd83', 'plug')
   assert.match(ask(used, '我的便携充电宝还有几格？').text, /还剩 1 格.*借线 ¥1/)
-  I.receive(used, I.item('d82'), 1)
+  I.receive(used, required(I.item('d82')), 1)
   assert.match(ask(used, '我的充电宝怎么用？').text, /带着备用充电线.*不用借线.*20 W/)
-  const rim = { ...used, cabin: { ...used.cabin, glass: 2, water: 70, frost: 70 } }
+  const rim = { ...used, cabin: { ...required(used.cabin), glass: 2, water: 70, frost: 70 } }
   assert.match(ask(rim, '窗上的霜怎么处理？').text, /白霜还挂在窗上.*玻璃上的鱼/)
   rim.cabin.frost = 39
   assert.match(ask(rim, '为什么车玻璃上有冰？').text, /先擦掉窗槽里的水，再刮掉.*霜/)
   rim.cabin.frost = 0
   assert.match(ask(rim, '车窗为什么会起雾？').text, /窗槽里的水得先擦掉/)
-  const wet = { ...used, cabin: { ...used.cabin, blocked: true } }
+  const wet = { ...used, cabin: { ...required(used.cabin), blocked: true } }
   for (const q of ['我要给手机充电', '插卡应急怎么用？', '公用插座能充吗？', '旧充电宝能用吗？']) {
     const r = ask(wet, q)
     assert.match(r.text, /没通过自检.*插卡也不能接线/)
     assert.ok(r.links.some((v) => v.go === 'nav:cabin'))
   }
   assert.match(ask(wet, '共享充电宝怎么还？').text, /归还.*不能接线/)
-  const wetRental = { ...arrived, cabin: { ...arrived.cabin, blocked: true } }
+  const wetRental = { ...arrived, cabin: { ...required(arrived.cabin), blocked: true } }
   assert.match(ask(wetRental, '水滴灯还亮着可以归还共享宝吗？').text, /不能接线.*仍可归还/)
   const wetReturn = step(wetRental, 'charge', 'return')
   assert.ok(!wetReturn.borrowedPower)
   assert.match(Charging.quote(wetReturn, 'take').issue, /自检/)
   assert.match(ask(s, '手机还有多少电？').text, /手机可用.*低温锁定/)
   const sent = step(step(seed.s, 'aiPlan', 'c'), 'ask', 'c', { id: 'd83', text: '租充电宝多少钱？' })
-  assert.equal(sent.chats.c.at(-1).id, '')
-  assert.match(sent.chats.c.at(-1).answer, /共享充电宝 5 W/)
+  assert.equal(required(sent.chats?.c?.at(-1)).id, '')
+  assert.match(required(sent.chats?.c?.at(-1)).answer, /共享充电宝 5 W/)
   const dead = structuredClone(sent)
   dead.p.charge = 0
   const refused = W.step(dead, 'ask', 'c', { text: '手机黑屏了怎么办？' })
@@ -180,13 +186,13 @@ function record(s, question, id = '', history = [], k = 'm') {
     ['h10', /黑屏.*内袋.*插卡/],
     ['h12', /共享柜.*二十九分钟.*三十一分钟.*八成.*押金/],
     ['h13', /电煮锅.*手机.*驻车电池.*锅/],
-  ]) {
-    const book = Library.articles.find((a) => a.id === id)
+  ] as const) {
+    const book = required(Library.articles.find((a) => a.id === id))
     assert.match(book.text, pattern)
     assert.doesNotMatch(book.text, /d83|mAh|\d+ W|电池页/)
-    const read = require('./study-service.ts').visit(seat, step, id)
+    const read = StudyService.visit(seat, step, id)
     assert.equal(read.t, seat.t + W.H)
-    assert.equal(Library.reference(read, id).go, 'nav:leaf:' + id)
+    assert.equal(required(Library.reference(read, id)).go, 'nav:leaf:' + id)
   }
 }
 {
@@ -200,7 +206,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     ['v01', '我累了'],
     ['n01', '给我讲个故事'],
     ['d81', '谢谢'],
-  ]) {
+  ] as const) {
     const r = ask(s, q, id)
     assert.ok(r.chat && !r.id, q)
     assert.notEqual(r.text, ask(s, q, id, [], 'c').text)
@@ -221,7 +227,10 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.equal(ask(s, '多少钱？', 'nose', h).learn, 'nose')
   assert.match(ask(s, '两包多少钱？', 'n01').text, /× 2/)
   assert.match(ask(s, '还有几份待提货订单？', 'n01').text, /没有待签收/)
-  assert.equal(ask(s, '<script>', '', 'invalid').chat, true)
+  assert.equal(
+    (Reflect.apply(ask, undefined, [s, '<script>', '', 'invalid']) as ReturnType<typeof ask>).chat,
+    true
+  )
   assert.equal(ask(s, '这是什么？', '__proto__').id, '')
 }
 {
@@ -246,7 +255,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   const h = [record(s, '鼻炎怎么办')]
   assert.equal(ask(s, '那怎么省钱？', '', h).learn, 'nose')
   assert.equal(ask(s, '这是什么？', 'nose').learn, 'nose')
-  s.rhinitis = { burden: 22, consult: s.t + 86400 }
+  Reflect.set(s, 'rhinitis', { burden: 22, consult: s.t + 86400 })
   const old = structuredClone(s)
   const r = ask(s, '鼻塞')
   assert.ok(r.links.some((v) => v.go === 'nav:nose'))
@@ -260,7 +269,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.doesNotMatch(ask(s, '车上做饭要哪些工具？').text, /¥/)
   const supply = structuredClone(s)
   assert.match(ask(supply, '储能箱哪里补电？').text, /带上储能箱/)
-  I.receive(supply, I.item('d17'), 1)
+  I.receive(supply, required(I.item('d17')), 1)
   const station = ask(supply, '储能箱在哪里补电？')
   assert.match(ask(supply, '没电开不了机怎么办？').text, /插卡应急/)
   assert.match(ask(supply, '共享充电宝充满自动退吗？').text, /4500 mAh.*交还/)
@@ -283,7 +292,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.match(ask(s, '火鸡面网购报价').text, /订阅/)
   assert.doesNotMatch(ask(s, '火鸡面热量').text, /470/)
   s.subs.body = { tier: 2, until: s.t + W.D }
-  assert.ok(ask(s, '火鸡面热量').text.includes(I.item('n01').nutrients.kcal + ' 千卡'))
+  assert.ok(ask(s, '火鸡面热量').text.includes(required(required(I.item('n01')).nutrients).kcal + ' 千卡'))
   s.subs.body.until = s.t
   assert.doesNotMatch(ask(s, '火鸡面热量').text, /470/)
   s.grocer = {
@@ -323,7 +332,7 @@ function record(s, question, id = '', history = [], k = 'm') {
     ['膳食纤维和喝水有什么关系？', /留够水.*胀气/, 'n05'],
     ['维生素C高的菜怎么做？', /甜椒.*久煮/, 'n04'],
     ['食材放车里会坏吗？', /标期.*开封.*冰箱/, 'n15'],
-  ]) {
+  ] as const) {
     for (const provider of ['c', 'm']) {
       const r = ask(s, question, '', [], provider)
       assert.match(r.text, note, question)
@@ -371,10 +380,12 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.doesNotMatch(opened.text, /45 天|干燥剂|干货|调料盒/)
   const first = W.step(W.create(2030), 'leave').s
   const r = ask(first, '晚饭想吃点蛋白质，吃什么？')
-  const printed = I.packageFacts(I.item(r.id)).rows.find(([tag]) => tag === '蛋白质')[1]
+  const printed = required(
+    required(I.packageFacts(required(I.item(r.id)))).rows.find(([tag]) => tag === '蛋白质')
+  )[1]
   assert.ok(r.text.includes('每份蛋白质 ' + printed))
   assert.doesNotMatch(r.text, /千卡|游离糖/)
-  const shop = r.links[0].go.split(':').at(-1)
+  const shop = required(r.links[0].go.split(':').at(-1))
   const cart = Grocer.basket(first, shop, { [r.id]: 1 })
   assert.ok(!cart.reason && r.text.includes('¥' + cart.total))
   const question = '高蛋白外卖推荐什么？'
@@ -388,7 +399,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   first.subs.body = { tier: 2, until: first.t + W.D }
   const advanced = ask(first, question)
   const quote = Platform.basket(first, { t00: 1, t03: 1 })
-  const protein = quote.lines.reduce((sum, v) => sum + Metabolism.profile(v.name).protein, 0)
+  const protein = quote.lines.reduce((sum, v) => sum + required(Metabolism.profile(v.name)).protein, 0)
   assert.ok(!quote.reason && advanced.text.includes('¥' + quote.total))
   assert.ok(advanced.text.includes(quote.lines.map((v) => v.name).join('配')))
   assert.ok(advanced.text.includes('估算，合计蛋白质 ' + protein + ' 克'))
@@ -410,16 +421,16 @@ function record(s, question, id = '', history = [], k = 'm') {
 }
 {
   const s = base()
-  I.receive(s, I.item('n01'), 2)
-  I.receive(s, I.item('f30'), 1)
-  I.receive(s, I.item('d06'), 3)
-  I.receive(s, I.item('d13'), 1)
-  s.pantry.lots.find((v) => v.key === 'n01').until = s.t + 120
-  s.grocer = { water: { 5: [[s.t + 3600, 6]] } }
+  I.receive(s, required(I.item('n01')), 2)
+  I.receive(s, required(I.item('f30')), 1)
+  I.receive(s, required(I.item('d06')), 3)
+  I.receive(s, required(I.item('d13')), 1)
+  required(required(s.pantry).lots.find((v) => v.key === 'n01')).until = s.t + 120
+  Reflect.set(s, 'grocer', { water: { 5: [[s.t + 3600, 6]] } })
   const old = structuredClone(s)
   assert.match(ask(s, '快过期的东西有哪些？').text, /本地火鸡面/)
   const label = ask(s, '保质期', 'n01').text
-  const lot = s.pantry.lots.find((v) => v.key === 'n01')
+  const lot = required(required(s.pantry).lots.find((v) => v.key === 'n01'))
   assert.ok(label.includes('标至 ' + W.when(lot.printed)))
   assert.ok(!label.includes(W.when(lot.until)))
   assert.ok(!ask(s, '快过期的东西有哪些？').text.includes(W.when(lot.until)))
@@ -488,35 +499,35 @@ function record(s, question, id = '', history = [], k = 'm') {
     assert.doesNotMatch(r.text, /mmol|mmHg|\d+\.\d/)
   }
   const p = { ...s, loc: 3 }
-  const seen = require('./outpatient-service.ts').play(p, 'checkup', 'take').s
-  const r = seen.clinic.reports[0]
+  const seen = OutpatientService.play(p, 'checkup', 'take').s
+  const r = required(seen.clinic).reports[0]
   for (const [name, field] of [
     ['血压', 'bp'],
     ['血糖', 'glucose'],
     ['HbA1c', 'a1c'],
     ['LDL', 'ldl'],
     ['甘油三酯', 'tg'],
-  ]) {
-    const item = Conditioning.items(r).find((q) => q.key === field)
+  ] as const) {
+    const item = required(Conditioning.items(r).find((q) => q.key === field))
     const q = '我现在的' + name + '是多少？'
     const statement = ask(seen, q).text
     assert.ok(statement.includes(W.when(r.t)) && statement.includes(item.value + ' ' + item.unit), statement)
     assert.match(statement, /不能当成此刻/)
     const altered = structuredClone(seen)
-    Object.assign(altered.conditioning, { pressure: 179, gly: 11.45, tg: 5.22, a1c: 11.9, ldl: 5.57 })
+    Object.assign(required(altered.conditioning), { pressure: 179, gly: 11.45, tg: 5.22, a1c: 11.9, ldl: 5.57 })
     assert.equal(ask(altered, q).text, statement)
   }
   assert.match(ask(seen, '我的空腹血糖？').text, /随机血糖.*没做空腹/)
   const paid = ask(seen, '体检多少钱？')
   for (const q of Clinic.sites(s)) assert.ok(paid.text.includes('¥' + q.price))
   assert.match(ask(seen, '白塔医院几点开门？').text, /08:00–17:00/)
-  const current = require('./outpatient-service.ts').play(seen, 'checkup', 'visit').s
+  const current = OutpatientService.play(seen, 'checkup', 'visit').s
   const bill = Clinic.quote(current, 'lab')
   const invoice = ask(current, '我手上这张检查单能改吗？').text
   assert.ok(invoice.includes('¥' + bill.price) && invoice.includes(bill.min + ' 分钟'))
   let partial = current
   for (const k of ['glucose', 'a1c', 'ldl', 'tg']) partial = W.step(partial, 'checkup', 'drop', k).s
-  partial = require('./outpatient-service.ts').play(partial, 'checkup', 'lab').s
+  partial = OutpatientService.play(partial, 'checkup', 'lab').s
   assert.match(ask(partial, '这张单的血糖是多少？').text, /没记这一项/)
   assert.ok(ask(partial, '我血糖是多少？').text.includes(W.when(r.t)))
   const compare = ask(partial, '最近血压有什么变化？').text
@@ -546,7 +557,7 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.match(ask(s, '肌肉流失怎么办').text, /豆腐/)
   assert.match(ask(s, '今天吃了什么？').text, /知身 Plus/)
   s.readings = [{ at: s.t, label: '手记苹果' }]
-  s.sleep = [{ at: s.t - 3600, text: '醒了' }]
+  Reflect.set(s, 'sleep', [{ at: s.t - 3600, text: '醒了' }])
   s.subs.body = { tier: 1, until: s.t + 60 }
   assert.match(ask(s, '今天吃了什么？').text, /手记苹果.*知身 Ultra/)
   assert.match(ask(s, '腕带睡眠记录').text, /知身 Pro/)
@@ -556,16 +567,16 @@ function record(s, question, id = '', history = [], k = 'm') {
   assert.doesNotMatch(ask(s, '今天吃了什么？').text, /手记苹果/)
   assert.ok(!ask(s, '腕带睡眠记录').text.includes(W.when(s.sleep[0].at)))
   const meal = base()
-  I.receive(meal, I.item('n01'), 1)
-  I.receive(meal, I.item('f30'), 1)
+  I.receive(meal, required(I.item('n01')), 1)
+  I.receive(meal, required(I.item('f30')), 1)
   const fed = W.step(meal, 'ration', 'f30', 'eat').s
-  assert.ok(fed.metabolism.days.at(-1).labels.includes(I.item('f30').name))
+  assert.ok(required(required(fed.metabolism).days.at(-1)).labels.includes(required(I.item('f30')).name))
   for (const tier of [1, 2, 3]) {
     fed.subs.body = { tier, until: fed.t + W.D }
     const r = ask(fed, '今天吃了什么？')
-    assert.equal(r.text.includes(I.item('f30').name), tier === 3)
+    assert.equal(r.text.includes(required(I.item('f30')).name), tier === 3)
   }
   fed.p.charge = 0
-  assert.ok(!ask(fed, '今天吃了什么？').text.includes(I.item('f30').name))
+  assert.ok(!ask(fed, '今天吃了什么？').text.includes(required(I.item('f30')).name))
 }
 console.log('Offline answers passed', I.all.length, 'products,', checked, 'queries')

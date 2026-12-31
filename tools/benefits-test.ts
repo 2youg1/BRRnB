@@ -1,32 +1,38 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as post from './post-service.ts'
+import * as haven from './shelter-service.ts'
+import * as teller from './teller-service.ts'
+import * as StudyService from './study-service.ts'
+import * as OutpatientService from './outpatient-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, rawStep, restored as restoreState, jsonCopy } from './service.ts'
+
 const { Dispatch, Frost, Library, Market, Rhinitis, Winter } = runtime
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { Benefits: B, Ledger, Supply, Purse } = runtime
 const { H, D } = W
 const dates = [28, 59, 90].map((n) => n * D)
-const clone = (s) => JSON.parse(JSON.stringify(s))
-const bills = (s) => s.l.entries.filter((r) => r.id.startsWith('city/'))
-const post = require('./post-service.ts')
-const haven = require('./shelter-service.ts')
-const teller = require('./teller-service.ts')
-const play = (s, ...args) =>
+const clone = jsonCopy
+const bills = (s: WorldState) => s.l.entries.filter((r) => r.id.startsWith('city/'))
+
+const play = (s: WorldState, ...args: WorldCommand) =>
   (post.handles(s, ...args) ? post : haven.handles(s, ...args) ? haven : teller).play(s, ...args)
-function step(s, ...cmd) {
+function step(s: WorldState, ...cmd: WorldCommand) {
   const old = clone(s),
     result = play(s, ...cmd)
-  const msg = [s.loc, W.when(s.t), ...cmd, result.error || result.s.failure].join(' ')
+  const msg = [s.loc, W.when(s.t), JSON.stringify(cmd), result.error || result.s.failure].join(' ')
   assert.equal(result.error, undefined, msg)
   assert.equal(result.s.failure, '', msg)
   assert.ok(B.valid(result.s) && W.validSave(clone(result.s)), msg)
   assert.deepEqual(clone(s), old)
-  assert.deepEqual(clone(play(W.restore(old), ...cmd).s), clone(result.s), msg)
+  assert.deepEqual(clone(play(restoreState(old), ...cmd).s), clone(result.s), msg)
   return result.s
 }
-function refuse(s, cmd, key, arg, pattern) {
+function refuse(s: WorldState, cmd: string, key?: string | number, arg?: unknown, pattern?: RegExp) {
   const before = clone(s)
-  const r = W.step(s, cmd, key, arg)
+  const r = rawStep(s, cmd, key, arg)
   assert.ok(r.error, cmd + ' ' + key)
   assert.doesNotMatch(r.error, /undefined|not a function|cannot read/i)
   if (pattern) assert.match(r.error, pattern)
@@ -34,13 +40,14 @@ function refuse(s, cmd, key, arg, pattern) {
   assert.deepEqual(clone(r.s), before)
   assert.deepEqual(r.events, [])
 }
-const civic = (s, key) => step(s, 'civic', key)
-const blocked = (s, cmd, key, a) => refuse(s, cmd, key, a, /专项扣除/)
-const templates = new Map()
+const civic = (s: WorldState, key: string) => step(s, 'civic', key)
+const blocked = (s: WorldState, cmd: string, key: string | number, a?: string | number) =>
+  refuse(s, cmd, key, a, /专项扣除/)
+const templates = new Map<number, WorldState>()
 function at(t = dates[0] + 10 * H, loc = 0, savings = 6000) {
   if (!templates.has(savings))
     templates.set(savings, step(W.create(2030, 'start', false, { savings, months: 0 }), 'leave'))
-  const s = clone(templates.get(savings))
+  const s = clone(required(templates.get(savings)))
   Object.assign(s, { t, loc, lastMeal: t, lastRest: t, schedule: [], pressureTable: [] })
   Supply.tick(s)
   return s
@@ -64,8 +71,9 @@ function opening() {
   assert.equal(B.savingsText(''), '')
   assert.throws(() => W.begin(2030, 'start', { savings: 10000 }))
   const injected = W.begin(2030, 'start', { savings: 9999, months: 3 })
-  injected.civic.savings = 10000
-  injected.l.entries.find((e) => e.id === 'savings').amount += 100
+  required(injected.civic).savings = 10000
+  const contribution = required(injected.l.entries.find((e) => e.id === 'savings'))
+  Reflect.set(contribution, 'amount', contribution.amount + 100)
   injected.l.cash += 100
   assert.equal(W.validSave(injected), false)
   delete injected.civic
@@ -102,7 +110,7 @@ function opening() {
     { months: 4 },
     { months: 1.2 },
   ])
-    assert.throws(() => B.setup(q))
+    assert.throws(() => Reflect.apply(B.setup, undefined, [q]))
   const ice = W.create(2030, 'ice')
   assert.deepEqual(
     B.status(ice).rows.map((x) => x.t),
@@ -110,7 +118,7 @@ function opening() {
   )
   const legacy = at(dates[1] + H)
   delete legacy.civic
-  const restored = W.restore(legacy)
+  const restored = restoreState(legacy)
   assert.equal(B.status(restored).balance, 0)
   assert.equal(B.status(restored).next, dates[2])
   assert.ok(W.validSave(restored))
@@ -132,7 +140,7 @@ function midnight() {
   assert.equal(bills(paid)[0].at, paid.t)
   assert.ok(B.eligible(paid))
   const snap = clone(paid)
-  B.tick(paid, { note: assert.fail, settle: assert.fail })
+  B.tick(paid, { note: () => assert.fail(), settle: () => assert.fail() })
   assert.deepEqual(clone(paid), snap)
   refuse(paid, 'civic', 'online')
   const manual = civic(auto, 'manual')
@@ -195,7 +203,7 @@ function counters() {
       assert.equal(B.reason(paid), '')
     }
     const ask = civic(online, 'call')
-    assert.ok(ask.civic.last.text.includes(W.zones[z][0]))
+    assert.ok(required(ask.civic?.last).text.includes(W.zones[z][0]))
     assert.ok(ask.p.charge < online.p.charge)
     assert.equal(ask.l.cash, online.l.cash)
     refuse(ask, 'civic', 'call', null, /路况/)
@@ -211,11 +219,11 @@ function counters() {
       assert.equal(online.l.cash - subsidized.l.cash, 3500)
     }
     if ([2, 7, 8, 10, 14, 19].includes(z)) {
-      online.access.addressUntil = 40
+      required(online.access).addressUntil = 40
       const quote = Winter.status(online)
       assert.equal(quote.reason, '')
       const signed = step(online, 'winter', 'register')
-      assert.equal(signed.berth.zone, z)
+      assert.equal(required(signed.berth).zone, z)
       assert.equal(online.l.cash - signed.l.cash, quote.price * 100)
     }
   }
@@ -225,31 +233,31 @@ function service() {
   blocked(unpaid, 'visit', 8, 0)
   for (const floor of [2, 4]) blocked(unpaid, 'floor', floor)
   const paid = civic(unpaid, 'online')
-  assert.ok(W.visitPlan(paid, 8, 0).open)
+  assert.ok(required(W.visitPlan(paid, 8, 0)).open)
   const seated = step(paid, 'floor', 4)
   const inquiry = civic(seated, 'call')
   assert.deepEqual(inquiry.inside, seated.inside)
-  const read = require('./study-service.ts').visit(inquiry, step, 'n05')
+  const read = StudyService.visit(inquiry, step, 'n05')
   assert.ok(Library.has(read, 'n05'))
   const cold = at()
-  cold.frost.load = 64
-  cold.frost.at = cold.t
+  required(cold.frost).load = 64
+  required(cold.frost).at = cold.t
   blocked(cold, 'civic', 'call')
   blocked(cold, 'care', 'shelter')
   const clinic = step(cold, 'care', 'clinic')
   assert.equal(cold.l.cash - clinic.l.cash, 18600)
-  assert.ok(clinic.frost.load < cold.frost.load)
+  assert.ok(required(clinic.frost).load < required(cold.frost).load)
   const covered = civic(cold, 'online')
   const sheltered = step(covered, 'care', 'shelter')
   assert.equal(sheltered.l.cash, covered.l.cash)
-  assert.ok(sheltered.frost.load < covered.frost.load)
+  assert.ok(required(sheltered.frost).load < required(covered.frost).load)
   for (const z of [9, 19]) {
     const patient = at(undefined, z)
     Rhinitis.tick(patient, { weather: W.weather, note() {} })
     blocked(patient, 'rhinitis', 'visit')
     const ok = civic(patient, 'online')
     let seen = step(ok, 'rhinitis', 'visit')
-    while (seen.outpatientShift) seen = step(seen, ...require('./outpatient-service.ts').command(seen))
+    while (seen.outpatientShift) seen = step(seen, ...OutpatientService.command(seen))
     assert.equal(ok.l.cash - seen.l.cash, (z === 9 ? 46 : 68) * 100)
   }
   const hungry = at(undefined, 0, 1000)
@@ -282,23 +290,23 @@ function calls() {
   const cleared = civic(emergency, 'call')
   assert.deepEqual(cleared.cleared, ['2-van'])
   assert.equal(cleared.t - emergency.t, 25 * 60)
-  emergency.frost.load = 68
-  emergency.frost.at = emergency.t
+  required(emergency.frost).load = 68
+  required(emergency.frost).at = emergency.t
   const rescued = civic(emergency, 'call')
-  assert.ok(rescued.frost.load < emergency.frost.load)
+  assert.ok(required(rescued.frost).load < required(emergency.frost).load)
   assert.deepEqual(rescued.cleared, [])
   assert.equal(rescued.t - emergency.t, (Frost.shelterTime + 12) * 60)
   const towed = clone(normal)
-  Object.assign(towed.parking, { position: 'tow', delay: 90, next: towed.t + H, scan: towed.t + H })
+  Object.assign(required(towed.parking), { position: 'tow', delay: 90, next: towed.t + H, scan: towed.t + H })
   const found = civic(towed, 'call')
-  assert.equal(found.parking.delay, 65)
+  assert.equal(required(found.parking).delay, 65)
   refuse(found, 'civic', 'call', null, /路况/)
   const same = clone(found)
   same.t += 30 * 60
   assert.ok(!B.incident(same).tow)
-  same.parking.scan += H
+  required(same.parking).scan += H
   assert.ok(B.incident(same).tow)
-  const ui = { act: (id) => id, row: (id) => id, line: String, note: String, label: String }
+  const ui = { act: (id: string) => id, row: (id: string) => id, line: String, note: String, label: String }
   assert.doesNotMatch(B.view(found, ui), /civic:call/)
   assert.match(B.view(emergency, ui), /civic:call/)
 }
@@ -313,7 +321,7 @@ function integrity() {
     { last: { text: '', at: s.t, zone: 99 } },
     { tow: 'bad' },
   ]) {
-    assert.ok(!B.valid({ ...s, civic: { ...s.civic, ...invalid } }))
+    assert.ok(!Reflect.apply(B.valid, undefined, [{ ...s, civic: { ...s.civic, ...invalid } }]))
   }
   for (const invalid of [
     { at: 0 },

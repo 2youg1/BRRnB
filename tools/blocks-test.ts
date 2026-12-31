@@ -1,28 +1,30 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { dine } = require('./play-service.ts')
+import { runtime } from './game.ts'
+import { dine } from './play-service.ts'
+import assert from 'node:assert/strict'
+import PlayWork from './play-work.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, restored as restoreState, jsonCopy } from './service.ts'
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { Blocks, Trades, Shangnanze } = runtime
-const restore = (state) => JSON.parse(JSON.stringify(state))
+const restore = jsonCopy
 const zones = Object.keys(Blocks.hubs).map(Number)
 
-function act(s, ...args) {
-  const result = require('./play-work.ts').default(s, ...args)
-  assert.equal(result.error, undefined, [W.when(s.t), s.loc, ...args, result.error].join(' '))
+function act(s: WorldState, ...args: WorldCommand) {
+  const result = PlayWork(s, ...args)
+  assert.equal(result.error, undefined, [W.when(s.t), s.loc, JSON.stringify(args), result.error].join(' '))
   assert.equal(result.s.failure, '')
-  const instant = args[0] === 'reserve' || (args[0] === 'load' && !s.job.count)
+  const instant = args[0] === 'reserve' || (args[0] === 'load' && !required(s.job).count)
   assert.ok(result.s.t >= s.t && result.s.t <= W.end)
   if (!instant) assert.ok(result.s.t > s.t)
   assert.ok(result.s.l.cash >= 0)
   return result.s
 }
 
-function denied(s, ...args) {
+function denied(s: unknown, ...args: unknown[]) {
   const old = structuredClone(s)
-  const result = require('./play-work.ts').default(s, ...args)
-  assert.ok(result.error, 'unreported refusal or unexpected success: ' + args.join(' '))
+  const result = Reflect.apply(PlayWork, undefined, [s, ...args]) as ReturnType<typeof PlayWork>
+  assert.ok(result.error, 'unreported refusal or unexpected success: ' + JSON.stringify(args))
   assert.doesNotMatch(result.error, /undefined|Cannot read|not a function/)
   assert.deepEqual(result.events, [])
   assert.deepEqual(result.s, old)
@@ -30,9 +32,9 @@ function denied(s, ...args) {
 }
 
 const start = act(W.create(), 'leave')
-function at(zone, hour, day = 4) {
+function at(zone: number, hour: number, day = 4) {
   const t = (day - 1) * W.D + hour * W.H
-  return W.restore({
+  return restoreState({
     ...restore(start),
     t,
     civic: undefined,
@@ -45,7 +47,7 @@ function at(zone, hour, day = 4) {
   })
 }
 
-function ready(job) {
+function ready(job: (typeof Trades.all)[number]) {
   const { zone } = job
   let s = at(zone, job.start)
   if (Blocks.hubs[zone]) {
@@ -92,12 +94,12 @@ function professions() {
     denied({ ...s, job: { id: 'hold' } }, 'clockin', zone)
     denied({ ...s, loaded: true }, 'clockin', zone)
     denied(s, 'clockout', 0)
-    const shifted = act(s, 'clockin', String(zone))
-    assert.equal(shifted.shift.zone, zone)
+    const shifted = act(s, 'clockin', `${zone}`)
+    assert.equal(required(shifted.shift).zone, zone)
     assert.equal(shifted.t, s.t + plan.first * 60)
     assert.equal(shifted.workMinutes - s.workMinutes, plan.first)
     assert.equal(shifted.l.cash, s.l.cash)
-    assert.equal(shifted.trail.at(-1).kind, 'work')
+    assert.equal(required(shifted.trail.at(-1)).kind, 'work')
     for (const args of [
       ['clockin', zone],
       ['travel', (zone + 1) % W.zones.length],
@@ -115,10 +117,11 @@ function professions() {
     assert.ok(safe.min > rush.min && safe.risk < rush.risk && safe.gross < rush.gross && safe.load < rush.load)
     for (const [index, option] of [safe, rush].entries()) {
       const paid = act(shifted, 'clockout', index)
-      assert.deepEqual(act(restore(shifted), 'clockout', String(index)), paid)
+      assert.deepEqual(act(restore(shifted), 'clockout', `${index}`), paid)
       assert.equal(paid.shift, null)
       assert.equal(paid.punches.length, 1)
       const receipt = paid.punches[0]
+      assert.ok(!receipt.academy)
       const gross = option.gross - (receipt.hit ? option.loss : 0)
       const minutes = plan.first + option.min + (receipt.hit ? option.late : 0)
       assert.deepEqual(receipt, { zone, day: 4, at: paid.t, pick: index, gross, hit: receipt.hit })
@@ -136,7 +139,7 @@ function professions() {
         let settled = restore(paid)
         for (let turn = 0; settled.t < due && turn < 48; turn++) {
           const left = (due - settled.t) / 60
-          if (settled.thirst > 55) settled = act(settled, 'care', 'water')
+          if (required(settled.thirst) > 55) settled = act(settled, 'care', 'water')
           else if (settled.t - settled.lastMeal >= 9 * W.H) settled = dine(settled)
           else if (W.minute(settled) >= 1200 && left > 240) settled = act(settled, 'sleep', 'park', 480)
           else settled = act(settled, 'wait', [180, 60, 30].find((n) => n <= left) || 30)
@@ -161,7 +164,7 @@ function risk() {
     assert.ok(tense.pressure && tense.risk > base.risk)
     const frozen = at(zone, job.start, 65)
     assert.equal(W.forecast(frozen).storm, false)
-    const storm = { ...frozen, scenario: 'ice' }
+    const storm = { ...frozen, scenario: 'ice' as const }
     assert.equal(W.forecast(storm).storm, true)
     const diff = Trades.plan(storm, zone).risk - Trades.plan(frozen, zone).risk
     assert.equal(diff, [1, 6, 9, 13, 17, 18, 21].includes(zone) ? 12 : 0)
@@ -172,9 +175,9 @@ function risk() {
       [6, 2],
       [9, 3],
       [12, 3],
-    ]) {
+    ] as const) {
       const punches = Array.from({ length: count }, (_, i) => ({ zone, day: i + 1, at: i * W.D + 10 * W.H }))
-      const plan = Trades.plan({ ...seasoned, punches }, zone)
+      const plan = Trades.plan(Object.assign({ ...seasoned }, { punches }), zone)
       assert.equal(plan.level, level)
       assert.equal(plan.bonusPay, level * 6)
       assert.equal(plan.risk, base.risk - level * 2)
@@ -184,10 +187,12 @@ function risk() {
       const signed = act({ ...s, seed }, 'clockin', zone)
       const outcomes = Trades.options(signed).map((option, pick) => {
         const result = act(signed, 'clockout', pick)
-        const { hit, gross } = result.punches.at(-1)
+        const receipt = required(result.punches.at(-1))
+        assert.ok(!receipt.academy)
+        const { hit, gross } = receipt
         assert.equal(gross, option.gross - (hit ? option.loss : 0))
         assert.equal(result.t - signed.t, (option.min + (hit ? option.late : 0)) * 60)
-        assert.ok(result.history.at(-1).text.includes(hit ? job.bad : job.good))
+        assert.ok(required(result.history.at(-1)).text.includes(hit ? job.bad : job.good))
         return Number(hit)
       })
       seen.add(outcomes.join(''))
@@ -215,7 +220,7 @@ function buildings() {
       const plan = Blocks.plan(s, zone, id)
       assert.equal(plan.reason, '')
       assert.equal(plan.limit, '')
-      const entered = act(s, 'floor', String(id))
+      const entered = act(s, 'floor', `${id}`)
       assert.equal(entered.t - s.t, plan.travel * 60)
       assert.equal(Blocks.here(entered, zone), id)
       assert.equal(Blocks.here(entered, (zone + 1) % W.zones.length), -1)
@@ -227,18 +232,18 @@ function buildings() {
         continue
       }
       const inside = restore(entered)
-      const desk = act(inside, 'tenant', String(id))
+      const desk = act(inside, 'tenant', `${id}`)
       assert.equal(desk.t, inside.t + floor.min * 60)
       assert.equal(desk.l.cash, inside.l.cash - floor.fee * 100)
       assert.equal(desk.warmUntil, desk.t + W.H / 2)
-      assert.equal(desk.stubs[zone + '-' + id], W.day(inside))
+      assert.equal(required(desk.stubs)[zone + '-' + id], W.day(inside))
       if (plan.food) assert.deepEqual(desk.eaten.at(-1), { label: floor.text, at: desk.t })
       if (floor.kind === 'desk') {
         assert.equal(desk.p.charge, desk.p.capacity)
         assert.ok(desk.p.capacity < inside.p.capacity)
       }
       if (floor.kind === 'dry') {
-        assert.equal(desk.curtain.damp, 0)
+        assert.equal(required(desk.curtain).damp, 0)
         denied({ ...inside, curtain: { hung: false, damp: 0 } }, 'tenant', id)
       }
       denied(restore(desk), 'tenant', id)
@@ -259,7 +264,7 @@ function access() {
   assert.equal(open.access, true)
   assert.equal(open.travel, 5)
   const serving = act(employed, 'floor', 2)
-  assert.equal(act(serving, 'tenant', 2).eaten.at(-1).label, open.text)
+  assert.equal(required(act(serving, 'tenant', 2).eaten.at(-1)).label, open.text)
   denied({ ...employed, t: employed.t + W.D }, 'floor', 2)
   const stranger = at(3, 14)
   denied(stranger, 'floor', 2)
@@ -275,7 +280,7 @@ function access() {
   const calm = act(winter, 'floor', 2)
   const charged = act(calm, 'tenant', 2)
   assert.equal(charged.p.charge, charged.p.capacity)
-  const storm = act({ ...winter, scenario: 'ice' }, 'floor', 2)
+  const storm = act({ ...winter, scenario: 'ice' as const }, 'floor', 2)
   assert.equal(storm.t - winter.t, 18 * 60)
   assert.match(Blocks.plan(storm, 8, 2).limit, /满座/)
   denied(storm, 'tenant', 2)
@@ -289,14 +294,14 @@ function access() {
 
 function freight() {
   const origin = act(start, 'travel', 2)
-  const job = W.orders(origin).find((j) => j.type === 'clean')
+  const job = required(W.orders(origin).find((j) => j.type === 'clean'))
   assert.equal(job.to, 3)
   const held = act(origin, 'reserve', job.id)
   const loaded = act(held, 'load')
   const paid = act(restore(loaded), 'deliver')
   assert.equal(paid.loc, job.to)
-  assert.equal(paid.docks[3], paid.t + W.D)
-  assert.equal(paid.docks[2], undefined)
+  assert.equal(required(paid.docks)[3], paid.t + W.D)
+  assert.equal(required(paid.docks)[2], undefined)
   assert.ok(paid.history.some((e) => e.title === '卸货回单'))
   const counterfactual = { ...paid, docks: {} }
   denied(counterfactual, 'floor', 2)
@@ -306,16 +311,16 @@ function freight() {
   assert.equal(door.travel, 5)
   const lunch = act(act(restore(paid), 'floor', 2), 'tenant', 2)
   assert.equal(lunch.l.cash, paid.l.cash - door.fee * 100)
-  assert.equal(lunch.eaten.at(-1).label, door.text)
+  assert.equal(required(lunch.eaten.at(-1)).label, door.text)
   assert.equal(lunch.t, paid.t + (5 + door.min) * 60)
-  denied({ ...paid, t: paid.docks[3] }, 'floor', 2)
+  denied({ ...paid, t: required(paid.docks)[3] }, 'floor', 2)
   const transfer = act(paid, 'travel', 8)
   denied(transfer, 'floor', 3)
   const other = act(start, 'travel', 4)
-  const shift = W.orders(other).find((j) => j.type === 'local')
+  const shift = required(W.orders(other).find((j) => j.type === 'local'))
   const local = act(act(act(other, 'reserve', shift.id), 'load'), 'deliver')
   assert.equal(local.docks?.[4], undefined)
-  const cargo = W.orders(start).find((j) => j.type === 'lock' && !j.pro)
+  const cargo = required(W.orders(start).find((j) => j.type === 'lock' && !j.pro))
   const delivery = act(act(act(start, 'reserve', cargo.id), 'load'), 'deliver')
   assert.equal(delivery.loc, 4)
   let late = delivery
@@ -339,9 +344,9 @@ function boundaries() {
   denied(other, 'clockin', 4)
   const stool = act(at(1, 11), 'floor', 1)
   for (const value of ['01', '1.0', '+1', '0x1', true, [1]]) {
-    const result = require('./play-work.ts').default(stool, 'tenant', value)
+    const result = Reflect.apply(PlayWork, undefined, [stool, 'tenant', value]) as ReturnType<typeof PlayWork>
     if (!result.error) {
-      assert.equal(result.s.stubs['1-1'], W.day(stool))
+      assert.equal(required(result.s.stubs)['1-1'], W.day(stool))
       denied(result.s, 'tenant', value)
       denied(result.s, 'tenant', 1)
     }

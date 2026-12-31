@@ -1,12 +1,17 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { Provider } from '../src/ai-account'
+import { runtime } from './game.ts'
+import { through } from './follow-route.ts'
+import assert from 'node:assert/strict'
+import * as OutpatientService from './outpatient-service.ts'
+import type { WorldState, WorldCommand } from '../src/core'
+import { required, rawStep, jsonCopy } from './service.ts'
+
 const { Admission, Streetside } = runtime
-const { through } = require('./follow-route.ts').default
-const assert = require('node:assert/strict')
+
 const { W } = runtime
 const { AskDesk, Answers, AIAccount } = runtime
-const copy = (s) => JSON.parse(JSON.stringify(s))
-function step(s, ...args) {
+const copy = jsonCopy
+function step(s: WorldState, ...args: WorldCommand) {
   const before = copy(s)
   const r = W.step(s, ...args)
   assert.equal(r.error, undefined, JSON.stringify([args, r.error]))
@@ -15,15 +20,15 @@ function step(s, ...args) {
   assert.deepEqual(copy(W.restore(copy(r.s))), copy(r.s))
   return r.s
 }
-function reject(s, ...args) {
+function reject(s: WorldState, ...args: unknown[]) {
   const before = copy(s)
-  const r = W.step(s, ...args)
+  const r = rawStep(s, ...args)
   assert.ok(r.error)
   assert.doesNotMatch(r.error, /undefined|Cannot read|not a function/)
   assert.equal(r.s, s)
   assert.deepEqual(copy(s), before)
 }
-function exchange(s, k, text, id = '') {
+function exchange(s: WorldState, k: Provider, text: string, id = '') {
   const before = copy(s)
   const thread = s.chats?.[k] || []
   const message = Answers.answer(s, k, id, text, thread)
@@ -34,8 +39,9 @@ function exchange(s, k, text, id = '') {
   assert.equal(state.t - s.t, cost.minutes * 60)
   assert.ok(s.p.charge - state.p.charge >= cost.energy)
   assert.equal(state.l.cash, s.l.cash)
-  assert.equal(state.chats[k].length, Math.min(22, thread.length + 1))
-  assert.deepEqual(state.chats[k].at(-1), {
+  const messages = required(state.chats?.[k])
+  assert.equal(messages.length, Math.min(22, thread.length + 1))
+  assert.deepEqual(messages.at(-1), {
     at: s.t,
     end: state.t,
     id: message.id,
@@ -43,17 +49,25 @@ function exchange(s, k, text, id = '') {
     answer: message.text,
     chat: message.chat,
   })
-  assert.deepEqual(state.chats[k].slice(0, -1), thread.slice(-21))
+  assert.deepEqual(messages.slice(0, -1), thread.slice(-21))
   assert.deepEqual(W.step(copy(s), 'ask', k, { text, id }).s, state)
   return state
 }
 let entry = W.begin(2030, 'start')
-for (const arg of [['opening', 'skip'], ['take', 'tool'], ['leave'], ['opening', 'skip']])
+for (const arg of [
+  ['opening', 'skip'],
+  ['take', 'tool'],
+  ['leave'],
+  ['opening', 'skip'],
+] satisfies WorldCommand[])
   entry = step(entry, ...arg)
 assert.ok(AskDesk.valid(entry))
 const firstDay = exchange(entry, 'c', '你是谁？')
-assert.match(firstDay.chats.c[0].answer, /CloseSI 的大白龙/)
-assert.match(exchange(firstDay, 'c', '你为什么抢我工作？').chats.c.at(-1).answer, /入职/)
+assert.match(required(firstDay.chats?.c)[0].answer, /CloseSI 的大白龙/)
+assert.match(
+  required(required(required(exchange(firstDay, 'c', '你为什么抢我工作？').chats).c).at(-1)).answer,
+  /入职/
+)
 assert.equal(firstDay.l.cash, entry.l.cash)
 assert.match(AskDesk.view(entry, {}), /13:35:00/)
 const emotions = [
@@ -74,16 +88,18 @@ const emotions = [
   '谢谢',
   '笑话',
 ]
-for (const k of ['m', 'c']) {
-  const variations = emotions.map((question) => AskDesk.reaction(k, { question }))
+for (const k of ['m', 'c'] as const) {
+  const variations = emotions.map((question) =>
+    AskDesk.reaction(k, { ...required(firstDay.chats?.c)[0], question })
+  )
   assert.equal(new Set(variations).size, 16)
   for (const look of variations) assert.match(AskDesk.expression(k, look), new RegExp('data-look="' + look + '"'))
 }
 entry = copy(entry)
-delete entry.aiAccount
+Reflect.deleteProperty(entry, 'aiAccount')
 assert.ok(W.validSave(entry))
 assert.match(AskDesk.view(entry, {}, 'nose'), /鼻炎随诊/)
-for (const k of ['m', 'c']) {
+for (const k of ['m', 'c'] as const) {
   const q = AIAccount.status(entry, k)
   const html = AskDesk.contract(entry, k)
   assert.ok(html.includes('¥' + q.price) && html.includes(W.when(entry.t + 30 * W.D)))
@@ -92,8 +108,8 @@ for (const k of ['m', 'c']) {
   reject(entry, 'ask', k, { text: '你好' })
 }
 const paid = step(step(entry, 'aiPlan', 'c'), 'aiPlan', 'm')
-assert.match(exchange(paid, 'm', '你是谁？').chats.m[0].answer, /Misanthropic 的大小姐/)
-assert.match(exchange(paid, 'm', '你也入职北岸精工了？').chats.m[0].answer, /新同事/)
+assert.match(required(required(exchange(paid, 'm', '你是谁？').chats).m)[0].answer, /Misanthropic 的大小姐/)
+assert.match(required(required(exchange(paid, 'm', '你也入职北岸精工了？').chats).m)[0].answer, /新同事/)
 for (const k of [0, null, 'ml', 'toString', '__proto__', ['c']]) reject(paid, 'ask', k, { text: '你好' })
 for (const b of [
   null,
@@ -127,21 +143,21 @@ for (const text of [
 ])
   reject(paid, 'ask', 'c', { text })
 let thread = paid
-for (const k of ['m', 'c']) {
+for (const k of ['m', 'c'] as const) {
   for (const q of ['讲个故事', '后来呢？', '接着说']) thread = exchange(thread, k, q)
-  assert.equal(new Set(thread.chats[k].map((q) => q.answer)).size, 3)
+  assert.equal(new Set(required(thread.chats?.[k]).map((q) => q.answer)).size, 3)
 }
-assert.notEqual(thread.chats.c[0].answer, thread.chats.m[0].answer)
+assert.notEqual(required(thread.chats?.c)[0].answer, required(thread.chats?.m)[0].answer)
 assert.equal(AIAccount.status(thread, 'c').kin, 6)
 assert.equal(AIAccount.status(thread, 'm').kin, 6)
 assert.ok(W.validSave(thread))
 const nose = exchange(paid, 'm', '怎么安排避风路线？', 'nose')
 assert.ok(nose.noseNote)
-assert.equal(nose.chats.m[0].id, 'nose')
+assert.equal(required(nose.chats?.m)[0].id, 'nose')
 let ask = exchange(paid, 'c', '本地火鸡面多少钱？')
 for (const text of ['这份怎么用？', '口味呢？', '营养呢？', '要不要煮？', '能放多久？', '本区多少钱？']) {
   ask = exchange(ask, 'c', text, 'n01')
-  assert.equal(ask.chats.c.at(-1).id, 'n01')
+  assert.equal(required(ask.chats?.c?.at(-1)).id, 'n01')
 }
 const html = AskDesk.view(ask, {}, 'n01')
 assert.equal((html.match(/data-q="topic:/g) || []).length, 6)
@@ -151,10 +167,10 @@ const escaped = exchange(paid, 'c', '问你 & "你好" \'有人吗\'')
 assert.match(AskDesk.view(escaped, {}), /问你 &amp; &quot;你好&quot; &#39;有人吗&#39;/)
 let capped = paid
 for (let i = 0; i < 24; i++) capped = exchange(capped, 'm', '本区多少钱？ ' + i, 'd06')
-assert.equal(capped.chats.m.length, 22)
-assert.equal(capped.chats.m[0].question, '本区多少钱？ 2')
+assert.equal(required(capped.chats?.m).length, 22)
+assert.equal(required(capped.chats?.m)[0].question, '本区多少钱？ 2')
 assert.match(AskDesk.view(capped, {}, 'd06'), /问津/)
-const good = capped.chats.m.at(-1)
+const good = required(capped.chats?.m).at(-1)
 for (const chats of [
   null,
   [],
@@ -177,7 +193,7 @@ for (const chats of [
     { links: ['nav:wallet'] },
   ].map((change) => ({ m: [{ ...good, ...change }] })),
 ]) {
-  assert.ok(!AskDesk.valid({ ...capped, chats }))
+  assert.ok(!Reflect.apply(AskDesk.valid, undefined, [{ ...capped, chats }]))
   assert.ok(!W.validSave({ ...capped, chats }))
 }
 const low = { ...paid, p: { ...paid.p, charge: 0 } }
@@ -190,13 +206,14 @@ for (const locked of [step(office, 'clockin', 0), step(office, 'travel', 9)]) {
   reject(locked, 'ask', 'c', { text: '嗨' })
 }
 const campus = through(step, step(step(W.create(2030), 'leave'), 'travel', 8))
-const active = (s) => step(step(step(step(s, 'floor', 4), 'aiPlan', 'c'), 'subscribe', 'fun', 1), 'open', 'fun')
+const active = (s: WorldState) =>
+  step(step(step(step(s, 'floor', 4), 'aiPlan', 'c'), 'subscribe', 'fun', 1), 'open', 'fun')
 const reading = active(campus)
 assert.ok(reading.inside)
 const chair = reading.inside.until
 const relaxed = step(exchange(reading, 'c', '你好'), 'listen', 'mail')
-assert.equal(relaxed.inside.until, chair)
-assert.equal(relaxed.indoor[8].study, chair)
+assert.equal(required(relaxed.inside).until, chair)
+assert.equal(required(relaxed.indoor)[8].study, chair)
 const lastMinute = active([180, 180, 30].reduce((s, n) => step(s, 'wait', n), campus))
 assert.ok(lastMinute.inside)
 const deadline = Streetside.closing(lastMinute)
@@ -212,7 +229,7 @@ for (const [cmd, a] of [
   ['platform', 'takeout'],
   ['platform', 'wait'],
   ['resale', 'contact'],
-])
+] as const)
   assert.ok(Admission.indoor(cmd, a))
 for (const [cmd, a] of [
   ['borrow', 'counter'],
@@ -221,28 +238,27 @@ for (const [cmd, a] of [
   ['grocer', 'shop'],
   ['platform', 'collect'],
   ['resale', 'buy'],
-])
+] as const)
   assert.ok(!Admission.indoor(cmd, a))
 const direct = { ...reading, inside: { ...reading.inside, direct: true } }
-Admission.prepare(direct, 'ask', 'c')
+Admission.prepare(direct, 'ask', 'c', undefined)
 assert.equal(direct.inside, null)
 const atClinic = { ...paid, loc: 3 }
 const before = exchange(atClinic, 'c', '我有三高吗？')
-assert.match(before.chats.c.at(-1).answer, /没有检查单/)
+assert.match(required(before.chats?.c?.at(-1)).answer, /没有检查单/)
 assert.ok(!before.noseNote)
 assert.match(AskDesk.view(before, {}), /data-go="nav:checkup"/)
 let measured = step(before, 'checkup', 'take')
-while (measured.outpatientShift)
-  measured = step(measured, ...require('./outpatient-service.ts').command(measured))
-const paper = measured.clinic.reports[0]
+while (measured.outpatientShift) measured = step(measured, ...OutpatientService.command(measured))
+const paper = required(measured.clinic).reports[0]
 const known = exchange(measured, 'c', '上次血糖是多少？')
-assert.ok(known.chats.c.at(-1).answer.includes(paper.glucose.toFixed(1) + ' mmol/L'))
-assert.ok(known.chats.c.at(-1).answer.includes(W.when(paper.t)))
+assert.ok(required(known.chats?.c?.at(-1)).answer.includes(required(paper.glucose).toFixed(1) + ' mmol/L'))
+assert.ok(required(known.chats?.c?.at(-1)).answer.includes(W.when(paper.t)))
 assert.ok(!known.noseNote)
 const desk = exchange(known, 'c', '问诊挂号多少钱？')
 for (const zone of [9, 3]) assert.ok(AskDesk.view(desk, {}).includes('nav:area:' + zone))
 const rest = exchange(desk, 'c', '怎么设闹钟？')
-assert.match(rest.chats.c.at(-1).answer, /自然醒/)
+assert.match(required(rest.chats?.c?.at(-1)).answer, /自然醒/)
 assert.ok(AskDesk.view(rest, {}).includes('nav:rest'))
 console.log(
   'AskDesk passed · both subscriptions, deterministic messages, six questions, bounded plain transcripts, locked states and restored saves'
