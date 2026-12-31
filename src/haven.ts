@@ -83,7 +83,11 @@ type Dependencies = {
       cold: number
       delay: number
     }
-    room(s: State, z?: number, kind?: string): { morning: string; supplement: boolean; severity: number }
+    room(
+      s: State,
+      z?: number,
+      kind?: string
+    ): { morning: string; supplement: boolean; severity: number; comfort: number; reason: string }
     act(s: State, cmd: string, api: Actions, kind?: string): void
     checkin(s: State, kind: string, min: number, api: Actions): void
   }
