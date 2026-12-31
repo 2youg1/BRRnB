@@ -1,32 +1,33 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { jsonCopy as clone, rawStep, required } from './service.ts'
+
 const { AIAccount } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
-const clone = (s) => JSON.parse(JSON.stringify(s))
-function play(s, ...action) {
+function play(s: State, ...action: WorldCommand) {
   const r = W.step(s, ...action)
-  assert.equal(r.error, undefined, action.join('/') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(action) + ' ' + r.error)
   const copy = W.restore(clone(r.s))
-  assert.ok(W.validSave(copy), action.join('/'))
+  assert.ok(W.validSave(copy), JSON.stringify(action))
   assert.deepEqual(clone(copy), clone(r.s))
   return r.s
 }
-function deny(s, ...action) {
+function deny(s: State, ...action: unknown[]) {
   const before = structuredClone(s)
-  const r = W.step(s, ...action)
-  assert.ok(r.error, action.join('/'))
+  const r = rawStep(s, ...action)
+  assert.ok(r.error, JSON.stringify(action))
   assert.deepEqual(s, before)
   assert.deepEqual(r.s, before)
   assert.deepEqual(r.events, [])
   return r.error
 }
-function same(s, t) {
-  const value = ({ trail: ignored, ...rest }) => clone(rest)
+function same(s: State, t: State) {
+  const value = ({ trail: ignored, ...rest }: State) => clone(rest)
   assert.deepEqual(value(s), value(t))
 }
-function chapter(s, pages) {
+function chapter(s: State, pages: Record<string, string>) {
   const prev = []
   for (const [key, time] of Object.entries(pages)) {
     assert.equal(s.prologue, key)
@@ -42,10 +43,11 @@ function chapter(s, pages) {
         const sent = play(s, 'aiAppeal', s.t)
         assert.equal(sent.prologue, 'reply')
         assert.equal(sent.t, s.t)
+        assert(sent.aiAccount != null)
         assert.deepEqual(sent.aiAccount.mail, [{ at: s.t, sent: s.t }])
         deny(sent, 'aiAppeal', s.t)
         const arrived = play(sent, 'opening', 'reply')
-        assert.deepEqual(arrived.aiAccount.mail, sent.aiAccount.mail)
+        assert.deepEqual(required(arrived.aiAccount).mail, sent.aiAccount.mail)
         assert.equal(arrived.l.cash, s.l.cash)
       }
     }
@@ -83,7 +85,7 @@ assert.equal(W.officeLeft(desk), 60)
 assert.equal(desk.travelMinutes, 20)
 assert.equal(desk.l.notes, 10000)
 assert.equal(desk.l.cash, 1000000)
-assert.deepEqual([desk.civic.savings, desk.civic.months], [3000, 2])
+assert.deepEqual([required(desk.civic).savings, required(desk.civic).months], [3000, 2])
 assert.equal(desk.l.entries.filter((e) => e.id === 'office').length, 1)
 deny(desk, 'opening', 'skip')
 deny(desk, 'take', 'constructor')
@@ -109,8 +111,8 @@ for (const [key, [name, , minutes]] of Object.entries(W.offices)) {
   assert.equal(car.l.entries.filter((e) => e.id === 'office').length, 1)
   assert.equal(car.travelMinutes, 40)
   assert.equal(car.mode, 'city')
-  if (['mesh', 'cloth', 'pouch'].includes(key)) assert.equal(car.gear[key], true)
-  else if (key === 'slip') assert.equal(car.access.addressUntil, 35)
+  if (['mesh', 'cloth', 'pouch'].includes(key)) assert.equal(required(car.gear)[key], true)
+  else if (key === 'slip') assert.equal(required(car.access).addressUntil, 35)
   else if (key === 'coin') {
     assert.equal(car.l.notes, 10500)
     assert.ok(!car.items[key])
@@ -118,7 +120,7 @@ for (const [key, [name, , minutes]] of Object.entries(W.offices)) {
   else if (key === 'liner') assert.equal(car.liner, true)
   else if (key === 'heat') assert.equal(car.heat, 2)
   else assert.equal(car.items[key], true)
-  if (key === 'flask') assert.equal(car.flask.sips, 1)
+  if (key === 'flask') assert.equal(required(car.flask).sips, 1)
   if (key === 'curtain') assert.ok(car.curtain)
   checked.add(key)
 }
@@ -137,13 +139,15 @@ assert.equal(carried.until, W.D)
 assert.equal(AIAccount.countdown(city), '13:35:00')
 assert.equal(AIAccount.countdown({ ...city, t: W.D - 1 }), '00:00:01')
 assert.equal(AIAccount.countdown({ ...city, t: W.D }), '')
+assert(city.aiAccount != null)
+assert(city.aiAccount.m != null)
 assert.ok(city.aiAccount.m.banned)
 assert.equal(city.aiAccount.m.until, city.t)
 deny(city, 'ask', 'm', { text: '你好' })
 const newM = play(city, 'aiPlan', 'm')
 assert.ok(AIAccount.status(newM, 'm').active)
 assert.equal(newM.l.cash, city.l.cash - 15900)
-assert.ok(!W.validSave({ ...city, aiAccount: { ...city.aiAccount, m: first.aiAccount.m } }))
+assert.ok(!W.validSave({ ...city, aiAccount: { ...city.aiAccount, m: required(first.aiAccount).m } }))
 assert.equal(city.l.cash, full.l.cash)
 deny(city, 'aiPlan', 'c')
 const expired = { ...city, t: carried.until }
@@ -152,6 +156,8 @@ assert.ok(!AIAccount.status(expired, 'c').active)
 deny(expired, 'ask', 'c', { text: '你好' })
 const renewed = play(expired, 'aiPlan', 'c')
 assert.equal(renewed.l.cash, city.l.cash - 19900)
+assert(renewed.aiAccount != null)
+assert(renewed.aiAccount.c != null)
 assert.equal(renewed.aiAccount.c.until, expired.t + 30 * W.D)
 assert.equal(renewed.aiAccount.c.carried, undefined)
 for (const changes of [{ until: carried.until + 1 }, { at: city.t - 60 }, { banned: true }, { carried: false }])
@@ -167,7 +173,7 @@ const priorDesk = clone(desk)
 delete priorDesk.aiAccount
 assert.ok(W.validSave(priorDesk))
 const resumed = play(play(priorDesk, 'leave'), 'opening', 'skip')
-assert.ok(resumed.aiAccount.m.banned && AIAccount.status(resumed, 'c').active)
+assert.ok(required(resumed.aiAccount?.m).banned && AIAccount.status(resumed, 'c').active)
 const retired = W.restore({ ...clone(desk), items: { photo: true }, t: desk.t + 240 })
 assert.ok(W.validSave(retired))
 assert.ok(!Object.keys(retired.items).length)
@@ -219,15 +225,18 @@ for (let seed = 0; seed < 512; seed++) {
     const own = play(slower, 'take', 'heat')
     for (const p of actual.filter((p) => p.taken)) {
       const after = W.coworkers(own).find((r) => r.id === p.id)
+      assert(after != null)
       assert.equal(after.key, p.key)
       assert.ok(after.taken)
     }
     const fake = clone(slower)
     fake.items[lead.key] = true
-    fake.t += W.offices[lead.key][2] * 60
+    const office = Object.entries(W.offices).find(([key]) => key === lead.key)
+    assert(office)
+    fake.t += office[1][2] * 60
     assert.ok(!W.validSave(fake))
   }
-  const costed = Object.keys(W.offices).find((k) => W.offices[k][2] === lead.left && k !== lead.key)
+  const costed = Object.entries(W.offices).find(([k, entry]) => entry[2] === lead.left && k !== lead.key)?.[0]
   if (costed) {
     const tie = W.step(s, 'take', costed).s
     assert.ok(W.coworkers(tie)[0].taken)

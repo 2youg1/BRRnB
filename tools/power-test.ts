@@ -1,9 +1,8 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { jsonCopy as clone } from './service.ts'
 
-const assert = require('node:assert/strict')
 const Power = runtime.Power
-const clone = (p) => JSON.parse(JSON.stringify(p))
 
 function initialAndCold() {
   const phone = Power.create()
@@ -20,7 +19,8 @@ function initialAndCold() {
   assert.ok(Power.info(phone, -50).usable > 0)
   assert.equal(Power.fill(phone), false)
   assert.deepEqual(Power.info(phone, 12), warm)
-  for (const amount of [841, -1, '5', NaN, Infinity]) assert.equal(Power.use(phone, amount, -15), false)
+  for (const amount of [841, -1, '5', NaN, Infinity])
+    assert.equal(Reflect.apply(Power.use, Power, [phone, amount, -15]), false)
   assert.deepEqual(phone, Power.create())
   assert.equal(Power.use(phone, 840, -15), true)
   assert.equal(Power.idle(phone, 86400, -15), 0)
@@ -86,7 +86,7 @@ function charging() {
   assert.equal(Power.info(repeated, 12).health, 100)
 }
 
-function winter(temperature, swapDay, restore) {
+function winter(temperature: (day: number) => number, swapDay?: number | null, restore = false) {
   let phone = Power.create()
   const topUps = []
   for (let day = 1; day <= 100; day++) {
@@ -109,7 +109,7 @@ function winter(temperature, swapDay, restore) {
 initialAndCold()
 idleAndRestore()
 charging()
-const winterTemperature = (day) => Math.max(-15, 5 - (day - 1) * 0.33)
+const winterTemperature = (day: number) => Math.max(-15, 5 - (day - 1) * 0.33)
 const cold = winter(winterTemperature)
 assert.deepEqual(cold, winter(winterTemperature, null, true))
 assert.ok(cold.topUps[0] >= 60 && cold.topUps[0] <= 80)

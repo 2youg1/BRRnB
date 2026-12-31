@@ -1,13 +1,18 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
+import type { WorldState as State } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { required } from './service.ts'
+
 const { W } = runtime
 const { Masthead: M, AtlasArt } = runtime
-const ui = { act: (go, t, c) => '<button class="' + c + '" data-go="' + go + '">' + t + '</button>', I: (k) => k }
-const paths = new Set()
-const check = (s, expected) => {
+const ui = {
+  act: (go: string, t: string, c: string) => '<button class="' + c + '" data-go="' + go + '">' + t + '</button>',
+  I: (k: string) => k,
+}
+const paths = new Set<string>()
+const check = (s: State | undefined | null, expected: string) => {
   const clean = structuredClone(s)
   const a = M.scene(s)
   const html = M.view(s, ui)
@@ -18,7 +23,7 @@ const check = (s, expected) => {
   assert.deepEqual(a.coords.map(Number), AtlasArt.places[a.loc])
   assert.equal(a.src, 'art/title' + (expected === 'title' ? '' : '-' + expected) + '.png')
   paths.add(a.src)
-  const data = fs.readFileSync(path.join(__dirname, '../game/', a.src))
+  const data = fs.readFileSync(path.join(import.meta.dirname, '../game/', a.src))
   assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [1672, 941])
   assert.equal((html.match(/class="mh-key/g) || []).length, 3)
   {
@@ -81,15 +86,24 @@ for (const [loc, key] of day.entries()) {
 }
 check({ ...s, t: 22 * W.H }, 'title')
 assert.equal(check({ ...s, loc: 9, t: 22 * W.H }, 'neon').night, true)
-const ev = { ...s, garage: { type: 'thin', motor: { current: 'm00', checked: {}, sold: [] } } }
+const ev: State = {
+  ...s,
+  garage: { ...runtime.Garage.ensure({ ...s }), type: 'thin', motor: { current: 'm00', checked: {}, sold: [] } },
+}
 check(ev, 'electric')
-check({ ...s, retrofit: { installed: { seal: true } } }, 'arrival')
-check({ ...s, retrofit: { installed: { floor: true } } }, 'built')
-check({ ...s, garage: { type: 'none' } }, 'empty')
+check(
+  { ...s, retrofit: { lot: 0, power: 0, mode: 'off', ice: 0, lint: 0, at: s.t, installed: { seal: true } } },
+  'arrival'
+)
+check(
+  { ...s, retrofit: { lot: 0, power: 0, mode: 'off', ice: 0, lint: 0, at: s.t, installed: { floor: true } } },
+  'built'
+)
+check({ ...s, garage: { ...runtime.Garage.ensure({ ...s }), type: 'none' } }, 'empty')
 const frozen = { ...ev, t: (W.forecast(ev).coldest - 1) * W.D + 4 * W.H }
-assert(check(frozen, 'freeze').temp <= -30)
-check({ ...frozen, garage: { type: 'none' } }, 'empty')
-const completed = { ...s, mode: 'end', t: W.end }
+assert(required(check(frozen, 'freeze').temp) <= -30)
+check({ ...frozen, garage: { ...runtime.Garage.ensure({ ...s }), type: 'none' } }, 'empty')
+const completed: State = { ...s, mode: 'end', t: W.end }
 assert.equal(check(completed, 'title').day, 100)
 assert.equal(paths.size, 11)
 const art = {
@@ -99,12 +113,11 @@ const art = {
   removeAttribute() {},
   setAttribute() {},
 }
-globalThis.document = { getElementById: () => art }
-globalThis.Image = class {}
+Object.assign(globalThis, { document: { getElementById: () => art }, Image: class {} })
 M.mount(ev, true)
-assert.equal(M.current().key, 'electric')
+assert.equal(M.current()?.key, 'electric')
 M.mount(s, false)
-assert.equal(M.current().key, 'arrival')
+assert.equal(M.current()?.key, 'arrival')
 M.clear()
 M.clear()
 assert(!M.current())

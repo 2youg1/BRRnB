@@ -1,76 +1,89 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { required } from './service.ts'
+
 const { W, Slot } = runtime
 const { Mixology, Habits, Physiology } = runtime
 const { H, D } = W
-function base(t = 18 * H, loc = 2, seed = 2030) {
+function base(t = 18 * H, loc = 2, seed: State['seed'] = 2030) {
   const s = W.step(W.create(seed), 'leave').s
   return Object.assign(s, { loc, t, lastMeal: t, lastRest: t - 8 * H })
 }
-function work(s, ...args) {
+function work(s: State, ...args: [action: string, value?: string | number]) {
   const before = JSON.stringify(s)
   const r = W.step(s, 'bar', ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   assert.equal(JSON.stringify(s), before)
   const restored = Slot.read(JSON.stringify(r.s))
-  assert.ok(restored.state, args.join(' ') + ' ' + restored.reason)
+  assert.ok(restored.state, JSON.stringify(args) + ' ' + restored.reason)
   assert.equal(restored.state.labor, undefined)
   return restored.state
 }
-function step(s, action, value) {
+function step(s: State, action: string, value?: string) {
   if (action === 'pour') s = work(s, 'gauge', value)
   if (action === 'mix') {
-    if (value !== 'crush') s = work(s, 'ice', value + '.' + Mixology.ticket(s).ice)
-    const count = Mixology.target(Mixology.ticket(s), cup(s))
+    if (value !== 'crush') s = work(s, 'ice', value + '.' + required(Mixology.ticket(s)).ice)
+    const count = Mixology.target(required(Mixology.ticket(s)), cup(s))
     for (let i = 0; i < count; i++) s = work(s, 'turn', value + '.1')
   }
   if (action === 'finish') {
     const q = Mixology.ticket(s)
     s = work(s, 'dress', value)
     if (cup(s).trim || cup(s).error) return s
-    value = String(q.goal - q.drift)
+    value = String(required(q).goal - required(q).drift)
   }
   return work(s, action, value)
 }
-function reject(s, ...args) {
+function reject(s: State, ...args: WorldCommand) {
   const before = JSON.stringify(s)
   const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  assert.ok(r.error, JSON.stringify(args))
   assert.equal(r.s, s)
   assert.equal(JSON.stringify(r.s), before)
 }
-function fill(s, entries) {
+function fill(s: State, entries: Record<string, number>) {
   for (const [k, n] of Object.entries(entries)) {
     for (let left = n; left > 0;) {
-      const amount = Mixology.bottles[k][2] ? 1 : Mixology.measures.findLast((a) => a <= left)
+      const amount = Mixology.bottles[k][2]
+        ? 1
+        : required(
+            Mixology.measures
+              .slice()
+              .reverse()
+              .find((a) => a <= left)
+          )
       s = step(s, 'pour', k + '.' + amount)
       left -= amount
     }
   }
   return s
 }
-const cup = (s) => Mixology.replay(s.barShift, Mixology.ticket(s)).cup
+const cup = (s: State) => {
+  const p = required(s.barShift)
+  assert(!p.customer)
+  return required(Mixology.replay(p, required(Mixology.ticket(s)))).cup
+}
 const origin = base()
-assert.equal(Slot.decode(JSON.stringify(origin)).barShift, undefined)
+assert.equal(required(Slot.decode(JSON.stringify(origin))).barShift, undefined)
 reject(base(18 * H - 1), 'bar', 'take')
 reject(base(D + 6001), 'bar', 'take')
 reject(base(18 * H, 0), 'bar', 'take')
-reject({ ...origin, workload: { hand: 95, back: 0, focus: 0 } }, 'bar', 'take')
-reject({ ...origin, job: { type: 'local' } }, 'bar', 'take')
-reject({ ...origin, shift: { zone: 2 } }, 'bar', 'take')
+reject(Object.assign({ ...origin }, { workload: { hand: 95, back: 0, focus: 0 } }), 'bar', 'take')
+reject(Object.assign({ ...origin }, { job: { type: 'local' } }), 'bar', 'take')
+reject(Object.assign({ ...origin }, { shift: { zone: 2 } }), 'bar', 'take')
 const seated = W.step(origin, 'habit', 'bar', 'mojito').s
 reject(seated, 'bar', 'take')
 const served = step(seated, 'watch', 'house')
 reject(served, 'bar', 'take')
 reject(step(step(served, 'sip'), 'return'), 'bar', 'take')
-assert.equal(step(step(served, 'return'), 'take').barShift.id, 'martini')
+assert.equal(required(step(step(served, 'return'), 'take').barShift).id, 'martini')
 reject(origin, 'bar', 'finish', 'olive')
 const first = step(origin, 'take')
-assert.equal(first.barShift.id, 'martini')
+assert.equal(required(first.barShift).id, 'martini')
 assert.equal(first.workMinutes, 4)
 assert.equal(first.t, origin.t + 240)
-assert.ok(first.physio.reserve < origin.physio.reserve)
+assert.ok(required(first.physio).reserve < required(origin.physio).reserve)
 assert.ok(Physiology.fatigue(first).fatigue > Physiology.fatigue(origin).fatigue)
 for (const cmd of [
   ['wait', 10],
@@ -93,7 +106,7 @@ for (const cmd of [
   ['bar', 'pour', '__proto__.1'],
   ['bar', 'pour', 'gin.-5'],
   ['bar', 'pour', 'mint.1.0'],
-])
+] as const)
   reject(first, ...cmd)
 const part = step(first, 'pour', 'gin.60')
 assert.deepEqual(cup(part).poured, { gin: 60 })
@@ -115,18 +128,19 @@ const quit = step(part, 'quit')
 assert.equal(quit.barShift, undefined)
 assert.equal(quit.l.cash, origin.l.cash)
 assert.equal(quit.workMinutes, 7)
-assert.equal(Mixology.ticket(quit).id, first.barShift.id)
+assert.equal(required(Mixology.ticket(quit)).id, required(first.barShift).id)
 const complete = step(part, 'pour', 'dry.10')
 const wrong = step(complete, 'mix', 'shake')
 const right = step(complete, 'mix', 'stir')
 assert.match(cup(wrong).error, /手法/)
 assert.equal(cup(right).phase, 'serve')
-assert.ok(wrong.workload.hand > right.workload.hand)
-assert.ok(wrong.effort > right.effort && wrong.physio.reserve < right.physio.reserve)
+assert(wrong.workload != null)
+assert.ok(wrong.workload.hand > required(right.workload).hand)
+assert.ok(wrong.effort > right.effort && required(wrong.physio).reserve < required(right.physio).reserve)
 reject(wrong, 'bar', 'finish', 'olive')
 const washed = step(wrong, 'wash')
 assert.deepEqual(cup(washed), cup(first))
-assert.ok(washed.workload.hand > wrong.workload.hand)
+assert.ok(required(washed.workload).hand > wrong.workload.hand)
 assert.equal(washed.workMinutes, wrong.workMinutes + 3)
 assert.match(cup(step(part, 'mix', 'stir')).error, /干味美思/)
 assert.match(cup(step(step(complete, 'pour', 'red.5'), 'mix', 'stir')).error, /多放/)
@@ -137,29 +151,32 @@ assert.equal(changed.l.cash, origin.l.cash)
 const paid = step(changed, 'finish', 'olive')
 assert.equal(paid.l.cash, origin.l.cash + 1100)
 assert.equal(paid.barShift, undefined)
-assert.equal(paid.metabolism.dose, origin.metabolism.dose)
+assert.equal(required(paid.metabolism).dose, required(origin.metabolism).dose)
 reject(paid, 'bar', 'finish', 'olive')
 const short = fill(first, { gin: 55, dry: 10 })
 const small = step(step(short, 'mix', 'stir'), 'finish', 'olive')
 assert.equal(small.l.cash, origin.l.cash + 800)
 assert.deepEqual(step(step(short, 'mix', 'stir'), 'finish', 'olive'), small)
 const hourly = step(base(19 * H - 120), 'take')
-assert.ok(Math.abs(hourly.physio.reserve - first.physio.reserve) < 0.01)
+assert.ok(Math.abs(required(hourly.physio).reserve - required(first.physio).reserve) < 0.01)
 for (const [action, minutes, boost] of [
   ['stretch', 15, 70],
   ['look', 10, 55],
-]) {
+] as const) {
   const rested = W.step(base(19 * H - (minutes + 5) * 60), 'tend', action).s
   const ready = step(rested, 'take')
-  assert.equal(ready.physio.boost, boost)
+  assert.equal(required(ready.physio).boost, boost)
   const poured = step(ready, 'pour', 'gin.5')
   assert.equal(poured.t, 19 * H)
-  assert.equal(poured.physio.boost, Math.max(boost * Math.exp(-0.58), 0.45 * poured.physio.reserve))
+  assert.equal(
+    required(poured.physio).boost,
+    Math.max(boost * Math.exp(-0.58), 0.45 * required(poured.physio).reserve)
+  )
 }
 const midnight = step(base(D - 120), 'take')
 assert.equal(midnight.t, D + 120)
-assert.equal(Mixology.ticket(midnight).id, first.barShift.id)
-let last = step(base(D + 6000 - (Mixology.ticket(origin).beat + 1) * 15), 'take')
+assert.equal(required(Mixology.ticket(midnight)).id, required(first.barShift).id)
+let last = step(base(D + 6000 - (required(Mixology.ticket(origin)).beat + 1) * 15), 'take')
 for (let i = 0; i < 7; i++) last = step(last, 'pour', 'lime.5')
 last = step(last, 'wash')
 last = fill(last, { gin: 60, dry: 10 })
@@ -168,7 +185,7 @@ assert.equal(last.t, D + 2 * H - 60)
 const closed = step(last, 'finish', 'olive')
 assert.equal(closed.barShift, undefined)
 assert.equal(closed.l.cash, last.l.cash)
-assert.equal(closed.workMinutes, 20 + (Mixology.ticket(origin).beat + 1) / 4)
+assert.equal(closed.workMinutes, 20 + (required(Mixology.ticket(origin)).beat + 1) / 4)
 assert.equal(closed.t, D + 2 * H)
 reject(closed, 'bar', 'take')
 const made = new Set()
@@ -178,6 +195,7 @@ for (const loc of [2, 3]) {
     const cash = s.l.cash
     for (let i = 0; i < 3; i++) {
       const q = Mixology.ticket(s)
+      assert(q != null)
       assert.equal(q.number, i)
       made.add(q.id)
       s = step(s, 'take')
@@ -185,7 +203,7 @@ for (const loc of [2, 3]) {
         assert.equal(cup(s).phase, 'ask')
         reject(s, 'bar', 'pour', 'rum.60')
         reject(s, 'bar', 'suggest', 'missing')
-        s = step(s, 'suggest', q.choices.find((d) => d.id !== q.id).id)
+        s = step(s, 'suggest', required(q.choices.find((d) => d.id !== q.id)).id)
         assert.ok(cup(s).hint)
         s = step(s, 'suggest', q.id)
       }
@@ -200,10 +218,10 @@ for (const loc of [2, 3]) {
       if (r.top) s = fill(s, r.top)
       s = step(s, 'finish', q.rim)
       assert.equal(s.barShift, undefined)
-      assert.equal(s.l.entries.at(-1).amount, (q.wage + 3) * 100)
+      assert.equal(required(s.l.entries.at(-1)).amount, (q.wage + 3) * 100)
       assert.equal(Mixology.receipts(s).length, i + 1)
       assert.equal(s.workDays.length, 1)
-      assert.equal(s.trail.at(-1).kind, 'work')
+      assert.equal(required(s.trail.at(-1)).kind, 'work')
     }
     reject(s, 'bar', 'take')
     assert.equal(s.l.cash, cash + 3900)

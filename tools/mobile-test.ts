@@ -1,45 +1,48 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import type { WorldState as State, WorldCommand } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { command } from './mobile-service.ts'
+import { jsonCopy as copy, required } from './service.ts'
+
 const { W, Slot } = runtime
 const { Mobile, Charging, Purse, Power, Moisture, Ledger } = runtime
-const { command } = require('./mobile-service.ts')
-const copy = (s) => JSON.parse(JSON.stringify(s))
-function check(s) {
+function check(s: State) {
   const old = copy(s)
   assert.ok(W.validSave(s), JSON.stringify([s.t, s.mobileShift]))
   const file = Slot.read(Slot.exportText(s))
   assert.equal(file.reason, '')
   assert.deepEqual(copy(file.state), old)
   assert.deepEqual(copy(s), old)
+  assert(file.state)
   return file.state
 }
-function wrong(s, ...args) {
+function wrong(s: State, ...args: WorldCommand) {
   const old = copy(s)
   const r = W.step(s, ...args)
-  assert.ok(r.error, args.join(' '))
+  assert.ok(r.error, JSON.stringify(args))
   assert.doesNotMatch(r.error, /undefined|cannot read|not a function/i)
   assert.deepEqual(r.events, [])
   assert.deepEqual(copy(s), old)
   assert.deepEqual(copy(r.s), old)
 }
-function act(s, ...args) {
+function act(s: State, ...args: WorldCommand) {
   const old = copy(s)
   const r = W.step(s, ...args)
-  assert.equal(r.error, undefined, args.join(' ') + ' ' + r.error)
+  assert.equal(r.error, undefined, JSON.stringify(args) + ' ' + r.error)
   assert.deepEqual(copy(s), old)
   return check(r.s)
 }
-function bad(s, fn) {
+function bad(s: State, fn: (shift: NonNullable<State['mobileShift']>, state: State) => void) {
   const v = copy(s)
+  assert(v.mobileShift)
   fn(v.mobileShift, v)
   assert.equal(W.validSave(v), false)
   assert.equal(Slot.read(JSON.stringify(v)).state, null)
 }
-const now = (s, ...args) => act(s, 'mobile', ...args)
-const nope = (s, ...args) => wrong(s, 'mobile', ...args)
-const next = (s) => act(s, ...command(s))
-function until(s, phase) {
+const now = (s: State, ...args: [action: string, value?: string | number]) => act(s, 'mobile', ...args)
+const nope = (s: State, ...args: [action: string, value?: string | number]) => wrong(s, 'mobile', ...args)
+const next = (s: State) => act(s, ...command(s))
+function until(s: State, phase: string) {
   for (let i = 0; i < 10; i++) {
     if (s.mobileShift?.phase === phase) return s
     s = next(s)
@@ -51,25 +54,25 @@ function at(loc = 3, t = 11 * W.H, savings = 1500) {
   Object.assign(s, { t, loc, lastMeal: t, lastRest: t - 8 * W.H, blue: 4, thirst: 0 })
   return check(s)
 }
-const moveMoney = (s, n) => {
+const moveMoney = (s: State, n: number) => {
   assert.ok(Ledger.post(s.l, 'card', '取存现钞', 0, s.t, n, 'card'))
   return check(s)
 }
-function penny(s) {
+function penny(s: State) {
   assert.ok(Ledger.post(s.l, 'small', '纸袋', -1, s.t, -1, 'paper'))
   return check(s)
 }
-const get = (s, k) => Mobile.rack(s).findIndex((v) => v.kind === k)
-const shop = (s) => now(s, 'door', 'shop')
-const street = (s) => now(s, 'door', 'street')
-const station = (s, plan) => now(s, 'door', plan)
+const get = (s: State, k: string) => Mobile.rack(s).findIndex((v) => v.kind === k)
+const shop = (s: State) => now(s, 'door', 'shop')
+const street = (s: State) => now(s, 'door', 'street')
+const station = (s: State, plan: string) => now(s, 'door', plan)
 const cashless = (amount = 3) => {
   const s = at(1, 11 * W.H, amount)
   s.p.charge = 0
-  return moveMoney(s, -s.l.notes)
+  return moveMoney(s, -required(s.l.notes))
 }
-const fix = (s) => {
-  Object.assign(s.cabin, { fault: true, port: 90, blocked: true })
+const fix = (s: State) => {
+  Object.assign(required(s.cabin), { fault: true, port: 90, blocked: true })
   return check(s)
 }
 const old = at()
@@ -81,7 +84,7 @@ nope(at(1), 'door', 'shop')
 nope(at(3, W.D + 9 * W.H - 1), 'door', 'cell')
 nope(at(3, 20 * W.H), 'door', 'cell')
 const exact = shop(at(3, W.D + 9 * W.H))
-assert.equal(exact.mobileShift.phase, 'intake')
+assert.equal(required(exact.mobileShift).phase, 'intake')
 const till = until(shop(penny(at(3, 11 * W.H, 499))), 'read')
 assert.equal(till.l.cash, 49899)
 nope(till, 'sign', 'cell-499')
@@ -105,7 +108,7 @@ const opened = next(read)
 assert.equal(opened.t, first.t + 25 * 60)
 assert.equal(opened.l.cash, 0)
 assert.equal(opened.p.capacity, 1000)
-bad(opened, (p) => (p.bill.id = 'office'))
+bad(opened, (p) => (required(p.bill).id = 'office'))
 bad(opened, (p) => (p.plan = 'port'))
 nope(opened, 'sign', 'cell-499')
 nope(opened, 'leave')
@@ -125,7 +128,7 @@ const wet = fix(at())
 wet.p.charge = 0
 wet.phoneOff = true
 const service = until(shop(wet), 'read')
-assert.equal(service.mobileShift.plan, 'port')
+assert.equal(required(service.mobileShift).plan, 'port')
 const changed = now(service, 'order', 'cell')
 nope(changed, 'sign', 'port-28')
 const fixed = until(now(changed, 'order', 'port'), 'done')
@@ -151,7 +154,7 @@ off.phoneOff = true
 const black = until(shop(off), 'done')
 assert.equal(black.p.charge, 5000)
 assert.equal(black.phoneOff, true)
-assert.equal(Mobile.entry(black).channel, 'paper')
+assert.equal(required(Mobile.entry(black)).channel, 'paper')
 const blocked = until(street(cashless()), 'offer')
 nope(blocked, 'pay', '3')
 assert.ok(Purse.canBoost(blocked))
@@ -160,7 +163,7 @@ const rewire = now(emergency, 'loosen')
 nope(rewire, 'pay', '3')
 const timer = until(rewire, 'timing')
 assert.equal(timer.l.cash, 0)
-assert.equal(Mobile.entry(timer).channel, 'card')
+assert.equal(required(Mobile.entry(timer)).channel, 'card')
 nope(timer, 'stop', '16')
 nope(timer, 'stop', '-1')
 nope(timer, 'leave')
@@ -183,7 +186,7 @@ const little = moveMoney(short, -299)
 assert.equal(Purse.canBoost(little), false)
 nope(until(station(little, 'boost'), 'offer'), 'pay', '3')
 const backup = now(denied, 'dial', 'take')
-assert.equal(backup.mobileShift.plan, 'take')
+assert.equal(required(backup.mobileShift).plan, 'take')
 const streetCash = street(poor)
 const id = Mobile.unit(streetCash)
 for (let i = 0; i < 6; i++) if (i !== get(streetCash, 'out')) nope(streetCash, 'pull', String(i))
@@ -193,11 +196,11 @@ const amount = next(wire)
 nope(amount, 'pay', '2')
 const paid = next(amount)
 assert.equal(paid.l.cash, 0)
-assert.equal(Mobile.entry(paid).channel, 'paper')
-bad(paid, (p) => (p.bill.minutes = 30))
-bad(paid, (p, s) => (s.l.entries.at(-1).topUp.plan = '80'))
-bad(paid, (p) => p.bill.setup++)
-bad(paid, (p) => (p.bill.id = 'office'))
+assert.equal(required(Mobile.entry(paid)).channel, 'paper')
+bad(paid, (p) => (required(p.bill).minutes = 30))
+bad(paid, (p, s) => (required(required(s.l.entries.at(-1)).topUp).plan = '80'))
+bad(paid, (p) => required(p.bill).setup++)
+bad(paid, (p) => (required(p.bill).id = 'office'))
 nope(paid, 'pay', '3')
 const early = now(paid, 'stop', '4')
 assert.equal(early.t, poor.t + 360)
@@ -206,7 +209,7 @@ nope(early, 'stop', '4')
 nope(early, 'slot', String(get(early, 'jam')))
 const half = next(early)
 nope(half, 'leave')
-nope(half, 'seat', String((half.mobileShift.slot + 1) % 6))
+nope(half, 'seat', String((required(half.mobileShift).slot + 1) % 6))
 bad(half, (p) => (p.slot = -1))
 const back = now(half, 'back')
 assert.deepEqual(copy(back), copy(early))
@@ -216,7 +219,7 @@ assert.equal(returned.t, poor.t + 480)
 assert.equal(Mobile.unit(returned), id)
 assert.equal(returned.l.cash, 0)
 assert.equal(returned.history.filter((e) => e.title === '已归还充电宝').length, 1)
-nope(returned, 'seat', String(half.mobileShift.slot))
+nope(returned, 'seat', String(required(half.mobileShift).slot))
 const full = until(paid, 'done')
 assert.equal(full.p.charge, 180)
 assert.equal(full.t, poor.t + 840)
@@ -227,7 +230,7 @@ const take = until(station(carry, 'take'), 'done')
 const number = Mobile.unit(take)
 assert.equal(Mobile.borrowed(take), number)
 const start = next(take)
-assert.equal(start.l.notes, carry.l.notes - 6000)
+assert.equal(start.l.notes, required(carry.l.notes) - 6000)
 assert.ok(Charging.connected(start))
 const unplug = act(start, 'bankPlug', 'off')
 assert.ok(!Charging.connected(unplug))
@@ -242,11 +245,11 @@ for (const k of ['jam', 'busy', 'low']) nope(pocket, 'slot', String(get(pocket, 
 const dock = next(pocket)
 assert.deepEqual(copy(now(dock, 'leave')), copy(late))
 const receipt = next(dock)
-assert.equal(Mobile.entry(receipt).amount, 5400)
+assert.equal(required(Mobile.entry(receipt)).amount, 5400)
 assert.equal(Mobile.unit(receipt), number)
-assert.equal(receipt.l.notes, carry.l.notes - 600)
+assert.equal(receipt.l.notes, required(carry.l.notes) - 600)
 assert.equal(receipt.t, late.t + 120)
-nope(receipt, 'seat', String(receipt.mobileShift.slot))
+nope(receipt, 'seat', String(required(receipt.mobileShift).slot))
 const empty = at(8, 11 * W.H, 0)
 empty.p.charge = 0
 const deniedCash = until(street(empty), 'offer')
@@ -259,12 +262,13 @@ const spare = at(1)
 Power.replace(spare.p)
 spare.p.charge = 0
 const limited = until(station(spare, '100'), 'offer')
-assert.ok(Mobile.quote(limited).limited)
+const offer = Mobile.quote(limited)
+assert.ok('limited' in offer && offer.limited)
 const charge = until(limited, 'done')
 assert.equal(charge.p.charge, Charging.capacity)
 assert.equal(charge.p.cycles, 1)
 const exhausted = act(next(until(station(spare, 'take'), 'done')), 'wait', 360)
-assert.equal(Charging.status(exhausted).left, 0)
+assert.equal(required(Charging.status(exhausted)).left, 0)
 assert.ok(!Charging.connected(exhausted))
 const exhaustedReturn = until(street(exhausted), 'done')
 assert.equal(exhaustedReturn.l.cash, spare.l.cash - 3600)
