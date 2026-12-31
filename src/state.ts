@@ -1,3 +1,9 @@
+import type { InnRoom, InnShift, InnEntry } from './inn'
+import type { LotteryState, LotteryShift } from './lottery'
+import type { VendorState } from './vendor-state'
+import type { Radio, AirwaveShift } from './airwave'
+import type { PostShift } from './post'
+import type { MobileShift, TopUp } from './mobile'
 import type { HikePhoto, HikeShift } from './hike'
 import type { BathShift } from './bath'
 import type { Tender } from './purse'
@@ -78,7 +84,8 @@ export type LedgerEntry = Readonly<
 > &
   DealerFields &
   LoanPosting &
-  CashPacket & { restBay?: RestBay; roadside?: string }
+  CashPacket &
+  InnEntry & { restBay?: RestBay; roadside?: string; began?: number; station?: number; topUp?: TopUp }
 export type LedgerState = {
   vehiclePrincipal?: number
   cash: number
@@ -233,16 +240,16 @@ export type WorldState = Wardrobe & {
   parking?: ParkingState
   journey?: JourneyRecord
   cooking?: Cooking
-  vendor?: { shift?: unknown }
+  vendor?: VendorState
   barShift?: BarShift
   phoneOff?: boolean
-  mobileShift?: { plan: string }
+  mobileShift?: MobileShift
   transitShift?: TransitShift
   campShift?: CampShift
   hawkerShift?: HawkerShift
   missedJobs?: string[]
   inside?: { zone: number; floor: number; until?: number; direct?: boolean } | null
-  innRoom?: { until: number }
+  innRoom?: InnRoom
   asleep?: boolean
   streaming?: boolean
   workshopShift?: WorkshopShift
@@ -290,6 +297,14 @@ export type WorldState = Wardrobe & {
   bathShift?: BathShift
   hikeShift?: HikeShift
   hikeAlbum?: HikePhoto[]
+  postShift?: PostShift
+  airwave?: Radio
+  airwaveShift?: AirwaveShift
+  nightmail?: number[]
+  lottery?: LotteryState
+  lotteryShift?: LotteryShift
+  innShift?: InnShift
+  shortMark?: number
   failure: string
   ending?: string
 }

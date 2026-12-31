@@ -1,5 +1,6 @@
 import { boxed } from './luggage.ts'
 import { end } from './calendar.ts'
+import type { Tender } from './purse'
 import { assertRule as assert } from './rejection.ts'
 import { Hydration, type HydrationState } from './hydration.ts'
 import type { WorldState, SeedApi } from './state'
@@ -9,7 +10,7 @@ export type WaterpostShift = {
   kind: string
   stage: 'gate' | 'tap' | 'wash' | 'served'
   hook: string
-  fare: string
+  fare: '' | Tender
   hands: string
   tap: string
   ml: number
@@ -134,7 +135,7 @@ export function createWaterpost(deps: Dependencies) {
     const ml = Math.min(n, capacity(p) - p.ml)
     return { ...p, ml: p.ml + ml, warm: p.warm + (p.tap === 'warm' ? ml : 0), spill: n > ml + 20 }
   }
-  const payment = (s: State, id: string) =>
+  const payment = (s: State, id: string): id is Tender =>
     id === 'paper'
       ? deps.Purse.notes(s) >= 200
       : id === 'mobile' && deps.Purse.chargeable(s) && s.l.cash >= 200 && deps.Purse.digital(s) > 0

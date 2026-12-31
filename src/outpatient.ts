@@ -363,7 +363,7 @@ export function createOutpatient(deps: Dependencies) {
     k === 'nose' ? (deps.Rhinitis.clinic(s)?.name ?? '') : deps.Clinic.site(s)?.name + ' · ' + q.name
   function pay(s: State, p: OutpatientShift, how: string, api: Actions) {
     const q = allowed(s, p.kind, api)
-    assert(['paper', 'mobile'].includes(how), '请出示付款码或现钞。')
+    assert(how === 'paper' || how === 'mobile', '请出示付款码或现钞。')
     assert(q.name && q.price !== undefined && q.min !== undefined, '请核对费用。')
     const tender = s.tender
     try {

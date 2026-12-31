@@ -1,12 +1,6 @@
 import type { WorldState } from './state'
 import { D as day, when } from './calendar.ts'
-interface State extends WorldState {
-  shortSince?: number
-  shortMark?: number
-  innRoom?: NonNullable<WorldState['innRoom']> & { ticket?: unknown }
-  motorsShift?: { trial?: unknown }
-  forecourtShift?: NonNullable<WorldState['forecourtShift']> & { txn?: unknown }
-}
+type State = WorldState
 type Html = (...parts: string[]) => string
 type Ui = { line: Html; label: Html; row: Html; note: Html }
 type Actions = { note(s: State, title: string, text: string): void }

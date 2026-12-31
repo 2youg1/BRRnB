@@ -14,11 +14,7 @@ export type RadioTicket = {
 }
 export type Radio = { dial: number; rev: number; tickets: RadioTicket[] }
 export type AirwaveShift = { from: 'radio' | 'cabin' }
-interface State extends WorldState {
-  airwave?: Radio
-  airwaveShift?: AirwaveShift
-  lottery?: { tickets: unknown[]; open?: unknown }
-}
+type State = WorldState
 type Zones = readonly (readonly [string, ...unknown[]])[]
 type Dependencies = {
   W: {

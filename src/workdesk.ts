@@ -8,7 +8,6 @@ type Bench = NonNullable<WorldState['bench']> & { feedback?: string; job: { name
 interface State extends WorldState {
   badge?: boolean
   bench?: Bench
-  vendor?: { shift?: { q?: { k?: string } } }
 }
 type Ui = DispatchUi & {
   act: (...parts: string[]) => string

@@ -6,7 +6,7 @@ import type { LedgerEntry, LedgerState, SeedApi } from './state'
 const service = Schema.Literals(['fill', 'prime', 'shift', 'travel', 'load', 'freight'])
 const isService = Schema.is(service)
 type Service = typeof service.Type
-type Booking = { q: { base: number; fuel: number; to: number; z: number; at: number }; txn: string }
+import type { VendorBooking as Booking } from './vendor-state'
 export type ForecourtShift = {
   at: number
   z: number

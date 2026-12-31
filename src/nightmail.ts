@@ -5,7 +5,6 @@ interface State extends WorldState {
   nightmail?: number[]
   packUntil?: number
   job: (NonNullable<WorldState['job']> & { type?: string }) | null
-  parking?: { hold?: unknown; history?: { at: number }[] }
   punches: (WorldState['punches'][number] & { academy?: boolean })[]
 }
 type Dependencies = {

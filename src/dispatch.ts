@@ -3,7 +3,9 @@ import { day as dayOf, minute, D, H, end, date, clock, hm } from './calendar.ts'
 import * as Schema from 'effect/Schema'
 const passSchema = Schema.Struct({ day: Schema.Int, fee: Schema.Int, zone: Schema.Int })
 const validPass = Schema.is(passSchema)
+import type { Mailbox } from './post'
 export type Access = {
+  mailbox?: Mailbox
   soil: number
   addressUntil?: number
   cleanUntil?: number
