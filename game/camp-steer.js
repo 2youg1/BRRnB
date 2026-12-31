@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { guideRails } = require('../src/parking.ts')
   const ink = '#080f1f',
     ice = '#ddeffe',
     shade = '#152540',
@@ -86,16 +87,7 @@
         }
       }
     }
-    if (q.line)
-      line(
-        center - span,
-        yPos(q.line, q),
-        center + span,
-        yPos(q.line, q),
-        q.mark > 16 ? '#68ccdfa0' : '#ffd66ecc',
-        2,
-        7
-      )
+    if (q.line) line(center - span, yPos(q.line, q), center + span, yPos(q.line, q), '#76d4e6bd', 2, 7)
     if (q.slot.type === 'wall') {
       rect(center + span / 2 + 3, lip + 12, 12, 371 - lip, ink)
       for (let j = lip; j < 373; j += 9) rect(center + span / 2 + 5, j, 8, 8, '#955651')
@@ -206,22 +198,20 @@
     ellipse(0, 0, 1, 1, '#97b7ad')
     p.ctx.restore()
   }
-  function guides(p, q) {
-    for (const d of [-1, 1]) {
-      let prev
-      for (const [i, pose] of q.arc.entries()) {
-        const a = pose.a
-        const x = xPos(pose.x + d * (q.width / 2) * Math.cos(a) + q.rear * Math.sin(a), q)
-        const y = yPos(pose.y + q.rear * Math.cos(a) - d * (q.width / 2) * Math.sin(a), q)
-        if (prev && i % 3) p.line(...prev, x, y, q.warning && i + 3 >= q.arc.length ? '#fc6d44' : amber, 2)
-        prev = [x, y]
+  function guides(p, q, steer) {
+    const rails = guideRails(q, q.car, steer)
+    p.clip([0, 45, 768, 45, 768, 375, 0, 375], () => {
+      for (const rail of rails) {
+        for (let i = 1; i < rail.length; i++) {
+          if (i % 3 === 0) continue
+          const a = rail[i - 1],
+            b = rail[i]
+          const segment = [xPos(a.x, q), yPos(a.y, q), xPos(b.x, q), yPos(b.y, q)]
+          p.line(...segment, '#4a291d8a', 4)
+          p.line(...segment, amber, 2)
+        }
       }
-      if (q.warning) {
-        const [x, y] = prev
-        p.line(x - 3, y - 3, x + 3, y + 3, '#ff754f', 2)
-        p.line(x - 3, y + 3, x + 3, y - 3, '#ff754f', 2)
-      }
-    }
+    })
   }
   function mirror(p, q, side, s) {
     const { rect, line, shape, clip, fade, ellipse, patch } = p
@@ -345,8 +335,8 @@
     rect(-6, -81, 13, 2, warm)
     p.ctx.restore()
   }
-  function controls(p, q, c) {
-    const { rect, line, ellipse, label, halo } = p
+  function controls(p, c) {
+    const { rect, line, ellipse, label } = p
     for (const y of [245, 310]) {
       rect(615, y, 78, 49, ink)
       rect(619, y - 4, 71, 46, '#536178')
@@ -366,21 +356,19 @@
     ellipse(592, 289, 11, 22, '#202e45')
     line(586, 274, 597, 274, '#7b8a99', 2)
     label(592, 288, c.moves.at(-1) < 0 ? 'D' : 'R', 13, '#efddad')
-    const ok = !q.issue
     rect(607, 375, 130, 38, ink)
-    rect(610, 371, 124, 35, ok ? '#9d522e' : '#4b3341')
-    rect(610, 371, 124, 2, ok ? amber : '#96504f')
-    rect(616, 375, 111, 26, ok ? '#8b4421' : '#341e2a')
-    if (ok) halo(623, 386, 37, '#f8c33f4a')
-    ellipse(622, 387, 3, 3, ok ? warm : '#e46249')
+    rect(610, 371, 124, 35, '#69454a')
+    rect(610, 371, 124, 2, '#bb7464')
+    rect(616, 375, 111, 26, '#442430')
+    ellipse(622, 387, 3, 3, '#e46249')
     rim(p, c.steer)
   }
   function base(p, s, q) {
     street(p, s, q)
     mirror(p, q, -1, s)
     mirror(p, q, 1, s)
-    guides(p, q)
-    controls(p, q, s.campShift)
+    guides(p, q, s.campShift.steer)
+    controls(p, s.campShift)
   }
   function paint(p, s) {
     const q = Camp.track(s)

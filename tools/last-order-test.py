@@ -4,9 +4,9 @@ import runpy
 import subprocess
 from pathlib import Path
 from dock_play import finish_dock
+from camp_play import reverse
 
-camp = runpy.run_path(str(Path(__file__).with_name('camp-test.py')))
-web = camp['web']
+web = runpy.run_path(str(Path(__file__).with_name('web-test.py')))
 
 
 def prepare(game):
@@ -110,7 +110,7 @@ def last_order(browser, url, _work):
     assert done['bed'] == 'roll' and done['locker'] == 'front'
     go('nav:rest', 'nav:rest:480', 'sleep:park:480')
     page.locator('.cp-bayrow[data-space="open"]').click()
-    camp['reverse'](game)
+    reverse(game)
     page.keyboard.press('p')
     parked = checkpoint(game, '11月15日 23:32', 4887)
     assert parked['campShift']['stage'] == 'cabin'

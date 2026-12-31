@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from dock_play import finish_dock
+from camp_play import reverse
 from retail_play import shop_one
 from laundry_play import wash_mat
 from workshop_play import service as workshop_service
@@ -145,18 +146,8 @@ def park(game, action):
         game.go("camp:stay")
     else:
         page.locator('.cp-bayrow[data-space="open"]').click()
-        for _ in range(14):
-            if page.locator('.cp-drive .cp-gold').count():
-                game.go('camp:brake')
-                break
-            angle = page.locator('.cp-angle span').first.inner_text()
-            direction = '0' if '右' in angle else '4' if '左' in angle else '2'
-            steer = 'camp:steer:' + direction
-            if not page.locator('.cp-steer [data-go="' + steer + '"][aria-pressed="true"]').count():
-                game.go(steer)
-            game.go("camp:roll:back")
-        else:
-            raise AssertionError("Could not park")
+        reverse(game)
+        game.go('camp:brake')
     if game.data()["campShift"]["stage"] == "cabin":
         action_id = 'spread' if game.button('camp:bed:spread').count() else 'seat'
         game.go("camp:bed:" + action_id, "camp:head:rear")

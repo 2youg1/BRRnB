@@ -2,12 +2,7 @@
   'use strict'
   const art = CampArt
   let frame, endPaint, hover
-  const why = {
-    stop: '挡车器就在后轮下。往前挪一点。',
-    left: '左后角快挨上护柱了。先往前带一把。',
-    right: '右后角快挨上护柱了。先往前带一把。',
-    lane: '车头到了过道边，留神前面的栏杆。',
-  }
+  const { mirrorReadings } = require('../src/parking.ts')
   const places = {
     park: '休息泊位',
     heat: '休息泊位 · 自备暖贴',
@@ -180,6 +175,13 @@
             : c.kind === 'stealth'
               ? 0
               : W.shelter(s, c.kind === 'warm').fee))
+    const beam = l.bays.find((item) => item.type === 'beam')
+    const placard =
+      '<span class="cp-height" aria-hidden="true" ' +
+      region(art.bayX(beam.id), 139, 0, 0) +
+      '>' +
+      meters(beam.limit) +
+      '</span>'
     const other = Camp.previous(s) && !q
     const mark = q ? '原位 · ' + number(q.spot) + ' 号' : '留在车里'
     const controls =
@@ -190,14 +192,14 @@
         ? act('camp:stay', mark, 'cp-stay cp-stamp')
         : l.bays
             .map((b) => {
-              const tag = number(b.id) + '　' + b.name + ' · ' + meters(b.width) + '　' + name(b)
+              const tag = number(b.id) + '　' + b.name + ' · ' + name(b)
               const hint =
                 (other ? '车还在另一边。移车要 5 分钟和半公里油电。' : '') +
-                (b.issue || (b.type === 'bus' && !l.gone ? '车窗上贴了张发车表。' : ''))
+                (b.type === 'bus' && !l.gone ? '车窗上贴了张发车表。' : '')
               return act(
                 'camp:choose:' + b.id,
                 '<i>' + b.name + '</i>',
-                'cp-hit cp-bayrow' + (b.issue ? ' cp-watch' : ''),
+                'cp-hit cp-bayrow',
                 'data-space="' +
                   b.type +
                   '" data-note="' +
@@ -212,6 +214,7 @@
     return {
       tools:
         controls +
+        placard +
         spots +
         box(
           'paper',
@@ -229,80 +232,48 @@
         notice ||
         blocked ||
         (q
-          ? '车还在上一排。上车后可以换位。'
+          ? '车还在上一排。'
           : other
             ? '车还在另一边。选好位再开过去，要 5 分钟和半公里油电。'
-            : '看看车位，留心地锁和横梁。直接点白线里倒车。'),
+            : '白线边有几道新车辙。'),
     }
   }
-  const angle = (v) => Math.round((Math.abs(v) * 180) / Math.PI)
   function drive(s, ui) {
     const { act } = ui
     const c = s.campShift
     const q = Camp.track(s)
-    const radar = (v) => (Number.isFinite(v) ? Math.round(v) + ' cm' : '过道')
-    const heading =
-      angle(q.car.a) < 1 ? '车身正直' : '车尾朝' + (q.car.a < 0 ? '左' : '右') + ' ' + angle(q.car.a) + '°'
+    const { heading, left, right, rear, text } = mirrorReadings(q)
     const wheel = ['左满', '左半', '回正', '右半', '右满']
     bump = q.bump
-    const message = q.bump
-      ? why[q.bump]
-      : !q.issue
-        ? '车门两侧都留了空，车头进线。'
-        : q.mark > 16
-          ? c.steer
-            ? '车尾还没到青线。这么早就拐，外侧车门会贴柱。'
-            : '过道深。先让车尾中点直退到青线，再看镜子打轮。'
-          : q.line && Math.abs(q.mark) <= 16
-            ? '车尾齐线了。倒车时，车尾往打轮的方向偏。'
-            : q.back < 83
-              ? q.issue
-              : Math.abs(q.car.a) < 0.05
-                ? c.steer
-                  ? '车身已摆正。方向盘还偏着，再倒会拐弯。'
-                  : '车尾正对着挡车器，黄虚线平行。'
-                : q.warning === 'left' || q.warning === 'right'
-                  ? (q.warning === 'left' ? '左' : '右') + '后角的红线碰到护柱了。倒车时，车尾往打轮的方向偏。'
-                  : '黄虚线是车尾两角的走向，车身摆直就回正。'
-
-    const steer = wheel.map((n, i) => act('camp:steer:' + i, n, '', pressed(i === c.steer + 2))).join('')
-    const close = (x) => (x < 25 ? ' cp-near' : '')
-    const mirrors = box(
-      'radar',
-      '<span class="cp-left' +
-        close(q.left) +
-        '">左　' +
-        radar(q.left) +
-        '</span><span class="cp-back' +
-        close(q.back) +
-        '">后距　' +
-        radar(q.back) +
-        '</span><span class="cp-right' +
-        close(q.right) +
-        '">右　' +
-        radar(q.right) +
-        '</span>'
-    )
+    const observe = ' aria-describedby="cp-heading cp-mirrors"'
+    const steer = wheel
+      .map((n, i) => act('camp:steer:' + i, n, '', pressed(i === c.steer + 2) + observe))
+      .join('')
+    const pedal = (title, ...dims) => area(title, ...dims) + observe
+    const mirrors =
+      '<div class="cp-radar" id="cp-mirrors" role="group" aria-label="后视镜">' +
+      '<span class="cp-left">左　' +
+      left +
+      '</span><span class="cp-back">后距　' +
+      rear +
+      '</span><span class="cp-right">右　' +
+      right +
+      '</span></div>'
     return {
       tools:
         mirrors +
-        box('angle', '<span>' + heading + '</span><b>' + wheel[c.steer + 2] + '</b>') +
+        box('angle', '<span id="cp-heading">' + heading + '</span><b>' + wheel[c.steer + 2] + '</b>') +
         '<button type="button" class="cp-hit cp-rim" ' +
         area('横拖转向，点按回正', 12, 235, 171, 164) +
         '><i>拖动打轮 · 点按回正</i></button>' +
         box('steer', steer) +
-        act('camp:roll:ahead', '前进', 'cp-hit cp-pedal cp-forward', area('前进', 615, 241, 77, 48)) +
-        act('camp:roll:pull', '微进', 'cp-hit cp-pedal cp-less', area('微进', 694, 243, 35, 46)) +
-        act('camp:roll:back', '倒车', 'cp-hit cp-pedal cp-backward', area('倒车', 615, 304, 77, 48)) +
-        act('camp:roll:inch', '微倒', 'cp-hit cp-pedal cp-inch', area('微倒', 694, 307, 35, 46)) +
-        act(
-          'camp:brake',
-          'P　拉手刹',
-          'cp-hit cp-stop' + (!q.issue ? ' cp-gold' : ''),
-          area('拉手刹', 607, 369, 133, 42)
-        ) +
+        act('camp:roll:ahead', '前进', 'cp-hit cp-pedal cp-forward', pedal('前进', 615, 241, 77, 48)) +
+        act('camp:roll:pull', '微进', 'cp-hit cp-pedal cp-less', pedal('微进', 694, 243, 35, 46)) +
+        act('camp:roll:back', '倒车', 'cp-hit cp-pedal cp-backward', pedal('倒车', 615, 304, 77, 48)) +
+        act('camp:roll:inch', '微倒', 'cp-hit cp-pedal cp-inch', pedal('微倒', 694, 307, 35, 46)) +
+        act('camp:brake', 'P　拉手刹', 'cp-hit cp-stop', pedal('拉手刹', 607, 369, 133, 42)) +
         '<small class="cp-key">← → 转向　空格回正　↑ ↓ 挪车　Shift 微调　P 驻车</small>',
-      text: message,
+      text,
     }
   }
   function windshield(s, ui, m) {
@@ -458,8 +429,8 @@
         : q.parking?.included
           ? '票内'
           : '¥0'
-    const limit = q.parking?.forceWake
-      ? '清场叫醒'
+    const limit = q.parking?.unregistered
+      ? '未办夜票'
       : n
         ? c.minutes
           ? ui.timeLeft(c.minutes)
@@ -480,16 +451,22 @@
         'cp-lamp cp-stamp',
         go ? '' : 'disabled'
       )
-    const advice = glass
-      ? '横擦前挡，风口在右下角。'
+    const scene = glass
+      ? m.vent
+        ? '风从出风口钻进来。'
+        : '风口的拨片合着。'
       : !c.rest
-        ? '先铺好寝具，或把座椅放倒。'
+        ? W.spread(s.bed)
+          ? '被角卷了起来。'
+          : s.bed === 'removed'
+            ? '椅背还立着。'
+            : '铺盖卷还扎着。'
         : !c.head
-          ? '把枕头拖向车头或尾门。'
+          ? '枕头还搁在铺位中间。'
           : '灯还亮着。'
     return {
       tools,
-      text: problem || (!afford ? '得先凑够泊位费。' : '') || CabinAir.warning(s) || notice || advice,
+      text: problem || (!afford ? '得先凑够泊位费。' : '') || CabinAir.warning(s) || notice || scene,
     }
   }
   function slip(s, ui) {
@@ -500,10 +477,10 @@
         ui.act(
           c.kind,
           '<i>' + (paid ? '抽出日票' : '熄火，往路口看看') + '</i>',
-          'cp-hit cp-tear cp-gold',
+          'cp-hit cp-tear',
           area(paid ? '抽出日票' : '熄火', 237, 198, 296, 133)
         ) + box('ticket', paid ? '日票可离场再进，06:00 至 18:00 可休息，留宿另计。' : '路边没有停车线。'),
-      text: paid ? '往下拉小票。' : '留神巡查车。' + Parking.scout(s, s.loc).text,
+      text: paid ? '出票口露出半截小票。' : Parking.scout(s, s.loc).text,
     }
   }
   function view(s, ui) {
@@ -533,9 +510,11 @@
       weather.wind +
       ' m/s</span>' +
       (place.id < 0 ? '' : '<em>' + number(place.id) + ' · ' + place.name + '</em>')
-    const rail =
+    const rail = box(
+      'rail',
       ui.act('camp:leave', leave, 'cp-leave cp-handle') +
-      (again ? ui.act('camp:again', retreat, 'cp-again cp-handle') : '')
+        (again ? ui.act('camp:again', retreat, 'cp-again cp-handle') : '')
+    )
     const drawing = '<canvas width="768" height="432" aria-hidden="true"></canvas>'
     const body =
       box('strip', strip) +
@@ -568,7 +547,9 @@
     if (e.repeat && !command.startsWith('roll')) return
     if (e.repeat && last && performance.now() - last < 145) return
     last = performance.now()
-    active('camp:' + command)?.click()
+    const control = active('camp:' + command)
+    control?.focus({ preventScroll: true })
+    control?.click()
   }
   function drag(room, still) {
     let origin
