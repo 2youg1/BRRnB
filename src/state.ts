@@ -1,3 +1,4 @@
+import type { EncounterRecord } from './people'
 import type { ProvisionsState } from './provisions'
 import type { Tank } from './energy'
 import type { ForecourtShift, PumpVoucher } from './forecourt'
@@ -107,7 +108,7 @@ export type WorldState = Wardrobe & {
     cab?: unknown
   }
   parcel?: { id: number; until: number } | null
-  faces?: Record<string, { at: number; index: number; reply: string; status?: string }[]>
+  faces?: Record<string, EncounterRecord[]>
   t: number
   loc: number
   seq: number

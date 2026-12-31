@@ -9,7 +9,7 @@
     const item = (v, small = false) => {
       const p = Faces.all[v]
       const style =
-        v >= People.length
+        v >= Faces.portraitCount
           ? Avenue.snapshot(p.zone, p.site)
           : '--x:' + ((v % 4) * 100) / 3 + '%;--y:' + Math.floor(v / 4) * 50 + '%'
       return '<i class="likeness' + (small ? ' thumb' : '') + '" style="' + style + '" aria-hidden="true"></i>'
