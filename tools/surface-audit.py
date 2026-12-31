@@ -121,19 +121,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def inventory():
-    folder = root/"src"
-    ui = (folder/"ui.ts").read_text()
-    chunk = ui[ui.index('function pane('):ui.index("function drawPanel(")]
-    cases = re.findall(r"case '([^']+)':", chunk)
-    for module, table in (("Kitbag","titles"),("Folio","books")):
-        if module+".handles(type)" in chunk:
-            names = re.search(r"const "+table+r"\s*=\s*\{([^}]*)\}",(folder/(module.lower()+".ts")).read_text())
-            cases.extend(re.findall(r"(?:^|,)\s*([a-zA-Z0-9]+):",names[1]))
+    folder = root / "src"
+    panels = (folder / "panels.ts").read_text()
+    chunk = panels[panels.index("function pane("):]
+    cases = re.findall(r"(?:case\s+|type\s*===\s*)'(\w+)'", chunk)
+    ui = (folder / "ui.ts").read_text()
+    nav = ui[ui.index("const nav ="):ui.index("const ask =")]
+    cases.extend(re.findall(r"\bk\s*===\s*'(\w+)'", nav))
+    for module, table in (("Kitbag", "titles"), ("Folio", "books")):
+        if module + ".handles(type)" in chunk:
+            source = (folder / (module.lower() + ".ts")).read_text()
+            names = re.search(r"const " + table + r"\s*=\s*\{([^}]*)\}", source)
+            if not names:
+                raise ValueError(f"找不到 {module}.{table} 的页面清单")
+            cases.extend(re.findall(r"(?:^|,)\s*(\w+):", names[1]))
+    if "venueViews.get(type)" in chunk:
+        venues = (folder / "venues.ts").read_text()
+        cases.extend(re.findall(r"^\s+(\w+):\s*\{\s*module:", venues, re.MULTILINE))
     callers = {}
     for path in sorted(folder.glob("*.ts")):
-        for key in set(re.findall(r"nav:([a-zA-Z0-9]+)", path.read_text())):
+        source = path.read_text()
+        targets = set(re.findall(r"nav:(\w+)", source))
+        if path.name == "stage-views.ts":
+            dock = source.partition('<div class="dock">')[2].partition(".map(")[0]
+            targets.update(re.findall(r"\['(\w+)(?:'|:)", dock))
+        for key in targets:
             callers.setdefault(key, []).append(path.name)
-    return {key:callers.get(key, []) for key in cases}
+    return {key: callers.get(key, []) for key in cases}
 
 
 def run(args):
