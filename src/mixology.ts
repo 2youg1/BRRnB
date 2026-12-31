@@ -26,7 +26,6 @@ type Work = DeepMutable<typeof bartender.Type>
 export type BarShift = Order | Work
 type State = Omit<WorldState, 'barShift'> & {
   barShift?: BarShift
-  warming?: boolean
   metabolism?: { drinkAt?: number; ban: number }
   habits?: { drinking: number }
 }

@@ -7,7 +7,6 @@ import type { PowerApi } from './power'
 export type Tender = 'paper' | 'mobile'
 export interface PurseState extends WorldState {
   tender?: Tender
-  warming?: boolean
   borrowedPower?: BorrowedPower
 }
 type State = PurseState

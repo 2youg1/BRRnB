@@ -2,7 +2,14 @@ import type { LedgerEntry, LedgerState, WorldState } from './state'
 import { D as day, H, end as season } from './calendar.ts'
 import { assertRule } from './rejection.ts'
 export type LoanPosting = { source?: string; principal?: number; interest?: number }
-export type WeeklyBill = NonNullable<LedgerState['bill']> & { season?: boolean; origin?: number }
+export type WeeklyBill = {
+  next: number
+  portion: number
+  retry: number
+  arrears: number
+  season?: boolean
+  origin?: number
+}
 export type Account = Omit<LedgerState, 'entries' | 'bill'> & {
   vehiclePrincipal?: number
   entries: (LedgerEntry & LoanPosting)[]

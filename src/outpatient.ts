@@ -28,7 +28,6 @@ type State = WorldState & {
   outpatientShift?: OutpatientShift
   rhinitis?: RhinitisState
   clinic?: ClinicState
-  tender?: string
 }
 type Quote = { name?: string; price?: number; min?: number; issue: string }
 type Actions = {

@@ -1,3 +1,11 @@
+import type { HikePhoto, HikeShift } from './hike'
+import type { BathShift } from './bath'
+import type { Tender } from './purse'
+import type { CashPacket, TellerShift } from './teller'
+import type { WeeklyBill, LoanPosting } from './ledger'
+import type { ResaleState, SalvageShift } from './resale-state'
+import type { WaterpostShift } from './waterpost'
+import type { HavenShift, HavenCot, ColdRoute } from './haven'
 import type { WorkshopShift } from './workshop'
 import type { OutpatientShift } from './outpatient'
 import type { BarShift } from './mixology'
@@ -68,7 +76,9 @@ export type LedgerEntry = Readonly<
     channel?: string
   } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
 > &
-  DealerFields & { restBay?: RestBay; roadside?: string }
+  DealerFields &
+  LoanPosting &
+  CashPacket & { restBay?: RestBay; roadside?: string }
 export type LedgerState = {
   vehiclePrincipal?: number
   cash: number
@@ -78,7 +88,7 @@ export type LedgerState = {
   remainder: number
   closedAt: number | null
   contract: { id: string; principal: number; interest: number; rate: number; at: number } | null
-  bill?: { next: number; portion: number; retry: number; arrears: number } | null
+  bill?: WeeklyBill | null
   pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
   entries: LedgerEntry[]
 }
@@ -157,7 +167,7 @@ export type WorldState = Wardrobe & {
   pickupShift?: PickupShift
   grocer?: GrocerState
   supply?: SupplyState
-  warming?: true | 'lobby' | 'shelter'
+  warming?: boolean | 'lobby' | 'shelter'
   soupStubs?: Record<number, number>
   kitchen?: KitchenState
   portableRemainder?: number
@@ -268,6 +278,18 @@ export type WorldState = Wardrobe & {
   clinic?: ClinicState
   complications?: ComplicationsState
   outpatientShift?: OutpatientShift
+  waterpostShift?: WaterpostShift
+  havenShift?: HavenShift
+  havenCot?: HavenCot
+  coldRoute?: ColdRoute
+  bedPatch?: boolean
+  resale?: ResaleState
+  salvageShift?: SalvageShift
+  tender?: Tender
+  tellerShift?: TellerShift
+  bathShift?: BathShift
+  hikeShift?: HikeShift
+  hikeAlbum?: HikePhoto[]
   failure: string
   ending?: string
 }
