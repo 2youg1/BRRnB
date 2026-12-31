@@ -46,7 +46,12 @@
   }
   function select(s, action) {
     hover = ''
-    if (action === 'tab') tab = tab === 'bed' ? 'glass' : 'bed'
+    if (action === 'tab') tab = tab === 'glass' ? 'bed' : 'glass'
+    if (action === 'heater' && Camp.heater(s)) {
+      tab = tab === 'heater' ? 'bed' : 'heater'
+      notice = ''
+      return
+    }
     if (action === 'kiosk') {
       notice = [
         '“收费牌上的小字？写着看不清小字的请来问我。”',
@@ -72,6 +77,10 @@
     if (reset) tab = 'bed'
     fromCar = motion === 'roll' ? Camp.track(old).car : null
     notice = ''
+    if (motion === 'heater') {
+      tab = 'bed'
+      notice = '咔哒。拨片停在「' + Retrofit.offer(s, args[2]).name + '」。'
+    }
     if (motion === 'bed')
       notice =
         c.rest === 'seat'
@@ -347,12 +356,46 @@
       )
     )
   }
+  function dial(panel, act) {
+    const switches = panel.positions
+      .map(({ id, name, selected, disabled }) =>
+        act(
+          'camp:heater:' + id,
+          '<span></span>' + name,
+          'cp-rocker',
+          pressed(selected) + (disabled ? ' disabled' : '')
+        )
+      )
+      .join('')
+    return (
+      '<div class="cp-panel" role="group" aria-label="驻车电暖器">' +
+      '<div class="cp-panel-face"><b>驻车电暖器</b>' +
+      '<span aria-label="驻车电量"><samp>' +
+      panel.meter +
+      '</samp></span>' +
+      (panel.lamp ? '<em>' + panel.lamp + '</em>' : '') +
+      act('campview:heater', '收起', 'cp-fold') +
+      '</div>' +
+      box('rockers', switches) +
+      '</div>'
+    )
+  }
   function bunk(s, ui, m) {
     const c = s.campShift,
       { act } = ui,
       shade = Thermal.info(s),
       bed = W.spread(s.bed),
       has = s.bed !== 'removed'
+    const panel = Camp.heater(s)
+    if (panel && tab === 'heater') return dial(panel, act)
+    const control = panel
+      ? act(
+          'campview:heater',
+          '<i>暖器 · ' + (panel.lamp || panel.name) + '</i>',
+          'cp-hit cp-heater',
+          area('驻车电暖器 · ' + (panel.lamp || panel.name), 92, 194, 111, 98)
+        )
+      : ''
     const tag = bed ? '摊平被角' : has ? '拉开铺盖 · 10 分' : '放倒座椅'
     const floor = c.rest
       ? act(
@@ -387,6 +430,7 @@
     return (
       floor +
       curtain +
+      control +
       act('campview:cup', '<i>搪瓷杯</i>', 'cp-hit cp-cup', area('摸摸杯沿', 651, 236, 72, 68)) +
       box(
         'thermo',
