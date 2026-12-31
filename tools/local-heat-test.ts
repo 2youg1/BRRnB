@@ -1,5 +1,5 @@
 import { isWorldCommand } from '../src/commands.ts'
-import { required } from './service.ts'
+import { required, sleepPlan } from './service.ts'
 import { jsonCopy as json, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
@@ -454,9 +454,3 @@ clinic(sore)
 console.log(
   'Local warmth, device stock, phase limits, counter payment, separation, skin changes and independent treatment passed.'
 )
-
-function sleepPlan(...args: Parameters<typeof W.sleepPlan>) {
-  const plan = W.sleepPlan(...args)
-  assert.ok('kind' in plan, plan.issue)
-  return plan
-}

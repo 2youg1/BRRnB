@@ -1,4 +1,4 @@
-import { required } from './service.ts'
+import { required, sleepPlan } from './service.ts'
 import { rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
@@ -133,9 +133,3 @@ assert.equal(required(paid.tank).raw, 0)
 assert.ok(!W.road(paid, 0, 1).walk)
 reject(paid, 'reclaim')
 console.log('街边清场、无油留宿、欠费留车、步行往返与一次性补缴通过')
-
-function sleepPlan(...args: Parameters<typeof W.sleepPlan>) {
-  const plan = W.sleepPlan(...args)
-  assert.ok('kind' in plan, plan.issue)
-  return plan
-}

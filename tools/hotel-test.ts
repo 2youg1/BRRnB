@@ -1,4 +1,4 @@
-import { required } from './service.ts'
+import { required, sleepPlan } from './service.ts'
 import { jsonCopy as clone, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
@@ -543,9 +543,3 @@ supplies()
 night()
 expiry()
 console.log('十间旅店的房卡、押金、续住、铺床、充电、热水、夜醒、退房和旧档回放通过。')
-
-function sleepPlan(...args: Parameters<typeof W.sleepPlan>) {
-  const plan = W.sleepPlan(...args)
-  assert.ok('kind' in plan, plan.issue)
-  return plan
-}

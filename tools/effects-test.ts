@@ -1,5 +1,5 @@
 import type { MajorType, MinorType } from '../src/stories'
-import { required } from './service.ts'
+import { required, sleepPlan } from './service.ts'
 import { jsonCopy as restore } from './service.ts'
 import { runtime } from './game.ts'
 import { repair } from './play-service.ts'
@@ -222,9 +222,3 @@ assert.equal(W.issues(Object.assign({ ...badgeDay }, { garage: { type: 'none' } 
 console.log(
   'Ordinary shift checks passed with prepaid paperwork, off-vehicle routes, nightly permits, time-only costs and reload'
 )
-
-function sleepPlan(...args: Parameters<typeof W.sleepPlan>) {
-  const plan = W.sleepPlan(...args)
-  assert.ok('kind' in plan, plan.issue)
-  return plan
-}

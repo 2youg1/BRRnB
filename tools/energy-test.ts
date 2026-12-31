@@ -165,7 +165,7 @@ const before = required(E.status(near))
 const offer = required(E.offer(near, 'prime', undefined))
 assert.equal(offer.reason, '')
 const preview = required(
-  E.status({ ...near, tank: { ...required(near.tank), raw: before.raw, prime: near.t + 90 * 60 } })
+  E.status(Object.assign({ ...near }, { tank: { ...near.tank, raw: before.raw, prime: near.t + 90 * 60 } }))
 )
 assert(preview.range > before.range)
 assert.doesNotMatch(offer.detail, /多走|公里|预计/)

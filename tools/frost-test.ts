@@ -1,4 +1,4 @@
-import { required } from './service.ts'
+import { required, sleepPlan } from './service.ts'
 import { jsonCopy as copy } from './service.ts'
 import { runtime } from './game.ts'
 import { through } from './follow-route.ts'
@@ -384,9 +384,3 @@ road()
 console.log(
   'frost: protection, peak cold, cumulative exposure, delayed skin effects, shelter, save/reload, shifts and heated rest passed'
 )
-
-function sleepPlan(...args: Parameters<typeof W.sleepPlan>) {
-  const plan = W.sleepPlan(...args)
-  assert.ok('kind' in plan, plan.issue)
-  return plan
-}
