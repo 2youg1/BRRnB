@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const notes = [10000, 5000, 2000, 1000]
   const denominations = [20, 50, 100, 300]
   const labels = {
@@ -36,7 +37,7 @@
       : packet(Purse.notes(s))
   }
   function receive(s, label, pieces) {
-    if (!validCounts(pieces) || !total(pieces)) throw Error('再核对一次钞票面额。')
+    if (!validCounts(pieces) || !total(pieces)) reject('再核对一次钞票面额。')
     const packet = pocket(s).map((n, i) => n + pieces[i])
     Purse.pay(s, label, -total(pieces) / 100)
     Object.assign(s.l.entries.at(-1), { packet, pieces: pieces.slice() })

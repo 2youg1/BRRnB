@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const trim = ['floor', 'pane', 'liner', 'seal']
   const fits = [...trim, 'cell', 'remount', 'unit', 'unit-new', 'fan']
   const modes = ['night', 'off', 'auto']
@@ -11,7 +12,7 @@
   const switches = (a) => !trim.includes(a) && a !== 'service'
   const counter = (a) => deliveries.includes(a) && a !== 'collect'
   const ok = (condition, reason = '这道工序对不上工单。') => {
-    if (!condition) throw Error(reason)
+    if (!condition) reject(reason)
   }
   const natural = (x, max) => Number.isSafeInteger(x) && x >= 0 && x <= max
   const integer = (v, max) => {

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
 
   const nights = 9
   const lead = 8
@@ -144,7 +145,7 @@
   }
   function serve(s) {
     const q = kitchen(s)
-    if (!q.open) throw Error(q.reason)
+    if (!q.open) reject(q.reason)
     if (q.limited) {
       s.soupStubs ??= {}
       s.soupStubs[s.loc] = W.day(s)

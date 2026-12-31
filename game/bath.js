@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const sites = {
     2: {
       sign: '里巷澡堂',
@@ -48,7 +49,7 @@
   const grade = (d) => (d < 36 ? '偏凉' : d > 40 ? '烫手' : '温和')
   const range = (x, a, b) => Number.isSafeInteger(x) && x >= a && x <= b
   const match = (ok, why = '东西还没放回原处。') => {
-    if (!ok) throw Error(why)
+    if (!ok) reject(why)
   }
   const site = (z) => Shangnanze.roles[z]?.indexOf('bath') ?? -1
   function profile(s) {

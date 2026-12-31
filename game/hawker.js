@@ -1,7 +1,8 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const check = (ok, text) => {
-    if (!ok) throw Error(text || '这件东西放错了。')
+    if (!ok) reject(text || '这件东西放错了。')
   }
   const integer = (i, a, b) => Number.isSafeInteger(i) && i >= a && i <= b
   const flask = (kind) => kind === 'flask'

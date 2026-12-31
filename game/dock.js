@@ -1,11 +1,12 @@
 ;(() => {
   'use strict'
   const { blocks, cage: shape, plan: cargoPlan } = require('./cargo-space.js')
+  const { reject } = require('../src/rejection.ts')
 
   const tags = ['一卸', '二卸', '三卸']
   const marks = ['左', '中', '右']
   const guard = (ok, reason = '这趟货和台账对不上。') => {
-    if (!ok) throw new Error(reason)
+    if (!ok) reject(reason)
   }
   const list = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
   const nat = (n) => Number.isSafeInteger(n) && n >= 0

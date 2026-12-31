@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   if (!globalThis.htmlText) require('./plain-text.js')
 
   const salary = 4000
@@ -25,14 +26,14 @@
   function setup(settings = {}) {
     const savings = settings.savings ?? takeHome,
       months = settings.months ?? 2
-    if (!validSetup({ savings, months })) throw Error('请核对存款和补偿月数。')
+    if (!validSetup({ savings, months })) reject('请核对存款和补偿月数。')
     return { savings, months }
   }
   function open(s, settings) {
     const q = setup(settings)
     s.civic = { ...q, since: s.t, auto: false, settled: 0 }
     if (!Ledger.post(s.l, 'savings', '随身存款', q.savings * 100, s.t, Math.min(100, q.savings) * 100))
-      throw Error('上期结余未入账。')
+      reject('上期结余未入账。')
   }
   function restore(s) {
     if (s.civic === undefined) s.civic = { since: s.t, auto: false, settled: 0 }
@@ -41,7 +42,7 @@
     const c = s.civic
     const amount = payouts[c.months]
     if (!Ledger.post(s.l, 'office', '离职补偿 · ' + c.months + ' 个月', amount * 100, s.t))
-      throw Error('离职凭证已签收。')
+      reject('离职凭证已签收。')
     note(
       s,
       '北岸精工 · 人事',
@@ -74,12 +75,12 @@
     return { next, rows, unpaid, balance, auto, active: !balance }
   }
   function pay(s, t, channel) {
-    if (due(s) !== t || t > s.t) throw Error('这期还没出账。')
+    if (due(s) !== t || t > s.t) reject('这期还没出账。')
     const amount = monthly * 100
     const tender =
       channel === 'auto' ? { paper: 0, channel: 'card' } : Purse.tender(s, amount, channel === 'online')
     if (!Ledger.post(s.l, id(t), label(t), -amount, s.t, -tender.paper, tender.channel))
-      throw Error('没有扣款，请核对余额。')
+      reject('没有扣款，请核对余额。')
     s.civic.settled++
   }
   function tick(s, api) {

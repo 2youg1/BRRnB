@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const H = 3600,
     D = 24 * H,
     moveMinutes = 15
@@ -109,7 +110,7 @@
   const previewAPI = {
     weather: (...args) => W.weather(...args),
     assert(ok, reason) {
-      if (!ok) throw Error(reason)
+      if (!ok) reject(reason)
     },
     note() {},
   }

@@ -83,3 +83,37 @@ for (const invalid of [
   assert.equal(isWorldCommand(invalid), false, JSON.stringify(invalid))
 assert.ok(isWorldCommand(['take', 'bag']))
 assert.ok(W.step(packed.s, 'take', 'bag').error)
+
+function freeze(value) {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value
+  for (const child of Object.values(value)) freeze(child)
+  return Object.freeze(value)
+}
+
+const penniless = W.step(W.create(2030, 'start', false, { savings: 0, months: 0 }), 'leave').s
+const before = Slot.exportText(penniless)
+const refused = W.step(freeze(penniless), 'subscribe', 'jobs', 1)
+assert.match(refused.error, /余额不足/)
+assert.equal(refused.s, penniless)
+assert.deepEqual(refused.events, [])
+assert.equal(Slot.exportText(penniless), before)
+assert.throws(() => W.step({ ...office, items: null }, 'take', 'bag'), TypeError)
+
+const t = W.end - 37
+const last = { ...structuredClone(city.s), t, lastMeal: t, lastRest: t }
+assert.ok(Ledger.earn(last.l, 'last-cent', '末班工资', 1, W.end))
+const interrupted = W.step(freeze(last), 'wait', 60)
+assert.equal(interrupted.error, undefined)
+assert.equal(interrupted.s.mode, 'end')
+assert.equal(interrupted.s.t - t, 37)
+assert.equal(interrupted.s.l.cash - last.l.cash, 1)
+assert.equal(interrupted.s.l.pending.length, 0)
+assert.equal(last.l.pending.length, 1)
+assert.deepEqual(interrupted.events, interrupted.s.history.slice(last.history.length))
+assert.equal(interrupted.events.filter((event) => event.title === '末班工资').length, 1)
+const trail = interrupted.s.trail.at(-1)
+assert.equal(trail.start, t)
+assert.equal(trail.end, W.end)
+assert.equal(W.step(interrupted.s, 'wait', 30).s, interrupted.s)
+assert.deepEqual(touches, [])
+console.log('Simulation · rejected payments roll back, last-second wages settle and programming errors surface')

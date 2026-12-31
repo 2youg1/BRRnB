@@ -96,6 +96,16 @@ export type WorldState = {
   palate?: { at: number; parts: Record<string, number>; kcal: number }[]
   waypoint?: string
   parking?: { hold?: unknown }
+  journey?: { ticket?: unknown }
+  cooking?: unknown
+  vendor?: { shift?: unknown }
+  forecourtShift?: { at: number; service: string; route?: unknown }
+  mobileShift?: { plan: string }
+  transitShift?: unknown
+  campShift?: unknown
+  hawkerShift?: { kind: string }
+  missedCall?: number
+  garage?: { review?: unknown }
   failure: string
   ending?: string
 }
