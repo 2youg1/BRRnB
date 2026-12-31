@@ -36,6 +36,7 @@ type Api = {
   advance(this: void, s: State, min: number, kind?: 'handling'): void
   eat(s: State, name: string, meal: { entry: Good & { water?: number; nutrients: Nutrients } }): void
   pay(s: State, name: string, cost: number): void
+  counter(s: State, title: string, cost: number): void
 }
 type Services = CatalogServices & {
   W: { instrument(s: State, app: string): number }
@@ -98,7 +99,7 @@ export function createProvisions(services: Services) {
   const ensure = (s: State) => (s.provisions ||= initial())
   const masses: Record<string, number> = { egg: 65, fruit: 176, veg: 135, meal: 417 }
   const mass = (key: string) => item(key)?.grams || masses[key] || 0
-  const powderWater = (entry: Good) =>
+  const powderWater = (entry: { kind?: string; id?: string; nutrients?: Nutrients | null }) =>
     (entry.kind === 'daily' && entry.nutrients) || entry.id === 'f32' ? 240 : 0
   const bottle = (s: State) => s.pantry?.lots.find((l) => l.key === 'v03' && l.until > s.t)
   function packageFacts(entry: Good) {
@@ -120,7 +121,7 @@ export function createProvisions(services: Services) {
     ]
     return { grams: entry.grams, rows }
   }
-  const plainWater = (item: Good) => item.group === '白水' || item.name === '瓶装水'
+  const plainWater = (item: { group?: string; name?: string }) => item.group === '白水' || item.name === '瓶装水'
   function portion(s: State, entry: Good) {
     if (entry.id !== 'v03' || !entry.nutrients)
       return services.Pantry.season(
