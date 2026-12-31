@@ -274,8 +274,9 @@ export function createConditioning(deps: Dependencies) {
     return { sbp, dbp, glucose, a1c, ldl, tg, gap }
   }
   function items(r: Partial<ReturnType<typeof sample>>) {
-    const records: { key: string; label: string; value: string; unit: string; flag: number; note: string }[] = []
-    const put = (key: string, label: string, value: string, unit: string, flag: boolean, note: string) =>
+    type Metric = 'bp' | 'glucose' | 'a1c' | 'ldl' | 'tg'
+    const records: { key: Metric; label: string; value: string; unit: string; flag: number; note: string }[] = []
+    const put = (key: Metric, label: string, value: string, unit: string, flag: boolean, note: string) =>
       records.push({ key, label, value, unit, flag: Number(flag), note })
     if (r.sbp != null && r.dbp != null)
       put(
