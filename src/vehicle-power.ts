@@ -10,6 +10,7 @@ export type RetrofitState = {
   rail?: BatteryRail
   power: number
   mode: HeaterMode
+  preheatUntil?: number
   fresh?: true
   ice: number
   lint: number

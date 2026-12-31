@@ -1,5 +1,14 @@
 import { interior, plan } from '../game/cargo-space.js'
-import { cargoFloor, circuits, type faces, type types } from '../prototypes/cabin/layout.js'
+import {
+  cargoFloor,
+  circuits,
+  put,
+  remove,
+  dimensions,
+  footprint,
+  type faces,
+  type types,
+} from '../prototypes/cabin/layout.js'
 import type { fasteners } from '../prototypes/cabin/spans.js'
 import type { DockBox, DockDeck, DockRail, DockVehicle } from './dock-state'
 import type { Bedding, Locker } from './handling'
@@ -30,14 +39,16 @@ export type FitItem = {
   mode?: number
 }
 export type FitWater = Record<'left' | 'serving' | 'heat' | 'tea' | 'wet' | 'melt' | 'byBed', number>
+export type PackedThing = { id: number; t: 'mug' | 'flask'; u: number; v: number; turn: number }
 export type FitPlan = {
+  boxed?: PackedThing[]
   items: FitItem[]
   links: Partial<Record<FitCircuit, FitLink>>
   serial: number
   pack: boolean
   water?: FitWater
 }
-export type FitObstacle = DockBox & Readonly<{ name: string; id?: number }>
+export type FitObstacle = DockBox & Readonly<{ name: string; id?: number; baseCm: number }>
 
 type Layout = Pick<DockDeck, 'obstacles' | 'fittedMat'>
 type Floor = Pick<DockDeck, 'bed' | 'locker' | 'rack'>
@@ -46,6 +57,11 @@ export function hasFitMat(fitout?: FitPlan) {
   return fitout?.items.some((item) => item.t === 'mat') ?? false
 }
 
+type Size = (item: FitItem) => readonly number[]
+export const itemSize: Size = dimensions
+export const contactSize: Size = footprint
+export const putItem: (plan: FitPlan, item: FitItem) => FitPlan = put
+export const removeItem: (plan: FitPlan, id: number) => FitPlan = remove
 const floorFor: (fitout: FitPlan) => FitObstacle[] = cargoFloor
 const circuitKeys = Object.keys(circuits) as FitCircuit[]
 
@@ -60,7 +76,8 @@ export function fitStamp(fitout: FitPlan) {
     const pins = link.pins.map(({ at: [x, y, z], fix }) => [x, y, z, fix])
     return [key, link.feed, link.rigid, link.gap, link.fix, pins]
   })
-  return JSON.stringify([fitout.pack, items, links])
+  const boxed = fitout.boxed?.map(({ id, t, u, v, turn }) => [id, t, u, v, turn])
+  return JSON.stringify(boxed ? [fitout.pack, items, links, boxed] : [fitout.pack, items, links])
 }
 
 let projected: { key: string; layout: Layout } | undefined
@@ -82,12 +99,21 @@ function overlaps(a: DockBox, b?: DockBox | null) {
   return b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
-export function deckConflict({ bed, locker, rack, obstacles }: Floor & Layout) {
+const bedHeightCm = {
+  removed: 0,
+  bag: 15,
+  roll: 36,
+  mat: 31,
+  upright: 82,
+  flat: 49,
+  folded: 96,
+} as const satisfies Record<Bedding, number>
+export function deckConflict({ bed, locker, rack, obstacles }: Floor & Layout, mode: Bedding) {
   if (obstacles) {
     for (const r of obstacles) {
-      if (overlaps(r, bed)) return '寝具和' + r.name + '占了同一处。'
-      if (overlaps(r, locker)) return '工具箱和' + r.name + '占了同一处。'
-      if (overlaps(r, rack)) return '电源尾架和' + r.name + '占了同一处。'
+      if (r.baseCm < bedHeightCm[mode] && overlaps(r, bed)) return '寝具和' + r.name + '占了同一处。'
+      if (r.baseCm < 35 && overlaps(r, locker)) return '工具箱和' + r.name + '占了同一处。'
+      if (r.baseCm < 38 && overlaps(r, rack)) return '电源尾架和' + r.name + '占了同一处。'
     }
   }
   return ''
@@ -103,7 +129,7 @@ export function gearConflict(
   if (type !== 'thin' || !fitout) return ''
   const layout = project(type, fitout)
   const floor: Floor = interior(layout.fittedMat ? 'removed' : bed, locker, type, rail)
-  return deckConflict({ ...floor, ...layout })
+  return deckConflict({ ...floor, ...layout }, bed)
 }
 
 export function refitDeck(

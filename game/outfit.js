@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   const cellLimit = 1000
   const stock = [
     ['保暖鞋垫', '毛毡贴底。趁干爽垫进靴子，挡一班的地凉。', 19, 0, 108, '衣着'],
@@ -201,7 +202,7 @@
   }
   const activeReason = (s, id) => (live(s, id) ? inUse[id] || '刚用过，先歇一会儿。' : '')
   const grid = (s) => globalThis.Disruption?.grid?.(s) || {}
-  const warmFlask = (s) => s.flask?.sips && s.t - s.flask.filled < 6 * H
+  const warmFlask = (s) => reachableFlask(s)?.sips && s.t - s.flask.filled < 6 * H
   const towel = (s) => s.cabin?.water >= 1 || s.cabin?.trim >= 1
   const wet = (s) => (s.physio?.wet || 0) > 1
   function chargeMinutes(s, dark = false) {
@@ -295,7 +296,7 @@
         6,
         activeReason(s, 'd59') ||
           pair(s, 'd59', 'd60') ||
-          (water(s) && !s.flask?.sips ? '水压低，壶里也没水。' : '')
+          (water(s) && !reachableFlask(s)?.sips ? '水压低，壶里也没水。' : '')
       )
     } else if (id === 'd74') {
       add(

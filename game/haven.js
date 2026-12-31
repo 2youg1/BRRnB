@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   const street = (s) =>
     s?.mode === 'city' &&
     !s.prologue &&
@@ -178,7 +179,7 @@
       return
     }
     if (a === 'drink') {
-      assert(s.flask?.sips, '壶里没水。')
+      assert(reachableFlask(s)?.sips, '壶里没水。')
       Complications.begin(s, 'sip')
       Exposure.act(s, 'care', 'sip', null, api)
       Complications.attended(s, 'sip', api)

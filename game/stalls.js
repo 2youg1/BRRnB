@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { boxed } = require('../src/luggage.ts')
 
   const dishes = [
     ['鸡蛋焖饭', { meals: 1, egg: 1 }, 16, '蛋黄埋在饭底，摊主递过一把短柄勺。'],
@@ -149,7 +150,7 @@
     const needed = Object.entries(recipe)
     const cost = needed.reduce((sum, [k, n]) => sum + n * unit[k], 0)
     const portions = Math.min(count - hot, ...needed.map(([k, n]) => Math.floor(stock[k] / n)))
-    const discount = !!(s.items.cup || s.items.flask)
+    const discount = !!(s.items.cup || (s.items.flask && !boxed(s, 'flask')))
     const price = Math.max(7, Math.round(cost * 0.75) + 2) + (discount ? 0 : 2) + point.surcharge
     const paused = closed || (!point.claimed ? '' : '今天的热食票用过了。')
     const timing = (t) =>
@@ -167,15 +168,17 @@
     const flaskReason =
       paused ||
       timing(8) ||
-      (!s.items.flask
-        ? '得自带保温壶。'
-        : s.flask?.sips
-          ? '先喝完壶里的水。'
-          : pour
-            ? '今天续过壶了。'
-            : !stock.fruit
-              ? '苹果用完了。'
-              : '')
+      (boxed(s, 'flask')
+        ? '保温壶扣在周转箱里。'
+        : !s.items.flask
+          ? '得自带保温壶。'
+          : s.flask?.sips
+            ? '先喝完壶里的水。'
+            : pour
+              ? '今天续过壶了。'
+              : !stock.fruit
+                ? '苹果用完了。'
+                : '')
     const cupReason =
       paused ||
       timing(5) ||

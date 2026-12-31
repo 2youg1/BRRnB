@@ -126,6 +126,7 @@ module.exports = (() => {
     flat: '侧翻床 · 平放',
     folded: '侧翻床 · 收起',
   }
+  const { arrangeCabin } = require('../src/fitout.ts')
   const { folds, spread, arrangeGear } = require('../src/handling.ts')
   const bills = (s) => s.l.pending.reduce((n, b) => n + b.amount, 0)
   const level = (s, k) => (s.subs[k]?.until > s.t ? s.subs[k].tier : 0)
@@ -462,6 +463,21 @@ module.exports = (() => {
         'local',
       ],
     ]
+    if (!holiday)
+      local.push([
+        '印务送样',
+        4,
+        3,
+        8,
+        16,
+        1,
+        108 + Math.trunc(wage / 2),
+        18,
+        0,
+        78,
+        '站前印务点装一笼彩样，从商场西门交货。',
+        'print',
+      ])
     const list = batch
       .concat(local)
       .map(([name, from, to, open, close, count, gross, cost, delay, duration, desc, type, pro]) => {
@@ -901,7 +917,7 @@ module.exports = (() => {
     if (cmd === 'reclaim') return Parking.reclaim(s, api)
     if (
       s.parking?.hold &&
-      (['energy', 'air', 'cabin', 'permit', 'stealth', 'move', 'curtain'].includes(cmd) ||
+      (['energy', 'air', 'cabin', 'permit', 'stealth', 'move', 'fitout', 'curtain'].includes(cmd) ||
         (cmd === 'garage' && !['back', 'repay', 'arrears'].includes(a) && !(a === 'review' && b === 'repay')))
     )
       fail('车还在停车场，先回去补缴取车。')
@@ -934,7 +950,7 @@ module.exports = (() => {
     if (cmd === 'pantry' && a === 'buy') fail('先到配菜摊把小份包好。')
     if (cmd === 'pantry' && Object.hasOwn(Pantry.gear, a)) fail('请到门市提货。')
     if (cmd === 'pantry') return Pantry.sell(s, cmd, a, b, api)
-    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'air'].includes(cmd), '车还在车行。')
+    if (Garage.model(s) === 'none') assert(!['curtain', 'move', 'fitout', 'air'].includes(cmd), '车还在车行。')
     if (Academy.commands.includes(cmd)) return Academy.act(s, cmd, a, b, api)
     if (cmd === 'read') fail(Study.issue(s, a) || '先照索书号到架上取书。')
     if (cmd === 'floor' || cmd === 'tenant') return Blocks.act(s, cmd, a, b, api)
@@ -1016,6 +1032,8 @@ module.exports = (() => {
       }
       advance(s, 15)
       note(s, '吃过了', s.eaten.at(-1).label + '。胃里暖了一会儿。')
+    } else if (cmd === 'fitout') {
+      arrangeCabin(s, a, { advance, delay, note })
     } else if (cmd === 'move') {
       arrangeGear(s, a, { advance, delay, bedName, note })
     } else if (cmd === 'sell') {

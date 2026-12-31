@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { inUse } = require('../src/fitout.ts')
   const traders = [
     '装潢队阿熊',
     '纪姨旧货',
@@ -282,7 +283,8 @@
           ? '见面时间 ' + q.start + '–' + q.finish + ' 时，留出 ' + min + ' 分钟。'
           : ''
   }
-  const active = (s, id) => Math.max(s.outfit?.until[id] || 0, s.provisions?.timers[id] || 0)
+  const active = (s, id) =>
+    inUse(s, id) ? Infinity : Math.max(s.outfit?.until[id] || 0, s.provisions?.timers[id] || 0)
   function assess(s, id) {
     if (!stock.includes(id) || !Provisions.has(s, id)) return null
     const item = Provisions.item(id)

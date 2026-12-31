@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
 
   if (!globalThis.Frost) require('./frost.js')
   if (!globalThis.Hydration) require('./hydration.js')
@@ -273,7 +274,7 @@
         '洗过手，走出来时小腹轻松了。',
       ])
     }
-    if (s.flask?.sips) {
+    if (reachableFlask(s)?.sips) {
       const hot = s.t - s.flask.filled < 6 * hour
       const desc =
         drinkGate(s, 'sip') ||
@@ -299,7 +300,7 @@
         list.findIndex((item) => item[0] === 'warm'),
         1
       )
-    if (s.flask && !s.flask.sips)
+    if (reachableFlask(s) && !s.flask.sips)
       list.push([
         'refill',
         '续满保温壶',

@@ -1,4 +1,5 @@
 import { D, H, day, end, officeStart, officeClosing, openingMinutes } from './calendar.ts'
+import { validFitout } from './fitout.ts'
 import { validContact } from './freight-call.ts'
 import type { LedgerState, SeedApi, TrailEntry, WorldState } from './state'
 
@@ -375,6 +376,7 @@ export function createSaveRules(rules: SaveRules) {
     try {
       if (!versionOne(raw)) return false
       const state = raw as WorldState
+      if (!validFitout(state)) return false
       if (!validHeader(state) || !validOpening(state) || !validSubscriptions(state)) return false
       if (!rules.validators.every((system) => system.valid(state))) return false
       if (

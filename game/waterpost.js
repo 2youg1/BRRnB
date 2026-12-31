@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { boxed } = require('../src/luggage.ts')
   const onStreet = (s) => !s.bench && !s.shift && !s.loaded && !s.journey && !s.vendor?.shift && !s.labor
   const handles = (s, key) => key === 'toilet' || (onStreet(s) && ['water', 'refill'].includes(key))
   const gate = (kind) => kind === 'toilet' || kind === 'paper'
@@ -15,6 +16,7 @@
     if (kind === 'paper' && !Provisions.has(s, 'd21')) return '没有带卷纸。'
     if (kind === 'paper' && paperPlan(s).reason) return paperPlan(s).reason
     const q = price(s, kind)
+    if (kind === 'refill' && boxed(s, 'flask')) return '保温壶扣在周转箱里。'
     if (!q) return s.flask ? '先喝完壶里的水。' : '还没有保温壶。'
     if (kind === 'water') {
       const reason = Hydration.gate(s, ml)

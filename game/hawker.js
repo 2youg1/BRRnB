@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { boxed } = require('../src/luggage.ts')
   const { reject } = require('../src/rejection.ts')
   const check = (ok, text) => {
     if (!ok) reject(text || '这件东西放错了。')
@@ -498,7 +499,7 @@
         (p.open === undefined || p.open === true) &&
         (p.wrap === undefined || (p.open && ['fold', 'knot'].includes(p.wrap)))
       )
-    if (k === 'flask' && (!s.items.flask || s.flask?.sips)) return false
+    if (k === 'flask' && (!s.items.flask || boxed(s, 'flask') || s.flask?.sips)) return false
     const m = brew(p)
     return (
       (p.juice === undefined || integer(p.juice, 0, 3 * m.n)) &&

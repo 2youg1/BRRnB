@@ -1,3 +1,4 @@
+import type { FitPlan } from './fit-space'
 import type { Bedding, Locker } from './handling'
 import type { OpeningScene } from './calendar'
 
@@ -102,6 +103,11 @@ export type WorldState = {
   items: Record<string, boolean>
   bed: Bedding
   locker: Locker
+  fitout?: FitPlan
+  kitchen?: { boxes: { bowl?: string }[] }
+  portableRemainder?: number
+  pantry?: { box: boolean; bag: boolean }
+  provisions?: { goods: Record<string, { qty: number }>; cells: number }
   odor: number
   door: number
   meals: number
@@ -156,7 +162,7 @@ export type WorldState = {
   streaming?: boolean
   workshopShift?: { key: string }
   missedCall?: number
-  garage?: { review?: unknown }
+  garage?: { review?: unknown; type?: string }
   failure: string
   ending?: string
 }

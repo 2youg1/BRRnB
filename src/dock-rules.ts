@@ -167,7 +167,7 @@ export function createDockRules(services: DockServices) {
       lid: (i + offset) % j.count,
     }))
     const deck = fitDeck(vehicle, gear.bed, gear.locker, j.count, s.retrofit?.rail, s.fitout)
-    const conflict = deckConflict(deck)
+    const conflict = deckConflict(deck, gear.bed)
     guard(!conflict, conflict)
     const wet = j.rig?.wet ?? false
     return { ...deck, load, kit: kit(j), wet, stain: draw(2) }
@@ -257,7 +257,7 @@ export function createDockRules(services: DockServices) {
       guard(value !== 'bed' || !p.plan.fittedMat, '三折床垫得回车厢里挪。')
       const gear = relocate(p.gear, value)
       const deck = refitDeck(p.vehicle, gear.bed, gear.locker, count, p.rail, p.plan)
-      const conflict = deckConflict(deck)
+      const conflict = deckConflict(deck, gear.bed)
       guard(!conflict, conflict)
       Object.assign(p.plan, deck)
       p.gear = gear

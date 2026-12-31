@@ -1,7 +1,7 @@
 import * as Data from 'effect/Data'
 
 export class RuleRejection extends Data.TaggedError('RuleRejection')<{ message: string }> {
-  static from(cause: unknown) {
+  static from(this: void, cause: unknown) {
     if (cause instanceof RuleRejection) return cause
     throw cause
   }

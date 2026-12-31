@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { boxed, reachableFlask } = require('../src/luggage.ts')
   const H = 3600
   const names = { tap: '店里冲泡', van: '停车电煮', pan: '露天小炒', pot: '露天炖煮', bench: '借灶' }
   const modes = Object.keys(names)
@@ -7,7 +8,7 @@
   const publicStoves = [0, 2, 4, 5, 7, 8, 9, 14, 16, 17, 19, 20]
   const current = (s) => s.kitchen || { serial: 0, boxes: [], soil: 0, warm: 0 }
   const ensure = (s) => (s.kitchen ??= current(s))
-  const has = (s, id) => Provisions.has(s, id)
+  const has = (s, id) => !(id === 'd32' && boxed(s, 'mug')) && Provisions.has(s, id)
   const get = (id) => Provisions.item(id)
   const int = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max
   const plain = (x) => x && typeof x === 'object' && !Array.isArray(x)
@@ -164,7 +165,7 @@
         if ((s.provisions?.fuel || 0) < 30 && !has(s, 'd16')) return '炉具用完了，还缺一罐燃料。'
         if (closure(s)) return '露天灶位因风雪或低温封闭。'
       }
-      if (mode !== 'pan' && grid.water < 0.5 && !has(s, 'v01') && !s.flask?.sips)
+      if (mode !== 'pan' && grid.water < 0.5 && !has(s, 'v01') && !reachableFlask(s)?.sips)
         return '水压不足，另带一瓶小瓶水或一杯壶水。'
     }
     return ''
@@ -233,7 +234,7 @@
         Number(outside && !has(s, 'd18')) * 4 -
         Number(residual) * 4
     const water = !tap && !bench && mode !== 'pan' && Disruption.grid(s).water < 0.5
-    if (water && !s.flask?.sips) spend.push('v01')
+    if (water && !reachableFlask(s)?.sips) spend.push('v01')
     if (outside && (s.provisions?.fuel || 0) < 30) spend.push('d16')
     const missing = parts.find((e) => !has(s, e.id))
     let reason = s.cooking ? '这一锅还没收。' : missing ? '缺 ' + missing.name + '。' : issue(s, mode, min)
@@ -259,7 +260,7 @@
       spend,
       vessel,
       bowl,
-      water: water && !!s.flask?.sips,
+      water: water && !!reachableFlask(s)?.sips,
       packageFee,
       rental,
       residual,

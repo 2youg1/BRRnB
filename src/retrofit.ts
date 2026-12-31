@@ -1,3 +1,7 @@
+import { connections, heating, timerSeconds } from './fit-energy.ts'
+import { checkClearance } from './fitout.ts'
+import { assertRule } from './rejection.ts'
+import { validate } from '../prototypes/cabin/layout.js'
 import { H } from './calendar.ts'
 import type { BatteryOffer, HousePowerApi } from './house-power.ts'
 import {
@@ -165,7 +169,7 @@ export function createRetrofit(deps: Dependencies) {
     r.at = s.t
     const c = s.cabin
     if (r.installed.liner && c.trim > 0) c.trim = Math.max(0, c.trim - (s.parked || s.asleep ? 0.31 : 0.09))
-    const running = s.heaterRun && !s.heaterRun.stop
+    const running = heating(s)
     if (r.installed.pane && c.water > 30) deps.moisture.wipe(c, running ? 3 : 1)
     if (!r.installed.unit) return
     const before = r.ice
@@ -288,7 +292,17 @@ export function createRetrofit(deps: Dependencies) {
       r.lint = 0
       if (s.cabinAir) s.cabinAir.filter = 0
       if (s.cabin) deps.moisture.wipe(s.cabin)
-    } else r.mode = a
+    } else {
+      r.mode = a
+      if (a === 'off') delete r.preheatUntil
+    }
+    if (s.fitout && (a === 'cell' || a === 'remount')) {
+      s.fitout.pack = r.rail !== 'tail'
+      assertRule(!s.fitout.links.heat || s.fitout.pack, '暖器专线还接在壁座上。')
+      const problem = validate(s.fitout)
+      assertRule(!problem, problem)
+      checkClearance(s)
+    }
   }
   function valid(s: State): boolean {
     if (s.heaterRun !== undefined || !deps.power.valid(s)) return false
@@ -308,6 +322,12 @@ export function createRetrofit(deps: Dependencies) {
       typeof r.mode === 'string' &&
       isMode(r.mode) &&
       (r.installed.cell || r.power === 0) &&
+      (r.preheatUntil === undefined ||
+        (r.installed.unit === true &&
+          !!s.fitout?.links.heat &&
+          connections(s).heater &&
+          inRange(r.preheatUntil, s.t + timerSeconds) &&
+          r.preheatUntil > s.t)) &&
       (r.rail === undefined || (r.installed.cell === true && ['wall', 'tail'].includes(r.rail))) &&
       inRange(r.power, powerStatus(s).capacity) &&
       (r.fresh === undefined || (r.fresh === true && r.installed.unit === true && hasNewHeater(s))) &&

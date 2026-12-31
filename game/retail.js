@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { checkClearance } = require('../src/fitout.ts')
   const stores = ['shop', 'mart', 'depot']
   const hand = 6
   const cart = 24
@@ -205,6 +206,7 @@
       else if (field === 'heat') s.heat += qty * units
       else if (!gear) s.items[field] = true
       if (id === 'tool') s.locker = 'rear'
+      if (field === 'bed' || id === 'tool') checkClearance(s)
       api.note(
         s,
         '取货单',

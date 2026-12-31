@@ -1,3 +1,4 @@
+import { checkClearance, moveBedding } from './fitout.ts'
 import { assertRule } from './rejection.ts'
 import type { WorldState } from './state'
 
@@ -42,7 +43,8 @@ type Handling = {
 
 export function arrangeGear(s: WorldState, key: Move, rules: Handling) {
   assertRule(!s.loaded, '货笼正压着，不好挪动。')
-  Object.assign(s, relocate(s, key))
+  if (key !== 'bed' || !moveBedding(s)) Object.assign(s, relocate(s, key))
+  checkClearance(s)
   rules.advance(s, handlingMinutes(rules.delay(s, 'move')), 'handling')
   if (s.mode !== 'city') return
   const damp = key === 'bed' && s.odor > 0 ? '挪动时，手指碰到了湿漉漉的垫布。' : ''

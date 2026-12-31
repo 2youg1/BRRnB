@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   if (!globalThis.Sections) require('./sections.js')
   if (!globalThis.Metabolism) require('./metabolism.js')
   if (!globalThis.FoodLabels) require('./food-labels.js')
@@ -2097,7 +2098,10 @@
     Outfit.remove(s, id)
     delete s.provisions.goods[id]
     delete s.provisions.timers[id]
-    if (id === 'd17') s.provisions.cells = 0
+    if (id === 'd17') {
+      s.provisions.cells = 0
+      delete s.portableRemainder
+    }
     return true
   }
   function take(s, id) {
@@ -2290,7 +2294,7 @@
           powder = powderWater(entry) > 0
         const reason =
           (entry.alcohol && (onDuty || s.job || s.loaded) ? '还要上工或出车。' : '') ||
-          (powder && fluid(s) < 0.55 && !s.flask?.sips ? '水龙头没水。' : '') ||
+          (powder && fluid(s) < 0.55 && !reachableFlask(s)?.sips ? '水龙头没水。' : '') ||
           Metabolism.gate(s, portion(s, entry))
         option(
           'eat',

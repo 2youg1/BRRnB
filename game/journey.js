@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reachableFlask } = require('../src/luggage.ts')
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.Driving) require('./driving.js')
   function leg(s, min, api, km) {
@@ -401,7 +402,7 @@
       (pause ? '' : warn) +
       hold +
       (j.bus ? primary('drive:on', '继续　' + W.clock(arrival) + ' 到') : '') +
-      (s.flask?.sips && s.thirst >= 35
+      (reachableFlask(s)?.sips && s.thirst >= 35
         ? row('care:sip', '喝壶里的水', '还剩 ' + s.flask.sips + ' 杯', '2 分钟', 'cup')
         : '') +
       (j.bus || (!stalled(s) && Driving.canReturn(j))

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { connections, canVent, boxOnline, useBox, heating } = require('../src/fit-energy.ts')
   const H = 3600
   const unit = 5 * H
   const bound = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
@@ -83,7 +84,7 @@
   }
   function copy(s) {
     const v = { ...s }
-    for (const k of ['cabin', 'cabinAir', 'retrofit', 'heaterRun']) if (s[k]) v[k] = { ...s[k] }
+    for (const k of ['cabin', 'cabinAir', 'retrofit', 'heaterRun', 'provisions']) if (s[k]) v[k] = { ...s[k] }
     return v
   }
   function swap(s) {
@@ -104,7 +105,7 @@
     if (sensor(c) && (Moisture.humidity(c) >= 81 || a.co2 >= 1500)) return 12
     return person ? 4 : 1
   }
-  const fan = (s) => fanPower(read(s), observe(s), reserve(s) > 0, occupied(s))
+  const fan = (s) => fanPower(read(s), observe(s), canVent(s, reserve(s) > 0), occupied(s))
   function fitness(s) {
     return Moisture.inVan(s) ? 1 - bound((read(s).co2 - 1300) / 17500, 0, 0.14) : 1
   }
@@ -177,6 +178,7 @@
   }
   function blocked(s) {
     const r = s.retrofit
+    if (!connections(s).heater) return '暖器专线没有接通。'
     if (r?.ice >= 4) return '进风格栅结冰，暖器停机。'
     if (r?.lint >= 2880) return '滤芯灯亮，暖器停机。'
     if (read(s).cell < -20) return '电芯过冷，驻车电池停止放电。'
@@ -236,16 +238,24 @@
     const r = s.retrofit
     const { pack, capacity: cap } = r?.installed?.cell ? HousePower.status(s) : { pack: null, capacity: 0 }
     while (t < s.t && !s.failure) {
-      const next = Math.min(s.t, stepEnd(t), pack?.until > t ? pack.until : Infinity)
+      const next = Math.min(
+        s.t,
+        stepEnd(t),
+        pack?.until > t ? pack.until : Infinity,
+        r?.preheatUntil > t ? r.preheatUntil : Infinity
+      )
       const elapsed = next - t,
         dt = elapsed / H,
         mid = Math.floor((t + next) / 2)
       const live = !!pack && t >= pack.at && (!pack.until || t < pack.until) && !s.airCharging
       const usable = live ? available(a, r.power, cap) : 0
-      const active = s.heaterRun && !s.heaterRun.stop
+      const active = heating(s, t)
       const wanted = active && !blocked(s) ? heat(s, t, api) : 0
-      const blower = fanPower(a, c, usable > 0, occupied(s))
-      const { watts, fanPower: flow } = consume(s, a, wanted, elapsed, usable, blower)
+      const wiring = connections(s)
+      const blower = fanPower(a, c, wiring.independent ? boxOnline(s) && wiring.motor : usable > 0, occupied(s))
+      const portable = useBox(s, elapsed, blower, true)
+      const { watts, fanPower: house } = consume(s, a, wanted, elapsed, usable, wiring.independent ? 0 : blower)
+      const flow = house + portable
       const w = api.weather(s, mid, zone)
       const p = Moisture.conditions(s, c, w, watts, flow, blower)
       Moisture.exchangeAir(s, c, w, p, elapsed)
@@ -265,6 +275,11 @@
       const q = site(s, mid)
       gas(s, a, c, p, dt, q, api, usable > 0)
       a.at = next
+      if (
+        r?.preheatUntil &&
+        (next >= r.preheatUntil || !wanted || watts < wanted || !live || available(a, r.power, cap) <= 0)
+      )
+        delete r.preheatUntil
       if (s.heaterRun) {
         s.heaterRun.at = next
         if (active && (watts < wanted || blocked(s) || !wanted || !live || available(a, r.power, cap) <= 0)) {
@@ -290,12 +305,19 @@
     const insulate =
       (i.floor ? (spread ? 4 : 1) : 0) + (i.pane ? 3 : 0) + (i.liner ? 2 : 0) + (i.seal && !loose ? 3 : 0)
     const availableNow = reserve(s)
-    const blower = fanPower(read(s), c, availableNow > 0, true)
-    const wanted = s.heaterRun && !s.heaterRun.stop && !blocked(s) && availableNow > 0 ? heat(s, at) : 0
+    const blower = fanPower(read(s), c, canVent(s, availableNow > 0), true)
+    const wanted = heating(s, at) && !blocked(s) && availableNow > 0 ? heat(s, at) : 0
     const elapsed = bound((at - s.t) * 2, 1, 900)
-    const { bill, forHeat } = allocation(s, read(s), wanted, elapsed, availableNow, blower)
+    const { bill, forHeat } = allocation(
+      s,
+      read(s),
+      wanted,
+      elapsed,
+      availableNow,
+      connections(s).independent ? 0 : blower
+    )
     const watts = forHeat / elapsed
-    const flow = (bill - forHeat) / elapsed
+    const flow = (bill - forHeat) / elapsed + useBox(s, elapsed, blower, false)
     const p = Moisture.conditions(s, c, w, watts, flow, blower)
     const air = change(c.temp, p.target, p.relax, bound((at - s.t) / H, 0, 0.25))
     const direct = (watts * 0.54) / (spread ? 10 : 16)
@@ -424,7 +446,7 @@
     const humid = Moisture.humidity(c)
     const seen = a.fan !== 'none'
     const usable = reserve(s)
-    const motor = fanPower(a, c, usable > 0, occupied(s))
+    const motor = fanPower(a, c, canVent(s, usable > 0), occupied(s))
     const issue = !state.live
       ? state.pack
         ? '租期已过'

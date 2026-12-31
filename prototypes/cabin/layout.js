@@ -15,7 +15,7 @@ export const types = {
   inlet: { name: '进风口', size: [4, 4], faces: 'LR', limit: 1 },
   flask: { name: '保温瓶', size: [3, 3], faces: 'F', limit: 1 },
   mug: { name: '搪瓷小碗', size: [4, 3], faces: 'F', limit: 1 },
-  boots: { name: '湿工靴', size: [7, 7], faces: 'F', limit: 1 },
+  boots: { name: '防水工靴', size: [7, 7], faces: 'F', limit: 1 },
   heater: { name: '驻车电暖器', size: [10, 6], faces: 'LR', limit: 1 },
 }
 export const circuits = {
@@ -682,7 +682,15 @@ const clearance = clearanceCm / 5
 export function cargoFloor(s, lines = routes(s)) {
   return cargoObstacles(s, lines)
     .filter((o) => o.x < shortVan[0] * unit && o.z < clearance && o.z + o.h > 0)
-    .map((o) => ({ x: o.x / unit, y: o.y / unit, w: o.w / unit, h: o.d / unit, name: o.name, id: o.id }))
+    .map((o) => ({
+      x: o.x / unit,
+      y: o.y / unit,
+      w: o.w / unit,
+      h: o.d / unit,
+      baseCm: o.z * 5,
+      name: o.name,
+      id: o.id,
+    }))
 }
 
 export function cargo(s, lines = routes(s)) {

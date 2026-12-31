@@ -463,6 +463,7 @@
 
   function swap(s, g, type, api, lot) {
     globalThis.Retrofit?.swap(s)
+    delete s.fitout
     delete s.tank
     delete g.seep
     const seep = type && Motors.handoff(s, lot?.id || type)

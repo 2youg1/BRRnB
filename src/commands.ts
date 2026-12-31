@@ -1,5 +1,6 @@
 import * as Schema from 'effect/Schema'
 import * as Option from 'effect/Option'
+import { FitCommand } from './fit-command.ts'
 import { isMove } from './handling.ts'
 import type { VenueKey } from './venues'
 
@@ -117,6 +118,7 @@ const commands = {
   air: [optional(text), optional(scalar)],
   heatkit: action,
   move: [Schema.declare(isMove)],
+  fitout: [FitCommand],
   curtain: [text],
   shelter: [text],
   room: [optional(scalar)],

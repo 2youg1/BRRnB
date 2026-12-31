@@ -3,6 +3,7 @@
   if (!globalThis.htmlText) require('./plain-text.js')
   if (!globalThis.CatView) require('./cat-view.js')
   if (!globalThis.Avenue) require('./avenue.js')
+  const { boxed, reachableFlask } = require('../src/luggage.ts')
   const titles = {
     rest: '在哪儿睡',
     care: '补给与休息',
@@ -1053,7 +1054,7 @@
         Rhinitis.link(s, ui),
       'kb-attend'
     )
-    const waterbody = tray('饮水与如厕', s.flask?.sips ? '壶里还剩 ' + s.flask.sips + ' 杯' : '', water)
+    const waterbody = tray('饮水与如厕', reachableFlask(s)?.sips ? '壶里还剩 ' + s.flask.sips + ' 杯' : '', water)
     const warmth = tray('暖身与洗漱', '', clothes)
     const snacks = dept(bar('吃点东西', ''), food.join('') + ui.foodBag(), 'kb-food')
     const recovery = globalThis.Complications?.panel(s, ui) || ''
@@ -1087,7 +1088,11 @@
         if (link) route.push(link)
         else loose.push([W.offices[k]?.[0] || '旧充电宝', Desk.icon(k)])
       } else if (!office && k === 'flask')
-        route.push(row('nav:care', '保温壶', s.flask?.sips ? '剩 ' + s.flask.sips + ' 杯' : '空壶', '', 'cup'))
+        route.push(
+          boxed(s, 'flask')
+            ? row('nav:cargo', '保温壶', '扣在周转箱里', '', 'cup')
+            : row('nav:care', '保温壶', s.flask?.sips ? '剩 ' + s.flask.sips + ' 杯' : '空壶', '', 'cup')
+        )
       else loose.push([W.offices[k]?.[0] || W.shop[k]?.[0] || k, Desk.icon(k)])
     }
     if (s.bed !== 'removed') loose.unshift([W.bedName(s), I('bag')])
