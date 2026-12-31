@@ -476,6 +476,8 @@
     wipe,
     deposit,
     humidity,
+    density,
+    pane,
     inVan,
     conditions,
     exchangeAir,

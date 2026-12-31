@@ -37,14 +37,20 @@ def test(browser, url, work):
     click("close","nav:items","nav:vitals")
     assert page.locator(".gauge").count() >= 9
     click("close","nav:phone","app:body","sub:body:1","yes","app:body","nav:vitals:body")
-    assert not page.locator(".prediction").count()
+    assert not page.locator(".compare").count()
     click("nav:plan:body","sub:body:2","yes","app:body","nav:vitals:body")
     expected = page.evaluate("s => W.measurements(s,2).length + W.environment(s,2).length", data())
     assert expected >= 25 and page.locator(".gauge").count() == expected, (expected,page.locator(".gauge").count())
     click("nav:plan:body","sub:body:3","yes","app:body","nav:vitals:body")
-    assert page.locator(".prediction").count() == 1
+    assert page.locator(".compare").count() == 1
     page.locator(".uSegments button").nth(2).click()
-    page.locator('[aria-label="情境时点"]').press("Home")
+    cursor = page.locator('[aria-label="身体记录时点"]')
+    cursor.press("Home")
+    assert cursor.input_value() == cursor.get_attribute('min')
+    cursor.press("ArrowRight")
+    assert int(cursor.input_value()) > int(cursor.get_attribute('min'))
+    cursor.press("End")
+    assert int(cursor.input_value()) == data()['t']
     assert page.locator(".uRead b").inner_text().startswith("寒意")
     assert page.locator(".excerpt").count() == 1
     trace_index = page.evaluate("s => W.measurements(s,3).findIndex(r => r.history?.length > 1)", data())

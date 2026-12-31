@@ -950,7 +950,9 @@
       own && s.mode === 'city' && !s.bench && !s.shift && path.at(-2) !== 'care'
         ? row('nav:care', '补给与休息', '喝水 · 暖手 · 活动肩背 · 晾衣')
         : ''
-    return (tier === 3 ? (own ? '' : Projection.view(s, k, ui)) + Library.excerpt(s, k) : '') + action + link
+    return (
+      (tier === 3 ? (own ? '' : Projection.view(W.project(s, k))) + Library.excerpt(s, k) : '') + action + link
+    )
   }
   function instruments(key) {
     const [view, k] = key.split(':')
@@ -970,7 +972,7 @@
           tier,
           heat: tier >= 2 ? Exposure.series(s) : null,
           photo: heroPhoto(),
-          forecast: tier === 3 ? W.project(s, 'body') : null,
+          log: tier === 3 ? W.project(s, 'body') : null,
           stamp: when(s.t),
           rows,
           conditions: W.environment(s, tier),

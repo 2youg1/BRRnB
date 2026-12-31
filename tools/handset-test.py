@@ -63,7 +63,7 @@ def exercise(browser, base):
     def fits(panel='handset'):
         assert page.locator('.sheet.'+panel).count() == 1
         assert not page.evaluate("""()=>{
-          const els=document.querySelectorAll('.handset,.handset .scroll,.hs-view,.hs-dock,.hs-filter,.hs-plan,.handset .wx-stats,.handset .gauge,.sheet.diet,.diet .scroll,.mc-table,.mc-key,.mc-note,.mc-numeric,.mc-advice')
+          const els=document.querySelectorAll('.handset,.handset .scroll,.hs-view,.hs-dock,.hs-filter,.hs-plan,.handset .wx-stats,.handset .gauge,.compare,.air-report,.uDelta,.uRead,.sheet.diet,.diet .scroll,.mc-table,.mc-key,.mc-note,.mc-numeric,.mc-advice')
           return Array.from(els).some(el=>el.clientWidth+2<el.scrollWidth)
         }"""), page.locator('.scroll').inner_text()[:600]
         assert not errors, errors
@@ -152,19 +152,29 @@ def exercise(browser, base):
                 go('nav:vitals:body')
                 fits()
                 assert page.locator('.vitals > .gauge > button > span:first-child').all_text_contents()[:len(fields)] == fields
-                assert page.locator('.prediction').count() == int(tier == 3)
+                assert page.locator('.compare').count() == int(tier == 3)
                 assert '/ 100' not in page.locator('.vitals').inner_text()
                 if tier >= 2:
                     assert '°C' in page.locator('.vitals').inner_text()
                     assert not page.locator('.gauge .bands[aria-label]').count()
                 if tier == 3:
-                    page.locator('.uDelta button').first.click()
+                    page.locator('.uDelta button').nth(1).click()
+                    assert page.locator('.uRead b').inner_text().startswith('困意')
                     page.locator('.uSegments button').nth(2).press('Enter')
-                    page.locator('[aria-label="情境时点"]').press('Home')
+                    cursor = page.locator('[aria-label="身体记录时点"]')
+                    cursor.press('Home')
+                    assert cursor.get_attribute('min') == cursor.input_value()
+                    assert int(cursor.input_value()) < before['t']
+                    cursor.press('End')
+                    assert int(cursor.input_value()) == before['t']
                     assert page.locator('.uRead b').inner_text().startswith('寒意')
             if k == 'info':
                 go('nav:weather:info')
                 fits()
+                assert page.locator('.air-report').count() == int(tier == 3)
+                if tier == 3:
+                    assert page.locator('.air-report tbody tr').count() == 2
+                    assert '试睡' not in page.locator('.air-report').inner_text()
                 if tier >= 2:
                     page.locator('.wx-quick button').first.click()
                     page.locator('.wx-track input').press('End')
