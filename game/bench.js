@@ -308,7 +308,7 @@
     if (b.step === b.segments) {
       if (s.shift) s.shift.stage = b.stage + b.step
       s.bench = null
-      finish(b)
+      finish(b, s)
     } else {
       b.started = s.t
       b.task = current(s, b)
