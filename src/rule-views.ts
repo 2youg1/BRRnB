@@ -8,10 +8,10 @@ import { vehicleSlot } from './cargo.ts'
 import { registerVenues } from './venues.ts'
 
 type Counter = {
-  row(id: string, title: string, detail: string, value: string, icon?: string): string
-  label(text: string): string
-  note(text: string): string
-  line(label: string, value: string): string
+  row: (id: string, title: string, detail: string, value: string, icon?: string) => string
+  label: (text: string) => string
+  note: (text: string) => string
+  line: (label: string, value: string) => string
 }
 
 export function createCargo(game: Simulation) {

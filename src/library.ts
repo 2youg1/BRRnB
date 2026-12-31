@@ -7,14 +7,14 @@ import type { BlocksApi } from './blocks'
 import type { WorldState } from './state'
 
 export type PageUI = {
-  row(action: string, title: string, detail: string, value?: string, icon?: string): string
-  note(text: string): string
+  row: (action: string, title: string, detail: string, value?: string, icon?: string) => string
+  note: (text: string) => string
 }
 type LibraryDesk = Pick<BlocksApi, 'here' | 'plan'> & {
   draft(s: WorldState, id: string): number
   margin(s: WorldState, id: string, row: PageUI['row']): string
 }
-export type Read = { advance(s: WorldState, minutes: number): void; pleasant(s: WorldState): void }
+export type Read = { advance: (s: WorldState, minutes: number) => void; pleasant: (s: WorldState) => void }
 const isPages = Schema.is(Schema.Record(Schema.String, Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))))
 export function createLibrary(deps: LibraryDesk, sources: ReturnType<typeof createSources>) {
   function opening(s: WorldState) {

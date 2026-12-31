@@ -43,7 +43,7 @@ type Environment = {
   note?(s: State, title: string, text: string): void
 }
 export type ExposureActions = Environment & {
-  note(s: State, title: string, text: string): void
+  note: (s: State, title: string, text: string) => void
   pay(s: State, title: string, cost: number): void
   advance(s: State, minutes: number): void
   eat(s: State, title: string): void

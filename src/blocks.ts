@@ -21,13 +21,13 @@ type FloorRow = [
 type Visitor = { id: number; zone: number; name: string }
 type Payment = (s: State, name: string, fee: number) => void
 type Actions = {
-  index(value: unknown): number
-  advance(s: State, minutes: number): void
+  index: (value: unknown) => number
+  advance: (s: State, minutes: number) => void
   pay: Payment
   counter?: Payment
-  note(s: State, title: string, text: string): void
-  pleasant(s: State): void
-  eat(s: State, dish: string): void
+  note: (s: State, title: string, text: string) => void
+  pleasant: (s: State) => void
+  eat: (s: State, dish: string) => void
 }
 const list: Record<number, [site: number, body: string, floors: FloorRow[]]> = {
   1: [

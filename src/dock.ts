@@ -181,7 +181,7 @@ export function createDock(services: DockServices) {
         api.note(s, '卸货台交班', '车留在' + services.zone(s.loc) + '的收货台边。' + spill)
       }
       delete s.dockShift
-      return services.retire(s, api.note)
+      return services.retire(s, (...entry) => api.note(...entry))
     }
     if (key === 'water') {
       guard(!value)

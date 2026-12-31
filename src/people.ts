@@ -18,18 +18,18 @@ export type EncounterRecord = {
 type Note = (s: State, title: string, text: string) => void
 type Scene = { title: string; body: string; choices: Choice[] }
 type Actions = {
-  pay(s: State, title: string, price: number): void
-  advance(s: State, min: number): void
-  timed(s: State, key: 'workMinutes', min: number): void
+  pay: (s: State, title: string, price: number) => void
+  advance: (s: State, min: number) => void
+  timed: (s: State, key: 'workMinutes', min: number) => void
   note: Note
-  pleasant(s: State): void
+  pleasant: (s: State) => void
   L: { earn(l: LedgerState, id: string, label: string, cents: number, at: number): boolean }
 }
 type Town = {
   streets: readonly (readonly string[])[]
-  zoneName(zone: number): string
-  door(s: State, face: Face): string
-  gift(s: State): void
+  zoneName: (zone: number) => string
+  door: (s: State, face: Face) => string
+  gift: (s: State) => void
 }
 
 function index(n: unknown) {

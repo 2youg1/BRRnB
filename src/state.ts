@@ -341,5 +341,5 @@ export interface SeedApi {
   code(seed: Seed): string
   valid(value: unknown): value is Seed
   at: (seed: Seed, index: number, channel?: string, ...keys: Seed[]) => number
-  stream(seed: Seed, channel: string, ...keys: Seed[]): (size: number) => number
+  stream: (seed: Seed, channel: string, ...keys: Seed[]) => (size: number) => number
 }

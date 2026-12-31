@@ -53,7 +53,7 @@ export type Visit = {
 }
 type Actions = Read & {
   note(s: State, title: string, text: string): void
-  index(input: unknown): number
+  index: (input: unknown) => number
   visit(s: State, plan: Visit): void
 }
 type Dependencies = {
