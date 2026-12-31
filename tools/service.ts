@@ -1,5 +1,25 @@
 import type { WorldCommand, WorldState, WorldEvent, StepResult } from '../src/core'
+import { isWorldCommand } from '../src/commands.ts'
 import { runtime } from './game.ts'
+
+export function jsonCopy<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+export function restored(raw: unknown): WorldState {
+  const state = runtime.W.restore(raw)
+  if (!runtime.W.validSave(state)) throw new Error('还原出的存档无效')
+  return state
+}
+
+export function checkedStep(state: WorldState, ...input: unknown[]): StepResult {
+  if (!isWorldCommand(input)) throw new Error('命令格式错误 ' + JSON.stringify(input))
+  return runtime.W.step(state, ...input)
+}
+
+export function rawStep(state: WorldState, ...input: unknown[]): StepResult {
+  return runtime.W.step(state, ...(input as WorldCommand))
+}
 
 export type Step = (previous: WorldState, ...command: WorldCommand) => WorldState
 export type TryStep = (previous: WorldState, ...command: WorldCommand) => WorldState | null | undefined
