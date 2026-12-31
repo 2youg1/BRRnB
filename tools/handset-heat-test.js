@@ -79,35 +79,93 @@ for (const args of [
 assert.equal(W.project(s, 'body'), null)
 s = step(s, 'subscribe', 'body', 3)
 const before = JSON.stringify(s)
-const curves = W.project(s, 'body')
-for (const side of ['outside', 'inside', 'rest']) {
-  const a = curves[side].samples
-  assert.equal(a[0].at, W.clock(s.t))
-  for (const [k, v] of Object.entries(Exposure.indicators(s))) {
-    assert.equal(a[0][k], v)
-    assert.ok(a.every((q) => Number.isInteger(q[k]) && q[k] >= 0 && q[k] <= 100))
-  }
+const log = W.project(s, 'body')
+assert.deepEqual(
+  log.map((r) => r.t),
+  Exposure.series(s).rows.map((r) => r.t)
+)
+assert.ok(log.length >= 3)
+const grades = ['fatigue', 'sleepy', 'chill', 'wet', 'debt', 'thirst', 'intake', 'load']
+for (const entry of log) {
+  assert.ok(entry.t <= s.t && entry.at === W.when(entry.t))
+  for (const k of grades) assert.ok(Number.isInteger(entry[k]) && entry[k] >= 0 && entry[k] <= 4)
+  assert.deepEqual(Object.keys(entry), ['t', 'at', 'zone', 'place', 'temp', 'feel', ...grades])
 }
 assert.equal(before, JSON.stringify(s))
+const later = step(s, 'wait', 30)
+const history = W.project(later, 'body')
+assert.equal(history.at(-1).t, later.t)
+assert.equal(history.at(-2).t, later.physio.at)
+const gauges = W.measurements(later, 3)
+for (const [label, field] of [
+  ['疲劳', 'fatigue'],
+  ['困意', 'sleepy'],
+  ['日间受寒', 'chill'],
+]) {
+  const gauge = gauges.find((row) => row.name === label)
+  assert.equal(history.at(-1)[field], gauge.level)
+  assert.equal(history.at(-2)[field], gauge.history.at(-1))
+}
+const legacy = structuredClone(later)
+delete legacy.physio
+const partial = W.project(legacy, 'body')
+assert.ok(
+  partial
+    .slice(0, -1)
+    .every((row) => row.fatigue === undefined && row.sleepy === undefined && row.chill === undefined)
+)
+assert.equal(partial.at(-1).t, later.t)
+delete legacy.heatLog
+assert.equal(W.project(legacy, 'body').length, 1)
+assert.deepEqual(W.project(W.restore(structuredClone(s)), 'body'), log)
 s = step(s, 'subscribe', 'info', 2)
 assert.equal(W.project(s, 'info'), null)
 s = step(s, 'subscribe', 'info', 3)
 const parked = structuredClone(s)
 const view = W.project(s, 'info')
-for (const type of ['open', 'shut']) {
-  const q = view[type]
-  assert.equal(q.at, W.clock(parked.t + 8 * W.H))
-  assert.equal(typeof q.cold, 'boolean')
-  assert.ok(Number.isInteger(q.water) && Number.isInteger(q.wet))
-  assert.equal(q.reason, undefined)
-  assert.equal(q.wake, undefined)
+const weather = W.weather(s)
+assert.deepEqual(Object.keys(view), ['at', 'outside', 'inside', 'window', 'vent', 'notice'])
+assert.equal(view.at, W.clock(s.t))
+assert.equal(view.window, Moisture.meter(s).window)
+assert.equal(view.vent, s.cabin.vent)
+for (const [q, temperature, rh] of [
+  [view.outside, weather.temp, weather.rh],
+  [view.inside, +s.cabin.temp.toFixed(1), Math.round(Moisture.humidity(s.cabin))],
+]) {
+  assert.deepEqual(q, { temperature, rh, vapor: ((Moisture.density(temperature) * rh) / 100).toFixed(1) })
 }
 assert.deepEqual(parked, s)
 assert.deepEqual(W.project(W.restore(structuredClone(s)), 'info'), view)
-assert.equal(W.project({ ...s, p: { ...s.p, charge: 0 } }, 'info'), null)
-const forecast = Projection.view(s, 'info', { note: (x) => x, line: (a, b) => a + b, label: (x) => x })
-assert.match(forecast, /按当前铺法试睡八小时/)
-assert.match(forecast, /水 \/ 霜（克）/)
-assert.ok(forecast.includes(globalThis.Moisture.dryName(view.open.wet)))
-assert.doesNotMatch(forecast, /\d+ (?:点|\/ 100)/)
-console.log('Seven observations, cold archive, three body projections and two window projections passed.')
+for (const change of [
+  { cabin: undefined },
+  { garage: { type: 'none' } },
+  { parking: { ...s.parking, hold: true } },
+  { inside: { zone: s.loc } },
+  { parking: { ...s.parking, zone: s.loc + 1 } },
+  { workZone: 0 },
+  { journey: {} },
+  { bench: {} },
+])
+  assert.equal(W.project({ ...s, ...change }, 'info'), null)
+for (const name of ['info', 'body']) {
+  assert.equal(W.project({ ...s, p: { ...s.p, charge: 0 } }, name), null)
+  assert.equal(W.project({ ...s, mode: 'end' }, name), null)
+  const blocked = () => assert.fail('查看记录不应读取未来结算或复制世界')
+  const guarded = Object.defineProperty({ ...s }, 'schedule', { enumerable: true, get: blocked })
+  assert.deepEqual(W.project(guarded, name), name === 'info' ? view : log)
+}
+const frosted = structuredClone(s)
+frosted.cabin.temp = -43
+frosted.cabin.vapor = Moisture.density(-43) / 2
+assert.ok(W.validSave(frosted))
+assert.deepEqual(W.project(frosted, 'info').inside, { temperature: -43, rh: 50, vapor: '0.04' })
+const alarm = { ...s, cabinAir: { ...s.cabinAir, load: 140 } }
+assert.ok(W.validSave(alarm))
+assert.ok(Projection.view(W.project(alarm, 'info')).includes(CabinAir.warning(alarm)))
+assert.match(CabinAir.warning(alarm), /离车/)
+const report = Projection.view(view)
+assert.equal(Projection.view(null), '')
+assert.match(report, /后视镜温湿表/)
+assert.ok(report.includes(view.window))
+assert.doesNotMatch(report, /试睡|推演|中断|冻醒|撑不住|建议/)
+console.log('Recorded observations, missing samples, local air readings and phone power gates passed.')

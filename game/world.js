@@ -141,7 +141,7 @@
       25,
       '七项基础量表，记录三餐。',
       '全身读数、环境与趋势、腕带睡眠记录和七日电池分析。',
-      '对比接下来四小时工作和休息的变化，附照料建议与馆藏摘录。',
+      '把近六小时的身体变化与所在街区、活动和气温放在一起回看，附馆藏摘录。',
     ],
     info: [
       '沧讯',
@@ -151,7 +151,7 @@
       36,
       '本区气温、风力、湿度与降水，附新闻和桥况。',
       '七日天气、气压、紫外线与停业公告。',
-      '十四日冷锋、分时预报、车窗开合推演与本地选读。',
+      '十四日天气、分时预报、车内外温湿度对照与本地选读。',
     ],
     fun: [
       '林檎短剧',
@@ -1117,8 +1117,12 @@
   }
   const environment = (s, tier = 0) => Physiology.environment(s, tier, physical)
   const instrument = (s, k) => (s.mode === 'city' && power(s).usable > 0 ? level(s, k) : 0)
-  const project = (s, k) =>
-    Projection.project(s, k, { advance, clock, instrument, end, condition, sleepPlan, weather })
+  function project(s, k) {
+    if (instrument(s, k) !== 3) return null
+    if (k === 'body') return Projection.bodyLog(Exposure.series(s).rows, s.physio?.at, condition(s, 2))
+    if (k === 'info') return Projection.cabin(s, weather(s), clock(s.t))
+    return null
+  }
   function cityStart(s) {
     delete s.firstMorning
     s.mode = 'city'

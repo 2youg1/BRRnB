@@ -59,7 +59,8 @@
   border-radius: 16px;
 }
 .handset .wx .wx-plot,
-.ultra .prediction,
+.ultra .compare,
+.ultra .air-report,
 .handset .wx .wx-stats,
 .handset .wx .wx-pressure {
   border-radius: 22px;
@@ -136,8 +137,46 @@
 .handset .wx .wx-channel b {
   font-size: 14px;
 }
-.ultra .prediction:not(.compare) {
+.ultra .air-report {
   margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.air-report table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  text-align: right;
+}
+.air-report th,
+.air-report td {
+  padding: 7px 0;
+  font-weight: 500;
+}
+.air-report th:first-child {
+  text-align: left;
+}
+.air-report thead,
+.air-report small {
+  font-size: 0.85em;
+  color: #bdd3e7;
+}
+.air-report tbody tr {
+  border-top: 1px solid #edf6ff21;
+}
+.air-report tbody td:last-child {
+  color: #9be8ff;
+  font-weight: 650;
+}
+.air-report p {
+  margin: 0 0 5px;
+}
+.air-report .air-notice {
+  color: #ffd7a6;
+  font-weight: 650;
+}
+.air-report small {
+  display: block;
+  line-height: 1.5;
 }
 .handset .vitals {
   gap: 0;
@@ -200,9 +239,12 @@
   font-size: 14px;
   color: #c8e6ff;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .uRead {
   margin: 7px 0 13px;
+  flex-wrap: wrap;
   gap: 12px;
 }
 .uRead strong {
@@ -226,9 +268,9 @@
 .uGraph input {
   position: absolute;
   appearance: none;
-  width: 88.66%;
+  width: 82%;
   height: 90%;
-  inset: 0 3% 0 8.34%;
+  inset: 0 3.33% 0 14.67%;
   margin: 0;
   cursor: crosshair;
   touch-action: pan-y;

@@ -172,18 +172,6 @@
 .excerpt > h3 {
   margin: 3px 0;
 }
-.prediction {
-  margin: 14px 0;
-  background: #162e40;
-  padding: 12px 14px;
-  border-left: 2px solid #73d6c8;
-}
-.prediction > h3 {
-  margin: 0;
-}
-.prediction .line {
-  font-size: 0.9em;
-}
 @media (max-width: 410px) {
   .books i:nth-child(n + 6) {
     display: none;

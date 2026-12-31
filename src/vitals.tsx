@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js'
 
-import { ForecastView, intensity, type Forecast } from './forecast'
+import { intensity, type BodyLog, type HeatPoint } from './body-log'
+import { BodyTimeline, timeCursor } from './body-timeline'
 
 const pairs = [
   ['wet', '衣湿', '湿衣在风里更难保暖。'],
@@ -9,20 +10,11 @@ const pairs = [
   ['load', '受冻', '全身受冻风险反映近期的寒冷暴露。'],
 ] as const
 type HeatKey = (typeof pairs)[number][0]
-type HeatPoint = {
-  t: number
-  at: string
-  zone: string
-  place: string
-  temp: number
-  feel: number
-  debt: number
-} & Record<HeatKey, number>
 type HeatLog = { rows: HeatPoint[]; last: string | null }
 function Warmth(props: { source: HeatLog; ultra: boolean }) {
   const rows = props.source.rows,
     last = rows.length - 1
-  const [cursor, seek] = createSignal(last)
+  const { cursor, seek, nearest, move } = timeCursor(rows)
   const ranked = pairs.map(([k]) => rows[last][k])
   const [metric, pick] = createSignal(ranked.indexOf(Math.max(...ranked)))
   const point = () => rows[cursor()]
@@ -42,26 +34,6 @@ function Warmth(props: { source: HeatLog; ultra: boolean }) {
     rows.map((r, i) => (i && r.t - rows[i - 1].t <= 3600 ? 'L' : 'M') + x(i) + ' ' + y(r[k])).join(' ')
   const text = () =>
     stamp() + '　热债 ' + intensity(point().debt) + '　' + pairs[metric()][1] + ' ' + intensity(point()[field()])
-  function nearest(t: number) {
-    let i = 0
-    for (let j = 1; j <= last; j++) if (Math.abs(rows[j].t - t) < Math.abs(rows[i].t - t)) i = j
-    seek(i)
-  }
-  function move(e: KeyboardEvent) {
-    const indexes: Record<string, number> = {
-      Home: 0,
-      End: last,
-      ArrowRight: cursor() + 1,
-      ArrowUp: cursor() + 1,
-      ArrowLeft: cursor() - 1,
-      ArrowDown: cursor() - 1,
-      PageUp: last,
-      PageDown: 0,
-    }
-    if (!Object.hasOwn(indexes, e.key)) return
-    e.preventDefault()
-    seek(Math.max(0, Math.min(last, indexes[e.key])))
-  }
   return (
     <details class="ht" open={!props.ultra}>
       <summary>
@@ -211,7 +183,7 @@ type Measure = {
 }
 export type VitalsModel = {
   heat?: HeatLog | null
-  forecast?: Forecast
+  log?: BodyLog | null
   rows: Measure[]
   conditions: Measure[]
   tier: number
@@ -280,8 +252,8 @@ export function Vitals(props: { model: VitalsModel }) {
         <time>{m.stamp}</time>
       </div>
       {m.heat && m.tier >= 2 && <Warmth source={m.heat} ultra={m.tier === 3} />}
-      {m.forecast && <ForecastView data={m.forecast} />}
-      {!m.forecast && (
+      {m.log && <BodyTimeline log={m.log} />}
+      {!m.log && (
         <div class="bodySignal">
           <span class="xp-inset" innerHTML={m.photo} />
           <p>{m.tip}</p>
