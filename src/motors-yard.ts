@@ -1,4 +1,5 @@
 import { context2d } from './camp-pixel.ts'
+import { bottleLabel, revealSeconds, stickerLens } from './milk-sticker.ts'
 import { when } from './calendar.ts'
 import { MotorsArt as A, type Brush } from './motors-art.ts'
 import { required, type GarageState as State, type MotorsShift } from './garage-state.ts'
@@ -23,6 +24,22 @@ type Vehicle = NonNullable<ReturnType<MotorpoolApi['paintwork']>> & {
 }
 type Display = { p: Vehicle; ad?: unknown; patch?: boolean; plate?: string; code?: string }
 export type Scan = HTMLElement & { aim: (x: number, y: number, zoom?: number) => string }
+
+function grainFilm(...args: Parameters<Brush['grit']>) {
+  const [x, y, width, height] = args
+  let film: HTMLCanvasElement | undefined
+  return (g: Brush, visible = height) => {
+    if (!film) {
+      film = A.off(x + width, y + height)
+      A.brush(film).grit(...args)
+    }
+    const h = Math.min(height, Math.max(1, Math.round(visible)))
+    g.c.drawImage(film, x, y, width, h, x, y, width, h)
+  }
+}
+
+const dust = grainFilm(0, 0, 600, 330, 11093, '#eff9ff17', '#0b19302d', 3)
+const felt = grainFilm(40, 12, 521, 290, 4700, '#bfceda5b', '#06132948', 2)
 
 export function createMotorsYard(deps: Dependencies) {
   const M = deps.Motors
@@ -1038,11 +1055,24 @@ export function createMotorsYard(deps: Dependencies) {
       if (cold && (scan || lobby)) A.flakes(g, w, h * 0.812, t, 180)
     }
   }
-  function detail(d: Detail, spot: string, value: NonNullable<MotorsShift['tool']>, canvas: HTMLCanvasElement) {
+  function detail(
+    d: Detail,
+    spot: string,
+    value: NonNullable<MotorsShift['tool']>,
+    canvas: HTMLCanvasElement,
+    elapsed = revealSeconds
+  ) {
     const g = A.brush(canvas),
       { r, p, l, strip, ink: label, oval, ring, grit, grad, glow } = g
     const { x, y, progress: k } = value,
       done = M.reveal(spot, value)
+    const lens = spot === 'lining' && value.sticker ? stickerLens(elapsed) : undefined
+    if (lens) {
+      g.c.save()
+      g.c.translate(300, 165)
+      g.c.scale(lens.zoom, lens.zoom)
+      g.c.translate(-lens.x, -lens.y)
+    }
     const n = A.random(42)
     const box = '#' + d.p.box
     grad(0, 0, 600, 330, '#202d49', '#4e5e72', '#263248')
@@ -1182,18 +1212,27 @@ export function createMotorsYard(deps: Dependencies) {
         for (let j = 0; j < 7; j++) oval(306 + n(95), 206 + n(44), 9, 5, '#b9ba75')
         label('鱼市', 356, 223, 13, shadow)
       }
-      const last = done ? 88 : k ? Math.max(88, Math.min(290, y * 3.3)) : 281
+      dust(g)
+      if (d.sticker) bottleLabel(g.c)
+      const lid = d.sticker ? 132 : 88
+      const open = lens?.edge ?? lid
+      const last = done ? open : k ? Math.max(lid, Math.min(290, y * 3.3)) : 281
+      if (d.sticker) {
+        const shade = Math.min(294, last + 28)
+        grad(57, last, 491, shade - last, '#261e32cf', '#39212300')
+      }
       r(39, 12, 522, last, '#596274')
       r(52, last - 7, 489, 15, '#313b49')
-      grit(40, 12, 521, last, 4700, '#bfceda5b', '#06132948', 2)
+      felt(g, last)
       for (let a = 55; a < 536; a += 12) r(a, last, 6, 1, '#bfb99a')
       r(279, last - 16, 43, 26, '#a46848')
       r(289, last - 8, 25, 12, '#d58e51')
       r(41, 293, 517, 18, steel)
       r(42, 296, 513, 2, cool)
     }
-    grit(0, 0, 600, 330, 11093, '#eff9ff17', '#0b19302d', 3)
-    glow(x * 6, y * 3.3, 124, '#ffd38f', 0.22)
+    if (spot !== 'lining') dust(g)
+    if (lens) g.c.restore()
+    else glow(x * 6, y * 3.3, 124, '#ffd38f', 0.22)
   }
   return Object.freeze({ van, booth, detail, lobbyWall })
 }

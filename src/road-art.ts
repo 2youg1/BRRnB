@@ -3,6 +3,7 @@ import { required } from './garage-state.ts'
 import type { CockpitApi } from './cockpit'
 import type { MotorpoolApi } from './motorpool'
 import type { GarageApi } from './garage'
+import { milkVisitor, onMilkRoute } from './milk-route.ts'
 import { Film } from './film.ts'
 import { WorldSeed } from './seeds.ts'
 import { AtlasArt } from './atlas-art.ts'
@@ -859,11 +860,13 @@ export function createRoadArt(deps: Dependencies) {
               cls('red', r(6, -18, 3, 4, '#ff4830') + circle(7, -17, 9, '#ff574744'))
           )
         : ''
+    const visitor = !depart && (stage === 'arrive' || unload) && onMilkRoute(s, actual, deps.W.zones.length)
     const label =
       (depart ? '出发' : load ? '装车' : unload ? '卸车' : rest ? '服务区停靠' : back ? '折返' : '抵达') +
       '，' +
       (bus ? '公交车' : deps.Garage.name(s) + '，' + tag) +
-      (rest ? '' : '，' + deps.W.zones[actual][0])
+      (rest ? '' : '，' + deps.W.zones[actual][0]) +
+      (visitor ? '，雪沿上有个捧着肚子的黄色小家伙。' : '')
     const road =
       r(0, 0, 400, 174, Film.between('oklch(76.63% 0.0685 257.6)', 'oklch(26.65% 0.0735 265.5)', night)) +
       backdrop +
@@ -910,6 +913,7 @@ export function createRoadArt(deps: Dependencies) {
       ) +
       '</defs>' +
       repeat +
+      (visitor ? milkVisitor(night) : '') +
       cls('pass', at(-62, 128, taxi, 0.83)) +
       lamp +
       (rest ? resthouse() : dock ? bay(unload) : '') +

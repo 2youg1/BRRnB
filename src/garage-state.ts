@@ -43,7 +43,7 @@ export type DealerCheck = {
   paper?: boolean
   run?: { faults: number; ticks: number; spill: boolean }
 }
-export type Cursor = { x: number; y: number; progress: number }
+export type Cursor = { x: number; y: number; progress: number; sticker?: true }
 export type MotorsShift = {
   kind: string
   id: string
@@ -77,6 +77,7 @@ export type GarageData = {
   loan: Loan | null
   motor?: MotorStock
   checks?: Record<string, DealerCheck>
+  milkSticker?: true
   seep?: { at: number; part: string }
 }
 export interface GarageState extends WorldState {

@@ -7,6 +7,7 @@ import { canvas as findCanvas, element } from './room-elements.ts'
 import { MotorsArt } from './motors-art.ts'
 import { context2d } from './camp-pixel.ts'
 import { day as dayOf, clock, when } from './calendar.ts'
+import { revealSeconds } from './milk-sticker.ts'
 import type { Cursor, DealerCheck, Ui } from './garage-state.ts'
 import type { GarageApi } from './garage'
 import type { MotorpoolApi } from './motorpool'
@@ -40,6 +41,7 @@ export function createMotorsRoom(deps: Dependencies) {
     bid: number,
     hot: string[] | null,
     motion: string,
+    firstLook = false,
     world: State,
     control: AbortController | null,
     stroke: string,
@@ -86,6 +88,7 @@ export function createMotorsRoom(deps: Dependencies) {
     gossip = dayOf(s) % clips.length
     notice = hot = null
     motion = ''
+    firstLook = false
     stroke = ''
     bid = 200
     frame = null
@@ -258,7 +261,9 @@ export function createMotorsRoom(deps: Dependencies) {
       '<div class="mx-bench"><button class="mx-probe" data-go="motors:probe" ' +
       (done ? 'disabled' : '') +
       ' aria-label="' +
-      M.tools[k][0] +
+      (u.tool?.sticker
+        ? '灰毡下贴着个捧肚子的黄家伙，两只绿眼睛正看过来。喝完请把空瓶放回原处。'
+        : M.tools[k][0]) +
       '"><canvas width="600" height="330"></canvas></button></div>' +
       call(info[0], done ? (motion === 'match' ? deps.htmlText(u.reply) : info[1]) : M.tools[k][0]) +
       '<div class="mx-answer">' +
@@ -730,6 +735,7 @@ export function createMotorsRoom(deps: Dependencies) {
   }
   function after(old: State, s: State, args: WorldCommand, events: readonly WorldEvent[]) {
     if (args[0] !== 'motors') return
+    firstLook = !old.garage?.milkSticker && !!s.garage?.milkSticker
     motion = args[1]
     objection = String(args[2] ?? '')
     if (motion === 'meet') {
@@ -790,7 +796,7 @@ export function createMotorsRoom(deps: Dependencies) {
     ArrowDown: [0, 7],
   }
   const bound = (x: number) => Math.max(0, Math.min(100, Math.round(x)))
-  function mountProbe(root: HTMLElement) {
+  function mountProbe(root: HTMLElement, reveal: boolean) {
     const u = required(world.motorsShift),
       k = u.spot,
       d = M.detail(world, u.id)
@@ -814,6 +820,15 @@ export function createMotorsRoom(deps: Dependencies) {
       ctx.drawImage(canvas, 0, 329, 600, 1, x, y + v - 1, u, back.height)
       ctx.fillStyle = '#07152a85'
       ctx.fillRect(0, 0, back.width, back.height)
+    }
+    if (reveal && u.tool?.sticker) {
+      const label = u.tool
+      paint(label)
+      let done = false
+      return (elapsed: number) => {
+        if (!done) A.detail(d, k, label, canvas, elapsed)
+        done = elapsed >= revealSeconds
+      }
     }
     let tool: Cursor,
       points: string[] = []
@@ -1084,9 +1099,11 @@ export function createMotorsRoom(deps: Dependencies) {
     if (world.motorsShift?.trial) return deps.MotorsCab.mount(root, world, still, clock, signal)
     const canvas = findCanvas(root, '.mx-backdrop')
     const face = portrait(root, signal)
+    const reveal = firstLook && !still && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    firstLook = false
     let paint: (t: number) => void,
       raf: number,
-      prior = 0,
+      prior = performance.now(),
       elapsed = 0
     const resize = () => {
       const { width, height } = root.getBoundingClientRect()
@@ -1101,10 +1118,12 @@ export function createMotorsRoom(deps: Dependencies) {
         (motion === 'point' && !u?.reply.includes('认') && !u?.reply.includes('白纸')) ||
         (motion === 'bid' && u?.reply.includes('最多'))
       const look = no ? 'no' : ['point', 'bid', 'sort', 'ink', 'talk'].includes(motion) ? 'yes' : ''
-      paint = viewing === 'close' ? () => {} : A.booth(world, root, canvas, small, viewing, look)
+      paint =
+        viewing === 'close'
+          ? (mountProbe(root, reveal) ?? (() => {}))
+          : A.booth(world, root, canvas, small, viewing, look)
       paint(elapsed)
       face(elapsed)
-      if (viewing === 'close' && element(root, '.mx-probe')) mountProbe(root)
       if (frame && viewing === 'photo')
         required(root.querySelector<Scan>('[data-mx-scan]')).aim(frame.x, frame.y, frame.zoom / 100)
     }
@@ -1115,7 +1134,8 @@ export function createMotorsRoom(deps: Dependencies) {
     if (still) return
     const run = (now: number) => {
       if (!root.isConnected || signal.aborted) return
-      if (!document.hidden && now - prior > 105) {
+      const interval = reveal && elapsed < revealSeconds ? 1000 / 30 : 105
+      if (!document.hidden && now - prior > interval) {
         elapsed += Math.min(now - prior, 135) * 0.001
         paint(elapsed)
         face(elapsed)

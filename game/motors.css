@@ -743,8 +743,7 @@
 .mx-room.mx-thin .mx-offer span {
   white-space: normal;
 }
-.mx-room .mx-scope,
-.mx-bench {
+.mx-room .mx-scope {
   position: absolute;
   left: 50%;
   top: 41%;
@@ -819,7 +818,6 @@
   visibility: visible;
 }
 .mx-room .mx-belt,
-.mx-answer,
 .mx-film,
 .mx-lens {
   position: absolute;
@@ -881,7 +879,7 @@
   background: #ddb47d;
   color: #542d28;
 }
-.mx-room:is(.mx-at-scan, .mx-at-close) > .mx-caption {
+.mx-room.mx-at-scan > .mx-caption {
   bottom: 18%;
 }
 .mx-room.mx-at-scan .mx-belt {
@@ -908,9 +906,32 @@
 .mx-room.mx-thin.mx-at-scan > .mx-caption {
   bottom: 25%;
 }
+.mx-room.mx-at-close {
+  display: grid;
+  grid-template: minmax(0, 55vw) auto auto / 100%;
+  align-content: center;
+  place-items: center;
+  padding-block: max(2dvh, 10px) max(3dvh, 12px);
+  gap: clamp(8px, 1.4dvh, 20px);
+}
+.mx-room.mx-at-close > .mx-caption {
+  position: relative;
+  inset: auto;
+  translate: none;
+  max-width: 96%;
+}
+.mx-answer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96%;
+  gap: 0.6em 3%;
+}
 .mx-bench {
-  top: 41%;
-  width: min(100%, 138dvh);
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
   aspect-ratio: 600/330;
   background: #081323;
   box-shadow: 0 0 0 100dvw #0b162f88;
@@ -972,11 +993,17 @@
 .mx-help {
   font-size: 0.9em;
 }
+.mx-room .mx-memo {
+  display: flex;
+  align-items: center;
+}
 .mx-memo small {
   display: inline-block;
   margin-right: 0.65em;
 }
 .mx-room .mx-pencil {
+  width: auto;
+  min-height: 44px;
   font-weight: 800;
   padding: 0.61em;
   border-left: 1px dashed #835a51;
@@ -985,10 +1012,6 @@
 .mx-room .mx-pencil:hover:not(:disabled) {
   color: #7f3227;
   background: #d48c5442;
-}
-.mx-room.mx-thin .mx-bench {
-  width: 100%;
-  top: 39%;
 }
 .mx-room.mx-thin .mx-answer {
   width: 97%;
@@ -1005,15 +1028,15 @@
   min-height: 44px;
 }
 .mx-room.mx-thin .mx-memo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   font-size: 0.8em;
   order: -1;
   padding: 0.3em;
 }
 .mx-room.mx-thin .mx-memo small {
-  display: block;
-}
-.mx-room.mx-thin.mx-at-close > .mx-caption {
-  bottom: 25%;
+  grid-column: 1 / -1;
+  text-align: center;
 }
 .mx-room .mx-film {
   bottom: auto;
