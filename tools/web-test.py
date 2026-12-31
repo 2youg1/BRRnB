@@ -234,16 +234,28 @@ def test_masthead(browser, base, _work):
             assert not names and frames[0] == [0, 0, 1, 1], (mode, names, frames)
         assert frames[-1] == [0, 0, 1, 1]
         page.evaluate("document.fonts.ready")
-        for w, h in [(1280, 800), (320, 568), (844, 390)]:
+        note = page.locator('.mh-notice')
+        assert 'MPL-2.0 开源' in note.inner_text() and 'GitHub 免费分发' in note.inner_text()
+        for w, h in [(1280, 800), (320, 568), (400, 500), (844, 390)]:
             page.set_viewport_size({"width": w, "height": h})
-            star = page.locator("a.mh-star")
-            assert star.get_attribute("href") == "https://github.com/2youg1/BRRnB"
-            assert star.get_attribute("target") == "_blank"
-            assert star.evaluate("""el => {
-                const r=el.getBoundingClientRect()
-                return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
-                    el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-            }"""), (mode, w, h)
+            assert note.evaluate('''el => {
+                const r = el.getBoundingClientRect()
+                return r.right <= innerWidth && r.bottom <= innerHeight && r.left >= 0 &&
+                    getComputedStyle(el).textAlign === 'right' &&
+                    [...document.querySelectorAll('.mh-footer,.mh-project,.mh-key')].every(
+                        b => b.getBoundingClientRect().bottom <= r.top)
+            }'''), (mode, w, h)
+            for link, label in (("star", "给项目点点 Star"), ("latest", "获取最新版")):
+                entry = page.locator(f".mh-project a.mh-{link}")
+                assert label in entry.inner_text()
+                assert entry.get_attribute("href") == "https://github.com/2youg1/BRRnB"
+                assert entry.get_attribute("target") == "_blank"
+                assert entry.get_attribute("rel") == "noopener noreferrer"
+                assert entry.evaluate("""el => {
+                    const r=el.getBoundingClientRect()
+                    return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
+                        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                }"""), (mode, w, h, link)
             assert sign.evaluate("""el => {
                 const r = el.getBoundingClientRect()
                 return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
@@ -260,7 +272,7 @@ def test_masthead(browser, base, _work):
             !el.getAnimations({subtree:true}).some(a => a.playState === 'running')""")
         page.context.close()
         assert not errors, errors
-    print("Masthead swing, lamps, menu hit targets, return and reduced motion passed", flush=True)
+    print("Masthead swing, lamps, GitHub links, menu hit targets, return and reduced motion passed", flush=True)
 
 
 def test_layover(browser, base, _work):

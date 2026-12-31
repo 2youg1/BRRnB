@@ -521,6 +521,7 @@ export function createMasthead(deps: Dependencies) {
   })()
   const arrow =
     '<svg class="mh-arrow" viewBox="0 0 13 16" aria-hidden="true"><path fill="currentColor" d="M0 0h5v2h3v2h2v2h2v4h-2v2H8v2H5v2H0v-3h3v-2h2V9h2V7H5V5H3V3H0Z"/></svg>'
+  const project = 'href="https://github.com/2youg1/BRRnB" target="_blank" rel="noopener noreferrer"'
   let active: { data: ReturnType<typeof scene>; save: Save } | null = null
   function view(saved: Save, { act, I }: Ui) {
     const m = active && active.save === saved ? active.data : scene(saved)
@@ -575,8 +576,14 @@ export function createMasthead(deps: Dependencies) {
       keys +
       '</nav></div>' +
       settings +
-      '<a class="mh-star" href="https://github.com/2youg1/BRRnB" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">★</span> 给项目点点 Star</a>' +
-      '<div class="mh-footer"><div class="mh-position">' +
+      '<nav class="mh-project" aria-label="GitHub 仓库">' +
+      '<a class="mh-star" ' +
+      project +
+      '><span aria-hidden="true">★</span> 给项目点点 Star</a>' +
+      '<a class="mh-latest" ' +
+      project +
+      '>获取最新版 <span aria-hidden="true">↗</span></a></nav>' +
+      '<footer class="mh-stamp"><div class="mh-footer"><div class="mh-position">' +
       I('pin') +
       '<b>上南泽市</b><i></i><span>' +
       (saved ? m.name : '2030 年冬') +
@@ -584,7 +591,7 @@ export function createMasthead(deps: Dependencies) {
       marks +
       '</div>' +
       readout +
-      '</div>'
+      '</div><small class="mh-notice">本游戏全部原创源码按 MPL-2.0 开源，在 GitHub 免费分发</small></footer>'
     )
   }
   function mount(save: Save, still: boolean) {
