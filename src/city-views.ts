@@ -53,7 +53,8 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
   } = game
 
   const { when, day, clock, minute, road, power, level, zones, shop, owned, shopKeys, service, hm, D, H } = W
-  const { playing, feedback } = session
+  const playing = () => session.playing()
+  const feedback = (value: string) => session.feedback(value)
   const battery = () => {
     const s = playing()
     if (s.phoneOff) return '<span>关机</span>'
@@ -83,7 +84,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
       q = Ledger.quote(l, s.t),
       c = l.contract
     const bill = Ledger.nextBill(l)
-    if (l.debt)
+    if (l.debt && c)
       return (
         Solvency.link(s, ui) +
         (bill ? line('手机账单 · ' + when(bill.due), cash(bill.amount)) : '') +
@@ -101,7 +102,8 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
     if (level(s, 'bank') === 1) return ''
     if (Garage.arrears(s)) return carBill()
     if (Solvency.freeze(s)) return Solvency.link(s, ui) + note(Solvency.freeze(s))
-    if (!q.available) return note(q.reason || '本日暂无可用额度。')
+    const { rate } = q
+    if (!q.available || rate === null) return note(q.reason || '本日暂无可用额度。')
     const amounts = Ledger.amounts(l, s.t)
     return (
       label('周转款 · 28 天') +
@@ -112,7 +114,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
             'loan:app' + (n === q.available ? '' : ':' + n / 100),
             '借 ' + cash(n),
             '首期 ' + when(Ledger.firstBill(s.t)),
-            '利息 ' + cash(Ledger.interest(n, q.rate))
+            '利息 ' + cash(Ledger.interest(n, rate))
           )
         )
         .join('')
@@ -133,20 +135,20 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
     return list
       .filter((k) => !owned(s, k))
       .map((k) => {
+        const [name, , , qty] = shop[k]
         const q = Supply.shop(s, k, false)
-        if (k === 'heat') {
-          const limit = Provisions.canReceive(s, [{ id: 'd06', qty: shop[k][3] }])
-          if (limit) return line(shop[k][0], limit)
+        if (k === 'heat' && typeof qty === 'number') {
+          const limit = Provisions.canReceive(s, [{ id: 'd06', qty }])
+          if (limit) return line(name, limit)
         }
-        if (!q.stock)
-          return line(shop[k][0], q.reason || ['售罄', Supply.arrival(s, q)].filter(Boolean).join(' · '))
+        if (!q.stock) return line(name, q.reason || ['售罄', Supply.arrival(s, q)].filter(Boolean).join(' · '))
         const detail = [
           k === 'meals' ? Pantry.tag(s, 'local') : Fabrics.tag(k),
           Number.isFinite(q.stock) ? '余 ' + q.stock + ' 组' : '',
         ]
           .filter(Boolean)
           .join(' · ')
-        return row('buy:' + k + ':local', shop[k][0], detail, fee(q.price))
+        return row('buy:' + k + ':local', name, detail, fee(q.price))
       })
       .join('')
   }
@@ -218,7 +220,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
     Workdesk.markets(playing(), ui) +
     row(
       'nav:aisle:depot',
-      Retail.store(playing(), 'depot').name + ' · 门市提货',
+      (Retail.store(playing(), 'depot')?.name ?? '街坊门市') + ' · 门市提货',
       '全天 · ' +
         shopKeys(playing())
           .slice(0, 3)
@@ -255,7 +257,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
       (r.energy && r.fee ? line('出发前需付', fee(r.fee)) : '') +
       (r.notice ? note(r.notice) : '') +
       (s.job && !s.loaded && s.job.from === n ? note('运单登记截止 ' + clock(s.job.deadline)) : '') +
-      (s.loaded
+      (s.loaded && s.job
         ? row('nav:job', '先送货', s.job.name)
         : (r.energy?.add && s.l.cash < r.fee * 100
             ? row('nav:energy', '出车费不够', '到补给站看看预算和换油班', '进站', 'truck')
@@ -280,7 +282,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
         : line(room.desc, Venues.hours(s, room)) + travel(n)
     const v = W.visitPlan(s, n, i)
     const range = (a: number, b: number) => hm(a * 60) + ' — ' + hm(b * 60)
-    const spec = {
+    const spec: Record<string, [description: string, start: number, finish: number]> = {
       jobs: ['现场零工与当日货单', ...C.shifts[n]],
       freight: ['货运窗口 · 当日货单', 6, 21],
       charge: ['共享充电宝 · 可用现金', 0, 24],
@@ -296,6 +298,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
       sell: ['回收车用工具箱 · ¥90', 0, 24],
       battery: ['更换电池 · ¥499 · 90 分钟', 9, 20],
     }
+    if (!v && !Object.hasOwn(spec, key)) return ''
     const [desc, start, finish] = v
       ? [v.title + ' · ' + fee(v.fee) + ' · ' + timeLeft(v.min), v.start, v.finish]
       : spec[key]
@@ -343,8 +346,8 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
   }
   function destination(n: number): string {
     const s = playing()
-    const place = Places.get(s.waypoint)
-    if (place?.zone !== n) return ''
+    const place = s.waypoint && Places.get(s.waypoint)
+    if (!place || place.zone !== n) return ''
     const address = htmlText(place.name)
     const hours =
       place.kind === 'post'
@@ -440,7 +443,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
       (car() && !s.parking?.hold
         ? row('nav:energy', '沿街补给站', '全天自助 · 92 号油与直流快充', '进站', 'truck')
         : '') +
-      (!['haven-' + n, 'dorm-' + n].includes(s.waypoint) ? Winter.link(s, ui) : '') +
+      (s.waypoint !== 'haven-' + n && s.waypoint !== 'dorm-' + n ? Winter.link(s, ui) : '') +
       sites.map((_, i) => door(i)).join('') +
       (HousePower.shops.includes(n) && !s.parking?.hold ? Retrofit.link(s, ui) : '') +
       (Habits.bars[n] && s.waypoint !== 'bar-' + n
@@ -498,7 +501,7 @@ export function createCityViews(game: BrowserGame, session: PlaySession) {
     !playing().loaded
       ? row('nav:cabin', car() ? '车窗与寝具' : '手机维护', Moisture.summary(playing()), '', 'truck')
       : ''
-  const handset = () => Handset.view(playing(), { ...ui, icon, buyRows, cabinLink, bank, cash, money, battery })
+  const handset = () => Handset.view(playing(), { ...ui, cabinLink, bank, cash, money })
   return {
     area,
     cabinLink,

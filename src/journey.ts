@@ -17,11 +17,15 @@ export type JourneyActions = TravelActions & {
 }
 type Actions = JourneyActions
 type Ui = {
-  row(this: void, ...parts: string[]): string
+  row(this: void, key: string, title: string, detail?: string, cost?: string, icon?: string): string
   note(this: void, text: string): string
   line(this: void, title: string, text: string): string
   primary(this: void, key: string, label: string): string
   fee(this: void, n: number): string
+}
+type CurbUi = Ui & {
+  destination?: (zone: number) => string
+  act(this: void, cmd: string, body: string, cls?: string, attrs?: string): string
 }
 type Point = readonly number[]
 type Segment = { from: number; to: number; started: number; route?: { bridge?: boolean } }
@@ -69,7 +73,13 @@ export type RoadViews = {
   TransitRoom: { view(s: State): readonly [string, string] }
   Cockpit: { logbook(s: State, film: string, text: string, pause?: boolean): string }
   Curb: {
-    view(s: State, ui: Ui, art: { film: string; weather: RoadWeather }, ledger: string, parking: Scout): string
+    view(
+      s: State,
+      ui: CurbUi,
+      art: { film: string; weather: RoadWeather },
+      ledger: string,
+      parking: Scout
+    ): string
   }
 }
 type Dependencies = {
@@ -575,7 +585,7 @@ export function createJourney(deps: Dependencies) {
       ' ›</b></button>'
     )
   }
-  function curb(s: State, ui: Ui) {
+  function curb(s: State, ui: CurbUi) {
     const z = s.loc
     const cut = cuts.get(s)
     const parking = deps.Parking.scout(s, z)

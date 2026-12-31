@@ -1,4 +1,4 @@
-import { reject } from './rejection.ts'
+import { assertRule, reject } from './rejection.ts'
 import { D, H, when, minute, day as dayOf } from './calendar.ts'
 import { capacity as houseCapacity, issue as houseIssue } from './vehicle-power.ts'
 import { spareCharge, spacing } from './power-bay-order.ts'
@@ -508,12 +508,12 @@ export function createEnergy(deps: Dependencies) {
   function act(s: State, key: string, mode: unknown, api: Actions) {
     if (key === 'bay') {
       const q = offer(s, 'fill', 'meter')
-      api.assert(q && !q.reason, q?.reason || '要先把车开到站里。')
+      assertRule(q && !q.reason, q?.reason || '要先把车开到站里。')
       deps.Forecourt.begin(s, 'fill', 'meter', api)
       return deps.Forecourt.act(s, 'bay', mode, api)
     }
     const q = offer(s, key, mode)
-    api.assert(q && !q.reason, q?.reason || '没有这个补给项目。')
+    assertRule(q && !q.reason, q?.reason || '没有这个补给项目。')
     if (key !== 'cabin') return deps.Forecourt.begin(s, key, mode, api)
     return deps.PowerBay.start(s, 'cabin', 'energy')
   }

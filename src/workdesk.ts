@@ -695,7 +695,7 @@ export function createWorkdesk(deps: Dependencies) {
       'wd-van'
     )
   }
-  function job(s: State, ui: Ui, j: Job, reserved: boolean, remote: string) {
+  function job(s: State, ui: Ui, j: Job | null | undefined, reserved: boolean, remote = '') {
     if (!j) return ui.note('本班已结束。')
     const { note, row, primary, timeLeft } = ui
     if (

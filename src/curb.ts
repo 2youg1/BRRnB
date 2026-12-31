@@ -13,7 +13,7 @@ import { WorldSeed } from './seeds.ts'
 import { closest, element } from './room-elements.ts'
 import type { RoadViews } from './journey'
 type View = Parameters<RoadViews['Curb']['view']>
-type Ui = View[1] & { destination?: (zone: number) => string }
+type Ui = View[1]
 type Dependencies = {
   Garage: GarageApi
   Winter: WinterApi
