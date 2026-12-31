@@ -1,22 +1,40 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const { Hydration, Kitchen, Ledger, Shangnanze } = runtime
-const stove = require('./stove-service.js')
+import assert from 'node:assert/strict'
+import type { WorldCommand, WorldState as State } from '../src/core'
+import type { GrocerApi, ShelfItem } from '../src/grocer'
+import type { Nutrients } from '../src/nutrition'
+import { runtime } from './game.ts'
+import * as retail from './retail-service.ts'
+import * as stove from './stove-service.ts'
 
-const assert = require('node:assert/strict')
+type Day = { slots: string[][] }
+type Menu = Day & { name: string; backup?: string }
+type Basket = Day & { ids: string[]; price: number }
+type Counts = Record<string, number>
+type CookReport = {
+  outlays: number
+  minutes: number
+  plates: string[]
+  reason: string
+  equipment?: number
+  food?: number
+  cells?: number
+  wet?: number
+}
+
+const { Hydration, Kitchen, Ledger, Shangnanze } = runtime
 const { W } = runtime
 const { Grocer: G, Provisions: P, Metabolism: M, Supply, Pantry, Physiology, Workload, Winter } = runtime
 const { H, D } = W
 const seed = Number(process.argv.find((v) => /^\d+$/.test(v)) || 2030)
-const round = (n) => Math.round(n * 100) / 100
-const total = (rows, read) => rows.reduce((sum, x) => sum + read(x), 0)
+const round = (n: number) => Math.round(n * 100) / 100
+const total = <T>(rows: readonly T[], read: (item: T) => number) => rows.reduce((sum, x) => sum + read(x), 0)
 const base = W.step(W.create(seed), 'leave').s
 const peak = W.forecast(base).coldest
 const zone = 19
 const api = { weather: W.weather, note: () => {}, diet: M.diet }
 function start(day = 1) {
-  const s = structuredClone(base)
-  Object.assign(s, {
+  const s: State = {
+    ...structuredClone(base),
     t: 0,
     loc: zone,
     started: 0,
@@ -29,8 +47,17 @@ function start(day = 1) {
     empty: 0,
     blue: 0,
     rest: 0,
-  })
-  for (const key of ['metabolism', 'physio', 'supply', 'pantry', 'cabin', 'workload', 'grocer', 'provisions'])
+  }
+  for (const key of [
+    'metabolism',
+    'physio',
+    'supply',
+    'pantry',
+    'cabin',
+    'workload',
+    'grocer',
+    'provisions',
+  ] as const)
     delete s[key]
   s.l = Ledger.create(5000000)
   for (let d = 1; d <= day; d++) {
@@ -40,23 +67,41 @@ function start(day = 1) {
   s.t += 7 * H
   return s
 }
-const old = { meal: '便当', hot: '热汤面', canteen: '鸡蛋盖饭' }
-const nutrient = (id) => (old[id] ? M.profile(old[id]) : P.item(id).nutrients)
-const pick = (name, ...slots) => ({ name, slots: slots.map((r) => r.split(' ')) })
-const pieces = (menu) => menu.slots.flatMap((slot) => slot.flatMap((key) => key.split('+')))
-const profile = (menu) => {
-  const ids = pieces(menu)
-  const values = {}
-  for (const field of ['kcal', 'protein', 'fat', 'fiber', 'vitamin', 'salt'])
-    values[field] = round(total(ids, (k) => nutrient(k)[field]))
-  return { ...values, grams: total(ids, (k) => (old[k] ? (k === 'meal' ? 417 : 0) : P.item(k).grams)) }
+const old: Record<string, string> = { meal: '便当', hot: '热汤面', canteen: '鸡蛋盖饭' }
+function product(id: string) {
+  const entry = P.item(id)
+  assert(entry, '未登记的货品 ' + id)
+  return entry
 }
-const qualifies = (kcal, carbs) => kcal >= 350 && (carbs >= 30 || kcal >= 455)
-function split(ids) {
-  const portions = [[], [], []]
+function nutrient(id: string) {
+  const data = old[id] ? M.profile(old[id]) : product(id).nutrients
+  assert(data, '缺少营养信息 ' + id)
+  return data
+}
+function counts(ids: string[]) {
+  const items: Counts = {}
+  for (const id of ids) items[id] = (items[id] ?? 0) + 1
+  return items
+}
+const pick = (name: string, ...slots: string[]): Menu => ({ name, slots: slots.map((r) => r.split(' ')) })
+const pieces = (menu: Menu) => menu.slots.flatMap((slot) => slot.flatMap((key) => key.split('+')))
+const profile = (menu: Menu) => {
+  const ids = pieces(menu)
+  const values = { kcal: 0, protein: 0, fat: 0, fiber: 0, vitamin: 0, salt: 0 }
+  const fields = ['kcal', 'protein', 'fat', 'fiber', 'vitamin', 'salt'] as const
+  for (const k of ids) {
+    const n = nutrient(k)
+    for (const key of fields) values[key] += n[key]
+  }
+  for (const key of fields) values[key] = round(values[key])
+  return { ...values, grams: total(ids, (k) => (old[k] ? (k === 'meal' ? 417 : 0) : product(k).grams)) }
+}
+const qualifies = (kcal: number, carbs: number) => kcal >= 350 && (carbs >= 30 || kcal >= 455)
+function split(ids: string[]) {
+  const portions: string[][] = [[], [], []]
   const kcal = [0, 0, 0],
     carbs = [0, 0, 0]
-  for (const k of ids.toSorted((a, b) => nutrient(b).kcal - nutrient(a).kcal)) {
+  for (const k of ids.slice().sort((a, b) => nutrient(b).kcal - nutrient(a).kcal)) {
     const i = kcal.indexOf(Math.min(...kcal))
     portions[i].push(k)
     kcal[i] += nutrient(k).kcal
@@ -64,41 +109,55 @@ function split(ids) {
   }
   return portions.every((_, i) => qualifies(kcal[i], carbs[i])) ? portions : null
 }
-function optimize(s) {
+function optimize(s: State) {
   const stock = G.list(s, 'mart').filter(
-    (v) =>
-      v.stock &&
-      v.nutrients &&
+    (v): v is ShelfItem & { nutrients: Nutrients } =>
+      !!v.stock &&
+      'nutrients' in v &&
+      v.nutrients !== null &&
       !v.kitchen &&
       !v.steep &&
       ['food', 'meal', 'snack'].includes(v.kind) &&
       v.group !== '饮料' &&
       v.price <= 12
   )
-  const ranked = (key, n) =>
-    stock.toSorted((a, b) => b.nutrients[key] / b.price - a.nutrients[key] / a.price).slice(0, n)
+  const ranked = (key: keyof Nutrients, n: number) =>
+    stock
+      .slice()
+      .sort((a, b) => b.nutrients[key] / b.price - a.nutrients[key] / a.price)
+      .slice(0, n)
   const shortlist = [
     ...new Set([...ranked('kcal', 15), ...ranked('protein', 5), ...ranked('vitamin', 4), ...ranked('fiber', 4)]),
   ].sort((a, b) => b.nutrients.kcal / b.price - a.nutrients.kcal / a.price)
-  const ids = []
-  const potential = shortlist.map((_, i) =>
-    Object.fromEntries(
-      ['kcal', 'protein', 'vitamin', 'fiber', 'fat'].map((k) => [
-        k,
-        Math.max(...shortlist.slice(i).map((q) => q.nutrients[k])),
-      ])
-    )
-  )
+  const ids: string[] = []
+  const caps = { kcal: 0, protein: 0, vitamin: 0, fiber: 0, fat: 0 }
+  const potential: (typeof caps)[] = []
+  for (let i = shortlist.length - 1; i >= 0; i--) {
+    const { nutrients } = shortlist[i]
+    for (const key of ['kcal', 'protein', 'vitamin', 'fiber', 'fat'] as const)
+      caps[key] = Math.max(caps[key], nutrients[key])
+    potential[i] = { ...caps }
+  }
   let count = 0,
-    finalists = 0,
-    best = null
-  function visit(i, cost, kcal, protein, fat, fiber, vitamin, salt, groups) {
+    finalists = 0
+  let best: Basket | null = null
+  function visit(
+    i: number,
+    cost: number,
+    kcal: number,
+    protein: number,
+    fat: number,
+    fiber: number,
+    vitamin: number,
+    salt: number,
+    groups: number
+  ) {
     if (kcal > 2100 || fat > 90 || protein > 113 || fiber > 36 || salt > 2940 || cost > (best?.price ?? Infinity))
       return
     if (kcal >= 1900 && protein >= 54 && fat >= 38 && fiber >= 19 && vitamin >= 75 && groups === 7) {
       const slots = split(ids)
       if (!slots) return
-      const items = Object.fromEntries(ids.map((k) => [k, ids.filter((v) => v === k).length]))
+      const items = counts(ids)
       if (G.basket(s, 'mart', items).reason) return
       finalists++
       if (!best || cost < best.price || (cost === best.price && ids.length < best.ids.length))
@@ -138,13 +197,15 @@ function optimize(s) {
       ids.pop()
     }
   }
+  function result(candidate: Basket | null) {
+    return candidate && { day: W.day(s), shortlist: shortlist.map((it) => it.id), count, finalists, ...candidate }
+  }
   visit(0, 0, 0, 0, 0, 0, 0, 0, 0)
-  if (!best) return null
-  return { day: W.day(s), shortlist: shortlist.map((it) => it.id), count, finalists, ...best }
+  return result(best)
 }
 const winner = optimize(start(12))
 assert.ok(winner)
-const menus = [
+const menus: Menu[] = [
   pick('旧便当', 'meal', 'meal', 'meal'),
   pick('杯加饭', 'meal', 'hot', 'meal'),
   pick('汽水', 'v16 v16 v16', 'v16 v16 v16', 'v16 v16'),
@@ -163,8 +224,27 @@ const menus = [
   pick('热汤面', 'hot', 'hot', 'hot'),
   { ...pick('红豆配果', 's01 s01', 's37 s59', 's41 f20'), backup: 's48' },
 ]
-const combined = (codes) => Kitchen.blend(codes, 'van')
-function body(menu, days = 14, manual = false) {
+function serving(s: State, code: string) {
+  if (old[code]) return { label: old[code], portion: null, nutrients: nutrient(code) }
+  const ids = code.split('+')
+  if (ids.length > 1) {
+    const dish = Kitchen.blend(ids, 'van')
+    const { taste, grams, nutrients } = P.portion(s, { ...product(dish.id), ...dish })
+    return {
+      label: dish.name,
+      portion: { ...dish, taste, grams, nutrients, water: P.powderWater(dish) },
+      nutrients: dish.nutrients,
+    }
+  }
+  const entry = product(code)
+  assert(entry.nutrients)
+  const portion = entry.steep
+    ? Kitchen.blend([code], 'tap')
+    : { ...P.portion(s, entry), water: P.powderWater(entry) }
+  assert(portion.nutrients)
+  return { label: entry.name, portion: { ...portion, nutrients: portion.nutrients }, nutrients: entry.nutrients }
+}
+function body(menu: Day | (Day | null)[], days = 14, manual = false) {
   const s = start()
   s.t = 0
   s.warming = true
@@ -193,23 +273,16 @@ function body(menu, days = 14, manual = false) {
     const slot = [8, 12, 18].indexOf(h)
     if (slot >= 0)
       for (const code of Array.isArray(menu) ? menu[d]?.slots[slot] || [] : menu.slots[slot]) {
-        const k = code.split('+')
-        const entry = old[code] ? null : k.length > 1 ? combined(k) : P.item(code)
-        const label = old[code] || entry.name
-        const portion = entry?.steep
-          ? Kitchen.blend([code], 'tap')
-          : entry?.id && P.item(entry.id)
-            ? { ...P.portion(s, entry), water: P.powderWater(entry) }
-            : entry
-        if (M.gate(s, portion || { kind: 'meal', nutrients: nutrient(code) })) {
+        const { label, portion, nutrients } = serving(s, code)
+        if (M.gate(s, portion ?? { kind: 'meal', nutrients })) {
           refused++
           continue
         }
         const full = M.ingest(s, label, { entry: portion })
         if (full) slots++
-        s.eaten.push({ at: s.t, label, full, groups: entry?.nutrients.groups ?? nutrient(code).groups })
+        s.eaten.push({ at: s.t, label, full, groups: nutrients.groups })
       }
-    if (!s.asleep && s.thirst >= 55 && !Hydration.gate(s, 330)) {
+    if (!s.asleep && (s.thirst ?? 0) >= 55 && !Hydration.gate(s, 330)) {
       taps++
       M.sip(s, 330)
     }
@@ -247,37 +320,53 @@ function body(menu, days = 14, manual = false) {
     fatigue: round(fatigue / work),
     strain: round(busy / work),
     slow: round(delay / work),
-    reserve: Math.round(s.metabolism.bank),
+    reserve: Math.round(M.view(s).bank),
     risks: M.observe(s)
       .filter((r) => r.level >= 2)
       .map((r) => r.name),
   }
 }
-const store = (menu) => (menu.slots.flat().some((code) => code.includes('+')) ? 'market' : 'mart')
-function registered(menu) {
+const store = (menu: Menu) => (menu.slots.flat().some((code) => code.includes('+')) ? 'market' : 'mart')
+function registered(menu: Menu) {
   const s = start(12)
-  const items = {}
-  for (const id of pieces(menu)) {
-    if (old[id]) continue
-    items[id] = (items[id] || 0) + 1
-  }
+  const items = counts(pieces(menu).filter((id) => !old[id]))
   if (!Object.keys(items).length) return null
   const cart = G.basket(s, store(menu), items)
   if (cart.reason) return cart.reason
-  const real = require('./retail-service.js').play(s, 'grocer', store(menu), { items, coupon: false })
+  const real = retail.play(s, 'grocer', store(menu), { items, coupon: false })
   assert.ok(!real.error, real.error)
   assert.equal(s.l.cash - real.s.l.cash, cart.total * 100)
   for (const [k, n] of Object.entries(items)) assert.equal(P.qty(real.s, k), n)
   return cart.total
 }
-function trial(menu, startDay, days, cover, limit = false) {
+function checkout(charge: GrocerApi['counter'], advance: GrocerApi['advance']): GrocerApi {
+  return {
+    note: api.note,
+    eat: () => assert.fail('现场结账没有配送餐'),
+    energy: () => assert.fail('现场结账不消耗手机电量'),
+    counter: charge,
+    pay: charge,
+    advance,
+    receive: P.receive,
+  }
+}
+function eatingMinutes(item: ReturnType<typeof product>) {
+  if (item.steep) return 12
+  if (item.kind === 'drink') return 4
+  if (item.kind === 'meal') return 15
+  return item.grams > 150 ? 10 : 6
+}
+function trial(menu: Menu, startDay: number, days: number, cover: number, limit = false) {
   const s = start(startDay)
-  const all = pieces(menu),
-    byItem = Object.groupBy(all, (k) => k)
+  const byItem = counts(pieces(menu))
   if (byItem.canteen) s.loc = 8
   const ids = Object.keys(byItem).filter((k) => !old[k])
-  const actual = []
-  const desk = () => W.visitPlan(s, 8, Shangnanze.roles[8].indexOf('meal'))
+  const actual: Day[] = []
+  const desk = () => {
+    const plan = W.visitPlan(s, 8, Shangnanze.roles[8].indexOf('meal'))
+    assert(plan, '未找到西山食堂的餐单')
+    return plan
+  }
   let sales = 0,
     minutes = 0,
     entries = 0,
@@ -289,13 +378,13 @@ function trial(menu, startDay, days, cover, limit = false) {
     servings = 0,
     stove = 0
   let sticker = 0
-  const passing = []
+  const passing: number[] = []
   let serial = 0
-  function charge(s, title, amount) {
+  function charge(s: State, title: string, amount: number) {
     assert.ok(Ledger.post(s.l, 'd' + ++serial, title, -amount * 100, s.t))
     sales += amount
   }
-  function until(to) {
+  function until(to: number) {
     assert.ok(s.t <= to)
     while (s.t < to) {
       s.t = Math.min(to, (Math.floor(s.t / H) + 1) * H)
@@ -305,48 +394,40 @@ function trial(menu, startDay, days, cover, limit = false) {
       }
     }
   }
-  function advance(s, min) {
+  function advance(s: State, min: number) {
     minutes += min
     until(s.t + min * 60)
   }
-  const billing = {
-    ...api,
-    assert: assert.ok,
-    pay: charge,
-    counter: charge,
-    advance,
-    receive: P.receive,
-    canReceive: P.canReceive,
-  }
-  const have = (k) => (k === 'meal' ? s.meals : P.qty(s, k))
+  const billing = checkout(charge, advance)
+  const have = (k: string) => (k === 'meal' ? s.meals : P.qty(s, k))
   for (let d = startDay; d < startDay + days; d++) {
     const time = (d - 1) * D
     until(time + 7 * H)
     const before = lost + unfed
-    const log = { slots: [[], [], []] }
+    const log: Day = { slots: [[], [], []] }
     actual.push(log)
-    const items = {}
-    const need = (key) => byItem[key].length
+    const items: Counts = {}
     const span = Math.min(cover, startDay + days - d)
     for (const key of ids) {
       const q = G.quote(s, store(menu), key)
       assert.ok(q, key + ' not listed')
-      sticker += q.price * need(key)
+      sticker += q.price * byItem[key]
       const cap = limit ? Math.max(1, Math.floor((q.days || 40) * 0.78)) : span
       const n =
-        limit && have(key) >= need(key) ? 0 : Math.min(q.stock, Math.min(span, cap) * need(key) - have(key))
+        limit && have(key) >= byItem[key] ? 0 : Math.min(q.stock, Math.min(span, cap) * byItem[key] - have(key))
       if (n > 0) items[key] = n
     }
     if (menu.backup) {
       const key = menu.backup
       const q = G.quote(s, store(menu), key)
+      assert(q, key + ' not listed')
       const extra = Math.min(3, startDay + days - d) - have(key)
       if (extra > 0 && q.stock) items[key] = Math.min(extra, q.stock)
     }
-    if (byItem.meal) sticker += (W.localPrice(s, 'meals') / 2) * need('meal')
-    if (byItem.canteen) sticker += desk().fee * need('canteen')
-    if (byItem.hot) sticker += W.bowlPrice(s) * need('hot')
-    while (byItem.meal && s.meals < span * need('meal')) {
+    if (byItem.meal) sticker += (W.localPrice(s, 'meals') / 2) * byItem.meal
+    if (byItem.canteen) sticker += desk().fee * byItem.canteen
+    if (byItem.hot) sticker += W.bowlPrice(s) * byItem.hot
+    while (byItem.meal && s.meals < span * byItem.meal) {
       const q = Supply.shop(s, 'meals')
       if (!q.stock) break
       charge(s, '旧便当', q.price)
@@ -355,7 +436,7 @@ function trial(menu, startDay, days, cover, limit = false) {
       Pantry.add(s, 2, 'local')
     }
     while (Object.keys(items).length) {
-      const batch = {}
+      const batch: Counts = {}
       let left = 24
       for (const id of Object.keys(items)) {
         const qty = Math.min(items[id], left)
@@ -368,7 +449,7 @@ function trial(menu, startDay, days, cover, limit = false) {
       const cart = G.basket(s, store(menu), batch)
       assert.equal(cart.reason, '', menu.name + ' ' + cart.reason)
       const coupon = !!cart.coupon && cart.subtotal >= 30
-      if (coupon) discounts += cart.coupon.value
+      if (coupon && cart.coupon) discounts += cart.coupon.value
       G.act(s, 'grocer', store(menu), { items: batch, coupon }, billing)
       entries++
     }
@@ -398,12 +479,13 @@ function trial(menu, startDay, days, cover, limit = false) {
           continue
         }
         const ks = code.split('+')
-        const demand = Object.groupBy(ks, (k) => k)
-        if (Object.entries(demand).some(([k, v]) => have(k) < v.length)) {
+        const demand = counts(ks)
+        if (Object.entries(demand).some(([k, v]) => have(k) < v)) {
           lost++
           continue
         }
-        const item = P.item(code)
+        const cooking = ks.length > 1
+        const item = code === 'meal' || cooking ? null : product(code)
         if (item?.steep && !G.draw(s)) {
           unfed++
           noWater++
@@ -412,23 +494,8 @@ function trial(menu, startDay, days, cover, limit = false) {
         for (const k of ks) assert.ok(k === 'meal' ? Pantry.consume(s) : P.take(s, k))
         if (code === 'meal') Pantry.meal(s, '便当')
         log.slots[i].push(code)
-        const cooking = ks.length > 1
         if (cooking) stove++
-        const eating =
-          code === 'meal'
-            ? 15
-            : cooking
-              ? 35
-              : item.steep
-                ? 12
-                : item.kind === 'drink'
-                  ? 4
-                  : item.kind === 'meal'
-                    ? 15
-                    : item.grams > 150
-                      ? 10
-                      : 6
-        advance(s, eating)
+        advance(s, item ? eatingMinutes(item) : cooking ? 35 : 15)
         servings++
       }
     }
@@ -439,7 +506,7 @@ function trial(menu, startDay, days, cover, limit = false) {
     )
   }
   const fuel = Math.ceil(Math.max(0, stove - 6) / 6) * 9
-  const kit = stove ? P.item('d13').price + P.item('d17').price : 0
+  const kit = stove ? product('d13').price + product('d17').price : 0
   const food = round((sales + fuel) / days)
   const bodyFromStock = days === 100 ? body(actual, days) : null
   const outdoor = days === 100 ? body(actual, days, true) : null
@@ -476,29 +543,22 @@ const result = menus.map((menu) => ({
 }))
 function flexible() {
   const s = start(),
-    season = [],
-    globalUse = {}
+    season: ReturnType<typeof optimize>[] = [],
+    globalUse: Counts = {}
   let cost = 0,
     minutes = 0,
     missing = 0,
     serial = 0,
     highest = 0,
     lowest = Infinity
-  const charge = (s, title, amount) => {
+  const charge = (s: State, title: string, amount: number) => {
     assert.ok(Ledger.post(s.l, 'menu' + ++serial, title, -amount * 100, s.t))
     cost += amount
   }
-  const billing = {
-    ...api,
-    assert: assert.ok,
-    counter: charge,
-    advance: (s, min) => {
-      minutes += min
-      s.t += min * 60
-    },
-    receive: P.receive,
-    canReceive: P.canReceive,
-  }
+  const billing = checkout(charge, (s, min) => {
+    minutes += min
+    s.t += min * 60
+  })
   for (let d = 1; d <= 100; d++) {
     s.t = (d - 1) * D + 7 * H
     Supply.tick(s)
@@ -510,10 +570,9 @@ function flexible() {
     }
     highest = Math.max(q.price, highest)
     lowest = Math.min(q.price, lowest)
-    const items = {}
-    minutes += total(q.ids, (k) => (P.item(k).kind === 'meal' ? 15 : P.item(k).grams > 150 ? 10 : 6))
+    const items = counts(q.ids)
+    minutes += total(q.ids, (k) => eatingMinutes(product(k)))
     for (const k of q.ids) {
-      items[k] = (items[k] || 0) + 1
       globalUse[k] = (globalUse[k] || 0) + 1
     }
     G.act(s, 'grocer', 'mart', { items, coupon: !!G.coupon(s) && q.price >= 30 }, billing)
@@ -548,9 +607,9 @@ const long = process.argv.includes('--season')
 function cooking() {
   let s = start(12)
   s.lastRest = s.lastMeal = s.t
-  const q = { outlays: 0, minutes: 0, plates: [], reason: '' }
-  const commit = (...args) => {
-    const result = (stove.handles(s, ...args) ? stove : require('./retail-service.js')).play(s, ...args)
+  const q: CookReport = { outlays: 0, minutes: 0, plates: [], reason: '' }
+  const commit = (...args: WorldCommand) => {
+    const result = (stove.handles(s, ...args) ? stove : retail).play(s, ...args)
     if (result.error || result.s.failure) {
       q.reason = result.error || result.s.failure
       return false
@@ -581,6 +640,7 @@ function cooking() {
     if (i === 0 && !commit('ration', 'f32', 'eat')) return q
   }
   if (!commit('kitchen', 'wash')) return q
+  assert(s.provisions && s.cabin)
   q.cells = s.provisions.cells
   q.wet = round(s.cabin.water)
   return q
