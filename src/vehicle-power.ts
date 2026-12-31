@@ -52,7 +52,6 @@ export interface VehiclePowerState extends WorldState {
   physio?: { wet: number }
   heaterRun?: { at: number; until: number; stop?: string }
   parked?: boolean
-  warming?: boolean
 }
 
 export const shops = Object.freeze([0, 4, 6, 18])

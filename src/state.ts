@@ -126,7 +126,7 @@ export type WorldState = Wardrobe & {
   pickupShift?: PickupShift
   grocer?: GrocerState
   supply?: SupplyState
-  warming?: boolean
+  warming?: true | 'lobby' | 'shelter'
   soupStubs?: Record<number, number>
   kitchen?: { boxes: { bowl?: string }[] }
   portableRemainder?: number
@@ -183,7 +183,6 @@ export type WorldState = Wardrobe & {
   vendor?: { shift?: unknown }
   barShift?: { customer?: unknown }
   phoneOff?: boolean
-  forecourtShift?: { at: number; service: string; route?: unknown }
   mobileShift?: { plan: string }
   transitShift?: unknown
   campShift?: { kind: string; minutes?: number; rest?: '' | 'seat' | 'bed'; head?: '' | 'front' | 'rear' }

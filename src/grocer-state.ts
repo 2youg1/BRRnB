@@ -90,7 +90,6 @@ export type StoreState = WorldState & {
   grocer?: GrocerState
   pantry?: PantryState
   supply?: SupplyState
-  warming?: boolean
 }
 export type Category = 'meal' | 'drink' | 'daily' | 'snack' | 'noodle' | 'food'
 export type { Nutrients } from './nutrition'

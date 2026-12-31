@@ -26,7 +26,6 @@ export type PumpVoucher = { at: number; ev: boolean }
 interface State extends EnergyState {
   forecourtShift?: ForecourtShift
   pumpVoucher?: PumpVoucher
-  warming?: 'lobby'
   tender?: string
   vendor?: EnergyState['vendor'] & { cards?: { freight?: string } }
 }
