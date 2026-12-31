@@ -21,7 +21,23 @@ export type WorkShift = AcademyShift | TradeShift
 type Punch = { job?: string; zone: number; day: number; at: number; gross: number; pick?: number }
 export type AcademyPunch = Punch & { academy: true; episode: number }
 export type WorkPunch = AcademyPunch | (Punch & { academy?: false; hit?: boolean })
-export type WorkRoad = { min: number; fee: number; energy?: TripEnergy }
+export type WorkRoad = Omit<MeteredRoute, 'energy'> & {
+  walk?: boolean
+  bus?: boolean
+  shuttle?: {
+    from: number
+    to: number
+    stop: string
+    sign: string
+    depart: number
+    walk: number
+    wait: number
+    ride: number
+    min: number
+    fee: number
+  }
+  energy?: TripEnergy
+}
 export type Freight = {
   id: string
   name: string

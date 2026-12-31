@@ -60,17 +60,6 @@ type MenuEntry = [
   text: string,
 ]
 type ShopEntry = [name: string, price: number, kind: string, value: string | number]
-type Route = {
-  min: number
-  fee: number
-  km: number
-  via?: string
-  bridge?: boolean
-  energy?: MeteredRoute['energy']
-  notice?: string
-  walk?: boolean
-  bus?: boolean
-}
 export function createWorld(deps: SimulationServices) {
   const {
     AIAccount,
@@ -169,9 +158,9 @@ export function createWorld(deps: SimulationServices) {
     const p = cell(s)
     return s.phoneOff ? { ...p, usable: 0, percent: 0 } : p
   }
-  const isMetered = (q: Route): q is MeteredRoute => !!q.energy && typeof q.via === 'string'
-  const road = (s: State, i: number, j: number, loaded = false): Route => {
-    if (i === j) return { min: 0, fee: 0, km: 0, bridge: false }
+  const isMetered = (q: WorkRoad): q is MeteredRoute => q.energy !== undefined
+  const road = (s: State, i: number, j: number, loaded = false): WorkRoad => {
+    if (i === j) return { min: 0, fee: 0, km: 0, bridge: false, via: '' }
     const base = C.network(zones, forecast(s).storm)[i][j]
     const route =
       base.min > 30 && Pressures.has(s, 'lanes') ? { ...base, min: base.min + 14, fee: base.fee + 3 } : base
