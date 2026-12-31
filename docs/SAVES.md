@@ -6,9 +6,9 @@
 
 ## 三个边界
 
-- [Slot](../game/slot.js) 管理一份可玩的进度。每次动作成功立即调用 `write`，包括花费为零、模拟时刻不变的动作。读取完整世界用 `Slot.open().value`，生成可移植文件用 `Slot.exportText(state)`。不要直接复制浏览器里的单个键作为备份。
+- [Slot](../src/slot.ts) 管理一份可玩的进度。每次动作成功立即调用 `write`，包括花费为零、模拟时刻不变的动作。读取完整世界用 `Slot.open().value`，生成可移植文件用 `Slot.exportText(state)`。不要直接复制浏览器里的单个键作为备份。
 - [历史编码](../src/save-journal.ts) 只处理本机数据。日记 `history`、行程 `trail` 和流水 `l.entries` 共计不足 1,536 行时直接写完整世界。长局将三列已有记录放进只读历史，主记录写入当前世界及三列的新增部分。每次写入都与独立保存的记录逐行核对，连同嵌套内容和字段顺序。旧行有变、列缩短或累计新增超过 256 行时重新生成历史。可变的世界对象与对照记录不共享引用。
-- [存储事务](../src/save-store.ts) 仅使用同步的本机存储。先写入新历史并确认内容，再用一次 `setItem` 替换主记录，最后轮换备用副本。主备使用各自的历史，正常保留两份，换代时可能短暂多一份。回读时先核对历史编号、长度和校验值，再拼回三列，最后通过 [世界](../game/world.js)、[账目](../game/ledger.js)和[充电](../game/charging.js)校验。校验值用于发现意外损坏，不能证明内容可信。
+- [存储事务](../src/save-store.ts) 仅使用同步的本机存储。先写入新历史并确认内容，再用一次 `setItem` 替换主记录，最后轮换备用副本。主备使用各自的历史，正常保留两份，换代时可能短暂多一份。回读时先核对历史编号、长度和校验值，再拼回三列，最后通过 [世界](../src/world.ts)、[账目](../src/ledger.ts)和[充电](../src/charging.ts)校验。校验值用于发现意外损坏，不能证明内容可信。
 
 ## 恢复与隐私
 
@@ -32,7 +32,7 @@
 node tools/slot-test.js
 node tools/slot-archive-test.js
 node tools/slot-archive-test.js --bench
-bun run build
+bun run build:test
 python -B tools/save-test.py
 bun run replay:browser --paced
 ```

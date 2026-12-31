@@ -32,6 +32,6 @@
 
 ## 核查
 
-- [现场规则](../game/motors.js)和[交互](../game/motors-room.js)接入[场所注册表](../game/venues.js)。试车钥匙按押金流水配对，手记按挂牌编号或自营车批次保留，在办单记住工具、[短道车位](../game/test-track.js)和物品去向。
+- [现场规则](../src/motors.ts)和[交互](../src/motors-room.ts)接入[场所注册表](../src/venues.ts)。试车钥匙按押金流水配对，手记按挂牌编号或自营车批次保留，在办单记住工具、[短道车位](../src/test-track.ts)和物品去向。
 - [规则测试](../tools/motors-test.js)用同一输入核对拒绝、重放、旧档、过期退押和延迟车况。另跑 `node tools/garage-audit.js --full` 核对连续换车。
 - 构建后用 `python -B tools/motors-test.py` 从桌面浏览器街边进场，检查转钥匙、短道、议价和交接，再测窄屏大字、模拟触控与减动静音。

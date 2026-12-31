@@ -16,26 +16,31 @@ def check_tree():
     required = {
         "README.md", "AGENTS.md", "LICENSE", "NOTICE", ".editorconfig", ".gitignore", ".gitattributes",
         "docs/ARCHITECTURE.md", "docs/PLAY.md", "docs/PROVENANCE.md", "package.json", "bun.lock",
-        "src/main.ts", "src/core.ts", "src/rules.ts", "game/index.html", "game/world.js", "native/launcher.ts",
+        "src/main.ts", "src/core.ts", "src/rules.ts", "game/index.html", "src/world.ts", "native/launcher.ts",
     }
     relative = {f.relative_to(ROOT).as_posix() for f in files}
     expect(sorted(required - relative), [], "missing files")
     expect(len({s.casefold() for s in relative}), len(relative), "case collision")
-    modules = [name for name in relative if name.startswith("game/") and name.endswith(".js")]
-    main, core, rules = ((ROOT / "src" / f"{name}.ts").read_text(encoding="utf-8") for name in ("main", "core", "rules"))
-    expect(main.splitlines()[0], "import './core'", "core before browser modules")
-    imports = re.findall(r"""import\s+(?:\w+\s+from\s+)?["']\.\./(game/[\w-]+\.js)["']""", main + core + rules)
-    expect(len(imports), len(set(imports)), "unique entry imports")
-    reachable = set(imports)
-    queue = list(imports)
+    legacy = sorted(name for name in relative if name.startswith(("game/", "src/", "native/")) and name.endswith((".js", ".jsx", ".mjs", ".cjs")))
+    expect(legacy, [], "JavaScript outside test tools")
+    modules = {name for name in relative if name.startswith("src/") and name.endswith((".ts", ".tsx")) and not name.endswith(".d.ts")}
+    queue = ["src/main.ts", "src/core.ts", "src/babylon.ts", "src/core.test.ts"]
+    reachable = set()
     while queue:
-        path = ROOT / queue.pop()
-        for name in re.findall(r"""require\(["']\./([\w-]+\.js)["']\)""", path.read_text(encoding="utf-8")):
-            dependency = "game/" + name
-            if dependency not in reachable:
-                reachable.add(dependency)
-                queue.append(dependency)
-    expect(sorted(reachable), sorted(modules), "simulation and browser modules")
+        name = queue.pop()
+        if name in reachable:
+            continue
+        reachable.add(name)
+        path = ROOT / name
+        for ref in re.findall(r"""(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)['"](\.[^'"]+)['"]""", path.read_text(encoding="utf-8")):
+            rel = (path.parent / ref).resolve().relative_to(ROOT).as_posix()
+            if not rel.startswith("src/"):
+                continue
+            dependency = next((rel + ext for ext in ("", ".ts", ".tsx") if rel + ext in modules), None)
+            if dependency is None:
+                raise ValueError(f"unresolved source import: {name} -> {ref}")
+            queue.append(dependency)
+    expect(sorted(modules - reachable), [], "unreachable source files")
     assets = web_assets(files)
     print(f"entries: {len(modules)} modules, {len(assets)} web assets")
     source = {".py", ".js", ".ts", ".mts", ".tsx", ".cpp", ".h", ".hpp", ".cs", ".gd", ".rs", ".html", ".css"}

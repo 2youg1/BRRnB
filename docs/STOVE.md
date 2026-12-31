@@ -25,4 +25,4 @@
 
 储能箱放上充电座，拎起线头接到插座。按下开关才付 ¥9，补一百八十格，最多装三百六十格。需要三十五分钟，轮供或弱信号会多等一会。绿灯亮了把线拔回。手机、车辆和储能箱分开计电。
 
-[菜式、餐具和库存](../game/kitchen.js)与[用火、蒸笼和清洗](../game/stove.js)共同保管这一锅。灶上的动作保存在 `cooking.turns`，出锅后才放进 `kitchen.boxes`。运行 `node tools/stove-test.js` 检查中断和读档，`node tools/kitchen-test.js` 检查多种做法和原料，构建后运行 `python -B tools/stove-test.py` 实走灶间。
+[菜式、餐具和库存](../src/kitchen.ts)与[用火、蒸笼和清洗](../src/stove.ts)共同保管这一锅。灶上的动作保存在 `cooking.turns`，出锅后才放进 `kitchen.boxes`。运行 `node tools/stove-test.js` 检查中断和读档，`node tools/kitchen-test.js` 检查多种做法和原料，构建后运行 `python -B tools/stove-test.py` 实走灶间。

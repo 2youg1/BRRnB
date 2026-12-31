@@ -9,7 +9,7 @@ def check():
     keep = {
         ".env.example", ".gitignore", "README.md", "bun.lock", "game/fonts/font.woff2",
         "game/art/title.png", "game/art/dragon.gif", "game/ost/01.mp3", "game/art/foley/action.mp3",
-        "game/ost/上南泽.m3u8", "game/world.js", "docs/ARCHITECTURE.md", "game/dist/map.js",
+        "game/ost/上南泽.m3u8", "src/world.ts", "docs/ARCHITECTURE.md", "game/dist/map.js",
         "tools/build.ts", "fixtures/score.json", "fixtures/winter.json", "docs/CLIMATE.md",
         "src/shell.tsx", "game/index.html", "locality/note.md", "tests/brand.session.md",
         "tools/coverage.json", "tools/bench/results/good.js", "game/art/cover.map.png",

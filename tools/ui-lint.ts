@@ -28,7 +28,7 @@ function cssLabels(source: string) {
   let label = ''
   for (const match of source.matchAll(tokens)) {
     const token = match[0]
-    if (token.startsWith('/*')) continue
+    if (token.startsWith('/')) continue
     if (token.endsWith(':')) {
       start = match.index
       label = ''

@@ -8,7 +8,7 @@
 
 ```sh
 bun run replay
-bun run build
+bun run build:test
 python -m pip install playwright==1.62.0
 python -m playwright install chromium
 bun run replay:browser

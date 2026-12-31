@@ -1,6 +1,6 @@
 # 风从哪头来
 
-[街区与地图](ATLAS.md) · [寒风](FROST.md) · [规则](../game/hike.js) · [画面](../game/hike-art.js)
+[街区与地图](ATLAS.md) · [寒风](FROST.md) · [规则](../src/hike.ts) · [画面](../src/hike-art.ts)
 
 ## 走到有相机的地方
 
@@ -18,4 +18,4 @@
 
 ## 核对
 
-运行 `node tools/hike-test.js` 检查规则，构建后用 `python -B tools/hike-test.py` 测试浏览器输入。附近的普通绕街、檐廊、公交与旅程步行仍走 [Transit](../game/transit.js)。
+运行 `node tools/hike-test.js` 检查规则，构建后用 `python -B tools/hike-test.py` 测试浏览器输入。附近的普通绕街、檐廊、公交与旅程步行仍走 [Transit](../src/transit.ts)。
