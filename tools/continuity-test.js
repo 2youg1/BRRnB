@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Winter, Ledger, Dispatch, Frost } = globalThis
+const { W } = runtime
+const { Winter, Ledger, Dispatch, Frost } = runtime
 const { D, H } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const read = (s) => W.restore(copy(s))

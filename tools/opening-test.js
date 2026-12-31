@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { AIAccount } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function play(s, ...action) {
   const r = W.step(s, ...action)

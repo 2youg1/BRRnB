@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Hawker, Stalls, W } = runtime
 const handles = (_s, cmd) => cmd === 'stall'
 const go = (a, b = '') => ['hawker', a, String(b)]
 function command(s, kind, id) {

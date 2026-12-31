@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Places } = runtime
 
 const assert = require('node:assert/strict')
-const water = require('../game/hydration.js')
-const { W } = require('../src/core.ts')
-const { Metabolism: M, Provisions: P } = globalThis
+const water = runtime.Hydration
+const { W } = runtime
+const { Metabolism: M, Provisions: P } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const rest = { base: 95, cold: 0 }
 function step(s, ...args) {
@@ -34,7 +36,7 @@ function rejected(s, ...args) {
   assert.deepEqual(s, before)
 }
 function validation() {
-  assert.equal(water, globalThis.Hydration)
+  assert.equal(water, runtime.Hydration)
   const old = city()
   delete old.hydration
   old.thirst = 84

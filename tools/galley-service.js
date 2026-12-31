@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Galley } = runtime
 module.exports = function dine(state, key = 'soup') {
   let s = state
   const events = []
@@ -11,7 +13,7 @@ module.exports = function dine(state, key = 'soup') {
           : action === 'seat'
             ? Galley.seats(s).find((t) => !t.occupied).key
             : ''
-    const result = globalThis.W.step(s, 'galley', action, value)
+    const result = runtime.W.step(s, 'galley', action, value)
     if (result.error) return { s, events, error: result.error }
     s = result.s
     events.push(...result.events)

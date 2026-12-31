@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, Ledger, Solvency } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot, WorldSeed } = require('../src/core.ts')
-const { Workshop: M } = globalThis
+const { W, Slot, WorldSeed } = runtime
+const { Workshop: M } = runtime
 const { H, D } = W
 function base(t = 10 * H, loc = 0, seed = 2030) {
   const s = W.step(W.create(seed), 'leave').s

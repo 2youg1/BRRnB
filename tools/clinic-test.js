@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, Complications, Conditioning, Supply } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/checkup-view.js')
-const { Clinic: C, CheckupView: V } = globalThis
+const { W } = runtime
+const { Clinic: C, CheckupView: V } = runtime
 const keys = ['bp', 'glucose', 'a1c', 'ldl', 'tg']
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const markup = {

@@ -1,13 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Admission, Benefits, Vendor } = runtime
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/atlas-art.js')
-require('../game/atlas.js')
-require('../game/road-art.js')
-require('../game/cockpit.js')
-const { Energy: E, Ledger, Garage, Motorpool, Frost, Journey, Purse, HousePower } = globalThis
+const { W } = runtime
+const { Energy: E, Ledger, Garage, Motorpool, Frost, Journey, Purse, HousePower } = runtime
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const complete = require('./play-work')
 const start = (seed = 2030, savings = 3000) =>

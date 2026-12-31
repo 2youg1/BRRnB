@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Admission, Benefits, Camp, Driving, Galley, Laundry, Workshop } = runtime
 const route = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W, WorldSeed } = require('../src/core.ts')
+const { W, WorldSeed } = runtime
 const {
   Dispatch,
   Trades,
@@ -27,7 +29,7 @@ const {
   Provisions,
   Platform,
   Rhinitis,
-} = globalThis
+} = runtime
 const solve = require('./season-solver.js')
 const policies = [
   'prepared',
@@ -169,7 +171,7 @@ function simulate(seed = 2030, policy = 'prepared', options = {}) {
   const parts = packType === 'none' ? accessories : [...accessories, 'cell', 'unit']
   const workshopOpen = () => minute() >= 480 && minute() < 1080
   const station = () => [0, 4, 6, 18].includes(s.loc)
-  const battery = () => globalThis.HousePower?.status?.(s)
+  const battery = () => runtime.HousePower?.status?.(s)
   const install = (action) => {
     const v = Retrofit.offer(s, action)
     return !!v && !v.reason && cash() >= v.fee && act('retrofit', action)

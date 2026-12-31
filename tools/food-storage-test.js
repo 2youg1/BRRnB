@@ -1,11 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Aisle, Stove, Supply } = runtime
 const stove = require('./stove-service.js')
 const produce = require('./produce-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/icons.js')
-require('../game/aisle.js')
-const { Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = globalThis
+const { W } = runtime
+const { Pantry: P, Provisions: I, Kitchen: K, Platform: T, Answers: A } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const at = (d = 1, h = 10) => {
   const s = W.step(W.create(2030), 'leave').s
@@ -180,15 +180,15 @@ function kitchen() {
   assert.deepEqual([cold.reheat.min, cold.reheat.fee, cold.reheat.reason], [7, 2, ''])
   assert.ok(!act(cooled, 'kitchen', 'eat', '1').kitchen.boxes.length)
   blocked({ ...cooled, loc: 1 }, 'kitchen', 'reheat', '1')
-  const grid = globalThis.Disruption
+  const grid = runtime.Disruption
   try {
     for (const key of ['fuel', 'power', 'water']) {
-      globalThis.Disruption = { ...grid, grid: (x) => ({ ...grid.grid(x), [key]: 0 }) }
+      runtime.Disruption = { ...grid, grid: (x) => ({ ...grid.grid(x), [key]: 0 }) }
       assert.match(K.boxes(cooled)[0].reheat.reason, /燃料|水电/)
       blocked(cooled, 'kitchen', 'reheat', '1')
     }
   } finally {
-    globalThis.Disruption = grid
+    runtime.Disruption = grid
   }
   const warm = act(cooled, 'kitchen', 'reheat', '1')
   const reheated = K.boxes(warm)[0]

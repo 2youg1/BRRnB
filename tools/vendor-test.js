@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Hawker, Workdesk } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/workdesk.js')
-const { Vendor: V, Provisions: P, Platform } = globalThis
+const { W } = runtime
+const { Vendor: V, Provisions: P, Platform } = runtime
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const player = (seed = 2030) => {
   const s = W.step(W.create(seed), 'leave').s

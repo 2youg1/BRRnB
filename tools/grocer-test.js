@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Platform, Sections } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Grocer: G, Provisions: P, Supply } = globalThis
+const { W } = runtime
+const { Grocer: G, Provisions: P, Supply } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const base = W.step(W.create(2030), 'leave').s
 function at(z = 0, d = 1, h = 10) {

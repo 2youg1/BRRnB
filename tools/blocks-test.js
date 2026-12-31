@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Blocks, Trades, Shangnanze } = globalThis
+const { W } = runtime
+const { Blocks, Trades, Shangnanze } = runtime
 const restore = (state) => JSON.parse(JSON.stringify(state))
 const zones = Object.keys(Blocks.hubs).map(Number)
 

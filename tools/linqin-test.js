@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const { contactStage, missedCall, scheduleCall } = require('../src/freight-call.ts')
-const { Power, Linqin, Platform } = globalThis
+const { Power, Linqin, Platform } = runtime
 const { H, D } = W
 const restore = (s) => W.restore(JSON.parse(JSON.stringify(s)))
 function step(s, ...args) {

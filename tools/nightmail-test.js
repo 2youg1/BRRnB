@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Nightmail: N } = globalThis
+const { W } = runtime
+const { Nightmail: N } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 
 function run(s, ...args) {

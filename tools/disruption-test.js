@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Gridline } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Disruption: D, Grocer, Market, Dispatch, Supply } = globalThis
+const { W } = runtime
+const { Disruption: D, Grocer, Market, Dispatch, Supply } = runtime
 const base = W.step(W.create(2030), 'leave').s
 const at = (s, d, z = s.loc) => ({ ...s, loc: z, t: (d - 1) * W.D + 10 * W.H })
 const all = (s, d) => W.zones.map((_, z) => D.grid(s, z, d))
@@ -151,8 +153,6 @@ function shelves() {
   console.log('Stock: interrupted dispatch, shared rationing, in-world notice, price surge and recovery.')
 }
 function publication() {
-  require('../game/icons.js')
-  require('../game/gridline.js')
   const ui = {
     line: (a, b) => a + b,
     note: (t) => t,

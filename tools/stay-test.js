@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const route = require('./follow-route.js')
-const { Winter, Ledger, Benefits, Supply, Shangnanze } = globalThis
+const { Winter, Ledger, Benefits, Supply, Shangnanze } = runtime
 const { H, D } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const entries = (s) => s.l.entries.filter((r) => r.stay)

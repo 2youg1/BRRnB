@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Salvage, W } = runtime
 const go = (a, b = '') => ['salvage', a, String(b)]
 function command(s, action, ref) {
   const v = s.salvageShift

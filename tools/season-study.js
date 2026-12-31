@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { WorldSeed } = runtime
 const assert = require('node:assert/strict')
 const { simulate, policies } = require('./season-bot.js')
 const labels = {

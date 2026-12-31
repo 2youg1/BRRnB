@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Haven, W, Winter } = runtime
 function handles(s, cmd, a, b) {
   return (
     (cmd === 'winter' && (a === 'register' || a === 'release' || (a === 'rent' && b === 'berth'))) ||

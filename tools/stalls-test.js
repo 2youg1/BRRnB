@@ -1,10 +1,12 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Shangnanze } = runtime
 const counter = require('./hawker-service.js')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Stalls, Supply, Pantry, Winter } = globalThis
+const { W } = runtime
+const { Stalls, Supply, Pantry, Winter } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const local = (s) => Stalls.board(s).find((p) => p.z === s.loc)
 

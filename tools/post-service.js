@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Post, W } = runtime
 const handles = (_s, cmd, a) => cmd === 'dispatch' && ['book', 'mail', 'audit'].includes(a)
 function command(s, _cmd, a, b) {
   const p = s.postShift

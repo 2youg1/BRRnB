@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Hydration, Purse, W, Waterpost } = runtime
 const row = (key, value = '') => ['waterpost', key, value]
 function command(s) {
   const p = s.waterpostShift

@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Habits, Hydration, Metabolism, Mixology } = globalThis
+const { W, Slot } = runtime
+const { Habits, Hydration, Metabolism, Mixology } = runtime
 const { H, D } = W
 const save = (s) => Slot.decode(JSON.stringify(s))
 function base(t = 18 * H, loc = 2, seed = 2030) {

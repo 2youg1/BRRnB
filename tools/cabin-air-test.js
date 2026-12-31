@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Cargo } = runtime
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = globalThis
+const { W } = runtime
+const { CabinAir: Air, HousePower, Retrofit, Moisture, Supply, Energy, Parking, Garage } = runtime
 const { D, H } = W
 const actionResult = require('./follow-route.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
@@ -125,7 +127,7 @@ assert.equal(metric(ready, 'CO₂'), '420 ppm')
 assert.equal(metric(ready, 'CO'), '低于量程')
 {
   const { wiring } = require('../src/cabin/spans.ts')
-  const { Provisions } = globalThis
+  const { Provisions } = runtime
   let box = clone(fitted)
   for (const id of ['d17', 'd92', 'd100']) Provisions.receive(box, Provisions.item(id), 1)
   for (const [t, f, u, v] of [

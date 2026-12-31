@@ -1,16 +1,17 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Disruption, PowerBayRoom, Purse } = runtime
 const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = globalThis
+const { W } = runtime
+const { HousePower, Retrofit, Ledger, Garage, Supply, Winter, Energy } = runtime
 const { H, D } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const status = HousePower.status
 const offer = Retrofit.offer
 const view = (s) => {
-  require('../game/power-bay-room.js')
   PowerBayRoom.select(s, 'bin', 'cells')
   return [Retrofit.view(s), ...PowerBayRoom.menu(s, 'cells').map((item) => item.title)].join(' ')
 }

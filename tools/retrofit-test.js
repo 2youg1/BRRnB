@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Hydration, PowerBayRoom } = runtime
 const { transact } = require('./motors-service.js')
 const { repair } = require('./play-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = globalThis
+const { W } = runtime
+const { Winter, Pantry, Power, Garage, Retrofit, Frost, HousePower, Supply, Parking, CabinAir } = runtime
 const { D, H } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(
@@ -33,7 +35,6 @@ function installed(seed) {
   reject(s, 'retrofit', 'not-a-part')
   reject({ ...s, loc: 3 }, 'retrofit', 'floor')
   reject({ ...s, t: 19 * H }, 'retrofit', 'cell')
-  require('../game/power-bay-room.js')
   assert.ok(PowerBayRoom.menu(s, 'trim').some((item) => item.go === 'retrofit:pick:floor'))
   s.door = 4
   for (const k of pieces) {

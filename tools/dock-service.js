@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Dock } = runtime
 
 function command(s) {
   const p = Dock.board(s)

@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Trades } = runtime
 const { repair } = require('./play-service.js')
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const restore = (s) => JSON.parse(JSON.stringify(s))
 
 function act(s, ...args) {

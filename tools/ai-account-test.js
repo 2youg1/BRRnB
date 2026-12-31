@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { AIAccount: A, Power, Disruption } = globalThis
+const { W } = runtime
+const { AIAccount: A, Power, Disruption } = runtime
 const { H, D } = W
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const city = (seed = 2030) => act(W.create(seed), 'leave')
@@ -133,7 +134,7 @@ function requests() {
   assert.match(A.quote(unpaid, 'm', true).reason, /欠费/)
   const old = A.quote(s, 'm', false)
   try {
-    globalThis.Disruption = {
+    runtime.Disruption = {
       ...Disruption,
       grid: (...args) => ({ ...Disruption.grid(...args), signal: 0.53, power: 0.9 }),
     }
@@ -143,7 +144,7 @@ function requests() {
     assert.equal(weak.reason, '')
     assert.ok(weak.energy > old.energy)
   } finally {
-    globalThis.Disruption = Disruption
+    runtime.Disruption = Disruption
   }
 }
 function review() {

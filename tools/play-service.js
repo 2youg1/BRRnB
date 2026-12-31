@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { W } = runtime
 
 function done(result) {
   if (result.error) throw Error(result.error)

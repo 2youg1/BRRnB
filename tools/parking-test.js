@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Repose, Supply } = runtime
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Parking: P, Shangnanze: C, Energy } = globalThis
+const { W } = runtime
+const { Parking: P, Shangnanze: C, Energy } = runtime
 const { D, H } = W
 const districts = C.parking.length
 const copy = (x) => JSON.parse(JSON.stringify(x))

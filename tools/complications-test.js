@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Supply } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Complications: C, Workload } = globalThis
+const { W } = runtime
+const { Complications: C, Workload } = runtime
 const { H, D } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const rig = (mask = 15, extra = {}) => {

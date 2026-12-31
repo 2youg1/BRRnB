@@ -1,11 +1,13 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { PowerBayRoom } = runtime
 const post = require('./post-service.js')
 const power = require('./power-bay-service.js')
 const teller = require('./teller-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Benefits, Dispatch, Winter, Supply, Retrofit, HousePower, Disruption } = globalThis
+const { W } = runtime
+const { Benefits, Dispatch, Winter, Supply, Retrofit, HousePower, Disruption } = runtime
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const ui = Object.fromEntries(
@@ -227,7 +229,6 @@ function rolling() {
   const restored = act(at(pack, task.until, task.zone), 'retrofit', 'charge')
   assert.equal(restored.retrofit.power, 1440)
   assert.equal(HousePower.openDocks(restored).length, 13)
-  require('../game/power-bay-room.js')
   PowerBayRoom.select(state, 'bin', 'power')
   assert.ok(Retrofit.view(state, ui).includes(W.zones[task.alternate][0]))
 }

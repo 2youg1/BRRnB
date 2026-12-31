@@ -1,11 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { W } = require('../src/core.ts')
-require('../game/masthead.js')
-require('../game/atlas-art.js')
-const { Masthead: M, AtlasArt } = globalThis
+const { W } = runtime
+const { Masthead: M, AtlasArt } = runtime
 const ui = { act: (go, t, c) => '<button class="' + c + '" data-go="' + go + '">' + t + '</button>', I: (k) => k }
 const paths = new Set()
 const check = (s, expected) => {

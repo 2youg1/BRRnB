@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Hydration, Kitchen, Ledger, Shangnanze } = runtime
 const stove = require('./stove-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Grocer: G, Provisions: P, Metabolism: M, Supply, Pantry, Physiology, Workload, Winter } = globalThis
+const { W } = runtime
+const { Grocer: G, Provisions: P, Metabolism: M, Supply, Pantry, Physiology, Workload, Winter } = runtime
 const { H, D } = W
 const seed = Number(process.argv.find((v) => /^\d+$/.test(v)) || 2030)
 const round = (n) => Math.round(n * 100) / 100

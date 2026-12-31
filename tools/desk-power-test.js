@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Power, Blocks, Purse, Charging } = globalThis
+const { W } = runtime
+const { Power, Blocks, Purse, Charging } = runtime
 
 function step(s, ...args) {
   const r = require('./mobile-service.js').play(s, ...args)

@@ -1,15 +1,14 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-require('../game/ingredients.js')
-const { Ingredients: I } = globalThis
+const { Ingredients: I } = runtime
 const baseBread = I.of('红豆面包')
 assert.ok(baseBread.红豆 > 0 && baseBread.甜面包 > 0)
 const parts = (ids) => I.of('这份菜叫什么不影响原料', { ingredients: ids })
 const original = Object.freeze(['f48', 'f43', 'f20', 'f14'])
 const cooked = parts(original)
 assert.ok(cooked.大米 > 0 && cooked.豆腐 > 0 && cooked.甜椒 > 0)
-require('../src/core.ts')
-const { Provisions: P, Shangnanze, Metabolism: M } = globalThis
+const { Provisions: P, Shangnanze, Metabolism: M } = runtime
 const food = (id) => I.of('', P.item(id))
 const exceptions = new Set([
   'f32',

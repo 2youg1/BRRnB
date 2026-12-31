@@ -1,12 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Cargo, Journey } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/atlas-art.js')
-require('../game/atlas.js')
-require('../game/road-art.js')
-require('../game/cockpit.js')
-require('../game/curb.js')
-const { Garage: G, Motorpool: M, Ledger: L, Resale } = globalThis
+const { W } = runtime
+const { Garage: G, Motorpool: M, Ledger: L, Resale } = runtime
 const ride = require('./follow-route.js')
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const start = (seed = 2030) => W.step(W.create(seed), 'leave').s

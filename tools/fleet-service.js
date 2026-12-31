@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Garage, Motorpool } = runtime
 
 const assert = require('node:assert/strict')
 const { through } = require('./follow-route.js')
@@ -19,7 +21,7 @@ function exchange(s, id, next) {
 }
 
 if (require.main === module) {
-  const { W, Slot } = require('../src/core.ts')
+  const { W, Slot } = runtime
   const next = (s, ...cmd) => {
     const r = W.step(s, ...cmd)
     assert(!r.error, cmd.join(' ') + ' ' + r.error)

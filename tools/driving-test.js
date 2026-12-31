@@ -1,10 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
-const { W, Slot } = require('../src/core.ts')
-const { Driving, Energy, Garage } = globalThis
+const { W, Slot } = runtime
+const { Driving, Energy, Garage } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const read = (s) => Slot.read(JSON.stringify(s)).state
 const at = (hour = 10, seed = 2030) => {

@@ -1,10 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Atlas, AtlasArt, Dispatch, Faces, Parking, Shangnanze, Supply, Trades, Winter } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/icons.js')
-require('../game/atlas-art.js')
-require('../game/atlas.js')
+const { W } = runtime
 
 const A = AtlasArt,
   C = Shangnanze

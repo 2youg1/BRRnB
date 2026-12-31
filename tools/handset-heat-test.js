@@ -1,6 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { CabinAir, Exposure, Metabolism, Moisture, Projection } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 function step(s, ...args) {
   const r = W.step(s, ...args)
   assert.ifError(r.error || undefined)

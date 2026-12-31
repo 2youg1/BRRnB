@@ -1,10 +1,12 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W, isWorldCommand } = require('../src/core.ts')
+const { isWorldCommand } = require('../src/commands.ts')
+const { W } = runtime
 const { submitTo } = require('../src/player.ts')
 const { createVenueViews } = require('../src/venue-views.ts')
 const { registerVenues } = require('../src/venues.ts')
-const { Venues } = globalThis
+const { Venues } = runtime
 
 let clock, send
 const calls = []
@@ -34,9 +36,9 @@ const rooms = Object.fromEntries(
 )
 const host = {
   ...rooms,
-  Mobile: globalThis.Mobile,
-  Camp: globalThis.Camp,
-  Study: globalThis.Study,
+  Mobile: runtime.Mobile,
+  Camp: runtime.Camp,
+  Study: runtime.Study,
   Airwave: { parked: (s) => s.loc === 3 },
   Hike: { urgent: (s) => s.urgent },
 }

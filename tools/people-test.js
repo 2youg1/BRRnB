@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Lottery } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Faces, Blocks, Echoes, Shangnanze: city } = globalThis
+const { W } = runtime
+const { Faces, Blocks, Echoes, Shangnanze: city } = runtime
 const { all, person } = Faces
 const long = all.filter((p) => p.kind === 'long')
 const shorts = all.filter((p) => p.kind === 'short')

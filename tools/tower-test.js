@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Blocks, TowerArt } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/tower.js')
+const { W } = runtime
 const fresh = () => W.step(W.create(2030), 'leave').s
 const hubs = Object.keys(Blocks.hubs).map(Number)
 assert.equal(hubs.length, 8)

@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Outfit, Supply } = runtime
 const assert = require('node:assert/strict')
 const { visit, command } = require('./salvage-service.js')
 const retail = require('./retail-service.js')
-const { W } = require('../src/core.ts')
-const { Provisions: I, Resale: R } = globalThis
+const { W } = runtime
+const { Provisions: I, Resale: R } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const base = W.step(W.create(2030), 'leave').s
 function at(day = 1, zone = 4) {

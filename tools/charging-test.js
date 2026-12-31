@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Supply } = runtime
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 const { cashflow } = require('./season-bot.js')
-require('../game/slot.js')
-const { W, Charging, Power, Slot, Ledger } = globalThis
+const { W, Charging, Power, Slot, Ledger } = runtime
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const restore = (s, share = false) => {
   const file = Slot.read(Slot.exportText(s, share))

@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Frost } = runtime
 const { launder } = require('./play-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/tower.js')
-const { Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = globalThis
+const { W } = runtime
+const { Faces, Blocks, Library, Admission, Streetside, Tasks, TowerArt } = runtime
 const base = W.step(W.create(2030), 'leave').s
 function at(loc, h, m = 0, d = h < 10 ? 2 : 1) {
   const t = (d - 1) * W.D + h * W.H + m * 60
@@ -227,7 +228,7 @@ console.log(
   'Admission · 144 residents, 15 indoor contacts, 8 buildings, rotating free reading, emergency shelter, lobby, vouchers, ATMs, laundry and shift breaks passed.'
 )
 function approvals() {
-  const { Trades, Academy, Bench } = globalThis
+  const { Trades, Academy, Bench } = runtime
   const missing = (q) => q.failed.map((t) => t.name)
   for (let seed = 2020; seed < 2040; seed++) {
     const city = act(act(act(W.begin(seed), 'opening', 'skip'), 'leave'), 'opening', 'skip')

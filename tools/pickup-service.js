@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Grocer, Pickup, Platform } = runtime
 const ticket = (s, q) => Platform.ticket(s, q, Pickup.plate(s.loc))
 const meal = (s, items, express = false) => ticket(s, Platform.basket(s, items, express))
 const mart = (s, items, express = false, coupon = false) =>

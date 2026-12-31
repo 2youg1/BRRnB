@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Dispatch, Frost, Library, Market, Rhinitis, Winter } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Benefits: B, Ledger, Supply, Purse } = globalThis
+const { W } = runtime
+const { Benefits: B, Ledger, Supply, Purse } = runtime
 const { H, D } = W
 const dates = [28, 59, 90].map((n) => n * D)
 const clone = (s) => JSON.parse(JSON.stringify(s))

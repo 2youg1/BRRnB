@@ -1,10 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
 const station = require('./forecourt-service.js')
 const dock = require('./dock-service.js')
-const { W, Slot } = require('../src/core.ts')
-const { Driving, Bench } = globalThis
+const { W, Slot } = runtime
+const { Driving, Bench } = runtime
 const reload = (s) => Slot.read(Slot.exportText(s)).state
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function base(h) {

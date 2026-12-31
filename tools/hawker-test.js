@@ -1,6 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Hawker, Hydration, Stalls, Supply, Vendor } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const counter = require('./hawker-service.js')
 const clone = structuredClone
 function doIt(s, ...args) {

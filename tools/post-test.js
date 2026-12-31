@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Places, Supply } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Post: P, Dispatch: D } = globalThis
+const { W } = runtime
+const { Post: P, Dispatch: D } = runtime
 const { command } = require('./post-service.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const start = W.step(W.create(2030), 'leave').s

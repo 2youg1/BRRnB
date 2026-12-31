@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, Clinic } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Rhinitis: R, Supply } = globalThis
+const { W } = runtime
+const { Rhinitis: R, Supply } = runtime
 const { D, H } = W
 const api = { weather: () => ({ feel: -19, gust: 9 }), note() {} }
 const clone = (s) => JSON.parse(JSON.stringify(s))

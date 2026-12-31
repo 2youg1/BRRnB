@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Teller, W } = runtime
 function handles(s, cmd, a) {
   return (
     (cmd === 'wallet' && ['draw', 'deposit'].includes(a)) ||

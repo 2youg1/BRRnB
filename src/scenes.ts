@@ -31,6 +31,7 @@ import { createDriveArt } from './drive-art.ts'
 import { DrivePixels } from './drive-pixels.ts'
 import { Eviction } from './eviction.ts'
 import { Film } from './film.ts'
+import { FilmScene } from './film-scene.ts'
 import { createFirstNight } from './first-night.ts'
 import { createFolio } from './folio.ts'
 import { createForecourtArt } from './forecourt-art.ts'
@@ -115,8 +116,10 @@ export class Scenes extends Simulation {
     const legacy: Window & { webkitAudioContext?: typeof AudioContext } = window
     return legacy.webkitAudioContext
   }
+  readonly Icon = Icon
   readonly Workdesk: ReturnType<typeof createWorkdesk> = createWorkdesk(this)
   readonly Film = Film
+  readonly FilmScene = FilmScene
   readonly RoadArt: ReturnType<typeof createRoadArt> = createRoadArt(this)
   readonly Cockpit: ReturnType<typeof createCockpit> = createCockpit(this)
   readonly Curb: ReturnType<typeof createCurb> = createCurb(this)
@@ -194,7 +197,6 @@ export class Scenes extends Simulation {
   readonly DockRoom: ReturnType<typeof createDockRoom> = createDockRoom(this)
   readonly ConsoleDeck: ReturnType<typeof createConsoleDeck> = createConsoleDeck(this)
   readonly Masthead: ReturnType<typeof createMasthead> = createMasthead(this)
-  readonly Icon = Icon
   readonly PostArt: ReturnType<typeof createPostArt> = createPostArt(this)
   readonly PostRoom: ReturnType<typeof createPostRoom> = createPostRoom(this)
   readonly HavenArt: ReturnType<typeof createHavenArt> = createHavenArt(this)

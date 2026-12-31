@@ -1,10 +1,12 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Exposure, Frost, Metabolism } = runtime
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const play = require('./play-work.js')
-const { Academy, Blocks, Trades, Ledger, Tasks } = globalThis
+const { Academy, Blocks, Trades, Ledger, Tasks } = runtime
 const restore = (s) => JSON.parse(JSON.stringify(s))
 const zone = 8
 const ui = {

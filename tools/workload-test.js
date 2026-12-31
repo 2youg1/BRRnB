@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Workload: B, Tasks } = globalThis
+const { W } = runtime
+const { Workload: B, Tasks } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const make = () => ({ t: 8 * W.H, workload: B.create(), items: {}, eaten: [], thermalReserve: 1 })
 const keys = ['back', 'hand', 'focus']
@@ -52,14 +53,14 @@ function comparisons() {
   const chilled = run({ ...make(), chill: 72 }, 5, 11).workload
   const numb = run({ ...make(), frost: { numb: 80 } }, 5, 11).workload
   assert.ok(numb.hand > routine.hand && numb.back === routine.back)
-  const food = globalThis.Metabolism
+  const food = runtime.Metabolism
   try {
-    globalThis.Metabolism = { strain: () => 0.7 }
+    runtime.Metabolism = { strain: () => 0.7 }
     const poor = run(make(), 5, 11).workload
     assert.ok(poor.hand > routine.hand && poor.focus > routine.focus)
   } finally {
-    if (food) globalThis.Metabolism = food
-    else delete globalThis.Metabolism
+    if (food) runtime.Metabolism = food
+    else delete runtime.Metabolism
   }
   const hungry = run({ ...make(), empty: 28 }, 5, 11).workload
   const short = run({ ...make(), physio: { debt: 55 } }, 5, 11).workload

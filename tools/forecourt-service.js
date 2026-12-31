@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Forecourt, W } = runtime
 
 function command(s) {
   const p = Forecourt.board(s)

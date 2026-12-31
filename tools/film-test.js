@@ -1,6 +1,7 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Film } = runtime
 const assert = require('node:assert/strict')
-require('../game/film.js')
 
 const day = Film.profile(720)
 const night = Film.profile(0)

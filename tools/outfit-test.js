@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Provisions: P, Outfit: O, Disruption, Power } = globalThis
+const { W } = runtime
+const { Provisions: P, Outfit: O, Disruption, Power } = runtime
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const day = W.D,
   hour = W.H
@@ -255,7 +256,7 @@ function stores() {
   const request = require('./mobile-service.js').play(wired, 'charge', 'take')
   assert.equal(request.error, undefined)
   const taken = request.s
-  assert.ok(globalThis.Charging.connected(taken))
+  assert.ok(runtime.Charging.connected(taken))
   for (const id of ['d82', 'd83']) {
     const choices = O.actions(taken, id)
     assert.match(choices.find((q) => q.go.endsWith(':plug')).reason, /拔掉共享充电宝/)
@@ -300,14 +301,14 @@ function stores() {
   supply(paper, 'd59')
   supply(paper, 'd60', 2)
   try {
-    globalThis.Disruption = { ...Disruption, grid: (...args) => ({ ...Disruption.grid(...args), water: 0.25 }) }
+    runtime.Disruption = { ...Disruption, grid: (...args) => ({ ...Disruption.grid(...args), water: 0.25 }) }
     const done = go(paper, 'd60', 'brush')
     assert.equal(done.flask.sips, 1)
     assert.equal(P.qty(done, 'd60'), 1)
     blocked(done, 'd59', 'brush')
     blocked(done, 'd60', 'brush')
   } finally {
-    globalThis.Disruption = Disruption
+    runtime.Disruption = Disruption
   }
 }
 function darkPhone() {
@@ -424,7 +425,7 @@ function outlets() {
   assert.equal(high.t, near.t + (17 + 10) * 60)
   assert.equal(high.p.fullCharges, 1)
   try {
-    globalThis.Disruption = {
+    runtime.Disruption = {
       ...Disruption,
       grid: (...args) => ({ ...Disruption.grid(...args), power: 0.36, signal: 0.5 }),
     }
@@ -436,7 +437,7 @@ function outlets() {
     assert.equal(own.t, charged.t + 24 * 60)
     assert.equal(own.l.cash, charged.l.cash - 100)
   } finally {
-    globalThis.Disruption = Disruption
+    runtime.Disruption = Disruption
   }
 }
 const all = samples()

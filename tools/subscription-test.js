@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const start = W.step(W.create(2030, 'easy'), 'leave').s
 function act(s, k, tier, days) {
   const r = W.step(s, 'subscribe', k, { tier, days })
@@ -61,7 +62,7 @@ for (const days of [false, '90', NaN, 0, 6, 8, 31, 91, null, {}, []]) deny(start
 for (const k of ['bad', '__proto__', 'hasOwnProperty']) deny(start, k, 2, 30)
 for (const t of [0, 4, NaN, '01', true, null, {}]) deny(start, 'body', t, 90)
 const tariff = { ...start, pressureTable: [{ key: 'tariff', at: 0, until: W.end }] }
-if (globalThis.Pressures.has(tariff, 'tariff')) {
+if (runtime.Pressures.has(tariff, 'tariff')) {
   for (const d of [7, 30, 90])
     assert.equal(W.subscription(tariff, 'info', 1, d).amount - W.subscription(start, 'info', 1, d).amount, 300)
 }

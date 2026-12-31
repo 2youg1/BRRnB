@@ -8,7 +8,8 @@ transit_inputs = Path(__file__).with_name("transit-service.js").read_text(encodi
 
 def road_action(page):
     return page.evaluate("""()=>{const module={};
-    const require = () => {const module={};
+    const require = name => {if (name === './game.ts') return {runtime: window}
+    const module={};
     """ + transit_inputs + """
     return module.exports}
     """ + road_inputs + """

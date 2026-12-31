@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { credit } = require('../fixtures/winter.json')
-const Ledger = require('../game/ledger.js')
+const Ledger = runtime.Ledger
 const day = 86400
 
 test('授信只读此前 21 个完整日的已结毛收入', () => {
@@ -107,8 +108,8 @@ test('核对期初、现钞和电子余额，未到账与存取款不重复计�
 })
 
 test('导入前拒绝缺笔、余额异常和下笔撞号，保留旧档及可继续付款的备用进度', () => {
-  const { Slot, W } = require('../src/core.ts')
-  const { Purse } = globalThis
+  const { Slot, W } = runtime
+  const { Purse } = runtime
   const key = 'shangnanze.2030.game.2'
   const memory = new Map()
   const open = () =>

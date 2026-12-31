@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Commute: C, Dispatch, Supply, Laundry, Ledger, Disruption, Pressures } = globalThis
+const { W, Slot } = runtime
+const { Commute: C, Dispatch, Supply, Laundry, Ledger, Disruption, Pressures } = runtime
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const ui = Object.fromEntries(['label', 'line', 'note', 'row'].map((k) => [k, (...v) => v.join('|')]))
 function act(s, ...cmd) {

@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Metabolism, Moisture } = runtime
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
-const { W } = require('../src/core.ts')
-const { Pantry: P, Supply } = globalThis
+const { W } = runtime
+const { Pantry: P, Supply } = runtime
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const ui = { row: (id, ...cells) => id + cells.join(' '), line: (a, b) => a + b, note: (x) => x, label: (x) => x }

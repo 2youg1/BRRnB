@@ -1,8 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 require('./season-bot.js')
-require('../game/slot.js')
-const { W, WorldSeed, Slot, Checkout, Motorpool, Grocer } = globalThis
+const { W, WorldSeed, Slot, Checkout, Motorpool, Grocer } = runtime
 const { parse, valid, code, stream, at } = WorldSeed
 const root = parse('上南泽')
 assert.equal(root, 'BRR-6B5E-631B-B073-51F7')

@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Camp, W } = runtime
 function gesture(s, kind, minutes) {
   const c = s.campShift
   if (!c) return ['camp', kind, minutes ?? '']

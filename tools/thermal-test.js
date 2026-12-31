@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Repose } = runtime
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const Thermal = require('../game/thermal.js')
-const { W } = require('../src/core.ts')
+const Thermal = runtime.Thermal
+const { W } = runtime
 const integrated = process.argv.includes('--integrated')
 const clear = { low: -18, sky: '晴', storm: false }
 const storm = { low: -18, sky: '冻雨', storm: true }
@@ -12,7 +14,7 @@ const start = { items: { curtain: true }, t: 8 * W.H }
 const hung = { ...start, curtain: { hung: true, damp: 0 } }
 const night = (s, weather = clear, wake = 600, kind = 'park') => Thermal.plan(s, kind, weather, wake)
 
-assert.equal(globalThis.Thermal, Thermal)
+assert.equal(runtime.Thermal, Thermal)
 assert.deepEqual(night({}), { bonus: 0, late: 0, text: '', next: null })
 assert.deepEqual(night({ curtain: hung.curtain }), night({}))
 assert.deepEqual(night(start), { bonus: 0, late: 0, text: '', next: { hung: false, damp: 0 } })
@@ -92,9 +94,9 @@ const cohorts = [
 ].map((group) => ({ ...group, cold: [0, 0, 0, 0], danger: [0, 0, 0, 0], severe: 0 }))
 function traceNight(state, kind) {
   const calls = []
-  const real = globalThis.Exposure
+  const real = runtime.Exposure
   try {
-    globalThis.Exposure = {
+    runtime.Exposure = {
       ...real,
       integrate(v, api, seconds) {
         calls.push({ at: v.t, seconds, comfort: v.bedComfort })
@@ -108,7 +110,7 @@ function traceNight(state, kind) {
     if (calls.at(-1).at < state.t + q.estimate * 60) assert.ok(q.peril)
     return { ...q, calls }
   } finally {
-    globalThis.Exposure = real
+    runtime.Exposure = real
   }
 }
 let comparable = 0

@@ -1,15 +1,16 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const exchange = require('./fleet-service.js')
 
 function electric(s, next) {
-  const { Ledger } = globalThis
+  const { Ledger } = runtime
   assert(Ledger.post(s.l, 'audit', '验车备用金', 1000000, s.t))
   return exchange(s, 'm02', next)
 }
 
 if (require.main === module) {
-  const { W, Slot } = require('../src/core.ts')
+  const { W, Slot } = runtime
   function action(s, ...cmd) {
     const r = W.step(s, ...cmd)
     assert.ifError(r.error)

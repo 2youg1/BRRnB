@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Lottery, Purse } = runtime
 const assert = require('node:assert/strict')
 function mark(s) {
   const { target, cells, ready } = Lottery.numbers(s)

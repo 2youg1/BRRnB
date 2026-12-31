@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Produce, Provisions, W } = runtime
 
 const handles = (_s, cmd, a) => (cmd === 'grocer' && a === 'market') || (cmd === 'pantry' && a === 'buy')
 const plan = (cmd, _a, b) => (cmd === 'grocer' ? { key: 'market', ...b } : { key: b })

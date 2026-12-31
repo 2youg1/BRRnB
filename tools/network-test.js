@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = globalThis
+const { W } = runtime
+const { Energy, Ledger, Purse, Retrofit, Disruption, HousePower, Supply } = runtime
 const copy = (v) => JSON.parse(JSON.stringify(v))
 const start = () => W.step(W.create(2030), 'leave').s
 function step(s, ...cmd) {
@@ -12,7 +13,7 @@ function step(s, ...cmd) {
   return next.s
 }
 function mock(override = {}) {
-  globalThis.Disruption = {
+  runtime.Disruption = {
     ...Disruption,
     grid: (...args) =>
       args[2] !== undefined
@@ -134,7 +135,7 @@ try {
     assert.match(arrived.l.entries.at(-1).label, /临时加油/)
   }
 } finally {
-  globalThis.Disruption = Disruption
+  runtime.Disruption = Disruption
 }
 const city = start()
 let signal = 0,

@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Camp, Driving, W } = runtime
 
 function next(s, turn) {
   if (s.transitShift) return require('./transit-service.js').command(s)

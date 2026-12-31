@@ -1,10 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { dine } = require('./play-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/aisle.js')
-require('../game/mealchart.js')
-const { Answers, MealChart, Metabolism: M, Provisions: P, Winter, Grocer, Kitchen } = globalThis
+const { W } = runtime
+const { Answers, MealChart, Metabolism: M, Provisions: P, Winter, Grocer, Kitchen } = runtime
 const base = (tier = 0) => {
   const s = W.step(W.create(2030), 'leave').s
   s.loc = 8
@@ -106,7 +105,7 @@ for (let tier = 0; tier <= 3; tier++) {
 }
 {
   const s = base(3)
-  const old = globalThis.Metabolism
+  const old = runtime.Metabolism
   const note = '咖喱换了肉，入口还是熟悉的味道。'
   const rows = Array.from({ length: 7 }, (_, i) => ({
     ...M.chart(s).at(-1),
@@ -118,7 +117,7 @@ for (let tier = 0; tier <= 3; tier++) {
     labels: ['本地火鸡面'],
   }))
   s.t += 6 * W.D
-  globalThis.Metabolism = { ...old, chart: () => rows, advice: () => note, guidance: () => note }
+  runtime.Metabolism = { ...old, chart: () => rows, advice: () => note, guidance: () => note }
   try {
     const html = render(s, 3)
     assert.equal(count(html, /data-mc="day:/g), 7)
@@ -133,7 +132,7 @@ for (let tier = 0; tier <= 3; tier++) {
     assert.match(ask(base(), '咖喱饭换肉会腻吗？').text, /咖喱.*米饭/)
     assert.match(ask(base(), '吃腻了为什么心情差？').text, /满足感/)
   } finally {
-    globalThis.Metabolism = old
+    runtime.Metabolism = old
   }
 }
 const assertFacts = (text, n, water) => {

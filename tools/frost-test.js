@@ -1,11 +1,13 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Bench, Ledger, LocalHeat, Parking, Physiology, Repose, Supply, Tasks, Winter } = runtime
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
 const ride = require('./follow-route.js')
-const Exposure = require('../game/exposure.js')
-const { W } = require('../src/core.ts')
-const { Frost: F } = globalThis
+const Exposure = runtime.Exposure
+const { W } = runtime
+const { Frost: F } = runtime
 const H = 3600
 const winter = { temp: -26, feel: -39, rh: 72, precip: 0, gust: 10 }
 const peak = { temp: -50, feel: -64, rh: 54, precip: 0, gust: 11 }

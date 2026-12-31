@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Blocks, Streetside, Supply, Tasks } = runtime
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function step(s, ...args) {
   const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)

@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Driving, Tasks, W } = runtime
 
 module.exports = function complete(s, ...args) {
   let result = require('./follow-route.js')(s, ...args)

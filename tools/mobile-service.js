@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Mobile, W } = runtime
 const handles = (_s, cmd, a) =>
   cmd === 'charge' ||
   cmd === 'replace' ||

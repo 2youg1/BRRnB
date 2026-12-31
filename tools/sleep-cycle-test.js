@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Supply } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Physiology, Moisture, Ledger } = globalThis
+const { W } = runtime
+const { Physiology, Moisture, Ledger } = runtime
 
 function night(day, minute = 1200, seed = 2030) {
   const s = W.create(seed)

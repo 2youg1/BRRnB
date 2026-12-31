@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { W } = require('../src/core.ts')
-const { Shangnanze, Faces, Library, Provisions, Nightmail, Stories, Echoes, Blocks, Trades } = globalThis
+const { W } = runtime
+const { Shangnanze, Faces, Library, Provisions, Nightmail, Stories, Echoes, Blocks, Trades } = runtime
 
 const places = [
   /青岛|厦门|北京|天津|大连|烟台|威海|哈尔滨|长春|沈阳|石家庄|秦皇岛|唐山|济南|潍坊|连云港|上海|南京|宁波|杭州|苏州|合肥|福州|广州|深圳|珠海|武汉|成都|重庆|西安|昆明|郑州|长沙|台北|高雄/,

@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Grocer, Hydration, Metabolism, Resale, Stove } = runtime
 const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/aisle.js')
-const { Kitchen: K, Provisions: I } = globalThis
+const { W } = runtime
+const { Kitchen: K, Provisions: I } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function base(ids = [], z = 0, d = 1) {
   const s = W.step(W.create(2030), 'leave').s

@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const key = 'shangnanze.2030.game.2'
 const backup = key + '.prev'
 const pending = backup + '.import'

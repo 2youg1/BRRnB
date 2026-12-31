@@ -1,7 +1,19 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-const { basename, dirname } = require('node:path')
+const { basename, dirname, resolve } = require('node:path')
+const { registerHooks } = require('node:module')
+const { fileURLToPath } = require('node:url')
+const gameModules = []
+const imports = registerHooks({
+  load(url, context, next) {
+    if (url.startsWith('file:')) {
+      const path = fileURLToPath(url)
+      if (dirname(path) === resolve(__dirname, '../src')) gameModules.push(basename(path))
+    }
+    return next(url, context)
+  },
+})
 
 const touches = []
 for (const name of [
@@ -25,10 +37,9 @@ for (const name of [
   })
 }
 
-const { W, WorldSeed, Slot, isWorldCommand } = require('../src/core.ts')
-assert.equal(W, globalThis.W)
-assert.equal(WorldSeed, globalThis.WorldSeed)
-assert.equal(Slot, globalThis.Slot)
+const { W, WorldSeed, Slot, isWorldCommand, simulation: runtime } = require('../src/core.ts')
+const { Ledger } = runtime
+for (const name of ['W', 'WorldSeed', 'Slot']) assert.equal(Object.hasOwn(globalThis, name), false)
 const seed = WorldSeed.parse('上南泽')
 const office = W.create(seed)
 const packed = W.step(office, 'take', 'bag')
@@ -183,11 +194,10 @@ assert.equal(Slot.exportText(branch), snapshot)
 assert.deepEqual(W.step(Slot.decode(snapshot), 'eat', 'meal'), lunch)
 console.log('Simulation · branches preserve earlier meals and shared journal rows')
 
-const gameModules = Object.keys(require.cache)
-  .filter((path) => basename(dirname(path)) === 'game')
-  .map((path) => basename(path))
-const presentation = /(?:-room|-art|-pixels|^ui|^cockpit|^curb|^radio|^tracks|^ambient|^foley|^venue-views)\.js$/
-assert.ok(gameModules.includes('world.js'))
+imports.deregister()
+const presentation =
+  /(?:-room|-art|-pixels|^ui|^cockpit|^curb|^radio|^tracks|^ambient|^foley|^venue-views|^scenes|^browser)\.ts$/
+assert.ok(gameModules.includes('world.ts'))
 assert.deepEqual(
   gameModules.filter((name) => presentation.test(name)),
   []

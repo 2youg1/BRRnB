@@ -1,10 +1,12 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Bench, Frost, Hydration, Ledger, Metabolism, Supply, Tasks } = runtime
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const Exposure = require('../game/exposure.js')
+const Exposure = runtime.Exposure
 const complete = require('./play-work.js')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const H = 3600
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const fresh = () => ({
@@ -52,7 +54,7 @@ const api = {
 const care = (s, option) => assert.equal(Exposure.act(s, 'care', option, null, api), true)
 const ui = { note: (t) => t, label: (t) => t, row: (id, t, detail, fee) => [id, t, detail, fee].join(' ') }
 
-assert.equal(Exposure, globalThis.Exposure)
+assert.equal(Exposure, runtime.Exposure)
 assert.equal(Exposure.warning(fresh()), '')
 const outdoor = { ...fresh(), labor: 'outside', inside: { zone: 1, floor: 0 } }
 const sheltered = { ...fresh(), labor: 'inside' }

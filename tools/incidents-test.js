@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { schedule, weekly } = require('../game/incidents.js')
+const { schedule, weekly } = runtime.Incidents
 const types = new Set(['plow', 'tire', 'pipes', 'check', 'grid', 'detour', 'screen', 'spill', 'ramp', 'kitchen'])
 const weeklyTypes = new Set(['van', 'water', 'line', 'lot', 'paper', 'drawer', 'road'])
 const weeklyStarts = new Set()
@@ -20,8 +21,8 @@ let longest = 0
 for (let seed = 0; seed < seeds; seed++) {
   const rows = schedule(seed)
   const small = weekly(seed)
-  assert.deepEqual(rows, globalThis.Incidents.schedule(seed))
-  assert.deepEqual(small, globalThis.Incidents.weekly(seed))
+  assert.deepEqual(rows, runtime.Incidents.schedule(seed))
+  assert.deepEqual(small, runtime.Incidents.weekly(seed))
   assert.equal(small.length, 14)
   assert.ok(small[0].day >= 2 && small[0].day <= 7)
   assert.ok(small.at(-1).day >= 94 && small.at(-1).day <= 100)
@@ -94,8 +95,8 @@ console.log(
     overlaps
 )
 
-const { applies } = globalThis.Incidents
-const stories = require('../game/stories.js')
+const { applies } = runtime.Incidents
+const stories = runtime.Stories
 const unique = new Set()
 let vehicles = 0
 for (const [type, variants] of Object.entries(stories)) {

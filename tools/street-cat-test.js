@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { CatStories, Places } = runtime
 const assert = require('node:assert/strict')
 const { through } = require('./follow-route.js')
-const { W, Slot } = require('../src/core.ts')
-const { StreetCat: Cat, Provisions: P, Grocer } = globalThis
+const { W, Slot } = runtime
+const { StreetCat: Cat, Provisions: P, Grocer } = runtime
 const { H, D } = W
 const copy = (s) => structuredClone(s)
 const template = W.step(W.create(2030), 'leave').s

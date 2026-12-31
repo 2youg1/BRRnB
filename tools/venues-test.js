@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Hydration, Venues } = globalThis
+const { W, Slot } = runtime
+const { Hydration, Venues } = runtime
 function fresh(loc, hour) {
   const s = W.step(W.create(2030), 'leave').s
   const t = hour * W.H

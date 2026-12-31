@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, ForecourtRoom, Hydration, Purse, Solvency } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Energy: E, Forecourt: F, Ledger, Vendor, Power } = globalThis
+const { W, Slot } = runtime
+const { Energy: E, Forecourt: F, Ledger, Vendor, Power } = runtime
 const { command, finish } = require('./forecourt-service.js')
 const { through } = require('./follow-route.js')
 const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -243,10 +245,10 @@ deny({ ...noFunds, pumpShift: legacy.t }, 'energy', 'shift')
 const drunk = empty()
 Object.assign(drunk.metabolism, { dose: 85, drinkAt: drunk.t, ban: drunk.t + W.D })
 deny({ ...noFunds, metabolism: drunk.metabolism }, 'energy', 'shift')
-const original = globalThis.WorldSeed
+const original = runtime.WorldSeed
 let tests = 0
 try {
-  globalThis.WorldSeed = {
+  runtime.WorldSeed = {
     ...original,
     stream(...args) {
       if (args[1] === 'journey.alcohol') tests++
@@ -262,7 +264,7 @@ try {
   assert(drive.journey || drive.mode === 'end')
   assert.equal(tests, 1)
 } finally {
-  globalThis.WorldSeed = original
+  runtime.WorldSeed = original
 }
 const dry = empty()
 const line = next(dry, 'travel', '1')

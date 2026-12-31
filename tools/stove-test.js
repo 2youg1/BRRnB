@@ -1,6 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Kitchen, Provisions, Stove, Venues } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const service = require('./stove-service.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 function base(...ids) {
@@ -317,9 +319,9 @@ function interruption() {
   const s = base('n01', 'd13', 'd17')
   const a = move(s, 'hire', 'bench-1')
   const b = move(move(move(a, 'drop', 0), 'pour', 300), 'flame', 2)
-  const grid = globalThis.Disruption
+  const grid = runtime.Disruption
   try {
-    globalThis.Disruption = {
+    runtime.Disruption = {
       ...grid,
       grid(s) {
         return { ...grid.grid(s), water: 0 }
@@ -332,7 +334,7 @@ function interruption() {
     assert.equal(Provisions.qty(lost, 'n01'), 0)
     assert.equal(lost.kitchen.boxes.length, 0)
   } finally {
-    globalThis.Disruption = grid
+    runtime.Disruption = grid
   }
   const evening = base('n01')
   evening.t = 20 * W.H + 31 * 60

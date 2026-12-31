@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Laundry, W } = runtime
 
 function next(s) {
   const order = s.laundryShift

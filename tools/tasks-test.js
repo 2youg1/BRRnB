@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { DistrictTrades } = runtime
 
 const assert = require('node:assert/strict')
-const Tasks = require('../game/tasks.js')
+const Tasks = runtime.Tasks
 const { make, view, grade } = Tasks
-require('../game/district-trades.js')
 const min = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const nums = (s) => s.match(/-?\d+/g).map(Number)
 
@@ -304,8 +305,8 @@ assert.equal(modes.size, 50)
 assert.equal(positions.size, 17)
 for (const [key, v] of positions) assert.ok(v.size >= 2, key + ' has fixed answer')
 console.log(count + ' tasks verified across ' + modes.size + ' modes. All 17 new stations vary answer position.')
-const { W } = require('../src/core.ts')
-const { Bench } = globalThis
+const { W } = runtime
+const { Bench } = runtime
 function run(s, ...args) {
   const result = W.step(s, ...args)
   assert.equal(result.error, undefined, result.error)

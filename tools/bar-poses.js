@@ -1,5 +1,5 @@
 'use strict'
-const { path, rect, dot, ink, shine, ice, repeat, parts, gold, beats } = require('../game/bar-art.js')
+const { path, rect, dot, ink, shine, ice, repeat, parts, gold, beats } = require('../src/bar-art.ts')
 const shots = [
   [0, 0, 0, 13, 38, 0],
   [0, 6, -2, 11, 32, -4],

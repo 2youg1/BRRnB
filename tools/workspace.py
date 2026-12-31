@@ -87,8 +87,8 @@ def web_assets(files):
                 raise ValueError(f"unexpected runtime asset {path}")
             if not path.startswith("art/foley/"):
                 paths_to_copy.add(path)
-    foley = (ROOT / "game/foley.js").read_text(encoding="utf-8")
-    sounds = re.findall(r"""from\s+['"]\./(art/foley/[\w-]+\.mp3)['"]\s+with\s*\{\s*type\s*:\s*['"]base64['"]\s*,?\s*\}""", foley)
+    foley = (ROOT / "src/foley.ts").read_text(encoding="utf-8")
+    sounds = re.findall(r"""from\s+['"]\.\./game/(art/foley/[\w-]+\.mp3)['"]\s+with\s*\{\s*type\s*:\s*['"]base64['"]\s*,?\s*\}""", foley)
     actual = [path for path in paths if path.startswith("art/foley/")]
     if sorted(sounds) != sorted(actual):
         raise ValueError("foley imports do not match source sounds")

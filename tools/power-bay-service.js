@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { PowerBay, W } = runtime
 
 function handles(s, k, a) {
   return (

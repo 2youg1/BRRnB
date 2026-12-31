@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Trades, Bench, Dispatch, Tasks, Frost } = globalThis
+const { W } = runtime
+const { Trades, Bench, Dispatch, Tasks, Frost } = runtime
 const play = require('./play-work.js')
 const clone = (s) => JSON.parse(JSON.stringify(s))
 

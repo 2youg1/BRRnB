@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const handles = (s, cmd, z, site) =>
-  cmd === 'visit' && s.loc === Number(z) && globalThis.Shangnanze.roles[s.loc]?.[site] === 'bath'
+  cmd === 'visit' && s.loc === Number(z) && runtime.Shangnanze.roles[s.loc]?.[site] === 'bath'
 function command(s) {
-  const B = globalThis.Bath,
+  const B = runtime.Bath,
     q = B.profile(s),
     m = B.current(s, q)
   const step = (a, b) => ['bath', a, String(b ?? '')]

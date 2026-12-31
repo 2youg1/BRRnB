@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Grocer, Ledger, Pickup, Supply } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const station = require('./pickup-service.js')
-const { Platform: P, Provisions: I } = globalThis
+const { Platform: P, Provisions: I } = runtime
 const { H, D } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function at(loc = 0, t = 10 * H) {

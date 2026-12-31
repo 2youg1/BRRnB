@@ -1,10 +1,12 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Dock, Exposure, Hydration, Ledger, LocalHeat, Physiology, Winter } = runtime
 const { repair } = require('./play-service.js')
 const { dine } = require('./play-service.js')
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const { calendar } = require('../fixtures/winter.json')
 const dateOf = (day) => {
   const { year, md } = W.date((day - 1) * W.D)

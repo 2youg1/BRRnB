@@ -1,11 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
 const { layout } = require('../fixtures/winter.json')
-require('../game/cargo.js')
-require('../game/dock.js')
-const { Dock } = globalThis
-const { plan } = globalThis.Cargo
+const { Dock } = runtime
+const { plan } = runtime.Cargo
 const { survey } = require('../src/vehicle.ts')
 const { vehicleSlot } = require('../src/cargo.ts')
 
@@ -97,10 +96,10 @@ assert.throws(() => plan('toString', 'none'), RangeError)
 assert.throws(() => plan('folded', 'rear', 1, 'unknown'), RangeError)
 console.log(`Cargo: 27 reference layouts, ${verified} load attempts, 21 truck diagrams passed.`)
 function fittedCabin() {
-  const { W, Slot } = require('../src/core.ts')
+  const { W, Slot } = runtime
   const service = require('./power-bay-service.js')
   const { wiring } = require('../src/cabin/spans.ts')
-  const { Provisions, Fabrics, Retrofit, HousePower, Supply, Exposure } = globalThis
+  const { Provisions, Fabrics, Retrofit, HousePower, Supply, Exposure } = runtime
   let s = W.create(2030, 'easy')
   function act(...action) {
     const result = service.play(s, ...action)

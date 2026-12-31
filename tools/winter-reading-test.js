@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Library, Sources } = globalThis
+const { W, Slot } = runtime
+const { Library, Sources } = runtime
 
 const works = {
   k13: ['给水袋留把椅子', 2, ['热水袋', '暖手宝', '暖贴', '低温烫伤']],

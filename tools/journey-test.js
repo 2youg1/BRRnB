@@ -1,15 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/atlas-art.js')
-require('../game/atlas.js')
-require('../game/road-art.js')
-require('../game/transit-room.js')
-require('../game/cockpit.js')
-require('../game/curb.js')
-const { Journey, Atlas, AtlasArt, Tasks } = globalThis
+const { W } = runtime
+const { Journey, Atlas, AtlasArt, Tasks } = runtime
 const ui = Object.fromEntries(
   ['line', 'row', 'fee', 'note', 'primary'].map((k) => [k, (...args) => args.join(' ')])
 )
@@ -69,14 +64,14 @@ const trip = next(start, 'travel', 9)
 function roadside() {
   const j = trip.journey
   const arrival = trip.t + j.left * 60
-  const scout = globalThis.Parking.scout(trip, j.to, arrival)
+  const scout = runtime.Parking.scout(trip, j.to, arrival)
   assert.ok(scout.text)
   const visible = render(trip, 'view')
   assert.ok(visible.includes(j.via) && visible.includes(scout.text))
   assert.ok(visible.includes(W.clock(arrival) + ' 到'))
   assert.doesNotMatch(visible, /体感\s*-?\d/)
   try {
-    globalThis.W = {
+    runtime.W = {
       ...W,
       weather(s, at, z) {
         assert.ok(at !== arrival || z !== j.to, '途中不读取抵达时的目的地气象')
@@ -85,7 +80,7 @@ function roadside() {
     }
     assert.equal(render(trip, 'view'), visible)
   } finally {
-    globalThis.W = W
+    runtime.W = W
   }
   const stuck = structuredClone(trip)
   stuck.frost.load = 61
@@ -105,7 +100,7 @@ function roadside() {
 }
 roadside()
 const due = structuredClone(start)
-assert.ok(globalThis.Ledger.earn(due.l, 'road-transfer', '复检工资', 25850, trip.t + 60))
+assert.ok(runtime.Ledger.earn(due.l, 'road-transfer', '复检工资', 25850, trip.t + 60))
 const onTime = through(next, next(due, 'travel', 9))
 assert.match(render(onTime, 'curb'), /途中 · 复检工资.+\+¥258\.50/)
 assert.doesNotMatch(render(through(next, trip), 'curb'), /ra-ledger/)

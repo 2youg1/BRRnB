@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Charging, Clinic, Conditioning, Grocer, Kitchen, Library, Metabolism, Platform, Winter } = runtime
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Answers: A, Provisions: I } = globalThis
+const { W } = runtime
+const { Answers: A, Provisions: I } = runtime
 const seed = W.step(W.create(2030), 'leave')
 assert.equal(seed.error, undefined)
 const base = () => {

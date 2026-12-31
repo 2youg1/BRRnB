@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Kitchen, Stove, W } = runtime
 const go = (a, b = '') => ['kitchen', a, String(b)]
 function handles(s, cmd, a) {
   return (

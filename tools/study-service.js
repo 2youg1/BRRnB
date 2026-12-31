@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Study, W } = runtime
 function visit(s, step, id = Study.picks(s)[0]) {
   const go = (a, b = '') => {
     s = step(s, 'study', a, b)

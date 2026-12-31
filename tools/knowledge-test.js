@@ -1,9 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
 require('./season-bot.js')
-require('../game/slot.js')
-const { W, WorldSeed, Answers, AskDesk, Library, Slot } = globalThis
+const { W, WorldSeed, Answers, AskDesk, Library, Slot } = runtime
 function step(s, ...args) {
   const r = args[0] === 'walk' ? require('./transit-service.js').play(s, ...args) : W.step(s, ...args)
   assert.equal(r.error, undefined, args.join('/') + ' ' + r.error)

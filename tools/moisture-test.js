@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { CabinAir } = runtime
 const { launder } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Fabrics, Moisture: M } = globalThis
+const { W } = runtime
+const { Fabrics, Moisture: M } = runtime
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const ui = {

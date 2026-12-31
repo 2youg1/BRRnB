@@ -1,11 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/atlas-art.js')
-require('../game/atlas.js')
-require('../game/road-art.js')
-require('../game/cockpit.js')
-const { Atlas, RoadArt } = globalThis
+const { W } = runtime
+const { Atlas, RoadArt } = runtime
 
 function tags(s, from, to) {
   const weather = W.weather(s, s.t, to)

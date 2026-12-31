@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Frost, Garage, Places, Supply, Transit, Venues } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Hike: H } = globalThis
+const { W, Slot } = runtime
+const { Hike: H } = runtime
 const transit = require('./transit-service')
 const base = W.step(W.create(2030), 'leave').s
 function start(loc = 7, minute = 1140, day = 1) {

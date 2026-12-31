@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Garage, Motorpool, Motors, TestTrack, W } = runtime
 const assert = require('node:assert/strict')
 function run(s, ...args) {
   const r = W.step(s, ...args)

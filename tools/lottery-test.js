@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Garage, Grocer, Ledger, Supply } = runtime
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Lottery: L } = globalThis
+const { W } = runtime
+const { Lottery: L } = runtime
 const travel = require('./follow-route.js')
 const { play, mark, next } = require('./lottery-service.js')
 const copy = structuredClone

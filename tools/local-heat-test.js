@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, CheckupView, Complications, Supply } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-require('../game/checkup-view.js')
-const { LocalHeat: L, Frost, Exposure, Clinic, Provisions } = globalThis
+const { W, Slot } = runtime
+const { LocalHeat: L, Frost, Exposure, Clinic, Provisions } = runtime
 const { D, H } = W
 const json = (s) => JSON.parse(JSON.stringify(s))
 const api = { assert: assert.ok, note() {} }
@@ -131,15 +132,15 @@ function stock() {
   deny(empty, 'heatkit', 'power', 'cell')
   const damp = { ...source, cabin: { ...source.cabin, port: 65 } }
   for (const kind of ['cell', 'shop']) assert.match(deny(damp, 'heatkit', 'power', kind), /潮/)
-  const network = globalThis.Disruption
+  const network = runtime.Disruption
   try {
     for (const key of ['power', 'water']) {
-      globalThis.Disruption = { ...network, grid: (s) => ({ ...network.grid(s), [key]: 0 }) }
+      runtime.Disruption = { ...network, grid: (s) => ({ ...network.grid(s), [key]: 0 }) }
       deny(both, 'heatkit', 'fill', 'shop')
       if (key === 'power') deny(both, 'heatkit', 'power', 'shop')
     }
   } finally {
-    globalThis.Disruption = network
+    runtime.Disruption = network
   }
   return both
 }

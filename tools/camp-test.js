@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { CabinAir, Power, Supply } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const { mirrorReadings, guideRails } = require('../src/parking.ts')
 const { play, gesture } = require('./camp-driver.js')
-const { Camp, Parking, Moisture, Energy, Garage, Metabolism } = globalThis
+const { Camp, Parking, Moisture, Energy, Garage, Metabolism } = runtime
 const json = (s) => JSON.parse(JSON.stringify(s))
 function night(seed = 2030, loc = 2, day = 1, hour = 22) {
   const s = W.step(W.create(seed), 'leave').s

@@ -1,8 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/kitbag.js')
-const { Places, Answers, AskDesk, Kitbag, Provisions, Metabolism } = globalThis
+const { W } = runtime
+const { Places, Answers, AskDesk, Kitbag, Provisions, Metabolism } = runtime
 function step(s, ...args) {
   const before = structuredClone(s)
   const r = require('./waterpost-service.js').play(s, ...args)

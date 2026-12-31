@@ -1,13 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Admission, Avenue, Energy, Icon, Moisture, Repose } = runtime
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-require('../game/icons.js')
-require('../game/desk.js')
-require('../game/checkup-view.js')
-require('../game/kitbag.js')
-for (const file of ['slot', 'folio', 'logbook']) require('../game/' + file + '.js')
-const { Ledger, Folio, Kitbag: K } = globalThis
+const { W, Slot } = runtime
+const { Ledger, Folio, Kitbag: K } = runtime
 const office = W.create(2030)
 const city = W.step(office, 'leave').s
 const fixture = (day, hour, z, source = city) => {
@@ -120,7 +117,7 @@ for (const day of [2, 65]) {
   assert.ok(observed.includes(W.sleepPlan(s, 'heat').heatNote))
   assert.ok(observed.indexOf('sleep:park') < observed.indexOf('sleep:heat'))
   try {
-    globalThis.W = {
+    runtime.W = {
       ...W,
       sleepPlan(...args) {
         const p = W.sleepPlan(...args)
@@ -139,7 +136,7 @@ for (const day of [2, 65]) {
     }
     assert.ok(view(s, 'rest') === observed, '切换后台预演不应改变界面')
   } finally {
-    globalThis.W = W
+    runtime.W = W
   }
 }
 for (const hours of [8, 13, 21])

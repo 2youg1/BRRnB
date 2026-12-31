@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Frost, Parking, Power, Resale, Solvency } = runtime
 const { through } = require('./follow-route.js')
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Garage: G, Motorpool: M, Energy: E, Ledger: L } = globalThis
+const { W } = runtime
+const { Garage: G, Motorpool: M, Energy: E, Ledger: L } = runtime
 const seeds = process.argv.includes('--full') ? [2030, 22, 449, 1001] : [2030]
 const names = [...Array.from({ length: 20 }, (_, i) => M.key(i)), 'thin', 'long', 'insulated']
 const methods = ['buy', 'finance2', 'finance3', 'finance4']

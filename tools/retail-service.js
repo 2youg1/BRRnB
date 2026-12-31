@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Retail, W } = runtime
 function handles(_s, cmd, a, b) {
   return (
     (cmd === 'buy' && b !== 'online') ||

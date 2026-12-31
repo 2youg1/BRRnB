@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { CabinAir, Camp, Ledger, Retrofit, W } = runtime
 const assert = require('node:assert/strict')
 const { lastOrder, step } = require('./last-order-service.js')
 const { gesture } = require('./camp-driver.js')

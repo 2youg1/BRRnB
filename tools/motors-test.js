@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Purse, Solvency, TestTrack } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const { transact, drive: around, probe } = require('./motors-service.js')
-const { Garage: G, Motorpool: M, Motors: Y, Ledger: L } = globalThis
+const { Garage: G, Motorpool: M, Motors: Y, Ledger: L } = runtime
 const ride = require('./follow-route.js')
 const copy = (x) => JSON.parse(JSON.stringify(x))
 const city = () => W.step(W.create(2030), 'leave').s

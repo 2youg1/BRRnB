@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Fabrics, Supply, Winter } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Platform: P, Provisions: I, Grocer: G } = globalThis
+const { W, Slot } = runtime
+const { Platform: P, Provisions: I, Grocer: G } = runtime
 const roundtrip = (s) => JSON.parse(JSON.stringify(s))
 function at(z = 0, d = 1, h = 10) {
   const s = W.step(W.create(2030), 'leave').s

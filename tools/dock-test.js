@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Driving, Fabrics, Habits, Kitchen, Ledger, Metabolism, Provisions } = runtime
 const stove = require('./stove-service.js')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Dock, Cargo, Hydration, Tasks, Garage } = globalThis
+const { W, Slot } = runtime
+const { Dock, Cargo, Hydration, Tasks, Garage } = runtime
 const { command, finish } = require('./dock-service.js')
 const V = require('../src/cabin/layout.ts')
 const { fitDeck, gearConflict } = require('../src/fit-space.ts')

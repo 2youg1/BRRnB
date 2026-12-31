@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, Purse, Supply } = runtime
 const assert = require('node:assert/strict')
 const bank = require('./teller-service.js')
-const { W } = require('../src/core.ts')
-const { Teller: R, Ledger: L } = globalThis
+const { W } = runtime
+const { Teller: R, Ledger: L } = runtime
 const { D, H } = W
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function branch(t = 12 * H, loc = 3, savings = 680) {

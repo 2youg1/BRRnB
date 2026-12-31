@@ -1,9 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger } = runtime
 const { transact } = require('./motors-service.js')
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Hydration, Metabolism, Journey, Provisions } = globalThis
+const { W, Slot } = runtime
+const { Hydration, Metabolism, Journey, Provisions } = runtime
 const { H, D } = W
 const saved = (s) => Slot.read(JSON.stringify(s)).state
 function base(seed = 2030, hour = 18, loc = 2) {

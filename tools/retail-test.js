@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Supply } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const helper = require('./retail-service.js')
-const { Retail: R, Grocer: G, Provisions: P } = globalThis
+const { Retail: R, Grocer: G, Provisions: P } = runtime
 const { H, D } = W
 const home = W.step(W.create(2030), 'leave').s
 function at(loc = 0, t = 18 * H) {

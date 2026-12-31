@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { W } = runtime
 
 function command(s) {
   if (s.hikeShift) {
@@ -7,7 +9,7 @@ function command(s) {
     return ['hike', 'move', [serial, node === 1 ? (far ? 0 : 3) : 1, 100].join('.')]
   }
   const u = s.transitShift
-  const T = globalThis.Transit
+  const T = runtime.Transit
   switch (u.phase) {
     case 'street': {
       const c = T.crossing(s)

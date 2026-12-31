@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Garage } = runtime
 
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Produce: P, Grocer: G, Pantry, Provisions: I, Supply } = globalThis
+const { W, Slot } = runtime
+const { Produce: P, Grocer: G, Pantry, Provisions: I, Supply } = runtime
 const helper = require('./produce-service.js')
 const { transact } = require('./motors-service.js')
 const { H, D } = W

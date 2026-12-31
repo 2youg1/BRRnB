@@ -1,10 +1,12 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, Solvency } = runtime
 const { transact } = require('./motors-service.js')
 
 const assert = require('node:assert/strict')
 const { play } = require('./teller-service.js')
-const { W } = require('../src/core.ts')
-const { Ledger: L, Garage: G } = globalThis
+const { W } = runtime
+const { Ledger: L, Garage: G } = runtime
 const { D, H } = W
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const initial = (seed) => W.step(W.create(seed, 'start', false, { savings: 680, months: 0 }), 'leave').s

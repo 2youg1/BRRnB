@@ -1,10 +1,11 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const stove = require('./stove-service.js')
 const bay = require('./power-bay-service.js')
 const { transact } = require('./motors-service.js')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Power, CabinAir, Charging, HousePower, Supply, Kitchen, Provisions, Garage } = globalThis
+const { W, Slot } = runtime
+const { Power, CabinAir, Charging, HousePower, Supply, Kitchen, Provisions, Garage } = runtime
 const clone = (s) => JSON.parse(JSON.stringify(s))
 const stored = (s) => s.retrofit.power * 18000 + s.cabinAir.credit
 function step(s, ...args) {

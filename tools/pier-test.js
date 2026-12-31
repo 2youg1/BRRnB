@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Mixology: M, Venues, Hydration } = globalThis
+const { W, Slot } = runtime
+const { Mixology: M, Venues, Hydration } = runtime
 const { H, D } = W
 function base(loc = 2, t = 18 * H, seed = 2030) {
   const s = W.step(W.create(seed), 'leave').s

@@ -1,6 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { HousePower } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const { play } = require('./camp-driver.js')
 const { through } = require('./follow-route.js')
 const { dine } = require('./play-service.js')

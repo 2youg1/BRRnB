@@ -1,6 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Frost, Haven, Supply, Winter } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function input(s, ...args) {
   const before = copy(s)

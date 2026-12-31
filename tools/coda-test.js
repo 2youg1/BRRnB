@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { W } = require('../src/core.ts')
-const { Coda: C, Garage, Benefits } = globalThis
+const { W } = runtime
+const { Coda: C, Garage, Benefits } = runtime
 const ui = {
   line: (k, n) => '<p>' + k + ' ' + n + '</p>',
   act: (go, text) => '<button data-go="' + go + '">' + text + '</button>',

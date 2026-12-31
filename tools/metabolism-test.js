@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Habits, Kitchen } = runtime
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { Metabolism: M, Provisions: P } = globalThis
+const { W } = runtime
+const { Metabolism: M, Provisions: P } = runtime
 const { H, D } = W
 const base = () => W.step(W.create(2030), 'leave').s
 const clone = (s) => JSON.parse(JSON.stringify(s))
@@ -224,7 +226,7 @@ function week() {
   }
 }
 function observations() {
-  const C = globalThis.Conditioning
+  const C = runtime.Conditioning
   const fresh = W.step(base(), 'wait', 180).s
   const note = (s, tier, name) => W.measurements(s, tier).find((r) => r.name === name)
   const first = M.observe(fresh, 3)

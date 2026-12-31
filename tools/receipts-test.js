@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Garage, Motors, Solvency, Forecourt, Energy, Inn } = globalThis
+const { W, Slot } = runtime
+const { Garage, Motors, Solvency, Forecourt, Energy, Inn } = runtime
 const { through } = require('./follow-route.js')
 const { command, finish } = require('./forecourt-service.js')
 const { transact } = require('./motors-service.js')

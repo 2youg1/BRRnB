@@ -1,7 +1,7 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
-require('../game/provisions.js')
-const { FoodLabels, Provisions } = globalThis
+const { FoodLabels, Provisions } = runtime
 const item = Provisions.item
 const facts = (id) => item(id).nutrients
 const portion = (entry, nutrients = entry.nutrients) =>

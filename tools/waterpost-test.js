@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Ledger, Places, Purse, Supply, Winter } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { Waterpost: R, Hydration: Y, Provisions: P } = globalThis
+const { W, Slot } = runtime
+const { Waterpost: R, Hydration: Y, Provisions: P } = runtime
 const helper = require('./waterpost-service.js')
 const { H, D } = W
 const save = (s) => Slot.decode(JSON.stringify(s))

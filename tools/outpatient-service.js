@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Outpatient, W } = runtime
 function handles(_s, cmd, a) {
   return (
     (cmd === 'checkup' && ['visit', 'take', 'lab', 'review', 'fill', 'burn'].includes(a)) ||

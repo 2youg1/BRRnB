@@ -1,9 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Blocks, Workdesk, Workload } = runtime
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/workdesk.js')
-const { Trades: T, Dispatch: D } = globalThis
+const { W } = runtime
+const { Trades: T, Dispatch: D } = runtime
 
 function step(s, ...args) {
   const r = W.step(s, ...args)
@@ -137,7 +138,7 @@ assert.equal(posts.size, T.all.length)
 try {
   const depot = at(2030)
   for (const snow of [false, true]) {
-    globalThis.W = {
+    runtime.W = {
       ...W,
       weather: () => ({ sky: snow ? '大雪' : '多云' }),
       forecast: () => ({ sky: snow ? '晴' : '小雪', storm: !snow }),
@@ -145,7 +146,7 @@ try {
     assert.equal(Workdesk.depot(depot).includes('wd-flurry'), snow)
   }
 } finally {
-  globalThis.W = W
+  runtime.W = W
 }
 const end = at(17, 0, 99, 480)
 const lock = W.orders(end).find((a) => a.type === 'lock' && a.from === 0)

@@ -1,8 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
 const assert = require('node:assert/strict')
 const dine = require('./galley-service.js')
-const { W, Slot, WorldSeed } = require('../src/core.ts')
-const { Galley: G, Winter } = globalThis
+const { W, Slot, WorldSeed } = runtime
+const { Galley: G, Winter } = runtime
 const { H, D } = W
 const origin = W.step(W.create(2030), 'leave').s
 function base(t = 12 * H, loc = 1) {

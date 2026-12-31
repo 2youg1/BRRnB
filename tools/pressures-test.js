@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Dispatch, Market, Parking, Pressures, Supply, Winter } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const P = Pressures,
   { D, H } = W,
   keys = Object.keys(P.types)

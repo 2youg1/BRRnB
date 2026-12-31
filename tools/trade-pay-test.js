@@ -1,13 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Atlas, Bench, Blocks, Dispatch, Market, Town, Workdesk } = runtime
 
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-require('../game/icons.js')
-require('../game/atlas-art.js')
-require('../game/atlas.js')
-require('../game/town.js')
-require('../game/workdesk.js')
-const { Trades: T } = globalThis
+const { W } = runtime
+const { Trades: T } = runtime
 const ui = {
   act: () => '',
   row: (id, t, d, v) => id + '=' + v + '|',

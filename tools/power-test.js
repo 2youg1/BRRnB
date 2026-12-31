@@ -1,7 +1,8 @@
 'use strict'
+const { runtime } = require('./game.ts')
 
 const assert = require('node:assert/strict')
-const Power = require('../game/power.js')
+const Power = runtime.Power
 const clone = (p) => JSON.parse(JSON.stringify(p))
 
 function initialAndCold() {

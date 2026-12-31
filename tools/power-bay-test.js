@@ -1,7 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { CabinAir } = runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
-const { PowerBay: P, Cargo, Dock, Motorpool, HousePower, Energy, Garage, Ledger, Supply } = globalThis
+const { W, Slot } = runtime
+const { PowerBay: P, Cargo, Dock, Motorpool, HousePower, Energy, Garage, Ledger, Supply } = runtime
 const service = require('./power-bay-service.js')
 const dock = require('./dock-service.js')
 const { transact } = require('./motors-service.js')

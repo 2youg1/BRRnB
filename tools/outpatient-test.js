@@ -1,6 +1,9 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Benefits, Clinic, Conditioning, Ledger, LocalHeat, Outpatient, Places, Rhinitis, Supply, Venues } =
+  runtime
 const assert = require('node:assert/strict')
-const { W, Slot } = require('../src/core.ts')
+const { W, Slot } = runtime
 const { command, play } = require('./outpatient-service.js')
 const O = Outpatient
 function patient(loc = 19, seed = 2036) {

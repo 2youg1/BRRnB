@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Workshop } = runtime
 module.exports = (s) => {
   const p = s.workshopShift
   if (!p) return ['inspect']

@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Metabolism, Palate, Tasks } = runtime
 const { dine } = require('./play-service.js')
 
 const assert = require('node:assert/strict')
-const P = require('../game/physiology.js')
+const P = runtime.Physiology
 const H = 3600
 const copy = (s) => JSON.parse(JSON.stringify(s))
 const fresh = () => ({
@@ -210,7 +212,6 @@ assert.equal(P.care(all, 'wait', null, null, api), false)
 assert.deepEqual(saved, all)
 assert.deepEqual(run(all, 8, true), run(saved, 8, true))
 
-require('../game/metabolism.js')
 const menu = fresh()
 for (let i = 0; i < 18; i++) {
   Metabolism.ingest(menu, '便当')
@@ -300,7 +301,7 @@ console.log('连续十四晚各睡 8、6、4 小时后的积欠', debts)
 console.log('身体量表、环境、趋势、非线性恢复与动作验证通过')
 
 if (process.argv.includes('--integrated')) {
-  const { W } = require('../src/core.ts')
+  const { W } = runtime
   let s = W.create(2030)
   const act = (...args) => {
     const step = W.step(s, ...args)

@@ -1,4 +1,6 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { ConsoleDeck, htmlText } = runtime
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const { readFileSync } = require('node:fs')
@@ -6,9 +8,7 @@ const { join } = require('node:path')
 const dir = join(__dirname, '..')
 const spec = require('../fixtures/score.json')
 const meters = require('../fixtures/audio-checks.json')
-require('../game/tracks.js')
-require('../game/console-deck.js')
-const { Tracks } = globalThis
+const { Tracks } = runtime
 const credits = ConsoleDeck.credits({ I: () => '' })
 const listings = [
   ...credits.matchAll(/<details class="cd-track"><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g),
@@ -83,7 +83,7 @@ for (const [i, t] of Tracks.entries()) {
 }
 console.log('OST files verified', Tracks.length, 'tracks', total.toFixed(3), 'seconds')
 
-const { W } = require('../src/core.ts')
+const { W } = runtime
 const handlers = {}
 let storage = null
 const decks = []
@@ -153,11 +153,11 @@ const wait = async (ms = 4000) => {
   decks.at(-1)?.events.timeupdate()
   await Promise.resolve()
 }
+let Radio
 function init() {
-  const m = require.resolve(join(dir, 'game', 'radio.js'))
-  delete require.cache[m]
-  require(m)
-  return globalThis.Radio
+  const { createRadio } = require('../src/radio.ts')
+  Radio = createRadio(runtime)
+  return Radio
 }
 function update(w, over = {}) {
   const snapshot = JSON.stringify(w)
@@ -282,8 +282,8 @@ async function run() {
   click('toggle')
   await wait()
   assert.ok(radio.status().playing)
-  const original = globalThis.Coda
-  globalThis.Coda = { key: (state) => state.cause }
+  const original = runtime.Coda
+  runtime.Coda = { key: (state) => state.cause }
   click('mode-0')
   await wait()
   const prior = radio.status().id
@@ -368,7 +368,7 @@ async function run() {
   click('toggle')
   await wait()
   assert(radio.status().playing)
-  globalThis.Coda = original
+  runtime.Coda = original
   radio.enable(false)
   assert.ok(decks.every((d) => d.paused))
   const next = init()

@@ -1,8 +1,10 @@
 'use strict'
+const { runtime } = require('./game.ts')
+const { Admission, Streetside } = runtime
 const { through } = require('./follow-route.js')
 const assert = require('node:assert/strict')
-const { W } = require('../src/core.ts')
-const { AskDesk, Answers, AIAccount } = globalThis
+const { W } = runtime
+const { AskDesk, Answers, AIAccount } = runtime
 const copy = (s) => JSON.parse(JSON.stringify(s))
 function step(s, ...args) {
   const before = copy(s)
