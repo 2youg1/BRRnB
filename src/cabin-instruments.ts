@@ -86,7 +86,7 @@ export function dial(remaining: number) {
   return `<span class="cg-dial" aria-hidden="true" style="--angle:${degrees}deg">
     <svg viewBox="0 0 80 68" fill="currentColor"><g stroke="currentColor" stroke-width="1.5">${heatTicks}</g>
     <text x="8" y="61">0</text><text x="18" y="16">5</text><text x="55" y="16">10</text><text x="64" y="61">15</text></svg>
-    <i></i></span>${remaining > 0 ? '回零' : '拧到 15 分'}`
+    <i></i></span>`
 }
 
 export const vanMark =

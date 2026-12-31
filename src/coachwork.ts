@@ -49,7 +49,22 @@ export interface VehicleRenderer {
   change(next: Motion): void
   dispose(): void
 }
-export type CabinStage = HTMLElement & { preview?: import('./fit-space').FitItem }
+export type Contact = ReturnType<typeof import('./angles').cast>
+export type ContactPoint = Contact['at']
+export type CabinStage = HTMLElement & {
+  preview?: import('./fit-space').FitItem
+  hand?: {
+    point(hit: Contact): void
+    hold(hit: Contact, pointer: PointerEvent): boolean
+    turn(): void
+    lift(): void
+    project(): void
+  }
+  view?: {
+    find(handle: string): ContactPoint | undefined
+    aim(): void
+  }
+}
 export type EngineScript = HTMLScriptElement & { buildVehicle?: () => VehicleRenderer }
 
 export const unit = cellCm / 100

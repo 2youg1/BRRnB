@@ -281,7 +281,6 @@ export function cast(camera: Camera, solids: readonly CoachSolid[], x: number, y
   }
 }
 
-export type Search = { handle: string; at?: { x: number; y: number } }
 export function visibleGrip(camera: Camera, solids: readonly CoachSolid[], handle: string) {
   const { eyePos, viewForward, viewRight, viewUp, kx, ky, shiftX, shiftY, ortho } = camera
   const area = ({ half: [a, b, c] }: CoachSolid) => a * b + a * c + b * c
