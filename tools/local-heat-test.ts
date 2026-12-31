@@ -1,6 +1,5 @@
 import { isWorldCommand } from '../src/commands.ts'
-import { required, sleepPlan } from './service.ts'
-import { jsonCopy as json, rawStep, restored } from './service.ts'
+import { required, sleepPlan, jsonCopy as json, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as retail from './retail-service.ts'
@@ -163,13 +162,13 @@ function devices(s: State) {
   deny(strong, 'heatkit', 'palm', 'high')
   const off = use(strong, 'stop:all')
   assert.equal(L.effect(off).bonus, 0)
-  assert.equal(required(off.localHeat).cell, required(required(s.localHeat).cell) - 120)
+  assert.equal(required(off.localHeat).cell, required(s.localHeat?.cell) - 120)
   const timed = run(strong, 'wait', 60)
   assert.equal(required(timed.localHeat).mode, 0)
-  assert.equal(required(timed.localHeat).cell, required(required(s.localHeat).cell) - 50 * 60)
+  assert.equal(required(timed.localHeat).cell, required(s.localHeat?.cell) - 50 * 60)
   assert.ok(!L.effect(timed).bonus)
   const refilled = use(timed, 'power:shop')
-  assert.equal(required(refilled.localHeat).cell, required(required(timed.localHeat).cell) + 2 * H)
+  assert.equal(required(refilled.localHeat).cell, required(timed.localHeat?.cell) + 2 * H)
   const p = use(s, 'patch:wear')
   const at = (m: number) => L.effect(p, s.t + m * 60).bonus
   assert.ok(at(0) === 0 && at(3) < at(15) && at(15) < at(30) && at(30) < 3)
@@ -277,7 +276,7 @@ function clinic(s: State) {
   const owed = json(s)
   const jump = required(Benefits.status(owed).next) + 10 * H - owed.t
   owed.t += jump
-  required(required(owed.localHeat).wound).at += jump
+  required(owed.localHeat?.wound).at += jump
   required(owed.localHeat).at = owed.lastMeal = owed.lastRest = owed.t
   Supply.tick(owed)
   assert.equal(Benefits.status(owed).balance, 1000)

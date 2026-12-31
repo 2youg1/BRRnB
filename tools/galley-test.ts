@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { rawStep } from './service.ts'
+import { required, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import dine from './galley-service.ts'
@@ -150,7 +149,7 @@ assert.equal(Slot.decode(JSON.stringify({ ...loaded, loc: 3 })), null)
 reject(loaded, 'galley', 'lay', 'right.eel~100')
 reject(loaded, 'galley', 'lift', 'left~0')
 const scorched = cook(loaded, 'fire:left fire:left fire:left')
-assert.ok(G.burnt(required(required(stove(scorched)).pans[0])))
+assert.ok(G.burnt(required(stove(scorched)?.pans[0])))
 reject(scorched, 'galley', 'flip', 'left~10')
 const clean = cook(scorched, 'clean:left')
 assert.equal(required(stove(clean)).remade, 1)
@@ -327,7 +326,7 @@ for (const main of G.mains) {
     assert.ok(Slot.read(JSON.stringify(r.s)).state)
     assert.equal(required(r.s.eaten.at(-1)).label, d.meal.name)
     assert.equal(required(r.s.eaten.at(-1)).full, true)
-    assert.ok(required(required(r.s.palate).at(-1)).parts.大米)
+    assert.ok(required(r.s.palate?.at(-1)).parts.大米)
     assert.equal(first.l.cash - r.s.l.cash, d.fee * 100)
     assert.equal(r.s.t - first.t, d.min * 60)
   }

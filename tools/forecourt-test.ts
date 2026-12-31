@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone, rawStep } from './service.ts'
+import { required, jsonCopy as clone, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import { command, finish } from './forecourt-service.ts'
@@ -145,7 +144,7 @@ for (const [a, b] of [
   ['flow', Array<string>(15).fill('2.2').join(',')],
 ] as const)
   refuse(paid, a, b)
-tainted(paid, (_, o) => (required(required(o).steps.at(-1))[1] = '27'))
+tainted(paid, (_, o) => (required(o?.steps.at(-1))[1] = '27'))
 tainted(paid, (_, o) => (required(o).txn = 'pay999'))
 const quarter = act(paid, 'flow', '2.25')
 assert.equal(required(quarter.tank).raw, v.raw + 1000)
@@ -275,7 +274,7 @@ try {
 const dry = empty()
 const line = next(dry, 'travel', '1')
 assert(!line.journey)
-tainted(line, (_, o) => required(required(required(o).route).energy).to++)
+tainted(line, (_, o) => required(o?.route?.energy).to++)
 tainted(line, (_, o) => (required(o).to = 2))
 const auth = reach(line, 'flow')
 const zero = finish(act(auth, 'stop'), next)
@@ -362,14 +361,11 @@ assert(!returned.loaded && required(returned.job).id === id.id)
 const rerun = reach(next(returned, 'load'), 'exit')
 const parked = act(rerun, 'park')
 assert(!parked.loaded)
-assert.equal(
-  parked.l.cash,
-  returned.l.cash - required(required(rerun.forecourtShift).route).energy.purchase * 100
-)
+assert.equal(parked.l.cash, returned.l.cash - required(rerun.forecourtShift?.route).energy.purchase * 100)
 const loading = advance(rerun)
 assert(loading.loaded && required(loading.job).pumpTicket)
 assert.equal(loading.l.cash, rerun.l.cash)
-assert.equal(required(loading.tank).raw, required(required(rerun.forecourtShift).route).energy.to)
+assert.equal(required(loading.tank).raw, required(rerun.forecourtShift?.route).energy.to)
 tainted(loading, (s: State) => Object.assign(required(s.job), { pumpTicket: 'pay999' }))
 const licensed = next(
   { ...empty(), subs: { shop: { tier: 1, until: W.D * 7 }, jobs: { tier: 1, until: W.D * 7 } } },
@@ -382,7 +378,7 @@ const freight = reach(next(licensed, 'vendor', 'start', 'freight'), 'flow')
 assert(!required(freight.vendor).shift)
 assert.equal(Solvency.position(freight).liquid, licensed.l.cash)
 assert.equal(freight.l.cash, licensed.l.cash - q.fee * 100)
-tainted(freight, (_, o) => required(required(o).booking).q.to++)
+tainted(freight, (_, o) => required(o?.booking).q.to++)
 const rejected = finish(act(freight, 'stop'), next)
 assert.equal(rejected.l.cash, licensed.l.cash)
 const pickedUp = finish(freight, next)

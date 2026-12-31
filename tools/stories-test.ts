@@ -1,13 +1,12 @@
 import type { Incident } from '../src/incidents'
 import type { MajorType } from '../src/stories'
-import { required } from './service.ts'
+import { required, jsonCopy as restore } from './service.ts'
 import { runtime } from './game.ts'
 import { repair } from './play-service.ts'
 import { dine } from './play-service.ts'
 import { launder } from './play-service.ts'
 import assert from 'node:assert/strict'
 import playWork from './play-work.ts'
-import { jsonCopy as restore } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 
 const { W } = runtime

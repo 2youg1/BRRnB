@@ -1,7 +1,5 @@
-'use strict'
-
-const assert = require('node:assert/strict')
-const { inspect } = require('./ui-lint.ts')
+import assert from 'node:assert/strict'
+import { inspect } from './ui-lint.ts'
 assert.deepEqual(inspect('test.html', '<span>信任 75/100</span>'), [1])
 assert.deepEqual(inspect('test.css', "b::after {\n  content: '耐心 +5 点';\n}"), [2])
 assert.deepEqual(inspect('test.css', 'b::after { content: attr(data-value) "/100" }'), [1])

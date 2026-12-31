@@ -1,10 +1,7 @@
-import { required } from './service.ts'
-import { restored as restoreSave } from './service.ts'
+import { required, restored as restoreSave, jsonCopy as clone, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as service from './stove-service.ts'
-import { jsonCopy as clone } from './service.ts'
-import { rawStep } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Kitchen, Provisions, Stove, Venues } = runtime
 const { W } = runtime

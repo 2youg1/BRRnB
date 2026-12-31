@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone } from './service.ts'
+import { required, jsonCopy as clone } from './service.ts'
 import { runtime } from './game.ts'
 import { dine } from './play-service.ts'
 import assert from 'node:assert/strict'
@@ -201,11 +200,8 @@ assert.deepEqual(
 )
 assert.ok(required(q1.price) >= 500000)
 assert.equal(q1.principal, Math.ceil((required(q1.price) - required(q1.net)) / 2))
-assert.equal(required(required(first.garage).loan).principal, q1.principal)
-assert.equal(
-  required(required(first.garage).loan).fee + required(q1.upfront),
-  Math.round((required(q1.gap) * 7) / 100)
-)
+assert.equal(required(first.garage?.loan).principal, q1.principal)
+assert.equal(required(first.garage?.loan).fee + required(q1.upfront), Math.round((required(q1.gap) * 7) / 100))
 assert.equal(first.l.cash, cash1 + q1.cash)
 assert.equal(G.debt(first), q1.principal + required(q1.fee))
 
@@ -304,7 +300,7 @@ const expired = start()
 act(expired, 'list')
 assert.throws(() => act(expired, 'list'), /挂牌/)
 assert.equal(G.quote(expired, 'offer'), null)
-waitUntil(expired, required(required(expired.garage).ad).until)
+waitUntil(expired, required(expired.garage?.ad).until)
 assert.equal(required(expired.garage).ad, null)
 assert.equal(G.quote(expired, 'offer'), null)
 act(expired, 'list')
@@ -322,12 +318,12 @@ assert.equal(G.odometer(offer), 184683)
 assert.equal(required(offer.garage).distance, 63.5)
 assert.equal(required(offer.garage).driven, 188)
 assert.ok(G.valid(offer))
-waitUntil(offer, required(required(offer.garage).ad).at)
+waitUntil(offer, required(offer.garage?.ad).at)
 assert.ok(required(G.quote(offer, 'offer')).cash > required(G.quote(offer, 'sell')).cash)
 const bid = required(G.quote(offer, 'offer')).cash
 assert.equal(
   required(G.quote(offer, 'offer')).commission,
-  Math.round(required(required(G.quote(offer, 'offer')).gross) / 10)
+  Math.round(required(G.quote(offer, 'offer')?.gross) / 10)
 )
 offer.odor = 2
 assert.equal(required(G.quote(offer, 'offer')).cash, bid - 13500)
@@ -349,14 +345,14 @@ const invalid = [
     required(s.garage).distance = 890000
   },
   (s: State) => {
-    required(required(s.garage).loan).balance = -1
+    required(s.garage?.loan).balance = -1
   },
   (s: State) => {
-    const loan = required(required(s.garage).loan)
+    const loan = required(s.garage?.loan)
     loan.count = required(loan.count) + 1
   },
   (s: State) => {
-    required(required(s.garage).loan).fee++
+    required(s.garage?.loan).fee++
   },
   (s: State) => {
     Object.assign(required(s.garage), { checked: ['unknown'] })
@@ -380,8 +376,8 @@ for (let seed = 0; seed < 128; seed++) {
     sign(s, seed % 2 ? 'finance' : 'buy', type)
     s.loc = 0
     act(s, 'list')
-    waitUntil(s, required(required(s.garage).ad).at)
-    resaleCases.add(required(required(s.garage).ad).percent)
+    waitUntil(s, required(s.garage?.ad).at)
+    resaleCases.add(required(s.garage?.ad).percent)
     assert.ok(required(G.quote(s, 'offer')).cash > required(G.quote(s, 'sell')).cash)
     sign(s, 'offer')
     assert.ok(s.l.cash < prior)
@@ -446,7 +442,7 @@ if (process.argv.includes('--integrated')) {
   run('travel', s.loc === 0 ? 4 : 0)
   assert.ok(required(s.garage).driven > 0)
   const bad = clone(s)
-  required(required(bad.garage).loan).balance = -1
+  required(bad.garage?.loan).balance = -1
   assert.equal(W.validSave(bad), false)
   console.log(
     'garage integrated: sale, local work, public travel, hotel, repurchase, installment deferral, driving and save validation OK'

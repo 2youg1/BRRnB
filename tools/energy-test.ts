@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone, rawStep, restored } from './service.ts'
+import { required, jsonCopy as clone, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import { transact } from './motors-service.ts'
 import { through } from './follow-route.ts'
@@ -152,7 +151,7 @@ const exact = E.relocation(coldMove)
 assert.equal(exact.blocked, false)
 E.reposition(coldMove, exact)
 assert.equal(coldMove.tank.raw, winter.floor)
-assert.equal(required(coldMove.garage).distance, required(required(ice.garage).distance) + 0.5)
+assert.equal(required(coldMove.garage).distance, required(ice.garage?.distance) + 0.5)
 assert.ok(E.valid(coldMove))
 assert(winter.temp < -30)
 assert(winter.fullRange < meter.fullRange / 2)
@@ -242,7 +241,7 @@ assert.equal(required(delivered.s.tank).raw, required(loaded.tank).raw)
 assert.equal(required(delivered.s.garage).distance, cost.km)
 assert.equal(delivered.s.l.cash, loaded.l.cash + (j.delay ? 0 : j.gross * 100))
 const altered = clone(loaded)
-required(required(altered.job).route).energy.to++
+required(altered.job?.route).energy.to++
 assert(!W.validSave(altered))
 const lost = clone(held)
 assert(Ledger.post(lost.l, 'drop', '只留货押', j.cost * 100 - lost.l.cash, lost.t, -required(lost.l.notes)))

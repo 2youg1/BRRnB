@@ -151,7 +151,7 @@ for (const loc of [19, 9, 3]) {
   const consult = go(next(next(go(cash, 'ticket', 'visit'))), 'pay', 'paper')
   assert.equal(required(consult.l.entries.at(-1)).channel, 'paper')
   deny(consult, 'outpatient', 'give')
-  assert.equal(required(required(receipt(next(consult)).clinic).order).stage, 'request')
+  assert.equal(required(receipt(next(consult)).clinic?.order).stage, 'request')
 }
 {
   const s = patient(3)
@@ -268,7 +268,7 @@ for (const loc of [19, 9, 3]) {
   assert.equal(book.t, back.t)
   assert.equal(book.l.cash, back.l.cash)
   assert.ok(
-    required(required(O.papers(book).find((l) => l.key === 'nose')).text).includes(
+    required(O.papers(book).find((l) => l.key === 'nose')?.text).includes(
       Rhinitis.caption(recovered.rhinitis.memory)
     )
   )
@@ -383,8 +383,8 @@ for (const loc of [19, 9, 3]) {
 }
 {
   const s = patient(2)
-  assert.equal(required(required(Places.directions(s, '附近的宠物医院在哪里？')).places)[0], 'vet-2')
-  assert.equal(required(required(Places.directions(s, '白塔医院在哪里？')).places)[0], 'clinic-19')
+  assert.equal(required(Places.directions(s, '附近的宠物医院在哪里？')?.places)[0], 'vet-2')
+  assert.equal(required(Places.directions(s, '白塔医院在哪里？')?.places)[0], 'clinic-19')
   assert.equal(required(Places.get('clinic-9')).go, 'nav:outpatient')
   deny(s, 'outpatient', 'ticket', 'visit')
   deny(patient(19), 'outpatient', 'ticket', 'constructor')

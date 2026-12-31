@@ -1,8 +1,8 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import type { WorldState as State } from '../src/core'
 const { Blocks, TowerArt } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const fresh = () => W.step(W.create(2030), 'leave').s
 const hubs = Object.keys(Blocks.hubs).map(Number)
@@ -34,13 +34,13 @@ for (const z of hubs) {
 assert.equal(stories.size, checks)
 const s = fresh()
 s.loc = 8
-function change(state, id, how, mode) {
+function change(state: State, id: number, how: string, mode: string) {
   const before = JSON.stringify(state)
   const f = Blocks.plan(state, 8, id, how === 'stairs')
   assert.ok(!f.reason)
   TowerArt.depart(state, id, how)
   assert.equal(JSON.stringify(state), before)
-  const result = W.step(state, 'floor', String(id), how)
+  const result = W.step(state, 'floor', id, how)
   assert.ok(!result.error, result.error)
   const next = result.s
   assert.equal((next.t - state.t) / 60, f.travel)

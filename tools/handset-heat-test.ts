@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy, restored } from './service.ts'
+import { required, jsonCopy, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import type { WorldState as State } from '../src/core'
@@ -20,8 +19,8 @@ assert.equal(start.rows.length, 1)
 let exposed = structuredClone(s)
 for (let hour = 0; hour < 6; hour++) exposed = step(exposed, 'wait', 60)
 assert.equal(exposed.ending, 'frost')
-assert.equal(exposed.t - required(required(exposed.heatLog).at(-1)).t, 30 * 60)
-assert.equal(Exposure.series(exposed).last, W.when(required(required(exposed.heatLog).at(-1)).t))
+assert.equal(exposed.t - required(exposed.heatLog?.at(-1)).t, 30 * 60)
+assert.equal(Exposure.series(exposed).last, W.when(required(exposed.heatLog?.at(-1)).t))
 assert.equal(required(Exposure.series(exposed).rows.at(-1)).t, exposed.t)
 const until = s.t + 8 * W.H
 while (s.t < until) {
@@ -30,7 +29,7 @@ while (s.t < until) {
   assert.equal(after.mode, 'city')
   assert.equal(JSON.stringify(s), before)
   s = after
-  const q = required(required(s.heatLog).at(-1))
+  const q = required(s.heatLog?.at(-1))
   assert.equal(q.t, s.t)
   assert.equal(q.temp, W.weather(s).temp)
   assert.equal(q.feel, W.weather(s).feel)
@@ -40,7 +39,7 @@ while (s.t < until) {
 }
 assert.equal(s.t, until)
 assert.equal(required(s.heatLog).filter((row) => row.place === '室内').length, 2)
-assert.ok(required(required(s.heatLog).at(-1)).debt > required(s.heatLog)[0].debt)
+assert.ok(required(s.heatLog?.at(-1)).debt > required(s.heatLog)[0].debt)
 assert.equal(Exposure.series(s).rows.length, 7)
 const old = structuredClone(s)
 delete old.heatLog

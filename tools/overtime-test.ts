@@ -21,7 +21,7 @@ const step = (s: State, ...args: WorldCommand) => run(W.step, s, ...args)
 const rest = (s: State, n: number) => Array.from({ length: n }).reduce<State>((p) => step(p, 'care', 'rest'), s)
 const city = act(W.create(2030), 'leave')
 const half = act(city, 'clockin', 0)
-const slip = (s: State, pick = 0) => required(required(act(s, 'clockout', pick).punches).at(-1))
+const slip = (s: State, pick = 0) => required(act(s, 'clockout', pick).punches?.at(-1))
 
 function attendance() {
   const base = slip(half)

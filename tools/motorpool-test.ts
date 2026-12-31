@@ -213,7 +213,7 @@ for (let i = 0; i < 20; i++) {
   if (test.claim - test.actual >= 10) {
     discounts++
     assert(test.concession > 0)
-    assert(required(offer?.price) < required(required(G.quote(s, 'buy', id)).price))
+    assert(required(offer?.price) < required(G.quote(s, 'buy', id)?.price))
     assert.match(M.view(b, ui, i), /复验改价/)
   } else assert.equal(test.concession, 0)
   if (p.door >= 4 || p.odor || p.trim >= 52) undisclosed++

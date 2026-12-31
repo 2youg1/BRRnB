@@ -292,7 +292,7 @@ function record(s: WorldState, question: string, id = '', history: Parameters<ty
   assert.match(ask(s, '火鸡面网购报价').text, /订阅/)
   assert.doesNotMatch(ask(s, '火鸡面热量').text, /470/)
   s.subs.body = { tier: 2, until: s.t + W.D }
-  assert.ok(ask(s, '火鸡面热量').text.includes(required(required(I.item('n01')).nutrients).kcal + ' 千卡'))
+  assert.ok(ask(s, '火鸡面热量').text.includes(required(I.item('n01')?.nutrients).kcal + ' 千卡'))
   s.subs.body.until = s.t
   assert.doesNotMatch(ask(s, '火鸡面热量').text, /470/)
   s.grocer = {
@@ -425,12 +425,12 @@ function record(s: WorldState, question: string, id = '', history: Parameters<ty
   I.receive(s, required(I.item('f30')), 1)
   I.receive(s, required(I.item('d06')), 3)
   I.receive(s, required(I.item('d13')), 1)
-  required(required(s.pantry).lots.find((v) => v.key === 'n01')).until = s.t + 120
+  required(s.pantry?.lots.find((v) => v.key === 'n01')).until = s.t + 120
   Reflect.set(s, 'grocer', { water: { 5: [[s.t + 3600, 6]] } })
   const old = structuredClone(s)
   assert.match(ask(s, '快过期的东西有哪些？').text, /本地火鸡面/)
   const label = ask(s, '保质期', 'n01').text
-  const lot = required(required(s.pantry).lots.find((v) => v.key === 'n01'))
+  const lot = required(s.pantry?.lots.find((v) => v.key === 'n01'))
   assert.ok(label.includes('标至 ' + W.when(lot.printed)))
   assert.ok(!label.includes(W.when(lot.until)))
   assert.ok(!ask(s, '快过期的东西有哪些？').text.includes(W.when(lot.until)))
@@ -570,7 +570,7 @@ function record(s: WorldState, question: string, id = '', history: Parameters<ty
   I.receive(meal, required(I.item('n01')), 1)
   I.receive(meal, required(I.item('f30')), 1)
   const fed = W.step(meal, 'ration', 'f30', 'eat').s
-  assert.ok(required(required(fed.metabolism).days.at(-1)).labels.includes(required(I.item('f30')).name))
+  assert.ok(required(fed.metabolism?.days.at(-1)).labels.includes(required(I.item('f30')).name))
   for (const tier of [1, 2, 3]) {
     fed.subs.body = { tier, until: fed.t + W.D }
     const r = ask(fed, '今天吃了什么？')

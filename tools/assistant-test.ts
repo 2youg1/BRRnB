@@ -64,10 +64,7 @@ for (const arg of [
 assert.ok(AskDesk.valid(entry))
 const firstDay = exchange(entry, 'c', '你是谁？')
 assert.match(required(firstDay.chats?.c)[0].answer, /CloseSI 的大白龙/)
-assert.match(
-  required(required(required(exchange(firstDay, 'c', '你为什么抢我工作？').chats).c).at(-1)).answer,
-  /入职/
-)
+assert.match(required(exchange(firstDay, 'c', '你为什么抢我工作？').chats?.c?.at(-1)).answer, /入职/)
 assert.equal(firstDay.l.cash, entry.l.cash)
 assert.match(AskDesk.view(entry, {}), /13:35:00/)
 const emotions = [
@@ -108,8 +105,8 @@ for (const k of ['m', 'c'] as const) {
   reject(entry, 'ask', k, { text: '你好' })
 }
 const paid = step(step(entry, 'aiPlan', 'c'), 'aiPlan', 'm')
-assert.match(required(required(exchange(paid, 'm', '你是谁？').chats).m)[0].answer, /Misanthropic 的大小姐/)
-assert.match(required(required(exchange(paid, 'm', '你也入职北岸精工了？').chats).m)[0].answer, /新同事/)
+assert.match(required(exchange(paid, 'm', '你是谁？').chats?.m)[0].answer, /Misanthropic 的大小姐/)
+assert.match(required(exchange(paid, 'm', '你也入职北岸精工了？').chats?.m)[0].answer, /新同事/)
 for (const k of [0, null, 'ml', 'toString', '__proto__', ['c']]) reject(paid, 'ask', k, { text: '你好' })
 for (const b of [
   null,

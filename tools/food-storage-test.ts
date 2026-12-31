@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone, rawStep, restored } from './service.ts'
+import { required, jsonCopy as clone, rawStep, restored } from './service.ts'
 import { isWorldCommand } from '../src/core.ts'
 import { runtime } from './game.ts'
 import * as stove from './stove-service.ts'
@@ -58,7 +57,7 @@ function bottles() {
   assert.equal(v.opened, s.t)
   assert.equal(v.until, s.t + W.D)
   assert.equal(v.left, 1000)
-  const sealed = required(required(opened.pantry).lots.find((row) => row !== v))
+  const sealed = required(opened.pantry?.lots.find((row) => row !== v))
   assert.ok(sealed.id !== v.id && sealed.qty === 1 && sealed.left === undefined && sealed.opened === undefined)
   assert.equal(sealed.printed, v.printed)
   assert.equal(sealed.until, required(lot(s, 'v03')).until)
@@ -157,7 +156,7 @@ function sightings() {
   assert.deepEqual(dates(altered), pages)
   const paid = act(s, 'aiPlan', 'm')
   const asked = act(paid, 'ask', 'm', { text: '全脂牛奶开封后能放几天？' })
-  const reply = required(required(required(asked.chats).m).at(-1))
+  const reply = required(asked.chats?.m?.at(-1))
   assert.ok(!reply.chat)
   assert.match(reply.answer, /一次喝完.*冷藏/)
   assert.doesNotMatch(reply.answer, /调料盒|干燥剂|45 天/)

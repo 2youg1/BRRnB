@@ -543,7 +543,7 @@ freight()
 console.log('日票边界、休息收据、提前醒来与实际挪车、装卸排班与凭证通过')
 
 function curbPrivacy() {
-  const visits = new Map()
+  const visits = new Map<string, number>()
   let checks = 0
   for (const hour of [9, 21])
     for (let d = 0; d < 8; d++)

@@ -1,8 +1,8 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
 const { Climate } = runtime
 
-const assert = require('node:assert/strict')
 const { W, Slot } = runtime
 const { D, H } = W
 const city = W.step(W.create(2030, 'easy'), 'leave').s
@@ -37,12 +37,12 @@ const midday = W.step(eleven, 'wait', 60).s
 assert.equal(eleven.t, 11 * H)
 assert.equal(midday.t, 12 * H)
 assert.deepEqual(W.outlook(eleven, 2), reports)
-assert.deepEqual(W.outlook(Slot.decode(Slot.exportText(eleven)), 2), reports)
+assert.deepEqual(W.outlook(required(Slot.decode(Slot.exportText(eleven))), 2), reports)
 assert.equal(W.outlook(midday, 2)[0].issued, 12 * H)
 assert.equal(Slot.exportText(city), original)
 
-const observedAt = []
-const station = (at) => {
+const observedAt: number[] = []
+const station = (at: number) => {
   observedAt.push(at)
   assert.ok(at <= 6 * H)
   const p = W.weather(city, at)
@@ -62,8 +62,7 @@ assert.notDeepEqual(W.weather(city, 2 * D), W.weather(other, 2 * D))
 assert.deepEqual(Climate.report(other, station).points(other.t, 2), reports)
 const cooler = Climate.report(city, (at) => {
   const p = station(at)
-  p.temp -= 5
-  return p
+  return Object.assign(p, { temp: p.temp - 5 })
 })
 assert.ok(cooler.estimate(12 * H).ranges.temp[0] < same.estimate(12 * H).ranges.temp[0])
 
@@ -81,20 +80,21 @@ try {
     assert.deepEqual(overview.days[0], Climate.days(s, 1, weather(s)).days[0])
     const results = W.intel(s, 'info').filter((p) => p.series)
     assert.deepEqual(
-      results.map((r) => r.series.length),
+      results.map((r) => required(r.series).length),
       [[], [7], [14, 7]][tier - 1]
     )
     if (tier === 1) continue
     const first = results[0]
+    assert.ok(first.series != null)
     assert.equal(first.series[0].value, W.weather(city, 3 * H).temp)
     assert.equal(first.series[0].range, undefined)
     assert.match(first.detail, /06:00 发布/)
-    for (const [i, point] of first.series.entries()) {
+    for (const [i, point] of required(first.series).entries()) {
       if (!i) continue
       assert.deepEqual(point.range, same.estimate(i * D + 3 * H).ranges.temp)
       assert.ok(point.range[0] <= point.value && point.value <= point.range[1])
     }
-    if (tier === 3) assert.deepEqual(results[1].series[1].range, same.estimate(D + 8 * H).ranges.feel)
+    if (tier === 3) assert.deepEqual(required(results[1].series)[1].range, same.estimate(D + 8 * H).ranges.feel)
   }
   const ending = { ...city, t: W.end - 1 }
   assert.equal(Climate.days(ending, 3, weather(ending)).days.length, 1)
@@ -105,14 +105,14 @@ try {
   W.weather = weather
 }
 
-function sample(lead) {
+function sample(lead: number) {
   let count = 0
   let misses = 0
   let error = 0
   let width = 0
   for (const seed of [19, 2050, 8981]) {
     for (const loc of [1, 3, 8, 21]) {
-      const s = { seed, loc, t: 0 }
+      const s = { ...W.create(seed), loc, t: 0 }
       for (s.t = 12 * H; s.t + lead < W.end; s.t += D) {
         const at = s.t + lead
         const [low, high] = Climate.report(s).estimate(at).ranges.temp

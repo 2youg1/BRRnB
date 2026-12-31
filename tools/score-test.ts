@@ -1,13 +1,27 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { WorldState as State } from '../src/core'
+import rows from '../fixtures/score.json' with { type: 'json' }
+import meters from '../fixtures/audio-checks.json' with { type: 'json' }
+import * as radioModule from '../src/radio.ts'
 const { ConsoleDeck, htmlText } = runtime
-const assert = require('node:assert/strict')
-const { createHash } = require('node:crypto')
-const { readFileSync } = require('node:fs')
-const { join } = require('node:path')
-const dir = join(__dirname, '..')
-const spec = require('../fixtures/score.json')
-const meters = require('../fixtures/audio-checks.json')
+const dir = join(import.meta.dirname, '..')
+const spec = rows.map(([title, prompt, entry]) => {
+  assert.ok(typeof entry === 'object' && entry !== null)
+  return [
+    title,
+    prompt,
+    {
+      ...entry,
+      parts: 'parts' in entry ? entry.parts : undefined,
+      retired: 'retired' in entry ? entry.retired : undefined,
+    },
+  ] as const
+})
 const { Tracks } = runtime
 const credits = ConsoleDeck.credits({ I: () => '' })
 const listings = [
@@ -27,7 +41,7 @@ assert.doesNotMatch(credits, /<details\b[^>]*\bopen\b/)
 assert.equal(new Set(meters.map((c) => c.sha256)).size, spec.length)
 assert.equal(new Set(takes).size, takes.length)
 assert.equal(takes.length, 56)
-const count = (k) => spec.filter((r) => r[2].kind === k).length
+const count = (k: string) => spec.filter((r) => r[2].kind === k).length
 assert.deepEqual(
   [count('remaster'), count('keep'), count('new'), spec.filter((r) => r[2].retired).length],
   [30, 15, 36, 5]
@@ -75,37 +89,43 @@ for (const [i, t] of Tracks.entries()) {
     m.sha256
   )
   for (const [j, p] of (t.parts || []).entries()) {
-    assert.equal(p.title, row[2].parts[j].title)
+    assert.equal(p.title, required(row[2].parts)[j].title)
     assert.ok(p.start < t.duration)
-    if (j) assert.ok(p.start > t.parts[j - 1].start + 70)
+    if (j) assert.ok(p.start > required(t.parts)[j - 1].start + 70)
     else assert.equal(p.start, 0)
   }
 }
 console.log('OST files verified', Tracks.length, 'tracks', total.toFixed(3), 'seconds')
 
 const { W } = runtime
-const handlers = {}
-let storage = null
-const decks = []
+type Click = { target: { closest: () => { dataset: { radio: string } } } }
+type Listener = (event: Click) => void
+const handlers: Record<string, Listener> = {}
+let storage: string | null = null
+const decks: Player[] = []
 let clock = 0
-let timer = null
+let timer: (() => void) | null = null
 let failed = false
 class Player {
+  currentTime = 0
+  readyState = 0
+  paused = true
+  duration = 0
+  volume = 1
+  muted = false
+  src = ''
+  events: Record<string, () => void> = {}
   constructor() {
-    this.currentTime = 0
-    this.readyState = 0
-    this.paused = true
-    this.events = {}
     decks.push(this)
   }
-  addEventListener(name, fn) {
+  addEventListener(name: string, fn: () => void) {
     this.events[name] = fn
   }
   play() {
     if (failed) return Promise.reject(new Error('decode'))
     this.paused = false
     this.readyState = 1
-    this.duration = Tracks.find((t) => t.src === this.src).duration
+    this.duration = required(Tracks.find((t) => t.src === this.src)).duration
     this.events.loadedmetadata()
     return Promise.resolve()
   }
@@ -118,33 +138,29 @@ class Player {
     this.events.ended()
   }
 }
-globalThis.document = {
-  querySelector: () => null,
-  addEventListener: (name, fn) => {
-    handlers[name] = fn
+function addEventListener(name: string, fn: Listener) {
+  handlers[name] = fn
+}
+Object.assign(globalThis, {
+  document: { querySelector: () => null, addEventListener },
+  window: { addEventListener },
+  Audio: Player,
+  localStorage: {
+    getItem: () => storage,
+    setItem: (_key: string, value: string) => {
+      storage = value
+    },
   },
-}
-globalThis.window = {
-  addEventListener: (name, fn) => {
-    handlers[name] = fn
+  performance: { now: () => clock },
+  setInterval(fn: () => void) {
+    timer = fn
+    return 1
   },
-}
-globalThis.Audio = Player
-globalThis.localStorage = {
-  getItem: () => storage,
-  setItem: (_key, s) => {
-    storage = s
+  clearInterval() {
+    timer = null
   },
-}
-globalThis.performance = { now: () => clock }
-globalThis.setInterval = (fn) => {
-  timer = fn
-  return 1
-}
-globalThis.clearInterval = () => {
-  timer = null
-}
-const click = (radio) => handlers.click({ target: { closest: () => ({ dataset: { radio } }) } })
+})
+const click = (radio: string) => handlers.click({ target: { closest: () => ({ dataset: { radio } }) } })
 const wait = async (ms = 4000) => {
   await Promise.resolve()
   await Promise.resolve()
@@ -153,13 +169,18 @@ const wait = async (ms = 4000) => {
   decks.at(-1)?.events.timeupdate()
   await Promise.resolve()
 }
-let Radio
+type SignalFixture<T> = T extends object ? { [K in keyof T]?: SignalFixture<T[K]> } : T
+type SignalState = SignalFixture<State> & Pick<State, 'loc' | 't'> & { cause?: string }
+type Scene = Parameters<radioModule.RadioApi['sync']>[0]
+const services: Parameters<typeof radioModule.createRadio>[0] = { ...runtime }
+let Radio: radioModule.RadioApi
 function init() {
-  const { createRadio } = require('../src/radio.ts')
-  Radio = createRadio(runtime)
+  const { createRadio } = radioModule
+  Radio = createRadio(services)
   return Radio
 }
-function update(w, over = {}) {
+function update(fixture: SignalState, over: Scene = {}) {
+  const w = fixture as State
   const snapshot = JSON.stringify(w)
   const hour = Math.floor(W.minute(w) / 60)
   Radio.sync({
@@ -175,12 +196,12 @@ function update(w, over = {}) {
   assert.equal(JSON.stringify(w), snapshot)
   return Radio.status()
 }
-const assertSong = (world, n, over) => {
+const assertSong = (world: Parameters<typeof update>[0], n: number, over: Scene = {}) => {
   const s = update(world, over)
   assert.equal(s.id, n, s.program + ' · ' + s.title)
 }
 async function run() {
-  const w = { ...W.create(), mode: 'city' }
+  const w: State = { ...W.create(), mode: 'city' }
   const radio = init()
   assert.equal(decks.length, 0)
   assertSong({ ...w, mode: 'office' }, 52)
@@ -205,15 +226,15 @@ async function run() {
   assertSong(w, 65, { temp: -47 })
   await wait()
   assert.equal(decks.filter((d) => !d.paused).length, 1)
-  const active = decks.at(-1)
-  const id = Tracks[64].parts[1]
+  const active = required(decks.at(-1))
+  const id = required(Tracks[64].parts)[1]
   active.currentTime = id.start + 0.5
   assert.ok(radio.status().chapter.includes(id.title))
   assert.ok(radio.render().includes('Ⅱ / ' + id.title))
   click('part-2')
-  assert.equal(decks.at(-1).currentTime, Tracks[64].parts[2].start)
+  assert.equal(required(decks.at(-1)).currentTime, required(Tracks[64].parts)[2].start)
   click('part-0')
-  assert.equal(decks.at(-1).currentTime, 0)
+  assert.equal(required(decks.at(-1)).currentTime, 0)
   assert.equal((radio.render().match(/data-radio="dial-/g) || []).length, 10)
   radio.enable(false)
   assert.ok(decks.every((d) => d.paused))
@@ -247,7 +268,7 @@ async function run() {
   assert.equal(radio.status().id, 77)
   await wait(2000)
   assert.equal(decks.filter((d) => !d.paused).length, 1)
-  const chosen = decks.at(-1)
+  const chosen = required(decks.at(-1))
   radio.setVolume(0)
   assert.equal(chosen.volume, 0)
   radio.setVolume(0.42)
@@ -261,7 +282,7 @@ async function run() {
   radio.enable(true)
   await wait()
   assert.equal(radio.status().id, 81)
-  decks.at(-1).end()
+  required(decks.at(-1)).end()
   await wait()
   assert.equal(radio.status().id, 1)
   click('prev')
@@ -269,10 +290,10 @@ async function run() {
   click('track-45')
   radio.setVolume(0.33)
   await wait()
-  decks.at(-1).currentTime = 42
+  required(decks.at(-1)).currentTime = 42
   assertSong({ ...w, mode: 'end', t: 100 * 86400 }, 45)
   assertSong({ ...w, mode: 'end', failure: 'cold' }, 45)
-  assert.equal(decks.at(-1).currentTime, 42)
+  assert.equal(required(decks.at(-1)).currentTime, 42)
   assert.equal(radio.status().volume, 0.33)
   click('toggle')
   assert.ok(decks.every((d) => d.paused))
@@ -282,12 +303,12 @@ async function run() {
   click('toggle')
   await wait()
   assert.ok(radio.status().playing)
-  const original = runtime.Coda
-  runtime.Coda = { key: (state) => state.cause }
+  const original = services.Coda
+  services.Coda = { key: (state) => ('cause' in state ? String(state.cause) : '') }
   click('mode-0')
   await wait()
   const prior = radio.status().id
-  decks.at(-1).currentTime = 42
+  required(decks.at(-1)).currentTime = 42
   for (const [cause, n] of Object.entries({
     lost: 39,
     frost: 79,
@@ -296,9 +317,16 @@ async function run() {
     health: 75,
     spring: 81,
   })) {
-    const ending = { ...w, mode: 'end', failure: cause === 'spring' ? '' : cause, cause, t: 100 * 86400 }
+    const ending: SignalState = {
+      ...w,
+      mode: 'end',
+      failure: cause === 'spring' ? '' : cause,
+      cause,
+      t: 100 * 86400,
+    }
     assertSong(ending, n)
-    const saved = JSON.parse(storage)
+    const saved: unknown = JSON.parse(required(storage))
+    assert.ok(saved && typeof saved === 'object' && 'id' in saved && 'seek' in saved && 'volume' in saved)
     assert.equal(saved.id, prior)
     assert.equal(saved.seek, 42)
     assert.equal(saved.volume, 0.33)
@@ -306,8 +334,8 @@ async function run() {
     if (cause !== 'spring') assert.ok(decks.every((d) => d.paused || d.volume < 0.001))
     await wait(4700)
     assert.equal(decks.filter((d) => !d.paused).length, 1)
-    assert.ok(decks.at(-1).volume > 0 && decks.at(-1).volume < 0.33)
-    decks.at(-1).end()
+    assert.ok(required(decks.at(-1)).volume > 0 && required(decks.at(-1)).volume < 0.33)
+    required(decks.at(-1)).end()
     await wait()
     assertSong(ending, n)
     assert.ok(decks.every((d) => d.paused))
@@ -346,12 +374,12 @@ async function run() {
   assert(radio.status().playing)
   radio.setVolume(0)
   click('track-45')
-  assert(decks.at(-1).muted && decks.at(-1).volume === 0)
+  assert(required(decks.at(-1)).muted && required(decks.at(-1)).volume === 0)
   radio.setVolume(0.33)
   assertSong({ ...w, mode: 'end', cause: 'health' }, 45)
   assertSong(w, 45)
   await wait()
-  decks.at(-1).currentTime = 37
+  required(decks.at(-1)).currentTime = 37
   radio.title(theme, true)
   await wait(900)
   assert(decks.every((d) => d.paused) && !theme.paused)
@@ -359,7 +387,7 @@ async function run() {
   radio.enable(true)
   await wait()
   assert(theme.paused && theme.muted)
-  assert.equal(decks.at(-1).currentTime, 37)
+  assert.equal(required(decks.at(-1)).currentTime, 37)
   click('toggle')
   radio.title(theme, true)
   assert(theme.paused)
@@ -368,7 +396,7 @@ async function run() {
   click('toggle')
   await wait()
   assert(radio.status().playing)
-  runtime.Coda = original
+  services.Coda = original
   radio.enable(false)
   assert.ok(decks.every((d) => d.paused))
   const next = init()

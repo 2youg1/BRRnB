@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone } from './service.ts'
+import { required, jsonCopy as clone } from './service.ts'
 import { runtime } from './game.ts'
 import { through } from './follow-route.ts'
 import assert from 'node:assert/strict'
@@ -116,7 +115,7 @@ const heated = step(deep, 'care', 'warm')
 const lastInside = step(heated, 'wait', 60)
 assert.equal(lastInside.t, required(heated.inside).until)
 assert.equal(lastInside.inside, null)
-assert.equal(required(required(lastInside.heatLog).at(-1)).place, '室内')
+assert.equal(required(lastInside.heatLog?.at(-1)).place, '室内')
 assert.ok(W.phoneTemp(lastInside) >= W.phoneTemp(heated))
 const backOutside = step(lastInside, 'wait', 30)
 assert.equal(backOutside.t, lastInside.t + 30 * 60)

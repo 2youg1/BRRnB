@@ -249,7 +249,7 @@ function fan() {
   const paid = tap(one, 'cash', 2)
   assert.deepEqual(required(paid.l.entries.at(-1)).pieces, [0, 0, 2, 1])
   const bad = copy(paid)
-  required(required(bad.l.entries.at(-1)).packet)[0]++
+  required(bad.l.entries.at(-1)?.packet)[0]++
   assert.ok(!W.validSave(bad))
   assert.ok(!W.validSave({ ...paid, t: paid.t + 1 }))
   deny(paid, 'cash', 2)

@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy, rawStep, restored } from './service.ts'
+import { required, jsonCopy, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import { contactStage, missedCall, scheduleCall } from '../src/freight-call.ts'
@@ -173,7 +172,7 @@ assert.ok(active.history.some((q) => q.title === '货主来电'))
 const unavailable = step(booked, 'handset', 'off')
 const missed = step(unavailable, 'walk', 'turn')
 const rebootAt = (seconds: number) =>
-  step({ ...missed, t: required(required(booked.job).replyBy) - 300 - seconds }, 'handset', 'on')
+  step({ ...missed, t: required(booked.job?.replyBy) - 300 - seconds }, 'handset', 'on')
 assert.equal(rebootAt(0).job, null)
 assert.equal(required(step(rebootAt(1), 'replyJob').job).id, id)
 assert.equal(
@@ -189,7 +188,7 @@ assert.deepEqual(missedCall(returned, W.power(returned).usable), {
   time: required(booked.job).callAt,
   name: required(booked.job).name,
 })
-assert.ok(!required(returned.history.at(-1)).text.includes(W.clock(required(required(returned.job).replyBy))))
+assert.ok(!required(returned.history.at(-1)).text.includes(W.clock(required(returned.job?.replyBy))))
 refuse(returned, 'load')
 const called = step(returned, 'replyJob')
 assert.equal(called.t - returned.t, 120)
@@ -237,7 +236,7 @@ for (let t = 0; t < 8 * 24; t++) {
 }
 assert.equal(Power.report(battery, true).total, 168)
 assert.equal(Power.report(battery).total, 24)
-assert.equal(required(required(battery.phoneUse).hours).length, 168)
+assert.equal(required(battery.phoneUse?.hours).length, 168)
 const nextDay = (s: State, n: number) => {
   const t = 10 * H + D * n
   return { ...charge(s, 900), t, warmUntil: t + 2 * H, lastMeal: t, lastRest: t }

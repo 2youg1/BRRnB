@@ -1,13 +1,10 @@
-import { required } from './service.ts'
-import { restored as restoreSave, sleepPlan } from './service.ts'
+import { required, restored as restoreSave, sleepPlan, jsonCopy as copy, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import { transact } from './motors-service.ts'
 import { repair } from './play-service.ts'
 import assert from 'node:assert/strict'
 import * as campDriver from './camp-driver.ts'
 import * as retailService from './retail-service.ts'
-import { jsonCopy as copy } from './service.ts'
-import { rawStep } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Hydration, PowerBayRoom } = runtime
 const { W } = runtime

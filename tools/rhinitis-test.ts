@@ -1,9 +1,7 @@
-import { required } from './service.ts'
-import { restored as restoreSave } from './service.ts'
+import { required, restored as restoreSave, jsonCopy as clone } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as outpatientService from './outpatient-service.ts'
-import { jsonCopy as clone } from './service.ts'
 import type { WorldState as State } from '../src/core'
 const { Benefits, Clinic } = runtime
 const { W } = runtime

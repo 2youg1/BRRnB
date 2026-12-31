@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy, rawStep, restored } from './service.ts'
+import { required, jsonCopy, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import { transact } from './motors-service.ts'
 import assert from 'node:assert/strict'
@@ -154,7 +153,7 @@ const partial = get(coin, 'rub', '0,9;28,9')
 assert.equal(first.l.cash, choice.l.cash - 1000)
 assert.deepEqual(first.l, returned.l)
 assert.equal(first.t - choice.t, 300)
-assert.equal(required(required(first.lottery).open).change, 10)
+assert.equal(required(first.lottery?.open).change, 10)
 assert.equal(L.book(first).rows[0].paid, null)
 assert.deepEqual(L.numbers(first).cells, [null, null, null])
 assert.ok(L.numbers(partial).cells[0])
@@ -187,7 +186,7 @@ for (const [key, val] of [
   ['paid', 50],
 ] as const) {
   const invalid = copy(partial)
-  Object.assign(required(required(invalid.lottery).open), { [key]: val })
+  Object.assign(required(invalid.lottery?.open), { [key]: val })
   assert.equal(W.validSave(invalid), false)
 }
 const resume = get(partial, 'leave')

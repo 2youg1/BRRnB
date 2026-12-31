@@ -1,13 +1,10 @@
-import { required } from './service.ts'
-import { restored as restoreSave, sleepPlan } from './service.ts'
+import { required, restored as restoreSave, sleepPlan, jsonCopy as copy, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import * as post from './post-service.ts'
 import * as power from './power-bay-service.ts'
 import * as teller from './teller-service.ts'
 import assert from 'node:assert/strict'
 import * as shelterService from './shelter-service.ts'
-import { jsonCopy as copy } from './service.ts'
-import { rawStep } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { PowerBayRoom } = runtime
 

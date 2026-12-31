@@ -6,6 +6,7 @@ import { Tracks } from './tracks.ts'
 import type { Track } from './track'
 import type { AirwaveApi } from './airwave'
 
+type TitleTrack = Pick<HTMLMediaElement, 'muted' | 'paused' | 'pause' | 'play' | 'volume'>
 type Deck = { id: number; media: HTMLAudioElement; gain: number; fade: number; starting: boolean }
 type Timer = ReturnType<typeof setInterval> | 0
 type Bookmark = { id: number; seek: number }
@@ -98,7 +99,7 @@ export function createRadio(deps: Dependencies) {
     crash: '交通台　刚才封闭的路段已经放行。',
     spring: '今天不报路况了。河面上，有船。',
   }
-  let titleTrack: HTMLAudioElement | null = null
+  let titleTrack: TitleTrack | null = null
   let titleFade: Timer = 0
   let titleVersion = 0
   let interlude = ''
@@ -651,7 +652,7 @@ export function createRadio(deps: Dependencies) {
       titleTrack = null
     }
   }
-  function title(theme: HTMLAudioElement, on: boolean) {
+  function title(theme: TitleTrack, on: boolean) {
     enable(false)
     if (!on || paused || !volume) {
       stopTitle()

@@ -1,15 +1,15 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
+import type { OpenSlot, SlotStorage, WorldState } from '../src/core'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
 const { W, Slot } = runtime
 const key = 'shangnanze.2030.game.2'
 const backup = key + '.prev'
-const memory = new Map()
+const memory = new Map<string, string>()
 let full = false,
   spare = false,
   blocked = false
 const quota = () => new DOMException('no space', 'QuotaExceededError')
-const disk = {
+const disk: SlotStorage = {
   getItem: (k) => memory.get(k) ?? null,
   setItem(k, v) {
     if (full || (k === backup && spare)) throw quota()
@@ -27,7 +27,7 @@ const begin = W.begin(2030)
 const start = W.step(begin, 'opening', 'skip').s
 const packed = W.step(start, 'take', 'cup').s
 const other = W.begin(17)
-const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b))
+const same = (a: unknown, b: unknown) => assert.equal(JSON.stringify(a), JSON.stringify(b))
 const active = open()
 assert.equal(active.value, null)
 assert.equal(active.write(begin, true), true)
@@ -96,7 +96,7 @@ function parser() {
     [JSON.stringify({ ...start, schema_version: 2 }), /更新/],
     [JSON.stringify({ ...start, schema_version: 0 }), /版本/],
     [JSON.stringify({ ...start, mode: '内部标记甲乙丙' }), /记录/],
-  ]) {
+  ] as const) {
     const r = Slot.read(raw)
     assert.equal(r.state, null)
     assert.match(r.reason, pattern)
@@ -115,8 +115,9 @@ function parser() {
   const legacy = { ...start, t: start.t + 240, items: { ...start.items, photo: true }, photos: true }
   const migrated = Slot.read(JSON.stringify(legacy))
   assert.equal(migrated.reason, '')
+  assert.ok(migrated.state != null)
   assert.equal(migrated.state.items.photo, undefined)
-  assert.equal(migrated.state.photos, undefined)
+  assert.equal(Reflect.get(migrated.state, 'photos'), undefined)
 }
 function sharing() {
   const left = W.step(W.create(2030), 'leave').s
@@ -131,7 +132,11 @@ function sharing() {
   assert.deepEqual(asked.s, before)
   const original = Slot.decode(full),
     shared = Slot.decode(reduced)
+  assert.ok(original != null)
+  assert.ok(original.chats != null)
+  assert.ok(original.chats.c != null)
   assert.ok(original.chats.c.length)
+  assert.ok(shared != null)
   assert.equal(shared.chats, undefined)
   assert.deepEqual(shared.aiAccount, original.aiAccount)
   assert.deepEqual(shared.l, original.l)
@@ -141,7 +146,7 @@ function sharing() {
   assert.equal(shareNext.error, undefined)
   assert.equal(Slot.exportText(fullNext.s, true), Slot.exportText(shareNext.s))
 }
-function refused(slot, state, why) {
+function refused(slot: OpenSlot, state: WorldState, why: RegExp) {
   const diskBefore = new Map(memory)
   const old = slot.value
   const result = slot.replaceImport(state)
@@ -165,8 +170,8 @@ function imports() {
   assert.equal(memory.get(backup), JSON.stringify(packed))
   assert.equal(memory.size, 2)
   refused(stale, start, /窗口/)
-  refused(local, { ...start, mode: 'wrong' }, /记录/)
-  refused(local, { ...start, schema_version: 9 }, /更新/)
+  refused(local, Object.assign(structuredClone(start), { mode: 'wrong' }), /记录/)
+  refused(local, Object.assign(structuredClone(start), { schema_version: 9 }), /更新/)
   assert.ok(local.replaceImport(other).ok)
   assert.equal(memory.get(backup), JSON.stringify(packed))
   assert.ok(local.write(begin))
@@ -197,12 +202,14 @@ function imports() {
   }))
   assert.equal(draft.write(packed), false)
   refused(draft, other, /还没有保存/)
+  assert.ok(draft.value != null)
   assert.equal(Slot.exportText(draft.value), JSON.stringify(packed))
   blocked = true
   refused(local, other, /本机无法保存/)
   const closed = open()
   assert.equal(closed.write(start), false)
   refused(closed, other, /本机无法保存/)
+  assert.ok(closed.value != null)
   assert.equal(Slot.exportText(closed.value), JSON.stringify(start))
   blocked = false
   memory.clear()

@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone, rawStep, restored } from './service.ts'
+import { required, jsonCopy as clone, rawStep, restored } from './service.ts'
 import { isWorldCommand } from '../src/core.ts'
 import { runtime } from './game.ts'
 import * as stove from './stove-service.ts'
@@ -69,11 +68,11 @@ function shop() {
   refuse(one, 'kitchen', 'start', 'tap-n01')
   const two = action(one, 'grocer', 'shop', { items: { n01: 1 } })
   assert.equal(Grocer.water(two).uses, 1)
-  const first = required(required(two.pantry).lots.find((x) => x.key === 'n01')).id
+  const first = required(two.pantry?.lots.find((x) => x.key === 'n01')).id
   const q = K.plan(two, 'tap', ['n01'])
   assert.equal(q.min, 12)
   assert.equal(required(q.entry).spicy, required(I.item('n01')).spicy)
-  assert.equal(required(q.entry).nutrients.kcal, required(required(I.item('n01')).nutrients).kcal)
+  assert.equal(required(q.entry).nutrients.kcal, required(I.item('n01')?.nutrients).kcal)
   const cooked = required(cook(two, 'tap', ['n01']))
   assert.equal(I.qty(cooked, 'n01'), 1)
   assert.ok(!required(cooked.pantry).lots.some((x) => x.id === first))
@@ -100,7 +99,7 @@ function van() {
   assert.equal(q.cell, 30)
   for (const k of ['groups', 'kcal', 'carbs', 'vitamin', 'salt'] as const) {
     const expected = ids
-      .map((id) => required(required(I.item(id)).nutrients)[k])
+      .map((id) => required(I.item(id)?.nutrients)[k])
       .reduce((a, b) => (k === 'groups' ? a | b : a + b), 0)
     assert.equal(required(q.entry).nutrients[k], k === 'vitamin' ? Math.round(expected * 0.8) : expected, k)
   }
@@ -291,7 +290,7 @@ function portions() {
   assert.equal(required(fed.eaten.at(-1)).full, false)
   assert.equal(Hydration.intake(fed), 0)
   assert.equal(fed.lastMeal, s.lastMeal)
-  assert.equal(required(fed.metabolism).portion, required(required(I.item('f189')).nutrients).kcal)
+  assert.equal(required(fed.metabolism).portion, required(I.item('f189')?.nutrients).kcal)
   const purchase = action(base(), 'grocer', 'shop', { items: { n01: 2 } })
   I.receive(purchase, required(I.item('v46')), 1)
   const poured = cook(purchase, 'tap', ['v46'])

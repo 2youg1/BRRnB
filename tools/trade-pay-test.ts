@@ -1,11 +1,14 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required, restored as restoreSave, jsonCopy } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import playWork from './play-work.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Atlas, Bench, Blocks, Dispatch, Market, Town, Workdesk } = runtime
 
-const assert = require('node:assert/strict')
 const { W } = runtime
 const { Trades: T } = runtime
-const ui = {
+const ui: Parameters<typeof Town.create>[1] = {
+  tag: (s) => s,
   act: () => '',
   row: (id, t, d, v) => id + '=' + v + '|',
   line: () => '',
@@ -14,13 +17,13 @@ const ui = {
   note: (s) => s,
   travel: () => '',
   fee: (n) => '¥' + n,
-  timeLeft: (n) => n,
+  timeLeft: (n) => String(n),
 }
 const start = W.step(W.step(W.create(2030), 'take', 'tool').s, 'leave').s
-function run(s, ...a) {
-  const r = require('./play-work.ts').default(s, ...a)
+function run(s: State, ...a: Command) {
+  const r = playWork(s, ...a)
   assert.equal(r.error, undefined)
-  assert(W.validSave(JSON.parse(JSON.stringify(r.s))))
+  assert(W.validSave(jsonCopy(r.s)))
   return r.s
 }
 const day = 35,
@@ -33,7 +36,7 @@ const punches = [11, 11, 11, 14, 18].map((zone, i) => ({
   at: workDays[i] * W.D,
   gross: 200,
 }))
-const base = W.restore({
+const base = restoreSave({
   ...start,
   t,
   loc: z,
@@ -63,6 +66,7 @@ assert(
 assert(Workdesk.trade(s, ui, z).includes('<b>¥' + safe + '</b><span>应计</span>'))
 assert(Market.bulletin(s, ui).includes('nav:trade:11=约 ¥' + safe + '|'))
 const clocked = run(s, 'clockin', z)
+assert.ok(clocked.access != null)
 assert.equal(clocked.access.placement, undefined)
 assert.equal(T.amount(T.plan(clocked, z)), safe)
 assert.equal(T.options(clocked)[0].gross, safe)
@@ -71,9 +75,10 @@ const changed = structuredClone(clocked)
 changed.t += 4 * W.D
 changed.subs = {}
 changed.access = { soil: 90, addressUntil: 1 }
-assert.equal(T.amount(T.signed(changed)), safe)
+assert.equal(T.amount(required(T.signed(changed))), safe)
 assert.equal(T.amount(T.plan(changed, z)), safe)
 const legacy = structuredClone(clocked)
+assert.ok(legacy.shift && !legacy.shift.academy)
 delete legacy.shift.supplies
 delete legacy.shift.bonus
 delete legacy.shift.agency
@@ -86,32 +91,37 @@ assert(
 for (const [i, o] of T.options(clocked).entries()) {
   const done = run(clocked, 'clockout', i)
   const p = done.punches.at(-1)
+  assert.ok(p != null)
+  assert.ok(!p.academy)
   assert.equal(p.gross, p.hit ? o.bad.gross : o.good.gross)
   const row = [...done.l.entries, ...done.l.pending].find((x) => x.id === 'shift-' + day)
+  assert.ok(row != null)
   assert.equal(row.amount, p.gross * 100)
   assert.equal(T.record(done, z).supplies, 0)
   assert.equal(T.record(done, 14).supplies, 0)
 }
 {
-  const screen = { ...ui, line: (a, b) => a + '｜' + b, timeLeft: (min) => min + ' 分钟' }
-  const render = (s) => Workdesk.shift(s, screen, Bench.view(s, screen))
-  const play = (s, ...args) => {
+  const screen: typeof ui = { ...ui, line: (a, b) => a + '｜' + b, timeLeft: (min) => min + ' 分钟' }
+  const render = (s: State) => Workdesk.shift(s, screen, Bench.view(s, screen))
+  const play = (s: State, ...args: Command) => {
     const r = W.step(s, ...args)
     assert.equal(r.error, undefined)
-    const saved = JSON.parse(JSON.stringify(r.s))
+    const saved = jsonCopy(r.s)
     assert(W.validSave(saved))
-    return W.restore(saved)
+    return restoreSave(saved)
   }
   const headers = []
   for (const [seed, hit] of [
     [2030, true],
     [2032, false],
-  ]) {
+  ] as const) {
     const early = play(play(W.create(seed), 'leave'), 'clockin', 0)
     assert.match(render(early), /第 1 段，共 1 段｜本段 120 分钟/)
+    assert.ok(early.bench != null)
     const handoff = play(early, 'task', early.bench.task.answer)
     const offer = T.options(handoff)[1]
     const pending = play(handoff, 'clockout', 1)
+    assert.ok(pending.shift && !pending.shift.academy)
     assert.equal(pending.shift.hit, hit)
     const card = render(pending)
     headers.push(card.split('<section class="jobsim')[0])
@@ -119,31 +129,36 @@ for (const [i, o] of T.options(clocked).entries()) {
     assert.match(card, /class="workline" aria-hidden="true"><i class="now"><\/i><\/div>/)
     assert.doesNotMatch(card, /wd-punch|本段|退回|aria-valuemax/)
     const other = structuredClone(pending)
+    assert.ok(other.shift && !other.shift.academy)
     other.shift.hit = !hit
+    assert.ok(other.bench != null)
     other.bench.duration = offer.min + (hit ? 0 : offer.late)
     other.bench.segments = Bench.segments(other.bench.duration)
     assert(W.validSave(other))
     assert.equal(render(other), card)
+    assert.ok(pending.bench != null)
     let paid = play(pending, 'task', pending.bench.task.answer)
     if (hit) {
       const posted = render(paid)
       assert.match(posted, /第 2 段，共 2 段｜本段 88 分钟/)
       assert.match(posted, /复核单退回，返工多留 55 分钟/)
+      assert.ok(paid.bench != null)
       paid = play(paid, 'task', paid.bench.task.answer)
     }
     assert.equal(paid.bench, null)
     assert.equal(paid.t - handoff.t, (hit ? 175 : 120) * 60)
     assert.equal(paid.workMinutes - handoff.workMinutes, hit ? 175 : 120)
-    assert.equal(paid.punches.at(-1).gross, (hit ? offer.bad : offer.good).gross)
+    assert.equal(required(paid.punches.at(-1)).gross, (hit ? offer.bad : offer.good).gross)
   }
   assert.equal(headers[0], headers[1])
 }
 const other = [
   { job: 'drive', zone: z },
   { job: 'local', zone: z },
-  { academy: true, zone: z },
-]
-for (const p of other) assert.deepEqual(T.record({ punches: [...punches, p] }, z), T.record(s, z))
+  { academy: true, episode: 1, zone: z },
+] as const
+for (const p of other)
+  assert.deepEqual(T.record({ ...s, punches: [...punches, { ...punches[0], ...p }] }, z), T.record(s, z))
 let tickets = 0
 for (const loc of W.zones.keys())
   for (const ticket of Dispatch.offers({ ...s, loc })) {
@@ -157,11 +172,12 @@ entitled.subs.jobs = { tier: 3, until: s.t + W.D }
 const ads = W.intel(entitled, 'jobs').filter((v) => v.go?.startsWith('nav:trade:') && v.value)
 assert(ads.length > 0)
 for (const v of ads) {
+  assert.ok(v.go != null)
   const id = Number(v.go.split(':')[2]),
     route = W.road(entitled, z, id),
     offer = T.record(entitled, id)
   const net =
-    Dispatch.published(entitled, id).market.price +
+    required(Dispatch.published(entitled, id)).market.price +
     offer.bonusPay -
     offer.supplies -
     (route.energy?.total ?? route.fee)

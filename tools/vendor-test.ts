@@ -27,7 +27,7 @@ function fail(s: State, ...cmd: unknown[]) {
   assert.equal(s, r.s)
 }
 function tick(s: State, wrong = false) {
-  if (required(required(s.vendor).shift).q.k !== 'noodles')
+  if (required(s.vendor?.shift).q.k !== 'noodles')
     return doIt(s, 'choose', String((required(V.challenge(s)).right + Number(wrong)) % 3))
   fail(s, 'vendor', 'choose', String(required(V.challenge(s)).right))
   const first = Hawker.replay(s)

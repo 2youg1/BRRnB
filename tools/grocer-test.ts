@@ -1,6 +1,4 @@
-import { rawStep } from './service.ts'
-import { required } from './service.ts'
-import { jsonCopy as clone, restored } from './service.ts'
+import { rawStep, required, jsonCopy as clone, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as station from './pickup-service.ts'
@@ -311,7 +309,7 @@ function vouchers() {
   const stall = buy(at(5), 'market', { b01: 1 })
   assert.equal(G.water(stall).paid, 0)
   const bad = required(clone(first))
-  required(required(bad.grocer).water)[0][0][1] = 50
+  required(bad.grocer?.water)[0][0][1] = 50
   assert.ok(!G.valid(bad))
 }
 function inventory() {

@@ -1,6 +1,5 @@
 import type { MajorType, MinorType } from '../src/stories'
-import { required, sleepPlan } from './service.ts'
-import { jsonCopy as restore } from './service.ts'
+import { required, sleepPlan, jsonCopy as restore } from './service.ts'
 import { runtime } from './game.ts'
 import { repair } from './play-service.ts'
 import { dine } from './play-service.ts'

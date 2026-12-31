@@ -1,12 +1,11 @@
 import type { Task, TaskJob } from '../src/tasks'
-import { required } from './service.ts'
+import { required, jsonCopy } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as cryptoTools from 'node:crypto'
 import * as dockService from './dock-service.ts'
 import followRouteDriver from './follow-route.ts'
 import playWork from './play-work.ts'
-import { jsonCopy } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { DistrictTrades } = runtime
 

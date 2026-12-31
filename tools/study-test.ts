@@ -1,9 +1,7 @@
-import { required } from './service.ts'
+import { required, jsonCopy as clone, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import { visit } from './study-service.ts'
-import { jsonCopy as clone } from './service.ts'
-import { rawStep } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Places } = runtime
 const { W, Slot } = runtime

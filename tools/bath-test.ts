@@ -280,7 +280,7 @@ function hands() {
   assert.match(deny(dry, 'dress:' + required(dry.bathShift).tag), /风口/)
   const aired = move(dry, 'fan')
   deny(aired, 'fan')
-  assert.equal(required(required(visit(aired, step)).access).soil, 0)
+  assert.equal(required(visit(aired, step)?.access).soil, 0)
 }
 function cold() {
   const from = W.step(W.create(2030, 'start', false, { savings: 680, months: 0 }), 'leave').s

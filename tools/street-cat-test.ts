@@ -1,9 +1,8 @@
-import { required } from './service.ts'
+import { required, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import { through } from './follow-route.ts'
 import * as retailService from './retail-service.ts'
-import { rawStep } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { CatStories, Places } = runtime
 const { W, Slot } = runtime

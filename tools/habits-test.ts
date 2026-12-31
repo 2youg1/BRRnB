@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { rawStep } from './service.ts'
+import { required, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as useTransitService from './transit-service.ts'
@@ -115,7 +114,7 @@ for (const v of Habits.cocktails) {
   assert.ok(s.blue < origin.blue && required(s.habits).fat > 0 && required(s.habits).gut > 0)
   assert.ok(Metabolism.locked(s))
   assert.ok(Energy.relocation(s).blocked)
-  assert.ok(required(required(s.hydration).urge) > required(required(origin.hydration).urge))
+  assert.ok(required(s.hydration?.urge) > required(origin.hydration?.urge))
   const driving = step(s, 'travel', '0')
   assert.ok(driving.journey || driving.ending === 'dui')
   reject(s, 'clockin', '1')

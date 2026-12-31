@@ -1,5 +1,4 @@
-import { required, sleepPlan } from './service.ts'
-import { rawStep } from './service.ts'
+import { required, sleepPlan, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as useTransitService from './transit-service.ts'
@@ -94,7 +93,7 @@ for (const patch of [
   { at: hold.t + 60 },
 ]) {
   const bad = structuredClone(hold)
-  Object.assign(required(required(bad.parking).hold), patch)
+  Object.assign(required(bad.parking?.hold), patch)
   assert.equal(Slot.decode(JSON.stringify(bad)), null)
 }
 const route = W.road(hold, 0, 1)

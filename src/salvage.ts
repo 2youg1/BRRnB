@@ -123,7 +123,8 @@ export function createSalvage(services: Services) {
       ['spoon', '勺子'],
     ],
   }
-  function marks(s: State, q: Item) {
+  type Markable = Pick<Item, 'id' | 'name'> & ({ checked?: false } | { checked: true; condition: number })
+  function marks(s: State, q: Markable) {
     const id = q.id
     const parts =
       split[id] ||
@@ -163,7 +164,7 @@ export function createSalvage(services: Services) {
       face,
       code: tags[(serial >>> 15) % tags.length] + String(100 + (serial % 900)),
       shift,
-      spot: 'checked' in q && q.checked ? (q.condition + shift) % 3 : -1,
+      spot: q.checked ? (q.condition + shift) % 3 : -1,
     }
   }
   type Marks = ReturnType<typeof marks>

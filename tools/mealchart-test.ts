@@ -87,9 +87,9 @@ for (let tier = 0; tier <= 3; tier++) {
   assert.equal(required(row()).taste, rating)
   assert.equal(
     required(row()).water,
-    500 + required(required(P.item('v10')).nutrients).water + P.powderWater(required(P.item('f32')))
+    500 + required(P.item('v10')?.nutrients).water + P.powderWater(required(P.item('f32')))
   )
-  assert.equal(required(row()).freeSugar, required(required(P.item('v10')).nutrients).freeSugar)
+  assert.equal(required(row()).freeSugar, required(P.item('v10')?.nutrients).freeSugar)
   assert.match(render(s, 3), /满意度 很喜欢/)
   assert.doesNotMatch(render(s, 3), /满意度 [0-9]|\d+ \/ 100/)
   const legacy = structuredClone(s)
@@ -208,7 +208,7 @@ const edible = P.all.filter((x) => x.nutrients)
   }
   assert.match(
     ask(s, '两包火鸡面一共多少千卡？').text,
-    new RegExp('× 2.*' + 2 * required(required(P.item('n01')).nutrients).kcal + ' 千卡')
+    new RegExp('× 2.*' + 2 * required(P.item('n01')?.nutrients).kcal + ' 千卡')
   )
   assert.match(ask(s, '火鸡面和进口火鸡面一起煮多少热量').text, /一包面/)
   assert.doesNotMatch(ask(s, '鸡蛋的维生素C含量').text, /泡腾片/)

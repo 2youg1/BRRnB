@@ -1,5 +1,4 @@
-import { required, sleepPlan } from './service.ts'
-import { jsonCopy as clone, rawStep } from './service.ts'
+import { required, sleepPlan, jsonCopy as clone, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as useCampDriver from './camp-driver.ts'

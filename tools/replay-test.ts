@@ -1,9 +1,11 @@
-'use strict'
-const assert = require('node:assert/strict')
-const { checkBaseline, decodeReplay, record, replay } = require('./replay.mts')
-const { cases } = require('../fixtures/season-replay.json')
+import assert from 'node:assert/strict'
+import { checkBaseline, decodeReplay, record, replay } from './replay.mts'
+import seasonReplayDriver from '../fixtures/season-replay.json' with { type: 'json' }
+import { jsonCopy } from './service.ts'
+const { cases } = seasonReplayDriver
 const trace = record(2030, 'frugal', 1)
-const copy = () => JSON.parse(JSON.stringify(trace))
+type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> }
+const copy = () => jsonCopy(trace) as Mutable<typeof trace>
 const count = trace.commands.length
 assert.ok(count > 1)
 assert.equal(replay(decodeReplay(copy()), 0).reloads, 0)
@@ -11,7 +13,7 @@ assert.equal(replay(trace, 1).reloads, count)
 assert.throws(() => replay(trace, -1), /重载间隔/)
 assert.throws(() => checkBaseline(trace, cases[2]), /回放变化/)
 const bad = copy()
-bad.commands[0][0] = ['not-a-command']
+Reflect.set(bad.commands[0], 0, ['not-a-command'])
 assert.throws(() => decodeReplay(bad), /commands/)
 const missing = copy()
 delete missing.ends[count]

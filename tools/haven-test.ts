@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as copy, rawStep, restored } from './service.ts'
+import { required, jsonCopy as copy, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import type { WorldState as State } from '../src/core'

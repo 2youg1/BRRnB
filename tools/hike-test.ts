@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy, rawStep, restored } from './service.ts'
+import { required, jsonCopy, rawStep, restored } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as transit from './transit-service.ts'
@@ -59,13 +58,13 @@ function refuse(s: State, ...args: unknown[]) {
 const move = (s: State, node: number, progress = 100) => play(s, 'move', node, progress)
 function shoot(s: State) {
   const u = required(s.hikeShift)
-  const dual = required(required(u).lens).length === 5
+  const dual = required(u?.lens).length === 5
   const q = H.viewfinder(s, dual ? 4 : required(u).node)
   s = play(s, 'glass', q.x, q.y, q.focus, q.light, ...(dual ? [q.slide] : []))
   const out = play(s, 'snap')
   assert.equal(required(out.hikeShift).proof, s.t)
   assert.equal(out.t - s.t, 45)
-  assert.equal(required(required(out.hikeAlbum).at(-1))[0], s.loc)
+  assert.equal(required(out.hikeAlbum?.at(-1))[0], s.loc)
   refuse(out, ...action(out, 'snap'))
   return play(out, 'lower')
 }
@@ -130,7 +129,7 @@ refuse(high, 'care', 'water')
 refuse(high, 'mark', 'site5-7')
 refuse(high, 'sleep', 'rough')
 assert.equal(required(Places.get('site5-7')).go, 'nav:hike')
-assert.equal(required(required(Places.directions(initial, '观景台在哪')).places)[0], 'site5-7')
+assert.equal(required(Places.directions(initial, '观景台在哪')?.places)[0], 'site5-7')
 const refs = shoot(play(tip, 'raise'))
 assert.equal(H.references(refs).length, 2)
 const dual = play(play(move(refs, 2), 'raise'), 'hood')
@@ -145,11 +144,11 @@ const one = shoot(play(album, 'raise'))
 assert.equal(required(one.hikeAlbum).length, 4)
 const two = shoot(play(one, 'raise'))
 assert.equal(required(two.hikeAlbum).length, 4)
-assert(required(required(two.hikeAlbum).at(-1))[2] > required(required(one.hikeAlbum).at(-1))[2])
+assert(required(two.hikeAlbum?.at(-1))[2] > required(one.hikeAlbum?.at(-1))[2])
 const home = play(move(two, 0), 'leave')
 assert.equal(home.walked, 1)
 assert.ok(JSON.stringify(home.hikeAlbum).length < 200)
-inspectBroken(lens, (s: State) => (required(required(s.hikeShift).lens)[2] = 101))
+inspectBroken(lens, (s: State) => (required(s.hikeShift?.lens)[2] = 101))
 inspectBroken(lens, (s: State) => (required(s.hikeShift).next = 3))
 inspectBroken(lens, (s: State) => (required(s.hikeShift).zone = 9))
 inspectBroken(part, (s: State) => (required(s.hikeShift).progress = 100))
@@ -160,7 +159,7 @@ inspectBroken(home, (s: State) => (required(s.hikeAlbum)[0][3] = 160))
 inspectBroken(home, (s: State) => required(s.hikeAlbum).push(required(s.hikeAlbum)[0]))
 inspectBroken(home, (s: State) => required(s.hikeAlbum).shift())
 inspectBroken(dual, (s: State) => required(s.hikeAlbum).shift())
-inspectBroken(dual, (s: State) => (required(required(s.hikeShift).lens)[4] = 100))
+inspectBroken(dual, (s: State) => (required(s.hikeShift?.lens)[4] = 100))
 const rising = start(7, 1406)
 assert.equal(H.air(rising).rise, 5)
 const caught = move(rising, 2)

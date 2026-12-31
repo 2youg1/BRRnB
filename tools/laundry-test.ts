@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { rawStep } from './service.ts'
+import { required, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as useLaundryService from './laundry-service.ts'

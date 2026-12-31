@@ -1,16 +1,21 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
-const { isWorldCommand } = require('../src/commands.ts')
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import { isWorldCommand } from '../src/commands.ts'
+import { submitTo } from '../src/player.ts'
+import type { Send } from '../src/room-elements'
+import type { WorldState } from '../src/core'
+import { createVenueViews, type VenueClock } from '../src/venue-views.ts'
+import { registerVenues, type VenueKey } from '../src/venues.ts'
 const { W } = runtime
-const { submitTo } = require('../src/player.ts')
-const { createVenueViews } = require('../src/venue-views.ts')
-const { registerVenues } = require('../src/venues.ts')
 const { Venues } = runtime
 
-let clock, send
-const calls = []
-function controller() {
+type ViewHost = Parameters<typeof createVenueViews>[0]
+type Rooms = Pick<ViewHost, Extract<keyof ViewHost, `${string}Room`>>
+const unmounted = (): never => assert.fail('尚未装载场所')
+let clock: VenueClock = unmounted,
+  send: Send = unmounted
+const calls: (number | string)[] = []
+function controller(): ViewHost['GalleyRoom'] {
   return {
     enter() {},
     view() {
@@ -30,21 +35,22 @@ function controller() {
 
 const rooms = Object.fromEntries(
   Venues.keys.map((key) => {
-    const name = { kitchen: 'Stove', retrofit: 'PowerBay' }[key] || key[0].toUpperCase() + key.slice(1)
+    const name =
+      key === 'kitchen' ? 'Stove' : key === 'retrofit' ? 'PowerBay' : key[0].toUpperCase() + key.slice(1)
     return [name + 'Room', controller()]
   })
-)
-const host = {
+) as Rooms
+const host: ViewHost = {
   ...rooms,
   Mobile: runtime.Mobile,
   Camp: runtime.Camp,
   Study: runtime.Study,
   Airwave: { parked: (s) => s.loc === 3 },
-  Hike: { urgent: (s) => s.urgent },
+  Hike: { urgent: (s) => 'urgent' in s && s.urgent === true },
 }
 
 const views = createVenueViews(host)
-const mount = (panel, blocked = false) =>
+const mount = (panel: Parameters<typeof views.mount>[0], blocked = false) =>
   views.mount(
     panel,
     false,
@@ -57,24 +63,29 @@ const mount = (panel, blocked = false) =>
     (action) => calls.push(action)
   )
 
-assert.throws(() => registerVenues({}), /Missing rule/)
-assert.throws(() => createVenueViews({ ...host, GalleyRoom: undefined }), /galley.view/)
+assert.throws(() => registerVenues({} as Parameters<typeof registerVenues>[0]), /Missing rule/)
+const missingGalley = { ...host }
+Reflect.deleteProperty(missingGalley, 'GalleyRoom')
+assert.throws(() => createVenueViews(missingGalley), /galley.view/)
 assert.equal(views.get('constructor'), undefined)
 assert.equal(Venues.get('__proto__'), undefined)
 assert.equal(Venues.keys.length, 28)
 assert.equal(Venues.active(null), undefined)
-const controls = new Set()
+const controls = new Set<ViewHost['GalleyRoom']>()
+const empty = W.create(2030)
 for (const key of Venues.keys) {
-  const status = { [key === 'kitchen' ? 'cooking' : key + 'Shift']: {} }
+  const status = { ...empty, [key === 'kitchen' ? 'cooking' : key + 'Shift']: {} }
   assert.equal(Venues.active(status), key)
   Venues.clear(status)
-  assert.deepEqual(status, {})
+  assert.deepEqual(status, empty)
   assert.ok(isWorldCommand([key, 'leave']))
   const rule = Venues.get(key)
+  assert.ok(rule != null)
   assert.ok(rule.stop)
   assert.equal(typeof rule.rules.valid, 'function')
-  assert.equal(rule.view, undefined)
+  assert.equal(Reflect.get(rule, 'view'), undefined)
   const panel = views.get(key)
+  assert.ok(panel != null)
   assert.ok(panel.skin)
   assert.ok(!controls.has(panel.room))
   controls.add(panel.room)
@@ -82,11 +93,14 @@ for (const key of Venues.keys) {
   mount(panel)
   const late = clock,
     click = send
+  assert.ok(clock != null)
   assert.equal(clock(10), true)
+  assert.ok(send != null)
   send('before')
   views.pause(key)
   assert.equal(late(21), false)
   mount(panel)
+  assert.ok(click != null)
   click('old')
   assert.equal(late(30), false)
   send('new')
@@ -96,10 +110,15 @@ for (const key of Venues.keys) {
   assert.deepEqual(calls, [10, 'before', 20, 'new'], key)
 }
 
-const next = (key, attrs = {}, a = 'leave', b = '', state = {}) =>
-  views.destination({ loc: 3, [key + 'Shift']: attrs }, { loc: 3, ...state }, [key, a, b])
-for (const key of ['inn', 'bath', 'lottery', 'teller', 'salvage', 'post']) assert.deepEqual(next(key), ['area:3'])
-for (const key of ['teller', 'salvage', 'post']) assert.deepEqual(next(key, {}, 'done'), [key])
+function next(key: VenueKey, attrs: object = {}, a = 'leave', b = '', state: object = {}) {
+  const args = [key, a, b]
+  assert.ok(isWorldCommand(args))
+  const from: WorldState = { ...empty, loc: 3, [key + 'Shift']: attrs }
+  return views.destination(from, { ...empty, loc: 3, ...state }, args)
+}
+for (const key of ['inn', 'bath', 'lottery', 'teller', 'salvage', 'post'] as const)
+  assert.deepEqual(next(key), ['area:3'])
+for (const key of ['teller', 'salvage', 'post'] as const) assert.deepEqual(next(key, {}, 'done'), [key])
 assert.deepEqual(next('waterpost'), [])
 assert.deepEqual(next('hike', { from: true }), ['time:street'])
 assert.deepEqual(next('hike', { from: true }, 'leave', '', { urgent: true }), ['care'])
@@ -131,14 +150,16 @@ assert.deepEqual(next('dock', {}, 'leave', '', { job: {}, loc: 6 }), ['curb'])
 assert.deepEqual(next('dock', {}, 'leave', '', { job: {}, shift: {} }), ['shift'])
 assert.equal(next('galley'), undefined)
 
-const faults = []
+const faults: Parameters<Parameters<typeof submitTo>[1]>[0][] = []
 const act = submitTo(W.step, (problem) => faults.push(problem))
 const original = W.create(2030)
 const packed = act(original, ['take', 'bag'])
+assert.ok(packed != null)
 const rejected = act(packed.s, ['take', 'bag'])
+assert.ok(rejected != null)
 assert.ok(rejected.error)
 assert.equal(rejected.s, packed.s)
-assert.deepEqual(faults, [])
+assert.deepEqual(faults.slice(), [])
 const fault = new TypeError('test failure')
 const broken = submitTo(
   () => {

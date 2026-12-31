@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy as clone } from './service.ts'
+import { required, jsonCopy as clone } from './service.ts'
 import { runtime } from './game.ts'
 import { dine } from './play-service.ts'
 import assert from 'node:assert/strict'

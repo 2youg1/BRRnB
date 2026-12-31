@@ -7,8 +7,11 @@ const go = (a: string, b: string | number = ''): Command => ['hawker', a, String
 function command(s: State, kind: string, id?: string | number | null) {
   const p = s.hawkerShift
   if (!p) {
-    if (kind !== 'hot' && kind !== 'half' && kind !== 'cup' && kind !== 'flask') throw Error('没有这份餐点')
-    return go('order', [kind, id, Stalls.menu(s)[kind][1]].join('.'))
+    const price =
+      kind === 'hot' || kind === 'half' || kind === 'cup' || kind === 'flask'
+        ? Stalls.menu(s)[kind][1]
+        : undefined
+    return go('order', [kind, id, price].join('.'))
   }
   if (p.kind === 'wok') return cook(s)
   if (p.kind === 'half') {

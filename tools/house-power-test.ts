@@ -1,6 +1,5 @@
 import type { PowerEntry } from '../src/vehicle-power'
-import { required } from './service.ts'
-import { jsonCopy as clone, rawStep, restored as restoreSave } from './service.ts'
+import { required, jsonCopy as clone, rawStep, restored as restoreSave } from './service.ts'
 import { runtime } from './game.ts'
 import * as bay from './power-bay-service.ts'
 import { transact } from './motors-service.ts'

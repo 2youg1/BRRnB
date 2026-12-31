@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { rawStep } from './service.ts'
+import { required, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import { through } from './follow-route.ts'
 import assert from 'node:assert/strict'
@@ -55,15 +54,15 @@ function subscribe(k: 'm' | 'c', fee: number) {
   const paid = step(initial, 'aiPlan', k)
   assert.equal(initial.l.cash - paid.l.cash, fee)
   assert.equal(initial.p.charge - paid.p.charge, 19)
-  assert.equal(required(required(paid.aiAccount)[k]).uses, 0)
+  assert.equal(required(paid.aiAccount?.[k]).uses, 0)
   assert.equal(paid.chats, undefined)
   const asked = step(paid, 'ask', k, question)
   const minutes = (asked.t - paid.t) / 60
   assert.ok([3, 4, 5].includes(minutes))
   assert.equal(paid.p.charge - asked.p.charge, 8 + 3 * minutes + minutes / 4)
   assert.equal(asked.l.cash, paid.l.cash)
-  assert.equal(required(required(asked.aiAccount)[k]).uses, 1)
-  assert.match(required(required(asked.chats)[k])[0].answer, /水汽/)
+  assert.equal(required(asked.aiAccount?.[k]).uses, 1)
+  assert.match(required(asked.chats?.[k])[0].answer, /水汽/)
   assert.equal(Library.model(asked, true).count, 0)
   return asked
 }
@@ -121,9 +120,9 @@ for (const [topic, text, id, expected] of [
   const before = AskDesk.sources(log, topic)
   assert.equal(before.note, null)
   assert.equal(required(before.ask).go, 'nav:assistant:' + topic)
-  const answer = Answers.answer(log, 'c', '', text, required(required(log.chats).c))
+  const answer = Answers.answer(log, 'c', '', text, required(log.chats?.c))
   log = step(log, 'ask', 'c', { text })
-  assert.match(required(required(required(required(log.chats).c)).at(-1)).answer, expected, topic)
+  assert.match(required(log.chats?.c?.at(-1)).answer, expected, topic)
   assert.ok(
     answer.links.some((ref) => ref.title.includes(id.toUpperCase()) && ref.go === 'nav:hub:8:4'),
     id
@@ -131,7 +130,7 @@ for (const [topic, text, id, expected] of [
   assert.equal(Library.model(log, true).count, 0)
   const known = useStudyService.visit(hall, step, id)
   assert.equal(required(AskDesk.sources(known, topic).note).go, 'nav:leaf:' + id)
-  const follow = Answers.answer(known, 'c', '', text, required(required(known.chats).c))
+  const follow = Answers.answer(known, 'c', '', text, required(known.chats?.c))
   assert.ok(
     follow.links.some((ref) => ref.go === 'nav:leaf:' + id),
     id

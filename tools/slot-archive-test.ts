@@ -1,7 +1,9 @@
-'use strict'
-const { runtime } = require('./game.ts')
-const assert = require('node:assert/strict')
-const test = require('node:test')
+import { required } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as seasonBot from './season-bot.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { W, Slot } = runtime
 const key = 'shangnanze.2030.game.2'
 const backup = key + '.prev'
@@ -10,35 +12,40 @@ const prefix = key + '.journals.'
 const marker = '冰窗上的小字'
 const quota = () => new DOMException('no space', 'QuotaExceededError')
 
-function storage(records = []) {
+type Disk = ReturnType<typeof storage>
+function storage(records: Iterable<[string, string]> = []) {
   const data = new Map(records)
   const disk = {
     data,
     get length() {
       return data.size
     },
-    key(i) {
+    key(i: number) {
       return [...data.keys()][i] ?? null
     },
-    getItem(k) {
+    getItem(this: void, k: string) {
       return data.get(k) ?? null
     },
-    setItem(k, value) {
+    setItem(this: void, k: string, value: string) {
       data.set(k, value)
     },
-    removeItem(k) {
+    removeItem(this: void, k: string) {
       data.delete(k)
     },
   }
   return disk
 }
-const open = (disk) => Slot.open(() => disk)
-const books = (disk) => [...disk.data.keys()].filter((k) => k.startsWith(prefix))
-const book = (disk, k = key) => prefix + JSON.parse(disk.getItem(k))[0]
-function matches(actual, expected) {
-  assert.ok(actual && Slot.exportText(actual) === Slot.exportText(expected), '完整存档与提交时不同')
+const open = (disk: Disk) => Slot.open(() => disk)
+const books = (disk: Disk) => [...disk.data.keys()].filter((k) => k.startsWith(prefix))
+function book(disk: Disk, k = key) {
+  const entry: unknown = JSON.parse(required(disk.getItem(k)))
+  assert.ok(Array.isArray(entry) && typeof entry[0] === 'string')
+  return prefix + entry[0]
 }
-function step(s, ...args) {
+function matches(actual: State | null, expected: State | null) {
+  assert.ok(actual && expected && Slot.exportText(actual) === Slot.exportText(expected), '完整存档与提交时不同')
+}
+function step(s: State, ...args: Command) {
   const { s: next, error } = W.step(s, ...args)
   assert.equal(error, undefined)
   return next
@@ -63,17 +70,18 @@ function ready() {
   return { disk, slot, previous, active }
 }
 
-test('长局每次提交都可回读，零时间操作和分享副本保留各自语义', () => {
+await test('长局每次提交都可回读，零时间操作和分享副本保留各自语义', () => {
   const { disk, active } = ready()
   const slot = open(disk)
   matches(slot.value, active)
   const before = new Map(disk.data)
-  const writes = []
+  const writes: [string, number][] = []
   const put = disk.setItem
   disk.setItem = (k, v) => {
     writes.push([k, v.length])
     put(k, v)
   }
+  assert.ok(slot.value != null)
   assert.ok(slot.write(slot.value))
   assert.equal(writes.length, 0)
   assert.ok(slot.replaceImport(active).ok)
@@ -89,56 +97,61 @@ test('长局每次提交都可回读，零时间操作和分享副本保留各�
   assert.equal(disk.getItem(backup), before.get(key))
   const loaded = open(disk).value
   matches(loaded, marked)
-  assert.equal(Slot.decode(disk.getItem(key)), null)
+  assert.equal(Slot.decode(required(disk.getItem(key))), null)
+  assert.ok(loaded != null)
   matches(Slot.decode(Slot.exportText(loaded)), marked)
   assert.ok(Slot.exportText(loaded).includes(marker))
   const shared = Slot.exportText(loaded, true)
   assert.ok(!shared.includes(marker))
-  assert.equal(Slot.decode(shared).chats, undefined)
+  assert.equal(required(Slot.decode(shared)).chats, undefined)
   const waited = step(loaded, 'wait', 30)
   assert.ok(slot.write(waited))
   matches(open(disk).value, waited)
-  matches(step(open(disk).value, 'wait', 30), step(waited, 'wait', 30))
+  matches(step(required(open(disk).value), 'wait', 30), step(waited, 'wait', 30))
 })
 
-test('修改旧行、嵌套流水、缩短和重建历史都不会复用过期记录', () => {
+await test('修改旧行、嵌套流水、缩短和重建历史都不会复用过期记录', () => {
   const { disk } = ready()
   const slot = open(disk)
-  const state = slot.value
+  const state = required(slot.value)
+  const memo = { refs: ['一', '二'] }
   for (const edit of [
-    () => (state.history.at(-2).text = '车窗上有水。'),
-    () => (state.trail[0].label = '歇了一会儿'),
+    () => Object.assign(required(state.history.at(-2)), { text: '车窗上有水。' }),
+    () => Object.assign(state.trail[0], { label: '歇了一会儿' }),
     () => {
-      const { at, title, text } = state.history.at(-2)
+      assert.ok(state != null)
+      const { at, title, text } = required(state.history.at(-2))
       state.history[state.history.length - 2] = { text, at, title }
     },
-    () => (state.l.entries[0].memo = { refs: ['一', '二'] }),
-    () => (state.l.entries[0].memo.refs[1] = '三'),
+    () => Object.assign(state.l.entries[0], { memo }),
+    () => (memo.refs[1] = '三'),
     () => state.history.splice(4, 40),
     () => state.history.push(...state.history.slice(-500)),
     () => (state.history = state.history.slice(0, 8)),
   ]) {
     edit()
+    assert.ok(state != null)
     const before = Slot.exportText(state)
     assert.ok(slot.write(state), slot.notice)
     assert.ok(Slot.exportText(state) === before)
     matches(open(disk).value, state)
     assert.ok(books(disk).length <= 2)
   }
+  assert.ok(state != null)
   assert.ok(slot.write(step(state, 'wait', 30)))
   assert.equal(books(disk).length, 0)
 })
 
-test('主记录缺失、损坏或串档均从独立副本恢复，文件导入不能解引用本机记录', () => {
+await test('主记录缺失、损坏或串档均从独立副本恢复，文件导入不能解引用本机记录', () => {
   for (const damage of ['remove', 'truncate', 'replace', 'head', 'foreign']) {
     const { disk, slot, active, previous } = ready()
     const page = book(disk)
     if (damage === 'remove') disk.removeItem(page)
     if (damage === 'truncate') disk.setItem(page, '[')
-    if (damage === 'replace') disk.setItem(page, disk.getItem(page).replace('街上有雪', '街上有雨'))
+    if (damage === 'replace') disk.setItem(page, required(disk.getItem(page)).replace('街上有雪', '街上有雨'))
     if (damage === 'head') disk.setItem(key, '{')
     if (damage === 'foreign') disk.setItem(key, JSON.stringify(['../../unrelated', active]))
-    assert.equal(Slot.decode(disk.getItem(key)), null)
+    assert.equal(Slot.decode(required(disk.getItem(key))), null)
     assert.ok(slot.changed({ key: damage === 'head' || damage === 'foreign' ? key : page }))
     assert.equal(slot.write(active), false)
     assert.match(slot.notice, /窗口/)
@@ -151,18 +164,20 @@ test('主记录缺失、损坏或串档均从独立副本恢复，文件导入�
   }
 })
 
-test('主键交换前后任意中断均能完整恢复，切换时不会留下第三份历史', () => {
+await test('主键交换前后任意中断均能完整恢复，切换时不会留下第三份历史', () => {
   const { disk, slot, active } = ready()
   const next = structuredClone(active)
   next.history.push(...active.history.slice(-400))
-  const cuts = []
+  const cuts: Map<string, string>[] = []
   const before = disk.getItem(key)
-  for (const method of ['setItem', 'removeItem']) {
-    const change = disk[method]
-    disk[method] = (...args) => {
-      change(...args)
-      cuts.push(new Map(disk.data))
-    }
+  const { setItem, removeItem } = disk
+  disk.setItem = (k, v) => {
+    setItem(k, v)
+    cuts.push(new Map(disk.data))
+  }
+  disk.removeItem = (k) => {
+    removeItem(k)
+    cuts.push(new Map(disk.data))
   }
   assert.ok(slot.write(next))
   assert.ok(cuts.length >= 4)
@@ -177,7 +192,7 @@ test('主键交换前后任意中断均能完整恢复，切换时不会留下�
   matches(open(disk).value, active)
 })
 
-test('准备历史时窗口竞争，过期页面不能覆盖、放弃或导入', () => {
+await test('准备历史时窗口竞争，过期页面不能覆盖、放弃或导入', () => {
   const { disk, slot, active } = ready()
   const other = open(disk)
   const winner = step(active, 'mark', 'toilet-0')
@@ -204,7 +219,7 @@ test('准备历史时窗口竞争，过期页面不能覆盖、放弃或导入',
   matches(open(disk).value, active)
 })
 
-test('配额不足时保留最近已提交进度并允许导出草稿，恢复后可继续保存', () => {
+await test('配额不足时保留最近已提交进度并允许导出草稿，恢复后可继续保存', () => {
   const { disk, slot, active } = ready()
   const next = step(active, 'wait', 30)
   next.history.push(...active.history.slice(-400))
@@ -233,7 +248,7 @@ test('配额不足时保留最近已提交进度并允许导出草稿，恢复�
   matches(open(disk).value, slot.value)
 })
 
-test('跨格式导入中断和回滚失败后重开可恢复原主备，放弃后清理私密数据', () => {
+await test('跨格式导入中断和回滚失败后重开可恢复原主备，放弃后清理私密数据', () => {
   const { disk, slot, active, previous } = ready()
   const write = disk.setItem
   let failed = false
@@ -271,7 +286,7 @@ test('跨格式导入中断和回滚失败后重开可恢复原主备，放弃�
   assert.deepEqual(open(disk).preferences(), { still: true })
 })
 
-test('主键已提交而备份没来得及轮换时，即使再缺一片也能恢复', () => {
+await test('主键已提交而备份没来得及轮换时，即使再缺一片也能恢复', () => {
   const { disk, slot, active, previous } = ready()
   const next = step(active, 'wait', 30)
   const write = disk.setItem
@@ -293,7 +308,7 @@ test('主键已提交而备份没来得及轮换时，即使再缺一片也能�
   matches(open(damaged).value, previous)
 })
 
-test('两份存档有余量但容不下第三份历史时，仍能更新并保留上一份', () => {
+await test('两份存档有余量但容不下第三份历史时，仍能更新并保留上一份', () => {
   const { disk, slot, active } = ready()
   const next = step(active, 'wait', 30)
   next.history[0] = { ...next.history[0], text: '车窗外还在下雪。' }
@@ -316,7 +331,7 @@ test('两份存档有余量但容不下第三份历史时，仍能更新并保�
   matches(open(disk).value, active)
 })
 
-test('放弃时清理被打断，下一次打开只保留空槽和偏好', () => {
+await test('放弃时清理被打断，下一次打开只保留空槽和偏好', () => {
   const { disk, slot } = ready()
   const remove = disk.removeItem
   disk.removeItem = (k) => {
@@ -331,7 +346,7 @@ test('放弃时清理被打断，下一次打开只保留空槽和偏好', () =>
   assert.equal(books(disk).length, 0)
 })
 
-test('单片读权限暂时丢失时不会回退覆盖主进度', () => {
+await test('单片读权限暂时丢失时不会回退覆盖主进度', () => {
   const { disk, active } = ready()
   const read = disk.getItem
   const before = new Map(disk.data)
@@ -351,13 +366,14 @@ test('单片读权限暂时丢失时不会回退覆盖主进度', () => {
   matches(open(disk).value, active)
 })
 
-test('旧长档打开和重复提交时保持原样，跨过分段边界才改写', () => {
+await test('旧长档打开和重复提交时保持原样，跨过分段边界才改写', () => {
   const disk = storage()
   const slot = open(disk)
   const old = late()
   assert.ok(slot.replaceImport(old).ok)
   const exact = new Map(disk.data)
   const reopened = open(disk)
+  assert.ok(reopened.value != null)
   assert.ok(reopened.write(reopened.value))
   assert.deepEqual(disk.data, exact)
   const small = late()
@@ -374,7 +390,7 @@ test('旧长档打开和重复提交时保持原样，跨过分段边界才改�
   assert.equal(disk.getItem(backup), null)
 })
 
-test('另一页标记再取消后，即便主键恢复原值，已暂停的窗口仍保留可导出草稿', () => {
+await test('另一页标记再取消后，即便主键恢复原值，已暂停的窗口仍保留可导出草稿', () => {
   const { disk, slot, active } = ready()
   const other = open(disk)
   const original = disk.getItem(key)
@@ -391,19 +407,20 @@ test('另一页标记再取消后，即便主键恢复原值，已暂停的窗�
   matches(open(disk).value, active)
 })
 
-test('分段档仍只在文件导入时检查 3 MB 上限', () => {
+await test('分段档仍只在文件导入时检查 3 MB 上限', () => {
   const { disk, slot, active } = ready()
   const large = structuredClone(active)
-  large.history[0].text = '雪'.repeat(1000000)
+  Object.assign(large.history[0], { text: '雪'.repeat(1000000) })
   assert.ok(slot.write(large))
   const restored = open(disk).value
   matches(restored, large)
+  assert.ok(restored != null)
   assert.match(Slot.read(Slot.exportText(restored)).reason, /3 MB/)
 })
 
 if (process.argv.includes('--bench'))
-  test('整季写量。各次写入与磁盘占用按值的 UTF-16 单元计', () => {
-    const { simulate } = require('./season-bot.ts')
+  await test('整季写量。各次写入与磁盘占用按值的 UTF-16 单元计', () => {
+    const { simulate } = seasonBot
     const disk = storage()
     let maximum = 0,
       written = 0,
@@ -421,7 +438,7 @@ if (process.argv.includes('--bench'))
         [...disk.data.values()].reduce((n, item) => n + item.length, 0)
       )
     }
-    const samples = []
+    const samples: { full: number; actual: number }[] = []
     let slot = open(disk)
     const result = simulate(2030, 'prepared', {
       trace(before, _args, turn) {
@@ -445,9 +462,10 @@ if (process.argv.includes('--bench'))
       },
     })
     matches(open(disk).value, result.s)
+    assert.ok(slot.value != null)
     assert.equal(slot.value.mode, 'end')
     assert.equal(slot.abandon(), false)
-    const amount = (rows) => ({
+    const amount = (rows: typeof samples) => ({
       full: rows.reduce((n, row) => n + row.full, 0),
       actual: rows.reduce((n, row) => n + row.actual, 0),
     })

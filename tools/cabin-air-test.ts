@@ -17,7 +17,7 @@ const { D, H } = W
 const clone = jsonCopy
 const action = (s: WorldState, id: string) => required(Air.panel(s)).actions.find((row) => row.go === 'air:' + id)
 const metric = (s: WorldState, name: string) =>
-  required(required(Air.panel(s)).metrics.find((row) => row.name === name)).value
+  required(Air.panel(s)?.metrics.find((row) => row.name === name)).value
 const stored = (s: WorldState) => required(s.retrofit).power * 18000 + required(s.cabinAir).credit
 function step(s: WorldState, ...cmd: WorldCommand) {
   const before = clone(s)

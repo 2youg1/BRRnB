@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { rawStep } from './service.ts'
+import { required, rawStep } from './service.ts'
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import * as counter from './hawker-service.ts'
@@ -127,7 +126,7 @@ for (const type of ['cup', 'flask'] as const) {
       assert(!required(sip.flask).apple && !required(sip.flask).pulp)
     }
     assert.equal(Hydration.intake(p), 275 * n)
-    assert(required(required(p.hydration).filtering) > 0)
+    assert(required(p.hydration?.filtering) > 0)
     bad(p, ...order(p, 'cup'))
     bad(p, ...order(p, 'flask'))
   }
@@ -140,7 +139,7 @@ const drunk = clone(sober)
 required(drunk.metabolism).ban = sober.t + W.H
 bad(drunk, 'vendor', 'start', 'noodles')
 const raw = doIt(sober, 'vendor', 'start', 'noodles')
-const q = required(required(raw.vendor).shift).q
+const q = required(raw.vendor?.shift).q
 bad(raw, 'vendor', 'choose', String(required(Vendor.challenge(raw)).right))
 bad(raw, 'vendor', 'drop', 'yes')
 bad(raw, 'hawker', 'hand', '0')
@@ -164,7 +163,7 @@ const wok = doAt(doAt(nests, 'greens'), 'soy')
 const pan = doAt(wok, 'flip', 'high')
 bad(pan, 'hawker', 'box')
 const retired = doAt(pan, 'quit', 'return')
-assert(required(required(retired.vendor).book.at(-1)).drop)
+assert(required(retired.vendor?.book.at(-1)).drop)
 assert(!retired.hawkerShift && !required(retired.vendor).shift)
 assert.equal(retired.l.cash, raw.l.cash)
 bad(retired, 'vendor', 'start', 'noodles')
@@ -185,7 +184,7 @@ assert.deepEqual(clean, complete(clone(raw)))
 assert.equal(clean.workMinutes, raw.workMinutes + q.stages.reduce((n, x) => n + x))
 assert.equal(burnt.workMinutes, clean.workMinutes + 12)
 assert.equal(clean.l.cash, burnt.l.cash + 200)
-assert.equal(required(required(clean.vendor).book.at(-1)).amount, Vendor.receipt(q).gross)
+assert.equal(required(clean.vendor?.book.at(-1)).amount, Vendor.receipt(q).gross)
 bad(clean, 'hawker', 'hand', '0')
 bad(clean, 'hawker', 'box')
 console.log('街角炒面 · 合锅、焦壳补救、交班回单、分量浓淡、原站限售、旧命令拒绝、逐步续档通过')
@@ -212,12 +211,12 @@ for (const z of [0, 2, 12]) {
   assert.equal(s.l.cash, start.l.cash)
   bad(s, 'hawker', 'cider')
   const end = complete(s)
-  const last = required(required(end.vendor).book.at(-1))
+  const last = required(end.vendor?.book.at(-1))
   assert.equal(last.misses, 0)
   assert.equal(last.refill, target.vessel)
   assert.equal(last.amount, Vendor.receipt(last.q).gross)
   const forged = clone(end)
-  Object.assign(required(required(forged.vendor).book.at(-1)), { refill: 'other' })
+  Object.assign(required(forged.vendor?.book.at(-1)), { refill: 'other' })
   assert(!W.validSave(forged))
 }
 console.log('赶车客的寄存果浆、错杯、浓淡与饮水归属通过')
@@ -240,8 +239,8 @@ assert(W.validSave(starving))
 const fallen = complete(starving)
 assert.equal(fallen.mode, 'end')
 assert(!fallen.hawkerShift && !required(fallen.vendor).shift)
-assert.equal(required(required(fallen.vendor).book.at(-1)).amount, 0)
-assert(required(required(fallen.vendor).book.at(-1)).drop)
+assert.equal(required(fallen.vendor?.book.at(-1)).amount, 0)
+assert(required(fallen.vendor?.book.at(-1)).drop)
 for (const [picks, spent] of [
   [[], 0],
   [[0], 32],
@@ -249,9 +248,9 @@ for (const [picks, spent] of [
 ] satisfies [number[], number][]) {
   const old = clone(raw)
   delete old.hawkerShift
-  delete required(required(old.vendor).shift).q.wok
+  delete required(old.vendor?.shift).q.wok
   Object.assign(required(old.l.entries.at(-1)), { label: '街角炒面 · 灶租与领料 · 1sw1p6p' })
-  required(required(old.vendor).shift).picks = picks
+  required(old.vendor?.shift).picks = picks
   old.t += spent * 60
   old.workMinutes += spent
   const oldShift = required(Slot.read(JSON.stringify(old)).state)
@@ -267,7 +266,7 @@ for (const [picks, spent] of [
       assert.equal(again.workMinutes, required(oldShift).workMinutes + 12)
     }
     const restored = complete(again)
-    const b = required(required(restored.vendor).book.at(-1))
+    const b = required(restored.vendor?.book.at(-1))
     assert.equal(b.misses, 3)
     assert.equal(b.amount, Vendor.receipt(b.q).gross - 6)
     assert.equal(restored.workMinutes, clean.workMinutes + 36)
@@ -277,7 +276,7 @@ for (const [picks, spent] of [
     console.log('旧档两次错单后两次烧焦，每笔、总时、实收、完工再读均封顶三次通过')
   }
   const end = complete(oldShift, true)
-  const bill = required(required(end.vendor).book.at(-1))
+  const bill = required(end.vendor?.book.at(-1))
   assert.equal(bill.misses, picks.length + 1)
   assert.equal(end.workMinutes, clean.workMinutes + 12 * bill.misses)
   assert.equal(end.l.cash, clean.l.cash - 200 * bill.misses)
@@ -313,8 +312,7 @@ if (other.soy === 2) firstBox = doAt(firstBox, 'soy')
 if (other.crisp) firstBox = doAt(firstBox, 'flip', 'low')
 firstBox = doAt(doAt(firstBox, 'fire', '0'), 'box')
 if (other.herb) firstBox = doAt(firstBox, 'herb')
-while (required(required(Hawker.replay(firstBox)).box).sticks !== other.sticks)
-  firstBox = doAt(firstBox, 'sticks')
+while (required(Hawker.replay(firstBox)?.box).sticks !== other.sticks) firstBox = doAt(firstBox, 'sticks')
 assert.notEqual(hurry.i, other.i)
 const delayed = complete(doAt(firstBox, 'hand', String(other.i)))
 assert.equal(delayed.l.cash, clean.l.cash - 200)

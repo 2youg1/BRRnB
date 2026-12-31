@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy } from './service.ts'
+import { required, jsonCopy } from './service.ts'
 import winter from '../fixtures/winter.json' with { type: 'json' }
 import { runtime } from './game.ts'
 import test from 'node:test'

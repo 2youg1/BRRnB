@@ -1,5 +1,4 @@
-import { required } from './service.ts'
-import { jsonCopy, restored } from './service.ts'
+import { required, jsonCopy, restored } from './service.ts'
 import { runtime } from './game.ts'
 import { transact } from './motors-service.ts'
 import { through } from './follow-route.ts'

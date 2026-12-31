@@ -1,7 +1,5 @@
 import { isWorldCommand } from '../src/commands.ts'
-import { rawStep } from './service.ts'
-import { required } from './service.ts'
-import { sleepPlan } from './service.ts'
+import { rawStep, required, sleepPlan, jsonCopy as restore } from './service.ts'
 import { runtime } from './game.ts'
 import { repair } from './play-service.ts'
 import { dine } from './play-service.ts'
@@ -12,7 +10,6 @@ import playWork from './play-work.ts'
 import * as campDriver from './camp-driver.ts'
 import * as salvageService from './salvage-service.ts'
 import * as seasonBot from './season-bot.ts'
-import { jsonCopy as restore } from './service.ts'
 import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Dock, Exposure, Hydration, Ledger, LocalHeat, Physiology, Winter } = runtime
 
