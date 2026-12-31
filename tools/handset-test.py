@@ -105,6 +105,8 @@ def exercise(browser, base):
                 assert page.locator('.hs-report').count() == tier - 1
             for slide in page.locator('.hs-chart input').all():
                 slide.press('End')
+                if k == 'info':
+                    assert '预报' in slide.get_attribute('aria-valuetext') and '～' in slide.get_attribute('aria-valuetext')
                 assert slide.input_value() == slide.get_attribute('max')
                 assert slide.evaluate("el=>el.getAttribute('aria-valuetext')===el.closest('.hs-plot').querySelector('output').textContent")
             if k == 'body':
@@ -179,6 +181,22 @@ def exercise(browser, base):
                     page.locator('.wx-quick button').first.click()
                     page.locator('.wx-track input').press('End')
                     assert ('回看' if tier == 2 else '预报') in page.locator('.wx-when').inner_text()
+                    slider = page.locator('.wx-track input')
+                    if tier == 3:
+                        assert '发布' in page.locator('.wx-issue').inner_text()
+                        assert '～' in page.locator('.wx-temp').inner_text()
+                        assert '预报范围' in slider.get_attribute('aria-valuetext')
+                        for button in page.locator('.wx-switch button').all():
+                            button.click()
+                            assert page.locator('.wx-band').count() >= 1
+                            assert '预报范围' in slider.get_attribute('aria-valuetext')
+                            fits()
+                    else:
+                        assert not page.locator('.wx-issue,.wx-band').count()
+                        assert '回看' in slider.get_attribute('aria-valuetext')
+                    slider.press('Home')
+                    assert '实况' in page.locator('.wx-when').inner_text()
+                    assert '～' not in page.locator('.wx-temp').inner_text()
             assert before == data()
             go('phoneHome')
         go('nav:battery')

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { createReport, issueAt, coldRange, dailyTemperatures } = require('../src/weather-report.ts')
 
   const H = 3600
   const D = 24 * H
@@ -239,16 +240,32 @@
     }
   }
 
+  function report(s, observe = (t) => W.weather(s, t, s.loc)) {
+    const issued = issueAt(s.t)
+    const observed = observe(issued)
+    const previous = issued < 3 * H ? null : observe(issued - 3 * H)
+    return createReport({
+      station: districts[s.loc],
+      observed,
+      recent: previous ? { at: previous.at, temp: previous.temp } : undefined,
+      notice: Winter.publicSpell({ ...s, t: issued }),
+      sunlight,
+      apparent,
+    })
+  }
   function outlook(s, api, tier) {
     if (tier !== 1 && tier !== 2) return []
-    const step = tier === 1 ? 6 * H : 3 * H
-    const end = Math.min(limit, (api.day(s) + (tier === 1 ? 1 : 3)) * D)
-    const points = []
-    for (let t = (Math.floor(s.t / step) + 1) * step; t < end; t += step) points.push(at(s, api, t))
-    const peak = (api.forecast(s).coldest - 1) * D + 2 * H
-    if (tier === 2 && peak > s.t && peak < end) points.push(at(s, api, peak))
-    return points.sort((a, b) => a.at - b.at)
+    return report(s, (t) => at(s, api, t)).points(s.t, tier)
+  }
+  function days(s, tier, current) {
+    const observed = [current.temp]
+    for (let t = Math.floor(s.t / D) * D; t < s.t; t += H) observed.push(W.weather(s, t, s.loc).temp)
+    return dailyTemperatures(s.t, observed, tier === 3 ? W.outlook(s, 2) : [])
+  }
+  function warning(zone, near) {
+    const district = districts[zone]
+    return { shelter: district.shelter, range: coldRange(district, near) }
   }
 
-  globalThis.Climate = { at, outlook, urban: (zone) => districts[zone]?.urban ?? 0 }
+  globalThis.Climate = { at, outlook, report, days, warning, urban: (zone) => districts[zone]?.urban ?? 0 }
 })()
