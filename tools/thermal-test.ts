@@ -1,27 +1,33 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { sleepPlan } from './service.ts'
+import { runtime } from './game.ts'
+import { launder } from './play-service.ts'
+import assert from 'node:assert/strict'
+import followRouteDriver from './follow-route.ts'
+import { jsonCopy as clone } from './service.ts'
+import { rawStep } from './service.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Ledger, Repose } = runtime
-const { launder } = require('./play-service.ts')
 
-const assert = require('node:assert/strict')
 const Thermal = runtime.Thermal
 const { W } = runtime
 const integrated = process.argv.includes('--integrated')
 const clear = { low: -18, sky: '晴', storm: false }
 const storm = { low: -18, sky: '冻雨', storm: true }
-const clone = (x) => JSON.parse(JSON.stringify(x))
-const start = { items: { curtain: true }, t: 8 * W.H }
+const bare = { t: 0, odor: 0, items: {} }
+const start = { odor: 0, items: { curtain: true }, t: 8 * W.H }
 const hung = { ...start, curtain: { hung: true, damp: 0 } }
-const night = (s, weather = clear, wake = 600, kind = 'park') => Thermal.plan(s, kind, weather, wake)
+const night = (s: Parameters<typeof Thermal.plan>[0], weather = clear, wake = 600, kind = 'park') =>
+  Thermal.plan(s, kind, weather, wake)
 
 assert.equal(runtime.Thermal, Thermal)
-assert.deepEqual(night({}), { bonus: 0, late: 0, text: '', next: null })
-assert.deepEqual(night({ curtain: hung.curtain }), night({}))
+assert.deepEqual(night(bare), { bonus: 0, late: 0, text: '', next: null })
+assert.deepEqual(night({ ...bare, curtain: hung.curtain }), night(bare))
 assert.deepEqual(night(start), { bonus: 0, late: 0, text: '', next: { hung: false, damp: 0 } })
 assert.equal(Thermal.action(start, 'toggle', clear).min, 10)
 assert.deepEqual(Thermal.action(start, 'toggle', clear).next, hung.curtain)
-assert.equal(Thermal.info({ items: start.items, curtain: { hung: true, damp: 999 } }).damp, 4)
-assert.equal(Thermal.info({ items: start.items, curtain: { hung: true, damp: -1 } }).damp, 0)
+assert.equal(Thermal.info({ ...start, curtain: { hung: true, damp: 999 } }).damp, 4)
+assert.equal(Thermal.info({ ...start, curtain: { hung: true, damp: -1 } }).damp, 0)
 
 let s = clone(hung)
 const days = []
@@ -30,6 +36,7 @@ for (let i = 0; i < 6; i++) {
   const plan = night(s)
   assert.deepEqual(night(clone(s)), plan)
   assert.deepEqual(s, before)
+  assert.ok(plan.next != null)
   days.push([plan.bonus, plan.late, plan.next.damp])
   s = { ...s, curtain: plan.next }
 }
@@ -41,31 +48,31 @@ assert.deepEqual(days, [
   [0, 30, 4],
   [0, 30, 4],
 ])
-assert.equal(night(hung, storm, 119).next.damp, 0)
-assert.equal(night(hung, storm, 120).next.damp, 1)
-assert.equal(night(hung, storm, 359).next.damp, 1)
-assert.equal(night(hung, storm, 360).next.damp, 2)
-assert.equal(night(hung, { ...clear, low: 0 }).next.damp, 1)
-assert.equal(night(hung, { ...clear, low: 1 }).next.damp, 0)
-assert.equal(night({ ...hung, odor: 1 }).next.damp, 2)
-assert.equal(night({ ...hung, odor: 1 }, storm).next.damp, 2)
-assert.equal(night({ ...hung, odor: 2 }).next.damp, 1)
+assert.equal(required(night(hung, storm, 119).next).damp, 0)
+assert.equal(required(night(hung, storm, 120).next).damp, 1)
+assert.equal(required(night(hung, storm, 359).next).damp, 1)
+assert.equal(required(night(hung, storm, 360).next).damp, 2)
+assert.equal(required(night(hung, { ...clear, low: 0 }).next).damp, 1)
+assert.equal(required(night(hung, { ...clear, low: 1 }).next).damp, 0)
+assert.equal(required(night({ ...hung, odor: 1 }).next).damp, 2)
+assert.equal(required(night({ ...hung, odor: 1 }, storm).next).damp, 2)
+assert.equal(required(night({ ...hung, odor: 2 }).next).damp, 1)
 assert.deepEqual(night(hung, clear, 600, 'heat'), night(hung))
 assert.deepEqual(night(hung, clear, 600, 'rough'), night(hung))
 assert.deepEqual(night(s, storm, 600, 'hotel'), { bonus: 0, late: 0, text: '', next: s.curtain })
 assert.deepEqual(night(s, storm, 0), { bonus: 0, late: 0, text: '', next: s.curtain })
 
-const folded = { ...s, curtain: Thermal.action(s, 'toggle', clear).next }
+const folded = { ...s, curtain: required(Thermal.action(s, 'toggle', clear).next) }
 assert.deepEqual(night(folded), { bonus: 0, late: 0, text: '', next: folded.curtain })
 assert.deepEqual(Thermal.action(folded, 'toggle', clear).next, s.curtain)
 for (const [state, cmd] of [
-  [{}, 'toggle'],
+  [bare, 'toggle'],
   [start, 'dry'],
   [start, 'service'],
   [s, 'unknown'],
   [{ ...s, t: 8 * W.H - 1 }, 'dry'],
   [{ ...s, t: 16 * W.H }, 'dry'],
-]) {
+] as const) {
   const rejected = Thermal.action(state, cmd, clear)
   assert.ok(rejected.error)
   assert.deepEqual([rejected.next, rejected.min, rejected.fee], [null, 0, 0])
@@ -76,12 +83,14 @@ for (const [cmd, weather, min, fee, damp] of [
   ['dry', { ...clear, sky: '小雪' }, 90, 0, 3],
   ['dry', storm, 90, 0, 3],
   ['service', storm, 20, 18, 0],
-]) {
+] as const) {
   for (const state of [s, folded]) {
     const before = clone(state)
     const result = Thermal.action({ ...state, t: W.D + 16 * W.H - 1 }, cmd, weather)
     assert.equal(result.error, '')
+    assert.ok(result.next != null)
     assert.deepEqual([result.min, result.fee, result.next.damp], [min, fee, damp])
+    assert.ok(state.curtain != null)
     assert.equal(result.next.hung, state.curtain.hung)
     assert.deepEqual(state, before)
   }
@@ -92,25 +101,27 @@ const cohorts = [
   { attire: 'jacket', expected: [428, 428, 231, 230], peril: [83, 83, 79, 79] },
   { attire: 'quilted', expected: [331, 331, 143, 143], peril: [79, 79, 79, 79] },
 ].map((group) => ({ ...group, cold: [0, 0, 0, 0], danger: [0, 0, 0, 0], severe: 0 }))
-function traceNight(state, kind) {
-  const calls = []
+function traceNight(state: State, kind: string) {
+  const calls: { at: number; seconds: number; comfort: number }[] = []
   const real = runtime.Exposure
   try {
-    runtime.Exposure = {
-      ...real,
-      integrate(v, api, seconds) {
-        calls.push({ at: v.t, seconds, comfort: v.bedComfort })
-        return real.integrate(v, api, seconds)
+    Object.assign(runtime, {
+      Exposure: {
+        ...real,
+        integrate(...[v, api, seconds]: Parameters<typeof real.integrate>) {
+          calls.push({ at: v.t, seconds, comfort: required(v.bedComfort) })
+          return real.integrate(v, api, seconds)
+        },
       },
-    }
-    const q = W.sleepPlan(state, kind)
+    })
+    const q = sleepPlan(state, kind)
     assert.ok(calls.length > 0)
     assert.equal(q.comfort, Math.min(...calls.map((v) => v.comfort)))
     assert.equal(calls[0].at - calls[0].seconds, state.t)
-    if (calls.at(-1).at < state.t + q.estimate * 60) assert.ok(q.peril)
+    if (required(calls.at(-1)).at < state.t + q.estimate * 60) assert.ok(q.peril)
     return { ...q, calls }
   } finally {
-    runtime.Exposure = real
+    Object.assign(runtime, { Exposure: real })
   }
 }
 let comparable = 0
@@ -121,7 +132,7 @@ for (const seed of seeds) {
   for (const group of cohorts)
     for (let day = 0; day < 99; day++) {
       const t = day * W.D + 20 * W.H
-      const state = {
+      const state: State = {
         ...base,
         t,
         started: t,
@@ -208,15 +219,15 @@ for (const { attire, cold, danger, expected, peril, severe } of cohorts) {
 }
 console.log('Curtain checks passed for replay, accumulation, delayed effects, indoor stays and recovery.')
 
-function act(state, ...cmd) {
-  const result = require('./follow-route.ts').default(state, ...cmd)
-  assert.equal(result.error, undefined, [W.when(state.t), ...cmd, result.error].join(' '))
+function act(state: State, ...cmd: Command) {
+  const result = followRouteDriver(state, ...cmd)
+  assert.equal(result.error, undefined, JSON.stringify([W.when(state.t), ...cmd, result.error]))
   return result.s
 }
 
-function reject(state, ...cmd) {
+function reject(state: State, ...cmd: unknown[]) {
   const before = clone(state)
-  const result = W.step(state, ...cmd)
+  const result = rawStep(state, ...cmd)
   assert.ok(result.error)
   assert.deepEqual(result.s, before)
   assert.deepEqual(state, before)
@@ -241,9 +252,12 @@ function market() {
   assert.equal(W.clock(free.t), '11:25')
   assert.equal(paid.l.cash, morning.l.cash - 1800)
   assert.equal(free.l.cash, morning.l.cash)
+  assert.ok(paid.curtain != null)
   assert.equal(paid.curtain.damp, 0)
+  assert.ok(free.curtain != null)
   assert.equal(free.curtain.damp, 1)
   const job = W.orders(paid).find((j) => j.type === 'clean')
+  assert.ok(job != null)
   assert.ok(act(act(paid, 'reserve', job.id), 'load').loaded)
   reject(free, 'reserve', job.id)
   reject(paid, 'laundry', 'use', 'curtain')
@@ -254,25 +268,28 @@ function market() {
   ice.curtain = morning.curtain
   reject(ice, 'laundry', 'use', 'curtain')
   const poor = clone(morning)
+  assert.ok(poor.l.notes != null)
   assert.ok(Ledger.post(poor.l, 'cash-test', '此前开销', 1799 - poor.l.cash, poor.t, -poor.l.notes, 'mix'))
   reject(poor, 'laundry', 'use', 'curtain')
 }
 
 function overnight() {
-  const base = { ...act(W.create(2030), 'leave'), t: 20 * W.H, loc: 2, bed: 'bag', heat: 1 }
+  const base: State = { ...act(W.create(2030), 'leave'), t: 20 * W.H, loc: 2, bed: 'bag', heat: 1 }
   const ready = { ...base, items: { curtain: true }, curtain: { hung: true, damp: 3 } }
   const before = clone(ready)
-  const plan = W.sleepPlan(ready, 'park')
-  assert.deepEqual(plan, W.sleepPlan(ready, 'park'))
+  const plan = sleepPlan(ready, 'park')
+  assert.deepEqual(plan, sleepPlan(ready, 'park'))
   assert.deepEqual(ready, before)
   const ordinary = act(base, 'sleep', 'park')
   const damp = act(ready, 'sleep', 'park')
   assert.deepEqual(act(clone(ready), 'sleep', 'park'), damp)
   assert.equal(damp.t - ordinary.t, 15 * 60)
+  assert.ok(damp.curtain != null)
   assert.equal(damp.curtain.damp, 4)
   assert.equal(damp.l.cash, ordinary.l.cash)
   const hot = act(ready, 'sleep', 'heat')
   assert.equal(hot.heat, 0)
+  assert.ok(hot.curtain != null)
   assert.equal(hot.curtain.damp, 4)
   const room = act(ready, 'sleep', 'hotel')
   assert.deepEqual(room.curtain, ready.curtain)

@@ -1,45 +1,53 @@
-'use strict'
-const { runtime } = require('./game.ts')
+import { required } from './service.ts'
+import { restored as restoreSave } from './service.ts'
+import { runtime } from './game.ts'
+import assert from 'node:assert/strict'
+import * as service from './stove-service.ts'
+import { jsonCopy as clone } from './service.ts'
+import { rawStep } from './service.ts'
+import type { WorldState as State, WorldCommand as Command } from '../src/core'
 const { Kitchen, Provisions, Stove, Venues } = runtime
-const assert = require('node:assert/strict')
 const { W } = runtime
-const service = require('./stove-service.ts')
-const clone = (s) => JSON.parse(JSON.stringify(s))
-function base(...ids) {
+function base(...ids: string[]): State {
   const s = W.step(W.create(2030), 'leave').s
   s.loc = 0
   s.schedule = []
   s.pressureTable = []
   s.lastMeal = s.lastRest = s.t = 12 * W.H
-  for (const id of ids) Provisions.receive(s, Provisions.item(id), 1)
+  for (const id of ids) Provisions.receive(s, required(Provisions.item(id)), 1)
   assert(W.validSave(clone(s)))
   return s
 }
-function step(s, ...args) {
+function step(s: State, ...args: Command) {
   const old = clone(s)
   const r = W.step(s, ...args)
-  assert(!r.error, args.join('/') + ' · ' + r.error)
+  assert(!r.error, JSON.stringify(args) + ' · ' + r.error)
   assert.deepEqual(clone(s), old)
   assert(W.validSave(clone(r.s)), JSON.stringify(args))
-  const fresh = W.step(W.restore(old), ...args)
+  const fresh = W.step(restoreSave(old), ...args)
   assert.deepEqual(clone(fresh), clone(r))
   return r.s
 }
-const move = (s, a, b = '') => step(s, 'kitchen', a, String(b))
-function no(s, ...args) {
+const move = (s: State, a: string, b: number | string = '') => step(s, 'kitchen', a, String(b))
+function no(s: State, ...args: unknown[]) {
   const prev = clone(s)
-  const result = W.step(s, ...args)
-  assert(result.error, args.join('/'))
+  const result = rawStep(s, ...args)
+  assert(result.error, JSON.stringify(args))
   assert.doesNotMatch(result.error, /undefined|Cannot|not a function|NaN/)
   assert.equal(result.s, s)
   assert.deepEqual(result.events, [])
   assert.deepEqual(clone(s), prev)
 }
-const bad = (s, a, b = '') => no(s, 'kitchen', a, String(b))
-const continueCooking = (s) => service.visit(s, step)
-const read = (s) => Stove.replay(s.cooking)
+const bad = (s: State, a: string, b: number | string = '') => no(s, 'kitchen', a, String(b))
+const continueCooking = (s: State) => required(service.visit(s, step))
+function read(s: State) {
+  const board = Stove.replay(required(s.cooking))
+  assert.ok(!board.cell)
+  return board
+}
 function batches() {
   const s = base('f13', 'f13', 'f40')
+  assert.ok(s.pantry != null)
   s.pantry.lots[0].frost = 3600
   s.pantry.lots[0].until = s.t + 30 * 60
   const clean = Kitchen.plan(s, 'bench', ['f13'], [2])
@@ -68,7 +76,8 @@ function batches() {
   bad(poor, 'hire', 'bench-2')
   const spent = move(s, 'hire', 'bench-2')
   assert.equal(spent.l.cash, s.l.cash - clean.fee * 100)
-  assert.equal(spent.pantry.lots.find((l) => l.key === 'f13').id, 1)
+  assert.ok(spent.pantry != null)
+  assert.equal(required(spent.pantry.lots.find((l) => l.key === 'f13')).id, 1)
   assert.equal(Venues.active(spent), 'kitchen')
   for (const cmd of [
     ['mark', ''],
@@ -94,10 +103,12 @@ function batches() {
   const steam = continueCooking(rack)
   assert.equal(steam.l.cash, before.l.cash - 200)
   assert.equal(steam.t - before.t, 7 * 60)
+  assert.ok(steam.kitchen != null)
   assert.equal(steam.kitchen.boxes[0].reheated, steam.t)
   assert.equal(steam.kitchen.boxes[0].at, done.t)
   bad(steam, 'steam', 'k1')
   const eaten = move(steam, 'eat', '1')
+  assert.ok(eaten.kitchen != null)
   assert.equal(eaten.kitchen.boxes.length, 0)
   bad(eaten, 'eat', '1')
 }
@@ -134,8 +145,11 @@ function simmer() {
   const tidy = move(move(both, 'flame', 2), 'scour')
   assert(read(tidy).food[0].cooked > 0)
   const done = continueCooking(tidy)
+  assert.ok(done.kitchen != null)
   assert.equal(done.kitchen.boxes[0].ids.length, 4)
   const corrupt = clone(tidy)
+  assert.ok(corrupt.cooking != null)
+  assert.ok(corrupt.cooking.turns != null)
   corrupt.cooking.turns[0] = ['pack', 'all']
   assert(!W.validSave(corrupt))
   for (const diff of [
@@ -149,15 +163,18 @@ function simmer() {
     { kind: '', turns: undefined },
   ]) {
     const broken = clone(tidy)
-    Object.assign(broken.cooking, diff)
+    Object.assign(required(broken.cooking), diff)
     assert(!W.validSave(broken))
   }
   const stale = clone(hired)
-  for (const key of ['batches', 'turns', 'clock', 'sheltered']) delete stale.cooking[key]
+  for (const key of ['batches', 'turns', 'clock', 'sheltered'])
+    Reflect.deleteProperty(required(stale.cooking), key)
   assert(W.validSave(stale))
   const old = continueCooking(stale)
   assert.equal(old.t, done.t)
+  assert.ok(stale.cooking != null)
   stale.cooking.stage = 1
+  assert.ok(stale.cooking.prep != null)
   stale.t += Math.ceil((stale.cooking.min - stale.cooking.prep) / 2) * 60
   assert(W.validSave(stale))
   const last = continueCooking(stale)
@@ -168,8 +185,8 @@ function oil() {
   const before = base('f13', 'f43', 'f85')
   const hired = move(before, 'hire', 'bench-1-2-3')
   const colza = move(hired, 'oil', 18)
-  const restored = W.restore(clone(colza))
-  assert.equal(read(restored).oil.id, 'f85')
+  const restored = restoreSave(clone(colza))
+  assert.equal(required(read(restored).oil).id, 'f85')
   assert.deepEqual(
     read(restored).food.map((l) => l.poured),
     [0, 18, 0]
@@ -179,10 +196,12 @@ function oil() {
   const sesame = move(move(restored, 'oil', 5), 'oil', 9)
   assert.equal(read(sesame).grease, 32)
   bad(sesame, 'oil', 1)
-  const done = continueCooking(W.restore(clone(sesame)))
+  const done = continueCooking(restoreSave(clone(sesame)))
+  assert.ok(done.kitchen != null)
   assert.equal(done.kitchen.boxes.length, 1)
   assert.deepEqual(done.kitchen.boxes[0].ids, ['f13', 'f43', 'f85'])
   assert.equal(done.l.cash, hired.l.cash)
+  assert.ok(done.pantry != null)
   assert.equal(done.pantry.lots.length, 0)
   bad(done, 'seal', '1')
 }
@@ -200,7 +219,7 @@ function overlap() {
   const toggled = move(move(prepped, 'cover'), 'cover')
   assert.equal(Stove.saved(read(toggled)), 4)
   const waited = move(toggled, 'watch', 5)
-  assert.equal(Stove.saved(read(W.restore(clone(waited)))), 4)
+  assert.equal(Stove.saved(read(restoreSave(clone(waited)))), 4)
   let late = waited
   while (read(late).fire) late = move(late, 'watch', 5)
   assert.equal(Stove.saved(read(late)), 0)
@@ -210,15 +229,20 @@ function overlap() {
   const extra = move(late, 'extend')
   assert.equal(Stove.saved(read(extra)), 0)
   assert.equal(extra.l.cash, late.l.cash - 200)
+  assert.ok(extra.cooking != null)
+  assert.ok(late.cooking != null)
   assert.equal(Stove.deadline(extra.cooking) - Stove.deadline(late.cooking), 360)
   bad(extra, 'extend')
   const salvaged = continueCooking(extra)
   assert.equal(salvaged.t, Stove.deadline(extra.cooking))
+  assert.ok(salvaged.kitchen != null)
   assert.equal(salvaged.kitchen.boxes.length, 1)
   const done = continueCooking(prepped)
   const regular = continueCooking(begin)
   assert.equal(regular.t - done.t, 240)
   assert.equal(regular.l.cash, done.l.cash)
+  assert.ok(regular.kitchen != null)
+  assert.ok(done.kitchen != null)
   assert.equal(regular.kitchen.boxes.length, done.kitchen.boxes.length)
 }
 function cooling() {
@@ -238,8 +262,8 @@ function cooling() {
     ['stir'],
     ['stir'],
     ['stir'],
-  ])
-    batch = move(batch, ...turn)
+  ] as const)
+    batch = move(batch, turn[0], turn[1])
   bad(batch, 'pack', 'all')
   const packed = move(batch, 'pack', 0)
   bad(packed, 'pack', 0)
@@ -249,6 +273,8 @@ function cooling() {
   const done = continueCooking(cooled)
   const regular = continueCooking(move(s, 'hire', 'bench-1-2'))
   assert.equal(regular.t, done.t)
+  assert.ok(regular.kitchen != null)
+  assert.ok(done.kitchen != null)
   assert.equal(regular.kitchen.boxes[0].hotUntil - done.kitchen.boxes[0].hotUntil, age * 60)
 }
 function fire() {
@@ -260,9 +286,11 @@ function fire() {
     [0, 0, 4, 5]
   )
   const boxed = continueCooking(part)
+  assert.ok(boxed.kitchen != null)
   assert.deepEqual(boxed.kitchen.boxes[0].ids, ['f40', 'f13', 'f43', 'f85'])
   const s = base('f40', 'f13', 'f43', 'd14', 'd15', 'd16', 'd11', 'd34', 'd35')
   const start = move(s, 'hire', 'pan-1-2-3')
+  assert.ok(start.provisions != null)
   assert.equal(start.provisions.fuel, 90)
   bad(start, 'oil', 19)
   const oily = move(start, 'oil', 5)
@@ -272,25 +300,31 @@ function fire() {
   const smoking = move(hot, 'watch', 2)
   assert(read(smoking).singe > 0)
   const lost = move(smoking, 'watch', 5)
-  assert(!lost.cooking && !lost.kitchen.boxes.length)
+  assert(!lost.cooking && !required(lost.kitchen).boxes.length)
+  assert.ok(lost.provisions != null)
   assert.equal(lost.provisions.fuel, 90)
   const rescued = continueCooking(move(smoking, 'flame', 0))
+  assert.ok(rescued.kitchen != null)
   assert.equal(rescued.kitchen.boxes.length, 1)
   assert(rescued.kitchen.boxes[0].score > 0)
+  assert.ok(rescued.provisions != null)
   assert.equal(rescued.provisions.fuel, 90)
   bad(rescued, 'wash')
   const wash = move(rescued, 'soak', 0)
   bad(wash, 'rub', 0)
   const scrub = move(move(wash, 'wet'), 'rub', 0)
   bad(scrub, 'rub', 0)
+  assert.ok(scrub.cooking != null)
   bad(scrub, 'seal', scrub.cooking.id)
   const done = continueCooking(scrub)
   assert.equal(done.t - rescued.t, Kitchen.wash(rescued).min * 60)
+  assert.ok(done.kitchen != null)
   assert.equal(done.kitchen.soil, 0)
   assert.equal(Provisions.qty(done, 'd35'), 0)
 }
 function battery() {
   const s = base('d17')
+  assert.ok(s.provisions != null)
   s.provisions.cells = 340
   bad(s, 'charge')
   const poor = clone(s)
@@ -304,13 +338,16 @@ function battery() {
   assert.equal(move(loaded, 'stop', 1).l.cash, s.l.cash)
   const fed = move(loaded, 'feed', 1)
   assert.equal(fed.t - s.t, Kitchen.charge(s).min * 60)
+  assert.ok(fed.provisions != null)
   assert.equal(fed.provisions.cells, 360)
   assert.equal(fed.l.cash, s.l.cash - 900)
   bad(fed, 'feed', 1)
   const wrong = clone(fed)
+  assert.ok(wrong.provisions != null)
   wrong.provisions.cells = 299
   assert(!W.validSave(wrong))
   const done = move(fed, 'seal', 1)
+  assert.ok(done.provisions != null)
   assert.equal(done.provisions.cells, 360)
   assert.equal(done.t, fed.t)
   bad(done, 'dock', 9)
@@ -321,20 +358,23 @@ function interruption() {
   const b = move(move(move(a, 'drop', 0), 'pour', 300), 'flame', 2)
   const grid = runtime.Disruption
   try {
-    runtime.Disruption = {
-      ...grid,
-      grid(s) {
-        return { ...grid.grid(s), water: 0 }
+    Object.assign(runtime, {
+      Disruption: {
+        ...grid,
+        grid(s: State) {
+          return { ...grid.grid(s), water: 0 }
+        },
       },
-    }
+    })
     const lost = move(b, 'watch', 2)
     assert(!lost.cooking)
     assert.equal(lost.t, b.t + 120)
     assert.equal(lost.l.cash, b.l.cash)
     assert.equal(Provisions.qty(lost, 'n01'), 0)
+    assert.ok(lost.kitchen != null)
     assert.equal(lost.kitchen.boxes.length, 0)
   } finally {
-    runtime.Disruption = grid
+    Object.assign(runtime, { Disruption: grid })
   }
   const evening = base('n01')
   evening.t = 20 * W.H + 31 * 60
@@ -346,7 +386,10 @@ function interruption() {
   midnight.t = 23 * W.H + 48 * 60
   const done = continueCooking(move(midnight, 'hire', 'van-1'))
   assert.equal(W.day(done), 2)
+  assert.ok(done.provisions != null)
+  assert.ok(s.provisions != null)
   assert.equal(done.provisions.cells, s.provisions.cells - 30)
+  assert.ok(done.kitchen != null)
   assert.equal(done.kitchen.boxes.length, 1)
 }
 batches()
