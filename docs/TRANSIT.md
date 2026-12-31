@@ -35,4 +35,4 @@
 
 [行程规则](../src/transit.ts)记录车次、方向、票据、已坐的站、停车铃、已走到的路口和半途位置。钱和模拟时间由 [W.step](../src/world.ts) 处理。读档回到当前站口、车内或横道。手还没松开时的动作、窗上的擦痕和线路图的展开状态由[现场](../src/transit-room.ts)管理。旧版已经付过车费的半程公交档仍从原行程继续。
 
-用 `node tools/transit-test.js` 核对费用、时间、过站、候车、步行与存档。构建后用 `python -B tools/transit-test.py` 复走键鼠和触屏路线。
+用 `node tools/transit-test.ts` 核对费用、时间、过站、候车、步行与存档。构建后用 `python -B tools/transit-test.py` 复走键鼠和触屏路线。

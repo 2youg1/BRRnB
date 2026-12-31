@@ -29,4 +29,4 @@
 
 ## 复核
 
-[逐步回放](../tools/power-bay-test.js)验证不同货厢组合、旧档、拒绝路径、重复签单、换车、充电与断电。[浏览器实测](../tools/power-bay-test.py)从街区进店，实操量尺、施工和试机，再带着尾架进入装卸台。[接单](../src/power-bay.ts)与[读档](../src/power-bay-save.ts)沿用同一份[施工单](../src/power-bay-order.ts)。[驻车电池](../src/house-power.ts)记录供电，场景由[工坊](../src/power-bay-room.ts)负责输入和显示。
+[逐步回放](../tools/power-bay-test.ts)验证不同货厢组合、旧档、拒绝路径、重复签单、换车、充电与断电。[浏览器实测](../tools/power-bay-test.py)从街区进店，实操量尺、施工和试机，再带着尾架进入装卸台。[接单](../src/power-bay.ts)与[读档](../src/power-bay-save.ts)沿用同一份[施工单](../src/power-bay-order.ts)。[驻车电池](../src/house-power.ts)记录供电，场景由[工坊](../src/power-bay-room.ts)负责输入和显示。

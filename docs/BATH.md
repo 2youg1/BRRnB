@@ -28,4 +28,4 @@
 
 [浴场现场](../src/bath-room.ts)处理点击、拖动和键盘焦点。[像素画布](../src/bath-art.ts)绘制窗景、人物、蒸汽、锁舌、手和水流。[样式](../game/bath.css)让操作区贴合画里的物件。
 
-运行 `node tools/bath-test.js` 检查营业边界、零钱、停水、换柜、失手补救、时钟、洗护和读档。先执行 `bun run build:test` 再运行 `python -B tools/bath-test.py`，检查三处浴场的桌面、键盘、触屏和中断。城市与季节实测的[操作脚本](../tools/bath-service.ts)按同样的步骤一次下达一条命令。
+运行 `node tools/bath-test.ts` 检查营业边界、零钱、停水、换柜、失手补救、时钟、洗护和读档。先执行 `bun run build:test` 再运行 `python -B tools/bath-test.py`，检查三处浴场的桌面、键盘、触屏和中断。城市与季节实测的[操作脚本](../tools/bath-service.ts)按同样的步骤一次下达一条命令。

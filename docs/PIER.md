@@ -29,7 +29,7 @@
 
 在办单沿用 barShift。顾客仍核对付款流水、饮品、杯沿、所在店、点单时间和试饮记录。短工的 steps 逐次重放量杯、配料、冰、手法、失误、补救、装饰和落杯。rail 记录旧操作在序列中占了几步。旧档恢复时先重放旧操作，继续上手后的每一步都用现行规则验证。翻书页码、空手指向、演出、闻杯沿和杯垫是临时画面。
 
-- [双店规则回放](../tools/mixology-test.js)核验十五款配方、工时、疲劳、换夜与打烊。
-- [取瓶与递交](../tools/pier-test.js)核验溢杯、滤冰补料、旧单迁移、转盘和滑杯。
-- [顾客](../tools/bar-customer-test.js)与[饮酒](../tools/alcohol-test.js)核验支付、停杯、中断和饮用后果。
+- [双店规则回放](../tools/mixology-test.ts)核验十五款配方、工时、疲劳、换夜与打烊。
+- [取瓶与递交](../tools/pier-test.ts)核验溢杯、滤冰补料、旧单迁移、转盘和滑杯。
+- [顾客](../tools/bar-customer-test.ts)与[饮酒](../tools/alcohol-test.ts)核验支付、停杯、中断和饮用后果。
 - [全屏浏览器实走](../tools/pier-test.py)覆盖相邻场所、鼠标、冻结、刷新、键盘和触屏。构建后用 `python -B tools/pier-test.py` 运行。

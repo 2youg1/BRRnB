@@ -18,4 +18,4 @@
 
 ## 核对
 
-运行 `node tools/hike-test.js` 检查规则，构建后用 `python -B tools/hike-test.py` 测试浏览器输入。附近的普通绕街、檐廊、公交与旅程步行仍走 [Transit](../src/transit.ts)。
+运行 `node tools/hike-test.ts` 检查规则，构建后用 `python -B tools/hike-test.py` 测试浏览器输入。附近的普通绕街、檐廊、公交与旅程步行仍走 [Transit](../src/transit.ts)。

@@ -102,7 +102,7 @@
 
 ## 复核
 
-- `node tools/power-test.js`、`node tools/handset-heat-test.js` 检查续航、低温读数、历史缺项和车内外温湿度对照。
-- `node tools/charging-test.js`、`node tools/own-supply-test.js` 与 `python -B tools/charging-test.py` 检查原地计费、边走边充、掉电后归还、押金与自备供电。浏览器测试需先构建。
-- `node tools/ai-account-test.js`、`node tools/answers-test.js`、`node tools/assistant-test.js` 检查服务、问答、关联馆藏和对话记录。备份与导入用 `node tools/slot-test.js`。
+- `node tools/power-test.ts`、`node tools/handset-heat-test.ts` 检查续航、低温读数、历史缺项和车内外温湿度对照。
+- `node tools/charging-test.ts`、`node tools/own-supply-test.ts` 与 `python -B tools/charging-test.py` 检查原地计费、边走边充、掉电后归还、押金与自备供电。浏览器测试需先构建。
+- `node tools/ai-account-test.ts`、`node tools/answers-test.ts`、`node tools/assistant-test.ts` 检查服务、问答、关联馆藏和对话记录。备份与导入用 `node tools/slot-test.ts`。
 - 构建网页后，可用 Chromium 和 Playwright 执行 `python -B tools/handset-test.py` 与 `python -B tools/handset-city-test.py`，核对订阅、图表、购物与跨区查询。

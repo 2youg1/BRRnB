@@ -16,4 +16,4 @@
 
 拖动也能分两次点按。键盘用 Tab 找物件，空格或回车拿放，方向键拨旋钮。Esc 暂停。离开柜台前没有交款就不收费，已经完成的动作、钟表、回执、暖具和住宿随世界保存。
 
-在根目录运行 `node tools/haven-test.js` 核对规则。构建后用 `python -B tools/haven-test.py` 走网页实机。
+在根目录运行 `node tools/haven-test.ts` 核对规则。构建后用 `python -B tools/haven-test.py` 走网页实机。

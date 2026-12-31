@@ -70,6 +70,6 @@
 ## 检查
 
 - `node tools/garage-audit.ts --full` 用四个种子检查换购、回售、补能、分期和存读档。脚本另加 ¥94,000 交易备用金，跳过日常开销。
-- `node tools/motorpool-test.js` 检查联系、异地验车、过户和平台手续费。
-- `node tools/credit-test.js` 检查分期尾差、付款渠道、逾期补缴和旧合同。
-- `node tools/garage-test.js --integrated` 检查线下回售、无车日结、跨区住宿、分期回购和驾驶。
+- `node tools/motorpool-test.ts` 检查联系、异地验车、过户和平台手续费。
+- `node tools/credit-test.ts` 检查分期尾差、付款渠道、逾期补缴和旧合同。
+- `node tools/garage-test.ts --integrated` 检查线下回售、无车日结、跨区住宿、分期回购和驾驶。

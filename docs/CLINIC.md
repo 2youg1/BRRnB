@@ -29,4 +29,4 @@
 
 ## 验收
 
-运行 `node tools/clinic-test.js`、`node tools/rhinitis-test.js`。构建网页后运行 `python -B tools/checkup-test.py`，检查小屏大字、键盘、减动、药房收据、离线读单和同项对照。
+运行 `node tools/clinic-test.ts`、`node tools/rhinitis-test.ts`。构建网页后运行 `python -B tools/checkup-test.py`，检查小屏大字、键盘、减动、药房收据、离线读单和同项对照。

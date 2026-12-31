@@ -52,6 +52,6 @@
 
 欠费期间可以步行去别的街区，按路程花时间，沿途照常受冷。车内的气温和湿度仍按原街区推演。可以去做不需要自己车辆的工作。回到原街区，从街边、货厢或睡觉页补缴，办手续花五分钟。欠费结清前计入到期账款和季末结算。
 
-用 `node tools/emergency-test.js` 检查没油没钱、清场时刻、步行、读档与取车。用 `node tools/sleep-cycle-test.js` 检查睡到半途醒来时的恢复。
+用 `node tools/emergency-test.ts` 检查没油没钱、清场时刻、步行、读档与取车。用 `node tools/sleep-cycle-test.ts` 检查睡到半途醒来时的恢复。
 
-[停车表](../src/parking.ts)记录各区票据与巡查结果，[休息](../src/repose.ts)按实际睡到的时刻结算。运行 `node tools/parking-test.js` 检查票据、当班凭证、跨区、读档和停车计费。
+[停车表](../src/parking.ts)记录各区票据与巡查结果，[休息](../src/repose.ts)按实际睡到的时刻结算。运行 `node tools/parking-test.ts` 检查票据、当班凭证、跨区、读档和停车计费。

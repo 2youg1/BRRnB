@@ -4,7 +4,7 @@
 
 ## 复查一个改动
 
-准备 Node.js 24、Bun 1.5 和 Python 3.12。先在仓库根目录执行 `bun install --frozen-lockfile`。快速定位用 `node tools/replay-test.js`。完整复查用以下命令。
+准备 Node.js 24、Bun 1.5 和 Python 3.12。先在仓库根目录执行 `bun install --frozen-lockfile`。快速定位用 `node tools/replay-test.ts`。完整复查用以下命令。
 
 ```sh
 bun run replay

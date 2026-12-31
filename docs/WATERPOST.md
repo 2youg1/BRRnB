@@ -17,4 +17,4 @@
 
 [在场记录](../src/waterpost.ts)保存在 `waterpostShift`。选中的挂钩、待付方式、洗手状态、冷热出水量和溢水状态随操作保存。手还按着阀柄时显示的是预览，移开、失焦或暂停会松手取消。过闸后要冲手、烘干才好拿包。已推闸、喝下或拧好盖的记录随存档保留。回到现场继续收尾，不能重复扣款或领水。
 
-执行 `node tools/waterpost-test.js` 检查街区、时间、用水、账款和存档。执行 `bun run build:test` 后用 `python -B tools/waterpost-test.py` 检查浏览器里的操作、问津标记、暂停、重载、页面冻结和在街摊与水台间换壶。
+执行 `node tools/waterpost-test.ts` 检查街区、时间、用水、账款和存档。执行 `bun run build:test` 后用 `python -B tools/waterpost-test.py` 检查浏览器里的操作、问津标记、暂停、重载、页面冻结和在街摊与水台间换壶。

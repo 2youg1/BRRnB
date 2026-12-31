@@ -23,4 +23,4 @@
 
 读档时按顺序重放已完成的动作。手里还没松开的物件、光标和镜头只留在[界面](../src/dock-room.ts)。原来做到一半的旧单照旧工序做完。更早的已装好、还没开出的存档沿用当时的货厢摆法，照运单开到收货区，不补扣费用。已经在路上或已经到站的车从原地接着做。零笼的现场理货仍到[工位](SHIFTS.md)上班。
 
-在项目根目录运行 `node tools/dock-test.js`。构建后运行 `python -B tools/dock-test.py`，可加环境变量 `DOCK_SHOTS=1` 保存各阶段截图。另用 `python -B tools/tasks-browser.py` 检查装车、路上返工和卸货之间的衔接。
+在项目根目录运行 `node tools/dock-test.ts`。构建后运行 `python -B tools/dock-test.py`，可加环境变量 `DOCK_SHOTS=1` 保存各阶段截图。另用 `python -B tools/tasks-browser.py` 检查装车、路上返工和卸货之间的衔接。

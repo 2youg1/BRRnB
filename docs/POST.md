@@ -16,4 +16,4 @@
 
 点按也能完成全部操作。用 Tab 找物件，回车翻面或拿起，在票带和日期轮上可用方向键。先拿章再按红圈。Esc 暂停，从设置返回或读档都能接着手里的纸办。
 
-[柜面规则](../src/post.ts)随世界保存取号时间、联单、日期轮、错印和签收凭据。可运行 `node tools/post-test.js`，构建后运行 `python -B tools/post-test.py` 复查。
+[柜面规则](../src/post.ts)随世界保存取号时间、联单、日期轮、错印和签收凭据。可运行 `node tools/post-test.ts`，构建后运行 `python -B tools/post-test.py` 复查。

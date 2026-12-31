@@ -54,10 +54,10 @@
 [世界种子](../src/seeds.ts)在新局入口解析。空白输入用浏览器随机源取两个 32 位整数。自填文本按 NFKC 规范化、去掉首尾空白，再哈希为 64 位编号。开局只保存编号，示例“上南泽”对应 `BRR-6B5E-631B-B073-51F7`。数字文本 `2030` 也是一句自填文本。固定测试和深冬场景用数字 2030，复制出的编号为 `BRR-0-2030`。
 
 - 用 `WorldSeed.at(seed, index, channel, ...keys)` 取指定位置的值，或用 `WorldSeed.stream(seed, channel, ...keys)` 在一次生成中连续抽取。天气、车况、排班和事件使用不同的 channel。新增随机项应选稳定的对象标识、日期和序号，避免依赖界面重绘次数和全局调用顺序。
-- 每个世界只有一个根种子。数字种子的历史映射集中在同一模块，业务代码调用同样的接口。固定向量和跨系统回放见[种子测试](../tools/seeds-test.js)。分享种子重建初始条件，分享存档才能继续同一份进度。
+- 每个世界只有一个根种子。数字种子的历史映射集中在同一模块，业务代码调用同样的接口。固定向量和跨系统回放见[种子测试](../tools/seeds-test.ts)。分享种子重建初始条件，分享存档才能继续同一份进度。
 - [存档](../src/slot.ts)是浏览器 localStorage 里的 JSON，当前 `schema_version` 为 1。只有一个可玩的槽位，长局自动存档把历史记录分开保存。通过 [Slot.open](SAVES.md) 取得完整世界。正常换档会尽力保留上一份有效快照。导入前先检查 3 MB 上限、版本、世界记录和[账目一致性](../src/ledger.ts)，确认后再替换。导出完整备份保留问津对话，分享副本仅略去顶层 `chats`。显示外部文本时用 [htmlText](../src/markup.ts)，保持存档原文不变。
 
-核对旧档时，沿 [`Slot.read`](../src/slot.ts) → [`W.restore` 和 `W.validSave`](../src/world.ts) → [`Ledger.intact`](../src/ledger.ts) 排查。3 MB 限制针对文件导入，本机已有存档走 `resident`。恢复缺省值后仍要核对工单、物品和流水能否互相印证。可用[存档测试](../tools/slot-test.js)检查替换失败时的恢复行为。
+核对旧档时，沿 [`Slot.read`](../src/slot.ts) → [`W.restore` 和 `W.validSave`](../src/world.ts) → [`Ledger.intact`](../src/ledger.ts) 排查。3 MB 限制针对文件导入，本机已有存档走 `resident`。恢复缺省值后仍要核对工单、物品和流水能否互相印证。可用[存档测试](../tools/slot-test.ts)检查替换失败时的恢复行为。
 
 ## 改动落点
 
@@ -77,7 +77,7 @@
 | 身体与休息 | [体力](PHYSIOLOGY.md) · [受冻](FROST.md) · [保暖](THERMAL.md) · [凝露](MOISTURE.md) · [病伤](COMPLICATIONS.md) · [门诊](OUTPATIENT.md) · [随访](CLINIC.md) · [浴场](BATH.md) |
 | 饮食与补水 | [早市](PRODUCE.md) · [卖场](RETAIL.md) · [配送与自提柜](PICKUP.md) · [进货](STOCKTAKING.md) · [保鲜](PANTRY.md) · [灶间](STOVE.md) · [烹饪](../src/kitchen.ts) · [代谢](../src/metabolism.ts) · [公厕与饮水](WATERPOST.md) · [饮水记录](../src/hydration.ts) |
 | 钱款与物件 | [银行](TELLER.md) · [旧货摊](SALVAGE.md) · [彩票站](LOTTERY.md) · [充电宝借还和押金](../src/charging.ts) · [电池余量和损耗](../src/power.ts) |
-| 街边的苹果箱 | [相遇、养护与离别](../src/street-cat.ts) · [每日故事](../src/cat-stories.ts) · [操作与日记](../src/cat-view.ts) · [规则测试](../tools/street-cat-test.js) · [页面测试](../tools/cat-test.py) |
+| 街边的苹果箱 | [相遇、养护与离别](../src/street-cat.ts) · [每日故事](../src/cat-stories.ts) · [操作与日记](../src/cat-view.ts) · [规则测试](../tools/street-cat-test.ts) · [页面测试](../tools/cat-test.py) |
 | 信息和声音 | [手机与支付](HANDSET.md) · [手机检修与余电街柜](MOBILE.md) · [林檎短剧](SHORTS.md) · [阅览与随车本](STUDY.md) · [馆藏](../src/library.ts) · [证据关联](../src/sources.ts) · [原声](OST.md) |
 
 ## 改动怎么验证
@@ -86,8 +86,8 @@
 
 | 范围 | 命令 | 核对内容 |
 | --- | --- | --- |
-| 单个场所 | [`node tools/haven-test.js`](../tools/haven-test.js) | 比较操作前后的输入对象、拒绝结果、存读档前后重放的状态。 |
-| 场所与世界 | [`node tools/venues-test.js`](../tools/venues-test.js) · [`bun run test`](../tools/test.ts) | 检查在办事务，再跑全部 `*-test.js`。部分套件由统一入口附加 `--integrated`。 |
+| 单个场所 | [`node tools/haven-test.ts`](../tools/haven-test.ts) | 比较操作前后的输入对象、拒绝结果、存读档前后重放的状态。 |
+| 场所与世界 | [`node tools/venues-test.ts`](../tools/venues-test.ts) · [`bun run test`](../tools/test.ts) | 检查在办事务，再跑全部 `*-test.ts`。部分套件由统一入口附加 `--integrated`。 |
 | 整季回放 | [基线与跨浏览器复查](REPLAY.md) · `bun run replay` | 固定输入与结果，追踪首次偏差，核对存读档前后的完整状态。 |
 | 桌面 Web | `bun run build:test` 后运行 [`python -B tools/haven-test.py`](../tools/haven-test.py) | 需要 Python Playwright 和 Chromium。按场所单独运行，补充 [web-test](../tools/web-test.py)、[town-test](../tools/town-test.py) 和[存档测试](../tools/save-test.py)。 |
 | 行为改动 | [`bun run verify`](../package.json) | 检查、排版、规则测试、构建和指定的浏览器套件。场所专用的 Python 脚本要核对是否包含在 `browser` 中。 |

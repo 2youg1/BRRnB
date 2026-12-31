@@ -41,6 +41,6 @@
 
 食物分组参考[中国居民膳食指南](https://dg.cnsoc.org/article/04/K7tlcs-UQh67DBC5XY1Jqw.html)与[联合国粮农组织的膳食多样性测量指南](https://www.fao.org/4/i1983e/i1983e00.htm)。[重复口味实验](https://pubmed.ncbi.nlm.nih.gov/10986104/)提供了口味变化的研究背景。游戏自行设定观察天数、分组和对心情的影响，不能据此评价玩家的饮食或健康。
 
-- 执行 `node tools/pantry-test.js --integrated` 检查批次顺序、存量、整点和近几天的餐食记录。
-- 执行 `node tools/food-storage-test.js` 检查开瓶分批、途中与待取、回热和读档后的时间。
-- 执行 `node tools/kitchen-test.js` 与 `node tools/platform-test.js` 检查开灶、下单、付款和签收条件。
+- 执行 `node tools/pantry-test.ts --integrated` 检查批次顺序、存量、整点和近几天的餐食记录。
+- 执行 `node tools/food-storage-test.ts` 检查开瓶分批、途中与待取、回热和读档后的时间。
+- 执行 `node tools/kitchen-test.ts` 与 `node tools/platform-test.ts` 检查开灶、下单、付款和签收条件。

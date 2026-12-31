@@ -75,9 +75,9 @@ Pro 和 Ultra 的[完整读数](../src/world.ts)还包括低温负担、劳损�
 
 ## 开发与回放
 
-[睡眠](../src/repose.ts)从入睡时刻生成一组可重放的周期终点。每轮 80 至 100 分钟，按当时的睡眠质量计算，每段恢复量的 65% 即时结算，余下部分在本轮结束时结算。醒来时未完成的部分不结转。腕带上的起止时间和体力恢复量因此可以不同。每次推进会重算车厢环境、铺盖含水和受冷程度。用 `node tools/sleep-cycle-test.js` 比较相同夜晚的干湿寝具。
+[睡眠](../src/repose.ts)从入睡时刻生成一组可重放的周期终点。每轮 80 至 100 分钟，按当时的睡眠质量计算，每段恢复量的 65% 即时结算，余下部分在本轮结束时结算。醒来时未完成的部分不结转。腕带上的起止时间和体力恢复量因此可以不同。每次推进会重算车厢环境、铺盖含水和受冷程度。用 `node tools/sleep-cycle-test.ts` 比较相同夜晚的干湿寝具。
 
-[日常习惯](../src/habits.ts)沿用现有心情、困意、口味、代谢和账本。旧档无需补写使用史。两种习惯从各自首次使用起计时，前 30 天不触发依赖反馈，随后 10 天逐渐增加权重。停止使用后负担会下降。用 `node tools/habits-test.js` 回放不同压力和持续使用、停止使用的情形。酒单与商品只写柜台可见的信息，不解锁效果说明。
+[日常习惯](../src/habits.ts)沿用现有心情、困意、口味、代谢和账本。旧档无需补写使用史。两种习惯从各自首次使用起计时，前 30 天不触发依赖反馈，随后 10 天逐渐增加权重。停止使用后负担会下降。用 `node tools/habits-test.ts` 回放不同压力和持续使用、停止使用的情形。酒单与商品只写柜台可见的信息，不解锁效果说明。
 
 ## 模型依据和边界
 
@@ -91,7 +91,7 @@ Pro 和 Ultra 的[完整读数](../src/world.ts)还包括低温负担、劳损�
 
 ## 复核
 
-- `node tools/physiology-test.js --integrated` 对照排班、短歇、整点读数、身体提醒和存档重放。
-- `node tools/hydration-test.js` 与 `node tools/exposure-test.js` 检查连续饮水、跨日吸收、恢复、尿意和当班照料。
-- `node tools/alcohol-test.js` 检查饮水先后、睡眠中断、旧档、驾驶风险分布和不同结局。先构建，再用 `python -B tools/alcohol-test.py` 从界面回放。
-- `node tools/metabolism-test.js`、`node tools/mealchart-test.js` 与 `node tools/clinic-test.js` 检查摄入、分档显示和就诊记录。
+- `node tools/physiology-test.ts --integrated` 对照排班、短歇、整点读数、身体提醒和存档重放。
+- `node tools/hydration-test.ts` 与 `node tools/exposure-test.ts` 检查连续饮水、跨日吸收、恢复、尿意和当班照料。
+- `node tools/alcohol-test.ts` 检查饮水先后、睡眠中断、旧档、驾驶风险分布和不同结局。先构建，再用 `python -B tools/alcohol-test.py` 从界面回放。
+- `node tools/metabolism-test.ts`、`node tools/mealchart-test.ts` 与 `node tools/clinic-test.ts` 检查摄入、分档显示和就诊记录。

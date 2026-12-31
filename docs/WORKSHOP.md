@@ -48,4 +48,4 @@
 
 [工单规则](../src/workshop.ts)按种子、日期和车种生成检修条件。短工把指令和工具记在 `workshopShift.steps`。新单的 `prefix` 为 -1。旧单第一次续做时记下原有指令数，按原工时回放旧段。委托按接车时刻、车况、已签单据和施工阶段核对。过冬结束或清算中断时，保留已发生的收支和经过的时间。未签收的车尚未交付。
 
-[场景](../src/workshop-bay.ts)使用[车间绘图](../src/workshop-art.ts)，[交互](../src/workshop-room.ts)处理工具、指针、触摸和键盘，沿用[全屏视图](../src/shell.tsx)。数字种子 2030 第一天 10:00 到北岸，翻开车轮单就能看见顾客的黄顶出租，挂回去又是自己的厢车。运行 `node tools/workshop-test.js`，构建后再运行 `python -B tools/workshop-test.py`。浏览器测试可用 `GAME_WEB` 指定已构建网页，`WORKSHOP_PICS=1` 保留全画幅截图。
+[场景](../src/workshop-bay.ts)使用[车间绘图](../src/workshop-art.ts)，[交互](../src/workshop-room.ts)处理工具、指针、触摸和键盘，沿用[全屏视图](../src/shell.tsx)。数字种子 2030 第一天 10:00 到北岸，翻开车轮单就能看见顾客的黄顶出租，挂回去又是自己的厢车。运行 `node tools/workshop-test.ts`，构建后再运行 `python -B tools/workshop-test.py`。浏览器测试可用 `GAME_WEB` 指定已构建网页，`WORKSHOP_PICS=1` 保留全画幅截图。

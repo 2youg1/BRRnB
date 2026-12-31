@@ -56,16 +56,16 @@
 在项目根目录运行以下命令。覆盖行车前后存量、临时补能与折返、装卸和平台结算、换车与预热前后对照、严寒停驶、零余额救急、短停上限及等车中取暖包失效。
 
 ```sh
-node tools/energy-test.js
-node tools/forecourt-test.js
-node tools/house-power-test.js
-node tools/retrofit-test.js
-node tools/cabin-air-test.js
-node tools/network-test.js
-node tools/city-test.js
-node tools/journey-test.js
-node tools/frost-test.js
-node tools/garage-test.js
-node tools/motorpool-test.js
-node tools/vendor-test.js
+node tools/energy-test.ts
+node tools/forecourt-test.ts
+node tools/house-power-test.ts
+node tools/retrofit-test.ts
+node tools/cabin-air-test.ts
+node tools/network-test.ts
+node tools/city-test.ts
+node tools/journey-test.ts
+node tools/frost-test.ts
+node tools/garage-test.ts
+node tools/motorpool-test.ts
+node tools/vendor-test.ts
 ```

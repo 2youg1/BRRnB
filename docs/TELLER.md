@@ -27,4 +27,4 @@
 
 [业务](../src/teller.ts)经 `W.step` 接收逐次输入。现场保存在 `tellerShift`。待办只记录局部数据，提交时再核款。已入账的客户联指向本笔流水，ATM 的 `pieces` 和 `packet` 记下存取的张数和剩下的整票分布。下一笔现金收支发生后按实际现金重排，金额始终取自账本。老存档没有这些字段也可使用。
 
-[画面和输入](../src/teller-room.ts)与[像素绘图](../src/teller-art.ts)沿用场所全屏与暂停机制。运行 `node tools/teller-test.js` 检查账款、错联、首末时刻和读档。执行 `bun run build:test` 后用 `python -B tools/teller-test.py` 走桌面、窄屏、触控、键盘和页面冻结。
+[画面和输入](../src/teller-room.ts)与[像素绘图](../src/teller-art.ts)沿用场所全屏与暂停机制。运行 `node tools/teller-test.ts` 检查账款、错联、首末时刻和读档。执行 `bun run build:test` 后用 `python -B tools/teller-test.py` 走桌面、窄屏、触控、键盘和页面冻结。

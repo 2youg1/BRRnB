@@ -45,8 +45,8 @@
 电流档位、泡沫、接枪顺序和联供凭条都是游戏规则。现实操作请遵循车辆和站内指引。
 
 ```sh
-node tools/forecourt-test.js
-node tools/energy-test.js
+node tools/forecourt-test.ts
+node tools/energy-test.ts
 bun run build:test
 python -B tools/forecourt-test.py
 ```

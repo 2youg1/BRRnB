@@ -37,9 +37,9 @@
 直接领货，第一次冲着铺盖推车，退回后挪两件物品再顺利装完。正常装货 45 分钟，返工 22 分钟，合计 67 分钟。手上的钱只少了第一次垫的 ¥28。也可在交班时核对损失。
 
 ```sh
-node tools/cargo-test.js
-node tools/dock-test.js
-bun prototypes/cabin/layout-test.js
+node tools/cargo-test.ts
+node tools/dock-test.ts
+bun prototypes/cabin/layout-test.ts
 bun run build:test
 python -B tools/cargo-test.py
 ```
@@ -62,4 +62,4 @@ python -B tools/cargo-test.py
 | 11 月 16 日 08:47 | 被倒车声吵醒。泊位只扣一次 ¥36，暖器从入场结算起实际耗电 2.725 kWh | ¥4,851 |
 | 10:36 | 驶回东站，驻车电量没有再减少 | ¥4,851 |
 
-执行 `node tools/berth-heater-test.js` 验证暖贴与固定暖器、保护停机、欠费、拒绝时不写入状态等边界。执行 `bun run build:test` 后运行 `python -B tools/last-order-test.py` 复核真实装卸、车内拨档、触屏大字、减动、键盘、取消和刷新。设置 `CARGO_SHOTS=local/cargo` 可另存画面。
+执行 `node tools/berth-heater-test.ts` 验证暖贴与固定暖器、保护停机、欠费、拒绝时不写入状态等边界。执行 `bun run build:test` 后运行 `python -B tools/last-order-test.py` 复核真实装卸、车内拨档、触屏大字、减动、键盘、取消和刷新。设置 `CARGO_SHOTS=local/cargo` 可另存画面。

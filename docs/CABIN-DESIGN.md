@@ -55,7 +55,7 @@ python3 -m http.server 3176 --bind 127.0.0.1
 - **过夜只做对照。** 固定寒夜从 22 点到次日 6 点，以满电开始。储能箱带灯和风机，车架电池单独带电暖器。这里的废气情境是邻车尾气倒灌，风管处理厢内换气和湿气。没有车内燃烧器具。温度、受力、耗材和动画均为虚构游戏近似，不能作为实车施工依据。
 - **保存范围。** 确认的布置、耗材、收车前的样子和装上的货笼保存在浏览器本地。撤回记录、本次试住和读入的库存清单不跨会话。样车没有接入正式运单、结算或施工计时。手动修改收车后的方案会结束自动铺回。
 
-**复测。** 用 `bun prototypes/cabin/layout-test.js` 跑[独立规则测试](../prototypes/cabin/layout-test.js)。先执行 `bun run build:test`，再用 `python3 -B prototypes/cabin/browser-test.py` 对照商店和背包的图标，并验证浏览器里的线长限制与收车读档。用 `python3 -B prototypes/cabin/bundle.py cabin-sandbox.html` 把样车和[港口原画](../game/art/title-empty.png)打成单个 HTML。仍需要支持 WebGPU 的环境。
+**复测。** 用 `bun prototypes/cabin/layout-test.ts` 跑[独立规则测试](../prototypes/cabin/layout-test.ts)。先执行 `bun run build:test`，再用 `python3 -B prototypes/cabin/browser-test.py` 对照商店和背包的图标，并验证浏览器里的线长限制与收车读档。用 `python3 -B prototypes/cabin/bundle.py cabin-sandbox.html` 把样车和[港口原画](../game/art/title-empty.png)打成单个 HTML。仍需要支持 WebGPU 的环境。
 
 ## 先保证能装货
 
@@ -275,7 +275,7 @@ Norton、Mochon 和 Ariely 的[宜家效应实验](https://dash.harvard.edu/enti
 
 ## 技术栈与边界
 
-**目标平台是现代浏览器的原生 WebGPU。** 保留 Bun、TypeScript、Solid 和现有 JavaScript 模拟。在 [Shell](../src/shell.tsx) 长期挂一个 `CabinViewport`，只在进入车辆场景时载入渲染模块和本车资源。图形层直接使用 WebGPU、WGSL 和拟建的小型场景层，交互控件和文字由 Solid 与 DOM 管理。渲染器负责一间车厢、几种车壳和窗外近景，避免自研完整通用引擎。
+**目标平台是现代浏览器的原生 WebGPU。** 保留 Bun 和 Solid，沿用现有的 [TypeScript 模拟核心](../src/core.ts)。在 [Shell](../src/shell.tsx) 长期挂一个 `CabinViewport`，只在进入车辆场景时载入渲染模块和本车资源。图形层直接使用 WebGPU、WGSL 和拟建的小型场景层，交互控件和文字由 Solid 与 DOM 管理。渲染器负责一间车厢、几种车壳和窗外近景，避免自研完整通用引擎。
 
 - **入口。** 新版本以 HTTPS 静态站点和本机开发服务为交付路径。检查安全上下文、`navigator.gpu`、[可取得的适配器](https://developer.mozilla.org/en-US/docs/Web/API/GPU/requestAdapter)、设备、画布、项目需要的纹理格式和资源上限，再跑一张首帧测试。按 [WebGPU API](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API) 的安全上下文要求部署。拿不到设备就说明原因和重试方式。样车已走原生请求路径。
 - **舍弃兼容成本。** 正式游戏不维护 WebGL、Canvas 2D 车厢或旧存档转换器。样车直接复用本地港口图。[Three.js 的 WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html) 默认可回落到 WebGL 2，这条路线不作为样车或正式车厢的默认入口。原生路线的代价是项目自己承担场景管理、着色器、资源和工具链，渲染与技术美术要有人长期负责。
@@ -334,7 +334,7 @@ Norton、Mochon 和 Ariely 的[宜家效应实验](https://dash.harvard.edu/enti
 
 ### 正式接入的回归清单
 
-复用[货位](../tools/cargo-test.js)、[改造](../tools/retrofit-test.js)、[帘布](../tools/thermal-test.js)、[水汽](../tools/moisture-test.js)、[空气](../tools/cabin-air-test.js)和[车居浏览器测试](../tools/cabin-test.py)。新增以下对照。
+复用[货位](../tools/cargo-test.ts)、[改造](../tools/retrofit-test.ts)、[帘布](../tools/thermal-test.ts)、[水汽](../tools/moisture-test.ts)、[空气](../tools/cabin-air-test.ts)和[车居浏览器测试](../tools/cabin-test.py)。新增以下对照。
 
 - 固定同一时刻、车辆和库存，以直接世界命令、键盘、鼠标和触屏执行相同输入。比较世界快照、账本、物件身份与订单。再用高低帧率、刷新、后台再回来、模拟设备丢失重跑。无设备时必须在进场前给出明确信息。
 - 刚好装下与差一毫米、终点合法而中途碰撞、翻板夹手、抽屉挡桌、支撑物被拆、货笼最后一段卡住、换车少一个孔、材料不足、重叠膜片和被叫醒。确认拒绝不修改状态，中断只计完成部分。

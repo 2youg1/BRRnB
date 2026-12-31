@@ -53,4 +53,4 @@
 
 卖车后不再把自有车故障算到公交头上。44 条仅涉自有车，另外 36 条步行时仍适用。临时夜泊排队只影响相应停车过夜。纸联核验可在装货或现场首班触发一次，后者按每 15 分钟折 5 分钟向上取整。身体不适及重活造成的额外时间并入前半班，不增加报酬。停工、改乘公交、改做轻活都能避开一部分代价，但仍各有时间与收入成本。
 
-复查可分别执行 `node tools/pressures-test.js`、`node tools/incidents-test.js`、`node tools/effects-test.js`、`node tools/stories-test.js` 与 `node tools/integration-test.js`。
+复查可分别执行 `node tools/pressures-test.ts`、`node tools/incidents-test.ts`、`node tools/effects-test.ts`、`node tools/stories-test.ts` 与 `node tools/integration-test.ts`。

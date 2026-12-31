@@ -17,4 +17,4 @@
 
 [在院记录](../src/outpatient.ts)保存在 `outpatientShift`，和其他[场所](../src/venues.ts)互斥。单据、病程、药房和收据仍由 [Clinic](../src/clinic.ts) 与 [Rhinitis](../src/rhinitis.ts) 保存。鼻科的手记写在可选的 `rhinitis.memory`，以前没写过的随诊卡仍能用。未缴费离开，保留在纸上改过的项目和绕回队尾用掉的时间。缴费后刷新会回到原来的桌面，已翻面或装袋的物件仍在。中止须再确认一次，已交款不退，没交接的项目不写报告和护理。急诊回暖、避寒、鼻炎的避风安排和沿河宠物医院各走原来的入口。
 
-规则和存读档运行 `node tools/outpatient-test.js`。网页构建后运行 `python -B tools/outpatient-test.py` 和 `python -B tools/checkup-test.py`。
+规则和存读档运行 `node tools/outpatient-test.ts`。网页构建后运行 `python -B tools/outpatient-test.py` 和 `python -B tools/checkup-test.py`。
