@@ -24,7 +24,7 @@ export function createAirwaveArt(deps: Dependencies) {
     steel = '87a0a0',
     gold = 'f6b963',
     paper = 'ffedc4'
-  function glass(s: State, q: { read?: boolean; back?: boolean }) {
+  function glass(s: State, q: { read?: number; back?: boolean }) {
     const z = s.loc
     const ice = deps.W.weather(s)
     const draw = deps.WorldSeed.stream(s.seed, 'airwave.glass', z)
