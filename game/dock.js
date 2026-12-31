@@ -1,12 +1,13 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
 
   const tags = ['一卸', '二卸', '三卸']
   const marks = ['左', '中', '右']
   const shape = (x, y, turn) => ({ x, y, w: turn ? 4 : 6, h: turn ? 6 : 4 })
   const overlap = (a, b) => a.y < b.y + b.h && b.y < a.y + a.h
   const guard = (ok, reason = '这趟货和台账对不上。') => {
-    if (!ok) throw new Error(reason)
+    if (!ok) reject(reason)
   }
   const list = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
   const nat = (n) => Number.isSafeInteger(n) && n >= 0

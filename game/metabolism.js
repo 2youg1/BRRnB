@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   if (!globalThis.Conditioning) require('./conditioning.js')
   if (!globalThis.Hydration) require('./hydration.js')
   if (!globalThis.Palate) require('./palate.js')
@@ -352,7 +353,7 @@
   }
   function sip(s, ml) {
     const stop = Hydration.gate(s, ml)
-    if (stop) throw Error(stop)
+    if (stop) reject(stop)
     ledger(ensure(s), s.t).water += ml
     Hydration.take(s, ml)
     plainWater(s, ml)
@@ -608,10 +609,10 @@
             vitamin: base.vitamin * pulp,
             freeSugar: base.freeSugar * pulp,
           }
-    if (!n) throw Error('餐牌对不上，请再确认一遍。')
+    if (!n) reject('餐牌对不上，请再确认一遍。')
     const p = ensure(s)
     const reason = gate(s, entry || { kind: 'meal', nutrients: n })
-    if (reason && (!side || label !== '热苹果水')) throw Error(reason)
+    if (reason && (!side || label !== '热苹果水')) reject(reason)
     const { protein, carbs, fat, fiber, speed, kcal, vitamin, freeSugar = 0 } = n
     const additive = entry && supplement(entry)
     const beverage = entry ? liquid(entry) : label === '热苹果水'

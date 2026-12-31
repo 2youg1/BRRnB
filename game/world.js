@@ -1,28 +1,28 @@
 module.exports = (() => {
   'use strict'
   require('../src/rules.ts')
+  const { createStep } = require('../src/step.ts')
   const { WorldSeed } = globalThis
 
-  const D = 86400
-  const H = 3600
-  const end = D * 100
-  const day = (s) => Math.min(100, Math.floor(s.t / D) + 1)
-  const minute = (s) => Math.floor((s.t % D) / 60)
-  const pad = (n) => String(n).padStart(2, '0')
-  const hm = (m) => pad(Math.floor(m / 60)) + ':' + pad(m % 60)
-  const clock = (t) => hm(Math.floor((t % D) / 60))
-  const date = (t) => {
-    const d = new Date(Date.UTC(2030, 10, 12) + t * 1000)
-    return {
-      year: d.getUTCFullYear(),
-      md: pad(d.getUTCMonth() + 1) + '月' + pad(d.getUTCDate()) + '日',
-      week: '周' + '日一二三四五六'[d.getUTCDay()],
-    }
-  }
-  const when = (t) => date(t).md + ' ' + clock(t)
-  const holidays = { 43: '平安夜', 51: '元旦', 72: '除夕', 73: '春节', 85: '立春', 87: '元宵', 100: '雨水' }
-  const officeClosing = 600
-  const officeLeft = (s) => Math.max(0, officeClosing - minute(s))
+  const {
+    D,
+    H,
+    end,
+    day,
+    minute,
+    clock,
+    hm,
+    pad,
+    date,
+    when,
+    holidays,
+    officeStart,
+    officeClosing,
+    officeLeft,
+    openingMinutes,
+    period,
+  } = require('../src/calendar.ts')
+  const { assertRule: assert, reject: fail } = require('../src/rejection.ts')
   const offices = {
     bag: ['旧睡袋', '夜班轮用的中空棉睡袋。得重新卷。', 24, 'locker'],
     jacket: ['加绒外套', '抓绒里衬。胸前绣着厂名。', 18, 'locker'],
@@ -139,7 +139,6 @@ module.exports = (() => {
   const folds = { bag: 'roll', roll: 'bag', flat: 'folded', folded: 'flat', mat: 'upright', upright: 'mat' }
   const spread = (b) => ['flat', 'bag', 'mat'].includes(b)
   const bills = (s) => s.l.pending.reduce((n, b) => n + b.amount, 0)
-  const period = (s) => Math.floor(s.t / D) * D
   const level = (s, k) => (s.subs[k]?.until > s.t ? s.subs[k].tier : 0)
   const seedAt = WorldSeed.at
   function forecast(s, d = day(s)) {
@@ -308,21 +307,6 @@ module.exports = (() => {
   const chargingTime = (s, percent) => Charging.short(s, percent).duration
   const chargeFee = (s, percent) => Charging.short(s, percent).fee
 
-  const openingMinutes = Object.freeze({
-    morning: 483,
-    commute: 485,
-    meeting: 505,
-    agenda: 522,
-    roster: 530,
-    result: 535,
-    kick: 600,
-    return: 602,
-    door: 622,
-    locked: 623,
-    call: 624,
-    reply: 625,
-  })
-  const officeStart = officeClosing - 60
   function settleOffice(s) {
     if (s.civic?.months !== undefined) return Benefits.leave(s, note)
     L.post(s.l, 'office', '离职结算', s.scenario === 'easy' ? 720000 : 68000, s.t, 10000)
@@ -640,9 +624,6 @@ module.exports = (() => {
     advance(s, min, key, load)
     s[key] = (s[key] || 0) + (s.t - start) / 60
   }
-  const fail = (msg) => {
-    throw new Error(msg)
-  }
   const tired = (s) =>
     Physiology.tired(s) || s.rest < 0 || s.t - s.lastRest > 18 * H || s.t - s.lastMeal > 18 * H || s.empty >= 24
   const portrait = Expressions.portrait
@@ -850,9 +831,6 @@ module.exports = (() => {
   }
   const need = (s, k, tier = 1) => {
     if (level(s, k) < tier) fail('当前套餐不含此服务。')
-  }
-  const assert = (ok, msg = '这项服务暂不可用。') => {
-    if (!ok) fail(msg)
   }
   const restCost = (s) => Parking.plan(s, 'park').fee
   const service = (s, place, from, to) => s.loc === place && minute(s) >= 60 * from && minute(s) < 60 * to
@@ -1940,91 +1918,28 @@ module.exports = (() => {
       return false
     }
   }
-  const journals = ['history', 'eaten', 'readings', 'schedule', 'pressureTable', 'punches', 'sleep', 'palate']
-  function fork(state) {
-    const data = { ...state, l: { ...state.l, entries: undefined }, trail: undefined }
-    for (const key of journals) if (state[key]) data[key] = undefined
-    const s = structuredClone(data)
-    s.l.entries = state.l.entries.slice()
-    s.trail = state.trail || []
-    for (const key of journals) if (state[key]) s[key] = key === 'palate' ? state[key] : state[key].slice()
-    return s
-  }
-  function step(state, ...args) {
-    const s = fork(state)
-    try {
-      if (args[0] === 'aiAppeal') {
-        AIAccount.appeal(s, args[1], physical)
-        return { s, events: s.history.slice(state.history.length) }
-      }
-      if (args[0] === 'mark') {
-        const id = args[1]
-        assert(
-          s.mode === 'city' && !s.prologue && !s.journey && !s.cooking && !Venues.active(s) && !s.vendor?.shift,
-          '等回到街上再看地图。'
-        )
-        if (id === '' && s.waypoint) delete s.waypoint
-        else {
-          assert(Places.available(s, id), '找不到这个地址。')
-          s.waypoint = id
-        }
-        return { s, events: [] }
-      }
-      Frost.turn(s)
-      StreetCat.notice(s)
-      const leaving = args[0] === 'forecourt' && args[1] === 'leave' && s.forecourtShift?.route
-      const minor = leaving
-        ? delayFor({ ...s, t: s.forecourtShift.at }, s.forecourtShift.service)
-        : args[0] === 'mobile' && args[1] === 'pay' && s.mobileShift?.plan !== 'boost'
-          ? delayFor(s, 'charge', s.mobileShift?.plan)
-          : delayFor(s, ...args)
-      action(s, ...args)
-      Haven.tidy(s)
-      if (state.campShift && args[0] !== 'camp') Camp.finish(s)
-      if (s.mode === 'city' && s.workMinutes > state.workMinutes && !['take', 'quit'].includes(args[1]))
-        Hydration.relieve(s)
-      if (!s.forecourtShift && (!leaving || s.journey || s.loaded) && !(args[0] === 'travel' && s.transitShift))
-        afterAction(s, minor)
-      if (s.mode === 'end' && s.forecourtShift) Forecourt.interrupt(s, physical)
-      Linqin.echo(s, state.t, args[0], note)
-      AIAccount.deliver(s, physical)
-      if (s.missedCall !== undefined && power(s).usable && s.mode === 'city') {
-        note(s, '跑一趟 · 未接来电', when(s.missedCall) + ' 货主没等到回电，已另找司机。')
-        delete s.missedCall
-      }
-      Solvency.assess(s, physical, s.t >= end)
-      if (s.mode === 'end') {
-        if (s.forecourtShift) Forecourt.interrupt(s, physical)
-        Inn.settle(s, physical)
-        if (s.journey?.ticket) delete s.journey
-        if (s.hawkerShift?.kind === 'wok') Vendor.finishNoodles(s, physical, true)
-        Venues.clear(s)
-      }
-      StreetCat.notice(s)
-      if (s.garage?.review) Garage.restore(s)
-      if (s.t > state.t) {
-        const cmd = args[0]
-        const kind = ['meet', 'pass', 'drop'].includes(cmd)
-          ? 'meet'
-          : s.workMinutes > state.workMinutes
-            ? 'work'
-            : s.travelMinutes > state.travelMinutes && !state.parking?.hold
-              ? 'drive'
-              : ['rest', 'sleep', 'nap', 'walk', 'hike', 'sit', 'read', 'study'].includes(cmd) ||
-                  (['inn', 'haven'].includes(cmd) && ['lights', 'sit'].includes(args[1]))
-                ? 'rest'
-                : 'life'
-        const label =
-          s.history.slice(state.history.length).find((e) => !e.text.includes('¥'))?.title ||
-          s.history.at(-1)?.title ||
-          cmd
-        s.trail = [...s.trail, { start: state.t, end: s.t, kind, from: state.loc, to: s.loc, label }]
-      }
-      return { s, events: s.history.slice(state.history.length) }
-    } catch (e) {
-      return { s: state, error: e.message, events: [] }
-    }
-  }
+  const step = createStep({
+    physical,
+    action,
+    delayFor,
+    afterAction,
+    note,
+    power,
+    AIAccount,
+    Venues,
+    Places,
+    Frost,
+    StreetCat,
+    Haven,
+    Camp,
+    Hydration,
+    Forecourt,
+    Linqin,
+    Solvency,
+    Inn,
+    Vendor,
+    Garage,
+  })
   return {
     measurements,
     coworkers: Checkout.coworkers,

@@ -1,9 +1,10 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
   const pace = 4200
   const int = (n, lo, hi) => Number.isSafeInteger(n) && n >= lo && n <= hi
   const assert = (ok, text) => {
-    if (!ok) throw Error(text || '手里的东西放错了。')
+    if (!ok) reject(text || '手里的东西放错了。')
   }
   const outside = (q) => q.mode === 'pot' || q.mode === 'pan'
   const offset = (q) => (q.prep || 0) + (q.stage ? Math.ceil((q.min - q.prep) / 2) : 0)

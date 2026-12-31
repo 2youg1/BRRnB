@@ -1,9 +1,10 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
 
   const int = (n, lo, hi) => Number.isSafeInteger(n) && lo <= n && n <= hi
   const guard = (ok, message = '枪表和这张联单对不上。') => {
-    if (!ok) throw Error(message)
+    if (!ok) reject(message)
   }
   const volume = (n, v) => Number((n / 1000).toFixed(3)) + ' ' + v.unit
   const labels = { p92: '92 号', d0: '柴油', dc: '直流', ac: '交流' }

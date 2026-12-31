@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const { reject } = require('../src/rejection.ts')
 
   if (!globalThis.Disruption) require('./disruption.js')
   const freight = (s, z, d) => globalThis.Disruption.freight(s, z, d)
@@ -154,10 +155,10 @@
     tick(s)
     const p = s.supply
     if (!Number.isInteger(n) || n <= 0 || p.bins[id(k, z)] < n)
-      throw Error('这批已经卖完。换个店，或看看下一车什么时候到。')
+      reject('这批已经卖完。换个店，或看看下一车什么时候到。')
     if (online && ['meals', 'heat'].includes(k)) {
       const q = shop(s, k, true)
-      if (z !== q.zone || n > q.stock) throw Error(q.reason || '网购数量超过今日限额。')
+      if (z !== q.zone || n > q.stock) reject(q.reason || '网购数量超过今日限额。')
       if (deliveryLevel(s)) {
         const key = cold(W.forecast(s)) ? 'online' : 'limited'
         ;(p[key] ||= []).push(k)
