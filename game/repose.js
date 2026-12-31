@@ -310,15 +310,14 @@
       : [
           kit.text,
           parking.issue ||
-            (kind === 'rough' && parking.forceWake
-              ? '最晚 ' + W.clock(parking.forceWake) + ' 清场，闹钟不生效。'
-              : kind === 'stranded' ||
-                  kind === 'lot' ||
-                  parking.storage ||
-                  parking.included ||
-                  parking.loading?.extra
-                ? parking.text
-                : ''),
+            (kind === 'rough' ||
+            kind === 'stranded' ||
+            kind === 'lot' ||
+            parking.storage ||
+            parking.included ||
+            parking.loading?.extra
+              ? parking.text
+              : ''),
           CabinAir.warning(s, estimate),
         ]
           .filter(Boolean)

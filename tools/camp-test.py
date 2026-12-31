@@ -1,5 +1,6 @@
 import runpy
 from pathlib import Path
+from camp_play import reverse
 
 web = runpy.run_path(str(Path(__file__).with_name("web-test.py")))
 key = web["save_key"]
@@ -49,25 +50,6 @@ def drag(page, selector, other, amount=0):
     page.mouse.up()
 
 
-def reverse(game, touch=False):
-    page = game.page
-    for _ in range(14):
-        if page.locator(".cp-drive .cp-gold").count():
-            return
-        angle = page.locator(".cp-angle span").first.inner_text()
-        direction = "0" if "右" in angle else "4" if "左" in angle else "2"
-        if not page.locator('.cp-steer [data-go="camp:steer:' + direction + '"][aria-pressed="true"]').count():
-            if touch:
-                game.button("camp:steer:" + direction).tap()
-            else:
-                page.keyboard.press({"0": "ArrowLeft", "2": "Space", "4": "ArrowRight"}[direction])
-        if touch:
-            game.button("camp:roll:back").tap()
-        else:
-            page.keyboard.press("ArrowDown")
-    raise AssertionError(page.locator(".cp-room").inner_text())
-
-
 def test_drive(browser, url, _):
     game = web["Game"](browser, url, 1280, 800, sound=True)
     page, go, data = game.page, game.go, game.data
@@ -79,6 +61,8 @@ def test_drive(browser, url, _):
     before = data()
     page.locator('[data-space="beam"]').hover()
     assert "限高" in page.locator(".cp-message").inner_text()
+    assert not page.locator(".cp-watch").count()
+    assert "过不去" not in page.locator(".cp-message").inner_text()
     page.mouse.move(5, 5)
     assert "白线" in page.locator(".cp-message").inner_text()
     go("campview:kiosk")
@@ -87,6 +71,12 @@ def test_drive(browser, url, _):
     page.locator('[data-space="bus"]').click()
     go("camp:brake")
     assert data()["campShift"]["stage"] == "drive"
+    brake = game.button("camp:brake")
+    initial = brake.get_attribute("class")
+    assert initial == "cp-hit cp-stop"
+    assert brake.get_attribute("aria-describedby") == "cp-heading cp-mirrors"
+    assert "后距" in page.locator("#cp-mirrors").inner_text()
+    assert "cm" not in page.locator(".cp-radar").inner_text()
     photo(game, "turn")
     drag(page, ".cp-rim", ".cp-rim", .44)
     assert data()["campShift"]["steer"] == 2
@@ -96,6 +86,10 @@ def test_drive(browser, url, _):
     game.reload()
     assert data() == progress
     reverse(game)
+    assert game.button("camp:brake").get_attribute("class") == initial
+    assert "半米" in page.locator(".cp-back").inner_text()
+    again = page.locator(".cp-again").bounding_box()
+    assert again["x"] + again["width"] < page.locator(".cp-leave").bounding_box()["x"]
     photo(game, "reverse")
     page.keyboard.press("p")
     assert data()["campShift"]["stage"] == "cabin"
@@ -165,16 +159,19 @@ def test_touch(browser, url, _):
     go("nav:area:2", "nav:parking", "permit")
     assert page.locator("body.large.still").count()
     assert not page.locator(".cp-live").count()
+    assert page.locator(".cp-height").inner_text() in page.locator('[data-space="beam"]').get_attribute("aria-label")
     photo(game, "small-entry")
     page.locator('[data-space="wall"]').tap()
     assert "青线" in page.locator(".cp-message").inner_text()
     photo(game, "small-wall")
     for _ in range(2):
         game.button("camp:roll:back").tap()
-        if "齐线" in page.locator(".cp-message").inner_text():
+        if "压着青线" in page.locator(".cp-message").inner_text():
             break
-    assert "齐线" in page.locator(".cp-message").inner_text()
+    assert "压着青线" in page.locator(".cp-message").inner_text()
     photo(game, "small-edge")
+    reverse(game, touch=True)
+    assert not page.locator(".cp-gold").count()
     go("camp:again")
     page.locator('[data-space="open"]').tap()
     photo(game, "small-turn")

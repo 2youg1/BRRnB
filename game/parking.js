@@ -496,7 +496,9 @@
       loss,
       quality: Math.round(quality * 100) / 100,
       yard: !!yard,
-      ...(!yard && cover(p.local[s.loc]) <= s.t && !booking(s) ? { forceWake: clearance(s) } : {}),
+      ...(!yard && cover(p.local[s.loc]) <= s.t && !booking(s)
+        ? { unregistered: true, forceWake: clearance(s) }
+        : {}),
       movement,
       text: name + '。' + body + (yard ? movement?.text || '' : ''),
     }
@@ -568,10 +570,11 @@
         return {
           ...full,
           forceWake,
+          unregistered: true,
           late: 15 + read(s).delay,
           quality: 0.72,
           broken: true,
-          text: '不办停车票。值班员最晚 ' + deadline(s, forceWake) + ' 敲窗清场，闹钟不生效。',
+          text: '车停在路边，没有夜间停车票。',
         }
       }
     }

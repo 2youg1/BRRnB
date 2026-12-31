@@ -2355,7 +2355,11 @@
                   : a === 'rough'
                     ? '路边休息'
                     : '停好车休息'
-        const schedule = plan.parking.forceWake ? '街边留宿' : minutes ? '闹钟 · ' + timeLeft(minutes) : '自然醒'
+        const schedule = plan.parking.unregistered
+          ? '街边留宿'
+          : minutes
+            ? '闹钟 · ' + timeLeft(minutes)
+            : '自然醒'
         const atmosphere = [plan.feel, Repose.here(s, a)].filter(Boolean).join(' · ')
         const cost = plan.parking.due ? '先不付款。' : '本次费用 ¥' + plan.fee + '。'
         const detail = [
