@@ -12,10 +12,8 @@ type Roadside = { id: 'roadside'; zone: number; lot: number; key: string; at: nu
 type Bench = { id: Code; steps: [string, string][]; prefix?: number; at: number; key?: never }
 export type WorkshopShift = Owner | Roadside | Bench
 type Bill = LedgerEntry & { roadside?: string }
-interface State extends Omit<WorldState, 'workshopShift'> {
+interface State extends WorldState {
   garage?: NonNullable<WorldState['garage']> & { lot?: number }
-  workshopShift?: WorkshopShift
-  galleyShift?: unknown
   laundryShift?: unknown
   l: Omit<LedgerState, 'entries' | 'pending'> & {
     entries: Bill[]

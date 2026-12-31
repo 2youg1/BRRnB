@@ -1,3 +1,5 @@
+import type { WorkshopShift } from './workshop'
+import type { OutpatientShift } from './outpatient'
 import type { BarShift } from './mixology'
 import type { DispatchReport, Access } from './dispatch'
 import type { CivicState } from './benefits'
@@ -46,7 +48,7 @@ import type { OpeningScene } from './calendar'
 export type Seed = number | string
 export type Scenario = 'start' | 'easy' | 'ice'
 export type StartSettings = { savings?: number; months?: number }
-export type WorldEvent = Readonly<{ at: number; title: string; text: string }>
+export type WorldEvent = Readonly<{ at: number; title: string; text: string }> & { workshopReturn?: string }
 export type TrailEntry = Readonly<{
   start: number
   end: number
@@ -66,7 +68,7 @@ export type LedgerEntry = Readonly<
     channel?: string
   } & ({ kind: 'missed'; arrears: number } | { kind: 'cash' | 'wage' | 'deduction'; arrears?: never })
 > &
-  DealerFields & { restBay?: RestBay }
+  DealerFields & { restBay?: RestBay; roadside?: string }
 export type LedgerState = {
   vehiclePrincipal?: number
   cash: number
@@ -233,7 +235,7 @@ export type WorldState = Wardrobe & {
   innRoom?: { until: number }
   asleep?: boolean
   streaming?: boolean
-  workshopShift?: { key: string }
+  workshopShift?: WorkshopShift
   missedCall?: number
   tank?: Tank
   forecourtShift?: ForecourtShift
@@ -265,6 +267,7 @@ export type WorldState = Wardrobe & {
   studyNotes?: StudyNote[]
   clinic?: ClinicState
   complications?: ComplicationsState
+  outpatientShift?: OutpatientShift
   failure: string
   ending?: string
 }
