@@ -1,3 +1,9 @@
+import type { GrocerState, PantryState, SupplyState } from './grocer-state'
+import type { WorkloadState } from './workload'
+import type { HabitsState } from './habits'
+import type { Wardrobe } from './fabrics'
+import type { BorrowedPower } from './charging'
+import type { PhoneUse, Handset } from './power'
 import type { HydrationState } from './hydration'
 import type { Cabin, CabinAir } from './cabin-air-state'
 import type { PlatformState, PickupShift } from './platform-state'
@@ -42,7 +48,7 @@ export type LedgerState = {
   pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
   entries: LedgerEntry[]
 }
-type Meal = Readonly<{ at: number; label: string }>
+type Meal = Readonly<{ at: number; label: string; groups?: number; full?: boolean; batch?: number }>
 type Job = {
   id: string
   name: string
@@ -61,7 +67,7 @@ export type Incident = Readonly<{
   at: number
   until: number
 }>
-export type WorldState = {
+export type WorldState = Wardrobe & {
   schema_version: 1
   hero: string
   seed: Seed
@@ -115,11 +121,13 @@ export type WorldState = {
   retrofitShift?: WorkOrder
   platform?: PlatformState
   pickupShift?: PickupShift
-  grocer?: { day: number; sold: Record<string, number> }
+  grocer?: GrocerState
+  supply?: SupplyState
+  warming?: boolean
   soupStubs?: Record<number, number>
   kitchen?: { boxes: { bowl?: string }[] }
   portableRemainder?: number
-  pantry?: { box: boolean; bag: boolean }
+  pantry?: PantryState
   provisions?: { goods: Record<string, { qty: number }>; cells: number }
   odor: number
   door: number
@@ -135,6 +143,11 @@ export type WorldState = {
   reading?: boolean
   thirst?: number
   hydration?: HydrationState
+  phoneUse?: PhoneUse
+  handset?: Handset
+  borrowedPower?: BorrowedPower
+  workload?: WorkloadState
+  habits?: HabitsState
   blue: number
   cold: number
   chill?: number

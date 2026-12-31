@@ -1,3 +1,4 @@
+import type { Nutrients } from './nutrition'
 import * as Schema from 'effect/Schema'
 import type { DeepMutable } from 'effect/Types'
 import type { WorldState, SeedApi } from './state'
@@ -92,21 +93,7 @@ export type StoreState = WorldState & {
   warming?: boolean
 }
 export type Category = 'meal' | 'drink' | 'daily' | 'snack' | 'noodle' | 'food'
-export type Nutrients = {
-  groups: number
-  carbs: number
-  protein: number
-  fat: number
-  fiber: number
-  vitamin: number
-  salt: number
-  speed: number
-  drink: number
-  water: number
-  freeSugar: number
-  saturatedFat: number
-  kcal: number
-}
+export type { Nutrients } from './nutrition'
 export type Good = Readonly<{
   id: string
   icon: string
