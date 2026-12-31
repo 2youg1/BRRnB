@@ -35,11 +35,11 @@ function form(pillow, x, z, sign) {
     v * (1 - 0.012 * x ** 6),
   ]
 }
-export function blankets(section, quad) {
+export function blankets(section, quad, coarse = false) {
   for (const pillow of [true, false])
     section(pillow ? 'pillow' : 'cover', () => {
-      const w = pillow ? 42 : 110,
-        d = pillow ? 46 : 66
+      const w = pillow ? (coarse ? 12 : 42) : coarse ? 30 : 110,
+        d = pillow ? (coarse ? 12 : 46) : coarse ? 18 : 66
       const point = (i, j, k) => form(pillow, sin(PI * (i / w - 0.5)), sin(PI * (j / d - 0.5)), k)
       for (const sign of [1, -1]) {
         const grid = Array.from({ length: w + 1 }, (_, i) =>

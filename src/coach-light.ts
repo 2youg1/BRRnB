@@ -72,7 +72,7 @@ invariant gl_Position;
 void main(){
  mat3 basis=mat3(columnX.xyz,columnY.xyz,columnZ.xyz);
  vec3 size=vec3(columnX.w,columnY.w,columnZ.w);
- vec3 local=(size-center.w)*position+normal*center.w;
+ vec3 local=motion.w<1.?size*position:(size-center.w)*position+normal*center.w;
  vec3 n=tint.w==31.||tint.w==32.?normal/size:normal;
  wear=local/size;
  localPos=local;
@@ -104,7 +104,8 @@ uniform int slot;
 void main(){
  if(tint.w==33.||tint.w==27.||tint.w==28.||tint.w==23.) { gl_Position=vec4(2.,2.,2.,1.);return; }
  vec3 size=vec3(columnX.w,columnY.w,columnZ.w);
- vec3 p=center.xyz+mat3(columnX.xyz,columnY.xyz,columnZ.xyz)*((size-center.w)*position+normal*center.w);
+ vec3 local=motion.w<1.?size*position:(size-center.w)*position+normal*center.w;
+ vec3 p=center.xyz+mat3(columnX.xyz,columnY.xyz,columnZ.xyz)*local;
  gl_Position=projectSpot(p,slot);
 }
 `
@@ -140,13 +141,14 @@ float visibility(vec3 p,vec3 n,int i){
  float radius=(i==1?1.52:2.35)/float(textureSize(studioMap,0).x);
  float lit=0.;
  vec2 a=vec2(1.,0.);
- for(int j=0;j<9;j++){
-  vec2 uv=center+radius*a*sqrt((.5+float(j))/9.);
+ int taps=motion.w<1.?3:9;
+ for(int j=0;j<taps;j++){
+  vec2 uv=(center+radius*a*sqrt((.5+float(j))/float(taps)))*motion.w;
   vec3 sampleZ=i==0?textureLod(studioMap,uv,0.).rgb:textureLod(lampMap,uv,0.).rgb;
   lit+=step(distance,dot(sampleZ,vec3(1.,1./255.,1./65025.)));
   a=vec2(a.x*(-.737)-a.y*.675,a.x*.675-a.y*.737);
  }
- return mix(lit/9.,1.,smoothstep(.91,1.,extent/c.w));
+ return mix(lit/float(taps),1.,smoothstep(.91,1.,extent/c.w));
 }
 `
 export const surface =
@@ -323,8 +325,9 @@ void main(){
   float ao=0.;
   vec3 halo=vec3(0.);
   vec2 rot=vec2(.6,.8);
-  for(int i=0;i<12;i++){
-    float r=(float(i)+.5)/12.;
+  int taps=motion.w<1.?4:12;
+  for(int i=0;i<taps;i++){
+    float r=(float(i)+.5)/float(taps);
     vec2 st=uv+trunc(rot*(1.+r*r*radius))/dims.xy;
     vec4 b=dataAt(st);
     vec3 d=relative(st,b.w)-here;
@@ -335,6 +338,9 @@ void main(){
     rot=vec2(-.73737*rot.x-.67549*rot.y,.67549*rot.x-.73737*rot.y);
   }
   vec3 base=filtered(uv,c.xyz);
+  float weight=12./float(taps);
+  ao*=weight;
+  halo*=weight;
   result=base*(1.-min(.58,ao*.131)*(1.-c.w))+.045*halo;
   result=mix(result,1.-.21*exp(-4.76*(result-.79)),step(vec3(.79),result));
  }

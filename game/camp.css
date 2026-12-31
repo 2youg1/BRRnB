@@ -1049,6 +1049,16 @@
   box-shadow: 0 2px 5px #0005;
   text-shadow: 0 1px 1px #000;
 }
+.cp-room .cp-heater[data-anchored] {
+  left: var(--unit-x);
+  top: var(--unit-y);
+  width: 9em;
+  height: 60px;
+  translate: -50% -18px;
+}
+.cp-room .cp-heater[data-anchored] i {
+  bottom: 0;
+}
 .cp-scene:has(.cp-interior) button.cp-hit:hover i,
 .cp-scene:has(.cp-interior) button.cp-hit:focus-visible i {
   color: #ffbf5a;

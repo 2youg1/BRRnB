@@ -215,7 +215,7 @@ export function picture(
 
 export function bench({ f }: FitItem, width: number, height: number): Picture {
   const aspect = width / height,
-    pad = Math.min(0.43, Math.max(0.17, 152 / height))
+    pad = Math.min(0.61, Math.max(0.17, (width <= 565 ? 228 : 167) / height))
   const left = f === 'L',
     right = f === 'R'
   const basis = axes({

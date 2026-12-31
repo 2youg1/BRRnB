@@ -2,7 +2,7 @@ import { buildBody } from '../prototypes/cabin/body.js'
 import { lighting as fixtures, drinkLight as cup } from '../prototypes/cabin/fittings.js'
 import { condition, type circuits, type faces, type types } from '../prototypes/cabin/layout.js'
 import { initial } from '../prototypes/cabin/routine.js'
-import { buildGeometry, kinds } from '../prototypes/cabin/shapes.js'
+import { kinds, type buildGeometry } from '../prototypes/cabin/shapes.js'
 
 type Face = keyof typeof faces
 type Circuit = keyof typeof circuits
@@ -83,12 +83,6 @@ export const coachKinds: readonly CoachKind[] = kinds as CoachKind[]
 function buffers(read: (kind: CoachKind) => Float32Array): Buffers {
   return Object.fromEntries(coachKinds.map((kind) => [kind, read(kind)])) as Buffers
 }
-
-const { vertices, ranges } = buildGeometry()
-export const coachGeometry = buffers((kind) => {
-  const [first, count]: readonly number[] = ranges[kind]
-  return vertices.subarray(first * 6, (first + count) * 6)
-})
 
 const shut: Leaves = [0, 0, 0]
 function power(scene: CoachScene, leaves: Leaves) {

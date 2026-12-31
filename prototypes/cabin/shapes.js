@@ -25,14 +25,19 @@ export function buildGeometry() {
     vert(...b)
     vert(...c)
   }
-  const quad = (a, b, c, d) => {
-    tri(a, b, c)
-    tri(c, d, a)
-  }
   const section = (name, fn) => {
     const start = v.length / 6
     fn()
     ranges[name] = [start, v.length / 6 - start]
+  }
+  tessellate(section, tri)
+  return { vertices: new Float32Array(v), ranges }
+}
+
+export function tessellate(section, tri, coarse = false) {
+  const quad = (a, b, c, d) => {
+    tri(a, b, c)
+    tri(c, d, a)
   }
   section('box', () => {
     for (let axis = 0; axis < 3; axis++)
@@ -52,13 +57,18 @@ export function buildGeometry() {
           }
           return [b, norm(n)]
         }
+        if (coarse) {
+          quad(co(1, 1), co(2, 1), co(2, 2), co(1, 2))
+          continue
+        }
         for (let i = 0; i < 3; i++)
           for (let j = 0; j < 3; j++) quad(co(i, j), co(i + 1, j), co(i + 1, j + 1), co(i, j + 1))
       }
   })
   section('tube', () => {
-    const polar = (i, y) => [cos((PI * i) / 12), y, sin((PI * i) / 12)]
-    for (let i = 0; i < 24; i++) {
+    const sides = coarse ? 8 : 24
+    const polar = (i, y) => [cos((PI * i) / (sides / 2)), y, sin((PI * i) / (sides / 2))]
+    for (let i = 0; i < sides; i++) {
       const vc = (a, y) => [polar(a, y), polar(a, 0)]
       quad(vc(i, -1), vc(i + 1, -1), vc(i + 1, 1), vc(i, 1))
       for (let y of [-1, 1]) {
@@ -68,16 +78,18 @@ export function buildGeometry() {
     }
   })
   section('ball', () => {
+    const sides = coarse ? 8 : 16,
+      rings = coarse ? 5 : 10
     const c = (i, j) => {
-      const t = (PI * i) / 8,
-        u = (PI * j) / 10
+      const t = (PI * i) / (sides / 2),
+        u = (PI * j) / rings
       const p = [cos(t) * sin(u), cos(u), sin(t) * sin(u)]
       return [p, p]
     }
-    for (let i = 0; i < 16; i++)
-      for (let j = 0; j < 10; j++) quad(c(i, j), c(i + 1, j), c(i + 1, j + 1), c(i, j + 1))
+    for (let i = 0; i < sides; i++)
+      for (let j = 0; j < rings; j++) quad(c(i, j), c(i + 1, j), c(i + 1, j + 1), c(i, j + 1))
   })
-  blankets(section, quad)
+  blankets(section, quad, coarse)
   enamel(section, quad)
   section('rib', () => {
     const xs = [-1, -0.62, -0.55, -0.49, -0.28, -0.22, -0.154, 0.154, 0.22, 0.28, 0.49, 0.55, 0.62, 1]
@@ -89,6 +101,4 @@ export function buildGeometry() {
     }
     for (let i = 0; i < xs.length - 1; i++) quad(point(i, -1), point(i + 1, -1), point(i + 1, 1), point(i, 1))
   })
-
-  return { vertices: new Float32Array(v), ranges }
 }

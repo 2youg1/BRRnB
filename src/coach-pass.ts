@@ -8,7 +8,8 @@ import { ThinTexture } from '@babylonjs/core/Materials/Textures/thinTexture.js'
 import type { Effect } from '@babylonjs/core/Materials/effect.js'
 import type { RenderTargetWrapper } from '@babylonjs/core/Engines/renderTargetWrapper.js'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
-import { coachGeometry, coachKinds, type CoachModel, type CoachKind } from './coach-model'
+import { coachMeshes } from './coach-mesh'
+import { coachKinds, type CoachModel, type CoachKind } from './coach-model'
 import { vertex, surface, cast, occlusion, depth, screen, resolve, frameFields, inputs } from './coach-light'
 import type { Truck } from './vehicle'
 import type { Point } from './coachwork'
@@ -48,7 +49,7 @@ const white = { r: 1, g: 1, b: 1, a: 1 },
 type Instances = { count: number; size: number; buffer: Buffer; attributes: Record<string, VertexBuffer> }
 function shapes(engine: Engine) {
   const batches = new Map<CoachKind, Instances>()
-  const bases = new Map<CoachKind, Buffer>()
+  const bases = new Map<CoachKind, { vertices: Buffer; index: ReturnType<Engine['createIndexBuffer']> }>()
   function upload({ parts }: CoachModel) {
     for (const kind of coachKinds) {
       const data = parts[kind]
@@ -61,14 +62,18 @@ function shapes(engine: Engine) {
         batch?.buffer.dispose()
         let geometry = bases.get(kind)
         if (!geometry) {
-          geometry = new Buffer(engine, coachGeometry[kind], false, 6)
+          const mesh = coachMeshes.get(kind)!
+          geometry = {
+            vertices: new Buffer(engine, mesh.vertices, false, 6),
+            index: engine.createIndexBuffer(mesh.indices),
+          }
           bases.set(kind, geometry)
         }
         const size = Math.ceil(data.length / 160) * 160
         const buffer = new Buffer(engine, new Float32Array(size), true, 20, false, true)
         const attributes: Record<string, VertexBuffer> = {
-          position: geometry.createVertexBuffer('position', 0, 3),
-          normal: geometry.createVertexBuffer('normal', 3, 3),
+          position: geometry.vertices.createVertexBuffer('position', 0, 3),
+          normal: geometry.vertices.createVertexBuffer('normal', 3, 3),
         }
         for (const [i, name] of inputs.slice(2).entries())
           attributes[name] = buffer.createVertexBuffer(name, 4 * i, 4, 20, true)
@@ -79,17 +84,26 @@ function shapes(engine: Engine) {
       batch.count = data.length / 20
     }
   }
-  function draw(effect: Effect) {
+  function draw(effect: Effect, interactive: boolean) {
     for (const [kind, batch] of batches) {
       if (!batch.count) continue
-      engine.bindBuffers(batch.attributes, null, effect)
-      engine.drawArraysType(Constants.MATERIAL_TriangleFillMode, 0, coachGeometry[kind].length / 6, batch.count)
+      const { full, indices } = coachMeshes.get(kind)!
+      engine.bindBuffers(batch.attributes, bases.get(kind)!.index, effect)
+      engine.drawElementsType(
+        Constants.MATERIAL_TriangleFillMode,
+        interactive ? full : 0,
+        interactive ? indices.length - full : full,
+        batch.count
+      )
     }
     engine.unbindInstanceAttributes()
   }
   function dispose() {
     for (const batch of batches.values()) batch.buffer.dispose()
-    for (const buffer of bases.values()) buffer.dispose()
+    for (const { vertices, index } of bases.values()) {
+      vertices.dispose()
+      engine._releaseBuffer(index)
+    }
   }
   return { upload, draw, dispose }
 }
@@ -160,8 +174,9 @@ export function coachPass(engine: Engine, onLoad: () => void) {
   let mrt: RenderTargetWrapper | undefined
   let colorTex: ThinTexture, dataTex: ThinTexture
   const f = low ? Constants.TEXTURETYPE_UNSIGNED_BYTE : Constants.TEXTURETYPE_HALF_FLOAT
-  const batch = shapes(engine)
-  const triangle = { position: new VertexBuffer(engine, [-1, -1, 3, -1, -1, 3], 'position', false, false, 2) }
+  const screenBuffer = () => new VertexBuffer(engine, [-1, -1, 3, -1, -1, 3], 'position', false, false, 2)
+  let batch = shapes(engine)
+  const triangle = { position: screenBuffer() }
   const labels = RawTexture.CreateRGBATexture(new Uint8Array(512 * 256 * 4), 512, 256, engine, true, false)
   const harbor = new Texture('art/title-empty.png', engine, true, false, Texture.BILINEAR_SAMPLINGMODE, onLoad)
   harbor.wrapU = harbor.wrapV = Texture.CLAMP_ADDRESSMODE
@@ -181,7 +196,8 @@ export function coachPass(engine: Engine, onLoad: () => void) {
   ])
   const passes = [pre, shadow, light, post]
   let plate = '',
-    dirty = true
+    dirty = true,
+    shadowScale = 1
   let model: CoachModel | undefined
   function size(width: number, height: number) {
     if (mrt && mrt.width === width && mrt.height === height) return
@@ -210,7 +226,7 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     e.setFloat4('dims', w, h, +p.open, p.damp)
     e.setFloat4('lampPos', p.lamp[0], p.lamp[1], p.lamp[2], p.lamp[3])
     e.setFloat4('heaterPos', p.lamp[4], p.lamp[5], p.lamp[6], p.lamp[7])
-    e.setFloat4('motion', p.seconds, p.fan, +p.overview, 0)
+    e.setFloat4('motion', p.seconds, p.fan, +p.overview, shadowScale)
     e.setFloat4('cup', p.cup[0], p.cup[1], p.cup[2], p.cup[3])
     e.setFloat4('wet', p.wet[0], p.wet[1], p.wet[2], p.wet[3])
     e.setFloat4('planar', p.shiftX, p.shiftY, p.background, +p.ortho)
@@ -222,7 +238,7 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     spot(e, 'key', studio, new Vector3(0, 0.68, 0), p.open ? 1.17 : 0.81)
     spot(e, 'lamp', Vector3.FromArray(p.lamp), new Vector3(0, 0.54, 0), 0.365)
   }
-  function render(w: number, h: number, truck: Truck, geometry: CoachModel, p: Frame) {
+  function render(w: number, h: number, truck: Truck, geometry: CoachModel, p: Frame, interactive: boolean) {
     for (const effect of passes) {
       if (effect.isReady()) continue
       const error = effect.getCompilationError()
@@ -245,14 +261,16 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     engine.setDepthBuffer(true)
     engine.setDepthFunctionToLessOrEqual()
     engine.depthCullingState.depthMask = true
-    if (dirty) {
+    if (dirty || (!interactive && shadowScale < 1)) {
+      shadowScale = interactive ? 0.5 : 1
+      const side = shadowScale * shadowSize
       setup(shadow, p, w, h)
       for (const [i, target] of [key, lamp].entries()) {
-        engine.bindFramebuffer(target, 0, undefined, undefined, true)
+        engine.bindFramebuffer(target, 0, side, side, true)
         engine.clear(white, true, true, false)
         if (i === 0 || p.lamp[3]) {
           shadow.setInt('slot', i)
-          batch.draw(shadow)
+          batch.draw(shadow, interactive)
         }
         engine.unBindFramebuffer(target)
       }
@@ -263,7 +281,7 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     engine.clear(clear, true, true, false)
     setup(pre, p, w, h)
     engine.setColorWrite(false)
-    batch.draw(pre)
+    batch.draw(pre, interactive)
     engine.setColorWrite(true)
     engine.setDepthWrite(false)
     setup(light, p, w, h)
@@ -271,7 +289,7 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     light.setTexture('lampMap', lampMap)
     light.setTexture('landscape', harbor.isReady() ? harbor : labels)
     light.setTexture('labels', labels)
-    batch.draw(light)
+    batch.draw(light, interactive)
     engine.setDepthWrite(true)
     engine.unBindMultiColorAttachmentFramebuffer(mrt, true)
     engine.restoreDefaultFramebuffer()
@@ -285,6 +303,10 @@ export function coachPass(engine: Engine, onLoad: () => void) {
     return true
   }
   engine.onContextRestoredObservable.add(() => {
+    batch.dispose()
+    triangle.position.dispose()
+    batch = shapes(engine)
+    triangle.position = screenBuffer()
     model = undefined
     plate = ''
     onLoad()

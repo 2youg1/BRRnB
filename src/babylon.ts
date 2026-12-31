@@ -20,7 +20,7 @@ import { putItem } from './fit-space'
 import { pos } from '../prototypes/cabin/layout.js'
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-type Contact = { x: number; y: number; drag: boolean }
+type Contact = { x: number; y: number; drag: boolean; lift: boolean }
 type Hit = ReturnType<typeof cast>
 const isLens = (key: string | undefined): key is Lens =>
   key === 'berth' || key === 'rear' || key === 'top' || key === 'home' || key === 'street'
@@ -68,8 +68,13 @@ function control(
     (e) => {
       if (e.button !== 0 || contacts.size >= 2) return
       canvas.setPointerCapture(e.pointerId)
-      contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, drag: false })
-      if (contacts.size === 2) for (const hand of contacts.values()) hand.drag = true
+      const lift = !!host.dataset.grasp && hit(e)?.handle === host.dataset.grasp
+      contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, drag: false, lift })
+      if (contacts.size === 2)
+        for (const hand of contacts.values()) {
+          hand.drag = true
+          hand.lift = false
+        }
     },
     { signal }
   )
@@ -88,6 +93,10 @@ function control(
       hand.drag = true
       hand.x = e.clientX
       hand.y = e.clientY
+      if (hand.lift && host.dataset.grasp) {
+        hand.lift = false
+        host.dispatchEvent(new Event('coachlift', { bubbles: true }))
+      }
       if (host.dataset.aim) {
         if (!before) tap(e)
         return
@@ -104,17 +113,20 @@ function control(
     pointer = requestAnimationFrame(() => {
       pointer = 0
       if (signal.aborted || contacts.size || host.dataset.aim) return
-      const b = canvas.getBoundingClientRect()
-      const hit = pick(((e.clientX - b.left) * 2) / b.width - 1, 1 - ((e.clientY - b.top) * 2) / b.height)
-      const reachable = !!hit && /^(obj\d+|cage\d+|bed|locker)$/.test(hit.handle)
+      const target = hit(e)
+      const reachable = !!target && /^(obj\d+|cage\d+|bed|locker)$/.test(target.handle)
+      host.toggleAttribute('data-pull', reachable && target.handle === host.dataset.grasp)
       host.toggleAttribute('data-reach', reachable)
     })
   }
   signal.addEventListener('abort', () => cancelAnimationFrame(pointer), { once: true })
-  function tap(e: PointerEvent) {
+  function hit(e: PointerEvent) {
     const b = canvas.getBoundingClientRect()
-    const hit = pick(((e.clientX - b.left) * 2) / b.width - 1, 1 - ((e.clientY - b.top) * 2) / b.height)
-    if (hit) host.dispatchEvent(new CustomEvent('coachpick', { detail: hit, bubbles: true }))
+    return pick(((e.clientX - b.left) * 2) / b.width - 1, 1 - ((e.clientY - b.top) * 2) / b.height)
+  }
+  function tap(e: PointerEvent) {
+    const target = hit(e)
+    if (target) host.dispatchEvent(new CustomEvent('coachpick', { detail: target, bubbles: true }))
   }
   canvas.addEventListener(
     'pointerup',
@@ -160,6 +172,29 @@ function control(
       b.addEventListener('click', () => zoom(key === 'in' ? 1.16 : 1 / 1.16), { signal })
   }
   refresh()
+}
+
+function alignHeater(host: HTMLElement, truck: Truck, camera: Camera, geometry: CoachModel) {
+  const button = host.parentElement?.querySelector<HTMLElement>('.cp-heater')
+  if (!button) return
+  const unit = truck.fitout?.items.find((item) => item.t === 'heater')
+  const at = visibleGrip(camera, geometry.solids, unit ? 'obj' + unit.id : 'heater')
+  button.removeAttribute('data-anchored')
+  if (!at || host.clientWidth < 650 || host.clientHeight < 440) return
+  const x = host.clientWidth * at.x
+  const y = host.clientHeight * at.y
+  if (x < 90 || x > host.clientWidth - 90 || y < 80 || y > host.clientHeight - 125) return
+  button.style.setProperty('--unit-x', x + 'px')
+  button.style.setProperty('--unit-y', y + 'px')
+  button.dataset.anchored = ''
+  const label = button.getBoundingClientRect()
+  for (const other of host.parentElement?.querySelectorAll('.cp-hit:not(.cp-heater) i') ?? []) {
+    const r = other.getBoundingClientRect()
+    if (r.left < label.right && r.right > label.left && r.bottom > label.top && r.top < label.bottom) {
+      button.removeAttribute('data-anchored')
+      break
+    }
+  }
 }
 
 function createVehicle(): VehicleRenderer {
@@ -210,10 +245,12 @@ function createVehicle(): VehicleRenderer {
     const { signal } = session
     pose = { open: 0, mat: +t.mat, latch: 0 }
     let raf = 0,
+      resting = 0,
       refine = 0
     let geometry: CoachModel | undefined, frame: Frame | undefined, camera: Camera | undefined
     const surface: CabinStage = host
     let editing = surface.preview
+    let installed: ReturnType<typeof cabinScene> | undefined
     let stamp = 0
     let signature = '',
       fast = false
@@ -243,7 +280,7 @@ function createVehicle(): VehicleRenderer {
       const w = host.clientWidth,
         h = host.clientHeight
       const density = mode === 'street' ? Math.max(1, host.getBoundingClientRect().width / w) : 1
-      const budget = fast ? (software ? 205000 : 490000) : mode === 'passage' ? 800000 : 2240000
+      const budget = fast ? (software ? 128000 : 490000) : mode === 'passage' ? 800000 : 2240000
       const ratio = Math.min(
         mode === 'street' ? 6 : 2,
         (window.devicePixelRatio || 1) * density,
@@ -275,7 +312,9 @@ function createVehicle(): VehicleRenderer {
         pose.carry?.scale,
       ].join('/')
       const key =
-        moving || editing || pose.carry ? '' : modelKey + JSON.stringify([width, height, view, aim, pose.mat])
+        moving || editing || pose.carry
+          ? ''
+          : modelKey + JSON.stringify([width, height, view, aim, pose.mat, fast])
       const reuse = key && rendered?.key === key ? rendered : undefined
       if (reuse) {
         geometry = reuse.geometry
@@ -292,8 +331,10 @@ function createVehicle(): VehicleRenderer {
               ),
             }
           : t
-        const scene = cabinScene(stage, view)
-        if (editing) scene.editing = editing
+        const scene =
+          editing && stage.fitout
+            ? { ...(installed ??= cabinScene(t, view)), current: stage.fitout, editing }
+            : cabinScene(t, view)
         if (moving) scene.moving = movement.moving
         const transition: Motion = lifted
           ? { ...pose, lift: [carry * (1 - step * step * (3 - 2 * step)), 0.16 * Math.sin(Math.PI * step), 0] }
@@ -326,12 +367,13 @@ function createVehicle(): VehicleRenderer {
         rendered = undefined
         Object.assign(frame, aim)
         if (!still) frame.seconds = now * 0.001
-        if (!pass.render(width, height, t, geometry, frame)) {
+        if (!pass.render(width, height, t, geometry, frame, fast)) {
           request()
           return
         }
         if (key) rendered = { key, geometry, frame }
       }
+      if (mode === 'camp' && !moving) alignHeater(host, t, aim, geometry)
       host.dataset.ready = ''
       if (moving) {
         host.dataset.moving = ''
@@ -342,17 +384,19 @@ function createVehicle(): VehicleRenderer {
       if (!raf && !signal.aborted) raf = requestAnimationFrame(render)
     }
     function interact() {
-      if (!still) {
-        fast = true
-        host.dataset.moving = ''
-        window.clearTimeout(refine)
-        refine = window.setTimeout(() => {
-          fast = false
-          delete host.dataset.moving
-          request()
-        }, 175)
-      }
+      fast = true
+      host.dataset.moving = ''
+      window.clearTimeout(refine)
+      cancelAnimationFrame(resting)
       request()
+      resting = requestAnimationFrame(() => {
+        resting = requestAnimationFrame(() => {
+          refine = window.setTimeout(() => {
+            fast = false
+            request()
+          }, 145)
+        })
+      })
     }
     draw = () => {
       if (pose.carry) interact()
@@ -364,7 +408,11 @@ function createVehicle(): VehicleRenderer {
         canvas,
         orbit,
         interact,
-        (x, y) => (camera && geometry ? cast(camera, editing ? [] : geometry.solids, x, y, editing) : undefined),
+        (x, y) => {
+          if (editing) return cast(bench(editing, host.clientWidth, host.clientHeight).camera, [], x, y, editing)
+          if (camera && geometry) return cast(camera, geometry.solids, x, y)
+          return undefined
+        },
         signal
       )
     if (live)
@@ -384,6 +432,7 @@ function createVehicle(): VehicleRenderer {
       draw = undefined
       observer.disconnect()
       window.clearTimeout(refine)
+      cancelAnimationFrame(resting)
       cancelAnimationFrame(raf)
       canvas.remove()
     }
