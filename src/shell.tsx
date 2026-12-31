@@ -119,15 +119,13 @@ render(
   ),
   mount('panels')
 )
-Object.assign(globalThis, {
-  Shell: {
-    scene(html: string) {
-      setScene(html)
-      flush()
-    },
-    panel(next: Layer) {
-      setLayer(next)
-      flush()
-    },
+export const Shell = {
+  scene(html: string) {
+    setScene(html)
+    flush()
   },
-})
+  panel(next: Layer) {
+    setLayer(next)
+    flush()
+  },
+}

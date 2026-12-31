@@ -49,7 +49,7 @@ jobs:
       - name: Build the offline game and install Chromium
         if: matrix.suite != 'rules'
         run: |
-          bun run build
+          bun run build:test
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
           python - <<'PY' >> "$GITHUB_ENV"

@@ -581,7 +581,7 @@ export function createAisle(services: Services) {
       return services.Platform.ticket(current.s, current.cart, current.plate)
     return { items, coupon: !!current?.coupon }
   }
-  function approval() {
+  function approval(): [string, string, string] {
     if (!current?.cart || !('delivery' in current.cart)) throw new Error('请先核对配送单。')
     const { cart: q, plate, s } = current
     return [

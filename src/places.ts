@@ -90,7 +90,7 @@ export function createPlaces(deps: Dependencies) {
     index = result
     return index
   }
-  const get = (id: string) => typeof id === 'string' && catalog().get(id)
+  const get = (id: string) => (typeof id === 'string' ? catalog().get(id) : undefined)
   function search(s: State, question: string) {
     const q = question.replace(/[？?！!。，,·\s]/g, '').replace(/[吗呢呀啊]$/, '')
     const intent =

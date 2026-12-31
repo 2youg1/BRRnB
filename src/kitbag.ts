@@ -1,3 +1,4 @@
+import type { WorldCommand } from './commands'
 import { boxed, reachableFlask } from './luggage.ts'
 import { clock, day, when, minute, end, officeLeft } from './calendar.ts'
 import { spread } from './handling.ts'
@@ -1034,7 +1035,7 @@ export function createKitbag(services: Services) {
       )
     )
   }
-  function feedback(old: State, s: State, [cmd, id, action]: readonly string[]) {
+  function feedback(old: State, s: State, [cmd, id, action]: WorldCommand) {
     if (s.mode !== 'city' || s.failure || s.waterpostShift) return ''
     if ((cmd === 'care' && id === 'toilet') || (cmd === 'ration' && id === 'd21')) return '小腹轻松了。'
     const item = cmd === 'ration' && action === 'eat' ? services.Provisions.item(id) : null

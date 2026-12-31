@@ -23,7 +23,7 @@ let lifetime: AbortController | undefined
 let toolsOpen = false
 export function cabinEditor(
   panels: HTMLElement,
-  s: WorldState,
+  state: WorldState | null,
   read: () => Survey,
   run: Run,
   feedback: (value: string) => void
@@ -31,10 +31,11 @@ export function cabinEditor(
   lifetime?.abort()
   lifetime = undefined
   const bay = panels.querySelector<HTMLElement>('.cg-bay')
-  if (!bay) {
+  if (!bay || !state) {
     toolsOpen = false
     return
   }
+  const s = state
   lifetime = new AbortController()
   const { signal } = lifetime
   const find = (query: string) => bay.querySelector<HTMLElement>(query)!

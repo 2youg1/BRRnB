@@ -1,3 +1,4 @@
+import type { WorldCommand } from './commands'
 import { reachableFlask } from './luggage.ts'
 import { clock, D, when } from './calendar.ts'
 import { assertRule as assert } from './rejection.ts'
@@ -347,7 +348,8 @@ export function createJourney(deps: Dependencies) {
     const moved = !!c && (prior.c.step !== c.step || c.done)
     return { key, moved, passed: prior.passing && c?.brake, prior }
   }
-  function prepare(old: State, s: State, [cmd, a]: readonly [string, ActionKey?]) {
+  function prepare(old: State, s: State, [cmd, value]: WorldCommand) {
+    const a = typeof value === 'number' || typeof value === 'string' ? value : undefined
     if (s.mode !== 'city') return
     const prev = cuts.get(old)
     if (old.journey && !s.journey) {

@@ -111,18 +111,12 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
               k
             )
           : note('手机没电了。')
-    const projected = !own && tier === 3 ? W.project(s, k) : null
+    const projected = !own && tier === 3 ? W.project(s, 'info') : null
     const action =
       own && s.mode === 'city' && !s.bench && !s.shift && session.path.at(-2) !== 'care'
         ? row('nav:care', '补给与休息', '喝水 · 暖手 · 活动肩背 · 晾衣')
         : ''
-    return (
-      (tier === 3
-        ? (own || Array.isArray(projected) ? '' : Projection.view(projected)) + Library.excerpt(s, k)
-        : '') +
-      action +
-      link
-    )
+    return (tier === 3 ? (own ? '' : Projection.view(projected)) + Library.excerpt(s, k) : '') + action + link
   }
   function instruments(key: string): { catalog?: Catalog; weather?: WeatherModel; vitals?: VitalsModel } {
     const s = session.current
@@ -145,7 +139,7 @@ export function createPanels(game: BrowserGame, session: PlaySession, cityViews:
           tier,
           heat: tier >= 2 ? Exposure.series(s) : null,
           photo: heroPhoto(),
-          log: Array.isArray(log) ? log : null,
+          log,
           stamp: when(s.t),
           rows,
           conditions: W.environment(s, tier),

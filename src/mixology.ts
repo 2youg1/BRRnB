@@ -404,12 +404,12 @@ export function createMixology(services: Services) {
     const nutrients = Records.map(v.nutrients, (n, key) => (key === 'speed' || key === 'groups' ? n : n * share))
     return { ...v, remainder, portionRatio: share, grams: v.grams * share, alcohol: v.alcohol * share, nutrients }
   }
-  function seated(s: State, min: number, api: Api) {
+  function seated(s: State, min: number, api: Pick<Api, 'advance'>) {
     s.warming = true
     api.advance(s, min)
     delete s.warming
   }
-  function order(s: State, v: Beverage | undefined, api: Api) {
+  function order(s: State, v: Beverage | undefined, api: Pick<Api, 'advance' | 'counter' | 'note'>) {
     assert(!s.barShift && !busy(s), '手上的活还没交。')
     assert(v, '酒单上没有这杯。')
     const reason = services.Habits.barIssue(s) || services.Metabolism.gate(s, v)

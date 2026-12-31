@@ -620,6 +620,9 @@ export function createWorld(deps: SimulationServices) {
   }
   const environment = (s: State, tier = 0) => Physiology.environment(s, tier, physical)
   const instrument = (s: State, k: string) => (s.mode === 'city' && power(s).usable > 0 ? level(s, k) : 0)
+  function project(s: State, k: 'body'): ReturnType<typeof Projection.bodyLog> | null
+  function project(s: State, k: 'info'): ReturnType<typeof Projection.cabin> | null
+  function project(s: State, k: string): ReturnType<typeof Projection.bodyLog | typeof Projection.cabin> | null
   function project(s: State, k: string) {
     if (instrument(s, k) !== 3) return null
     if (k === 'body') return Projection.bodyLog(Exposure.series(s).rows, s.physio?.at, condition(s, 2))

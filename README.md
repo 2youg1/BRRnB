@@ -127,8 +127,8 @@ bun run build
 | 类型、目录、忽略规则与代码质量 | `bun run check` 和 `bun run lint` |
 | 模拟回归，或只跑一个模块 | `bun run test` 或 `node tools/charging-test.js` |
 | 无界面模拟两个冬天 | `node tools/season-study.js --seeds=上南泽 --policies=prepared,frugal --restoreEvery=1` |
-| [跨版本回放](docs/REPLAY.md) | `bun run replay`，构建后用 `bun run replay:browser` 和 Chromium 对照 |
-| 网页操作与自动保存 | 构建后运行 `bun run browser`，需要 Python Playwright 和 Chromium |
+| [跨版本回放](docs/REPLAY.md) | `bun run replay`，`bun run build:test` 后用 `bun run replay:browser` 和 Chromium 对照 |
+| 网页操作与自动保存 | `bun run build:test` 后运行 `bun run browser`，需要 Python Playwright 和 Chromium |
 | 全套检查与构建 | `bun run verify` |
 | 运行本机启动器 | `bun run build:native` 后执行 `./dist/BRRnB` |
 | 打包给本地试玩 | `bun run package` 在 `exports/` 生成离线包、对应源码和校验值 |

@@ -1,4 +1,5 @@
-import { missedCall } from './freight-call.ts'
+import { isProvider } from './ai-account.ts'
+import { hasApp } from './subscriptions.ts'
 import { cabinEditor } from './cabin-editor.ts'
 import { vehiclePanel } from './vehicle-view.ts'
 import { createVenueViews } from './venue-views.ts'
@@ -7,7 +8,7 @@ import { createSaveTransfer } from './save-transfer.ts'
 import { isWorldCommand } from './commands.ts'
 import { element } from './room-elements.ts'
 import { Shell } from './shell'
-import { cash, fee, act, icon, row, tag, line, note, label, primary, money, timeLeft } from './ui-kit.ts'
+import { cash, fee, act, icon, note, primary, timeLeft } from './ui-kit.ts'
 import type { BrowserGame } from './browser'
 import type { Seed, Scenario, WorldState as State, WorldEvent } from './state'
 import type { PlaySession } from './play-session'
@@ -35,38 +36,23 @@ const scrollTo = (top = 0) => {
 export function startGame(game: BrowserGame) {
   const {
     AIAccount,
-    Academy,
     Airwave,
-    AirwaveRoom,
     Aisle,
-    Arrival,
     AskDesk,
     Atlas,
-    Avenue,
     BarRoom,
     Bench,
     Benefits,
-    Blocks,
     Camp,
     Cargo,
     CatView,
     Charging,
-    CheckupView,
-    Clinic,
     Cockpit,
     Coda,
-    Complications,
-    ConsoleDeck,
     Curb,
     Desk,
     Dispatch,
-    Disruption,
     Driving,
-    Energy,
-    Exposure,
-    Expressions,
-    Fabrics,
-    Faces,
     Film,
     FilmScene,
     FirstNight,
@@ -74,77 +60,43 @@ export function startGame(game: BrowserGame) {
     Folio,
     ForecourtRoom,
     Frost,
-    Galley,
-    Garage,
-    Gridline,
-    Grocer,
     Habits,
     Handset,
     Haven,
     HawkerRoom,
-    HousePower,
     Hydration,
     Icon,
-    Incidents,
     Journey,
     Kitbag,
-    Kitchen,
     Ledger,
-    Library,
     Linqin,
     LocalHeat,
-    Logbook,
-    Lottery,
     Masthead,
-    MealChart,
     Metabolism,
     Mixology,
-    Moisture,
-    Motorpool,
-    Motors,
-    Outpatient,
     Pantry,
     Parking,
-    Physiology,
-    Pickup,
     PickupRoom,
     Places,
     Platform,
-    Post,
     Power,
-    Pressures,
-    Projection,
-    Provisions,
     Purse,
     Radio,
     Repose,
-    Resale,
-    Retail,
-    Retrofit,
     Rhinitis,
-    Ribbon,
     Rime,
-    Salvage,
     SalvageRoom,
     Shangnanze,
     Slot,
-    Solvency,
-    Stalls,
     StoveRoom,
     StreetCat,
-    Study,
-    Supply,
     TowerArt,
-    Town,
-    Trades,
     Venues,
     W,
     Winter,
-    Workdesk,
     WorkshopRoom,
     WorldSeed,
     animateCity,
-    htmlText,
   } = game
   const root = element(document, '#scene')
   const panels = element(document, '#panels')
@@ -153,29 +105,7 @@ export function startGame(game: BrowserGame) {
   const theme = titleAudio
   const I = Icon
 
-  const {
-    when,
-    day,
-    clock,
-    minute,
-    date,
-    forecast,
-    road,
-    power,
-    level,
-    zones,
-    apps,
-    orders,
-    loadMin,
-    shop,
-    owned,
-    shopKeys,
-    service,
-    holidays,
-    hm,
-    D,
-    H,
-  } = W
+  const { when, day, clock, minute, forecast, road, power, level, zones, apps, loadMin, D } = W
 
   const venueViews = createVenueViews(game)
   const slot = Slot.open()
@@ -388,7 +318,7 @@ export function startGame(game: BrowserGame) {
     },
   }
   const cityViews = createCityViews(game, session)
-  const { ui, town, car } = cityViews
+  const { ui, town, car, handset } = cityViews
   const stages = createStageViews(game, session, cityViews)
   const { title, porch, city, office, ending } = stages
   const { pane, instruments } = createPanels(game, session, cityViews, stages)
@@ -547,7 +477,7 @@ export function startGame(game: BrowserGame) {
     const wasPlaying = !!panels.querySelector(':scope > .stage') || panels.classList.contains('resting')
     panels.classList.toggle('resting', resting)
     if (s && venue && !same) venue.room.enter(s)
-    if (s && key === 'energy' && !same) ForecourtRoom.enter(s)
+    if (s && key === 'energy' && !same) ForecourtRoom.enter()
     const lesson = s && key.startsWith('guide:') ? FirstNight.view(s, key, ui) : null
     const [title, content] = lesson ? [lesson.title, lesson.body] : key ? pane() : ['', '']
     const moveWithinPhone = isPhone(key) && isPhone(priorPane) && !same
@@ -584,8 +514,9 @@ export function startGame(game: BrowserGame) {
         '</div></section>'
       : ''
     const premium =
-      (key === 'vitals:body' && W.instrument(s, 'body') === 3) ||
-      (key === 'weather:info' && W.instrument(s, 'info') === 3)
+      s &&
+      ((key === 'vitals:body' && W.instrument(s, 'body') === 3) ||
+        (key === 'weather:info' && W.instrument(s, 'info') === 3))
     const type =
       sheetType +
       (venue ? ' ' + venue.skin : '') +
@@ -851,7 +782,7 @@ export function startGame(game: BrowserGame) {
       Desk.taken(args[1], cfg.still)
       Foley.pack(
         args[1],
-        W.coworkers(s).filter((p) => p.taken && s.t + p.left * 60 > old.t)
+        W.coworkers(s).filter((p) => p.taken && r.s.t + p.left * 60 > old.t)
       )
     }
     if (s.mode === 'city') Foley.action(old, s, args, cfg.still)
@@ -884,7 +815,7 @@ export function startGame(game: BrowserGame) {
           '值守员来挪车了。',
         true
       )
-    else if (s.mode === 'city' && s.metabolism?.drinkAt > (old.metabolism?.drinkAt || 0))
+    else if (s.mode === 'city' && (s.metabolism?.drinkAt ?? 0) > (old.metabolism?.drinkAt ?? 0))
       show(Habits.sensation(s))
     else if (s.mode === 'city' && Hydration.urge(old) < 75 && Hydration.urge(s) >= 75)
       show('小腹发胀，想找间公厕。', true)
@@ -949,7 +880,7 @@ export function startGame(game: BrowserGame) {
       if (get() === 'curb' && Curb.back()) return
       if (
         get() === Venues.active(s) ||
-        (get() === 'shift' && Driving.active(s)) ||
+        (get() === 'shift' && s && Driving.active(s)) ||
         (get() === 'kitchen' && s?.cooking) ||
         get() === 'ticket' ||
         get() === 'journey' ||
@@ -990,7 +921,7 @@ export function startGame(game: BrowserGame) {
     if (k === 'nav') {
       if (a === 'aiMail') {
         clearBan()
-        if (!AIAccount.canRead(s)) return
+        if (!s || !AIAccount.canRead(s)) return
       }
       if (b === undefined && value === 'nav:jobs' && path.includes('jobs')) {
         path = path.slice(0, path.indexOf('jobs') + 1)
@@ -1055,7 +986,7 @@ export function startGame(game: BrowserGame) {
       const promise = document.fullscreenElement
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen?.()
-      if (promise) promise.catch(() => show('当前窗口无法全屏。', true))
+      if (promise !== undefined) promise.catch(() => show('当前窗口无法全屏。', true))
       else show('当前窗口无法全屏。', true)
       return
     }
@@ -1063,10 +994,11 @@ export function startGame(game: BrowserGame) {
       importSave()
       return
     }
-    if (k === 'copyseed') return copySeed()
+    if (k === 'copyseed') return void copySeed()
     if (k === 'export' || k === 'share') return downloadSave(k === 'share')
-    if (['sound', 'still', 'large', 'neutral'].includes(k)) {
-      cfg[k === 'large' ? 'big' : k] = !cfg[k === 'large' ? 'big' : k]
+    if (k === 'sound' || k === 'still' || k === 'large' || k === 'neutral') {
+      const preference = k === 'large' ? 'big' : k
+      cfg[preference] = !cfg[preference]
       savePrefs()
       render()
       return
@@ -1134,7 +1066,7 @@ export function startGame(game: BrowserGame) {
             [k, a],
             'cat'
           )
-        else if (a === 'vet')
+        else if (q.kind === 'vet')
           confirm(
             q.name,
             '小黄毛 · ' + q.title + '，约 ' + timeLeft(q.min) + '。',
@@ -1146,6 +1078,7 @@ export function startGame(game: BrowserGame) {
         break
       }
       case 'ask': {
+        if (!isProvider(a)) return
         const input = AskDesk.payload(a)
         if (input) run(['ask', a, input], 'same', true)
         break
@@ -1155,6 +1088,7 @@ export function startGame(game: BrowserGame) {
         run([k, +a], 'same', true)
         break
       case 'aiPlan': {
+        if (!isProvider(a)) return
         const q = AIAccount.status(s, a)
         ask(
           '开通 ' + q.name,
@@ -1257,6 +1191,7 @@ export function startGame(game: BrowserGame) {
       }
       case 'visit': {
         const v = W.visitPlan(s, +a, +b)
+        if (!v) return show('这处地点现在无法拜访。', true)
         confirm(
           v.name,
           v.title + ' · ' + timeLeft(v.min) + '，费用 ' + fee(v.fee) + '。',
@@ -1289,7 +1224,7 @@ export function startGame(game: BrowserGame) {
           confirm(
             '酒后还要开车？',
             Habits.sensation(s) + '遮阳板上贴着一行字，喝酒不开车。',
-            '仍然开往' + zones[a][0],
+            '仍然开往' + zones[+a][0],
             [k, a],
             ''
           )
@@ -1335,7 +1270,7 @@ export function startGame(game: BrowserGame) {
         break
       }
       case 'wallet': {
-        if (a === 'bill')
+        if (a === 'bill' && s.l.bill)
           confirm('补扣手机账单', '扣除 ' + cash(s.l.bill.arrears) + '，恢复线上付款。', '补扣', [k, a])
         else run([k, a], 'same')
         break
@@ -1345,7 +1280,11 @@ export function startGame(game: BrowserGame) {
         break
       case 'platform':
         if (a === 'wait') return nav('time')
-        if (a === 'drop') return confirm(...PickupRoom.confirm(s, a, b), [k, a, Number(b)], 'aisle:orders')
+        if (a === 'drop') {
+          const prompt = PickupRoom.confirm(s, a, b)
+          if (!prompt) return show('这张订单已经失效。', true)
+          return confirm(...prompt, [k, a, Number(b)], 'aisle:orders')
+        }
         run([k, a, Number(b)], ['eat', 'reheat'].includes(a) ? 'pantry' : 'aisle:orders', true)
         break
       case 'bar': {
@@ -1353,7 +1292,7 @@ export function startGame(game: BrowserGame) {
         else if (a === 'take') {
           const q = Mixology.ticket(s)
           const issue = Mixology.issue(s)
-          if (issue) show(issue, true)
+          if (issue || !q) show(issue || '这会儿没有酒单。', true)
           else
             confirm(
               q.number ? '接下一杯？' : '接一杯' + q.drink.name + '？',
@@ -1405,7 +1344,7 @@ export function startGame(game: BrowserGame) {
         break
       case 'shelter': {
         const q = W.shelter(s, a === 'heat')
-        if (q.fee) confirm('休息泊位', q.ticket.text + ' ' + q.text, '支付 ¥' + q.fee, [k, a], '')
+        if (q.fee && q.ticket) confirm('休息泊位', q.ticket.text + ' ' + q.text, '支付 ¥' + q.fee, [k, a], '')
         else run([k, a])
         break
       }
@@ -1489,6 +1428,7 @@ export function startGame(game: BrowserGame) {
         break
       }
       case 'sub': {
+        if (!hasApp(a)) return
         const days = +get().split(':')[2] || W.subscriptionTerm(s, a)
         const q = W.subscription(s, a, +b, days)
         if (!q || !q.amount) break
@@ -1504,9 +1444,11 @@ export function startGame(game: BrowserGame) {
         break
       }
       case 'record':
+      case 'warm':
+        run([k], 'same')
+        break
       case 'listen':
       case 'move':
-      case 'warm':
         run([k, a], 'same')
         break
       case 'reserve':
@@ -1516,6 +1458,7 @@ export function startGame(game: BrowserGame) {
         run(['cancel'])
         break
       case 'load':
+        if (!s.job) return show('手上没有待装货的单子。', true)
         if (s.job.count) {
           const route = W.road(s, s.job.from, s.job.to, true)
           const fare = route.fee
@@ -1552,6 +1495,7 @@ export function startGame(game: BrowserGame) {
         return run(['mobile', 'door', 'shop'], '', true)
       case 'loan': {
         const q = Ledger.quote(s.l, s.t)
+        if (q.rate === null || q.reason) return show(q.reason || '当前没有可用额度。', true)
         const amount = b ? Number(b) * 100 : q.available
         const interest = Ledger.interest(amount, q.rate)
         confirm(
@@ -1584,6 +1528,7 @@ export function startGame(game: BrowserGame) {
       case 'sleep': {
         const minutes = b ? Number(b) : undefined
         const plan = W.sleepPlan(s, a, 0, minutes)
+        if (!('kind' in plan)) return show(plan.issue, true)
         const issue = plan.issue || plan.parkingIssue || (plan.stay && !plan.stay.open ? plan.stay.reason : '')
         if (issue) {
           show(issue, true)
@@ -1594,7 +1539,7 @@ export function startGame(game: BrowserGame) {
           : a === 'refuge'
             ? '急转床'
             : a === 'hotel'
-              ? C.lodging(s.loc)
+              ? Shangnanze.lodging(s.loc)
               : a === 'stranded'
                 ? '街边应急留宿'
                 : a === 'lot'
