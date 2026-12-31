@@ -1,0 +1,133 @@
+export type Seed = number | string
+export type Scenario = 'start' | 'easy' | 'ice'
+export type StartSettings = { savings?: number; months?: number }
+export type WorldEvent = { at: number; title: string; text: string }
+export type TrailEntry = {
+  start: number
+  end: number
+  kind: 'meet' | 'work' | 'drive' | 'rest' | 'life'
+  from: number
+  to: number
+  label: string
+}
+export type LedgerEntry = {
+  id: string
+  label: string
+  amount: number
+  at: number
+  kind: 'cash' | 'wage' | 'deduction' | 'missed'
+  advance?: number
+  notes?: number
+  channel?: string
+  arrears?: number
+}
+export type LedgerState = {
+  cash: number
+  notes?: number
+  debt: number
+  maturity: number
+  remainder: number
+  closedAt: number | null
+  contract: { id: string; principal: number; interest: number; rate: number; at: number } | null
+  bill?: { next: number; portion: number; retry: number; arrears: number } | null
+  pending: { id: string; label: string; amount: number; due: number; advance?: number }[]
+  entries: LedgerEntry[]
+}
+type Meal = { at: number; label: string }
+type Job = {
+  id: string
+  name: string
+  from: number
+  to: number
+  count: number
+  deadline: number
+  callAt?: number
+  replyBy?: number
+}
+export type Incident = { key: string; type: string; variant?: number; major: boolean; at: number; until: number }
+export type WorldState = {
+  schema_version: 1
+  hero: string
+  seed: Seed
+  scenario: Scenario
+  mode: 'office' | 'city' | 'end'
+  prologue?: string
+  t: number
+  loc: number
+  seq: number
+  l: LedgerState
+  p: { capacity: number; charge: number; cycles: number; fullCharges: number; remainder: number }
+  subs: Record<string, { tier: number; until: number; days?: number }>
+  items: Record<string, boolean>
+  bed: string
+  locker: string
+  odor: number
+  door: number
+  meals: number
+  heat: number
+  liner: boolean
+  job: Job | null
+  loaded: boolean
+  started: number
+  warmUntil: number
+  brightAt: number
+  blue: number
+  cold: number
+  empty: number
+  rest: number
+  lastMeal: number
+  lastRest: number
+  nights: number
+  strain: number
+  effort: number
+  thermalReserve: number
+  workMinutes: number
+  travelMinutes: number
+  workDays: number[]
+  history: WorldEvent[]
+  trail: TrailEntry[]
+  schedule: Incident[]
+  cleared: string[]
+  pressureTable: { key: string; at: number; until: number; permanent: boolean }[]
+  eaten: Meal[]
+  readings: Meal[]
+  punches: { zone: number; day: number; at: number; gross: number; hit?: boolean }[]
+  sleep: { d: number; text: string; at: number }[]
+  palate?: { at: number; parts: Record<string, number>; kcal: number }[]
+  waypoint?: string
+  parking?: { hold?: unknown }
+  failure: string
+  ending?: string
+}
+
+export type StepResult =
+  { s: WorldState; events: WorldEvent[]; error?: undefined } | { s: WorldState; events: []; error: string }
+
+export type SlotRead = { state: WorldState; reason: '' } | { state: null; reason: string }
+export type SlotStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> &
+  Partial<Pick<Storage, 'length' | 'key'>>
+type Preferences = Partial<Record<'sound' | 'still' | 'big' | 'neutral', boolean>>
+export interface OpenSlot {
+  readonly value: WorldState | null
+  readonly notice: string
+  write(state: WorldState, fresh?: boolean): boolean
+  abandon(): boolean
+  replaceImport(state: WorldState): { ok: boolean; reason: string }
+  preferences(): Preferences
+  configure(settings: Preferences): void
+  changed(event: { key: string | null }): boolean
+}
+export interface SlotApi {
+  readonly limit: number
+  open(store?: () => SlotStorage): OpenSlot
+  exportText(state: WorldState, share?: boolean): string
+  read(text: string): SlotRead
+  decode(text: string): WorldState | null
+}
+export interface SeedApi {
+  parse(value?: Seed): Seed
+  code(seed: Seed): string
+  valid(value: unknown): value is Seed
+  at(seed: Seed, index: number, channel?: string, ...keys: Seed[]): number
+  stream(seed: Seed, channel: string, ...keys: Seed[]): (size: number) => number
+}

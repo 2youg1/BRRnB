@@ -25,7 +25,7 @@ for (const name of [
   })
 }
 
-const { W, WorldSeed, Slot } = require('../src/core.ts')
+const { W, WorldSeed, Slot, isWorldCommand } = require('../src/core.ts')
 assert.equal(W, globalThis.W)
 assert.equal(WorldSeed, globalThis.WorldSeed)
 assert.equal(Slot, globalThis.Slot)
@@ -51,3 +51,35 @@ assert.deepEqual(
   []
 )
 console.log('Simulation · deterministic steps and save round trip without browser, graphics, audio or storage')
+
+for (const args of [
+  ['opening', 'skip'],
+  ['leave'],
+  ['wait', '30'],
+  ['mark', ''],
+  ['retail', 'leave', ''],
+  ['sleep', 'park', null],
+  ['ask', 'c', { id: '', text: '车放在哪里？' }],
+  ['platform', 'takeout', { items: { t01: 1 }, coupon: false, express: false, plate: '12', stamp: '[]' }],
+  ['subscribe', 'jobs', { tier: 2, days: 30 }],
+])
+  assert.equal(isWorldCommand(args), true, JSON.stringify(args))
+
+for (const invalid of [
+  null,
+  [],
+  {},
+  ['__proto__'],
+  ['constructor'],
+  ['wait'],
+  ['wait', Infinity],
+  ['wait', '60mins'],
+  ['leave', 'extra'],
+  ['take', ['bag']],
+  ['ask', 'c', { id: 7, text: '车放在哪里？' }],
+  ['grocer', 'online', { items: { b02: false } }],
+  ['subscribe', 'jobs', { days: 30 }],
+])
+  assert.equal(isWorldCommand(invalid), false, JSON.stringify(invalid))
+assert.ok(isWorldCommand(['take', 'bag']))
+assert.ok(W.step(packed.s, 'take', 'bag').error)
