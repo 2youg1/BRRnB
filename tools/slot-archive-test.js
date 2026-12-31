@@ -1,8 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const test = require('node:test')
-for (const k of ['power', 'cargo', 'ledger', 'incidents', 'world', 'slot']) require('../game/' + k + '.js')
-const { W, Slot } = globalThis
+const { W, Slot } = require('../src/core.ts')
 const key = 'shangnanze.2030.game.2'
 const backup = key + '.prev'
 const pending = backup + '.import'

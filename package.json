@@ -15,7 +15,7 @@
     "check": "tsc --noEmit && bun run lint && python -B tools/workspace-test.py",
     "browser:town": "python -B tools/web-test.py && python -B tools/town-test.py && python -B tools/save-test.py && python -B tools/transfer-test.py && python -B tools/pickup-test.py",
     "browser": "bun run browser:town && bun run browser:life",
-    "browser:life": "python -B tools/cargo-test.py && python -B tools/cabin-test.py && python -B tools/charging-test.py && python -B tools/alcohol-test.py && python -B tools/cat-test.py && python -B tools/airwave-test.py",
+    "browser:life": "python -B tools/cargo-test.py && python -B tools/last-order-test.py && python -B tools/cabin-test.py && python -B tools/charging-test.py && python -B tools/alcohol-test.py && python -B tools/cat-test.py && python -B tools/airwave-test.py",
     "lint": "bun lint --no-script --type-aware --deny-warnings src native tools game && python -B tools/check.py && bun tools/ui-lint.js",
     "fmt": "bun fmt --no-script src native/*.ts tools/*.ts tools/*.mts tools/*.js game/*.js game/*.css game/index.html package.json tsconfig.json",
     "fmt:check": "bun run fmt --check",

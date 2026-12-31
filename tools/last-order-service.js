@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-for (const k of ['cargo', 'power', 'ledger', 'incidents', 'world']) require('../game/' + k + '.js')
+const { W } = require('../src/core.ts')
 const { play } = require('./camp-driver.js')
 const { through } = require('./follow-route.js')
 const { dine } = require('./play-service.js')
