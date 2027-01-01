@@ -3,6 +3,8 @@ import { reject } from './rejection.ts'
 import type { WorldState, SeedApi } from './state'
 import type { ConditioningState, ConditioningApi } from './conditioning'
 import { Hydration, type HydrationState } from './hydration.ts'
+import { BodyMass } from './body-mass.ts'
+import { Minerals, type MineralState } from './minerals.ts'
 import type { HabitsState } from './habits'
 import { pack, type Nutrients } from './nutrition.ts'
 type State = WorldState & {
@@ -63,6 +65,13 @@ type Dependencies = {
 }
 type Daily = ReturnType<typeof daily>
 export type MetabolismState = ReturnType<typeof initial> & {
+  minerals?: MineralState
+  arriving?: number
+  hungerHours?: number
+  balance?: number
+  demand?: number
+  leanDelta?: number
+  usualDelta?: number
   waterAt?: number
   waterMl?: number
   repeat?: unknown
@@ -75,53 +84,53 @@ const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 
 const filling = (kcal: number, carbs: number) => kcal >= 350 && (carbs >= 30 || kcal >= 455)
 const regular: Record<string, Parameters<typeof pack>> = {
-  炒面: [3, 91, 21, 25, 5, 9, 1340, 0.69, 0, 221, 0, 6, 6],
-  红豆面包: [1, 59, 8, 10, 3, 0, 280, 0.91, 0, 37, 0, 16, 3],
-  热汤面: [1, 109, 18, 13, 3, 2, 1470, 0.81, 0, 268, 0, 2, 3],
-  鱼丸汤面: [3, 94, 27, 16, 4, 4, 1670, 0.76, 0, 270, 0, 3, 4],
-  便当: [3, 101, 25, 20, 5, 2, 968, 0.72, 0, 248, 0, 6, 5],
-  白菜炖肉: [6, 46, 31, 32, 6, 30, 1170, 0.48, 0, 278, 0, 3, 11],
-  鲅鱼水饺: [3, 95, 33, 21, 4, 3, 1140, 0.73, 0, 243, 0, 1, 5],
-  打卤面: [1, 114, 18, 17, 4, 5, 1630, 0.82, 0, 236, 0, 3, 5],
-  烧味饭: [3, 100, 34, 35, 3, 3, 1520, 0.76, 0, 218, 0, 11, 12],
-  站台盒饭: [7, 94, 27, 23, 5, 18, 1090, 0.74, 0, 241, 0, 6, 5],
-  砂锅豆腐: [2, 52, 32, 24, 5, 7, 1250, 0.53, 0, 272, 0, 4, 5],
-  牛肉烩饭: [3, 102, 34, 25, 4, 11, 1080, 0.71, 0, 221, 0, 5, 9],
-  紫菜虾仁馄饨: [7, 81, 26, 16, 6, 16, 1350, 0.69, 0, 269, 0, 3, 5],
-  鸡蛋盖饭: [3, 107, 22, 19, 2, 3, 840, 0.8, 0, 244, 0, 3, 5],
-  土豆排骨饭: [3, 114, 29, 24, 5, 13, 1120, 0.82, 0, 223, 0, 7, 8],
-  咖喱鸡排饭: [3, 116, 30, 30, 4, 7, 1280, 0.78, 0, 208, 0, 7, 9],
-  双拼饭: [3, 104, 34, 36, 3, 3, 1480, 0.77, 0, 209, 0, 10, 11],
-  杂鱼豆腐锅: [2, 38, 41, 23, 4, 8, 1270, 0.56, 0, 293, 0, 3, 5],
-  萝卜牛腩与杂粮饭: [7, 99, 32, 24, 9, 20, 1070, 0.6, 0, 226, 0, 5, 7],
-  末班鸡蛋炒饭: [3, 110, 23, 26, 3, 4, 1150, 0.79, 0, 194, 0, 2, 6],
-  白菜炖粉条和花卷: [5, 112, 16, 15, 7, 20, 1280, 0.8, 0, 227, 0, 3, 4],
-  鱼片粥和煎饺: [3, 100, 27, 20, 3, 2, 1470, 0.84, 0, 251, 0, 2, 6],
-  蒸蛋与茄子饭: [7, 93, 24, 20, 6, 13, 990, 0.76, 0, 257, 0, 5, 4],
-  土豆烧鸡和紫米饭: [3, 105, 31, 22, 6, 13, 1110, 0.63, 0, 229, 0, 4, 6],
-  咖喱土豆盖饭: [1, 111, 12, 17, 5, 9, 1060, 0.85, 0, 236, 0, 6, 5],
-  锅贴豆腐汤: [3, 82, 31, 26, 4, 2, 1530, 0.71, 0, 257, 0, 3, 8],
-  杂粮饭配卤鸡: [3, 97, 34, 27, 7, 6, 1300, 0.66, 0, 236, 0, 6, 7],
-  菌菇砂锅: [4, 58, 21, 21, 9, 16, 1260, 0.54, 0, 298, 0, 2, 4],
-  番茄牛肉饭: [7, 95, 31, 21, 5, 23, 880, 0.73, 0, 244, 0, 8, 7],
-  辣白菜煎饼: [5, 89, 17, 28, 6, 12, 1630, 0.68, 0, 180, 0, 5, 6],
-  青椒肉丝饭: [7, 94, 31, 23, 6, 34, 1050, 0.74, 0, 242, 0, 4, 7],
-  海带炖肉: [6, 52, 33, 32, 7, 11, 1270, 0.51, 0, 273, 0, 3, 10],
-  蒸鱼配蔬菜: [6, 43, 39, 22, 8, 46, 960, 0.49, 0, 272, 0, 3, 4],
-  豆腐鸡蛋饭: [3, 95, 30, 23, 5, 4, 920, 0.74, 0, 243, 0, 3, 5],
-  酸菜白肉: [6, 38, 27, 39, 6, 10, 1640, 0.5, 0, 280, 0, 2, 15],
-  鸡肉焗饭: [3, 98, 36, 31, 3, 4, 1060, 0.73, 0, 221, 0, 5, 13],
-  三色盖饭: [7, 95, 29, 23, 6, 23, 910, 0.71, 0, 255, 0, 3, 5],
-  鸡蛋焖饭: [3, 98, 29, 24, 3, 3, 1030, 0.78, 0, 240, 0, 4, 6],
-  海带豆干烩饭: [7, 96, 26, 19, 8, 14, 1320, 0.68, 0, 245, 0, 4, 5],
-  萝卜蛋花汤: [6, 22, 15, 12, 5, 22, 1040, 0.54, 0, 318, 0, 1, 3],
-  双蛋煎饭: [3, 100, 32, 29, 3, 1, 1260, 0.77, 0, 220, 0, 2, 7],
-  海带萝卜汤: [4, 20, 6, 4, 6, 19, 1230, 0.5, 0, 332, 0, 2, 1],
-  苹果杂粮粥: [5, 83, 12, 5, 8, 9, 235, 0.72, 0, 291, 0, 4, 1],
-  海带萝卜拌菜: [4, 9, 3, 4, 5, 14, 540, 0.45, 0, 104, 0, 2, 1],
-  茶叶蛋: [2, 1, 7, 5, 0, 0, 246, 0.2, 0, 42, 0, 0, 2],
-  小苹果: [4, 21, 1, 0, 4, 8, 2, 0.48, 0, 144, 0, 0, 0],
-  热苹果水: [0, 6, 0, 0, 0, 2, 0, 0.67, 0, flaskWater, 0, 4, 0],
+  炒面: [3, 91, 21, 25, 5, 9, 1340, 0.69, 0, 221, 0, 6, 6, 490, 3.2, 0.3],
+  红豆面包: [1, 59, 8, 10, 3, 0, 280, 0.91, 0, 37, 0, 16, 3, 180, 2.0, 0],
+  热汤面: [1, 109, 18, 13, 3, 2, 1470, 0.81, 0, 268, 0, 2, 3, 365, 2.3, 0],
+  鱼丸汤面: [3, 94, 27, 16, 4, 4, 1670, 0.76, 0, 270, 0, 3, 4, 510, 2.8, 0.3],
+  便当: [3, 101, 25, 20, 5, 2, 968, 0.72, 0, 248, 0, 6, 5, 640, 3.1, 0.4],
+  白菜炖肉: [6, 46, 31, 32, 6, 30, 1170, 0.48, 0, 278, 0, 3, 11, 785, 3.3, 0.4],
+  鲅鱼水饺: [3, 95, 33, 21, 4, 3, 1140, 0.73, 0, 243, 0, 1, 5, 510, 2.5, 0.3],
+  打卤面: [1, 114, 18, 17, 4, 5, 1630, 0.82, 0, 236, 0, 3, 5, 390, 2.5, 0.1],
+  烧味饭: [3, 100, 34, 35, 3, 3, 1520, 0.76, 0, 218, 0, 11, 12, 550, 3.2, 0.5],
+  站台盒饭: [7, 94, 27, 23, 5, 18, 1090, 0.74, 0, 241, 0, 6, 5, 615, 3.4, 0.4],
+  砂锅豆腐: [2, 52, 32, 24, 5, 7, 1250, 0.53, 0, 272, 0, 4, 5, 580, 4.6, 0],
+  牛肉烩饭: [3, 102, 34, 25, 4, 11, 1080, 0.71, 0, 221, 0, 5, 9, 675, 4.1, 1.0],
+  紫菜虾仁馄饨: [7, 81, 26, 16, 6, 16, 1350, 0.69, 0, 269, 0, 3, 5, 490, 2.7, 0.2],
+  鸡蛋盖饭: [3, 107, 22, 19, 2, 3, 840, 0.8, 0, 244, 0, 3, 5, 435, 2.8, 0],
+  土豆排骨饭: [3, 114, 29, 24, 5, 13, 1120, 0.82, 0, 223, 0, 7, 8, 865, 3.4, 0.5],
+  咖喱鸡排饭: [3, 116, 30, 30, 4, 7, 1280, 0.78, 0, 208, 0, 7, 9, 725, 2.9, 0.3],
+  双拼饭: [3, 104, 34, 36, 3, 3, 1480, 0.77, 0, 209, 0, 10, 11, 590, 3.5, 0.6],
+  杂鱼豆腐锅: [2, 38, 41, 23, 4, 8, 1270, 0.56, 0, 293, 0, 3, 5, 675, 3.9, 0.4],
+  萝卜牛腩与杂粮饭: [7, 99, 32, 24, 9, 20, 1070, 0.6, 0, 226, 0, 5, 7, 860, 4.9, 1.1],
+  末班鸡蛋炒饭: [3, 110, 23, 26, 3, 4, 1150, 0.79, 0, 194, 0, 2, 6, 440, 2.9, 0],
+  白菜炖粉条和花卷: [5, 112, 16, 15, 7, 20, 1280, 0.8, 0, 227, 0, 3, 4, 610, 3.1, 0],
+  鱼片粥和煎饺: [3, 100, 27, 20, 3, 2, 1470, 0.84, 0, 251, 0, 2, 6, 430, 2.4, 0.2],
+  蒸蛋与茄子饭: [7, 93, 24, 20, 6, 13, 990, 0.76, 0, 257, 0, 5, 4, 610, 2.8, 0],
+  土豆烧鸡和紫米饭: [3, 105, 31, 22, 6, 13, 1110, 0.63, 0, 229, 0, 4, 6, 795, 3.1, 0.4],
+  咖喱土豆盖饭: [1, 111, 12, 17, 5, 9, 1060, 0.85, 0, 236, 0, 6, 5, 825, 2.5, 0],
+  锅贴豆腐汤: [3, 82, 31, 26, 4, 2, 1530, 0.71, 0, 257, 0, 3, 8, 505, 3.6, 0.3],
+  杂粮饭配卤鸡: [3, 97, 34, 27, 7, 6, 1300, 0.66, 0, 236, 0, 6, 7, 670, 4.0, 0.4],
+  菌菇砂锅: [4, 58, 21, 21, 9, 16, 1260, 0.54, 0, 298, 0, 2, 4, 760, 3.5, 0],
+  番茄牛肉饭: [7, 95, 31, 21, 5, 23, 880, 0.73, 0, 244, 0, 8, 7, 750, 4.4, 1.1],
+  辣白菜煎饼: [5, 89, 17, 28, 6, 12, 1630, 0.68, 0, 180, 0, 5, 6, 585, 3.5, 0.3],
+  青椒肉丝饭: [7, 94, 31, 23, 6, 34, 1050, 0.74, 0, 242, 0, 4, 7, 710, 3.4, 0.4],
+  海带炖肉: [6, 52, 33, 32, 7, 11, 1270, 0.51, 0, 273, 0, 3, 10, 655, 3.2, 0.4],
+  蒸鱼配蔬菜: [6, 43, 39, 22, 8, 46, 960, 0.49, 0, 272, 0, 3, 4, 790, 3.0, 0.2],
+  豆腐鸡蛋饭: [3, 95, 30, 23, 5, 4, 920, 0.74, 0, 243, 0, 3, 5, 510, 3.8, 0],
+  酸菜白肉: [6, 38, 27, 39, 6, 10, 1640, 0.5, 0, 280, 0, 2, 15, 635, 2.8, 0.4],
+  鸡肉焗饭: [3, 98, 36, 31, 3, 4, 1060, 0.73, 0, 221, 0, 5, 13, 640, 3.2, 0.4],
+  三色盖饭: [7, 95, 29, 23, 6, 23, 910, 0.71, 0, 255, 0, 3, 5, 725, 3.9, 0.3],
+  鸡蛋焖饭: [3, 98, 29, 24, 3, 3, 1030, 0.78, 0, 240, 0, 4, 6, 465, 3.1, 0],
+  海带豆干烩饭: [7, 96, 26, 19, 8, 14, 1320, 0.68, 0, 245, 0, 4, 5, 605, 4.8, 0],
+  萝卜蛋花汤: [6, 22, 15, 12, 5, 22, 1040, 0.54, 0, 318, 0, 1, 3, 615, 2.4, 0],
+  双蛋煎饭: [3, 100, 32, 29, 3, 1, 1260, 0.77, 0, 220, 0, 2, 7, 420, 3.1, 0],
+  海带萝卜汤: [4, 20, 6, 4, 6, 19, 1230, 0.5, 0, 332, 0, 2, 1, 610, 1.6, 0],
+  苹果杂粮粥: [5, 83, 12, 5, 8, 9, 235, 0.72, 0, 291, 0, 4, 1, 440, 2.8, 0],
+  海带萝卜拌菜: [4, 9, 3, 4, 5, 14, 540, 0.45, 0, 104, 0, 2, 1, 310, 1.2, 0],
+  茶叶蛋: [2, 1, 7, 5, 0, 0, 246, 0.2, 0, 42, 0, 0, 2, 75, 1.0, 0],
+  小苹果: [4, 21, 1, 0, 4, 8, 2, 0.48, 0, 144, 0, 0, 0, 170, 0.2, 0],
+  热苹果水: [0, 6, 0, 0, 0, 2, 0, 0.67, 0, flaskWater, 0, 4, 0, 26, 0.0, 0],
 }
 const profiles = Object.fromEntries(Object.entries(regular).map(([name, data]) => [name, pack(...data)]))
 const sequence = (s: Pick<State, 't'>) => Math.min(100, Math.floor(s.t / D) + 1)
@@ -134,6 +143,8 @@ const burnFields = [
   'fiber',
   'vitamin',
   'salt',
+  'potassium',
+  'iron',
   'freeSugar',
   'saturatedFat',
   'water',
@@ -152,6 +163,8 @@ const daily = (day: number) => ({
   fiber: 0,
   vitamin: 0,
   salt: 0,
+  potassium: 0,
+  iron: 0,
   freeSugar: 0,
   saturatedFat: 0,
   water: 0,
@@ -213,7 +226,7 @@ const initial = (t: number) => ({
   frameAt: -1,
   warning: 0,
 })
-const view = (s: State) => s.metabolism || initial(s.t)
+const view = (s: State): MetabolismState => s.metabolism || initial(s.t)
 function ensure(s: State, t = s.t) {
   const p: MetabolismState = (s.metabolism ||= initial(t))
   if (p.kcalTrend === undefined) {
@@ -243,7 +256,11 @@ const chart = (s: State) => {
     .filter((r) => r.day > d - 7)
     .map((r) => {
       const obj = { ...daily(r.day), labels: r.labels.slice() }
-      for (const k of burnFields)
+      for (const k of burnFields) {
+        if ((k === 'iron' || k === 'potassium') && r[k] === undefined) {
+          Reflect.deleteProperty(obj, k)
+          continue
+        }
         obj[k] = Math.round(
           k === 'taste'
             ? r.taste / Math.max(1, r.tasted ?? r.portions)
@@ -251,6 +268,8 @@ const chart = (s: State) => {
               ? (r.tasted ?? r.portions)
               : (r[k] ?? 0)
         )
+      }
+      if (r.iron !== undefined) obj.iron = Math.round(r.iron * 10) / 10
       return obj
     })
 }
@@ -259,12 +278,19 @@ const excess = (x: number, ok: number, hard: number) => clamp((x - ok) / (hard -
 const deficit = (x: number, ok: number, min: number) => clamp((ok - x) / (ok - min))
 const share = (p: MetabolismState, k: 'freeSugar' | 'saturatedFat') =>
   (100 * (p[k] || 0) * (k === 'freeSugar' ? 4 : 9)) / Math.max(1200, p.kcalTrend || 0)
-const satiety = (s: State) =>
-  s.metabolism ? clamp(((s.metabolism.quick || 0) + (s.metabolism.lasting || 0)) / 435) : 0
+const satiety = (s: State) => {
+  const p = s.metabolism
+  const bulk = clamp(((p?.stomach ?? 0) + Hydration.fullness(s)) / 405)
+  const nutrients = (p?.quick ?? 0) + (p?.lasting ?? 0)
+  return clamp(0.6 * bulk + 0.56 * -Math.expm1(-nutrients / 400))
+}
+const hungerHours = (s: State) => Math.max(0, (s.t - (s.lastMeal ?? s.t)) / H) + (s.metabolism?.hungerHours ?? 0)
 const appetite = (s: State) => {
-  const h = Math.max(0, (s.t - (s.lastMeal ?? s.t)) / H)
-  if (!s.metabolism || h < 2) return 0
-  return clamp((h - 2) / 4) * (1 - satiety(s)) * (0.73 + 0.27 * deficit(sugar(s.metabolism), 0, -12))
+  const p = s.metabolism
+  if (!p) return 0
+  const drive = BodyMass.drive(p)
+  const need = clamp((hungerHours(s) - 2) / 4 + drive)
+  return clamp(need * (1 - satiety(s)) * (0.73 + 0.27 * deficit(sugar(p), 0, -12) + drive * 0.55))
 }
 function hunger(s: State) {
   const p = s.metabolism
@@ -289,7 +315,7 @@ const ranges = (p: MetabolismState) => {
   const rich = excess(share(p, 'saturatedFat'), 9, 21)
   const depletion = p.depletion || 0
   const proteinDebt = p.proteinDebt || 0
-  const load = excess(p.delta, 2.8, 7.8)
+  const load = excess(BodyMass.fat(p), 2.4, 10)
   return { thin, fuel, protein, fat, rough, trace, pressure, load, sweet, rich, depletion, proteinDebt }
 }
 const active = (p: MetabolismState, t: number) => t >= p.crampAt && t < p.crampEnd
@@ -302,8 +328,37 @@ const stop = (s: State) => (locked(s) ? '喝过酒，暂时不接班。' : '')
 const moveIssue = (s: State) => (intoxicated(s) ? '身上还有酒气，不能自行挪车。' : '')
 const sugar = (p: MetabolismState) => p.wave - 0.42 * p.tail
 const swing = (p: MetabolismState) => Math.max(excess(sugar(p), 25, 45), deficit(sugar(p), -5, -14))
-const gut = (p: MetabolismState, t: number) =>
-  Math.max(active(p, t) ? 0.83 : 0, p.stool * 0.86, burden(p) * 0.75, p.gas * 0.65)
+const distension = (s: State, p: MetabolismState) =>
+  Math.max(
+    burden(p),
+    0.52 * Hydration.distension(s),
+    0.85 * excess(p.stomach + (s.hydration?.gastric ?? 0), 980, 1550)
+  )
+const gut = (s: State, p: MetabolismState) =>
+  Math.max(active(p, s.t) ? 0.83 : 0, p.stool * 0.86, distension(s, p) * 0.75, p.gas * 0.65)
+const energyShortage = (p: MetabolismState) => Math.min(deficit(p.bank, 1650, 200), deficit(p.glycogen, 125, 25))
+function extraEffort(s: State) {
+  const p = s.metabolism
+  const dry = excess(Hydration.strain(s), 0.23, 0.74)
+  return 0.16 * Math.max(dry, p ? energyShortage(p) : 0, p ? excess(distension(s, p), 0.2, 0.9) : 0)
+}
+const movementCost = (s: State) =>
+  1 + extraEffort(s) + (s.metabolism ? BodyMass.effort(s.metabolism, s.conditioning?.motion) : 0)
+function stomachFeeling(s: State) {
+  const full = s.metabolism ? distension(s, s.metabolism) : 0
+  if (full > 0.72) return '胃顶得难受，嗓子眼里直泛酸。'
+  return Hydration.sloshing(s) || (full > 0.22 ? '吃得有点撑，想松一松腰带。' : '')
+}
+function intakeFeeling(s: State) {
+  const full = stomachFeeling(s)
+  if (full) return full
+  if (Hydration.parched(s)) return '喉咙干得发疼，腿脚也发软。'
+  if (Hydration.strain(s) > 0.42)
+    return (s.thirst ?? 0) >= 50 ? '嘴里干得发涩，腿脚也发沉。' : '嗓子润了些，身上还是发乏。'
+  const p = s.metabolism
+  if (p && p.bank < 150 && p.glycogen < 48) return '走两步就发虚，手也暖不起来。'
+  return p && energyShortage(p) > 0.32 ? '两条腿发空，没多少力气了。' : ''
+}
 function strain(s: State) {
   const p = s.metabolism
   if (!p) return 0
@@ -316,9 +371,10 @@ function strain(s: State) {
       0.13 * r.trace +
       0.12 * r.fat +
       0.11 * r.load +
-      0.18 * gut(p, s.t) +
+      0.18 * gut(s, p) +
       0.23 * response +
       0.14 * r.proteinDebt +
+      0.1 * Minerals.fatigue(p) +
       0.16 * r.depletion +
       0.07 * r.sweet * response +
       0.07 * r.rich * r.load +
@@ -333,6 +389,7 @@ export function createMetabolism(deps: Dependencies) {
     if (!p) return 0
     return clamp(
       0.14 * Conditioning.warmth(s) +
+        0.15 * BodyMass.light(p) +
         0.6 * deficit(p.bank + p.pending * 0.25, 1030, -1150) +
         0.34 * deficit(p.glycogen, 110, 18) +
         0.4 * clamp(p.dose / 14) +
@@ -356,7 +413,7 @@ export function createMetabolism(deps: Dependencies) {
       ? clamp(
           1 -
             excess(s.metabolism.coffee, 31, 185) * 0.27 -
-            0.15 * gut(s.metabolism, s.t) -
+            0.15 * gut(s, s.metabolism) -
             clamp(s.metabolism.dose / 16) * 0.27,
           0.57,
           1
@@ -387,9 +444,10 @@ export function createMetabolism(deps: Dependencies) {
     s.metabolism
       ? Math.round(
           (5 *
-            (3 * excess(gut(s.metabolism, s.t), 0.48, 0.98) +
+            (3 * excess(gut(s, s.metabolism), 0.48, 0.98) +
               2 * excess(swing(s.metabolism), 0.36, 1) +
-              1.5 * excess(s.metabolism.delta, 3, 8) +
+              2 * BodyMass.heavy(s.metabolism) +
+              1.5 * BodyMass.weak(s.metabolism) +
               3 * (s.metabolism.depletion || 0) +
               2 * (s.metabolism.proteinDebt || 0) +
               2 * Hydration.strain(s) +
@@ -445,6 +503,11 @@ export function createMetabolism(deps: Dependencies) {
       'v88',
     ].includes(entry.id ?? '')
   const supplement = (entry: Food) => entry.kind === 'daily' || entry.id === 'f32'
+  const solids = (entry: Food) => {
+    if (liquid(entry)) return 0
+    const n = entry.nutrients
+    return entry.grams ?? Math.max(35, n.water + n.protein + n.carbs + n.fat + n.fiber + 6)
+  }
   function gate(s: State, entry: Food | null) {
     const p = s.metabolism
     if (!entry) return ''
@@ -464,24 +527,31 @@ export function createMetabolism(deps: Dependencies) {
       if (!sameCup && p?.ban && s.t - p.drinkAt < 15 * 60) return '刚喝过酒，先歇会儿。'
     }
     if (!p) return ''
-    const size = p.stomach + Hydration.fullness(s)
+    const size = p.stomach + (s.hydration?.gastric ?? 0)
     if (entry.caffeine && p.coffee > 340) return '手心都在抖，杯子先放下。'
-    if (liquid(entry) && !entry.alcohol && entry.nutrients.drink > 0 && entry.nutrients.kcal < 25) {
-      return size > 1360 ? '肚子里晃得响，过会儿再喝。' : ''
-    }
-    if (size > 1140 || (size > 850 && entry.nutrients.kcal > 560) || p.pending >= 1780)
+    if (p.pending + entry.nutrients.kcal > caps.pending) return '一阵反胃，先缓一缓。'
+    if (!liquid(entry) && (size > 1140 || (size > 850 && size + solids(entry) > 1250)))
       return '胃里撑得慌，等一阵再吃。'
     return ''
   }
   function digest(p: MetabolismState, h: number, scale: number) {
-    const fast = p.swift * (1 - Math.exp(-h / 0.44))
-    const slow = p.slow * (1 - Math.exp(-h / 2.25))
-    const energy = p.pending * (1 - Math.exp(-h / 1.85))
+    const fastCarbs = p.swift * -Math.expm1(-h / 0.44)
+    const slowCarbs = p.slow * -Math.expm1(-h / 2.25)
+    const other = Math.max(0, p.pending - 4 * (p.swift + p.slow))
+    const available = 4 * (fastCarbs + slowCarbs) + other * -Math.expm1(-h / 1.85)
+    const fraction = available > 0 ? Math.min(1, (360 * h) / available) : 1
+    const fast = fastCarbs * fraction
+    const slow = slowCarbs * fraction
+    const energy = Math.min(p.pending, available * fraction)
     p.swift -= fast
     p.slow -= slow
     p.pending -= energy
     p.quick *= Math.exp(-h / 1.45)
-    p.lasting *= Math.exp(-h / 5.8)
+    const onset = Math.exp(-h / 0.35)
+    const fade = Math.exp(-h / 5.8)
+    const arriving = p.arriving ?? 0
+    p.lasting = p.lasting * fade + (arriving * (fade - onset) * 5.8) / (5.8 - 0.35)
+    p.arriving = arriving * onset
     p.stomach *= Math.exp(-h / (1.79 + burden(p) * 0.74))
     p.wave = p.wave * Math.exp(-h / 0.86) + (fast + 0.61 * slow) * scale
     p.tail = p.tail * Math.exp(-h / 2.65) + (fast + 0.61 * slow) * 0.72 * scale
@@ -497,13 +567,14 @@ export function createMetabolism(deps: Dependencies) {
     next: number
   ) {
     const load = cost.busy
-    const spent = h * (cost.base * (1 + clamp(p.delta / 44, -0.11, 0.19)) + cost.cold)
+    const moving = !s.asleep && s.labor !== 'drive' && cost.base > 95
+    const spent = h * (BodyMass.hourly(p, cost.base, moving) + cost.cold)
     const { carbs, energy } = digest(p, h, Conditioning.response(s))
     const need = (spent * (load ? 0.59 : s.asleep ? 0.35 : 0.47)) / 4
     p.glycogen = clamp(p.glycogen + carbs - need, 0, 379)
     p.bank = clamp(p.bank + energy - spent + (3350 - p.bank) * -Math.expm1(-h / 78), -6900, 4800)
-    const balance = energy - spent
-    p.delta = clamp(p.delta + balance / 7700, -12, 22)
+    BodyMass.advance(p, h, energy, spent)
+    Minerals.advance(p, h)
     const r = ranges(p)
     Hydration.advance(s, h, cost)
     const harsh = Math.max(clamp((s.thirst || 0) / 85), Hydration.strain(s))
@@ -545,8 +616,8 @@ export function createMetabolism(deps: Dependencies) {
     if (dry > 0.0001) Hydration.addThirst(s, dry)
     const dizzy = swing(p) * (0.5 + 0.5 * harsh)
     if (s.physio && !s.asleep) {
-      const exertion =
-        (activity === 'handling' ? 2.8 : activity === 'exercise' ? 1.85 : 0) * Conditioning.exertion(s)
+      const work = activity === 'handling' ? 2.8 : activity === 'exercise' ? 1.85 : 0
+      const exertion = work ? work * Conditioning.exertion(s) * movementCost(s) : 0
       s.physio.reserve = clamp(
         s.physio.reserve -
           h *
@@ -555,8 +626,9 @@ export function createMetabolism(deps: Dependencies) {
               0.28 * r.trace +
               0.62 * r.depletion +
               0.45 * r.proteinDebt +
+              0.35 * Minerals.fatigue(p) +
               0.25 * appetite(s) +
-              (load ? 0.88 * r.protein + 1.15 * r.load : 0)),
+              (load ? 0.88 * r.protein : 0)),
         0,
         100
       )
@@ -625,8 +697,12 @@ export function createMetabolism(deps: Dependencies) {
     p.at = s.t
     if (s.t % H === 0 && p.frameAt !== s.t) {
       p.frameAt = s.t
-      p.frames.push(levels(p, s.t).join(''))
+      p.frames.push(levels(s, p).join(''))
       if (p.frames.length > 7) p.frames.shift()
+      if (!s.asleep && s.mode === 'city' && s.t % D === 12 * H && api?.note) {
+        const event = Minerals.notice(p, s.t)
+        if (event) api.note(s, event[0], event[1])
+      }
       if (s.t % D === 6 * H) {
         const code = p.store < 236 ? 1 : p.odor > 0.42 ? 2 : p.stool > 0.59 ? 3 : p.delta > 4.5 ? 4 : 0
         if (code !== p.warning) {
@@ -676,19 +752,21 @@ export function createMetabolism(deps: Dependencies) {
             carbs: base.carbs * pulp,
             kcal: base.kcal * pulp,
             vitamin: base.vitamin * pulp,
+            potassium: base.potassium * pulp,
             freeSugar: base.freeSugar * pulp,
           }
 
     const p = ensure(s)
-    const reason = gate(s, entry || { kind: 'meal', nutrients: n })
-    if (reason && (!side || label !== '热苹果水')) reject(reason)
+    const portion = entry || { kind: label === '热苹果水' ? 'drink' : 'meal', nutrients: n }
+    const reason = gate(s, portion)
+    if (reason) reject(reason)
     const { protein, carbs, fat, fiber, speed, kcal, vitamin, freeSugar = 0 } = n
     const additive = entry && supplement(entry)
     const beverage = entry ? liquid(entry) : label === '热苹果水'
     const extra = entry?.caffeine || 0
     const alcohol = drink?.alcohol ?? 0
     const water = (entry?.water || 0) + (n.water || 0)
-    const volume = (entry?.grams ?? Math.max(35, water + protein + carbs + fat + fiber + 6)) * (beverage ? 0 : 1)
+    const volume = solids(portion)
     const rush = clamp(
       (speed * (0.58 + 0.42 * speed) + (0.28 * freeSugar) / Math.max(1, carbs)) /
         (1 + 0.013 * protein + 0.014 * fat + 0.045 * fiber + 0.00044 * p.stomach)
@@ -698,14 +776,16 @@ export function createMetabolism(deps: Dependencies) {
       0.05,
       0.94
     )
-    const useful = kcal * (beverage ? 0.43 : additive ? 0.58 : 1)
-    p.lasting += useful * staying
-    p.quick += useful * (1 - staying)
+    const signal = (0.56 * kcal + 5 * protein + 1.5 * fat + 12 * fiber) * (beverage ? 0.43 : additive ? 0.58 : 1)
+    const delayed = signal * staying * 0.7
+    p.arriving = (p.arriving ?? 0) + delayed
+    p.quick += signal - delayed
     p.kcalTrend += (kcal * 24) / 60
     p.swift += carbs * rush
     p.slow += carbs * (1 - rush)
     p.pending += kcal
-    p.stomach += Math.max(kcal * 0.36, volume)
+    p.stomach += volume
+    Minerals.ingest(p, n)
     p.store = clamp(p.store + Math.min(vitamin, 134) * (0.9 - 0.36 * clamp(p.store / 1250)), 0, 1400)
     for (const key of track) p[key] += ((n[key] || 0) * 24) / 60
     p.coffee += extra
@@ -735,6 +815,8 @@ export function createMetabolism(deps: Dependencies) {
     }
     p.serial++
     const row = ledger(p, s.t)
+    for (const k of ['potassium', 'iron'] as const)
+      if (row[k] !== undefined || !row.portions) row[k] = (row[k] ?? 0) + n[k]
     for (const k of track) row[k] += n[k] || 0
     row.carbs += carbs
     row.kcal += kcal
@@ -756,7 +838,8 @@ export function createMetabolism(deps: Dependencies) {
       s,
       water,
       !!alcohol,
-      beverage ? (entry ? milliliters(entry) : water) : additive ? entry?.water || 0 : 0
+      beverage ? (entry ? milliliters(entry) : water) : additive ? entry?.water || 0 : 0,
+      kcal
     )
     if (side) return false
     if (s.t - p.since > 2.5 * H || !p.portion) {
@@ -769,7 +852,10 @@ export function createMetabolism(deps: Dependencies) {
       p.carbs += carbs
     }
     const meal = !entry || entry.kind === 'meal' || (!beverage && !additive && filling(p.portion, p.carbs))
-    if (meal || (!additive && !beverage && kcal >= 150)) s.lastMeal = s.t
+    if (meal || (!additive && !beverage && kcal >= 150)) {
+      p.hungerHours = Math.min(6, hungerHours(s)) * clamp(1 - volume / 470)
+      s.lastMeal = s.t
+    }
     if (meal) {
       row.meals++
       p.portion = 0
@@ -786,25 +872,29 @@ export function createMetabolism(deps: Dependencies) {
   }
   function symptom(s: State) {
     const p = s.metabolism
-    if (!p) return ''
+    if (!p) return intakeFeeling(s)
     if (active(p, s.t)) return '小腹又拧了一阵，得找间厕所。'
     if (p.spice > 0.55) return '舌尖还辣得发麻。'
     if (p.coffee > 231) return '手心有点抖，脑子停不下来。'
     if (p.dose > 3) return '脸发烫，指尖却还是冰的。'
+    const feeling = intakeFeeling(s)
+    if (feeling) return feeling
     if (sugar(p) < -9 && ((s.thirst || 0) >= 35 || swing(p) > 0.45)) return '刚才还精神，站起来却有点晕。'
     if (sugar(p) > 36) return '眼皮一阵阵发沉。'
     if (p.odor > 0.4) return '腹里胀，衣领也有一股闷味。'
     if (p.stool > 0.63) return '这两天坐在马桶上的时间越来越长。'
-    if (p.bank < 150 && p.glycogen < 48) return '走两步就发虚，手也暖不起来。'
+    if (Minerals.fatigue(p) > 0.32) return '这阵子总觉得累，走到楼梯转角就想歇口气。'
     const discomfort = Conditioning.symptoms(s)[0]
     if (discomfort) return discomfort
     if (p.proteinDebt > 0.43) return '胳膊发酸，好一阵都没缓过来。'
+    if (BodyMass.heavy(p) > 0.45) return '上车得扳着门框使劲，弯腰系鞋带也费劲了。'
+    if (BodyMass.weak(p) > 0.32) return '工装裤空了一圈，抬箱子时腿也没以前稳。'
     if (p.delta > 3) return '工装的腰带又往外放了一眼。'
-    if (burden(p) > 0.55) return '胃里撑得慌，想松开腰带。'
     return ''
   }
   function fullness(s: State) {
-    if (burden(view(s)) > 0.22) return '吃得有点撑，想松一松腰带。'
+    const feeling = stomachFeeling(s)
+    if (feeling) return feeling
     const full = satiety(s)
     if (full >= 0.8) return '吃得挺饱。'
     if (full >= 0.4) return '肚子里有底了。'
@@ -821,7 +911,7 @@ export function createMetabolism(deps: Dependencies) {
     return entry.detail
   }
   const grade = (x: number) => (x > 0.84 ? 4 : x > 0.59 ? 3 : x > 0.33 ? 2 : x > 0.13 ? 1 : 0)
-  const levels = (p: MetabolismState, t: number) => {
+  const levels = (s: State, p: MetabolismState) => {
     const r = ranges(p)
     return [
       r.thin,
@@ -832,10 +922,12 @@ export function createMetabolism(deps: Dependencies) {
       Math.max(r.rough, excess(p.fiber, 36, 64)),
       r.trace,
       r.pressure,
-      gut(p, t),
-      Math.max(r.load, deficit(p.delta, -2, -7)),
+      gut(s, p),
+      Math.max(BodyMass.heavy(p), deficit(p.delta, -2, -7)),
       r.sweet,
       r.rich,
+      Minerals.lowK(p),
+      Minerals.lowIron(p),
     ].map(grade)
   }
   const scales = [
@@ -851,17 +943,29 @@ export function createMetabolism(deps: Dependencies) {
     ['体重趋势', '变化不大|有所上升|持续上升|腰带变紧|行动费力', '从入冬起算，几周的能量差才显得出来。'],
     ['游离糖', '适中|稍多|偏高|过量|持续偏高', '游离糖在近期供能中占比偏高。下一杯可以选无糖的。'],
     ['饱和脂肪', '适中|稍多|偏高|过量|持续偏高', '换份蒸鱼，或者把肉酱换成豆腐。'],
+    ['钾摄入', '平稳|稍少|偏少|较少|很少', '这几天可以换着吃些土豆、豆类和蔬果，咸汤也别顿顿喝光。'],
+    ['铁摄入', '平稳|稍少|偏少|较少|很少', '可以选牛肉，或是豆子配甜椒。持续乏力要去门诊看看。'],
   ]
+  const fullnessAdvice = '先歇一会儿，等胃里松快些再搬东西。'
   function observe(s: State, tier = 3) {
     if (tier < 2) return []
     const p = view(s)
-    const indices = levels(p, s.t)
+    const full = active(p, s.t) ? '' : stomachFeeling(s)
+    const indices = levels(s, p)
     const last = p.days.at(-1)
     const today = last?.day === sequence(s) ? last : null
     const intake = (field: (typeof burnFields)[number], label: string, unit: string) =>
       today?.portions && Number.isFinite(today[field])
-        ? '今日' + label + '共 ' + Math.round(today[field]) + ' ' + unit + '。'
-        : '今天还没有' + label + '的摄入记录。'
+        ? '今日' +
+          label +
+          '共 ' +
+          (field === 'iron' ? Math.round(today[field] * 10) / 10 : Math.round(today[field])) +
+          ' ' +
+          unit +
+          '。'
+        : today?.portions && today[field] === undefined
+          ? '今天的' + label + '摄入记录不全。'
+          : '今天还没有' + label + '的摄入记录。'
     const records = [
       intake('kcal', '热量', '千卡') + (today?.burn ? '累计消耗约 ' + Math.round(today.burn) + ' 千卡。' : ''),
       intake('carbs', '碳水化合物', 'g'),
@@ -871,10 +975,13 @@ export function createMetabolism(deps: Dependencies) {
       intake('fiber', '膳食纤维', 'g'),
       intake('vitamin', '维生素 C', 'mg'),
       intake('salt', '钠', 'mg'),
-      active(p, s.t) ? '小腹发紧，便意很急。' : p.gas > 0.36 ? '肚子里胀着气。' : '记录腹胀和排便时的不适。',
+      full ||
+        (active(p, s.t) ? '小腹发紧，便意很急。' : p.gas > 0.36 ? '肚子里胀着气。' : '记录腹胀和排便时的不适。'),
       '与入冬时相比的估计变化。',
       intake('freeSugar', '游离糖', 'g'),
       intake('saturatedFat', '饱和脂肪', 'g'),
+      intake('potassium', '钾', 'mg'),
+      intake('iron', '铁', 'mg'),
     ]
     const weight = Number(p.delta.toFixed(1))
     const values = [
@@ -886,11 +993,13 @@ export function createMetabolism(deps: Dependencies) {
       Math.round(p.fiber) + ' g / 日',
       Math.round(p.store / 14),
       Math.round(p.salt) + ' mg / 日',
-      Math.round(gut(p, s.t) * 100),
+      Math.round(gut(s, p) * 100),
       (weight > 0 ? '+' : '') + weight.toFixed(1) + ' kg',
       ...(['freeSugar', 'saturatedFat'] as const).map(
         (k) => Math.round(p[k] || 0) + ' g / 日 · ' + Math.round(share(p, k)) + '% 供能'
       ),
+      p.minerals ? Math.round(Minerals.potassium(p)) + ' mg / 日' : '暂无记录',
+      p.minerals ? Minerals.iron(p).toFixed(1) + ' mg / 日' : '暂无记录',
     ]
     const high = '适中|稍多|偏多|较高|持续偏高'
     return scales.map(([name, words, detail], i) => {
@@ -907,7 +1016,15 @@ export function createMetabolism(deps: Dependencies) {
         words = high
         detail = '纤维加得太快，肚子可能胀得更难受。'
       }
-      if (i === 9 && p.delta < 0) words = '变化不大|稍微下降|持续下降|衣服宽了|体力不支'
+      if (i === 8 && full) detail = fullnessAdvice
+      if (i === 9) {
+        if (p.delta < 0) {
+          words = '变化不大|稍微下降|持续下降|衣服宽了|体力不支'
+          detail = '对照这周吃饭和出工的记录。正餐配上蛋或豆腐，吃不下大份时可以分开吃，带一包坚果。'
+        } else {
+          detail = '对照这周的餐单和活动记录。可以把部分甜食换成蔬菜配蛋或豆腐，留着主食，歇好再走动。'
+        }
+      }
       const reading =
         i === 2 && level
           ? sugar(p) < 0
@@ -932,13 +1049,14 @@ export function createMetabolism(deps: Dependencies) {
   function advice(s: State) {
     const p = view(s)
     if (active(p, s.t)) return '附近找间厕所，补水后再赶路。'
+    if (stomachFeeling(s)) return fullnessAdvice
     if (p.spice > 0.5) return '舌尖还在烧，食袋里的牛奶能压一压辣。'
     if (p.coffee > 70 && s.t % D > 16 * H) return '喝进去的咖啡还在提神，夜里可能睡不踏实。'
     if (p.gas > 0.36 || p.odor > 0.32) return '蛋白粉先放一放，菜摊收市前看看有没有拌菜。'
     if (p.stool > 0.62) return '这几天的干粮多，带壶水。水果和杂粮分几顿吃。'
     const ranked = observe(s).sort((a, b) => b.level - a.level)
     if (ranked[0].level >= 1) return ranked[0].detail
-    if (p.pending > 1080 || burden(p) > 0.43) return '这一顿吃得多，消化还要一阵，先别急着搬重物。'
+    if (p.pending > 1080) return '有些东西分量小，热量却不少。可以看看今天的饮食周记。'
     if (p.glycogen < 172) return '如果还要搬货，先留一份米饭或面包。'
     return Palate.suggestion(s) || '这几顿搭配还好。收拾食袋时把快到期的放在上面。'
   }
@@ -984,12 +1102,20 @@ export function createMetabolism(deps: Dependencies) {
     if (!Hydration.valid(s) || !Palate.valid(s)) return false
     if (p === undefined) return s.palate === undefined
     if (!p || typeof p !== 'object' || Array.isArray(p) || !integer(p.at, 0, s.t)) return false
+    if (!BodyMass.valid(p) || !Minerals.valid(p.minerals, p.at)) return false
+    if (p.arriving !== undefined && (!Number.isFinite(p.arriving) || p.arriving < 0 || p.arriving > 20000))
+      return false
+    if (
+      p.hungerHours !== undefined &&
+      (!Number.isFinite(p.hungerHours) || p.hungerHours < 0 || p.hungerHours > 6)
+    )
+      return false
     if (
       !integer(p.frameAt, -1, s.t) ||
       (p.frameAt !== -1 && p.frameAt % H) ||
       !Array.isArray(p.frames) ||
       p.frames.length > 7 ||
-      !p.frames.every((x) => typeof x === 'string' && /^[0-4]{10}(?:[0-4]{2})?$/.test(x))
+      !p.frames.every((x) => typeof x === 'string' && /^[0-4]{10}(?:[0-4]{2}){0,2}$/.test(x))
     )
       return false
     for (const k of Object.keys(caps) as (keyof typeof caps)[]) {
@@ -1020,7 +1146,11 @@ export function createMetabolism(deps: Dependencies) {
         r.labels.every(word) &&
         burnFields.every(
           (k) =>
-            ((k === 'tasted' || (p.kcalTrend === undefined && Object.hasOwn(trends, k))) && r[k] === undefined) ||
+            ((k === 'potassium' ||
+              k === 'iron' ||
+              k === 'tasted' ||
+              (p.kcalTrend === undefined && Object.hasOwn(trends, k))) &&
+              r[k] === undefined) ||
             (Number.isFinite(r[k]) && r[k] >= 0 && r[k] <= 2000000)
         ) &&
         integer(r.tasted ?? r.portions, 0, r.portions) &&
@@ -1037,6 +1167,9 @@ export function createMetabolism(deps: Dependencies) {
     hunger,
     satiety,
     fullness,
+    intakeFeeling,
+    extraEffort,
+    movementCost,
     liquid,
     milliliters,
     appetite,

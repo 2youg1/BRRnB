@@ -1,4 +1,6 @@
 import { H, D } from './calendar.ts'
+import { BodyMass } from './body-mass.ts'
+import { Minerals } from './minerals.ts'
 import type { WorldState, SeedApi } from './state'
 import type { MetabolismState } from './metabolism'
 import { Hydration, type HydrationState } from './hydration.ts'
@@ -131,13 +133,13 @@ export function createConditioning(deps: Dependencies) {
       training = more(p.motion, 9, 53)
     const tired = more(s.physio?.debt || 0, 22, 78)
     const cold = more(s.frost?.load || 0, 14, 70)
-    const waist = Math.max(more(met.delta, 1, 7), more(s.habits?.fat || 0, 0.5, 3))
+    const waist = Math.max(more(BodyMass.fat(met), 1, 7), more(s.habits?.fat || 0, 0.5, 3))
     const energy = Math.max(1300, met.kcalTrend)
     const sugar = more((met.freeSugar * 4) / energy, 0.075, 0.218)
     const oil = more((met.saturatedFat * 9) / energy, 0.081, 0.195)
     const fiber = more(22 - met.fiber, 0, 18)
     const salt = more(met.salt, 1720, 5260)
-    const deficit = Math.max(more(1740 - met.kcalTrend, 0, 900), more(-met.delta, 2.4, 7))
+    const deficit = Math.max(more(1740 - met.kcalTrend, 0, 900), BodyMass.weak(met))
     const protein = met.proteinDebt
     const follow = Number(therapy(s, 'followup', begin))
     const stopgap = Number(therapy(s, 'recovery', begin))
@@ -146,7 +148,9 @@ export function createConditioning(deps: Dependencies) {
     )
     const adapt = fragility > p.loss ? 22 * 24 : 24 * (12 + 14 * protein + 6 * deficit - 4 * training)
     p.loss = drift(p.loss, fragility, h, adapt)
-    const target = 114 + 13.4 * salt + 4.4 * idle + 3.5 * tired + 5 * cold + 5 * waist + 3 * idle * salt
+    const potassium = Minerals.lowK(met) * (1.6 + 2.4 * salt)
+    const target =
+      114 + 13.4 * salt + potassium + 4.4 * idle + 3.5 * tired + 5 * cold + 5 * waist + 3 * idle * salt
     p.pressure = drift(p.pressure, target - follow * Math.max(0, target - 118) * 0.37, h, 24 * 6)
     const high = more(met.wave - 0.42 * met.tail, 14, 42)
     const resistance =

@@ -66,6 +66,7 @@ const cup = (s: State) => {
 }
 const origin = base()
 assert.equal(required(Slot.decode(JSON.stringify(origin))).barShift, undefined)
+assert.ok(step({ ...origin, rest: -1 }, 'take').barShift)
 reject(base(18 * H - 1), 'bar', 'take')
 reject(base(D + 6001), 'bar', 'take')
 reject(base(18 * H, 0), 'bar', 'take')

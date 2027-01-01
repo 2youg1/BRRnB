@@ -55,7 +55,6 @@ type Services = {
     power(s: State): { usable: number }
     apps: Record<string, readonly [string, ...unknown[]]>
     level(s: State, app: string): number
-    workSinceRest(s: State): number
     road(s: State, from: number, to: number, loaded: boolean): Road
   }
   Exposure: { warning(s: State): string }
@@ -365,7 +364,6 @@ export function createVendor(services: Services) {
       flag(!courier && !services.Dispatch.hasAddress(s), '到劳务窗口补回执地址。') ||
       flag((food || taxi) && services.Dispatch.dirty(s), '查衣着，先把这身送洗。') ||
       flag(taxi && !t.ok, '替班登记要一张准时回单，正班的工钱记录也认。') ||
-      flag(taxi && services.W.tired(s), '困得睁不开眼，站里不派车。') ||
       flag(cargo && services.Garage.arrears(s) > 0, '车款已逾期，补缴后恢复货运。') ||
       flag(cargo && services.Garage.model(s) === 'none', '要用自己的厢车。') ||
       noisy(s) ||
@@ -399,7 +397,6 @@ export function createVendor(services: Services) {
       flag(t.last && t.last.end + 1200 > s.t, '交接清点到 ' + (t.last ? when(t.last.end + 1200) : '') + '。') ||
       flag(t.until > s.t, '复核上次差错，' + when(t.until) + ' 后再派这行的单。') ||
       flag(t.issue >= 2 && !courier, '近两天有两次异常，暂时只派骑手单。') ||
-      flag(services.W.workSinceRest(s) > 240, '上一班还没歇过来，先睡一觉。') ||
       flag(t.busy >= 5, '三天的同工种轮次已领完，可以换行。') ||
       access ||
       stock ||

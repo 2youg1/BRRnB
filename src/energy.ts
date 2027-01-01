@@ -67,7 +67,6 @@ type Dependencies = {
   W: {
     seedAt: SeedApi['at']
     weather(s: State, t: number, z: number): { temp: number }
-    workSinceRest(s: State): number
   }
   Disruption: Pick<DisruptionApi, 'grid'>
   Motorpool: { profile(s: State): VehicleProfile | null }
@@ -491,9 +490,7 @@ export function createEnergy(deps: Dependencies) {
                 ? '手指僵了，先缓一缓。'
                 : deps.Metabolism.locked(s)
                   ? deps.Metabolism.stop(s)
-                  : deps.W.workSinceRest(s) >= 475
-                    ? '得先睡一阵。'
-                    : '')
+                  : '')
       return {
         name: '给站里分拣包裹',
         min,

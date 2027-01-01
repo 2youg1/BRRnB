@@ -10,12 +10,14 @@ web = runpy.run_path(str(here / "web-test.py"))
 replay = here / "replay.mts"
 continuous = {
     "cabin": "bedding frost glass port temp trim vapor water",
-    "cabinAir": "co2 co load",
-    "frost": "damp residual",
+    "cabinAir": "cell co2 co load",
+    "conditioning": "pressure",
+    "frost": "damp load numb residual",
     "handset": "temp",
-    "hydration": "filtering gap load pending recent urge",
-    "metabolism": "bank delta glycogen lasting pending quick spiceHeat stomach stool swift tail wave",
-    "physio": "boost debt grit pressure reserve wet window",
+    "hydration": "filtering gap gastric load pending recent rich urge",
+    "metabolism.minerals": "potassium iron reserve heme nonHeme vitamin fatigue",
+    "metabolism": "arriving balance bank delta demand glycogen hungerHours lasting leanDelta pending quick spiceHeat stomach stool swift tail usualDelta wave",
+    "physio": "boost debt grit pressure reserve stiff wet window",
     "rack": "jacket",
     "workload": "back bout focus hand",
 }

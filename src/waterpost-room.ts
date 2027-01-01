@@ -138,6 +138,7 @@ export function createWaterpostRoom(deps: Dependencies) {
         ' mL，今天共 ' +
         round(Hydration.intake(s)) +
         ' mL。' +
+        Hydration.sloshing(s) +
         (s.items.cup ? '杯子收好。' : '去左边冲净还杯。')
       )
     }

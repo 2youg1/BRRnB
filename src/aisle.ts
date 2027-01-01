@@ -1020,6 +1020,8 @@ export function createAisle(services: Services) {
       ['freeSugar', '游离糖', 'g'],
       ['saturatedFat', '饱和脂肪', 'g'],
       ['salt', '钠', 'mg'],
+      ['potassium', '钾', 'mg'],
+      ['iron', '铁', 'mg'],
       ['fiber', '纤维', 'g'],
       ['vitamin', '维 C', 'mg'],
       ['water', '自身水分', 'mL'],

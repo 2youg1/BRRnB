@@ -261,6 +261,8 @@ function interruptions() {
   const prepared = room(open(wait(tired)), 'pack', '1.t01')
   prepared.lastRest = 0
   prepared.t = 3 * D + 11 * H - 1
+  Object.assign(required(prepared.physio), { pressure: 99, debt: 98, danger: 82 })
+  assert.equal(room({ ...prepared, physio: { ...required(prepared.physio), danger: 0 } }, 'sign').mode, 'city')
   const stop = room(prepared, 'sign')
   assert.equal(stop.t, prepared.t + 1)
   assert.equal(stop.mode, 'end')

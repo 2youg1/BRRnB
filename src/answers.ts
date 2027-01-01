@@ -28,6 +28,8 @@ type Nutrient =
   | 'protein'
   | 'fiber'
   | 'salt'
+  | 'potassium'
+  | 'iron'
   | 'vitamin'
   | 'caffeine'
   | 'alcohol'
@@ -388,6 +390,8 @@ export function createAnswers(deps: Dependencies) {
       [/蛋白质/, '蛋白质 ' + value('protein') + ' 克'],
       [/纤维/, '纤维 ' + value('fiber') + ' 克'],
       [/钠|盐/, '钠 ' + value('salt') + ' 毫克'],
+      [/钾/, Number.isFinite(value('potassium')) ? '钾 ' + value('potassium') + ' 毫克' : '钾记录不全'],
+      [/铁/, Number.isFinite(value('iron')) ? '铁 ' + value('iron') + ' 毫克' : '铁记录不全'],
       [/维生素|维c/, '维 C ' + value('vitamin') + ' 毫克'],
     ]
     if (/咖啡因/.test(intent)) {
@@ -547,6 +551,18 @@ export function createAnswers(deps: Dependencies) {
         '吃得咸，有些人会更想喝水。看包装时留意钠和每包有几份。下一班前带上水，渴了分次喝，没法按一碗面的盐算出你该喝几杯。',
         '火鸡面里有多少钠？',
         self
+      )
+    if (/补铁|铁怎么补|铁的?吸收|吸收.*铁|缺铁.*吃|哪些.*含铁/.test(q))
+      return hint(
+        'n04',
+        '牛肉和豆腐都含铁。吃豆腐时配点甜椒，里面的维生素 C 能帮助吸收这顿饭里的非血红素铁。光看餐单，没法判断有没有贫血。',
+        '老豆腐含多少铁？'
+      )
+    if (/补钾|钾怎么补|缺钾.*吃|哪些.*含钾|钾.*(?:钠|血压)|(?:钠|血压).*钾/.test(q) && !/多少|摄入|今天/.test(q))
+      return hint(
+        'n06',
+        '蒸红薯、香蕉和豆类都含钾。吃得咸时也得留心钠，添一根香蕉抵消不了一碗咸汤。',
+        '香蕉含多少钾？'
       )
     if (/纤维/.test(q) && /喝水|补水|水分|干粮|肚子|排便|便秘/.test(q))
       return hint(
@@ -1806,7 +1822,7 @@ export function createAnswers(deps: Dependencies) {
       /怎么用|用法|使用|有啥用|有什么用|怎么吃|能吃|干什么|干嘛|可以吃|介绍|这是什么|怎么样|作用|能干|如何用|有什么好处|还能用|余次|能用几次|干啥|怎么戴|怎么穿|怎么充/
     const tastes = /好吃|味道|口味|什么味|好喝|辣吗|咸吗|甜吗|口感|难吃|有多辣|辣不辣|香不香/
     const nutritionQ =
-      /营养|成分|热量|卡路里|蛋白质|多少卡|千卡|饱腹|脂肪|碳水|维生素|维c|纤维|钠|含糖|游离糖|总糖|添加糖|糖分|多少糖|糖多|糖含量|盐分|盐多|多少盐|油脂|多少油|水分|加水|含水|多少水|多少毫升|多少ml|补水|咖啡因|酒精|吃饱|能量|能顶饱/
+      /营养|成分|热量|卡路里|蛋白质|多少卡|千卡|饱腹|脂肪|碳水|维生素|维c|纤维|钠|钾|含铁|多少铁|铁含量|铁元素|铁摄入|含糖|游离糖|总糖|添加糖|糖分|多少糖|糖多|糖含量|盐分|盐多|多少盐|油脂|多少油|水分|加水|含水|多少水|多少毫升|多少ml|补水|咖啡因|酒精|吃饱|能量|能顶饱/
     const describe =
       using.test(q) || tastes.test(q) || nutritionQ.test(q) || making.test(q) || price.test(q) || shelf.test(q)
     if (direct && x?.nutrients && shelf.test(q) && !price.test(q) && !/外卖|送餐|出锅|回热|复热/.test(q))

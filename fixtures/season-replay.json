@@ -7,22 +7,22 @@
       "days": 100,
       "finished": true,
       "ending": null,
-      "commands": 11467,
+      "commands": 11279,
       "rejected": 0,
-      "acceptedWithoutTimeChange": 6903,
-      "cashCents": 36400,
+      "acceptedWithoutTimeChange": 6795,
+      "cashCents": 23500,
       "checkpoints": 100,
       "through": {
-        "1192": "365732f29479817553c03e66e17bbddcf2a03df1e1280c9de62d01305b60b96a",
-        "2330": "23c20c084f8cbc606671767991e59ae927a7a670c2d4aa8088a70781a6859264",
-        "3415": "da2aecc72c08abacc8c9725f2492ebb60cac8929437c76e410bd0c733609fc41",
-        "4597": "627929d69123e82988ff07efa34f01b85d43a666535e130a79563410f988cc76",
-        "5544": "7d60055354df17efeeac2fee25e728a0960f7b1e98532bc2220bbbf60b5b3f17",
-        "6946": "400de4b4be63546966c7c9b4c3b141f188bd93abcde1062f936a612688c76236",
-        "8014": "ae00b2d89d91f98f872e211712718cb82464573fb65854a0143178ff3c0187cb",
-        "9136": "4dd68d06562e343b32b5d500b83c28e7be09039e1bf0d8e5c03f5b98b64db615",
-        "10276": "b815c4c5cdeed005944ad292a97d49ebefdc5074a41731cc53ed140436ba0c9f",
-        "11467": "5400e4d52c860901c512504c83730ada9edef9dd890282aaf98ce40d2e228969"
+        "1191": "b09ddbcd03b0b922b4064e8e80b13cae3332a2af24037b78246df93c639e10bc",
+        "2329": "b23e878bb0695d52e92092d0ef87c469982dca91fdb7f85b76bda1140139cefa",
+        "3414": "1518c2d53136327bec77e841d32bd619bed7c8d437a007e60d1dc7ed6454c4bb",
+        "4596": "d329256b62e09ccb3c9d0546344e7b33a94db7408ea4abbbc47cfd949f0ea350",
+        "5543": "ab361afd4d42206dcc9dd28a67b9bfefc4e0999fec5813254f6dff3d867a5cac",
+        "6936": "b55b203d6b5e0760d9ea7d0694b22d7441173b97460ebbacd70d6f5b6fd73679",
+        "7989": "38e02c4c4f378d4b2c10cbc892324ad544d94e082567041d77d8b83a849186c9",
+        "9089": "a37e2f4fbe7ff7ef47a0f48ab8769964da142d39d148681a7e60a370cb57f9ef",
+        "10095": "338ed881ba6d3e019aa61ebbebc4025ee03f9d0809ede9dd09e96c5b45a42f47",
+        "11279": "60725a6e66734a13bb34073a7b11669cc02a9b516c4d883eb40b093d27de8de1"
       }
     },
     {
@@ -31,18 +31,18 @@
       "days": 61,
       "finished": false,
       "ending": "fatigue",
-      "commands": 7067,
-      "rejected": 0,
-      "acceptedWithoutTimeChange": 4316,
-      "cashCents": 149300,
+      "commands": 7107,
+      "rejected": 2,
+      "acceptedWithoutTimeChange": 4367,
+      "cashCents": 136900,
       "checkpoints": 60,
       "through": {
-        "1162": "7c864541b20c1110bfa470a585dfbd90090ee21fcf783c2f510b152b70debdaf",
-        "2241": "dcc62aedde14f95b7c42138a6036f9bd8ea6d222e50bc89d8f1e155db4365838",
-        "3355": "53aaf2fd209cc4378efbc0326a99eec2d002c5b2b6da62f886c6fbb8f3e16284",
-        "4512": "c7fcac7afea4943456f617f66a3982b18236a53f1cbbd6e25e58270f5c4acdfc",
-        "5952": "378383d30124f196c5cfc5556163911335f327cf176046d71f224db5059ba37b",
-        "7067": "3e4edd38e759e3fc025c61ec3ea0d20414a14808d2c50a70f902ad000070b0ae"
+        "1158": "1e50052acff9ebb81ac30a26f9f1122add6734e6b1994fd0ae22e5f104be0f88",
+        "2237": "111f0f8e643f02cd20449317f8c853a70dada102ed853eb66f8927f388731c49",
+        "3351": "5801b699403b0d90711f9c11d19e2d21f32c2375b067f264cc84c2b12d3f52c6",
+        "4470": "0580afe7415ee9a31933384dbcc4e2b532ce36eb185ca7df4e54adc09c7a2487",
+        "5957": "1ac1a2124e62cfb836e871d368e9d78d846907ea8814f71ef5026089cd019516",
+        "7107": "7ce6207ca302c4ce3a1d2f806b1198b3ee7823899d6306759edf1731087c0d8f"
       }
     },
     {
@@ -51,14 +51,14 @@
       "days": 20,
       "finished": false,
       "ending": "hunger",
-      "commands": 1157,
+      "commands": 1146,
       "rejected": 37,
-      "acceptedWithoutTimeChange": 760,
-      "cashCents": 908500,
-      "checkpoints": 20,
+      "acceptedWithoutTimeChange": 754,
+      "cashCents": 910700,
+      "checkpoints": 19,
       "through": {
         "602": "16625769726cfe3789d748e63ca6655268ae3b0e476482573550d34b6cde9f2e",
-        "1157": "e9e8eaf6a21df872975d85e3f56734755eb804fc801b43e25230f6df0a044ec6"
+        "1146": "2dba95002d4ae3aeaade2f8f1119ec79f602581e0f3b35fb83a220a9b012b1df"
       }
     }
   ],
@@ -74,6 +74,78 @@
           "4512": "648de52b47b783a7b07ce4f70be5b95b62b0b23205910cf5f57d45ba72753821",
           "5952": "80a3da7df03895a47d1245ffcf1e287dbb0500d6fcd73514130f00faeedb8d44",
           "7067": "eb4d5de5c89f837793c85c8b591b86176eff5882d3276d36c024bb77ba8a1b16"
+        }
+      }
+    },
+    {
+      "base": "788227446c9bf1e6ad4f7bd4a3873715fbe5f3c4",
+      "seed": 2030,
+      "policy": "prepared",
+      "reason": "第 1069 步睡前距上一餐 7 小时 33 分，新饱腹感下降到足以感觉饿，入睡多用 10 分钟，后续行程和收支变化。另有饮食提醒。",
+      "previous": {
+        "days": 100,
+        "finished": true,
+        "ending": null,
+        "commands": 11467,
+        "rejected": 0,
+        "acceptedWithoutTimeChange": 6903,
+        "cashCents": 36400,
+        "checkpoints": 100,
+        "through": {
+          "1192": "365732f29479817553c03e66e17bbddcf2a03df1e1280c9de62d01305b60b96a",
+          "2330": "23c20c084f8cbc606671767991e59ae927a7a670c2d4aa8088a70781a6859264",
+          "3415": "da2aecc72c08abacc8c9725f2492ebb60cac8929437c76e410bd0c733609fc41",
+          "4597": "627929d69123e82988ff07efa34f01b85d43a666535e130a79563410f988cc76",
+          "5544": "7d60055354df17efeeac2fee25e728a0960f7b1e98532bc2220bbbf60b5b3f17",
+          "6946": "400de4b4be63546966c7c9b4c3b141f188bd93abcde1062f936a612688c76236",
+          "8014": "ae00b2d89d91f98f872e211712718cb82464573fb65854a0143178ff3c0187cb",
+          "9136": "4dd68d06562e343b32b5d500b83c28e7be09039e1bf0d8e5c03f5b98b64db615",
+          "10276": "b815c4c5cdeed005944ad292a97d49ebefdc5074a41731cc53ed140436ba0c9f",
+          "11467": "5400e4d52c860901c512504c83730ada9edef9dd890282aaf98ce40d2e228969"
+        }
+      }
+    },
+    {
+      "base": "788227446c9bf1e6ad4f7bd4a3873715fbe5f3c4",
+      "seed": "BRR-6B5E-631B-B073-51F7",
+      "policy": "prepared",
+      "reason": "第 514 步同一次停车睡觉，饱腹和吸收改变了体力恢复与疲劳，按五分钟取整后早醒 5 分钟。另有饮食提醒。第 5925 步出现缺觉提醒，按整点风险在第 7107 步猝死。",
+      "previous": {
+        "days": 61,
+        "finished": false,
+        "ending": "fatigue",
+        "commands": 7067,
+        "rejected": 0,
+        "acceptedWithoutTimeChange": 4316,
+        "cashCents": 149300,
+        "checkpoints": 60,
+        "through": {
+          "1162": "7c864541b20c1110bfa470a585dfbd90090ee21fcf783c2f510b152b70debdaf",
+          "2241": "dcc62aedde14f95b7c42138a6036f9bd8ea6d222e50bc89d8f1e155db4365838",
+          "3355": "53aaf2fd209cc4378efbc0326a99eec2d002c5b2b6da62f886c6fbb8f3e16284",
+          "4512": "c7fcac7afea4943456f617f66a3982b18236a53f1cbbd6e25e58270f5c4acdfc",
+          "5952": "378383d30124f196c5cfc5556163911335f327cf176046d71f224db5059ba37b",
+          "7067": "3e4edd38e759e3fc025c61ec3ea0d20414a14808d2c50a70f902ad000070b0ae"
+        }
+      }
+    },
+    {
+      "base": "788227446c9bf1e6ad4f7bd4a3873715fbe5f3c4",
+      "seed": 2030,
+      "policy": "frugal",
+      "reason": "第 748 步长期少吃后的体力和缺口不同，等候时多一次提示，之后仍在第 20 天因饥饿结束。另有饮食提醒。",
+      "previous": {
+        "days": 20,
+        "finished": false,
+        "ending": "hunger",
+        "commands": 1157,
+        "rejected": 37,
+        "acceptedWithoutTimeChange": 760,
+        "cashCents": 908500,
+        "checkpoints": 20,
+        "through": {
+          "602": "16625769726cfe3789d748e63ca6655268ae3b0e476482573550d34b6cde9f2e",
+          "1157": "e9e8eaf6a21df872975d85e3f56734755eb804fc801b43e25230f6df0a044ec6"
         }
       }
     }

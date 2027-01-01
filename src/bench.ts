@@ -28,7 +28,7 @@ type Services = {
   }
   Outfit: { effects(s: State): { gloves: boolean; warm: number; knee: number; light: number } }
   Frost: { impaired(s: State): boolean }
-  Physiology: { fatigue(s: State): { sleepy: number }; buttons(s: State, ui: Ui): string }
+  Physiology: { buttons(s: State, ui: Ui): string }
   Driving: {
     active(s: State): boolean
     freight(s: State, min: number): void
@@ -65,15 +65,15 @@ export function createBench(services: Services) {
     ['分清量规刻线', 'eyes hands dry'],
     ['搬冻虾上秤', 'hands back meal heat'],
     ['翻转大幅床单', 'hands back'],
-    ['夜里上梯贴字', 'eyes back alert'],
+    ['夜里上梯贴字', 'eyes back'],
     ['辨认失物编号', 'eyes hands'],
-    ['拍回单传给司机', 'eyes charge alert'],
+    ['拍回单传给司机', 'eyes charge'],
     ['扶住船壳拓板', 'hands back meal'],
     ['端稳热汤盘', 'hands dry back'],
     ['揭开薄纸旧刊', 'dry eyes hands'],
     ['握锹清雪', 'grip heat back meal'],
-    ['扫描行李号码', 'eyes hands alert'],
-    ['接灯线拧卡口', 'dry grip hands alert'],
+    ['扫描行李号码', 'eyes hands'],
+    ['接灯线拧卡口', 'dry grip hands'],
     ['在雪里喊站名', 'voice heat'],
     ['扛袋上粮台', 'dry back meal'],
     ['对齐旧砖花纹', 'eyes back hands'],
@@ -85,11 +85,11 @@ export function createBench(services: Services) {
     ['抽取教学底片', 'dry eyes hands'],
     ['挑筐下坡', 'heat back meal'],
     ['抄冷库温表', 'heat eyes charge'],
-    ['逐字校对字模', 'eyes dry alert'],
+    ['逐字校对字模', 'eyes dry'],
   ]
   const specific = {
-    academy: ['夜巡签到', 'coat light alert meal'],
-    drive: ['装卸与驾驶', 'eyes back alert'],
+    academy: ['夜巡签到', 'coat light meal'],
+    drive: ['装卸与驾驶', 'eyes back'],
     local: ['按号拣货', 'hands back'],
   }
   function hiring(s: State, job: Hiring) {
@@ -148,13 +148,6 @@ export function createBench(services: Services) {
             '挡风保暖',
             (s.chill ?? 0) >= 82 || services.Frost.impaired(s),
             task + '还得在外面站。先暖身，等哆嗦缓下来。'
-          )
-          break
-        case 'alert':
-          add(
-            '能保持清醒',
-            (p?.debt || 0) >= 63 || services.Physiology.fatigue(s).sleepy >= 83,
-            task + '容不得走神。先歇一阵，困意重就睡一觉。'
           )
           break
         case 'voice':

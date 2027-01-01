@@ -111,24 +111,24 @@ def exercise(browser, base):
                 assert slide.evaluate("el=>el.getAttribute('aria-valuetext')===el.closest('.hs-plot').querySelector('output').textContent")
             if k == 'body':
                 fields = page.evaluate("""([key,tier])=>W.measurements(JSON.parse(localStorage[key]),tier).map(r=>r.name)""", [key,tier])
-                assert len(fields) == (7 if tier == 1 else 35)
-                for name in ('游离糖', '饱和脂肪'):
+                assert len(fields) == (7 if tier == 1 else 37)
+                for name in ('游离糖', '饱和脂肪', '钠负荷', '钾摄入', '铁摄入'):
                     assert (name in fields) == (tier >= 2)
                 assert '身体量表 · '+str(len(fields))+' 项' in page.locator('.hs-body-summary').inner_text()
                 before = data()
                 go('nav:diet:body')
                 fits('diet')
                 assert page.locator('.mc-journal').count() == int(tier == 1)
-                assert page.locator('.mc-key').count() == (0 if tier == 1 else 11)
+                assert page.locator('.mc-key').count() == (0 if tier == 1 else 13)
                 if tier >= 2:
                     today = page.evaluate("key=>Metabolism.chart(JSON.parse(localStorage[key])).at(-1)", key)
                     assert page.locator('.mc-numeric strong').inner_text().replace(',', '') == str(today['kcal'])
                     assert page.locator('.mc-advice').count() == int(tier == 3)
-                    assert page.locator('button.mc-key').count() == (11 if tier == 3 else 0)
+                    assert page.locator('button.mc-key').count() == (13 if tier == 3 else 0)
                     assert page.locator('.mc-key span').all_text_contents()[-4:] == ['总水分', '满意度', '游离糖', '饱和脂肪']
                     assert '含食物水分' in page.locator('.mc-hydration').inner_text()
                     assert '营养估算' in page.locator('.mc-choice time').inner_text()
-                    assert not page.locator('.mc-key').nth(8).inner_text().strip().endswith('分')
+                    assert not page.locator('.mc-key').nth(10).inner_text().strip().endswith('分')
                     assert '/ 100' not in page.locator('.mc-now').inner_text()
                     assert page.locator('.mc-key b').all_text_contents()[-2:] == [str(today['freeSugar']), str(today['saturatedFat'])]
                     if tier == 2:
@@ -143,7 +143,7 @@ def exercise(browser, base):
                     assert page.locator('.mc-numeric strong').inner_text() == '—'
                     page.locator('[data-mc="key:taste"]').press('ArrowDown')
                     assert page.locator('[data-mc="key:saturatedFat"]').get_attribute('aria-pressed') == 'true'
-                    for field, name, hint in (('saturatedFat', '饱和脂肪', '脂肪总量'), ('freeSugar', '游离糖', '果汁'), ('water', '口渴', '食物本身')):
+                    for field, name, hint in (('potassium', '钾摄入', '蔬果'), ('iron', '铁摄入', '吸收'), ('saturatedFat', '饱和脂肪', '脂肪总量'), ('freeSugar', '游离糖', '果汁'), ('water', '口渴', '食物本身')):
                         page.locator('[data-mc="key:'+field+'"]').click()
                         assert page.locator('.mc-state b').inner_text().startswith(name)
                         assert hint in page.locator('.mc-note').inner_text()

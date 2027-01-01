@@ -11,7 +11,10 @@ export const pack = (
   water = 0,
   alcohol = 0,
   freeSugar = 0,
-  saturatedFat = 0
+  saturatedFat = 0,
+  potassium = 0,
+  iron = 0,
+  heme = 0
 ) =>
   Object.freeze({
     groups,
@@ -26,6 +29,9 @@ export const pack = (
     water,
     freeSugar,
     saturatedFat,
+    potassium,
+    iron,
+    heme,
     kcal: Math.round(carbs * 4 + protein * 4 + fat * 9 + fiber * 2 + alcohol * 7),
   })
 

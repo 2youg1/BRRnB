@@ -6,7 +6,7 @@ import type { WorldState } from './state'
 type State = Pick<WorldState, 't' | 'asleep' | 'labor'> & {
   hydration?: HydrationState
   thirst?: number
-  metabolism?: { salt: number; protein: number }
+  metabolism?: { salt: number; protein: number; stomach?: number }
 }
 const clip = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
 const liquidLimit = 1000
@@ -53,15 +53,23 @@ function pressure(gap: number) {
 }
 const strain = (s: State) =>
   s.hydration?.load === undefined ? 0 : 0.4 * pressure(s.hydration.gap) + 0.6 * s.hydration.load
-const fullness = (s: State) => Math.min(420, (s.hydration?.recent || 0) * 0.42)
+const fullness = (s: State) => (s.hydration?.gastric ?? 0) * 0.42
+const excessLiquid = (ml: number) => Math.max(0, ml - 560)
+const distension = (s: State) => clip(excessLiquid(s.hydration?.gastric ?? 0) / 340)
+const sloshing = (s: State) => (distension(s) > 0.2 ? '肚子里晃着水，直想打嗝。' : '')
 function gate(s: State, ml: number) {
   if (!Number.isFinite(ml) || ml <= 0) return '杯子里的分量不对。'
-  return (s.hydration?.recent || 0) + ml > liquidLimit ? '肚子里还晃着水，缓一阵再喝。' : ''
+  if ((s.hydration?.recent || 0) + ml > liquidLimit) return '肚子里还晃着水，缓一阵再喝。'
+  return (s.metabolism?.stomach ?? 0) + (s.hydration?.gastric ?? 0) + ml > 1700
+    ? '胃里撑得慌，这一杯也喝不下。'
+    : ''
 }
-function take(s: State, ml: number, alcohol = false, liquid = ml) {
+function take(s: State, ml: number, alcohol = false, liquid = ml, kcal = 0) {
   if (!ml) return
   const p = ensure(s)
   if (liquid > 0) {
+    p.gastric = Math.min(liquidLimit, (p.gastric ?? 0) + liquid)
+    if (kcal > 0) p.rich = Math.min(p.gastric, (p.rich ?? 0) + Math.min(liquid, kcal / 0.8))
     const before = intake(s)
     p.drinks = { day: day(s), ml: before + liquid }
     const extra = volume(p.drinks.ml) - volume(before)
@@ -84,10 +92,20 @@ function advance(s: State, h: number, cost: { base: number; cold: number }) {
   const rate = 46 + Math.max(0, cost.base - 95) * 0.65 + cost.cold * 0.3 + salt * 14 + protein * 10
   while (h > 0) {
     const dt = Math.min(h, 0.25)
+    const before = p.gastric ?? 0
+    const rich = p.rich ?? 0
+    const slower = rich * 2 ** (-dt / 0.75)
+    const remaining = (before - rich) * 2 ** (-dt * 4) + slower
+    if (slower >= 0.01) p.rich = slower
+    else delete p.rich
+    if (remaining >= 0.01) p.gastric = remaining
+    else delete p.gastric
+    const surplus = clip((p.pending - p.gap - buffer) / buffer)
+    const rush = (excessLiquid(before) - excessLiquid(remaining)) * surplus
     const absorbed = p.pending * (1 - Math.exp(-dt / 0.55))
     p.pending -= absorbed
     if (p.filtering) {
-      const filtered = p.filtering * (1 - Math.exp(-dt / 0.75))
+      const filtered = p.filtering * (1 - Math.exp(-(dt + rush / 2400) / 0.75))
       p.filtering -= filtered
       if (p.filtering < 0.001) delete p.filtering
       fill(s, filtered)
@@ -114,6 +132,8 @@ const record = Schema.Struct({
   gap: range(-buffer, limit),
   pending: range(0, 5000),
   recent: range(0, liquidLimit),
+  gastric: Schema.optional(range(0, liquidLimit)),
+  rich: Schema.optional(range(0, liquidLimit)),
   urge: Schema.optional(percent),
   filtering: Schema.optional(range(0, 700)),
   drinks: Schema.optional(
@@ -127,7 +147,13 @@ const isRecord = Schema.is(record)
 function valid(s: State) {
   if (s.thirst !== undefined && !isThirst(s.thirst)) return false
   const p = s.hydration
-  return p === undefined || (isRecord(p) && (!p.drinks || p.drinks.day <= day(s)))
+  return (
+    p === undefined ||
+    (isRecord(p) &&
+      (p.rich ?? 0) <= (p.gastric ?? 0) &&
+      (p.gastric ?? 0) <= p.recent &&
+      (!p.drinks || p.drinks.day <= day(s)))
+  )
 }
 export const Hydration = Object.freeze({
   advance,
@@ -137,6 +163,8 @@ export const Hydration = Object.freeze({
   valid,
   loss,
   fullness,
+  distension,
+  sloshing,
   tick,
   intake,
   parched,

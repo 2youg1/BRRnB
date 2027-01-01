@@ -49,7 +49,6 @@ type ClockRules<P> = Record<Hourly | Completion, { tick: Tick<P> }> & {
     integrate(s: WorldState, elapsed: number, load?: Motion): void
     tick(s: WorldState, physical: P, load?: Motion): void
     exhausted(s: WorldState): boolean
-    sleepHours: Reading
   }
   Workload: { log(s: WorldState, minutes: number, activity: string, load?: Motion): void; tick: Tick<P> }
   CabinAir: { advance(s: WorldState, elapsed: number, physical: P, aboard: boolean): void }
@@ -145,13 +144,10 @@ export function createClock<P extends ClockBase>(
       s.ending = 'hunger'
       s.failure = '连日没能吃饱，眼前一阵发黑，你在路边失去了意识。'
     }
-    if (rules.Physiology.exhausted(s)) {
+    if (!s.failure && rules.Physiology.exhausted(s)) {
       s.ending = 'fatigue'
-      s.failure = '连日欠下的睡眠再也补不回来，天旋地转间，你倒在了路边。'
-    }
-    if (!s.asleep && s.t - s.lastRest >= 64 * H && rules.Physiology.sleepHours(s) < 0.6) {
-      s.ending = 'fatigue'
-      s.failure = '在连续两夜没合眼之后，你倒在了路边。'
+      s.failure = '长时间缺觉后，你突然倒下，抢救无效。本局因猝死结束。'
+      note(s, '换班', s.failure)
     }
     if (!s.failure) rules.Complications.tick(s, physical)
   }

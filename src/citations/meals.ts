@@ -169,4 +169,18 @@ export const MealEvidence: readonly Citation[] = [
     '社会联系 陪伴 饮食',
     'n18 n24',
   ],
+  [
+    '一顿饭里的两种铁',
+    'https://ods.od.nih.gov/factsheets/Iron-HealthProfessional/',
+    '美国国立卫生研究院的资料介绍了血红素铁和非血红素铁。维生素 C 能促进后者的吸收，餐单不能代替化验。',
+    '饮食 储备',
+    'n04',
+  ],
+  [
+    '补钾与血压的试验综述',
+    'https://pubmed.ncbi.nlm.nih.gov/28024910/',
+    '这份综述分析了高血压人群补钾的试验。日常食物和试验剂量有区别，不能按香蕉根数推算个人血压。',
+    '饮食 饮水',
+    'n06',
+  ],
 ]

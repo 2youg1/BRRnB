@@ -38,7 +38,6 @@ type Dependencies = {
     zones: readonly (readonly [string, ...unknown[]])[]
     weather(s: State): { precip: unknown }
     issues(s: State): Issue[]
-    tired(s: State): boolean
   }
   WorldSeed: SeedApi
   Workload: { permitted(s: State, z: number): string }
@@ -460,7 +459,6 @@ export function createWorkshop(deps: Dependencies) {
     if (!q) return '这张工单找不到了。'
     if (s.workshopShift || busy(s) || s.job) return '手里的活还没交。'
     if (deps.Metabolism.locked(s)) return deps.Metabolism.stop(s)
-    if (deps.W.tired(s)) return '眼皮直打架，先歇一阵再摸工具。'
     const pain = deps.Workload.permitted(s, 6)
     if (pain) return pain
     if (receipts(s).some((r) => r.id === q.stamp)) return '这辆已经交车了。'

@@ -372,6 +372,7 @@ function dampAndRepeat() {
   repeat = act(repeat, 'reserve', required(order(repeat, 'fish')).id)
   repeat = act(repeat, 'load')
   if ((repeat.thirst ?? 0) >= 60) repeat = act(repeat, 'care', 'water')
+  assert.ok(W.tired(repeat))
   assert.equal(act(repeat, 'deliver').odor, 2)
 }
 

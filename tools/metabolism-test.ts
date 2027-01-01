@@ -229,10 +229,10 @@ function week() {
   rows[0].labels.push('伪造')
   assert.equal(M.chart(s)[0].labels.length, 1)
   const readings = M.observe(s)
-  assert.equal(readings.length, 12)
+  assert.equal(readings.length, 14)
   assert.deepEqual(
-    readings.slice(-2).map((r) => r.name),
-    ['游离糖', '饱和脂肪']
+    readings.slice(-4).map((r) => r.name),
+    ['游离糖', '饱和脂肪', '钾摄入', '铁摄入']
   )
   assert.ok(readings.every((r) => r.level >= 0 && r.level <= 4 && r.history.length === 7 && r.detail))
   assert.ok(M.strain(s) > 0 && M.restore(s) < 1)

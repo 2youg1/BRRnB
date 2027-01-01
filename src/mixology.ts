@@ -86,7 +86,6 @@ type Api = {
 type Services = {
   W: {
     seedAt: SeedApi['at']
-    tired(s: State): boolean
     forecast(s: State): { storm: boolean; low: number; sky: string }
   }
   Habits: {
@@ -483,7 +482,6 @@ export function createMixology(services: Services) {
       services.Habits.barIssue(s) ||
       (busy(s) ? '手上的活还没交。' : '') ||
       (services.Metabolism.locked(s) ? services.Metabolism.stop(s) : '') ||
-      (services.W.tired(s) ? '眼皮直打架，先去歇会儿。' : '') ||
       services.Workload.permitted(s, 'bar') ||
       (!ticket(s) ? '今晚三张单都齐了。围裙挂回老地方吧。' : '')
     )

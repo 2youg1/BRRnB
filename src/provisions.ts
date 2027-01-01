@@ -139,6 +139,8 @@ export function createProvisions(services: Services) {
         ...entry.nutrients,
         water: grams,
         salt: (entry.nutrients.salt * grams) / entry.grams,
+        potassium: (entry.nutrients.potassium * grams) / entry.grams,
+        iron: (entry.nutrients.iron * grams) / entry.grams,
         drink: (entry.nutrients.drink * grams) / entry.grams,
       },
     }

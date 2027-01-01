@@ -1,4 +1,4 @@
-import { clock, day, date as calendarDate, end } from './calendar.ts'
+import { clock, day, date as calendarDate, end, D, when } from './calendar.ts'
 import { htmlText } from './markup.ts'
 import type { WorldState as State } from './state'
 import type { GarageApi } from './garage'
@@ -95,6 +95,49 @@ export function createCoda(deps: Dependencies) {
       '</div></details>'
     )
   }
+  function review(s: State, k: Ending) {
+    if (k === 'spring' || k === 'lost') return ''
+    const rows: string[] = []
+    if (k === 'fatigue') {
+      const sleep = s.physio?.sleep
+      if (sleep?.length === 24 && s.physio?.at === s.t) {
+        const minutes = Math.round(sleep.reduce((a, h) => a + h, 0) * 60)
+        const breaks = s.history.filter((e) => e.at > s.t - D && e.title === '找长凳歇会儿').length
+        const seats = breaks ? '在长凳上歇了 ' + breaks + ' 次，' : ''
+        rows.push(
+          '最后 24 小时，' +
+            seats +
+            (minutes ? '按睡眠质量折算，有效睡眠约 ' + minutes + ' 分钟。' : '没有记到有效睡眠。')
+        )
+      }
+      const signs = s.history
+        .filter(
+          (e) =>
+            e.at < s.t &&
+            e.at >= s.t - 2 * D &&
+            ['少睡的几晚', '好几晚没歇够', '断了片刻', '胸口一阵乱跳'].includes(e.title)
+        )
+        .slice(-2)
+      for (const e of signs) rows.push(when(e.at) + '　' + e.title)
+      rows.push('下次在犯困时就收工，给接下来的几晚留足睡眠。短歇和咖啡只能暂时提神。')
+      rows.push('现实中不能按熬夜时长预测猝死。若突发胸痛或呼吸困难，应立即呼叫急救。')
+    } else if (k === 'hunger') {
+      rows.push('几天吃不够，体力会逐渐耗尽。下次出工前备一顿饭，手头紧时也可以找互助餐。')
+    } else if (k === 'frost') {
+      rows.push('持续受寒会使人动作迟缓、判断变差。下次手脚不听使唤时就进暖屋，别留在冷车里硬撑。')
+    } else if (k === 'air') {
+      rows.push('一氧化碳无色无味。下次避开有废气的货棚。现实中怀疑中毒，立刻到室外并呼叫急救。')
+    } else if (k === 'health' && !s.failure?.includes('酒精中毒')) {
+      rows.push('下次不适持续加重时，先停工去门诊。把最近的饮食、睡眠和症状一并告诉医生。')
+    } else {
+      rows.push('酒后把车留在原地，另找住处或搭车。喝水和短歇都不能保证安全驾驶。')
+    }
+    return (
+      '<section class="cd-review"><h2>回看这一程</h2>' +
+      rows.map((text) => '<p>' + htmlText(text) + '</p>').join('') +
+      '</section>'
+    )
+  }
   function view(s: State, ui: Ui) {
     const { act, I } = ui
     const k = key(s)
@@ -130,6 +173,7 @@ export function createCoda(deps: Dependencies) {
       '<p class="cd-cause">' +
       htmlText(detail || '') +
       '</p>' +
+      review(s, k) +
       book(s, ui) +
       actions +
       '</div></article>'
