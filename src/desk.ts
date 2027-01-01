@@ -9,13 +9,36 @@ type Rect = [number, number, number?, number?]
 type Ink = (color: string, ...rows: Rect[]) => void
 type Panel = (x: number, y: number, w: number, h: number, light: string, color: string, shade: string) => void
 const offices: Readonly<Record<string, (typeof inventory)[keyof typeof inventory]>> = inventory
+const impressions: Readonly<Record<string, string>> = {
+  bag: '卷紧点，塞车里。等活儿的时候能眯一觉。',
+  jacket: '左胸口，厂名比我的名字大得多。',
+  gloves: '掌心磨白的地方，正好是一个螺帽。',
+  scarf: '围严实了，能遮住厂名。',
+  tool: '扳手真沉。往车上一搁，心里就踏实了。',
+  liner: '裁宽了两指，铺车里得折进去。',
+  cloth: '以前专门擦车窗上的「招人」两个字。',
+  mesh: '剪掉四角，刚好能在车里铺平。',
+  cup: '洗了半天，「优秀员工」四个字还在。',
+  food: '搁最上头，别压扁了。中午就吃这个。',
+  meals: '两份饭，两双筷子。明天的也有了。',
+  heat: '留着暖手吧。上头还印着「公司关怀」。',
+  pouch: '这里面原来装着我的简历。',
+  bank: '还有一格绿灯。得把线往左掰着插。',
+  coin: '这把单放。走时拿它退五块钱押金。',
+  slip: '转寄事由一栏，我写了「工作调动」。',
+  curtain: '上次挂起来，工头以为车里没人。',
+  book: '翻到最后一页，早市那张图还在。',
+  towel: '有效期到明年。比我干得久。',
+  flask: '还是热的。路上渴了能喝两口。',
+} satisfies Record<keyof typeof inventory, string>
+
 export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (key: string) => string }) {
   const groups: Record<string, [string, number, number, string, string]> = {
-    locker: ['更衣柜', 13.1, 25, '挂钩上还剩一只空衣架。', '公用柜里，谁都挂过一件外套。'],
-    tools: ['工具柜', 13, 48, '最里头那颗螺丝，六年也没配上螺母。', '共用的工具，领用簿已经撤了。'],
-    desk: ['工位桌面', 53, 72, '面包屑还在排队等着下班。', '今天的早饭，在等你签收。'],
-    drawer: ['右手抽屉', 83.5, 84, '终于能一次拉到底了。', '先抬一下，再拉。桌子有它的规矩。'],
-    box: ['公用纸箱', 90, 44, '纸箱压扁后，正好能塞进车里。', '总务把剩下的东西堆在一处了。'],
+    locker: ['更衣柜', 13.1, 25, '挂钩上还剩一只空衣架。', '夜班共用的。谁先下班，谁先挑。'],
+    tools: ['工具柜', 13, 48, '最里头那颗螺丝，六年也没配上螺母。', '领用簿撤了。总务说，谁先拿就归谁。'],
+    desk: ['工位桌面', 53, 72, '桌上只剩一点面包屑。', '桌上这些，原本是留着加班的。'],
+    drawer: ['右手抽屉', 83.5, 84, '终于能一次拉到底了。', '先抬一下，再拉。我平时把钥匙和单子都往这儿塞。'],
+    box: ['公用纸箱', 90, 44, '纸箱压扁后，正好能塞进车里。', '箱盖上写着「自取」，底下又补了一句「别抢」。'],
   }
   const ice = '#a3e6e5',
     mint = '#54bcb2',
@@ -303,11 +326,17 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
       '</svg>'
     return (staffArt[i] = { avatar, body: behind + front + torso })
   }
-  function staff(s: State) {
+  function packing(s: State) {
     const list = W.coworkers?.(s) || []
     const gone = new Map(list.filter((p) => p.taken).map((p) => [p.key, p]))
     const next = list.filter((p) => !p.taken && p.left > 0).sort((a, b) => a.left - b.left)[0]
-    return { gone, next, list }
+    const left = officeLeft(s)
+    const remaining = (key: string) => !s.items[key] && !gone.has(key)
+    const fits = (key: string) => offices[key][2] <= left
+    const finish = Object.keys(offices).some((k) => remaining(k) && fits(k))
+      ? ''
+      : '来不及再搬了。封箱，交钥匙吧。'
+    return { gone, next, list, left, remaining, fits, finish }
   }
   function colleagues(list: Peer[], next?: Peer) {
     const spots: [number, number, number, number][] = [
@@ -440,10 +469,9 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
     '<path fill="#fcb861" d="M9 11h25l6 4H16zM2 3h11l5 4H6zM30 7l4-4h7l-3 4z"/>' +
     '<path fill="#f6dc9b" d="M9 11h26v1H9zm11 4h6v6h-1v-1h-3v1h-2zM3 3h10v1H3zM12 16h1v11h-1z"/>' +
     '<path fill="#69422e" d="M29 23h5v1h-5zm0 2h5v1h-5z"/></svg>'
-  function view(s: State, ui: Ui) {
-    const left = officeLeft(s)
+  function view(s: State, ui: Ui, portrait: () => string) {
     const packed = claimed(s)
-    const { list, gone, next } = staff(s)
+    const { list, gone, next, left, remaining, fits, finish } = packing(s)
     const urgent = left <= 12
     const max = officeClosing - officeStart
     const style =
@@ -469,10 +497,10 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
     const sign = (key: string, index: number) => {
       const [label, x, y] = groups[key]
       const slots = entries(key)
-      const open = slots.filter(([k]) => !s.items[k] && !gone.has(k))
-      const available = open.filter(([, v]) => v[2] <= left)
+      const open = slots.filter(([k]) => remaining(k))
+      const ready = open.filter(([k]) => fits(k))
       const empty = !open.length,
-        late = !empty && !available.length
+        late = !empty && !ready.length
       const reach = next?.group === key
       const taken = slots.filter(([k]) => gone.has(k)).length
       const marks = slots
@@ -484,7 +512,7 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
         )
         .join('')
       const suffix =
-        (empty ? '取空了' : late ? '时间不够' : available.length + ' 件能带走') +
+        (empty ? '取空了' : late ? '时间不够' : ready.length + ' 件能带走') +
         (taken ? '，同事已取走 ' + taken + ' 件' : '') +
         (reach ? '，' + next.name + '在翻找' : '')
       const count = empty && taken ? '—' : empty ? Icon('check') : late ? Icon('clock') : index + 1
@@ -536,6 +564,14 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
       '</div>'
     const bench =
       '<div class="dsk-bench">' + parcel + sign('desk', 2) + sign('drawer', 3) + sign('box', 4) + '</div>'
+    const last = packed.at(-1)
+    const thought =
+      finish ||
+      (urgent
+        ? '总务开始收钥匙了。再拿一件，还是封箱？'
+        : last
+          ? impressions[last]
+          : '趁着收拾东西，赶快抓点有用的走。')
     return (
       '<section class="officearea dsk-floor' +
       (urgent ? ' dsk-urgent' : '') +
@@ -544,18 +580,27 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
       '">' +
       wall +
       bench +
-      '</section>'
+      '</section><div class="officefoot"><div class="speech">' +
+      portrait() +
+      '<span><small>享平　／　' +
+      packed.length +
+      ' 件已装箱</small>' +
+      thought +
+      '</span></div><div class="leave">' +
+      ui.act('nav:items', '离职箱 ' + Icon('box'), 'glass') +
+      ui.act('leave', '封箱离开 ' + Icon('arrow'), 'gold') +
+      '</div></div>'
     )
   }
   function drawer(s: State, ui: Ui, group: string) {
     if (!Object.hasOwn(groups, group)) group = 'locker'
     const [label, , , empty, line] = groups[group]
     const slots = entries(group)
-    const left = officeLeft(s)
-    const peers = staff(s)
+    const peers = packing(s)
+    const { left, finish } = peers
     const next = peers.next?.group === group ? peers.next : null
-    const remaining = slots.filter(([key]) => !s.items[key] && !peers.gone.has(key))
-    const useful = remaining.filter(([, v]) => v[2] <= left)
+    const remaining = slots.filter(([key]) => peers.remaining(key))
+    const useful = remaining.some(([key]) => peers.fits(key))
     const packed = claimed(s)
     const reach = next
       ? next.name +
@@ -563,10 +608,14 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
         offices[next.key][0] +
         '。'
       : ''
-    const message = !remaining.length ? empty : !useful.length ? '这几件都来不及了。看看别处。' : reach || line
-    const span = packed.length ? offices[packed[packed.length - 1]][2] : 0
-    const passes = peers.list
-      .filter((p) => p.taken && p.left > -span)
+    const last = packed.at(-1)
+    const span = last ? offices[last][2] : 0
+    const recent = peers.list.filter((p) => p.taken && p.left > -span)
+    const peer = last && offices[last][3] === group && recent.at(-1)
+    const missed = peer ? '一转身，' + peer.name + '已经拿走了' + offices[peer.key][0] + '。' : ''
+    const message =
+      finish || (!remaining.length ? empty : !useful ? '这几件都来不及了。看看别处。' : reach || missed || line)
+    const passes = recent
       .map((p, i) => {
         const text = p.name + '从' + groups[p.group][0] + '拿走了' + offices[p.key][0]
         return (
@@ -619,7 +668,8 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
           '</span><b>' +
           minutes +
           '<small> 分</small></b></span>'
-        const copy = '<strong>' + name + '</strong><span class="dsk-detail">' + detail + '</span>'
+        const description = s.items[key] ? '“' + impressions[key] + '”' : detail
+        const copy = '<strong>' + name + '</strong><span class="dsk-detail">' + description + '</span>'
         const call =
           '<span class="dsk-call"><small>' + (gone || late ? '' : time) + '</small><b>' + status + '</b></span>'
         const attr =
@@ -632,7 +682,7 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
           'aria-label="' +
           name +
           '，' +
-          detail +
+          description +
           ' 搬运 ' +
           minutes +
           ' 分钟。' +
@@ -655,7 +705,7 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
       '</span><div><small>离职箱</small><b>' +
       packed.length +
       ' 件</b></div><div class="dsk-queue">' +
-      (trail || '<span>轻轻放，底下只贴了一条胶带。</span>') +
+      (trail || '<span>先看看。装箱才花时间。</span>') +
       '</div></div>'
     const time =
       '<div class="dsk-strip" aria-live="polite"><span><b>' +
@@ -670,7 +720,7 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
     const echo = passes
       ? '<template class="dsk-passes"><span class="dsk-echo" role="status">' + passes + '</span></template>'
       : ''
-    const info = '<div class="dsk-quote"><i></i>' + message + '</div>' + echo
+    const info = '<div class="dsk-quote" role="status"><i></i>' + message + '</div>' + echo
     const result =
       '<section class="dsk-case dsk-' +
       group +
@@ -690,7 +740,7 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
   function seal(s: State) {
     const keys = claimed(s)
     const list = keys.map((k) => '<li>' + icon(k) + '<span>' + offices[k][0] + '</span></li>').join('')
-    const empty = '<p class="dsk-none">箱子还是空的。</p>'
+    const empty = '<p class="dsk-none">箱子还是空的。真要空着手走？</p>'
     const key = keys.includes('coin') ? '<p class="dsk-refund">退柜钥匙交给总务，退押金 ¥5。</p>' : ''
     return (
       '<section class="dsk-seal"><p class="dsk-count">' +
@@ -704,7 +754,7 @@ export function createDesk({ W, Icon }: { W: Pick<World, 'coworkers'>; Icon: (ke
       ' 分钟</time></p>' +
       (list ? '<ul aria-label="即将带走">' + list + '</ul>' : empty) +
       key +
-      '<p class="dsk-final"><span>交回工位钥匙后，</span><span>没装箱的东西就取不回了。</span></p></section>'
+      '<p class="dsk-final"><span>十点交回工位钥匙，</span><span>没装箱的东西就取不回了。</span></p></section>'
     )
   }
   function depart(still: boolean) {

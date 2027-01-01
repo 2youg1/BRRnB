@@ -11,6 +11,8 @@ import type { AIAccountApi } from './ai-account'
 import type { Freight } from './work-state'
 import type { Good } from './grocer-state'
 import { Hydration } from './hydration.ts'
+import { moveLabel } from './handling.ts'
+import { reachableFlask } from './luggage.ts'
 import { Icon } from './icons.ts'
 type Choice = (id: string, label: string) => string
 type Demo = (s: State, pick: string | undefined, choice: Choice) => string[]
@@ -20,6 +22,8 @@ type Dependencies = {
   Trades: TradesApi
   Provisions: ProvisionsApi
   AIAccount: AIAccountApi
+  Garage: { model(s: State): string }
+  Parking: { summary(s: State): string }
   W: { zones: readonly (readonly [string, ...unknown[]])[]; orders(s: State): Freight[] }
   Aisle: { art(item: Good): string }
   Cargo: { own(s: State): string }
@@ -28,66 +32,76 @@ type Dependencies = {
 
 export function createFirstNight(deps: Dependencies) {
   const pages: [string, string, string, Demo][] = [
-    ['认认路', 'phone', '地图 → 选街区　手机 → 问津', orient],
+    ['认认路', 'phone', '地图 → 选街区　街边 → 看本区', orient],
     ['赚第一笔', 'street', '街边 → 今日工单', work],
     ['逛便利店', 'street', '街边 → 街坊采买 → 小卖部', shop],
     ['吃饭喝水', 'pack', '随身 → 食袋与日用', eat],
     ['找公厕', 'street', '街边 → 街边公厕', toilet],
     ['旧货交易', 'street', '东站广场或红砖里 → 街边 → 旧货市场', trade],
-    ['布置车厢', 'truck', '货厢 → 铺开过夜 / 收起铺盖', arrange],
-    ['找地方睡', 'night', '睡觉 → 定好闹钟 → 选落脚处', sleep],
+    ['布置车厢', 'truck', '货厢 → 工具袋 / 行车簿', arrange],
+    ['找地方睡', 'night', '睡觉 → 选时长 → 选落脚处', sleep],
   ]
   const product = (id: string) => {
     const item = required(deps.Provisions.item(id))
     return deps.Aisle.art(item) + '<span>' + item.name + '</span>'
   }
   function orient(s: State, pick: string | undefined, choice: Choice) {
+    const car = deps.Garage.model(s) !== 'none'
     return [
-      '先坐好，暖暖手。咱们只拿今天举个例子，去哪儿、怎么过，都听你的。',
+      car
+        ? '先看看车还能停多久。点「街边」，往下翻到「停车」，临停和夜泊分开算。'
+        : '点「街边」看附近的店。想去远一点的地方，先在地图上点街区看路程。',
       choice('map', Icon('pin') + deps.W.zones[s.loc][0]) +
+        (car ? choice('parking', Icon('truck') + '停车') : '') +
         choice('wallet', Icon('wallet') + '钱包') +
         choice('ask', Icon('phone') + '问津'),
       pick === 'map'
-        ? '在地图上切换招工、饭摊或泊位，点街区看车程和路耗。出发前再看一眼天气。'
-        : pick === 'ask'
-          ? '手机 → 问津，问我「附近有超市吗？」在答复里点「标在地图」。发消息要花时间和电量。'
-          : pick === 'wallet'
-            ? '点上方余额，分清手里的现钞、手机里的钱和还没到账的工钱。点气温看天气。'
-            : '点街区看路线，确认后再出发。' +
-              (deps.AIAccount.countdown(s)
-                ? '不认路就问我。手机上的倒计时，就是我今晚还能陪你的时间。'
-                : '想问路，打开问津，选一位已订阅的助手。'),
+        ? '带「在此」的地方就是你脚下这条街。点别的街区只看路线，选好再出发。'
+        : pick === 'parking'
+          ? deps.Parking.summary(s)
+          : pick === 'ask'
+            ? '打开「手机 → 问津」，点「找超市」填好问题。发送要花时间和电量。收到地址，点「标在地图」。'
+            : pick === 'wallet'
+              ? '点右上角的余额。现钞和电子余额分开记，工钱还没到账就去翻「随车票夹」。'
+              : '在地图上切换「招工」「饭摊」「泊位」比价。小屏先点「更多」。' +
+                (deps.AIAccount.countdown(s)
+                  ? '手机上的倒计时是我的订阅，今晚零点到期。'
+                  : '想问路，打开问津，选一位已订阅的助手。'),
     ]
   }
   function work(s: State, pick: string | undefined, choice: Choice) {
     const list = deps.W.orders(s).filter((j) => j.from === s.loc && !j.pro)
     const local = list.find((j) => !j.count)
     const haul = list.find((j) => j.count)
-    const job = pick === 'haul' ? haul : local
+    const job = pick === 'haul' ? haul : pick === 'local' ? local : undefined
     const quote = job && deps.Trades.freight(s, job)
-    const pay = quote ? '预计净增 ¥' + quote.net + (pick ? '，' + quote.payday : '') + '。' : ''
+    const pay = quote ? '预计净增 ¥' + quote.net + '，' + quote.payday + '。' : ''
     return [
-      '先看工钱是现结，还是过几天到账。想在附近挣一笔，可以挑写着「现场」的活。',
-      choice('local', Icon('list') + (local?.name || '现场班')) +
-        choice('haul', Icon('truck') + (haul?.name || '跑货运')),
+      (deps.Garage.model(s) !== 'none' ? '「今日工单」在停车栏下面。' : '在「街边」往下翻到「今日工单」。') +
+        '写着「现场」就留在本区干，写着几笼就得开车送。',
+      choice('local', Icon('list') + (local?.name || '现场示例')) +
+        choice('haul', Icon('truck') + (haul?.name || '货运示例')),
       pay +
         (pick === 'haul'
-          ? '看垫付和结算日，留单后验厢装货，按路线送到再交付。'
-          : '留单 → 到场登记 → 开工。照工牌做完手上的活，再看钱包。'),
+          ? (job?.cost ? '要先垫 ¥' + job.cost + '。' : '') + '留单后去装货台验厢，装好再出发。'
+          : pick === 'local'
+            ? '「留单」只占个名额。到了地方，点「到场登记」，再点「开工」。'
+            : '点开工单，先看「预计到账」。明天才到的钱，今晚付不了车位费。'),
     ]
   }
   function shop(s: State, pick: string | undefined, choice: Choice) {
     const meal = required(deps.Grocer.quote(s, 'shop', 'b19'))
     const water = required(deps.Grocer.quote(s, 'shop', 'v01'))
+    const lunch = s.items.food ? '你带了红豆面包。' : s.meals ? '你还有便当。' : ''
     return [
-      '便利店就在这条街。提个手篮，用货架索引找饭和水，拖进篮子就行。',
+      (lunch ? lunch + '缺什么再买。' : '') + '进店点「提手篮」，输入品名查货。货架亮了就点开，把东西拖进篮子。',
       choice('meal', product(meal.id) + '¥' + meal.price) +
         choice('water', product(water.id) + '¥' + water.price),
       pick === 'meal'
-        ? '点包装能看日期。红签便宜，得早点吃完。去收银台排队，拿起商品、翻到条码那一面。'
+        ? '点饭盒看日期。红签那盒便宜，标期也短。想放几天，可以「拿后排」。'
         : pick === 'water'
-          ? '瓶子也要扫。条码划过红线，装袋，核对金额后用现钞或付款码结账，提袋出店。'
-          : '去收银台排队。每件都要拿起、翻到条码面、扫过红线、装袋。付款后提袋出店。',
+          ? '在「查货」旁输入「小瓶纯净水」。拿错了就点手篮，再点那瓶水放回去。'
+          : '去收银台选队伍。拿起一件，看不到条码就点「翻面」。扫条码、装袋，付完钱再「提袋出店」。',
     ]
   }
   function waterAmount() {
@@ -95,21 +109,26 @@ export function createFirstNight(deps: Dependencies) {
     return deps.Metabolism.milliliters({ ...bottle, nutrients: required(bottle.nutrients) })
   }
   function eat(s: State, pick: string | undefined, choice: Choice) {
-    const packed = s.items.food ? '你还装了面包，先吃那个也行。' : s.meals ? '你车上也有便当。' : ''
+    const packed = [s.items.food && '「吃面包」', s.meals && '「打开便当」'].filter(Boolean).join('或')
     return [
-      '结了账，饭还在袋子里。点开饭盒，吃完再拧开水瓶。' + packed,
+      (packed ? '点「随身」，在外袋选' + packed + '。' : '结完账还没吃上饭呢。点「随身」，翻到「食袋与日用」。') +
+        (reachableFlask(s)?.sips
+          ? '壶里还有水，点「保温壶」再选「拧开保温壶」。'
+          : packed
+            ? '买来的吃喝在「食袋与日用」里。'
+            : ''),
       choice('meal', product('b19')) + choice('water', product('v01')),
       pick === 'meal'
         ? '打开饭盒的详情，选「打开便当」。出门前看一眼标期，先吃快到期的那盒。'
         : pick === 'water'
           ? '点水瓶，再点「喝 ' + waterAmount() + ' mL」。没带水也能到街边的公共饮水点接。'
-          : '点饭盒，选「打开便当」。再点水瓶，选要喝的那一份。地图上点面包或水杯，也能找吃喝。',
+          : '回到地图，点面包看有什么能吃，点水杯找水喝。小屏上先点身体状况那一栏。',
     ]
   }
   function toilet(s: State, pick: string | undefined, choice: Choice) {
     const { fee, minutes } = Hydration.toilet
     return [
-      '……这个也要我说吗？每条街都有公厕，回「街边」找就行。口袋里留两块钱。',
+      '每条街都有公厕。没带零钱也行，闸机认付款码。',
       choice('hook', Icon('pack') + '挂包') +
         choice('fare', Icon('wallet') + '备 ¥' + fee) +
         choice('gate', '推闸' + Icon('arrow')),
@@ -118,37 +137,64 @@ export function createFirstNight(deps: Dependencies) {
         : pick === 'fare'
           ? '选零钱或付款码，再点黄槽。闸还没推开，点一次黄槽就能取回。'
           : pick === 'gate'
-            ? '推闸才扣 ¥' + fee + '，用时 ' + minutes + ' 分钟。洗好手，别忘了拿包。'
-            : '把包挂在空钩上，零钱或付款码对准黄槽，再推闸。开车送货前先去一趟吧。',
+            ? '推闸才扣 ¥' + fee + '，用时 ' + minutes + ' 分钟。出来依次点皂液、水嘴、暖风，拿包出门。'
+            : '把包挂在空钩上，零钱或付款码对准黄槽，再推闸。出来记得取包。',
     ]
   }
   function trade(s: State, pick: string | undefined, choice: Choice) {
     return [
-      '车里缺东西，去旧货市场看看也行。卖家说「九成新」，我建议你亲眼看一眼。',
+      '看中一件旧货，先看摊在哪儿。东站约的人，去红砖里可等不到。',
       choice('buy', Icon('box') + '买件旧货') + choice('sell', Icon('wallet') + '卖掉闲置'),
       pick === 'buy'
-        ? '早六点到晚十点能联系卖家。记下见面的街区和时间，带上验货费再出发。'
+        ? '早六点到晚十点能联系卖家。「九成新」是卖家自己写的，验货另收费。'
         : pick === 'sell'
-          ? '把能收的物件带到秤前，先看成色、净收和结算方式，愿意再卖。'
-          : '点「联系卖家」，按约定的时间去摊位看货。验货另收费，看好再交接。',
+          ? '从右边的包里挑一件，解开搭扣放上秤。拖游砣，让指针回到绿线，再压秤闩。'
+          : '买东西先点「联系卖家」，记下见面时间。想卖东西就到摊前，交货前看清「净收」。',
     ]
   }
   function arrange(s: State) {
+    if (s.parking?.hold)
+      return ['车还留在停车场。', Icon('truck'), '点「货厢」查停车场的位置，回原街区补缴取车。']
+    if (deps.Garage.model(s) === 'none')
+      return ['车不在手边，先看看寄存的东西。', deps.Cargo.own(s), '今晚想找间房，去「睡觉」查附近空房。']
+    const bed = s.loaded
+      ? '货还在车上，等卸完再挪铺盖。'
+      : s.bed === 'removed'
+        ? '车里没铺盖。今晚要睡车里，停稳后选「放倒座椅」。'
+        : s.bed === 'roll'
+          ? '睡袋还卷着呢。白天拉货要留出过道，晚上停好车再铺也行。'
+          : '铺盖和货笼得挤同一块地板。要装货，先看看尾门那头留了多宽。'
     return [
-      '从「我的货厢」看车。图左是车头，右边是尾门。',
+      bed,
       '<div class="fn-van">' + deps.Cargo.own(s) + '</div>',
-      '地板上的一道刻线是二十厘米。',
+      s.bed !== 'removed' && !s.loaded
+        ? '点「工具袋」，在寝具旁选「' + moveLabel(s, 'bed') + '」。点「行车簿」看车厢尺寸。'
+        : '进货厢点「行车簿」看尺寸。图左是车头，右边是尾门。',
     ]
   }
   function sleep(s: State, pick: string | undefined, choice: Choice) {
+    const car = deps.Garage.model(s) !== 'none'
+    const alarm = choice('alarm', Icon('clock') + '闹钟')
+    const duration = '「90 分钟」是睡多久。想睡到自己醒，就选「自然醒」。安顿和入睡还要另留时间。'
+    if (!car)
+      return [
+        '车不在手边。点「睡觉」，往下翻到「附近空房」。',
+        alarm,
+        pick === 'alarm' ? duration : '空房按路程远近排。点开看路线，到了再去前台办入住。',
+      ]
     return [
-      '点气温看看夜里有多冷，再定闹钟。车位费不含供暖。没铺盖，放倒座椅也能歇。',
-      choice('alarm', Icon('clock') + '90 分钟') + choice('park', Icon('truck') + '车内泊位'),
+      '点气温看夜里的预报。车位费不含供暖。' +
+        (s.heat && (s.packUntil ?? 0) <= s.t
+          ? '带了暖贴，可以选「泊位 · 自备暖贴」。'
+          : '想住屋里，留意宿舍回执上哪天才能入住。'),
+      alarm + choice('park', Icon('truck') + '倒车') + choice('bed', Icon('night') + '躺下'),
       pick === 'park'
-        ? '车尾朝下，盯着两道黄虚线倒车。车身摆直就回正，进线后拉手刹，再选铺盖或座椅。'
-        : pick === 'alarm'
-          ? '「90 分钟」是小睡，也可以选自然醒。先看好明早的工单，留点赶路时间。'
-          : '选车位，倒进白线，摆正拉手刹。安顿好再确认躺下。……明早，先给自己找口热的。',
+        ? '点白线里的空位。红尾灯朝下，沿两道黄虚线倒车。车身摆直就回正，车头也进线后拉手刹。'
+        : pick === 'bed'
+          ? '停稳后安顿铺盖或放倒座椅，再选枕头朝哪边。最后核对费用，确认躺下才付钱。'
+          : pick === 'alarm'
+            ? duration
+            : '想睡车里，先看泊位收多少钱。选好泊位，倒车入线，拉手刹，再安顿铺盖。',
     ]
   }
   function view(s: State, key: string, { act }: { act: (...args: string[]) => string }) {
@@ -188,13 +234,15 @@ export function createFirstNight(deps: Dependencies) {
       '</div><p role="status">' +
       hint +
       '</p></section>' +
-      '<p class="fn-note">点按看示例 · 不扣钱，不走时' +
+      '<p class="fn-note">' +
+      (page === 6 ? '车厢预览' : '点选项看示例') +
+      ' · 不花钱，不占时间' +
       (!next ? ' · 设置里可重看' : '') +
       '</p>'
     const tail =
       '<footer>' +
       (page ? act('guide:' + (page - 1), Icon('back') + '上一步', 'fn-prev') : '') +
-      act(next ? 'guide:' + (page + 1) : 'close', (next ? next[0] : '我自己来') + Icon('arrow'), 'fn-next gold') +
+      act(next ? 'guide:' + (page + 1) : 'close', (next ? next[0] : '回到地图') + Icon('arrow'), 'fn-next gold') +
       '</footer>'
     return { title: '第一夜 · ' + title, header, body, tail }
   }

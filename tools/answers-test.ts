@@ -43,6 +43,26 @@ function record(s: WorldState, question: string, id = '', history: Parameters<ty
   return { at: s.t, end: s.t, id: r.id, chat: r.chat, answer: r.text, question }
 }
 {
+  const s = base()
+  const old = structuredClone(s)
+  const start = ask(s, '我现在该干嘛？')
+  assert.match(start.text, /街边.*停车.*今日工单/)
+  assert.doesNotMatch(start.text, /吃面包/)
+  for (const q of ['附近哪里有工作？', '怎么接单', '我想赚钱']) {
+    const work = ask(s, q)
+    assert.match(work.text, /留单.*到场登记.*开工/)
+    assert.equal(work.links[0].go, 'nav:area:' + s.loc)
+  }
+  for (const q of ['今晚睡哪儿？', '车里怎么睡', '我想在车上睡觉，怎么做？'])
+    assert.match(ask(s, q).text, /泊位.*手刹.*放倒座椅.*枕头/)
+  assert.deepEqual(s, old)
+  s.items.food = true
+  s.bed = 'roll'
+  assert.match(ask(s, '我饿了').text, /外袋.*吃面包/)
+  assert.equal(ask(s, '怎么吃面包').links[0].go, 'nav:items')
+  assert.match(ask(s, '我该怎么铺睡袋？').text, /货厢.*工具袋.*铺开寝具/)
+}
+{
   const s = base(),
     old = structuredClone(s)
   for (const [name, id] of [

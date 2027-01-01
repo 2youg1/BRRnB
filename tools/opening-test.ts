@@ -1,5 +1,6 @@
 import type { WorldState as State, WorldCommand } from '../src/core'
 import { runtime } from './game.ts'
+import { act } from '../src/ui-kit.ts'
 import assert from 'node:assert/strict'
 import { jsonCopy as clone, rawStep, required } from './service.ts'
 
@@ -122,9 +123,20 @@ for (const [key, [name, , minutes]] of Object.entries(W.offices)) {
   else assert.equal(car.items[key], true)
   if (key === 'flask') assert.equal(required(car.flask).sips, 1)
   if (key === 'curtain') assert.ok(car.curtain)
+  if (key === 'food') assert.match(runtime.FirstNight.view(car, 'guide:3', { act }).body, /外袋选「吃面包」/)
+  if (key === 'flask') assert.match(runtime.FirstNight.view(car, 'guide:3', { act }).body, /拧开保温壶/)
+  if (key === 'heat') assert.match(runtime.FirstNight.view(car, 'guide:7', { act }).body, /泊位 · 自备暖贴/)
   checked.add(key)
 }
 assert.equal(checked.size, 20)
+let lastTrip = play(W.begin(2030), 'opening', 'skip')
+for (const key of ['bag', 'jacket', 'cup', 'food', 'coin']) lastTrip = play(lastTrip, 'take', key)
+assert.equal(W.officeLeft(lastTrip), 4)
+assert.match(
+  runtime.Desk.view(lastTrip, { act }, () => ''),
+  /来不及再搬了/
+)
+assert.match(runtime.Desk.drawer(lastTrip, { act }, 'desk')[1], /来不及再搬了/)
 let full = desk
 for (const key of ['bag', 'tool', 'cup', 'food']) full = play(full, 'take', key)
 assert.equal(W.officeLeft(full), 0)
