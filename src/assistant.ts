@@ -278,7 +278,7 @@ export function createAskDesk(deps: Dependencies) {
     return '<span class="qd-subject">' + art + deps.htmlText(label(id)) + '</span>'
   }
   const banPicture = () =>
-    '<figure class="qd-meme"><img alt="大小姐从门边探头，眯起眼睛" src="art/assistant-ban.png"><figcaption>喂喂喂，你这家伙，<br>刚才输入的是中国文字对吧？</figcaption></figure>'
+    '<img class="qd-meme" src="art/assistant-ban.png" alt="大小姐从门边探头，眯起眼睛说「喂喂喂，你这家伙，刚才输入的是中国文字对吧？」">'
   const suspended = 'Your account has been suspended'
   const envelope = stroke('M3 5h18v14H3zM3 6l9 7 9-7')
   const sendAppeal = (thread: Thread) =>
@@ -322,7 +322,7 @@ export function createAskDesk(deps: Dependencies) {
       const sent =
         thread.sent === undefined
           ? ''
-          : '<div class="qd-sent" lang="zh-Hans"><b>申诉已发送</b><time>' +
+          : '<div class="qd-sent" tabindex="-1" lang="zh-Hans"><b>申诉已发送</b><time>' +
             when(thread.sent) +
             '</time><p>我只是问你们为什么抢我的工作，没让你们把账号也一块儿拿走。</p><p>麻烦转人工。如果还有的话。</p><p>享平</p></div>'
       const received = message(

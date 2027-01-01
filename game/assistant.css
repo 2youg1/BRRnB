@@ -973,11 +973,10 @@
   width: 15px;
 }
 .qd-meme {
-  position: relative;
+  display: block;
   width: 100%;
+  aspect-ratio: 1;
   margin: 0 auto;
-  overflow: hidden;
-  container-type: inline-size;
   background: #432937;
 }
 .qd-log .qd-meme {
@@ -985,27 +984,6 @@
   border-radius: 14px;
   margin-block: 6px 12px;
   box-shadow: 0 0 0 1px #ffc59170;
-}
-.qd-meme img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  image-rendering: pixelated;
-}
-.qd-meme figcaption {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 10% 0 3%;
-  background: linear-gradient(transparent, #190f1d99);
-  text-align: center;
-  white-space: nowrap;
-  color: #fff;
-  font:
-    bold 6.9cqw/1.33 'Fusion Pixel SC',
-    sans-serif;
-  -webkit-text-stroke: 0.9cqw #20111a;
-  paint-order: stroke fill;
-  text-shadow: 0 0.9cqw #150910;
 }
 #account-alert:not(:empty) {
   position: fixed;

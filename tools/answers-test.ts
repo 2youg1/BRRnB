@@ -212,11 +212,23 @@ function record(s: WorldState, question: string, id = '', history: Parameters<ty
     assert.notEqual(r.text, ask(s, q, id, [], 'c').text)
   }
   for (const k of ['m', 'c']) {
+    const unknown = ask(s, 'tibo什么时候reset', '', [], k)
+    assert.ok(!unknown.chat)
+    assert.match(unknown.text, /查不到.*重置时间/)
+    assert.doesNotMatch(unknown.text, /06:00/)
+    const follow = ask(s, unknown.suggestions[0], '', [], k)
+    assert.ok(!follow.chat)
+    assert.match(follow.text, /06:00.*合在一起/)
+    assert.match(ask(s, '聊天次数何时 RESET？', '', [], k).text, /06:00/)
+    assert.ok(ask(s, '在吗？', '', [], k).chat)
     const h = [record(s, '讲个故事', '', [], k)]
     h.push(record(s, '后来呢？', '', h, k))
     h.push(record(s, '接着说', '', h, k))
     assert.ok(h.every((v) => v.chat))
     assert.equal(new Set(h.map((v) => v.answer)).size, 3)
+    const missed = ask(s, '月兔几时回来？', '', h, k)
+    assert.ok(!missed.chat)
+    assert.match(missed.text, /没听明白/)
   }
   const h = [record(s, '进口火鸡面辣不辣？')]
   assert.equal(ask(s, '那能放多久？', '', h).id, 'n02')
@@ -229,7 +241,7 @@ function record(s: WorldState, question: string, id = '', history: Parameters<ty
   assert.match(ask(s, '还有几份待提货订单？', 'n01').text, /没有待签收/)
   assert.equal(
     (Reflect.apply(ask, undefined, [s, '<script>', '', 'invalid']) as ReturnType<typeof ask>).chat,
-    true
+    false
   )
   assert.equal(ask(s, '这是什么？', '__proto__').id, '')
 }
