@@ -1,3 +1,4 @@
+import { createProjectLinks } from './project-links.ts'
 import type { WorldState as State } from './state'
 import type { GarageApi } from './garage'
 import type { MotorpoolApi } from './motorpool'
@@ -521,7 +522,7 @@ export function createMasthead(deps: Dependencies) {
   })()
   const arrow =
     '<svg class="mh-arrow" viewBox="0 0 13 16" aria-hidden="true"><path fill="currentColor" d="M0 0h5v2h3v2h2v2h2v4h-2v2H8v2H5v2H0v-3h3v-2h2V9h2V7H5V5H3V3H0Z"/></svg>'
-  const project = 'href="https://github.com/2youg1/BRRnB" target="_blank" rel="noopener noreferrer"'
+  const project = createProjectLinks()
   let active: { data: ReturnType<typeof scene>; save: Save } | null = null
   function view(saved: Save, { act, I }: Ui) {
     const m = active && active.save === saved ? active.data : scene(saved)
@@ -576,13 +577,7 @@ export function createMasthead(deps: Dependencies) {
       keys +
       '</nav></div>' +
       settings +
-      '<nav class="mh-project" aria-label="GitHub 仓库">' +
-      '<a class="mh-star" ' +
-      project +
-      '><span aria-hidden="true">★</span> 给项目点点 Star</a>' +
-      '<a class="mh-latest" ' +
-      project +
-      '>获取最新版 <span aria-hidden="true">↗</span></a></nav>' +
+      project.links() +
       '<footer class="mh-stamp"><div class="mh-footer"><div class="mh-position">' +
       I('pin') +
       '<b>上南泽市</b><i></i><span>' +
@@ -631,6 +626,6 @@ export function createMasthead(deps: Dependencies) {
     art.style.removeProperty('--mh-focus')
     for (const name of ['plate', 'printing', 'night']) art.removeAttribute('data-' + name)
   }
-  return Object.freeze({ scene, view, mount, clear, current: () => active?.data })
+  return Object.freeze({ scene, view, mount, clear, bind: project.bind, current: () => active?.data })
 }
 export type MastheadApi = ReturnType<typeof createMasthead>

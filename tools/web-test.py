@@ -1,5 +1,6 @@
 import functools
 import http.server
+import json
 import os
 import shutil
 import tempfile
@@ -202,6 +203,7 @@ def check(*suites, history=False):
 
 
 def test_masthead(browser, base, _work):
+    version = 'v' + json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
     for mode in ("normal", "reduce", "still"):
         page = browser.new_page(reduced_motion="reduce" if mode == "reduce" else "no-preference")
         errors = []
@@ -245,12 +247,13 @@ def test_masthead(browser, base, _work):
                     [...document.querySelectorAll('.mh-footer,.mh-project,.mh-key')].every(
                         b => b.getBoundingClientRect().bottom <= r.top)
             }'''), (mode, w, h)
-            for link, label in (("star", "给项目点点 Star"), ("latest", "获取最新版")):
-                entry = page.locator(f".mh-project a.mh-{link}")
-                assert label in entry.inner_text()
-                assert entry.get_attribute("href") == "https://github.com/2youg1/BRRnB"
-                assert entry.get_attribute("target") == "_blank"
-                assert entry.get_attribute("rel") == "noopener noreferrer"
+            assert page.locator('.mh-version strong').inner_text() == version
+            assert page.locator('.mh-latest').is_hidden()
+            star = page.locator('.mh-star')
+            assert '点点 Star' in star.inner_text()
+            assert star.get_attribute('href') == 'https://github.com/2youg1/BRRnB'
+            for link in ('star', 'version'):
+                entry = page.locator(f'.mh-project .mh-{link}')
                 assert entry.evaluate("""el => {
                     const r=el.getBoundingClientRect()
                     return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
@@ -265,6 +268,48 @@ def test_masthead(browser, base, _work):
                       b.contains(document.elementFromPoint(m.x + m.width/2, m.y + m.height/2))
                   })
             }"""), (mode, w, h)
+        if mode == 'normal':
+            release = "https://api.github.com/repos/2youg1/BRRnB/releases/latest"
+            button = page.locator('.mh-version')
+            status = button.locator('[role="status"]')
+            link = page.locator('.mh-latest')
+            for item in (star, link):
+                assert item.get_attribute('target') == '_blank'
+                assert item.get_attribute('rel') == 'noopener noreferrer'
+            assert link.get_attribute('href') == 'https://github.com/2youg1/BRRnB/releases/latest'
+            tag = version
+
+            def answer(route):
+                assert route.request.method == 'GET'
+                assert not route.request.post_data
+                route.fulfill(json={'tag_name': tag}, headers={'Access-Control-Allow-Origin': '*'})
+
+            page.route(release, answer)
+            button.press('Enter')
+            status.filter(has_text='已是最新版').wait_for()
+            assert link.is_hidden()
+            tag = 'v999.0.0'
+            page.context.route(star.get_attribute('href'), lambda route: route.fulfill(body='GitHub'))
+            with page.expect_popup() as popup:
+                star.click()
+            popup.value.close()
+            link.filter(has_text='获取最新版 v999.0.0').wait_for()
+            assert button.locator('strong').inner_text() == version
+            for w, h in [(1280, 800), (320, 568), (400, 500), (844, 390)]:
+                page.set_viewport_size({"width": w, "height": h})
+                assert link.evaluate("""el => {
+                    const r = el.getBoundingClientRect()
+                    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) &&
+                        [...document.querySelectorAll('.mh-key,.logo,.controls,.mh-footer')].every(other => {
+                            const b = other.getBoundingClientRect()
+                            return r.right<=b.left || b.right<=r.left || r.bottom<=b.top || b.bottom<=r.top
+                        })
+                }"""), (w, h)
+            page.unroute(release)
+            page.route(release, lambda route: route.abort())
+            button.click()
+            status.filter(has_text='检查失败').wait_for()
+            assert link.is_hidden() and button.locator('strong').inner_text() == version
         assert page.locator(".mh-key").evaluate_all("a=>a.map(b=>b.dataset.go)") == ["start", "ice", "nav:settings"]
         page.locator('.mh-key[data-go="nav:settings"]').click()
         page.locator('.sheet [data-go="close"]').click()

@@ -1,10 +1,11 @@
 import { closest } from './room-elements.ts'
 type Binder = { bind(): void }
-type Dependencies = { Resale: Binder; AskDesk: Binder }
+type Dependencies = { Resale: Binder; AskDesk: Binder; Masthead: Binder }
 
 export function bindBrowserControls(deps: Dependencies) {
   deps.Resale.bind()
   deps.AskDesk.bind()
+  deps.Masthead.bind()
 
   document.addEventListener('keydown', (e) => {
     const cell = closest(e.target, '.jobsim .jt-pick')

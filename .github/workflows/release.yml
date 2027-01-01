@@ -94,6 +94,8 @@ jobs:
           cat > notes.md <<EOF
           **上南泽市 · 2030 年冬**
 
+          [在线玩](https://2youg1.github.io/BRRnB/) · 点击标题页的版本号检查更新。网页部署完成前可能仍显示上一版。
+
           下载 \`$base.zip\` 并完整解压。Linux x64 运行 \`./BRRnB\`，保留旁边的 \`web/\` 目录。其他平台可打开「开始游戏.html」使用网页版。
 
           \`$base-Source.zip\` 为对应源码，\`$base.sha256\` 可校验两份文件。更新前可在「游戏设置」中导出完整备份。

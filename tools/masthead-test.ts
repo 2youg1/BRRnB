@@ -1,10 +1,16 @@
 import type { WorldState as State } from '../src/core'
+import { releaseStatus } from '../src/project-links.ts'
+import manifest from '../package.json' with { type: 'json' }
 import { runtime } from './game.ts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { required } from './service.ts'
 
+assert.equal(releaseStatus('v' + manifest.version).label, '已是最新版')
+assert.equal(releaseStatus('v0.0.0').newer, '')
+assert.equal(releaseStatus('v999.0.0').newer, 'v999.0.0')
+for (const tag of ['v1.2.3-beta', 'v1.2.3<img>', null, {}, 42]) assert.equal(releaseStatus(tag).label, '检查失败')
 const { W } = runtime
 const { Masthead: M, AtlasArt } = runtime
 const ui = {
