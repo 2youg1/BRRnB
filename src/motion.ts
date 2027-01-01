@@ -18,10 +18,17 @@ function mount() {
   const cache = new Map<string, HTMLImageElement | null>()
   let preparing = false
 
+  const online = document.body.hasAttribute('data-game')
+  const network: Navigator & { connection?: { saveData?: boolean } } = navigator
+  function upcoming() {
+    if (online) return !network.connection?.saveData && scene.classList.contains('office') ? ['atlas'] : []
+    const maps = ['atlas', 'streets0', 'xiangping']
+    return query('[data-go="continue"]') || query('.board') ? maps : ['home', 'office', ...maps]
+  }
+
   function prepare() {
     if (document.hidden || preparing || typeof HTMLImageElement.prototype.decode !== 'function') return
-    const maps = ['atlas', 'streets0', 'xiangping']
-    const list = query('[data-go="continue"]') || query('.board') ? maps : ['home', 'office', ...maps]
+    const list = upcoming()
     const next = list.find((key) => !cache.has(key))
     if (!next) return
     preparing = true
@@ -126,6 +133,7 @@ function mount() {
   function refresh() {
     for (const node of pulses.keys()) if (!node.isConnected) cancel(node)
     const stage = scene.className
+    if (online && stage === 'office' && stage !== previous.stage) warm()
     const board = query('.board')
     const clock = query('.hud .watch')
     const wallet = query('.hud .money:is([data-go="nav:receipts"],[data-go="nav:wallet"])')

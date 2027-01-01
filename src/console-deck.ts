@@ -185,7 +185,7 @@ export function createConsoleDeck(services: Services) {
         'aria-describedby="cd-share-note"' + (saved ? '' : ' disabled')
       ) +
       key('import', '载入存档', 'down', '', 'aria-label="载入存档，选择本地 JSON 文件"') +
-      '</div><p id="cd-share-note">副本不含 AI 对话，只下载不上传。</p></section>' +
+      '</div><p id="cd-share-note">进度只存本机，清除网站数据前请完整备份。分享副本不含 AI 对话。</p></section>' +
       (s?.mode === 'city' &&
       !s.bench &&
       !s.shift &&

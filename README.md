@@ -1,6 +1,6 @@
 <h1 align="center">BRR&amp;B</h1>
 
-<p align="center"><b>一辆车，过完一百天。</b><br>中文单人城市生存经营游戏　·　免费游玩　·　支持离线</p>
+<p align="center"><b>一辆车，过完一百天。</b><br>中文单人城市生存经营游戏　·　免费游玩　·　支持在线和离线</p>
 
 <p align="center">
   <a href="https://github.com/2youg1/BRRnB/releases/latest"><img src="https://img.shields.io/github/v/release/2youg1/BRRnB?label=Release&amp;color=c86d30" alt="最新发行版"></a>
@@ -10,12 +10,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/2youg1/BRRnB/releases/latest"><b>下载最新版</b></a>　·
-  <a href="#在本地玩">运行方法</a>　·
+  <a href="https://2youg1.github.io/BRRnB/"><b>在线玩</b></a>　·
+  <a href="#在本地玩">下载离线版</a>　·
   <a href="docs/PLAY.md">第一夜</a>　·
   <a href="docs/ATLAS.md">街区图</a>　·
   <a href="docs/OST.md">上南泽电台</a>　·
-  <a href="#roadmap">版本计划</a>　·
   <a href="#一起做上南泽">参与开发</a>
 </p>
 
@@ -43,6 +42,12 @@
 
 [看材料与价格](docs/BEDDING.md)　·　[布置货厢](docs/CARGO.md)　·　[找地方过夜](docs/CAMP.md)
 
+## 在线玩
+
+[打开上南泽](https://2youg1.github.io/BRRnB/)，用支持 WebGL 2 的浏览器就能玩。网页版跟随最新正式版，图片、车厢和电台会随游玩加载，途中请保持联网。第一次出门可以跟着[享平的第一夜](docs/PLAY.md)熟悉操作。
+
+进度自动保存在当前浏览器里。清除网站数据、换设备或切换到离线版前，先在「游戏设置」下载[完整备份](#存档与分享)。隐私窗口关闭后可能丢失进度。
+
 ## 在本地玩
 
 从 [GitHub Releases](https://github.com/2youg1/BRRnB/releases/latest) 的 **Assets** 下载 `BRRnB-版本号.zip`，完整解压后再启动。带 `-Source` 的压缩包供开发者使用。
@@ -51,8 +56,6 @@
 | --- | --- |
 | Windows、macOS、Linux | 双击「开始游戏.html」，使用支持 WebGL 2 的浏览器。 |
 | Linux x64 启动器 | 在解压目录运行 `./BRRnB`，保留旁边的 `web/` 目录。 |
-
-第一次出门可以跟着[享平的第一夜](docs/PLAY.md)熟悉操作。更新前请在「游戏设置」里导出完整备份。
 
 手机订阅、配送和问答都在本机模拟，只花游戏里的钱。下单后记好[街角自提柜](docs/PICKUP.md)的门牌，挪了车也得回原街区取货。
 
@@ -79,7 +82,7 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-源码版的[三维车厢和装卸](docs/CARGO.md)需要浏览器支持 WebGL 2。薄壁短厢可打开工具袋布置车内，长轴车和保温厢保留原有的铺盖与工具箱位置。
+[三维车厢和装卸](docs/CARGO.md)需要浏览器支持 WebGL 2。
 
 构建完成后打开[开始游戏.html](开始游戏.html)。如果浏览器限制本地文件，运行 `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web`，再访问 [127.0.0.1:8000](http://127.0.0.1:8000/)。
 
@@ -87,7 +90,7 @@ bun run build
 
 ### 存档与分享
 
-游戏只有一个当前存档。浏览器按站点分别保存进度，切换启动方式或浏览器前，先在设置里导出「完整备份」。v0.2.2 可读取 v0.2.1 存档，原有铺盖可以继续使用。长局写入后会使用[分段自动存档](docs/SAVES.md)，旧版无法直接读取。若打算回到旧版，请保留升级前的完整备份。
+游戏只有一个当前存档，在线版、离线版和启动器通常各存一份。换版本前请保留备份，旧版可能读不了新进度。遇到保存提示或需要恢复时，见[存档说明](docs/SAVES.md)。
 
 | 想怎么玩 | 在哪儿操作 |
 | --- | --- |
@@ -109,28 +112,7 @@ bun run build
 | [天气与城市](docs/GRID.md) | 同一场寒潮会影响道路、供电、来货和工价。常规事件有 80 个版本，另有 24 种持续变化。每局只会遇到其中一部分。 |
 | [上南泽电台](docs/OST.md) | 10 个频道、81 首曲目，合计约 4 小时 16 分钟。按 R 打开电台，可自己选台，也可以让音乐跟着行程变。 |
 
-## Roadmap
-
-### 接下来的计划
-
-| 版本 | 重点 | 目标 |
-| --- | --- | --- |
-| 后续版本 | 车辆改装 | 把薄壁短厢的自由布置扩展到更多车型，细化供暖、保温和通风对油电开销与睡眠的影响。 |
-| V0.3.0 | 数值、机制与城市设计 | 调整街区功能、通勤、岗位和物价的联动。用多组百日模拟检验不同谋生方式与寒潮下的生存难度。 |
-| V0.4.0 | 文本与文献 | 精简操作说明，把线索放进票据、街谈和手机消息。补充馆藏与预报的研究依据，标明来源和适用范围。 |
-
-### 已发布版本
-
-| 版本 | 重点 | 变化 |
-| --- | --- | --- |
-| [**V0.2.2**](https://github.com/2youg1/BRRnB/releases/tag/v0.2.2) | 今晚睡货厢里 | [站前百货](docs/BEDDING.md)新增 51 款寝具与墙材。床垫影响睡醒后的感受，被芯有了厚薄和干湿之分。两类墙材都要铺满四壁，潮湿时可以揭开下沿排水。 |
-| [**V0.2.1**](https://github.com/2youg1/BRRnB/releases/tag/v0.2.1) | 给尾门留条路 | 在[薄壁短厢](docs/CARGO.md)里打开工具袋，挪床铺、安层板、接线管。白天推货笼，夜里铺床，车里的东西都留在你放下的地方。修复卖出初始车后交割联打不开的问题。 |
-| [**V0.2.0**](https://github.com/2youg1/BRRnB/releases/tag/v0.2.0) | 零点前我都在 | 公寓门口的双人通话、[问津](docs/HANDSET.md)表情和申诉邮件。让大白龙陪你试走[第一夜](docs/PLAY.md)，也能随时跳过。街角多了[自提柜](docs/PICKUP.md)，车载电台里有了[夜泊](docs/AIRWAVE.md)。 |
-| [**V0.1.4**](https://github.com/2youg1/BRRnB/releases/tag/v0.1.4) | 从早市到避寒站 | 卖车后可以搭[公交](docs/TRANSIT.md)出行。早市买菜，共享灶开饭。白天在银行、诊所和劳务邮局办事，逛旧货摊或到东站刮票。傍晚沿[海堤拍照](docs/HIKE.md)，降温前去[避寒站](docs/HAVEN.md)查供暖、领床位。修复了旅店空屏和地图重影，货运停车后能直接看见交接物件。 |
-| V0.1.3 | 驾驶、装卸与街区生活 | 看镜开车，在街口下车进店。亲手装卸签收、倒车入位、加油充电和试驾换车，也能住店、接修车和洗护短工、到渔港掌勺，或在夜班吧台调酒。 |
-| V0.1.2 | 体感、问路与手机布局 | 在地图上点开体感就能吃喝或休息。问津可以查店名、标路线，小屏上把图层和缩放等工具收进「更多」。 |
-| V0.1.1 | 停车、睡眠与日常开销 | 付不起泊位费时可以应急留宿，欠费留车后能步行接活。睡眠按周期恢复，新增烟摊、两家酒吧和设置里的「放弃本局」。 |
-| V0.1.0 | 游戏整体框架 | 从离职当天玩到第 100 天。打工、补给、停车、车宿和手机服务共用一条时间线，支持自动存档、备份分享、世界种子与多种结局。 |
+接下来会把自由布置扩展到更多车型，调整街区、通勤与生计的关系，也会把更多线索写进票据和街谈。各版下载见 [Releases](https://github.com/2youg1/BRRnB/releases)。
 
 ## 一起做上南泽
 
@@ -152,6 +134,7 @@ bun run build
 | [跨版本回放](docs/REPLAY.md) | `bun run replay`，`bun run build:test` 后用 `bun run replay:browser` 和 Chromium 对照 |
 | 网页操作与自动保存 | `bun run build:test` 后运行 `bun run browser`，需要 Python Playwright 和 Chromium |
 | 全套检查与构建 | `bun run verify` |
+| 构建[网页版](docs/ARCHITECTURE.md#github-pages) | `bun run build:pages`，终端会显示网站目录 |
 | 运行本机启动器 | `bun run build:native` 后执行 `./dist/BRRnB` |
 | 打包给本地试玩 | `bun run package` 在 `exports/` 生成离线包、对应源码和校验值 |
 | 打包 Bun 启动器 | `bun run package:npm` 生成启动包，见 [Bun 启动器](docs/NPM.md) |
