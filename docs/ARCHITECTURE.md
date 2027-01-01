@@ -102,13 +102,13 @@ node tools/season-study.ts --seeds=上南泽,BRR-6B5E-631B-B073-51F7,BRR-0-2030 
 
 ## 构建与发布
 
-- [工作区清单](../tools/workspace.py)读取根目录忽略规则。[构建](../tools/build.ts)只把运行文件复制到暂存目录，拟音直接嵌入脚本。校验通过再替换 `dist/`，发现手动改动时将旧目录保留在 `local/`。原生模式把[启动器](../native/launcher.ts)编译成本机可执行程序，仍需旁边的 `web/`。源码包和网页包均在[打包时](../tools/package_build.py)按清单生成。
+- [工作区清单](../tools/workspace.py)读取根目录忽略规则。[构建](../tools/build.ts)只把运行文件复制到暂存目录，拟音直接嵌入脚本。校验通过再替换 `dist/`，发现手动改动时将旧目录保留在 `local/`。原生模式把[启动器](../native/launcher.ts)编译成本机可执行程序，仍需旁边的 `web/`。启动器只允许页面向本仓库的 GitHub 最新正式版接口发起查询，点标题页版本号或 Star 时触发。源码包和网页包均在[打包时](../tools/package_build.py)按清单生成。
 - [Release 工作流](../.github/workflows/release.yml)在推送新版本标签 `vX.Y.Z` 时运行。标签去掉 `v` 后须与该提交的 `package.json` 版本一致。工作流从标签取代码，按 `packageManager` 安装 Bun，调用 `bun run package`。发布前复核标签指向和校验值，随后上传含 Linux x64 AOT 启动器的离线包、源码包和 SHA-256 清单。补发已有标签时，从 Actions → Release → Run workflow 选择 `main` 并填写目标标签。已公开的同名版本会保留原有附件。
 - [npm 启动器](NPM.md)独立发布。根 [package.json](../package.json) 标记为 `private`，[npm 打包脚本](../tools/npm-pack.ts) 在临时目录生成单独的清单和启动包。[启动入口](../native/npm.ts) 按 npm 包版本查找同版本 Release，校验并缓存网页文件。排查启动版本差异时，分别核对 npm 的 `latest` 和 GitHub 的最新正式版。
 
 ### GitHub Pages
 
-[网页版](https://2youg1.github.io/BRRnB/)跟随 GitHub 标记为 Latest 的正式版。[Pages 工作流](../.github/workflows/pages.yml)在 Release 成功后或 main 上的网页构建工具更新时运行，也可以从 Actions → Pages → Run workflow 选择 main 重建。首次启用时在仓库 Settings → Pages 将 Source 设为 GitHub Actions。工作流按 GitHub 提供的 SHA-256 核对玩家包，只取网页和许可文件。部署前复查 Latest，补发旧标签不会自动改用该标签。
+[网页版](https://2youg1.github.io/BRRnB/)跟随 GitHub 标记为 Latest 的正式版。[Pages 工作流](../.github/workflows/pages.yml)在 Release 成功后或 main 上的网页构建工具更新时运行，也可以从 Actions → Pages → Run workflow 选择 main 重建。首次启用时在仓库 Settings → Pages 将 Source 设为 GitHub Actions。工作流按 GitHub 提供的 SHA-256 核对玩家包，只取网页和许可文件。部署前复查 Latest，补发旧标签不会自动改用该标签。部署后用 [Chromium](../tools/pages-live.py) 访问公开地址，核对标题页版本号并在该次运行中保留截图三天。
 
 [网站构建](../tools/pages.ts)按原顺序合并样式，把 PNG 转为同尺寸 WebP。脚本、样式、字体和图像网址带内容版本，动态拼接文件名的图集共用一版。[启动脚本](../tools/pages-start.ts)在缓存不可用时直接加载。[Service Worker](../tools/pages-worker.ts)只缓存本站清单内实际用过的文件，激活时清理本游戏过期条目。入口页联网检查更新，不在游戏途中刷新。MP3 和分段请求交给浏览器，完整离线游玩请用离线包。存档保留[原有本机键](SAVES.md)，不写进资源缓存。
 
