@@ -865,7 +865,7 @@ def test_quick(browser, url, _work):
     assert game.data() == start
     game.layout()
     go('ration:s01:eat')
-    assert page.locator('#notice').inner_text() == '吃得挺饱。'
+    assert page.locator('#notice').inner_text() == '垫了垫肚子，还想再吃点。'
     go('nav:quick:water')
     for item in ['s01','v41']:
         assert not game.button('ration:'+item+':eat').count()
@@ -901,6 +901,78 @@ def test_quick(browser, url, _work):
     assert not marker.count() and 'waypoint' not in game.data()
     game.close()
     print('Quick actions, mobile controls and saved directions passed',flush=True)
+
+
+def test_collapse(browser, url, _work):
+    for width, height in [(320, 568), (1280, 800)]:
+        game = Game(browser, url, width, height)
+        page = game.page
+        page.evaluate("""([key,small])=>{
+            const s=W.step(W.create(2030),'leave').s
+            s.t=56*W.H-60
+            s.lastMeal=s.t
+            s.lastRest=6*W.H
+            Object.assign(s.physio,{pressure:95,danger:30,debt:82,sleep:Array(24).fill(0)})
+            s.history.push({at:s.t-W.H,title:'断了片刻',text:'刚才那几秒怎么都想不起来。'})
+            if(!W.validSave(s))throw Error('缺觉存档无效')
+            localStorage.setItem(key,JSON.stringify(s))
+            localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({sound:false,big:small,still:small}))
+        }""", [save_key, width == 320])
+        game.reload()
+        game.go('nav:items', 'nav:care')
+        game.button('care:rest').press('Enter')
+        article = page.locator('.cd-fatigue')
+        article.wait_for()
+        assert game.data()['t'] == 56 * 3600
+        assert '猝死' in article.locator('.cd-cause').inner_text()
+        review = article.locator('.cd-review').inner_text()
+        assert all(x in review for x in ['有效睡眠', '断了片刻', '急救'])
+        assert '%' not in review
+        assert article.evaluate('(d) => d.scrollWidth <= d.clientWidth + 2')
+        article.locator('summary').press('Enter')
+        article.locator('.cd-paper').wait_for()
+        game.button('home').press('Enter')
+        game.button('start').wait_for()
+        game.close()
+
+
+def test_intake(browser, url, _work):
+    for width, height, item, panel, count, feeling in [
+        (320, 568, 'v03', 'water', 2, '直想打嗝'),
+        (1280, 800, 'b02', 'food', 3, '直泛酸'),
+    ]:
+        game = Game(browser, url, width, height)
+        page = game.page
+        page.evaluate("""([key,id,small])=>{
+            const s=W.step(W.create(2030),'leave').s
+            Provisions.receive(s,Provisions.item(id),id==='b02'?4:1)
+            if(!W.validSave(s))throw Error('饮食存档无效')
+            localStorage.setItem(key,JSON.stringify(s))
+            localStorage.setItem('shangnanze.2030.pref.1',JSON.stringify({sound:false,big:small,still:small}))
+        }""", [save_key, item, width == 320])
+        game.reload()
+        quick = 'nav:quick:' + panel
+        use = 'ration:' + item + ':eat'
+        def open_panel():
+            if not game.button(quick).count():
+                page.locator('.feel-summary').click()
+            game.go(quick)
+        for i in range(count):
+            open_panel()
+            game.button(use).press('Enter')
+            page.locator('.kb-quick').wait_for(state='hidden')
+            if i == 0:
+                assert feeling not in page.locator('#notice').inner_text()
+        assert feeling in page.locator('#notice').inner_text()
+        saved = game.data()
+        game.reload()
+        open_panel()
+        assert feeling in page.locator('.kb-quick').inner_text()
+        game.layout()
+        game.button(use).press('Enter')
+        assert saved == game.data()
+        game.close()
+    print('Meal and drink sensations, keyboard, refusal and reload passed', flush=True)
 
 
 def test_bar(browser, base, _work):
@@ -1146,4 +1218,4 @@ def test_phone(browser, base, _work):
 
 
 if __name__ == "__main__":
-    check(test_masthead, test_layover, test_bar, test_payslip, test_first_night, run, test_city, test_quick, test_phone)
+    check(test_masthead, test_layover, test_bar, test_payslip, test_first_night, run, test_city, test_quick, test_intake, test_collapse, test_phone)

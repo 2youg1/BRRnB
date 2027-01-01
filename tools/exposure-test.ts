@@ -150,7 +150,8 @@ const pause = Object.assign(fresh(), {
   shift: { zone: 0 },
 })
 const before = clone(pause)
-assert.match(Exposure.warning(pause), /饿.*冷.*嗓子干.*眼皮/)
+assert.match(Exposure.status(pause), /饿.*冷.*嗓子干.*眼皮/)
+assert.doesNotMatch(Exposure.warning(pause), /眼皮/)
 assert.match(Exposure.view(pause, ui), /care:aid/)
 assert.deepEqual(pause, before)
 assert.equal(Reflect.apply(Exposure.act, null, [pause, 'wait', null, null, api]), false)
@@ -172,7 +173,7 @@ assert.equal(pause.lastRest, 0)
 assert.equal(pause.rest, -1)
 assert.deepEqual(pause.shift, { zone: 0 })
 api.advance(pause, 6 * 60)
-assert.match(Exposure.warning(pause), /眼皮/)
+assert.match(Exposure.status(pause), /眼皮/)
 const supplies = { ...fresh(), meals: 1, items: { food: true, cup: true }, thirst: 90 }
 care(supplies, 'water')
 assert.equal(supplies.t, 5 * 60)
@@ -355,7 +356,10 @@ function integrated() {
   assert.equal(delivery.s.t - ice.t, (delivery.s.workMinutes + 35 + Frost.shelterTime) * 60)
   const pack = recover({ ...first, lastMeal: first.t - 24 * H, meals: 1 }, /饿/, 'meal', 15)
   assert.equal(pack.meals, 0)
-  const awake = recover({ ...first, lastRest: first.t - 30 * H }, /眼皮/, 'rest', 45)
+  const sleepy = { ...first, lastRest: first.t - 30 * H }
+  assert.match(Exposure.status(sleepy), /眼皮/)
+  assert.equal(Exposure.warning(sleepy), '')
+  const awake = step(sleepy, 'task', answer(sleepy))
   assert.equal(awake.lastRest, first.t - 30 * H)
   console.log(
     'World integration passed for all work warnings, mid-shift recovery, immediate and deferred pay, and retirement.'

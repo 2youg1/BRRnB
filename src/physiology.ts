@@ -1,7 +1,7 @@
 import type { ConditioningState } from './conditioning'
 import { H } from './calendar.ts'
 import { assertRule } from './rejection.ts'
-import type { WorldState } from './state'
+import type { SeedApi, WorldState } from './state'
 import { Hydration, type HydrationState } from './hydration.ts'
 import type { Weather, Forecast } from './climate'
 import type { MetabolismApi } from './metabolism'
@@ -48,8 +48,12 @@ type Row = {
 }
 type Ui = { row: (id: string, name: string, value: string, price: string, icon: string) => string }
 type Dependencies = {
+  seedAt: SeedApi['at']
   Habits?: { alertness(s: State): number }
-  Metabolism?: Pick<MetabolismApi, 'mask' | 'slower' | 'sleep' | 'restore' | 'appetite'>
+  Metabolism?: Pick<
+    MetabolismApi,
+    'mask' | 'slower' | 'sleep' | 'restore' | 'appetite' | 'movementCost' | 'satiety'
+  >
   Rhinitis?: Pick<RhinitisApi, 'sleep' | 'drag'>
   Palate?: { level(s: State): number }
   Conditioning?: { exertion(s: State): number }
@@ -173,9 +177,19 @@ export function createPhysiology(deps: Dependencies) {
     return f.fatigue >= 60 || f.sleepy >= 60 || f.pressure >= 76 || f.debt >= 52
   }
 
-  function exhausted(s: State) {
+  function collapseRisk(s: State) {
+    if (sleeping(s)) return 0
     const p = state(s)
-    return !s.asleep && p.danger >= 6 && p.debt >= 90 && p.pressure >= 76
+    const stretch = Math.max(0, p.danger - 4) / 36
+    const debt = Math.max(0, p.debt - 70) / 30
+    const pressure = Math.min(1, Math.max(0, p.pressure - 60) / 25)
+    const shortage = Math.min(1, Math.max(0, 5 - sleepHours(s)) / 3)
+    return -Math.expm1(-0.1 * stretch ** 3 - 0.01 * (debt * pressure) ** 2 * shortage)
+  }
+
+  function exhausted(s: State) {
+    const risk = collapseRisk(s)
+    return risk > 0 && deps.seedAt(s.seed, 4590000 + s.t / H, 'sleep.collapse') / 2 ** 32 < risk
   }
 
   function workDelay(s: State) {
@@ -220,6 +234,7 @@ export function createPhysiology(deps: Dependencies) {
     return s.labor === 'inside' || s.inside || s.mode === 'office' ? '室内' : ''
   }
 
+  const effort = (s: State) => deps.Metabolism?.movementCost(s) ?? 1
   function lift(s: State, count: number) {
     if (!count) return
     const p = ensure(s)
@@ -229,7 +244,7 @@ export function createPhysiology(deps: Dependencies) {
       (1 + 0.005 * p.debt + 0.003 * p.stiff) *
       deps.hand(s) *
       (deps.Conditioning?.exertion(s) ?? 1)
-    p.reserve = relax(p.reserve, 0, demand)
+    p.reserve = relax(p.reserve, 0, demand * effort(s))
     p.stiff = relax(p.stiff, 100, 0.6 * demand)
     Hydration.addThirst(s, 2 * count)
   }
@@ -261,7 +276,7 @@ export function createPhysiology(deps: Dependencies) {
       s.effort = (s.effort || 0) + demand * 60
     }
     if (s.walking && s.walking !== 'porch')
-      p.reserve = relax(p.reserve, 0, 0.082 * span * (deps.Conditioning?.exertion(s) ?? 1))
+      p.reserve = relax(p.reserve, 0, 0.082 * span * (deps.Conditioning?.exertion(s) ?? 1) * effort(s))
     if (s.streaming) p.eyes = relax(p.eyes, 100, 0.25 * span)
     const quality = sleeping(s) ? qualityOf(s, p) : 0
     p.window = Math.min(1, (p.window || 0) + quality * span)
@@ -324,8 +339,7 @@ export function createPhysiology(deps: Dependencies) {
     } else if (gap) {
       p.debt = relax(p.debt, 100, 0.042 * gap ** 1.5 * (1 + 0.008 * p.debt))
     } else if (slept >= 7.5) p.debt = relax(p.debt, 0, 0.006)
-    const danger = p.debt >= 78 && p.pressure >= 72 && slept < 4
-    p.danger = bound(p.danger + (sleeping(s) ? -3 : danger ? 1 : -1))
+    p.danger = bound(p.danger + (sleeping(s) ? -Math.round(5 * quality) : p.pressure >= 76 ? 1 : -1))
     const hour = (s.t / H) % 24
     const offCycle = sleeping(s) ? hour >= 10 && hour <= 17 : hour >= 1 && hour <= 5
     p.drift = offCycle ? relax(p.drift, 100, 0.055) : relax(p.drift, 0, 0.013)
@@ -333,7 +347,7 @@ export function createPhysiology(deps: Dependencies) {
 
   function spendReserve(s: State, p: PhysiologyState, work: number, span: number) {
     const need = Math.max(s.chill || 0, s.thirst || 0, 2 * (s.empty || 0), p.wet * 0.8) / 100
-    const load = work + 0.025 * need ** 2 * span
+    const load = (work && s.labor !== 'drive' ? work * effort(s) : work) + 0.025 * need ** 2 * span
     const burden =
       (1 + 0.6 * need ** 2 + (p.debt / 100) ** 2 + 0.35 * (p.pressure / 100) ** 3) *
       (deps.Conditioning?.exertion(s) ?? 1)
@@ -393,6 +407,7 @@ export function createPhysiology(deps: Dependencies) {
     if (s.t % H || s.physio?.at === s.t) return
     const p = (s.physio ||= initial(s, 1))
     const previous = p.frames.at(-1)
+    const danger = p.danger
     sleepCycle(s, p)
     exertion(s, p, weather(s, api), motion)
     connection(s, p)
@@ -404,6 +419,10 @@ export function createPhysiology(deps: Dependencies) {
     for (const [index, title, text] of alerts) {
       if (next[index] >= '3' && (!previous || previous[index] < '3')) api.note(s, title, text)
     }
+    if (danger < 4 && p.danger >= 4)
+      api.note(s, '断了片刻', '明明睁着眼，刚才那几秒却怎么都想不起来。已经太久没好好睡了。')
+    if (danger < 16 && p.danger >= 16)
+      api.note(s, '胸口一阵乱跳', '心跳突然又重又快，眼前暗了下去。扶稳了，好一会儿才看清东西。')
     if (next[9] === '4' && previous?.[9] !== '4') {
       api.note(
         s,
@@ -427,7 +446,7 @@ export function createPhysiology(deps: Dependencies) {
       f = fatigue(s)
     const burden = (s.strain || 0) + Math.max(0, (s.effort || 0) - 240)
     const arms = api.soreness?.(s) ?? rank(burden, 90, 180, 300, 361)
-    const hungry = elapsed(s, 'lastMeal')
+    const hungry = elapsed(s, 'lastMeal') * (1 - Math.max(0, (deps.Metabolism?.satiety(s) ?? 0) - 0.25))
     const appetite = deps.Metabolism?.appetite(s) || 0
     return [
       Math.max(rank(hungry, 6, 12, 18, 24), rank(appetite, 0.37, 0.63, 0.87, 0.99)),
@@ -760,6 +779,7 @@ export function createPhysiology(deps: Dependencies) {
     fatigue,
     valid,
     tired,
+    collapseRisk,
     exhausted,
     workDelay,
     sleepDelay,

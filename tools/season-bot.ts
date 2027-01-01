@@ -578,7 +578,8 @@ export function simulate(seed: Seed = 2030, policy = 'prepared', options: Season
       if (s.t - s.lastMeal >= 24 * W.H) return act('care', 'aid')
     }
     if ((s.thirst ?? 0) >= (van ? (force ? 28 : 45) : force ? 67 : 88)) return act('care', 'water')
-    if (Exposure.warning(s) && s.chill !== undefined && s.chill < 85) return act('care', 'rest')
+    if ((Exposure.warning(s) || Exposure.weary(s)) && s.chill !== undefined && s.chill < 85)
+      return act('care', 'rest')
     return false
   }
   function commute(z: number) {

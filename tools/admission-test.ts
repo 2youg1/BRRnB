@@ -351,8 +351,20 @@ function approvals() {
   assert.ok(Admission.card(Academy.plan(night).review).includes('手机照明'))
   const normal = at(8, 20)
   assert.ok(Academy.plan(normal).review.open)
+  function longDay(s: WorldState) {
+    const v = structuredClone(s)
+    v.lastRest = 0
+    v.trail = [{ start: v.t - 8 * W.H, end: v.t, from: v.loc, to: v.loc, kind: 'work', label: '上一班' }]
+    Object.assign(required(v.physio), { pressure: 91, debt: 79 })
+    assert.equal(W.workSinceRest(v), 480)
+    assert.ok(W.tired(v))
+    return v
+  }
+  assert.ok(Academy.plan(longDay(normal)).review.open)
   const source = at(0, 10)
   const order = required(W.orders(source).find((j) => j.type === 'lock'))
+  assert.ok(Admission.freight(longDay(source), order, 'reserve').open)
+  assert.ok(Trades.plan(longDay(source), 0).review.open)
   required(source.physio).eyes = 90
   assert.match(refused(source, 'reserve', order.id), /望远/)
   const fresh = act(source, 'tend', 'look')

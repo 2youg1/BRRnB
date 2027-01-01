@@ -20,13 +20,15 @@ for (const entry of Provisions.all) {
   counts[kind]++
   assert.ok(Object.isFrozen(n), id)
   assert.ok(n)
-  const { water, freeSugar, saturatedFat, carbs, fat, protein, fiber } = n
-  assert.deepEqual(portion(entry), { freeSugar, saturatedFat, water }, id)
+  const { water, freeSugar, saturatedFat, carbs, fat, protein, fiber, potassium, iron, heme } = n
+  assert.deepEqual(portion(entry), { freeSugar, saturatedFat, water, potassium, iron, heme }, id)
   assert.ok(
-    [water, freeSugar, saturatedFat].every((value) => Number.isFinite(value) && value >= 0),
+    [water, freeSugar, saturatedFat, potassium, iron, heme].every(
+      (value) => Number.isFinite(value) && value >= 0
+    ),
     id
   )
-  assert.ok(freeSugar <= carbs && saturatedFat <= fat, id)
+  assert.ok(freeSugar <= carbs && saturatedFat <= fat && heme <= iron, id)
   assert.ok(water + carbs + protein + fat + fiber + alcohol <= grams, id)
   assert.equal(n.kcal, Math.round(carbs * 4 + protein * 4 + fat * 9 + fiber * 2 + alcohol * 7), id)
   if (['水果', '叶菜瓜果', '生鲜', '干粮', '干面'].includes(entry.group)) assert.equal(freeSugar, 0, id)

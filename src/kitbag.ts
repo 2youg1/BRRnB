@@ -66,7 +66,7 @@ type Services = {
   Energy: EnergyApi
   Winter: WinterApi
   Inn: InnApi
-  Metabolism: Pick<MetabolismApi, 'intoxicated' | 'fullness' | 'flaskWater'> & {
+  Metabolism: Pick<MetabolismApi, 'intoxicated' | 'fullness' | 'flaskWater' | 'intakeFeeling'> & {
     liquid(entry: { kind: string; group: string }): boolean
     milliliters(entry: { group: string; water?: number; grams: number }): number
   }
@@ -1051,7 +1051,9 @@ export function createKitbag(services: Services) {
           : 0
       const thirst = services.W.condition(s).find((r) => r.name === '口渴')
       if (!thirst) return ''
-      const feeling = thirst.level >= 2 ? '还是有点渴。' : thirst.level ? '嗓子润了些。' : '嘴里润了，不渴了。'
+      const feeling =
+        services.Metabolism.intakeFeeling(s) ||
+        (thirst.level >= 2 ? '还是有点渴。' : thirst.level ? '嗓子润了些。' : '嘴里润了，不渴了。')
       return ml ? '喝了 ' + ml + ' mL，' + feeling : feeling
     }
     return (s.metabolism?.serial ?? 0) > (old.metabolism?.serial || 0) ? services.Metabolism.fullness(s) : ''
@@ -1125,17 +1127,20 @@ export function createKitbag(services: Services) {
         groups[1].join('') +
         (water ? '' : pick('meal'))
       const nearby = water ? pick('water', 'refill', 'toilet') : pick('snack', 'aid')
+      const feeling = services.Metabolism.intakeFeeling(s)
       const record = water
         ? ui.note(
             [
               '今天喝了约 ' + Math.round(services.Hydration.intake(s)) + ' mL',
-              services.Hydration.parched(s) ? '嘴里干得发苦' : '',
+              feeling,
               services.Hydration.sensation(s),
             ]
               .filter(Boolean)
               .join(' · ')
           )
-        : ''
+        : feeling
+          ? ui.note(feeling)
+          : ''
       body =
         record +
         (held || ui.note(water ? '手边没带水。' : '手边没带吃的。')) +

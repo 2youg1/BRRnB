@@ -23,7 +23,6 @@ type Dependencies = {
   W: {
     forecast(s: State): { washClosed: boolean }
     weather(s: State): { temp: number; precip: unknown }
-    tired(s: State): boolean
     washTime(s: State): number
   }
   Fabrics: Pick<FabricsApi, 'coat' | 'bed' | 'catalog'>
@@ -380,7 +379,6 @@ export function createLaundry(deps: Dependencies) {
       gate(s) ||
       (busy(s) || s.laundryShift ? '先交了手里的单子。' : '') ||
       (deps.Metabolism.locked(s) ? deps.Metabolism.stop(s) : '') ||
-      (deps.W.tired(s) ? '手一松，衣架差点掉下去。先去歇会儿。' : '') ||
       deps.Workload.permitted(s, 'local') ||
       (!q || paid(s, q.job) ? '这件已经交回去了。' : s.t + q.min * 60 > closing(s) ? '赶不及打烊前交件了。' : '')
     )

@@ -26,8 +26,8 @@ for (let tier = 0; tier <= 3; tier++) {
   const s = base(tier),
     old = structuredClone(s)
   const html = render(s, 3)
-  assert.equal(count(html, /class="mc-key"/g), tier >= 2 ? 11 : 0)
-  assert.equal(count(html, /data-mc="key:/g), tier === 3 ? 11 : 0)
+  assert.equal(count(html, /class="mc-key"/g), tier >= 2 ? 13 : 0)
+  assert.equal(count(html, /data-mc="key:/g), tier === 3 ? 13 : 0)
   assert.equal(count(html, /class="mc-advice"/g), Number(tier === 3))
   assert.equal(count(html, /class="mc-journal"/g), Number(tier === 1))
   for (const name of ['游离糖', '饱和脂肪', '总水分', '含食物水分', '营养估算'])
@@ -105,6 +105,9 @@ for (let tier = 0; tier <= 3; tier++) {
     ['今天喝了多少水？', /总水分 1159 mL.*含食物/],
     ['今天摄入多少游离糖？', /游离糖 46 克/],
     ['今天摄入多少热量？', /562 千卡/],
+    ['今天摄入多少钾？', /钾 447 毫克/],
+    ['今天摄入多少铁？', /铁 0\.5 毫克/],
+    ['香蕉的钾和铁含量？', /钾 425 毫克.*铁 0\.3 毫克/],
   ] as const) {
     s = run(s, 'ask', 'c', { text })
     assert.match(required(s.chats?.c?.at(-1)).answer, pattern)
@@ -151,6 +154,9 @@ const assertFacts = (text: string, n: import('../src/nutrition').Nutrients, wate
     '饱和脂肪 ' + Math.round(n.saturatedFat * 10) / 10 + ' 克',
     '总水分 ' + Math.round(water) + ' mL',
     '维 C ' + n.vitamin + ' 毫克',
+    '钠 ' + Math.round(n.salt * 10) / 10 + ' 毫克',
+    '钾 ' + Math.round(n.potassium * 10) / 10 + ' 毫克',
+    '铁 ' + Math.round(n.iron * 10) / 10 + ' 毫克',
   ])
     assert.ok(text.includes(label), label + ' in ' + text)
 }

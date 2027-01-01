@@ -76,6 +76,29 @@ for (const [k, failure] of previous) {
   const data = fs.readFileSync(path.join(import.meta.dirname, '../game/art/last-' + k + '.png'))
   assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [1672, 941])
 }
+const exhausted = W.step(base, 'wait', 60).s
+const p = required(exhausted.physio)
+exhausted.mode = 'end'
+exhausted.ending = 'fatigue'
+exhausted.failure = '长时间缺觉后猝死。'
+exhausted.t = 3 * W.D + W.H
+p.at = exhausted.t
+p.sleep = Array.from({ length: 24 }, (_, i) => (i < 3 ? 0.5 : 0))
+for (const [title, hours] of [
+  ['少睡的几晚', 62],
+  ['断了片刻', 2],
+  ['胸口一阵乱跳', 1],
+] as const)
+  exhausted.history.push({ at: exhausted.t - hours * W.H, title, text: '' })
+exhausted.history.push({ at: exhausted.t - W.H / 2, title: '找长凳歇会儿', text: '' })
+const lesson = C.view(exhausted, ui)
+assert.match(
+  lesson,
+  /猝死.*回看这一程.*长凳上歇了 1 次.*90 分钟.*23:00.*断了片刻.*00:00.*胸口一阵乱跳.*咖啡.*急救/
+)
+assert.doesNotMatch(lesson, /少睡的几晚/)
+p.sleep.pop()
+assert.doesNotMatch(C.view(exhausted, ui), /最后 24 小时/)
 const poor: WorldState = {
   ...base,
   mode: 'end' as const,

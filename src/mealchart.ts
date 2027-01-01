@@ -33,6 +33,8 @@ const measures = {
   fiber: ['纤维', 'g', '#a5df81', '膳食纤维'],
   vitamin: ['维 C', 'mg', '#fdd75e', '维生素 C'],
   salt: ['钠', 'mg', '#c3b2ff', '钠负荷'],
+  potassium: ['钾', 'mg', '#b5d36f', '钾摄入'],
+  iron: ['铁', 'mg', '#ff9476', '铁摄入'],
   water: ['总水分', 'mL', '#86dbff', '口渴'],
   taste: ['满意度', '', '#77e0c9', '心情'],
   freeSugar: ['游离糖', 'g', '#ffb490', '游离糖'],
@@ -47,6 +49,8 @@ const context: Partial<Record<Key, string>> = {
   fat: '饱和脂肪已计入脂肪总量。',
   saturatedFat: '这是脂肪总量中的一部分，像黄油、肥肉里就有。',
   salt: '这里记的是钠，食盐、酱料和食材本身都可能带来钠。',
+  potassium: '估算食物里的钾，土豆、豆类、蔬果和牛奶都含钾。这里看不出血钾。',
+  iron: '记录吃进去的铁。肉类和豆类里的铁吸收有差别，同餐的维 C 也有影响。',
 }
 const keys = Object.keys(measures).filter(isKey)
 const expected = new Set(['餐后波动', '胃肠反应', '体重趋势', ...keys.map((k) => measures[k][3])])
@@ -54,7 +58,9 @@ const tasteBand = (n: number) => (n < 30 ? 0 : n < 50 ? 1 : n < 65 ? 2 : n < 84 
 const format = (k: Key, n: number) =>
   k === 'taste'
     ? ['难吃', '不合口', '一般', '合口', '很喜欢'][tasteBand(n)]
-    : Number(Number(n).toFixed(['kcal', 'water', 'salt'].includes(k) ? 0 : 1)).toLocaleString('zh-CN')
+    : Number(Number(n).toFixed(['kcal', 'water', 'salt', 'potassium'].includes(k) ? 0 : 1)).toLocaleString(
+        'zh-CN'
+      )
 const date = (day: number) => dateAt((day - 1) * D)
 const tasted = (r: Row) => (r.tasted ?? r.portions) > 0
 const has = (r: Row, k: Key) => Number.isFinite(r[k]) && (k !== 'taste' || tasted(r))

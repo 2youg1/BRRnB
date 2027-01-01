@@ -116,6 +116,24 @@
   text-wrap: pretty;
   margin-bottom: clamp(24px, 6.55vh, 66px);
 }
+#scene.end .cd-cause:has(+ .cd-review) {
+  margin-bottom: 1em;
+}
+#scene.end .cd-review {
+  padding-left: 1em;
+  margin-bottom: 1.6em;
+  border-left: 2px solid var(--cd-accent);
+  font-size: 0.94em;
+  color: var(--cd-grey);
+}
+#scene.end .cd-review h2 {
+  color: var(--cd-accent);
+  font-size: 1em;
+  letter-spacing: 0.08em;
+}
+#scene.end .cd-review p {
+  margin: 0.38em 0 0;
+}
 #scene.end .cd-book {
   border: solid #95acc36b;
   border-width: 1px 0;
@@ -420,7 +438,8 @@
   body:not(.still) #scene.end .cd-print {
     animation: cd-wake 1.49s 0.58s ease-out backwards;
   }
-  body:not(.still) #scene.end .cd-cause {
+  body:not(.still) #scene.end .cd-cause,
+  body:not(.still) #scene.end .cd-review {
     animation: cd-wake 0.95s 1.24s ease-out backwards;
   }
   body:not(.still) #scene.end .cd-book {

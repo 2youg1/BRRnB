@@ -97,7 +97,6 @@ type Services = {
   W: {
     seedAt: SeedApi['at']
     zones: readonly (readonly [string, ...unknown[]])[]
-    tired(s: State): boolean
     visitPlan(
       s: State,
       z: number,
@@ -217,7 +216,6 @@ export function createGalley(services: Services) {
     return (
       entry(s) ||
       (services.Metabolism.locked(s) ? services.Metabolism.stop(s) : '') ||
-      (services.W.tired(s) ? '眼皮直打架，怕是要把手也煎了。' : '') ||
       services.Workload.permitted(s, 1) ||
       (!q ? '四张单都交齐了，今天的短工就到这儿。' : '') ||
       (q && s.t + q.limit * 60 > hours(s).end ? '要收火了，今天不接这桌了。' : '')
@@ -231,7 +229,26 @@ export function createGalley(services: Services) {
     const [veg, add, jar, fiber, vitamin, salt] = sides[side]
     const kitchen = hours(s).kitchen
     const ingredients = key === 'eel' ? [part, jar] : ['f01', part, jar]
-    const nutrients = pack(7, 86 + sugar, protein, fat, fiber, vitamin, salt, 0.71, 0, 268, 0, sugar, 4)
+    const potassium = (key === 'salmon' ? 620 : key === 'prawns' ? 390 : 490) + (side === 'radish' ? 180 : 120)
+    const iron = (key === 'shells' ? 4.2 : 2.1) + (side === 'kelp' ? 0.8 : 0.4)
+    const nutrients = pack(
+      7,
+      86 + sugar,
+      protein,
+      fat,
+      fiber,
+      vitamin,
+      salt,
+      0.71,
+      0,
+      268,
+      0,
+      sugar,
+      4,
+      potassium,
+      iron,
+      key === 'shells' ? 0.8 : 0.3
+    )
     const fee = price + add + kitchen.price
     const min = 24 + (key === 'eel' || key === 'salmon' ? 4 : 0)
     const meal = {

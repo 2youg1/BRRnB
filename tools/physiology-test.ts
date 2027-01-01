@@ -2,7 +2,7 @@ import type { WorldState as State, WorldCommand } from '../src/core'
 import { runtime } from './game.ts'
 import { dine } from './play-service.ts'
 import assert from 'node:assert/strict'
-import { jsonCopy as copy, required } from './service.ts'
+import { jsonCopy as copy, required, restored } from './service.ts'
 
 const { Metabolism, Palate, Tasks } = runtime
 
@@ -325,16 +325,60 @@ const debts = [8, 6, 4].map((hours) => {
 })
 assert.ok(debts[0] < debts[1] && debts[1] < debts[2])
 const emergency = fresh()
-for (let hour = 0; hour < 60; hour++) {
+let previousRisk = 0
+const hits: number[] = []
+for (let hour = 1; hour <= 64; hour++) {
   run(emergency, 1)
-  assert.ok(!P.exhausted(emergency))
+  const risk = P.collapseRisk(emergency)
+  if (hour <= 24) assert.equal(risk, 0)
+  if (hour >= 32) assert.ok(risk > previousRisk)
+  if (P.exhausted(emergency)) hits.push(hour)
+  assert.equal(P.exhausted(copy(emergency)), P.exhausted(emergency))
+  previousRisk = risk
 }
+assert.ok(hits.length > 0 && hits[0] < 64 && !hits.includes(64))
+assert.ok(emergency.history.some((e) => e.title === '断了片刻'))
+assert.ok(emergency.history.some((e) => e.title === '胸口一阵乱跳'))
 assert.ok(emergency.history.some((e) => e.title === '好几晚没歇够'))
+const boosted = copy(emergency)
+required(boosted.physio).boost = 100
+boosted.pauseUntil = boosted.t + 6 * H
+assert.equal(P.collapseRisk(boosted), previousRisk)
+assert.equal(P.collapseRisk({ ...emergency, asleep: true }), 0)
+assert.ok(P.collapseRisk(run(copy(emergency), 2, true)) < previousRisk)
 const rescued = run(copy(emergency), 10, true)
-assert.ok(!P.exhausted(rescued) && required(rescued.physio).debt > 0)
-run(emergency, 4)
-assert.ok(P.exhausted(emergency))
+assert.ok(P.collapseRisk(rescued) === 0 && required(rescued.physio).debt > 0)
 assert.equal(emergency.failure, undefined)
+const broken = fresh()
+for (let d = 0; d < 10; d++) {
+  run(broken, 21)
+  run(broken, 3, true)
+}
+run(broken, 17)
+assert.ok(P.collapseRisk(broken) > 0)
+assert.ok(P.collapseRisk({ ...broken, seed: 5 }) === P.collapseRisk(broken))
+const sleepless = run(fresh(), hits[0] - 2)
+const before = runtime.W.step(runtime.W.create(2030), 'leave').s
+Object.assign(before, {
+  t: sleepless.t,
+  physio: sleepless.physio,
+  lastRest: sleepless.lastRest,
+  lastMeal: sleepless.lastMeal,
+})
+assert.ok(runtime.W.validSave(before))
+const fatal = runtime.W.step(before, 'wait', 180)
+const shorter = runtime.W.step(before, 'wait', 60)
+assert.equal(shorter.s.mode, 'city')
+const again = runtime.W.step(restored(copy(shorter.s)), 'wait', 180)
+for (const result of [fatal, again]) {
+  assert.equal(result.error, undefined)
+  assert.equal(result.s.t, before.t + 2 * H)
+  assert.equal(result.s.mode, 'end')
+  assert.equal(result.s.ending, 'fatigue')
+  assert.ok(runtime.W.validSave(copy(result.s)))
+  assert.match(required(result.s.failure), /缺觉.*猝死/)
+  assert.equal(result.events.at(-1)?.title, '换班')
+}
 console.log('连续夜班', cluster)
 console.log('隔日夜班', spread)
 console.log('连续十四晚各睡 8、6、4 小时后的积欠', debts)

@@ -67,6 +67,9 @@ for (const k of ['courier', 'freight', 'taxi', 'noodles']) {
   const o = V.offer(s, k)
   assert.ok(o != null)
   assert.equal(o.reason, '', o.reason)
+  const late = { ...s, rest: -1 }
+  assert.ok(W.tired(late))
+  assert.equal(required(V.offer(late, k)).reason, '')
   const before = s
   s = doIt(s, 'start', k)
   assert.equal(before.l.cash - s.l.cash, o.q.fee * 100)

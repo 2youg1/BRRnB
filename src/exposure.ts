@@ -118,13 +118,12 @@ export function createExposure(deps: Dependencies) {
     if (hungry(s)) needs.push('肚子饿得发疼')
     if (chilled(s) || deps.Frost.impaired(s)) needs.push('手指冷得不听使唤')
     if (thirsty(s)) needs.push('嗓子干得说不出话')
-    if (weary(s)) needs.push('眼皮直打架')
     return needs.length ? needs.join('。') + '。' : ''
   }
 
   function status(s: State) {
     const frost = deps.Frost.alert(s)
-    const stop = warning(s)
+    const stop = warning(s) + (weary(s) ? '眼皮直打架。' : '')
     if (stop || frost)
       return frost && deps.Frost.impaired(s) ? frost + stop.replace('手指冷得不听使唤。', '') : frost + stop
     const words = []
@@ -546,6 +545,7 @@ export function createExposure(deps: Dependencies) {
     integrate,
     tick,
     warning,
+    weary,
     status,
     cup,
     choices,

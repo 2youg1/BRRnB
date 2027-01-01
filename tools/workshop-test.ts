@@ -64,7 +64,6 @@ for (const state of [
   base(10 * H, 2),
   Object.assign({ ...origin }, { job: {} }),
   { ...origin, loaded: true },
-  { ...origin, rest: -1 },
   Object.assign({ ...origin }, { workload: { hand: 96, back: 0, focus: 0 } }),
   Object.assign({ ...origin }, { metabolism: { ...origin.metabolism, ban: origin.t + H } }),
   Object.assign({ ...origin }, { bench: {} }),
@@ -89,6 +88,7 @@ for (const cmd of [
   ['test'],
 ])
   reject(origin, 'workshop', ...cmd)
+assert.ok(step({ ...origin, rest: -1 }, 'take', 'wheel').workshopShift)
 const first = step(origin, 'take', 'wheel')
 for (const cmd of [
   ['mark', 'bar-2'],

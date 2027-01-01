@@ -143,7 +143,7 @@ def last_order(browser, url, _work):
     assert game.data() == ready
     go('sleep:park:480', 'yes')
     wake = checkpoint(game, '11月16日 08:47', 4851, reload=True)
-    assert wake['dream'] == dict(at=wake['t'], kind='park', minutes=445, reason='noise')
+    assert wake['dream'] == dict(at=wake['t'], kind='park', minutes=440, reason='noise'), wake['dream']
     assert wake['retrofit']['power'] == 715 and wake['retrofit']['lint'] == 545
     assert wake['heat'] == ready['heat'] == 0
     assert not wake.get('campShift') and not wake.get('heaterRun')

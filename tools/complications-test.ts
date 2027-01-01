@@ -138,33 +138,41 @@ function step(s: WorldState, ...args: WorldCommand) {
 }
 const city = step(W.create(2030), 'leave')
 const morning = 5 * D + 6 * H
-const strain = Object.assign(copy(city), {
-  t: morning,
-  lastRest: morning - H,
-  lastMeal: morning - 13 * H,
-  chill: 95,
-  thirst: 82,
-  frost: {
-    at: morning,
-    bite: 58,
-    numb: 0,
-    load: 0,
-    seen: false,
-    damp: 0,
-    flare: 0,
-    pernio: 0,
-  },
-})
-required(strain.physio).debt = 36
-strain.items.scarf = true
-Supply.tick(strain)
-assert.ok(W.validSave(strain))
-assert.equal(strain.complications, undefined)
+function strained(start: WorldState) {
+  const strain = Object.assign(copy(start), {
+    t: morning,
+    lastRest: morning - H,
+    lastMeal: morning - 13 * H,
+    chill: 95,
+    thirst: 82,
+    frost: {
+      at: morning,
+      bite: 58,
+      numb: 0,
+      load: 0,
+      seen: false,
+      damp: 0,
+      flare: 0,
+      pernio: 0,
+    },
+  })
+  required(strain.physio).debt = 36
+  strain.items.scarf = true
+  Supply.tick(strain)
+  assert.ok(W.validSave(strain))
+  assert.equal(strain.complications, undefined)
+  return strain
+}
 function unattended(s: WorldState, stop = morning + 54 * H) {
   for (let i = 0; i < 25 && s.mode === 'city' && s.t < stop; i++)
-    s = step(s, 'wait', s.t + 3 * H <= stop ? 180 : 60)
+    s = step(s, 'wait', s.t + 3 * H <= stop ? 180 : Math.min(60, (stop - s.t) / 60))
   return s
 }
+const collapse = unattended(strained(city))
+assert.equal(collapse.ending, 'fatigue')
+assert.ok(required(collapse.complications).risk < 100)
+assert.equal(required(collapse.complications).at, collapse.t - H)
+const strain = strained(step(W.create(2032), 'leave'))
 const unprotected = copy(strain)
 delete unprotected.items.scarf
 const frostFirst = unattended(unprotected)
@@ -172,6 +180,7 @@ assert.equal(frostFirst.ending, 'frost')
 assert.ok(required(frostFirst.complications).risk < 100)
 const neglected = unattended(strain)
 assert.equal(neglected.ending, 'health')
+assert.equal(neglected.t, collapse.t)
 assert.equal(required(neglected.complications).risk, 100)
 assert.ok(neglected.t - required(neglected.complications).first >= 2 * D)
 assert.ok(neglected.t - required(neglected.complications).alarm >= 12 * H)

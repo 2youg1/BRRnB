@@ -257,7 +257,9 @@ export function createWorld(deps: SimulationServices) {
     const hunger = s.t - s.lastMeal
     const fatigue = s.t - s.lastRest
     const food = diet(s)
-    if (hunger >= 48 * H) lines.push('已经两天没吃东西，眼前开始发黑。')
+    if (Metabolism.satiety(s) >= 0.6)
+      lines.push(hunger >= 8 * H ? '肚子里有东西，正经饭倒是好久没吃了。' : '肚子里还挺满。')
+    else if (hunger >= 48 * H) lines.push('已经两天没吃上正经饭，眼前开始发黑。')
     else if (hunger >= 18 * H) lines.push('饿得手指有点发抖。')
     else if (hunger >= 8 * H || Metabolism.appetite(s) > 0.54) lines.push('肚子叫了几声。')
     else lines.push('肚子里还有点热乎气。')
@@ -270,13 +272,13 @@ export function createWorld(deps: SimulationServices) {
     if (habit) lines.push(habit)
     const urge = Hydration.sensation(s)
     if (urge) lines.push(urge + '。')
-    if (Hydration.parched(s)) lines.push('喉咙干得发疼，腿脚也发软。')
     const gut = Metabolism.symptom(s)
     if (gut) lines.push(gut)
     if (Physiology.fatigue(s).debt >= 48) lines.push('连着几天少睡，脑子像浸在水里。')
     if (fatigue >= 40 * H) lines.push('眼皮在打架，已经快两天没睡。')
     else if (tired(s)) lines.push('搬个箱子都得歇一阵。')
-    else if (!soreness(s) && !Workload.sensation(s) && Conditioning.loss(s) < 0.2) lines.push('手脚还算利索。')
+    else if (!soreness(s) && !Workload.sensation(s) && Conditioning.loss(s) < 0.2 && !gut)
+      lines.push('手脚还算利索。')
     if (Workload.sensation(s)) lines.push(Workload.sensation(s))
     if (soreness(s)) lines.push(handFeel(s))
     if (s.rhinitis && s.rhinitis.burden >= 33) lines.push(Rhinitis.symptom(s.rhinitis) + '。')
@@ -829,7 +831,7 @@ export function createWorld(deps: SimulationServices) {
         advance(s, Math.min(remaining, 30))
         if (!alert && Frost.canShelter(s)) break
       } while (s.mode === 'city' && s.t < endWait)
-      if (!inside || s.inside) note(s, '时间过去了', feelings(s))
+      if (!s.failure && (!inside || s.inside)) note(s, '时间过去了', feelings(s))
     } else if (cmd === 'walk') {
       Streetside.walk(s, a ?? undefined, api)
     } else if (cmd === 'visit') {

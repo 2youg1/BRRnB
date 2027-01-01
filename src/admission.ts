@@ -61,7 +61,6 @@ type Dependencies = {
       z: number,
       i: number
     ): { name: string; open: boolean; start: number; finish: number } | undefined
-    workSinceRest(s: State): number
     road(s: State, from: number, to: number, loaded: boolean): { fee: number }
     haulMinutes(s: State, j: Freight): number
     loadMin(s: State, j: Freight): number
@@ -432,7 +431,6 @@ export function createAdmission(deps: Dependencies) {
       ],
       ['身体状态', deps.Metabolism.locked(s) && deps.Metabolism.stop(s), 'nav:care'],
       ['当天工牌', date && '今天已经领过一张工牌。明天再来。', 'nav:rest'],
-      ['上班间隔', deps.W.workSinceRest(s) > 240 && '上一班还没歇过来，先睡一觉。', 'nav:rest'],
       ['登记时段', wrongTime && '登记时间 ' + hm(j.start * 60) + '–' + hm(j.finish * 60) + '。'],
     ]
     if (j.need) {
@@ -473,11 +471,6 @@ export function createAdmission(deps: Dependencies) {
         ['车款无逾期', deps.Garage.arrears(s) > 0 && '有到期车款，先补齐才能接货。', 'nav:garage'],
         ['货车在手', vehicle === 'none' && '没有可用的货车。', 'nav:garage']
       )
-    tests.push([
-      '连续工时',
-      deps.W.workSinceRest(s) >= 475 && '连续作业太久，工头不肯再放车。先睡一觉。',
-      'nav:rest',
-    ])
     if (j.type === 'supply')
       tests.push([
         '货源在库',

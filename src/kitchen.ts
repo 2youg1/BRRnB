@@ -148,7 +148,10 @@ export function createKitchen(services: Services) {
       each('water'),
       0,
       each('freeSugar'),
-      each('saturatedFat')
+      each('saturatedFat'),
+      each('potassium'),
+      Math.round(each('iron') * 10) / 10,
+      Math.round(each('heme') * 10) / 10
     )
     const spicy = Math.min(
       5,

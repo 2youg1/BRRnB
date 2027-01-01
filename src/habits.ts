@@ -65,7 +65,23 @@ const cocktails = (
     kind: 'drink',
     cocktail: true,
     ingredients: [fruit],
-    nutrients: nutrients(0, sugar, 0, fat, 0, 0, 0, 0.85, 0, water, alcohol, sugar, fat * 0.75),
+    nutrients: nutrients(
+      0,
+      sugar,
+      0,
+      fat,
+      0,
+      0,
+      id === 'mary' ? 490 : id === 'margarita' ? 155 : 8,
+      0.85,
+      0,
+      water,
+      alcohol,
+      sugar,
+      fat * 0.75,
+      id === 'mary' ? 285 : id === 'colada' ? 170 : 30,
+      id === 'mary' ? 0.5 : 0.1
+    ),
   })
 })
 const degree = (v: Pick<Drink, 'proof' | 'alcohol' | 'grams'>) =>
