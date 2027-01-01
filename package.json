@@ -7,6 +7,7 @@
   "packageManager": "bun@1.5.0",
   "scripts": {
     "build": "bun tools/build.ts",
+    "build:pages": "bun run build && bun tools/pages.ts",
     "build:test": "bun tools/build.ts --test",
     "build:native": "bun tools/build.ts --native",
     "package": "bun run check && bun run build:native && python -B tools/package_build.py",

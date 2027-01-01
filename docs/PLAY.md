@@ -1,8 +1,8 @@
 # 享平的第一夜
 
-完整解压后双击「开始游戏.html」，也可以直接打开 web/index.html。Linux x64 上可在游戏目录运行 ./BRRnB，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。第一次点击后启用声音。
+[在线玩](https://2youg1.github.io/BRRnB/)时请保持联网。离线版完整解压后双击「开始游戏.html」，也可以直接打开 web/index.html。Linux x64 上可在游戏目录运行 ./BRRnB，保留旁边的 web 目录和终端窗口。按 Ctrl+C 退出启动器。第一次点击后启用声音。
 
-标题页的「给项目点点 Star」会在新标签页打开 [GitHub 项目](https://github.com/2youg1/BRRnB)。
+进度保存在当前浏览器。换设备、换入口或清理网站数据前，请先在「游戏设置」下载「完整备份」。
 
 ## 早班
 
