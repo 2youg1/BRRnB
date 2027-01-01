@@ -77,7 +77,7 @@ function serve(request: Request, files: Map<string, Asset>) {
     'X-Content-Type-Options': 'nosniff',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'none'",
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src https://api.github.com/repos/2youg1/BRRnB/releases/latest",
   })
   const file = Bun.file(asset.path)
   if (asset.mime === 'audio/mpeg') {

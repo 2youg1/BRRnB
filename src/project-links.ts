@@ -65,6 +65,7 @@ export function createProjectLinks() {
     try {
       const response = await fetch('https://api.github.com/repos/2youg1/BRRnB/releases/latest', {
         credentials: 'omit',
+        redirect: 'error',
         referrerPolicy: 'no-referrer',
         cache: 'no-store',
         signal: AbortSignal.timeout(5000),
