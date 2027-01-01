@@ -9,7 +9,7 @@ import { createSaveTransfer } from './save-transfer.ts'
 import { isWorldCommand } from './commands.ts'
 import { element } from './room-elements.ts'
 import { Shell } from './shell'
-import { cash, fee, act, icon, note, primary, timeLeft } from './ui-kit.ts'
+import { cash, fee, act, icon, note, timeLeft } from './ui-kit.ts'
 import type { BrowserGame } from './browser'
 import type { Seed, Scenario, WorldState as State, WorldEvent } from './state'
 import type { PlaySession } from './play-session'
@@ -21,7 +21,7 @@ type Prompt = {
   title: string
   text: string
   yes: string
-  callback: () => void
+  callback: (() => void) | null
   content: string
   style: string
   from?: string
@@ -511,7 +511,7 @@ export function startGame(game: BrowserGame) {
         (pending.content || note(pending.text)) +
         '<div>' +
         act('no', '返回', 'glass') +
-        primary('yes', pending.yes || '确认') +
+        act('yes', pending.yes || '确认', 'primary', pending.callback ? '' : 'disabled') +
         '</div></section>'
       : ''
     const premium =
@@ -674,7 +674,14 @@ export function startGame(game: BrowserGame) {
     if (get() !== k) path.push(k)
     drawPanel()
   }
-  const ask = (title: string, text: string, yes: string, callback: () => void, content = '', style = '') => {
+  const ask = (
+    title: string,
+    text: string,
+    yes: string,
+    callback: Prompt['callback'],
+    content = '',
+    style = ''
+  ) => {
     element(document, '#notice').className = ''
     pending = { title, text, yes, callback, content, style, from: focused() }
     drawPanel()
@@ -864,6 +871,7 @@ export function startGame(game: BrowserGame) {
     if (k === 'backuphere' && pending?.style === 'save-ticket') return downloadSave(false)
     if (k === 'yes' && pending) {
       const fire = pending.callback
+      if (!fire) return
       pending = null
       fire()
       return
@@ -1449,12 +1457,13 @@ export function startGame(game: BrowserGame) {
         if (!q || !q.amount) break
         const title =
           apps[a][0] + ' · ' + W.plans[a][q.tier - 1].name + ' · ' + (q.upgrading ? '升级' : q.days + ' 天')
+        const phone = handset()
         ask(
           title,
           '',
           '确认扣款',
-          () => run(['subscribe', a, { tier: q.tier, days: q.days }], 'plan:' + a),
-          handset().confirm(a, q)
+          phone.barrier(q) ? null : () => run(['subscribe', a, { tier: q.tier, days: q.days }], 'plan:' + a),
+          phone.confirm(a, q)
         )
         break
       }

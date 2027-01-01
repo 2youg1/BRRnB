@@ -459,7 +459,16 @@ def test_first_night(browser, base, work):
     page.locator('#start-savings').fill('0')
     go('contract:months:0','begin')
     assert set(data()['aiAccount']) == {'c','m'}
-    go('opening:skip','leave','yes','opening:kick','opening:return','opening:door','opening:locked')
+    go('opening:skip')
+    assert '趁着收拾东西，赶快抓点有用的走。' in page.locator('.speech').inner_text()
+    unsealed = data()
+    go('leave')
+    assert '空着手走' in page.locator('.dsk-none').inner_text()
+    go('no')
+    assert data() == unsealed
+    go('leave','yes','opening:kick','opening:return','opening:door')
+    assert '我今晚睡哪儿' in page.locator('.ob-words').inner_text()
+    go('opening:locked')
     assert page.locator('.ob-lines').is_visible()
     assert page.locator('.ob-shout .ob-bleep').all_text_contents() == ['**', '**']
     assert '抢我的工作' in page.locator('.ob-shout').inner_text()
@@ -496,17 +505,44 @@ def test_first_night(browser, base, work):
     assert page.locator('.fn-next').evaluate('e=>e===document.activeElement')
     page.keyboard.press('Enter')
     assert '赚第一笔' in page.locator('.first-night').inner_text()
-    go('guide:0','guide:1','guide:2','guide:3','guide:3:water','guide:4','guide:4:gate')
+    go('guide:0','guide:0:parking')
+    assert '夜泊' in page.locator('.fn-demo p').inner_text()
+    go('guide:1','guide:1:local')
+    assert '到场登记' in page.locator('.fn-demo p').inner_text()
+    go('guide:2','guide:3')
+    assert '吃面包' not in page.locator('.fn-talk').inner_text()
+    go('guide:3:water','guide:4','guide:4:gate')
     assert '¥2' in page.locator('.fn-demo p').inner_text()
     game.layout()
     go('escape','close')
     assert data() == initial
     go('nav:area:0')
     assert game.button('care:toilet').is_visible()
-    go('close','nav:phone','nav:assistant')
+    go('close','nav:phone')
+    assert page.locator('.hs-mail svg').first.evaluate('el=>Math.abs(el.clientWidth-el.clientHeight)<1')
+    go('app:jobs','sub:jobs:1')
+    assert '电子余额不足' in page.locator('.hs-refuse').inner_text()
+    assert game.button('yes').is_disabled()
+    go('no','phoneHome','nav:assistant')
     assert game.button('ask:c').is_visible()
     assert page.locator('.qd-greet .ai-look').count() == 1
     field = page.locator('.qd-write input')
+    page.locator('.qd-starter').first.press('Enter')
+    assert field.input_value() == '我现在该先做什么？'
+    assert field.evaluate('e=>e===document.activeElement')
+    page.locator('.qd-expand').press('Enter')
+    assert page.locator('.qd-expand').get_attribute('aria-expanded') == 'true'
+    assert page.locator('.qd-section').count() == 5
+    assert not page.locator('.qd-log').is_visible()
+    page.locator('.qd-topic').last.press('Escape')
+    assert page.locator('.qd-expand').evaluate('el=>el===document.activeElement')
+    assert page.locator('.qd-log').is_visible()
+    assert field.input_value() == '我现在该先做什么？'
+    page.locator('.qd-expand').press('Enter')
+    page.locator('.qd-topic',has_text='先做什么').click()
+    assert page.locator('.qd-expand').get_attribute('aria-expanded') == 'false'
+    assert field.input_value() == '我现在该先做什么？'
+    assert data() == initial
     field.fill('tibo什么时候reset')
     assert '问事' in page.locator('.qd-cost').inner_text()
     field.press('Enter')
@@ -543,8 +579,10 @@ def test_first_night(browser, base, work):
     game.reload()
     go('nav:phone','nav:aiMail')
     assert not page.locator('.qd-letter[open],.qd-appeal').count()
-    assert page.locator('.qd-letter summary').all_text_contents() == [
+    assert page.locator('.qd-letter summary strong').all_text_contents() == [
         'Your account will remain closed', 'Your account has been suspended']
+    assert page.locator('.qd-letter summary small').first.inner_text().startswith('申诉结果')
+    assert page.locator('.qd-letter summary small').last.inner_text().startswith('已申诉')
     assert 'final decision' not in page.locator('.qd-mailbox').inner_text()
     page.locator('.qd-letter summary').first.click()
     assert 'This is our final decision.' in page.locator('.qd-letter[open]').inner_text()
@@ -610,13 +648,23 @@ def run(browser, base, work):
     assert pg.locator('#art.porch').count()==1
     for scene in ('morning','commute','meeting','agenda','roster','result'):
         assert data()['prologue'] == scene
+        if scene == 'result':
+            assert pg.locator('.ob-words small').inner_text() == '享平'
         go('opening:'+scene)
+    assert '享平' in pg.locator('.speech small').inner_text()
+    assert '趁着收拾东西，赶快抓点有用的走。' in pg.locator('.speech').inner_text()
     for drawer, item in [('locker','bag'), ('tools','tool'), ('desk','cup')]:
-        go('nav:drawer:'+drawer,'take:'+item,'close')
+        go('nav:drawer:'+drawer,'take:'+item)
+        if item == 'bag':
+            assert '卷紧点' in pg.locator('[data-object="bag"] .dsk-detail').inner_text()
+        go('close')
         assert data()['items'][item]
+    assert '再拿一件' in pg.locator('.speech').inner_text()
     go('leave','yes')
     for scene in ('kick','return','door','locked'):
         assert data()['prologue'] == scene
+        if scene == 'locked':
+            assert '睡袋在车上' in pg.locator('.ob-words').inner_text()
         go('opening:'+scene)
     assert data()['prologue'] == 'call'
     assert pg.locator('.ob-lines .ai-face').count() == 2
@@ -642,6 +690,7 @@ def run(browser, base, work):
             button.click()
             assert_page()
         if index == 6:
+            assert '铺开寝具' in pg.locator('.fn-demo').inner_text()
             assert '能装' not in pg.locator('.fn-demo').inner_text()
             assert pg.locator('.fn-demo [data-vehicle]').count() == 1
             assert not pg.locator('.fn-demo .fn-pick').count()

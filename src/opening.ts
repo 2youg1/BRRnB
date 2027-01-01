@@ -293,7 +293,7 @@ export function createOpening<P>(rules: OpeningRules<P>) {
     seal(s)
     if (s.firstMorning) s.prologue = 'kick'
     else cityStart(s)
-    note(s, '十点整', '门禁卡交了。桌上还贴着我的名字。')
+    note(s, '十点整', '工位钥匙交了。桌上还贴着我的名字。')
     return
   }
   return { create, begin, officeAction }

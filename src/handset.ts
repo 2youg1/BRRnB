@@ -469,6 +469,8 @@ export function createHandset(services: Services) {
       if (!p.usable) return '<div class="hs-status" aria-hidden="true"><div class="hs-island"><i></i></div></div>'
       const [view, k] = key.split(':')
       const tier = k && ['app', 'plan', 'weather', 'vitals'].includes(view) ? level(s, k) : 0
+      const hour = services.W.minute(s) / 60
+      const tone = hour < 6 || hour >= 18 ? 'night' : services.W.weather(s).temp <= -7 ? 'frost' : 'day'
       const home = key === 'phone'
       const pill = state
         ? act('nav:battery', (wet || low || s.borrowedPower ? bolt : snow) + state, 'hs-island hs-issue')
@@ -503,6 +505,8 @@ export function createHandset(services: Services) {
         (home && p.usable ? harbor(s) : '') +
         '<div class="hs-status hs-tier' +
         tier +
+        ' hs-tone-' +
+        tone +
         '"><time>' +
         (home && p.usable ? zones[s.loc][0] : clock(s.t)) +
         '</time>' +
@@ -526,7 +530,7 @@ export function createHandset(services: Services) {
       const label = left
         ? '零点到期 ' + left
         : one
-          ? one.persona + ' · 余' + Math.ceil((one.until - s.t) / services.W.D) + '天'
+          ? '还剩 ' + Math.ceil((one.until - s.t) / services.W.D) + '天'
           : active.length
             ? '双订阅'
             : '选服务'
@@ -539,12 +543,13 @@ export function createHandset(services: Services) {
         .join('')
       return act(
         'nav:assistant',
-        drawing +
-          '<span>问津' +
-          (one && left ? ' · ' + one.persona : '') +
-          '</span><small>' +
+        '<span class="hs-faces">' +
+          drawing +
+          '</span><span><b>问津</b><small>' +
+          (one ? one.persona : '随身助手') +
+          '</small></span><span class="hs-detail">' +
           label +
-          '</small>' +
+          '</span>' +
           next,
         'hs-assist' + (active.length ? ' hs-enabled' : '')
       )
@@ -575,34 +580,43 @@ export function createHandset(services: Services) {
         .find((e) => e.title === '跑一趟 · 未接来电' && s.t - e.at < D)
       const arrival = s.platform?.orders.find((q) => q.arrived && q.zone === s.loc)
       const letter = services.AIAccount.mail(s).at(-1)
+      const weather = services.W.weather(s)
       const stamp =
-        '<div class="hs-hour"><span>' + t.md + '　' + t.week + '</span><time>' + clock(s.t) + '</time></div>'
-      const text = first ? (soon ? apps[first][0] + ' 即将到期' : active.length + ' 项服务使用中') : '订阅中心'
-      const caption = first
-        ? soon
-          ? when(s.subs[first].until) + ' 停用'
-          : apps[first][0] + ' · ' + when(s.subs[first].until) + ' 到期'
-        : '7 天按周 · 30 天九折 · 90 天七折'
-      const message = act(
+        '<div class="hs-hour"><time>' +
+        clock(s.t) +
+        '</time><span>' +
+        t.md +
+        ' ' +
+        t.week +
+        '　' +
+        weather.sky +
+        ' ' +
+        Math.round(weather.temp) +
+        '°C</span></div>'
+      const detail = soon ? apps[first][0] + ' 即将到期' : active.length ? active.length + ' 项在用' : ''
+      const directory = act(
         'nav:plans',
-        logo('stack') +
-          '<span><b>' +
-          text +
-          '</b><small>' +
-          caption +
-          '</small></span><strong>' +
-          (first ? '管理' : '查看') +
-          '</strong>',
-        'hs-prompt'
+        '<b>应用</b><small>' + detail + '</small><span>订阅中心' + next + '</span>',
+        'hs-directory' + (soon ? ' hs-soon' : '')
       )
       const launch = keys
         .map((k, i) => {
           const l = level(s, k)
+          const [name, purpose] = apps[k]
+          const caption = l || s.subs[k] ? badge(k) : '<small>' + purpose + '</small>'
           return act(
             'app:' + k,
-            logo(k) + '<span>' + apps[k][0] + '</span>' + badge(k),
+            logo(k) + '<span>' + name + '</span>' + caption,
             'hs-launch hs-paid' + l,
-            'style="--slot:' + i + '"'
+            'aria-label="' +
+              name +
+              '，' +
+              purpose +
+              '，' +
+              (l ? services.W.plans[k][l - 1].name : '查看订阅套餐') +
+              '" style="--slot:' +
+              i +
+              '"'
           )
         })
         .join('')
@@ -618,7 +632,10 @@ export function createHandset(services: Services) {
       )
       const wallet = act(
         'nav:wallet',
-        logo('card') + '<span><small>电子余额</small><b>' + cash(electronic) + '</b></span>',
+        glyph('M3 6h17v14H3zM3 6l14-3v3M20 11h-6v4h6') +
+          '<span><small>电子余额</small><b>' +
+          cash(electronic) +
+          '</b></span>',
         'hs-wallet' + (urgent ? ' hs-alerting' : '')
       )
       const urgentBill = urgent
@@ -644,24 +661,25 @@ export function createHandset(services: Services) {
           : '') +
         (missed ? row('nav:history', missed.title, missed.text, '', 'phone') : '') +
         (arrival ? row('nav:aisle:orders', '取件通知', arrival.address, '查看', 'food') : '') +
-        message +
         urgentBill +
-        '<div class="hs-grid">' +
-        launch +
-        '</div>' +
+        '<div class="hs-inbox">' +
         companion() +
         (letter
           ? act(
               'nav:aiMail',
               glyph('M3 5h18v14H3zM3 6l9 7 9-7') +
-                '<span>邮件 · Misanthropic</span><small>' +
+                '<span><b>邮件</b><small>Misanthropic</small></span><span class="hs-detail">' +
                 (letter.delivered ? '申诉回复' : letter.sent !== undefined ? '已发送' : '停用通知') +
-                '</small>' +
+                '</span>' +
                 next,
               'hs-assist hs-mail'
             )
           : '') +
-        '<div class="hs-dock">' +
+        '</div>' +
+        directory +
+        '<div class="hs-grid">' +
+        launch +
+        '</div><div class="hs-dock">' +
         energy +
         wallet +
         '</div></div>'
@@ -695,7 +713,7 @@ export function createHandset(services: Services) {
           logo(k) +
             '<span><b>' +
             apps[k][0] +
-            badge(k) +
+            (l || sub ? badge(k) : '') +
             '</b><small>' +
             expires +
             '</small>' +
@@ -714,7 +732,7 @@ export function createHandset(services: Services) {
           billLine +
           act('nav:wallet', '<span>电子余额</span><b>' + cash(electronic) + '</b>' + next, 'hs-credit') +
           (first ? title('生效中', '按到期时间') + active.map(item).join('') : '') +
-          (others.length ? title('可订阅', '7 / 30 / 90 天') + others.map(item).join('') : ''),
+          (others.length ? title('可订阅', '7 天 · 30 天 · 90 天') + others.map(item).join('') : ''),
         0,
         'plans'
       )
@@ -1747,7 +1765,7 @@ export function createHandset(services: Services) {
         : ''
       return envelope(brand + { jobs, shop, body, info, fun, bank }[k](tier) + upgradeLink, tier, k)
     }
-    return { phone, plans, plan, batteryPage, appPage, status, walletLinks, confirm }
+    return { phone, plans, plan, batteryPage, appPage, status, walletLinks, confirm, barrier }
   }
   dom?.addEventListener('click', (event) => {
     const skip = closest(event.target, '[data-hs-skip]')

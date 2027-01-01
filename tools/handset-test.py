@@ -70,15 +70,36 @@ def exercise(browser, base):
 
     seed(0)
     assert page.locator('.hs-paid0').count() == 6
+    assert page.locator('.hs-status.hs-tier0').count() == 1
+    assert page.locator('.hs-launch > small').all_text_contents() == ['招工','购物','身体','资讯','娱乐','金融']
+    assert page.locator('.hs-dock').evaluate("el=>el.getBoundingClientRect().bottom <= el.closest('.scroll').getBoundingClientRect().bottom + 1")
+    assert page.locator('.hs-home button').evaluate_all("els=>els.every(el=>el.offsetWidth>=48&&el.offsetHeight>=48)")
     before = data()
-    go('app:jobs', 'sub:jobs:1', 'no')
+    go('app:jobs')
+    week = unit('sub:jobs:1').inner_text()
+    unit('term:jobs:7').press('ArrowRight')
+    assert unit('term:jobs:30').evaluate("el=>el===document.activeElement && el.matches('[aria-pressed=true]')")
+    month = unit('sub:jobs:1').inner_text()
+    assert week != month
+    unit('term:jobs:30').drag_to(unit('term:jobs:90'))
+    assert unit('term:jobs:90').get_attribute('aria-pressed') == 'true'
+    assert unit('sub:jobs:1').inner_text() not in (week, month)
+    go('term:jobs:7')
+    assert unit('sub:jobs:1').inner_text() == week
+    go('sub:jobs:1', 'no')
     assert before == data()
     assert page.locator('.hs-plan').count() == 3
     go('sub:jobs:1', 'yes')
     initial = data()['subs']['jobs']['until']
     go('sub:jobs:2', 'yes', 'sub:jobs:3', 'yes')
     assert data()['subs']['jobs'] == {'tier': 3, 'until': initial}
-    go('phoneHome', 'nav:plans')
+    go('phoneHome')
+    assert page.locator('.hs-paid3').count() == 1 and page.locator('.hs-paid0').count() == 5
+    go('app:jobs')
+    assert page.locator('.hs-status.hs-tier3').count() == 1
+    go('phoneHome','app:body')
+    assert page.locator('.hs-status.hs-tier0').count() == 1
+    go('phoneHome','nav:plans')
     fits()
     for tier in (1, 2, 3):
         page.set_viewport_size({'width': 320 if tier == 3 else 390, 'height': 568 if tier == 3 else 844})
@@ -89,11 +110,19 @@ def exercise(browser, base):
             go('app:'+k)
             fits()
             assert page.locator('.hs-view.hs-tier'+str(tier)).count() == 1
+            assert page.locator('.hs-status.hs-tier'+str(tier)).count() == 1
+            assert page.locator('.hs-brand').evaluate('el=>el.offsetHeight>=44')
             before = data()
             if k == 'jobs':
-                page.locator('[data-hs-filter=near]').press('Enter')
-                assert page.locator('.hs-consign:visible:not(.hs-near)').count() == 0
+                total = page.locator('.hs-consign').count()
+                for mode in ('near', 'cash'):
+                    tab = page.locator('[data-hs-filter='+mode+']')
+                    tab.press('Enter')
+                    assert tab.get_attribute('aria-pressed') == 'true'
+                    assert page.locator('.hs-consign:visible:not(.hs-'+mode+')').count() == 0
+                    assert page.locator('.hs-consign:visible').count() == page.locator('.hs-consign.hs-'+mode).count()
                 page.locator('[data-hs-filter=all]').click()
+                assert page.locator('.hs-consign:visible').count() == total
             if k == 'fun':
                 assert bool(unit('listen:film').count()) == (tier >= 2)
             horizon = {'jobs': [[], [2], [7]], 'info': [[], [7], [14, 7]], 'bank': [[], [], [7]]}

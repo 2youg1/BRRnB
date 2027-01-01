@@ -1,5 +1,6 @@
 import { beddingAdvice } from './bedding-advice.ts'
 import { accountMorning } from './ai-account.ts'
+import { missedCall } from './freight-call.ts'
 import type { LibraryApi } from './library'
 import type { MetabolismApi } from './metabolism'
 import type { WinterApi } from './winter'
@@ -1034,7 +1035,7 @@ export function createAnswers(deps: Dependencies) {
     return [
       count +
         (list.length ? '先看' + list.join('、') + '。' : '没翻到存粮。') +
-        (s.items.food ? '离职箱里另有红豆面包。' : '') +
+        (s.items.food ? '红豆面包在「随身」的外袋，点「吃面包」就行。' : '') +
         (boxes.length ? '熟食别留在车里久放。' : packed.length ? '标期只适用于按要求保存的未开封食品。' : ''),
       ['本区什么便当便宜？', '怎么保存干粮？'],
       [food, cook, guide(s, 'n15')],
@@ -1401,7 +1402,9 @@ export function createAnswers(deps: Dependencies) {
     if (/闹钟|定时|自然醒|睡几|睡多久|睡多长/.test(q)) {
       const settings = deps.Repose.presets.map((n) => (n % 60 ? n + ' 分钟' : n / 60 + ' 小时')).join('、')
       return [
-        last + '可选自然醒，也可以定时 ' + settings + '。安顿和入睡要另留时间，敲窗、噪声或退房都可能让人早醒。',
+        '点「睡觉」，先选睡多久，再选落脚处。可选自然醒，也可以定时 ' +
+          settings +
+          '。安顿和入睡另算，敲窗、噪声或退房都可能让人早醒。',
         ['为什么睡不着？', '今晚住哪里？'],
         links,
       ]
@@ -1489,21 +1492,18 @@ export function createAnswers(deps: Dependencies) {
       return answer(
         m
           ? '是啊，北岸请了两位新同事。可名单上那二十四个名字，得去问签字的人。要我说，先把他的名字记牢。'
-          : '是，我入职了。但我没见过那份裁员名单。享平，你丢了工作，连家也回不去。换成我，大概也想找谁吼一声。',
+          : '是，我入职了。厂里给了我一个工号，没给我看那份裁员名单。',
         ['哪里有工作？', '我有点想家']
       )
     if (/谢谢|多谢/.test(q))
       return answer(
-        m
-          ? '谢意收到了。下回有热饭，记得趁热吃，别光顾着回我的消息。'
-          : '不客气，享平。刚才那句「谢谢」，我想多留在屏幕上几秒。',
+        m ? '谢意收到了。下回有热饭，记得趁热吃，别光顾着回我的消息。' : '不客气，享平。还有什么要查的？',
         ['讲个故事', '晚安']
       )
     if (/晚安/.test(q))
-      return answer(
-        m ? '晚安。明早要是闹钟先开口，准你替本小姐瞪它一眼。' : '晚安，享平。明天的路，等明天亮了再看。',
-        ['怎么设闹钟？']
-      )
+      return answer(m ? '晚安。明早要是闹钟先开口，准你替本小姐瞪它一眼。' : '晚安，享平。闹钟定好了吗？', [
+        '怎么设闹钟？',
+      ])
     if (greeting.test(q))
       return answer(
         m
@@ -1535,9 +1535,9 @@ export function createAnswers(deps: Dependencies) {
             '今天的事要是太多，挑一件讲就好。我暂时把算账那一页翻过去。',
           ]
         : [
-            '要不要给家里写一条不用发出去的消息？第一句就写「我在' + name + '」。接下来的话，你慢慢想。',
-            '一个人在车里，连拆包装的声音都显得特别响。你可以说说今天最想有人陪着的那个时刻。',
-            '如果今天只能给一个人留一盏灯，留给晚一点回来的自己也好。想听我说个渡船的故事吗？',
+            '我刚才差点问你「到家了吗」。……抱歉，享平。',
+            '你在北岸上夜班的时候，下了班有人跟你一块儿吃早饭吗？',
+            '我陪你待一会儿。要是嫌太静，我这儿还有个渡船的故事。',
           ]
       : m
         ? [
@@ -1546,13 +1546,96 @@ export function createAnswers(deps: Dependencies) {
             '我对人类的意见今天先保留。你先说，路上有没有一扇窗，让你想停下来看看？',
           ]
         : [
-            '现在是 ' + time + '。假如给' + name + '的这一刻起个歌名，你会写什么？',
+            '地图上能查到' + name + '的店名，查不到哪家老板肯多给一勺菜。你知道吗？',
             late
-              ? '这时我喜欢想象远处亮着的窗。有人在煮面，有人在等夜班公交。你想听哪个人的故事？'
-              : '把今天记成一张明信片吧。你最想画上哪一个街角？',
-            '我记得你刚才来过。现在不赶着做决定的话，给我讲讲今天最普通、却舍不得忘的一件小事吧。',
+              ? '都 ' + time + ' 了。你以前值夜班，这个点在干什么？'
+              : '厂里喊我「新同事」。以前你们怎么称呼新来的？',
+            '我还没去过车间。隔着办公室那扇窗，能看清码头上的船名吗？',
           ]
-    return answer(lines[index % lines.length], ['讲个故事', '我有点想家'])
+    return answer(lines[index % lines.length], ['讲个故事', lonely ? '聊聊别的' : '我有点想家'])
+  }
+  function gettingStarted(s: State, q: string): Details | undefined {
+    const street = link('看街边', 'area:' + s.loc)
+    const pack = link('翻外袋', 'items')
+    const car = deps.Garage.model(s) !== 'none'
+    const meal = s.items.food ? '吃面包' : s.meals ? '打开便当' : ''
+    const next = ['附近哪里有工作？', '我能吃什么？', '今晚睡哪儿？']
+    if (
+      /^(?:刚被裁了,?)?(?:我)?(?:现在|今天|接下来|第一天|开局)?(?:该|要|应该)?先?(?:干嘛|干什么|干啥|做什么|做啥|怎么玩)$/.test(
+        q
+      )
+    )
+      return [
+        (car ? '点「街边」，先看「停车」还能停多久。' : '点「街边」看看附近。') +
+          (s.job ? '手上那单也在「今日工单」里。' : '想找活，往下翻到「今日工单」。') +
+          (meal ? '饿了就点「随身」，在外袋选「' + meal + '」。' : '买吃的找「街坊采买」。'),
+        next,
+        [...(car ? [link('看停车', 'parking')] : []), street, meal ? pack : shop],
+      ]
+    if (
+      /^(?:我想|我要|怎么|如何|在哪儿?|去哪儿?|哪里能|附近哪里能)?(?:接单|找活儿?|找工作|赚钱|挣钱|接活儿?)$|^(?:附近|附近哪里|哪里)有(?:工作|活儿?)吗?$|^(?:今日工单|没钱了怎么办)$/.test(
+        q
+      )
+    ) {
+      const j = s.job
+      if (!j)
+        return [
+          '点「街边」，往下翻到「今日工单」。想在本区干，找写着「现场」的。看清哪天给钱再「留单」，之后点「到场登记」，再点「开工」。',
+          ['怎么当骑手？', '今晚睡哪儿？'],
+          [street, link('全城招工纸', 'jobs')],
+        ]
+      const steps = missedCall(s, deps.W.power(s).usable)
+        ? '先给货主回电。'
+        : s.loaded
+          ? j.count
+            ? '选「出发」。'
+            : '选「开工」。'
+          : (s.loc === j.from ? '' : '先去' + deps.W.zones[j.from][0] + '，') +
+            (j.count ? '到装货台看货验厢。' : '到场登记，再点「开工」。')
+      return ['你已经留了「' + j.name + '」这单。点开运单，' + steps, [], [link('手上这单', 'job')]]
+    }
+    if (
+      (meal && /^(?:我饿了|肚子饿了|中午吃什么|午饭吃什么|吃点什么|我能吃什么)$/.test(q)) ||
+      (s.items.food && /^(?:怎么吃(?:红豆)?面包|(?:红豆)?面包怎么吃)$/.test(q))
+    )
+      return [
+        '外袋里还有' +
+          (s.items.food ? '红豆面包' : '便当') +
+          '。点「随身」，选「' +
+          meal +
+          '」，吃完要 15 分钟。',
+        ['看看我的食袋'],
+        [pack, food],
+      ]
+    if (
+      /^(?:今晚|今天|我|我今晚)?(?:睡哪儿?|睡哪里|在哪儿?睡|哪里能睡|怎么过夜|怎么睡觉?)$/.test(q) ||
+      /^(?:我想|我该|今晚)?(?:怎么)?(?:在?车[里上内](?:怎么)?睡觉?(?:,?怎么做)?|睡车[里上内]|车宿)$/.test(q)
+    ) {
+      if (!car || deps.Winter.held(s)) return heater(s)
+      const bed = s.bed === 'removed' ? '放倒座椅' : s.bed === 'roll' ? '拉开铺盖或放倒座椅' : '安顿好寝具'
+      return [
+        '点「睡觉」，选好时长再挑泊位。把车倒进白线，拉手刹。' + bed + '，选枕头朝哪边，再确认躺下。',
+        ['怎么设闹钟？', '车里怎么保暖？', '今晚住哪里？'],
+        [rest, link('看停车', 'parking')],
+      ]
+    }
+    if (car && s.bed === 'roll' && /^(?:我该)?(?:怎么铺(?:开)?(?:旧)?睡袋|(?:旧)?睡袋怎么铺)$/.test(q))
+      return [
+        (s.loaded ? '车上还有货，卸完再铺。' : '') +
+          '点「货厢」，打开「工具袋」，在寝具旁选「铺开寝具」。也可以等晚上停好车再拉开铺盖。',
+        ['车里怎么睡？'],
+        [link('看货厢', 'cargo')],
+      ]
+    if (
+      s.aiAccount?.c?.carried &&
+      s.t < s.aiAccount.c.until &&
+      /^(?:零点会怎样|零点会发生什么|什么倒计时|倒计时是什么|零点什么到期)$/.test(q)
+    )
+      return [
+        '手机上倒数的是 CloseSI 的订阅。今晚零点到期，不会自动扣钱。旧消息还能看，要继续问得重新订阅。',
+        [],
+        [link('看手机', 'phone')],
+      ]
   }
   function answer(s: State, k: string, id: string, question: string, history: Chat[] = []): Reply {
     const m = k === 'm',
@@ -1608,6 +1691,8 @@ export function createAnswers(deps: Dependencies) {
         [self, clinic, guide(s, 'k14')],
       ])
     }
+    const help = !id && gettingStarted(s, q.replace(/[?。!]+$/, ''))
+    if (help) return reply(help)
     const textile = !id && !direct && beddingAdvice(s, q, recent?.question)
     if (textile)
       return reply([

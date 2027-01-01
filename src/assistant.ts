@@ -254,7 +254,7 @@ export function createAskDesk(deps: Dependencies) {
       providers
         .map((p) => {
           const q = deps.AIAccount.status(s, p)
-          const state = q.active ? '已开通' : q.banned ? '已封号' : q.until ? '已到期' : '未订阅'
+          const state = q.active ? '已开通' : q.banned ? '已停用' : q.until ? '已到期' : '未订阅'
           return btn(
             'provider:' + p,
             'tab qd-' + p,
@@ -262,7 +262,7 @@ export function createAskDesk(deps: Dependencies) {
               '<span>' +
               q.persona +
               '<small>' +
-              q.name +
+              (q.active ? q.name : state) +
               '</small></span>',
             'aria-label="' + q.persona + ' · ' + q.name + ' · ' + state + '" aria-pressed="' + (k === p) + '"'
           )
@@ -298,15 +298,19 @@ export function createAskDesk(deps: Dependencies) {
   }
   function mailbox(s: State, expand = false) {
     const box = deps.AIAccount.mail(s)
-    function message(at: number, title: string, body: string, selected: boolean) {
+    function message(at: number, title: string, status: string, body: string, selected: boolean) {
       return (
         '<details class="qd-letter"' +
         (expand && selected ? ' open' : '') +
         '><summary>' +
         envelope +
-        '<strong lang="en">' +
+        '<span><strong lang="en">' +
         title +
-        '</strong>' +
+        '</strong><small>' +
+        status +
+        ' · <time>' +
+        when(at) +
+        '</time></small></span>' +
         caret +
         '</summary><div class="qd-address">' +
         mascot('m') +
@@ -328,6 +332,7 @@ export function createAskDesk(deps: Dependencies) {
       const received = message(
         thread.at,
         suspended,
+        pending ? '可申诉' : thread.sent === undefined ? '停用通知' : '已申诉',
         '<p>Hello,</p><p>An internal investigation of suspicious signals associated with your account indicates a violation of our Usage Policy. As a result, we have revoked your access to <b lang="zh-Hans">大小姐</b>.</p>' +
           '<p>To appeal our decision, please fill out this form or learn more about the appeals process here.</p><p>Regards<br>Misanthropic</p>' +
           (pending ? '<div lang="zh-Hans">' + sendAppeal(thread) + '</div>' : sent),
@@ -337,6 +342,7 @@ export function createAskDesk(deps: Dependencies) {
         ? message(
             deps.AIAccount.replyAt(thread),
             deps.AIAccount.closed,
+            '申诉结果',
             '<p>We reviewed your account and the additional context you shared, and decided not to restore access. This is our final decision.</p><p>If you had an active paid subscription, it was cancelled when your account was <span>put on hold.</span></p>',
             latest
           )
@@ -345,6 +351,9 @@ export function createAskDesk(deps: Dependencies) {
     }
     return (
       '<section class="qd-mailbox" aria-label="Misanthropic 往来邮件">' +
+      '<div class="qd-inbox">' +
+      mascot('m') +
+      '<span><b>Misanthropic</b><small>账户通知与申诉</small></span></div>' +
       box
         .map((thread, i) =>
           i === box.length - 1
@@ -410,21 +419,30 @@ export function createAskDesk(deps: Dependencies) {
       : null
     return { note, ask }
   }
-  const questions = [
+  const nearby = [
     ['找超市', '最近的超市怎么走？'],
-    ['找酒吧', '附近有酒吧吗？'],
+    ['找活', '附近哪里有工作？'],
+    ['过夜', '今晚睡哪儿？'],
+    ['账单', '专项扣除欠缴了多少？'],
+  ]
+  const firstDay = [['先做什么', '我现在该先做什么？'], ...nearby]
+  const meals = [
     ['食袋', '我的食袋里有什么快过期了？'],
     ['找饭', '本区哪有便宜的现成饭？'],
     ['工具', '车上做饭要哪些工具？'],
+    ['查糖量', '今天摄入多少游离糖？'],
+  ]
+  const care = [
     ['鼻炎', '鼻炎怎么安排避风路线？', 'nose'],
-    ['聊天', '能陪我聊一会儿吗？'],
-    ['新同事', '你也入职北岸精工了？'],
-    ['账单', '专项扣除欠缴了多少？'],
     ['门诊', '去哪儿挂号？'],
     ['体检', '随访夹里有报告吗？'],
-    ['饮食', '今天摄入多少游离糖？'],
-    ['睡觉', '怎么设闹钟？'],
-    ...['cold', 'glass', 'warmers', 'clothes', 'bedding'].map((k) => [topics[k].label, topics[k].prompt]),
+    ['闹钟', '怎么设闹钟？'],
+  ]
+  const cabin = ['cold', 'glass', 'warmers', 'clothes', 'bedding'].map((k) => [topics[k].label, topics[k].prompt])
+  const chat = [
+    ['找酒吧', '附近有酒吧吗？'],
+    ['聊天', '能陪我聊一会儿吗？'],
+    ['新同事', '你也入职北岸精工了？'],
   ]
   const follow = [
     ['用途', '怎么用？'],
@@ -447,31 +465,74 @@ export function createAskDesk(deps: Dependencies) {
     ['避风', '怎么安排避风路线？', 'nose'],
     ['补缴', '专项扣除欠缴了多少？', ''],
   ]
-  function options(id: string) {
-    if (!id) return questions
-    if (id === 'nose') return noseFollow
-    return deps.Provisions.item(id)?.kind === 'daily' ? toolFollow : follow
+  function groups(id: string): [string, string[][]][] {
+    if (id === 'nose') return [['鼻炎随诊', noseFollow]]
+    if (id) return [[label(id), deps.Provisions.item(id)?.kind === 'daily' ? toolFollow : follow]]
+    return [
+      ['城里生活', deps.AIAccount.countdown(current.s) ? firstDay : nearby],
+      ['吃饭与备餐', meals],
+      ['身体与睡眠', care],
+      ['车宿与保暖', cabin],
+      ['放松一下', chat],
+    ]
   }
+  const options = (id: string) => groups(id).flatMap(([, rows]) => rows)
   function suggestions(id: string) {
+    let index = 0
+    const sections = groups(id).map(
+      ([heading, rows]) =>
+        '<div class="qd-section" role="group" aria-label="' +
+        deps.htmlText(heading) +
+        '"><b aria-hidden="true">' +
+        deps.htmlText(heading) +
+        '</b>' +
+        rows
+          .map(([name, text]) => btn('topic:' + index++, 'topic', name, 'title="' + deps.htmlText(text) + '"'))
+          .join('') +
+        '</div>'
+    )
     return (
-      '<div class="qd-suggest" role="group" aria-label="把问题填入输入框">' +
-      options(id)
-        .map(([name], i) => btn('topic:' + i, 'topic', name))
-        .join('') +
-      '</div>'
+      '<div class="qd-suggest">' +
+      btn(
+        'expand',
+        'expand',
+        stroke('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') + '<span>收起</span>',
+        'aria-expanded="false" aria-label="全部话题"'
+      ) +
+      '<strong>全部话题</strong><div class="qd-topics" role="group" aria-label="把问题填入输入框">' +
+      sections.join('') +
+      '</div></div>'
     )
   }
-  const welcome = (s: State, k: Provider) =>
-    '<div class="qd-greet">' +
-    expression(k, reaction(k, undefined), 'qd-orbit') +
-    '<h3>' +
-    (k === 'm' ? '有事就直说吧。' : s.aiAccount?.c?.carried ? '这回，想问我什么？' : '享平，我在听。') +
-    '</h3><p>' +
-    deps.htmlText(deps.W.zones[s.loc][0]) +
-    ' · ' +
-    clock(s.t) +
-    '</p></div>' +
-    '<div class="qd-tip">从下面选个话头，或直接写给我。<br>我只懂上南泽的事。</div>'
+  function catalog(root: Element, open: boolean) {
+    const toggle = root.querySelector<HTMLButtonElement>('.qd-expand')
+    if (!toggle || open === (toggle.getAttribute('aria-expanded') === 'true')) return
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.setAttribute('aria-label', open ? '收起话题' : '全部话题')
+    root.querySelector('.qd-topics')?.scrollTo(0, 0)
+    toggle.focus({ preventScroll: true })
+  }
+  function welcome(s: State, k: Provider, id: string) {
+    const starters = options(id).slice(0, 3)
+    const hello = k === 'm' ? '有事就直说吧。' : '享平，想问点什么？'
+    return (
+      '<div class="qd-greet">' +
+      expression(k, reaction(k, undefined), 'qd-orbit') +
+      '<div><h3>' +
+      hello +
+      '</h3><p>' +
+      deps.htmlText(deps.W.zones[s.loc][0]) +
+      ' · ' +
+      clock(s.t) +
+      '</p></div></div><div class="qd-starters">' +
+      starters
+        .map(([, question], i) =>
+          btn('starter:' + i, 'starter', deps.htmlText(question) + stroke('M6 18 18 6M7 6h11v11'))
+        )
+        .join('') +
+      '</div><p class="qd-tip">点问题填入，发送才花时间和电量。</p>'
+    )
+  }
   function locationLinks(ids: string[] | undefined) {
     if (!ids) return ''
     const links = ids.map((id) => {
@@ -522,11 +583,11 @@ export function createAskDesk(deps: Dependencies) {
     )
   }
   const routes =
-    /^nav:(?:care|checkup|vitals|resale|winter|pantry|benefits|battery|phone|cabin|diet|rest|stalls|nose|wallet|retrofit|items|vendor|motorpool|garage|energy|dispatch|jobs|weather|hub:8:4|area:(?:2|3|9|19)|aisle:(?:mart|market|shop|orders|online|takeout)|grid:\d{1,2}|kitchen(?::[a-z0-9-]{1,40})?|leaf:[a-z]\d{2})$/
+    /^nav:(?:care|checkup|vitals|resale|winter|pantry|benefits|battery|phone|cabin|diet|rest|stalls|nose|wallet|retrofit|items|vendor|motorpool|garage|parking|cargo|energy|dispatch|job|jobs|weather|hub:8:4|area:(?:2|3|9|19)|aisle:(?:mart|market|shop|orders|online|takeout)|grid:\d{1,2}|kitchen(?::[a-z0-9-]{1,40})?|leaf:[a-z]\d{2})$/
   function shortcuts(d: Reply | null) {
     if (!d) return ''
     const links = d.links
-      .filter((x) => routes.test(x.go))
+      .filter((x) => routes.test(x.go) || x.go === 'nav:area:' + current.s.loc)
       .map((x) => '<button type="button" data-go="' + x.go + '">' + deps.htmlText(x.title) + caret + '</button>')
       .join('')
     const questions = d.suggestions.map((x, i) => btn('next:' + i, 'next', deps.htmlText(x))).join('')
@@ -579,7 +640,7 @@ export function createAskDesk(deps: Dependencies) {
     const display = q.active
       ? turns
         ? turns + closing
-        : welcome(s, k)
+        : welcome(s, k, draft.id)
       : pass(s, k, q, draft.id) +
         (turns ? '<details><summary>旧对话　' + h.length + '</summary>' + turns + '</details>' : '')
     return (
@@ -656,18 +717,13 @@ export function createAskDesk(deps: Dependencies) {
     const log = root.querySelector('.qd-log')
     if (!log) return
     update(root)
-    if (root.querySelector('.qd-compose')) log.scrollTop = log.scrollHeight
+    const latest = log.querySelector<HTMLElement>('.qd-thread:last-of-type')
+    if (latest && root.querySelector('.qd-compose')) {
+      const answer = latest.querySelector<HTMLElement>('.qd-reply')
+      const offset = latest.offsetHeight < log.clientHeight - 8 ? 0 : Math.max(0, (answer?.offsetTop ?? 0) - 5)
+      log.scrollTop = latest.offsetTop + offset
+    }
     if (current.fresh) {
-      const el = log.querySelector<HTMLElement>('.qd-thread:last-of-type')
-      if (el) {
-        const answer = el.querySelector<HTMLElement>('.qd-reply')
-        if (!answer) return
-        const offset =
-          el.offsetHeight < log.clientHeight - 8
-            ? 0
-            : Math.max(0, Math.min(answer.offsetTop - 5, el.offsetHeight - log.clientHeight + 9))
-        log.scrollTop = el.offsetTop + offset
-      }
       if (current.keyboard || !matchMedia('(pointer:coarse)').matches)
         root.querySelector('input')?.focus({ preventScroll: true })
       current.fresh = false
@@ -692,7 +748,10 @@ export function createAskDesk(deps: Dependencies) {
       options.outerHTML = suggestions(id)
       asking.outerHTML = askAt(id)
       current.draft.id = id
+      const log = root.querySelector('.qd-log:has(.qd-greet)')
+      if (log) log.innerHTML = welcome(current.s, current.k, id)
     }
+    catalog(root, false)
     input.value = text
     input.focus({ preventScroll: true })
     update(root)
@@ -734,7 +793,16 @@ export function createAskDesk(deps: Dependencies) {
     document.addEventListener(
       'keydown',
       (e) => {
-        if (!field(e) || writing || e.isComposing || e.keyCode === 229) return
+        if (writing || e.isComposing || e.keyCode === 229) return
+        if (e.key === 'Escape' && e.target instanceof Element && !e.target.closest('[inert]')) {
+          const panel = e.target.closest('.qd')
+          if (panel?.querySelector('.qd-expand[aria-expanded="true"]')) {
+            e.preventDefault()
+            catalog(panel, false)
+            return
+          }
+        }
+        if (!field(e)) return
         if (e.key === 'Escape') {
           e.preventDefault()
           e.target.blur()
@@ -770,7 +838,9 @@ export function createAskDesk(deps: Dependencies) {
         root.innerHTML = render()
         root.querySelector<HTMLElement>('[data-q="provider:' + code + '"]')?.focus({ preventScroll: true })
         mount(root)
-      } else if (cmd === 'topic') {
+      } else if (cmd === 'expand') {
+        catalog(root, b.getAttribute('aria-expanded') !== 'true')
+      } else if (cmd === 'topic' || cmd === 'starter') {
         const row = options(draft.id)[+code]
         if (row) edit(root, row[2] ?? draft.id, row[1])
       } else if (cmd === 'next') {

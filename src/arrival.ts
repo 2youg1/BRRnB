@@ -19,26 +19,26 @@ export function createArrival(deps: Dependencies) {
   const actions = {
     morning: '拿钥匙上班',
     commute: '到厂',
-    meeting: '下一页',
-    agenda: '看名单',
-    roster: '下一页',
-    result: '去领纸箱',
+    meeting: '听他往下说',
+    agenda: '看留任名单',
+    roster: '看离职名单',
+    result: '抱箱回工位',
     kick: '装车回家',
     return: '下车',
-    door: '刷卡开门',
-    locked: '掏出手机',
+    door: '刷工牌',
+    locked: '打给新同事',
   }
   const lines = {
     morning: '还剩半片吐司，回来再吃。',
-    commute: '八点半，全员大会。',
+    commute: '八点半开会。还好，赶得上。',
     meeting: '今年降本增效。先欢迎两位新同事。',
-    agenda: '清退一半。各位放心，我也算在里面。',
+    agenda: '这次要裁掉一半人。各位放心，我也算在里面。',
     roster: '他确实算在里面。分母里。',
-    result: '小万，先发一下纸箱。二十四个。',
+    result: '小万递来的纸箱上，早就写好了我的名字。',
     kick: '总务说，最后一件他帮我搬。',
-    return: '回去躺一会儿吧。',
-    door: '钥匙转不动。试试卡。',
-    locked: '那半片吐司倒是续住了。',
+    return: '回家把箱子往墙角一搁，先睡一觉。',
+    door: '钥匙转不动。早上出门还好好的啊。',
+    locked: '那半片吐司倒是续住了。……我今晚睡哪儿？',
   }
   const dots = (n: number) =>
     Array.from(
@@ -158,7 +158,7 @@ export function createArrival(deps: Dependencies) {
       portrait() +
       '<div><small>享平</small><p>我' +
       bleep +
-      '每个月都给你们交钱……</p>' +
+      '连宿舍都进不去了！</p>' +
       '<p><span>你们这俩' +
       bleep +
       '，</span><span>凭什么抢我的工作？！</span></p></div></div>' +
@@ -179,8 +179,8 @@ export function createArrival(deps: Dependencies) {
       dragon.persona +
       '　·　' +
       dragon.name +
-      '</small><p>享平，我入职了北岸精工，你丢了工作。光凭这两件事，还推不出是我抢的。</p>' +
-      '<p>……先回车里吧。零点前我都在。要不要我陪你算算，今晚怎么过？</p></div>' +
+      '</small><p>我是今天入职的。可那份裁员名单，我也是头一回听说。</p>' +
+      '<p>享平，你还站在门外吗？先回车里吧。我能查到附近的活儿，还有今晚能停车过夜的地方。</p></div>' +
       '<div class="ob-choices">' +
       ui.act(
         'opening:reply',
@@ -247,15 +247,16 @@ export function createArrival(deps: Dependencies) {
       'ob-next gold'
     )
     const tag =
-      p === 'morning' ? '上南泽市　·　2030 年 11 月 12 日' : p === 'roster' ? '享平' : slide ? '总经理' : '享平'
+      p === 'morning' ? '上南泽市　·　2030 年 11 月 12 日' : p === 'meeting' || p === 'agenda' ? '总经理' : '享平'
     const reaction = ['morning', 'roster', 'result', 'return', 'door', 'locked'].includes(p) ? portrait() : ''
+    const line = p === 'locked' && s.bed === 'roll' ? '那半片吐司倒是续住了。……幸好睡袋在车上。' : lines[p]
     const foot =
       '<div class="ob-story">' +
       reaction +
       '<div class="ob-words"><small>' +
       tag +
       '</small><span>' +
-      lines[p] +
+      line +
       '</span></div>' +
       next +
       '</div>'
@@ -271,40 +272,6 @@ export function createArrival(deps: Dependencies) {
       '</section>'
     )
   }
-  const impressions: Record<string, string> = {
-    bag: '睡袋拉链里夹着去年的饭票。',
-    tool: '扳手很沉。领用单上最后一栏是「归还日期」。',
-    cup: '洗了半天，「优秀员工」四个字还在。',
-    gloves: '掌心磨白的地方，正好是一个螺帽。',
-    food: '买二送一。今天就剩送的这一只。',
-    jacket: '左胸口，厂名比我的名字大得多。',
-    scarf: '围严实了，能遮住厂名。',
-    liner: '裁宽了两指，还得折进去。',
-    cloth: '以前专门擦车窗上的「招人」两个字。',
-    mesh: '剪掉四角，刚好能铺平。',
-    meals: '两双筷子。留一双明天用。',
-    heat: '外包装上印着「公司关怀」。',
-    pouch: '这里面原来装着我的简历。',
-    bank: '还有一格绿灯。得把线往左掰着插。',
-    coin: '钥匙退了，五块钱。居然没扣折旧。',
-    slip: '转寄事由一栏，我写了「工作调动」。',
-    curtain: '上次挂起来，工头以为车里没人。',
-    book: '末页手画了一张早市地图。',
-    towel: '有效期到明年。比我干得久。',
-    flask: '壶底还压着两片苹果皮。',
-  }
-  function scene(s: State, target: Portrait, order: string[]) {
-    const line = impressions[order.at(-1) ?? ''] || '小万悄悄问我，离职还得申请加班吗。'
-    return (
-      '<div class="officefoot"><div class="speech">' +
-      target() +
-      '<span><small>享平　／　' +
-      order.length +
-      ' 件已装箱</small>' +
-      line +
-      '</span></div>'
-    )
-  }
-  return Object.freeze({ view, scene })
+  return Object.freeze({ view })
 }
 export type ArrivalApi = ReturnType<typeof createArrival>

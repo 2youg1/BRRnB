@@ -71,6 +71,10 @@ assert.match(required(firstDay.chats?.c)[0].answer, /CloseSI 的大白龙/)
 assert.match(required(exchange(firstDay, 'c', '你为什么抢我工作？').chats?.c?.at(-1)).answer, /入职/)
 assert.equal(firstDay.l.cash, entry.l.cash)
 assert.match(AskDesk.view(entry, {}), /13:35:00/)
+assert.match(AskDesk.view(entry, {}), /先做什么/)
+const directions = exchange(entry, 'c', '我现在该先做什么？')
+assert.match(AskDesk.view(directions, {}), /data-go="nav:parking".*data-go="nav:area:0"/)
+assert.match(required(exchange(entry, 'c', '零点会怎样？').chats?.c)[0].answer, /订阅.*不会自动扣钱/)
 const emotions = [
   '通知',
   '附近',

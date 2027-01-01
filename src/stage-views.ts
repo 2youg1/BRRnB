@@ -104,15 +104,7 @@ export function createStageViews(game: BrowserGame, session: PlaySession, cityVi
   }
   function office() {
     const s = session.playing()
-    return (
-      hud(s) +
-      Desk.view(s, ui) +
-      Arrival.scene(s, heroPhoto, Object.keys(s.items)) +
-      '<div class="leave">' +
-      act('nav:items', '离职箱 ' + I('box'), 'glass') +
-      act('leave', '封箱离开 ' + I('arrow'), 'gold') +
-      '</div></div>'
-    )
+    return hud(s) + Desk.view(s, ui, heroPhoto)
   }
   const stationIcon =
     '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="currentColor"><path d="M3 9h3v7H3zM8 4h3v17H8zM13 7h3v11h-3zM18 10h3v5h-3z"/></svg>'

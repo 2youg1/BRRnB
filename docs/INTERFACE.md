@@ -36,6 +36,19 @@
 
 真实场景中的文字可以很少。举例而言，拒收后客户愿意补充一句“车门开一下”，比列出所有拒收原因更有用。玩家能用一次实际检查验证猜想，才算这条信息工作正常。
 
+## 手机分档验收
+
+同一局在北岸打开[手机](HANDSET.md)，先看未订阅的「跑一趟」，再分档核对同一批工单。桌面和问津共用基础样式，六款应用各自读取有效订阅。升档、到期、取消付款和读档后，核对图标、管理页与实际权限是否一致，不能把另一款应用也换了样子。
+
+| 档位与参考 | 在游戏里核对 |
+| --- | --- |
+| 基础 · [Google Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3) | 白天、夜间和寒冷时都能看清时刻与余额。问津的推荐问题、填入和发送分开，展开话题后可退回草稿。 |
+| Plus · [Meta](https://www.meta.com/design-at-meta/blog/redefining-facebooks-brand-identity/) | 操作用蓝色突出，同类信息就近分组，当前筛选还有下划线或文字，浅色卡片上的次要数字能读清。 |
+| Pro · [Vercel Geist](https://vercel.com/design/guidelines) | 数字等宽，边界和键盘焦点清楚。切换图表和筛选时，选中项、数量和读数相符。 |
+| Ultra · [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/designing-for-games/) | 标题、导航和内容分层。滚动时仍能读清金额，图表标注避开数据点，减动时保留选择反馈。 |
+
+在桌面和 320 × 568 大字模式检查中文换行和焦点，普通正文与底色的对比目标为 4.5∶1。基础档主要触控区域按 [Android 的建议](https://developer.android.com/guide/topics/ui/accessibility/apps)适配为至少 48 × 48 CSS 像素，付费档至少 44 × 44。用[手机专项](../tools/handset-test.py)核对期限、取消、升档和各应用，再用[首夜流程](../tools/web-test.py)走一遍空手离开、余额不足、追问与零点到期。
+
 ## 伸手能碰到的东西
 
 [车厢](CARGO.md)的时刻来自车钟，尺寸来自尺带，预热时间看旋钮。行车簿只记当前车况和拿到的单据。工具袋只展示玩家所有的东西，手边的物件直接在三维画面里选。在袋里指到一件东西，只有看得见时才在实物上标出落点。选中视野外的物件，可以从原来的位置转头看过去。被挡住时用物件小样，避免把准星画在另一件东西上。
