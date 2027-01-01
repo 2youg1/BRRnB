@@ -22,7 +22,7 @@
 
 - 参考项目方提供的两张角色三视图，使用 OpenAI 图像生成工具绘制[通话立绘](../game/art/assistants.png)、[大白龙表情](../game/art/dragon-looks.png)与[大小姐表情](../game/art/lady-looks.png)。两张表情图按四行四列排布，顺序沿用享平的[十六种表情](../src/expressions.ts)。
 - 将角色改绘为托腮的迷你头像，编排为[大白龙](../game/art/dragon.gif)和[大小姐](../game/art/lady.gif)的双帧眨眼动画，静态首帧分别见 [dragon.png](../game/art/dragon.png) 和 [lady.png](../game/art/lady.png)。
-- 参考项目方提供的大小姐表情图，用同一工具重绘[像素风封号表情](../game/art/assistant-ban.png)。字幕由游戏界面另行排版。剧情、回复和服务规则由本项目编写。
+- 参考项目方提供的大小姐表情图，用同一工具重绘[像素风封号表情](../game/art/assistant-ban.png)。v0.2.4 用该工具将两行台词嵌入原画，通话、提醒和对话共用一张图，替代文本保留完整台词。剧情、回复和服务规则由本项目编写。
 
 ## 游戏素材
 

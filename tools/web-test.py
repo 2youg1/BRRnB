@@ -442,6 +442,16 @@ def test_payslip(browser, base, work):
     print("Payslip, keyboard and paste limits, office payment and reload passed", flush=True)
 
 
+def check_sent(page):
+    sent = page.locator('.qd-letter[open] .qd-sent')
+    assert not page.locator('.qd-appeal').count()
+    assert '申诉已发送' in sent.inner_text() and '麻烦转人工' in sent.inner_text()
+    assert sent.evaluate("""e => {
+        const box = e.getBoundingClientRect(), view = e.closest('.scroll').getBoundingClientRect()
+        return document.activeElement === e && box.top >= view.top - 1 && box.bottom <= view.bottom + 1
+    }""")
+
+
 def test_first_night(browser, base, work):
     game = Game(browser, base, 320, 568, touch=True)
     page, go, data = game.page, game.go, game.data
@@ -470,8 +480,9 @@ def test_first_night(browser, base, work):
     before = data()
     go('aiAppeal:' + str(before['t']))
     assert data()['t'] == before['t'] and data()['prologue'] == 'reply'
-    assert not page.locator('.qd-letter[open],.qd-appeal').count()
-    assert '申诉已发送' in page.locator('#notice').inner_text()
+    check_sent(page)
+    page.locator('.qd-letter summary').first.click()
+    assert not page.locator('.qd-letter[open]').count()
     page.locator('.qd-letter summary').first.click()
     assert '麻烦转人工' in page.locator('.qd-letter[open]').inner_text()
     go('close')
@@ -496,6 +507,11 @@ def test_first_night(browser, base, work):
     assert game.button('ask:c').is_visible()
     assert page.locator('.qd-greet .ai-look').count() == 1
     field = page.locator('.qd-write input')
+    field.fill('tibo什么时候reset')
+    assert '问事' in page.locator('.qd-cost').inner_text()
+    field.press('Enter')
+    assert '查不到' in page.locator('.qd-reply p').last.inner_text()
+    assert not data()['chats']['c'][-1]['chat']
     field.fill('晚安')
     go('ask:c')
     assert page.locator('.qd-reply .ai-look').last.get_attribute('data-look') == '9'
@@ -562,6 +578,16 @@ def test_first_night(browser, base, work):
     page.locator('[data-q="provider:m"]').click()
     assert page.locator('.qd-log .qd-meme').count() == 1
     assert not page.locator('#account-alert .qd-meme').count()
+    go('back','nav:aiMail')
+    assert not page.locator('.qd-letter[open]').count()
+    page.locator('.qd-letter summary').press('Enter')
+    page.locator('.qd-appeal').press('Enter')
+    check_sent(page)
+    game.reload()
+    go('nav:phone','nav:aiMail')
+    page.locator('.qd-letter summary').click()
+    assert '麻烦转人工' in page.locator('.qd-sent').inner_text()
+    assert not page.locator('.qd-appeal').count()
     game.close()
     print('Both AI accounts, guide replay, midnight expiry, idle portraits and dawn suspension passed',flush=True)
 
@@ -599,7 +625,8 @@ def run(browser, base, work):
     assert data()['prologue'] == 'reply' and data()['aiAccount']['m']['banned']
     assert not pg.locator('#account-alert img').count()
     assert '13:35:00' in pg.locator('.ob-expiry').inner_text()
-    assert '刚才输入的是中国文字对吧' in pg.locator('.ob-hangup').inner_text()
+    assert '刚才输入的是中国文字对吧' in pg.locator('.ob-hangup img.qd-meme').get_attribute('alt')
+    assert '刚才输入的是中国文字对吧' not in pg.locator('.ob-hangup').inner_text()
     game.reload()
     go('opening:reply')
     assert data()['mode']=='city'

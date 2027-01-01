@@ -1,4 +1,5 @@
 import { beddingAdvice } from './bedding-advice.ts'
+import { accountMorning } from './ai-account.ts'
 import type { LibraryApi } from './library'
 import type { MetabolismApi } from './metabolism'
 import type { WinterApi } from './winter'
@@ -1448,6 +1449,7 @@ export function createAnswers(deps: Dependencies) {
   const social =
     /聊天|聊聊|闲聊|陪我|跟我说说话|请陪陪|陪陪我|解闷|好无聊|孤单|孤独|寂寞|想家|有点丧|心情|焦虑|讲个|讲笑话|讲故事|讲段|逗我|说说话|安慰|鼓励|谢谢|多谢|早安|晚安|你好|你是谁|喜欢我|别说教|我难过|想哭|没朋友|你在吗|好想|给我讲|好累|我累了|今天怎么那么累|撑不下去/
   const identity = /你叫什么|你是哪位|你是谁|怎么称呼你|^大(?:白龙|小姐)[!？?。]*$/
+  const greeting = /^(?:你好|早安|你在吗|在吗|嗨|哈喽|hello|hi)[!？?。]*$/
   const colleague = /新同事|入职.*北岸|抢.*(?:工作|饭碗|岗位)|(?:工作|饭碗|岗位).*抢|取代了我/
   function talk(s: State, m: boolean, q: string, h: Chat[]) {
     const name = local(s),
@@ -1486,7 +1488,7 @@ export function createAnswers(deps: Dependencies) {
         m ? '晚安。明早要是闹钟先开口，准你替本小姐瞪它一眼。' : '晚安，享平。明天的路，等明天亮了再看。',
         ['怎么设闹钟？']
       )
-    if (/^(?:你好|早安|你在吗)[!？?。]*$/.test(q))
+    if (greeting.test(q))
       return answer(
         m
           ? '在呢。把今天最不讲理的那张小票拿来，让本小姐开开眼。'
@@ -1749,8 +1751,16 @@ export function createAnswers(deps: Dependencies) {
       /吃腻|腻了|吃不腻|会腻|换口味|配菜|下一餐|下顿|下饭|换肉|总吃|天天吃|连吃|三[餐顿].*咖喱|咖喱.*(?:三餐|三顿|厌|腻)|饭菜搭配|米饭配什么|面条配什么/.test(
         q
       )
+    const reset = /重置|清零|刷新|重新计|reset/.test(q)
+    if (reset && /聊天次数|聊天额度|闲聊次数|问津.*次数/.test(q))
+      return reply([
+        '问津每天 ' + clock(accountMorning) + ' 重新计算聊天次数。和大白龙、大小姐聊的次数合在一起算。问事另算。',
+        ['能陪我聊一会儿吗？'],
+      ])
     if (
       identity.test(q) ||
+      greeting.test(q) ||
+      q === '换个话题' ||
       colleague.test(q) ||
       (social.test(q) && (!varietyQ || /陪我|闲聊|聊天/.test(q))) ||
       (recent?.chat && /^(后来呢|继续|还有呢|然后呢|再来|接着说|再讲)[？?!！。]*$/.test(q))
@@ -2094,7 +2104,13 @@ export function createAnswers(deps: Dependencies) {
         ['火鸡面多少钱？', '看看我的食袋'],
         [food, shop],
       ])
-    return talk(s, m, q, h)
+    if (reset) return reply(['我查不到这项服务的重置时间。你说的是问津的聊天次数吗？', ['聊天次数几点重置？']])
+    return reply([
+      m
+        ? '这句我没听明白。说说你在哪儿看见的？'
+        : '这句我没听明白。能换个说法，或者告诉我你在上南泽哪里见过它吗？',
+      ['最近的超市怎么走？', '能陪我聊一会儿吗？'],
+    ])
   }
   return Object.freeze({ answer })
 }

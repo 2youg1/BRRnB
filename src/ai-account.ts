@@ -35,8 +35,9 @@ type Dependencies = {
   Venues: { active(s: State): unknown }
 }
 
+export const accountMorning = 6 * H
+
 export function createAIAccount(deps: Dependencies) {
-  const morning = 6 * H
   const span = 30 * day
   const reviewTime = 12 * H
   const closed = 'Your account will remain closed'
@@ -45,7 +46,7 @@ export function createAIAccount(deps: Dependencies) {
     c: ['CloseSI', 199, '大白龙'],
     m: ['Misanthropic', 159, '大小姐'],
   }
-  const slot = (t: number) => Math.floor((t - morning) / day)
+  const slot = (t: number) => Math.floor((t - accountMorning) / day)
 
   const label = (k: Provider) => providers[k][0] + ' · 30 天'
   const record = (s: State, k: Provider) => s.aiAccount?.[k]
@@ -256,7 +257,7 @@ export function createAIAccount(deps: Dependencies) {
     )
       return false
     const index = slot(nightStartSec)
-    const dawn = (index + 1) * day + morning
+    const dawn = (index + 1) * day + accountMorning
     if (nightStartSec < dawn - 12 * H || (s.t < dawn && s.t !== 100 * day)) return false
     if (r.last < r.at || r.last > nightStartSec || slot(r.last) !== index || a.checked === index) return false
     a.checked = index

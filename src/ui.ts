@@ -746,7 +746,7 @@ export function startGame(game: BrowserGame) {
       (old.barShift?.customer && r.events.some((e) => e.title === '回过神来'))
     )
       path = []
-    else if (args[0] === 'aiAppeal') path[path.length - 1] = 'aiMail'
+    else if (args[0] === 'aiAppeal') path[path.length - 1] = 'aiMail:latest'
     else if (old.prologue === 'reply' && args[1] === 'reply') path = ['guide:0']
     else if (shift) path = [shift]
     else if (['stream', 'openStream'].includes(args[0]) && !power(s).usable) path = ['phone']
@@ -774,8 +774,9 @@ export function startGame(game: BrowserGame) {
     if (steering) drawPanel()
     else render()
     if (args[0] === 'aiAppeal') {
-      scrollTo()
-      show('申诉已发送 · Misanthropic')
+      const sent = $('.qd-letter[open] .qd-sent')
+      sent?.focus({ preventScroll: true })
+      sent?.scrollIntoView({ block: 'start' })
     }
     if ((args[0] === 'cat' || (args[0] === 'grocer' && oldPanel === 'cat:food')) && $('.scroll')) scrollTo()
     if (args[0] === 'subscribe') Handset.seal(args[1], cfg.still)
@@ -1599,6 +1600,7 @@ export function startGame(game: BrowserGame) {
     if (
       !value.startsWith('task:') &&
       !value.startsWith('drive:') &&
+      !value.startsWith('ask:') &&
       !(
         venueViews.get(get()) &&
         (value.startsWith(get() + 'view:') || (Venues.active(s) && value.startsWith(get() + ':')))
