@@ -299,7 +299,11 @@ export function createCockpit(deps: Dependencies) {
       name +
       '　约 ' +
       clock(time) +
-      ' 到</div></div>' +
+      ' 到</div>' +
+      (!open && !deps.Frost.impaired(s) && deps.Driving.steady(s)
+        ? button('steady', 'steady', '熟路 · 沿当前车道缓行至下一路况', '熟路 · 缓行这一段')
+        : '') +
+      '</div>' +
       '<details class="dc-shoulder"' +
       (open ? ' open' : '') +
       '><summary aria-label="靠边、折返与行车单">停靠</summary>' +

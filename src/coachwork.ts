@@ -53,7 +53,8 @@ export interface VehicleRenderer {
     truck: import('./vehicle').Truck,
     view: SceneView,
     still: boolean,
-    yard?: import('./dock-view').YardView
+    yard?: import('./dock-view').YardView,
+    unavailable?: () => void
   ): () => void
   change(next: Motion): void
   dispose(): void

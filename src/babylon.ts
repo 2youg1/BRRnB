@@ -38,7 +38,7 @@ function createVehicle(): VehicleRenderer {
     pose = next
     draw?.()
   }
-  const mount: VehicleRenderer['mount'] = (host, t, mode, still, yard) => {
+  const mount: VehicleRenderer['mount'] = (host, t, mode, still, yard, unavailable) => {
     host.append(canvas)
     const live = mode === 'home'
     const modelKey = JSON.stringify([mode, t, yard])
@@ -184,15 +184,28 @@ function createVehicle(): VehicleRenderer {
         viewportHeight = h
         surface.hand?.project()
       }
+      host.dataset.renderer = '3d'
       host.dataset.ready = ''
       if (moving) {
         host.dataset.moving = ''
         request()
       } else if (!fast) delete host.dataset.moving
     }
-    function request() {
-      if (!raf && !signal.aborted) raf = requestAnimationFrame(render)
+    function failed() {
+      if (!signal.aborted) unavailable?.()
     }
+    function request() {
+      if (!raf && !signal.aborted)
+        raf = requestAnimationFrame((now) => {
+          try {
+            render(now)
+            if (!host.hasAttribute('data-ready') && now - startTime > 15000) failed()
+          } catch {
+            failed()
+          }
+        })
+    }
+    canvas.addEventListener('webglcontextlost', failed, { signal })
     function interact() {
       fast = true
       host.dataset.moving = ''
@@ -257,6 +270,8 @@ function createVehicle(): VehicleRenderer {
       window.clearTimeout(refine)
       cancelAnimationFrame(resting)
       cancelAnimationFrame(raf)
+      delete host.dataset.renderer
+      delete host.dataset.ready
       canvas.remove()
     }
   }

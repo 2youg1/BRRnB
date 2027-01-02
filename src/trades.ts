@@ -125,7 +125,7 @@ export function createTrades(services: Services) {
       '先按成对物品入库',
       15,
       12,
-      '两个寻物号撞在一起，补录占掉计件奖。',
+      '站务处的两张寻物来单用了同一编号。工头退回补录，计件奖照扣。',
       '登记表的最后一栏是空的。没有人来认它。',
     ],
     [
@@ -352,7 +352,7 @@ export function createTrades(services: Services) {
   }
   const equipped = (s: State, j: Position) =>
     !j.need ||
-    (j.need === 'experience' ? s.workDays.length >= 2 : j.need === 'badge' ? !!s.badge : s.items[j.need])
+    (j.need === 'experience' ? new Set(s.workDays).size >= 2 : j.need === 'badge' ? !!s.badge : s.items[j.need])
   function plan(s: State, z: number) {
     const j = all[z],
       d = day(s),

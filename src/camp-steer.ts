@@ -39,6 +39,7 @@ function lamp(p: Pixels, x: number, y: number) {
 export function createCampSteer(deps: Dependencies) {
   function street(p: Pixels, s: State, q: Track) {
     const { rand, rect, line, ellipse, fade, patch, pick } = p
+    const roadside = deps.Camp.curb(s.campShift.kind)
     const k = scale(q),
       span = q.slot.width * k,
       lip = yPos(q.lip, q)
@@ -77,46 +78,72 @@ export function createCampSteer(deps: Dependencies) {
     for (let i = -5; i <= 5; i++) {
       const x = center + span * i
       const rail = x - span / 2
-      rect(rail, lip, 3, 377 - lip, shade)
-      rect(rail + 1, lip, 2, 377 - lip, i === 0 || i === 1 ? '#f9e7b9' : '#929eaa')
-      for (let j = 0; j < 27; j++) rect(rail + rand(3), lip + rand(371 - lip), rand(3), rand(5), '#354764b6')
-      rect(x - span * 0.33, 367, span * 0.66, 8, '#0f172e')
-      rect(x - span * 0.33, 366, span * 0.66, 3, '#576176')
-      for (let j = -2; j <= 2; j++) rect(x + span * 0.13 * j, 366, Math.floor(span * 0.07), 5, '#eba54f')
-      rect(rail - 3, lip, 9, 7, '#050e22ad')
-      rect(rail - 2, lip - 1, 6, 5, amber)
-      rect(rail - 1, lip - 2, 4, 4, '#b5c2cd')
-      rect(x - span * 0.12, lip + 4, span * 0.24, 1, '#b5bac1')
+      if (!roadside) {
+        rect(rail, lip, 3, 377 - lip, shade)
+        rect(rail + 1, lip, 2, 377 - lip, i === 0 || i === 1 ? '#f9e7b9' : '#929eaa')
+        for (let j = 0; j < 27; j++) rect(rail + rand(3), lip + rand(371 - lip), rand(3), rand(5), '#354764b6')
+        rect(x - span * 0.33, 367, span * 0.66, 8, '#0f172e')
+        rect(x - span * 0.33, 366, span * 0.66, 3, '#576176')
+        for (let j = -2; j <= 2; j++) rect(x + span * 0.13 * j, 366, Math.floor(span * 0.07), 5, '#eba54f')
+        rect(rail - 3, lip, 9, 7, '#050e22ad')
+        rect(rail - 2, lip - 1, 6, 5, amber)
+        rect(rail - 1, lip - 2, 4, 4, '#b5c2cd')
+        rect(x - span * 0.12, lip + 4, span * 0.24, 1, '#b5bac1')
+      } else if (i === 0 || i === 1) {
+        for (let y = lip + rand(10); y < 376; y += 9 + rand(16))
+          ellipse(rail + rand(5) - 2, y, 4 + rand(4), 3 + rand(4), pick(['#9eafbf', '#627b98', '#758da9']))
+      }
       if (i !== 0) {
         if (Math.abs(i) < 4) {
           const colors = ['#61748a', '#6c4244', '#414a66', '#98a7ab', '#2d4867', '#6c764b']
           const bus = i === 1 && q.slot.type === 'bus' && !deps.Camp.layout(s).gone
-          const width = Math.round((bus ? 224 : 181) * k)
-          const height = Math.round((bus ? 600 : 416) * k)
-          parked(p, Math.round(x - width / 2), 356 - height, width, height, bus ? '#d29643' : pick(colors), bus)
+          const width = Math.round((bus && !roadside ? 224 : 181) * k)
+          const height = Math.round((bus && !roadside ? 600 : 416) * k)
+          parked(
+            p,
+            Math.round(x - width / 2),
+            356 - height,
+            width,
+            height,
+            bus ? (roadside ? '#a99b83' : '#d29643') : pick(colors),
+            bus && !roadside
+          )
         }
       }
     }
-    if (q.line) line(center - span, yPos(q.line, q), center + span, yPos(q.line, q), '#76d4e6bd', 2, 7)
+    if (q.line)
+      line(
+        center - span,
+        yPos(q.line, q),
+        center + span,
+        yPos(q.line, q),
+        roadside ? '#172638' : '#76d4e6bd',
+        2,
+        roadside ? 0 : 7
+      )
     if (q.slot.type === 'wall') {
       rect(center + span / 2 + 3, lip + 12, 12, 371 - lip, ink)
       for (let j = lip; j < 373; j += 9) rect(center + span / 2 + 5, j, 8, 8, '#955651')
     }
     if (q.slot.type === 'beam') {
       for (const d of [-1, 1])
-        for (let y = lip; y < 370; y += 14) rect(center + d * (span / 2 + 1) - 2, y, 5, 5, amber)
+        for (let y = lip; y < 370; y += 14)
+          rect(center + d * (span / 2 + 1) - 2, y, 5, 5, roadside ? '#564749' : amber)
     }
-    for (let i = 0; i < 18; i++) {
-      const x = rand(748)
-      rect(x, 385, 3, 34, '#0d1831')
-      rect(x, 399, 4, 16, soft)
-    }
+    if (!roadside)
+      for (let i = 0; i < 18; i++) {
+        const x = rand(748)
+        rect(x, 385, 3, 34, '#0d1831')
+        rect(x, 399, 4, 16, soft)
+      }
     rect(0, 390, 768, 4, '#0c182d')
     rect(0, 389, 768, 2, ice)
     for (const x of [198, 559]) lamp(p, x, 385)
     lamp(p, 511, 52)
-    for (const x of [256, 279, 301]) deps.CampArt.post(p, x, 55, 0.7)
-    p.label(384, 347, '0' + (q.slot.id + 1), 31, '#ffebc793')
+    if (!roadside) {
+      for (const x of [256, 279, 301]) deps.CampArt.post(p, x, 55, 0.7)
+      p.label(384, 347, '0' + (q.slot.id + 1), 31, '#ffebc793')
+    }
     fade(0, 0, 210, 432, '#050f23a6', '#0e273100', false)
     fade(558, 0, 210, 432, '#0b193000', '#070e22ab', false)
     fade(0, 386, 768, 46, '#0a142400', '#060d1bcc')
@@ -290,16 +317,19 @@ export function createCampSteer(deps: Dependencies) {
       fade(x, y, 134, 44, '#18335044', '#7f9ba950')
       fade(x, horizon, 140, 64, '#526782', '#19283d')
       patch(x, horizon, 138, 57, ['#dfedff1f', '#14223c4d'], 320, 3)
-      line(cx - 5, curb, cx - 37 + a * 86, y + 96, '#939fae', 3)
-      line(cx + 8, curb, cx + 41 + a * 84, y + 96, '#c6c4ad', 3)
+      const roadside = deps.Camp.curb(s.campShift.kind)
+      line(cx - 5, curb, cx - 37 + a * 86, y + 96, roadside ? '#647b95' : '#939fae', roadside ? 7 : 3)
+      line(cx + 8, curb, cx + 41 + a * 84, y + 96, roadside ? '#8195ab' : '#c6c4ad', roadside ? 7 : 3)
       line(cx - 27, curb - 1, cx + 35, curb - 1, ink, 3)
-      for (let i = -2; i < 3; i++) rect(cx + i * 12, curb - 2, 6, 2, amber)
+      if (!roadside) for (let i = -2; i < 3; i++) rect(cx + i * 12, curb - 2, 6, 2, amber)
       if (q.slot.type === 'bus' && side === 1 && !deps.Camp.layout(s).gone)
-        deps.CampArt.coach(p, cx - 28, curb, 0.5)
+        (roadside ? deps.CampArt.delivery : deps.CampArt.coach)(p, cx - 28, curb, 0.5)
       const post = cx + 3
       const amt = Math.min(30, 5 + depth * 22)
-      rect(post, curb - amt, 4, amt, ink)
-      rect(post + 1, curb - amt, 2, amt * 0.75, amber)
+      if (!roadside) {
+        rect(post, curb - amt, 4, amt, ink)
+        rect(post + 1, curb - amt, 2, amt * 0.75, amber)
+      }
       const coat = deps.Motorpool.paintwork(s)
       if (!coat) return
       shape([x + 104, y + 2, x + 147, y + 4, x + 143, y + 99, x + 116, y + 99, x + 109, y + 64], '#' + coat.cab)

@@ -820,3 +820,18 @@
     height: 18%;
   }
 }
+
+.cp-room .cp-repeat {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  padding: 0.5em 0.8em;
+  min-height: 44px;
+  border: 1px solid #9abeb4;
+  background: #173b46e8;
+  color: #e0f9e8;
+  width: max-content;
+  max-width: 80%;
+}

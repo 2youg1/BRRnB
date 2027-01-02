@@ -1473,7 +1473,8 @@ export function createKitbag(services: Services) {
       (ready(s) && !s.loaded
         ? (phone ? dept(bar('手机'), phone) : '') +
           dept(bar('街上晃悠', s.inside ? '离开楼内' : '步行往返'), services.Streetside.wander(s, ui)) +
-          dept(bar('散心'), services.Streetside.options(s, ui))
+          dept(bar('散心'), services.Streetside.options(s, ui)) +
+          ui.row('nav:trade:' + s.loc, '本区招工纸', '核对登记时段与余岗', '', 'factory')
         : s.loaded && !s.bench
           ? ui.row('nav:job', '手上这单', s.job?.name)
           : ui.row('nav:shift', '回到当班', '先交手头的活。'))

@@ -207,10 +207,12 @@ def test_incidents(browser, url, _work):
     web["park"](g, "sleep:heat")
     notice = page.locator(".confirm").inner_text()
     assert "预热 15 分钟" in notice and "入睡前取下" in notice and "最多拆" not in notice
-    spot = data()["campShift"]
+    parked = data()
+    spot = parked["campShift"]
     bay = {key: spot[key] for key in ("zone", "site", "at", "lot", "spot")}
+    memory = {"campMemory": parked["campMemory"]} if "campMemory" in parked else {}
     go("no","camp:leave")
-    assert data() == {**before, "campBay": bay}
+    assert data() == {**before, "campBay": bay, **memory}
     page.locator(".kb-heat summary").click()
     go("heatkit:buy:bottle", "yes", "heatkit:fill:shop", "heatkit:patch:wear")
     assert "烫伤" in page.locator(".kb-heat summary").inner_text()

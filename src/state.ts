@@ -37,7 +37,7 @@ import type { FrostState } from './frost'
 import type { GarageData, MotorsShift, DealerFields } from './garage-state'
 import type { GalleyShift } from './galley'
 import type { ParkingState, RestBay } from './parking-rules'
-import type { CampBay, CampShift } from './camp'
+import type { CampBay, CampManeuver, CampShift } from './camp'
 import type { LocalHeatState } from './local-heat'
 import type { OutfitState } from './outfit'
 import type { HeatFrame } from './exposure'
@@ -255,6 +255,7 @@ export type WorldState = Wardrobe & {
   heatLog?: HeatFrame[]
   outfit?: OutfitState
   campBay?: CampBay
+  campMemory?: CampManeuver[]
   localHeat?: LocalHeatState
   packUntil?: number
   galleyShift?: GalleyShift

@@ -94,6 +94,22 @@
 .dc-route div {
   color: #e7f0fd;
 }
+.dc-route .dc-steady {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 8px;
+  min-height: 32px;
+  border: 1px solid #79b7ad;
+  border-radius: 2px;
+  background: #123946;
+  color: var(--mint);
+  pointer-events: auto;
+  font-size: 0.9em;
+}
+.dc-route .dc-steady:is(:hover, :focus-visible) {
+  background: #28616c;
+  color: white;
+}
 .dc-shoulder {
   position: absolute;
   z-index: 3;

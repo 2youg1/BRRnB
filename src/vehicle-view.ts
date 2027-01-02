@@ -13,10 +13,14 @@ const load = Effect.callback<() => VehicleRenderer, VehicleUnavailable>((resume)
   const script: EngineScript = document.createElement('script')
   script.src = 'vehicle.js'
   const fail = () => resume(Effect.fail(new VehicleUnavailable({ message: '车厢文件未载入' })))
+  const timeout = window.setTimeout(fail, 15000)
   script.onerror = fail
   script.onload = () => (script.buildVehicle ? resume(Effect.succeed(script.buildVehicle)) : fail())
   document.head.append(script)
-  return Effect.sync(() => script.remove())
+  return Effect.sync(() => {
+    window.clearTimeout(timeout)
+    script.remove()
+  })
 })
 
 type View = {
@@ -33,35 +37,48 @@ let renderer: VehicleRenderer | undefined
 let lifetime: AbortController | undefined
 let idle: number | undefined
 let observe: ResizeObserver | undefined
+let flat: VehicleRenderer | undefined
+let usingFlat = false
 
 function attach() {
-  if (!slot?.host.isConnected || !renderer) return
+  const active = usingFlat ? flat : renderer
+  if (!slot?.host.isConnected || !active) return
   const { host, read, mode, still, pose } = slot
-  unmount = renderer.mount(
-    host,
-    read(),
-    mode,
-    still || matchMedia('(prefers-reduced-motion: reduce)').matches,
-    slot.yard
-  )
-  if (pose) renderer.change(pose)
+  try {
+    unmount = active.mount(
+      host,
+      read(),
+      mode,
+      still || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      slot.yard,
+      () => offline(new VehicleUnavailable({ message: '三维画面载入中断' }))
+    )
+    if (pose) active.change(pose)
+  } catch (cause) {
+    if (usingFlat) throw cause
+    offline(new VehicleUnavailable({ message: '三维画面载入中断', cause }))
+  }
 }
 
-function offline(problem: VehicleUnavailable) {
+function offline(_problem: VehicleUnavailable) {
+  if (usingFlat) return
+  usingFlat = true
+  unmount?.()
+  unmount = undefined
+  release()
+  renderer = undefined
   const host = slot?.host
-  if (!host) return
-  host.classList.add('van-offline')
-  const label = host.querySelector('.van-status')
-  if (label) label.textContent = problem.message + '。'
-  const retry = document.createElement('button')
-  retry.type = 'button'
-  retry.textContent = '重试三维画面'
-  retry.onclick = () => {
-    retry.remove()
-    host.classList.remove('van-offline')
-    activate()
+  if (host) {
+    host.querySelector('.van-canvas')?.remove()
+    delete host.dataset.ready
+    delete host.dataset.moving
+    const label = host.querySelector('.van-status')
+    if (label) label.textContent = '正在打开平面画面'
   }
-  host.append(retry)
+  void import('./vehicle-flat.ts').then(({ createFlatVehicle }) => {
+    flat = createFlatVehicle()
+    attach()
+  })
 }
 
 const service = Effect.scoped(
@@ -88,7 +105,7 @@ const service = Effect.scoped(
 ).pipe(Effect.catchTag('VehicleUnavailable', (problem) => Effect.sync(() => offline(problem))))
 
 function activate() {
-  if (renderer) return attach()
+  if (usingFlat || renderer) return attach()
   if (lifetime) return
   const controller = new AbortController()
   lifetime = controller
@@ -170,12 +187,16 @@ export function vehicleDock(
     )
       return
     view.pose = pose
-    renderer?.change(pose)
+    const active = usingFlat ? flat : renderer
+    active?.change(pose)
   }
 }
 
 export function bindVehicleLifecycle() {
-  window.addEventListener('pagehide', release)
+  window.addEventListener('pagehide', () => {
+    flat?.dispose()
+    release()
+  })
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && slot?.host.isConnected && slot.host.clientWidth) activate()
   })

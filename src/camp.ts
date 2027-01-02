@@ -11,6 +11,7 @@ import { assertRule as check } from './rejection.ts'
 import type { WorldState, SeedApi } from './state'
 import type { Weather } from './climate'
 export type CampBay = { zone: number; at: number; site: number; lot: number; spot: number; curb?: boolean }
+export type CampManeuver = Pick<CampBay, 'zone' | 'site' | 'lot' | 'spot'> & { curb: boolean; moves: number[] }
 export type CampShift = Omit<CampBay, 'curb'> & {
   kind: string
   minutes: number
@@ -99,6 +100,19 @@ export function createCamp(deps: Dependencies) {
   }
   const areas = ['open', 'bus', 'wall', 'beam', 'lock'] as const
   const names = { open: '外坪', wall: '墙根', bus: '班车旁', beam: '雨棚', lock: '地锁', here: '原地' }
+  const curbNames = {
+    open: '路边空地',
+    wall: '墙根',
+    bus: '送货车旁',
+    beam: '低屋檐',
+    lock: '堆物处',
+    here: '原地',
+  }
+  const deliveries = [
+    ['送货车', '纸箱还摞在车窗旁，司机在清点数目。', '送货车点火开走了。'],
+    ['送菜车', '司机把一捆葱当掸子，扫完雪才发现不对。', '旁边的小货车响了两下喇叭。'],
+    ['送奶车', '车身一半是霜，一半是旧广告。', '送奶车碾着薄冰开走了。'],
+  ]
   const neighbors = [
     [
       '接驳大巴',
@@ -129,7 +143,8 @@ export function createCamp(deps: Dependencies) {
     const order = [...areas]
     const auto = vehicle(s)
     const passenger = draw(neighbors.length)
-    const bus = neighbors[passenger]
+    const roadside = curb(c.kind)
+    const bus = roadside ? deliveries[passenger % deliveries.length] : neighbors[passenger]
     const am = passenger === 5 ? 390 : 270 + draw(6) * 10
     const depart = (Math.floor((c.site - 6 * H) / (24 * H)) + 1) * 24 * H + am * 60
     const side = draw(2) ? 1 : -1
@@ -140,7 +155,9 @@ export function createCamp(deps: Dependencies) {
       const limit = type === 'beam' ? [190, 205, 215, 235][draw(4)] : 0
       const locked = type === 'lock'
       const issue = locked
-        ? '地锁竖着，黄漆蹭到了保险杠的高度。'
+        ? roadside
+          ? '墙角堆着木箱，车开不过去。'
+          : '地锁竖着，黄漆蹭到了保险杠的高度。'
         : limit && limit < auto.height
           ? '横梁限高 ' + (limit / 100).toFixed(2) + ' 米。车顶过不去。'
           : ''
@@ -148,7 +165,19 @@ export function createCamp(deps: Dependencies) {
       const sign = draw(2) ? -1 : 1
       const turn = 2 + draw(type === 'open' ? 2 : 3)
       const ticks = 7 + draw(3) + Number(turn === 4)
-      return { id, type, lead: 0, width, sign, turn, ticks, limit, locked, issue, name: names[type] }
+      return {
+        id,
+        type,
+        lead: 0,
+        width,
+        sign,
+        turn,
+        ticks,
+        limit,
+        locked,
+        issue,
+        name: roadside ? curbNames[type] : names[type],
+      }
     })
     for (const b of bays) b.lead = b.type === 'wall' ? 1 + draw(2) : b.type === 'beam' ? draw(3) : 0
     return { bays, bus, depart, gone: depart <= s.t, shield, side, wind: breeze.dir }
@@ -157,7 +186,8 @@ export function createCamp(deps: Dependencies) {
   function track(s: State, c = shift(s)) {
     const slot = bay(s, c)
     check('width' in slot, '先在车场里挑一处。')
-    return trackVehicle(vehicle(s), slot, c.moves)
+    const q = trackVehicle(vehicle(s), slot, c.moves)
+    return curb(c.kind) ? { ...q, issue: q.issue.replace('白线', '路边空地') } : q
   }
   const key = (s: State, cmd: string, kind: unknown) =>
     cmd === 'sleep' && typeof kind === 'string' && nights.includes(kind)
@@ -205,6 +235,46 @@ export function createCamp(deps: Dependencies) {
   function current(s: State, c = shift(s)) {
     const q = previous(s)
     return q && !!q.curb === curb(c.kind) ? q : null
+  }
+  function safeMoves(s: State, c: CampShift, moves: number[]) {
+    const slot = bay(s, c)
+    if (!('width' in slot) || slot.issue || !moves.length) return false
+    const truck = vehicle(s)
+    return (
+      !trackVehicle(truck, slot, moves).issue &&
+      moves.every((_, i) => !trackVehicle(truck, slot, moves.slice(0, i + 1)).bump)
+    )
+  }
+  function remember(s: State, c: CampShift) {
+    if (!safeMoves(s, c, c.moves)) return
+    const record = {
+      zone: c.zone,
+      site: c.site,
+      spot: c.spot,
+      lot: c.lot,
+      curb: curb(c.kind),
+      moves: [...c.moves],
+    }
+    s.campMemory = [
+      ...(s.campMemory || []).filter((old) => old.zone !== record.zone || old.curb !== record.curb),
+      record,
+    ]
+  }
+  function clearWeather(s: State) {
+    const w = deps.W.weather(s, s.t)
+    return !w.storm && w.gust < 12 && w.visibility >= 2
+  }
+  function known(s: State, c = shift(s)) {
+    if (c.stage !== 'drive' || c.moves.length || c.steer || reason(s, c) || !clearWeather(s)) return undefined
+    const memory = s.campMemory?.find(
+      (old) =>
+        old.zone === c.zone &&
+        old.lot === c.lot &&
+        old.spot === c.spot &&
+        old.curb === curb(c.kind) &&
+        signature(s, old.site) === signature(s, c.site)
+    )
+    return memory && safeMoves(s, c, memory.moves) ? memory : undefined
   }
   function relocate(s: State, api: Actions) {
     const movement = deps.Energy.relocation(s)
@@ -268,7 +338,8 @@ export function createCamp(deps: Dependencies) {
       const result = operate(s, action, v, api)
       if (s.campShift && !s.airWake && !s.failure && s.t > before && bay(s).type === 'bus') {
         const { depart, bus } = layout(s)
-        if (before < depart && depart <= s.t) api.note(s, '班车出发', bus[2])
+        if (before < depart && depart <= s.t)
+          api.note(s, curb(s.campShift.kind) ? '送货车开走' : '班车出发', bus[2])
       }
       return result
     } finally {
@@ -370,9 +441,23 @@ export function createCamp(deps: Dependencies) {
         c.steer = +v - 2
         return
       }
+      if (action === 'repeat') {
+        const memory = known(s, c)
+        check(memory, '车位或路况变了，得重新看镜子。')
+        for (const input of memory.moves) {
+          if (s.mode !== 'city' || s.campShift !== c || reason(s, c) || !clearWeather(s)) return
+          c.steer = ((Math.abs(input) - 1) % 5) - 2
+          const gear =
+            input > 0 ? (Math.abs(input) > 5 ? 'inch' : 'back') : Math.abs(input) > 5 ? 'pull' : 'ahead'
+          operate(s, 'roll', gear, api)
+        }
+        if (s.mode !== 'city' || s.campShift !== c || reason(s, c) || !clearWeather(s)) return
+        return operate(s, 'brake', '', api)
+      }
       if (action === 'brake') {
         const q = track(s)
         check(!q.issue, q.issue)
+        remember(s, c)
         parked(c)
         return
       }
@@ -455,6 +540,26 @@ export function createCamp(deps: Dependencies) {
   function valid(s: State) {
     const c = s.campShift
     const q = s.campBay
+    const memory = s.campMemory
+    if (
+      memory !== undefined &&
+      (!Array.isArray(memory) ||
+        memory.length > 48 ||
+        new Set(memory.map((m) => m?.zone + ':' + m?.curb)).size !== memory.length ||
+        memory.some(
+          (m) =>
+            !m ||
+            !range(m.zone, 0, 23) ||
+            !range(m.site, 0, s.t) ||
+            !range(m.lot, 0, Number.MAX_SAFE_INTEGER) ||
+            !range(m.spot, 0, 4) ||
+            typeof m.curb !== 'boolean' ||
+            !Array.isArray(m.moves) ||
+            !range(m.moves.length, 1, 80) ||
+            m.moves.some((n) => !range(n, -10, 10) || !n)
+        ))
+    )
+      return false
     if (
       q !== undefined &&
       !(
@@ -571,6 +676,7 @@ export function createCamp(deps: Dependencies) {
     reason,
     current,
     previous,
+    known,
     track,
     corners,
     effect,
