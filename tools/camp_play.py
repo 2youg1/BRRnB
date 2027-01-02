@@ -5,7 +5,7 @@ def reverse(game, touch=False):
         rear = page.locator(".cp-back").inner_text()
         if "近乎平行" in angle and "约半米" in rear:
             return
-        approach = "还没到青线" in page.locator(".cp-message").inner_text()
+        approach = any(mark in page.locator(".cp-message").inner_text() for mark in ("还没到青线", "还没到路边暗缝"))
         direction = "2" if approach else "0" if "右" in angle else "4" if "左" in angle else "2"
         if not page.locator('.cp-steer [data-go="camp:steer:' + direction + '"][aria-pressed="true"]').count():
             if touch:

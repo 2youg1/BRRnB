@@ -439,7 +439,7 @@ export function createAdmission(deps: Dependencies) {
         jacket: ['大学城有外套。', 'nav:area:8'],
         gloves: ['北岸工业园有劳保手套。', 'nav:area:0'],
         experience: [
-          '还差 ' + Math.max(0, 2 - s.workDays.length) + ' 天。可从本区理货开始。',
+          '还差 ' + Math.max(0, 2 - new Set(s.workDays).size) + ' 天。可从本区理货开始。',
           'nav:area:' + s.loc,
         ],
         badge: ['到候机楼场内器材室，培训 55 分钟，工本费 ¥28。', j.inside ? 'nav:hub:10:0' : ''],

@@ -837,6 +837,8 @@ export function startGame(game: BrowserGame) {
     else if (echo && s.mode === 'city') show(echo.text)
     else if (reel && s.mode === 'city' && (args[1] !== 'next' || !power(s).usable || !level(s, 'fun')))
       show(reel.text)
+    else if (args[0] === 'task' && last?.title.startsWith('签退 · ') && s.mode === 'city')
+      show(last.title + '　' + last.text)
     else if (
       !quiet &&
       last &&

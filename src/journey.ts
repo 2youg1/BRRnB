@@ -277,7 +277,15 @@ export function createJourney(deps: Dependencies) {
       leg(s, j.left, api, deps.Driving.remaining(j))
     } else {
       assert(typeof a === 'string', '手还在方向盘上。')
-      const outcome = deps.Driving.steer(s, a, api, leg)
+      let outcome
+      if (a === 'steady') {
+        assert(deps.Driving.steady(s), '先看清路况，选好车道再缓行。')
+        const step = j.cab?.step
+        for (let i = 0; i < 8 && s.mode === 'city'; i++) {
+          outcome = deps.Driving.steer(s, 'coast', api, leg)
+          if (outcome || s.mode !== 'city' || j.cab?.step !== step || stalled(s) || !deps.Driving.steady(s)) break
+        }
+      } else outcome = deps.Driving.steer(s, a, api, leg)
       if (!outcome) return
       back = outcome === 'back'
     }

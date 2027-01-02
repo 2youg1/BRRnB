@@ -129,17 +129,30 @@ function distance(cm: number) {
   return '一米外'
 }
 
-export function mirrorReadings(q: Sighting) {
+export function mirrorReadings(q: Sighting, curb = false) {
   const tilt = Math.abs(q.car.a)
   const direction = q.car.a < 0 ? '左' : '右'
   const heading = tilt < 0.04 ? '近乎平行' : '车尾' + (tilt < 0.24 ? '偏' : '斜向') + direction
-  const nose = q.frontEdge < q.lip ? '车头还在过道。' : '车头进了白线。'
-  const cross = !q.line || q.mark < -18 ? '' : q.mark > 18 ? '车尾还没到青线。' : '车尾压着青线。'
+  const nose = q.frontEdge < q.lip ? '车头还在过道。' : curb ? '车头进了路边空地。' : '车头进了白线。'
+  const cross =
+    !q.line || q.mark < -18
+      ? ''
+      : curb
+        ? q.mark > 18
+          ? '车尾还没到路边暗缝。'
+          : '车尾压着路边暗缝。'
+        : q.mark > 18
+          ? '车尾还没到青线。'
+          : '车尾压着青线。'
   return {
     left: distance(q.left),
     right: distance(q.right),
     rear: distance(q.back),
     heading,
-    text: q.bump ? contact[q.bump] : cross || nose,
+    text: q.bump
+      ? curb
+        ? contact[q.bump].replace('挡车器', '路缘石').replace('护柱', '障碍物').replace('栏杆', '路沿')
+        : contact[q.bump]
+      : cross || nose,
   }
 }

@@ -170,9 +170,9 @@ export function createCampRoom(deps: Dependencies) {
     if (motion === 'wipe')
       notice = deps.Fabrics.gear(s).cloth ? '擦水布里能拧出一把水。' : '油墨沾了一手，玻璃上还剩几道白印。'
     if (motion === 'listen') notice = listen(s)
-    if (motion === 'brake') notice = '拉紧手刹，熄火。' + sound(s)
+    if (motion === 'brake' || motion === 'repeat') notice = '拉紧手刹，熄火。' + sound(s)
     if (motion === 'stay') notice = '钥匙挂好。' + sound(s)
-    const bus = events?.find((e) => e.title === '班车出发')
+    const bus = events?.find((e) => e.title === '班车出发' || e.title === '送货车开走')
     if (bus) notice = bus.text
   }
   function confirm(s: State, a: string, b?: string): Confirmation {
@@ -195,10 +195,13 @@ export function createCampRoom(deps: Dependencies) {
       l = deps.Camp.layout(s)
     if (b.type === 'bus') return l.gone ? '雪上只留了两道车辙。远处传来一声喇叭。' : l.bus[1]
     if (b.type === 'wall') return '墙背后有人磨刀。一阵一阵，是老头在铲雪。'
+    if (b.type === 'beam' && deps.Camp.curb(s.campShift?.kind ?? ''))
+      return deps.W.weather(s).precip ? '屋檐沿边滴下碎冰。' : '屋檐下的水管嗒嗒响。'
     if (b.type === 'beam')
       return deps.W.weather(s).precip
         ? '铁皮顶上叮叮咚咚，颗粒越敲越密。'
         : '棚上有只猫。它走三步停一下，像在试探这块铁皮。'
+    if (deps.Camp.curb(s.campShift?.kind ?? '')) return '街角窗户里传来电饭煲按键的响声。'
     return [
       '有人清了两下嗓子。隔壁车的狗跟着清了两下。',
       '保安室的收音机断断续续，只听见“气温”和“辛苦了”。',
@@ -212,7 +215,14 @@ export function createCampRoom(deps: Dependencies) {
     if (b.type === 'bus')
       return l.bus[0] + (l.gone ? '已经开走了。车位上留了一摊水。' : '就在旁边。噗、噗，排气管冒着白烟。')
     if (b.type === 'wall') return '积雪都挡在墙外，风声也小了。'
-    if (b.type === 'beam') return deps.W.weather(s).precip ? '雨棚顶上响成一片。' : '雨棚下静悄悄的。'
+    if (b.type === 'beam')
+      return deps.Camp.curb(s.campShift?.kind ?? '')
+        ? deps.W.weather(s).precip
+          ? '屋檐上响成一片。'
+          : '低屋檐下静悄悄的。'
+        : deps.W.weather(s).precip
+          ? '雨棚顶上响成一片。'
+          : '雨棚下静悄悄的。'
     return deps.Repose.here(s) + '。' + (s.door >= 3 ? '尾门漏着风。' : '')
   }
   function choice(s: Parked, ui: Ui) {
@@ -222,16 +232,19 @@ export function createCampRoom(deps: Dependencies) {
     const blocked = deps.Camp.reason(s)
     const q = deps.Camp.current(s)
     const car = deps.Camp.vehicle(s)
+    const roadside = deps.Camp.curb(c.kind)
     const name = (b: ReturnType<CampApi['layout']>['bays'][number]) =>
       b.type === 'beam'
-        ? '限高 ' + meters(b.limit)
+        ? (roadside ? '屋檐高约 ' : '限高 ') + meters(b.limit)
         : b.type === 'wall'
           ? l.wind + ' · 墙在上风口'
           : b.type === 'lock'
-            ? '黄锁竖起'
+            ? roadside
+              ? '木箱挡着'
+              : '黄锁竖起'
             : b.type === 'bus'
               ? l.gone
-                ? '班车已经开走了'
+                ? l.bus[0] + '已经开走了'
                 : l.bus[0]
               : '地上有风吹过的雪痕'
 
@@ -249,26 +262,29 @@ export function createCampRoom(deps: Dependencies) {
               : deps.W.shelter(s, c.kind === 'warm').fee))
     const beam = l.bays.find((item) => item.type === 'beam')
     if (!beam) throw new Error('车场缺少限高泊位')
-    const placard =
-      '<span class="cp-height" aria-hidden="true" ' +
-      region(art.bayX(beam.id), 139, 0, 0) +
-      '>' +
-      meters(beam.limit) +
-      '</span>'
+    const placard = roadside
+      ? ''
+      : '<span class="cp-height" aria-hidden="true" ' +
+        region(art.bayX(beam.id), 139, 0, 0) +
+        '>' +
+        meters(beam.limit) +
+        '</span>'
     const other = deps.Camp.previous(s) && !q
-    const mark = q ? '原位 · ' + number(q.spot) + ' 号' : '留在车里'
+    const mark = q ? (roadside ? '留在原处' : '原位 · ' + number(q.spot) + ' 号') : '留在车里'
     const controls =
-      act('campview:kiosk', '<i>问问值班员</i>', 'cp-hit cp-booth', area('问问值班员', 20, 93, 92, 114)) +
+      (roadside
+        ? ''
+        : act('campview:kiosk', '<i>问问值班员</i>', 'cp-hit cp-booth', area('问问值班员', 20, 93, 92, 114))) +
       act('campview:duck', '', 'cp-hit cp-duck', area('碰一碰小黄鸭', 695, 291, 38, 35))
     const spots =
       blocked || q
         ? act('camp:stay', mark, 'cp-stay cp-stamp')
         : l.bays
             .map((b) => {
-              const tag = number(b.id) + '　' + b.name + ' · ' + name(b)
+              const tag = (roadside ? '' : number(b.id) + '　') + b.name + ' · ' + name(b)
               const hint =
                 (other ? '车还在另一边。移车要 5 分钟和半公里油电。' : '') +
-                (b.type === 'bus' && !l.gone ? '车窗上贴了张发车表。' : '')
+                (b.type === 'bus' && !l.gone ? (roadside ? '司机正整理送货单。' : '车窗上贴了张发车表。') : '')
               return act(
                 'camp:choose:' + b.id,
                 '<i>' + b.name + '</i>',
@@ -308,14 +324,16 @@ export function createCampRoom(deps: Dependencies) {
           ? '车还在上一排。'
           : other
             ? '车还在另一边。选好位再开过去，要 5 分钟和半公里油电。'
-            : '白线边有几道新车辙。'),
+            : roadside
+              ? '路边没有停车线。雪上有几道新车辙。'
+              : '白线边有几道新车辙。'),
     }
   }
   function drive(s: Parked, ui: Ui) {
     const { act } = ui
     const c = s.campShift
     const q = deps.Camp.track(s)
-    const { heading, left, right, rear, text } = mirrorReadings(q)
+    const { heading, left, right, rear, text } = mirrorReadings(q, deps.Camp.curb(c.kind))
     const wheel = ['左满', '左半', '回正', '右半', '右满']
     bump = q.bump
     const observe = ' aria-describedby="cp-heading cp-mirrors"'
@@ -345,6 +363,9 @@ export function createCampRoom(deps: Dependencies) {
         act('camp:roll:back', '倒车', 'cp-hit cp-pedal cp-backward', pedal('倒车', 615, 304, 77, 48)) +
         act('camp:roll:inch', '微倒', 'cp-hit cp-pedal cp-inch', pedal('微倒', 694, 307, 35, 46)) +
         act('camp:brake', 'P　拉手刹', 'cp-hit cp-stop', pedal('拉手刹', 607, 369, 133, 42)) +
+        (deps.Camp.known(s)
+          ? act('camp:repeat', '照上次的角度倒入', 'cp-repeat', 'aria-label="熟悉的泊位，照上次的角度倒入"')
+          : '') +
         '<small class="cp-key">← → 转向　空格回正　↑ ↓ 挪车　Shift 微调　P 驻车</small>',
       text,
     }
@@ -358,8 +379,12 @@ export function createCampRoom(deps: Dependencies) {
     const label =
       b.type === 'bus' && !l.gone
         ? visible
-          ? l.bus[0] + ' · ' + time.clock(l.depart) + ' 发车'
-          : '左窗一层白，班车的发车牌看不清。'
+          ? deps.Camp.curb(c.kind)
+            ? '隔壁的' + l.bus[0]
+            : l.bus[0] + ' · ' + time.clock(l.depart) + ' 发车'
+          : deps.Camp.curb(c.kind)
+            ? '左窗一层白，看不清旁边的车。'
+            : '左窗一层白，班车的发车牌看不清。'
         : sound(s)
     const wipe = ['左窗', '中窗', '右窗']
       .map((name, i) =>
@@ -498,7 +523,9 @@ export function createCampRoom(deps: Dependencies) {
       ' ' +
       weather.wind +
       ' m/s</span>' +
-      (place.id < 0 ? '' : '<em>' + number(place.id) + ' · ' + place.name + '</em>')
+      (place.id < 0
+        ? ''
+        : '<em>' + (deps.Camp.curb(c.kind) ? '' : number(place.id) + ' · ') + place.name + '</em>')
     const rail = box(
       'rail',
       ui.act('camp:leave', leave, 'cp-leave cp-handle') +
@@ -510,7 +537,7 @@ export function createCampRoom(deps: Dependencies) {
         deps.Cargo.inspect(s).description +
         '"><span class="van-status">正在打开车厢</span></div>'
       : '<canvas width="768" height="432" aria-hidden="true"></canvas>'
-    const code = place.id < 0 ? '原地' : number(place.id) + place.name
+    const code = place.id < 0 ? '原地' : (deps.Camp.curb(c.kind) ? '' : number(place.id)) + place.name
     const body =
       (berth ? berthClock(s.t, title, code, weather) : box('strip', strip)) +
       box('controls', tools + rail + '<p aria-live="polite" class="cp-message">' + text + '</p>')

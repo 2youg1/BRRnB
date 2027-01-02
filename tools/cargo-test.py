@@ -41,7 +41,7 @@ def inspect(game, name, capacity):
     game.layout()
     bay = page.locator('.cg-bay')
     assert not bay.locator('[data-preview],[data-plan]').count()
-    bay.locator('[data-vehicle][data-ready] .van-canvas').wait_for()
+    bay.locator('[data-vehicle][data-renderer="3d"][data-ready] .van-canvas').wait_for()
     assert bay.locator('[data-lens][aria-pressed="true"]').count() == 1
     assert bay.locator('.cg-journal').count() == 1
     assert all(hint not in bay.inner_html() for hint in ('直推', '还差', '试摆', '货位', '斜线', '忙到'))
@@ -242,6 +242,79 @@ def dock_rework(browser, url, _work):
     game.close()
 
 
+def flat_fallback(browser, url, _work):
+    from camp_play import reverse
+    game = web['Game'](browser, url, 1280, 800)
+    page, go, data = game.page, game.go, game.data
+    page.add_init_script("""(() => {
+        const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+            return /webgl/i.test(kind) ? null : get.call(this, kind, ...args)
+        }
+    })()""")
+    prepare(game)
+
+    def painted(host):
+        stage = page.locator(host)
+        stage.locator('canvas.van-flat-canvas').wait_for()
+        page.locator(host + '[data-renderer="2d"][data-ready]').wait_for()
+        assert stage.locator('canvas').count() == 1
+        assert not stage.locator('button').count()
+        assert stage.locator('canvas').evaluate("""c=>{
+            const image=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+            const palette=new Set()
+            let solid=0
+            for(let i=0;i<image.length;i+=64){
+                if(!image[i+3])continue
+                solid++
+                palette.add((image[i]<<16)|(image[i+1]<<8)|image[i+2])
+            }
+            return solid>100 && palette.size>12
+        }""")
+
+    painted('.cg-bay [data-vehicle]')
+    shot(page,'flat-cargo')
+    before = data()
+    go('move:bed')
+    assert data()['bed'] == 'roll' and data()['t'] == before['t']+600
+    painted('.cg-bay [data-vehicle]')
+    page.locator('[data-lens="top"]').click()
+    assert page.locator('.cg-bay [data-vehicle]').get_attribute('data-camera') == 'top'
+    go('close')
+
+    camp = runpy.run_path(str(Path(__file__).with_name('camp-test.py')))
+    camp['load'](game)
+    go('nav:rest','nav:rest:480','sleep:rough:480')
+    assert '没有停车线' in page.locator('.cp-message').inner_text()
+    assert not page.locator('.cp-booth,.cp-height').count()
+    assert page.locator('[data-space="open"]').get_attribute('aria-label').startswith('路边空地')
+    assert page.locator('[data-space="bus"]').get_attribute('aria-label').startswith('送货车旁')
+    assert page.locator('[data-space="lock"]').get_attribute('aria-label').startswith('堆物处')
+    shot(page,'flat-curb')
+    page.locator('[data-space="open"]').click()
+    reverse(game)
+    go('camp:brake')
+    painted('.cp-interior')
+    go('camp:bed:lay','yes','camp:head:front')
+    painted('.cp-interior')
+    shot(page,'flat-berth')
+    page.set_viewport_size({'width':320,'height':568})
+    game.layout()
+    go('sleep:rough:480','yes')
+    assert not data().get('campShift')
+    page.set_viewport_size({'width':1280,'height':800})
+    if game.button('close').count():
+        go('close')
+    go('atlas','nav:area:1')
+    game.button('travel:1').click()
+    game.drive()
+    painted('.ra-arrive [data-street]')
+    shot(page,'flat-street')
+    assert not page.locator('.ra-arrive [data-street] button').count()
+    game.close()
+    print('关闭 WebGL 后，二维货厢、路边停车、过夜与到达街景可操作。', flush=True)
+
+
 if __name__ == '__main__':
-    web['check'](keyboard, touch, dock_rework)
+    web['check'](keyboard, touch, dock_rework, flat_fallback)
     print('货厢通过键盘、触屏、大字、减动、实装笼签、受阻返工、垫付交班和刷新检查。')

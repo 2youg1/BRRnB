@@ -341,6 +341,41 @@ export function createDriving(deps: Dependencies) {
       available: v.available + ' ' + v.unit,
     }
   }
+  function familiar(s: State, j: JourneyRecord) {
+    const title = '抵达' + deps.W.zones[j.to][0]
+    return s.trail.some(
+      (r) =>
+        r.kind === 'drive' &&
+        r.from === j.from &&
+        r.to === j.to &&
+        r.end <= j.started &&
+        s.history.some((e) => e.at === r.end && e.title === title && / · [0-9]+ 分钟$/.test(e.text))
+    )
+  }
+  function steady(s: State) {
+    const j = s.journey
+    if (!j || j.bus || !j.cab || j.cab.back || j.cab.missed || !familiar(s, j)) return false
+    const q = observe(s)
+    if (
+      q.a.bay ||
+      q.obscured ||
+      q.caution ||
+      q.tipsy ||
+      q.passing ||
+      q.w.storm ||
+      q.w.visibility < 2 ||
+      q.a.angle ||
+      q.a.drift ||
+      q.a.v > 16
+    )
+      return false
+    const lateral = Math.abs(q.a.x) >= (q.heavy ? 194 : 176)
+    const side = q.a.x < 0 ? 'left' : 'right'
+    if (q.kind === 'merge' && !lateral) return false
+    if (lateral && q.blocked === side) return false
+    if (q.kind === 'sign' && q.signs[lateral ? (side === 'left' ? 0 : 2) : 1] !== q.goal) return false
+    return true
+  }
   function pedal(q: ReturnType<typeof observe>, key: string) {
     const a = q.a
     const bite = q.ice ? 16 : q.heavy ? 24 : 28
@@ -706,6 +741,7 @@ export function createDriving(deps: Dependencies) {
     observe,
     report,
     steer,
+    steady,
     valid,
     position,
     remaining,

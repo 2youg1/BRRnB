@@ -363,7 +363,11 @@ export function createBench(services: Services) {
     const grade = services.Tasks.grade(b.task, a)
     assert(grade, '请在面前的台子上选一项。')
     const penalty = grade.ok ? 0 : 15
-    b.feedback = grade.reply + (penalty ? '　返工多花了 15 分钟。' : '')
+    const pairing = b.job.kind === 'trade' && b.job.zone === 4
+    b.feedback =
+      (pairing ? (grade.ok ? '实物配对通过。' : '实物配对退回。') : '') +
+      grade.reply +
+      (penalty ? '　返工多花了 15 分钟。' : '')
     if (penalty) {
       s.effort = (s.effort || 0) + 20
       b.misses++
@@ -414,7 +418,12 @@ export function createBench(services: Services) {
             '本段 ' + timeLeft(chunk(b) - driven(s))
           )) +
       (offer && !pending && s.shift && !s.shift.academy && s.shift.hit
-        ? note('复核单退回，返工多留 ' + offer.late + ' 分钟。')
+        ? note(
+            (s.shift.zone === 4 ? '站务处两张寻物来单重号，工头退回补录。' : '复核单退回，') +
+              '返工多留 ' +
+              offer.late +
+              ' 分钟。'
+          )
         : '') +
       (b.feedback && !handoff(s) ? note(b.feedback) : '')
     const rest = services.Exposure.view(s, ui)

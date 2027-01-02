@@ -155,8 +155,9 @@ def test(browser, url, work):
     layout()
     spot = data()["campShift"]
     bay = {key: spot[key] for key in ("zone", "site", "at", "lot", "spot")}
+    memory = data().get("campMemory")
     click("no", "camp:leave")
-    assert data() == {**paid, "campBay": bay}
+    assert data() == {**paid, "campBay": bay, **({"campMemory": memory} if memory is not None else {})}
     web["park"](game, "sleep:park:360")
     click("yes")
     slept = data()
@@ -169,5 +170,60 @@ def test(browser, url, work):
     print("Town, tier upgrades, weather cursor, library, notebook, care, reload and night shift passed")
 
 
+def job_flow(browser, url, work):
+    game = Game(browser, url, 1230, 806)
+    page, click, data = game.page, game.go, game.data
+
+    def fixture(hour, minute):
+        page.evaluate("""([key,hour,minute])=>{
+          const s=W.step(W.create(2041),'leave').s
+          const t=W.D+hour*W.H+minute*60
+          Object.assign(s,{loc:4,t,lastMeal:t,lastRest:t,schedule:[]})
+          delete s.civic
+          if(!W.validSave(s))throw Error('无效的招工测试存档')
+          localStorage.setItem(key,JSON.stringify(s))
+        }""", [web["save_key"], hour, minute])
+        game.reload()
+
+    fixture(4, 46)
+    click("nav:area:4", "nav:trade:4")
+    expect(game.button("nav:time")).to_contain_text("06:00 开放登记")
+    assert not game.button("clockin:4").count()
+    page.set_viewport_size({"width": 320, "height": 680})
+    game.layout()
+    page.set_viewport_size({"width": 1230, "height": 806})
+    before = data()
+    click("nav:time")
+    assert data() == before
+    assert game.button("nav:trade:4").is_visible()
+    click("walk:porch")
+    assert data()["t"] > before["t"]
+    assert data()["l"]["cash"] == before["l"]["cash"]
+    click("nav:trade:4", "nav:jobs", "nav:trade:3")
+    expect(page.locator(".scroll")).to_contain_text("资格未满足 · 出工记录 0 / 2 天")
+    assert game.button("travel:3").is_visible()
+    assert not game.button("nav:time").count()
+    page.set_viewport_size({"width": 320, "height": 680})
+    game.layout()
+    page.set_viewport_size({"width": 1230, "height": 806})
+
+    fixture(6, 0)
+    click("nav:area:4", "nav:hub:4", "chooseFloor:4:0", "floor:0:lift", "nav:trade:4", "clockin:4")
+    game.finish()
+    click("clockout:0")
+    assert data()["shift"]["hit"] is True
+    expect(page.locator(".scroll")).not_to_contain_text("来单重号")
+    click("task:" + str(data()["bench"]["task"]["answer"]))
+    expect(page.locator(".scroll")).to_contain_text("实物配对通过")
+    expect(page.locator(".scroll")).to_contain_text("站务处两张寻物来单重号")
+    game.finish()
+    assert data()["punches"][-1]["gross"] == 106
+    expect(page.locator("#notice")).to_contain_text("少计 ¥13")
+    assert "站务处的两张寻物来单用了同一编号" in data()["history"][-1]["text"]
+    game.layout()
+    game.close()
+    print("Job board waiting shortcut, eligibility marker, return and actual glove-work settlement passed")
+
+
 if __name__ == "__main__":
-    web["check"](test)
+    web["check"](test, job_flow)

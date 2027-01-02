@@ -190,7 +190,8 @@ export function createCampCab(deps: Dependencies) {
     fade(0, 0, 768, 432, '#142434', '#291e29')
     CampPixel.district(p, s, 0, -32, 768, 280, deps.W.daylight(s))
     rect(0, 0, 768, 253, '#13275047')
-    if (deps.Camp.bay(s).type === 'bus' && !deps.Camp.layout(s).gone) deps.CampArt.coach(p, 116, 235, 2)
+    if (deps.Camp.bay(s).type === 'bus' && !deps.Camp.layout(s).gone)
+      (deps.Camp.curb(c.kind) ? deps.CampArt.delivery : deps.CampArt.coach)(p, 116, 235, 2)
     shape([0, 259, 170, 166, 595, 166, 768, 251, 768, 432, 0, 432], dark)
     rect(184, 93, 401, 128, dark)
     rect(196, 99, 376, 97, metal)
@@ -378,7 +379,8 @@ export function createCampCab(deps: Dependencies) {
     fade(0, 193, 768, 145, '#526989', '#24324c')
     patch(0, 196, 768, 122, ['#cededc44', '#121d2e66', '#92aab63a'], 2300, 5)
     for (const x of [78, 602]) deps.CampArt.lamp(p, x, 56, 151)
-    line(14, 263, 710, 253, '#8c969c', 2, 27)
+    const roadside = deps.Camp.curb(c.kind)
+    if (!roadside) line(14, 263, 710, 253, '#8c969c', 2, 27)
     if (deps.Camp.bay(s).type === 'bus') {
       if (l.gone) {
         for (const t of [153, 260])
@@ -387,11 +389,13 @@ export function createCampCab(deps: Dependencies) {
             line(t + (i * i) / 10, y, t + 12 + (i * i) / 10, y, '#131d34b0', 3)
           }
       } else {
-        deps.CampArt.coach(p, 157, 283, 2.84)
-        rect(87, 94, 146, 44, dark)
-        rect(91, 98, 138, 36, '#413221')
-        label(160, 116, time.clock(l.depart) + ' 发车', 18, '#ffce6a')
-        halo(160, 115, 49, '#ffaf3419')
+        ;(roadside ? deps.CampArt.delivery : deps.CampArt.coach)(p, 157, 283, 2.84)
+        if (!roadside) {
+          rect(87, 94, 146, 44, dark)
+          rect(91, 98, 138, 36, '#413221')
+          label(160, 116, time.clock(l.depart) + ' 发车', 18, '#ffce6a')
+          halo(160, 115, 49, '#ffaf3419')
+        }
       }
     }
     if (deps.Camp.bay(s).type === 'wall') {
@@ -399,7 +403,7 @@ export function createCampCab(deps: Dependencies) {
         for (let j = 0; j < 29; j++)
           rect(j * 28 - (i % 2) * 12, 84 + i * 14, 27, 13, p.pick(['#563437', '#80453d', '#633838']))
       deps.CampArt.snow(p, 0, 84, 768)
-      label(374, 168, '车 入 库　人 入 梦', 33, '#deb7a1')
+      if (!roadside) label(374, 168, '车 入 库　人 入 梦', 33, '#deb7a1')
     }
     if (m.water >= 1)
       for (let i = 0; i < 3; i++) {
@@ -483,7 +487,8 @@ export function createCampCab(deps: Dependencies) {
     lantern(p, 164, 286)
   }
   function paint(p: Pixels, s: State, tab: string) {
-    if (tab === 'slip') counter(p, s)
+    if (tab === 'slip' && !deps.Camp.curb(s.campShift.kind)) counter(p, s)
+    else if (tab === 'slip') glass(p, s)
     else if (tab === 'glass') glass(p, s)
     else shell(p, s)
   }

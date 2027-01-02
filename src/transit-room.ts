@@ -270,6 +270,9 @@ export function createTransitRoom(deps: Dependencies) {
       pace +
       walk +
       back +
+      (deps.Transit.familiar(s, u)
+        ? hit('quick', 'transit:familiar:' + u.serial, '熟路 · 常步走到下一处路障', '熟路 · 继续走', 'g')
+        : '') +
       (u.kind === 'bus' && u.lost ? '' : leave(f.step || f.progress ? '折回' : '离开'))
     )
   }

@@ -63,7 +63,8 @@ export function createCampLife(deps: Dependencies) {
         if (grip != null) deps.CampSteer.rim(surface, grip)
       }
       if (exterior) {
-        if (t % 4.9 > 4.7) rect(64, 145, 11, 2, '#ecad67')
+        const roadside = deps.Camp.curb(c.kind)
+        if (!roadside && t % 4.9 > 4.7) rect(64, 145, 11, 2, '#ecad67')
         if (broad && !l.gone) {
           for (let j = 0; j < 9; j++) {
             const a = (t * 0.5 + j / 9) % 1
@@ -71,16 +72,18 @@ export function createCampLife(deps: Dependencies) {
             ellipse(x, 203 - a * 28, 1 + Math.round(a * 6), 1 + Math.round(a * 4), '#dbe6f421')
           }
         }
-        const wave = 2 + Math.sin(t * 3) * 1.4
-        for (let i = 0; i < 20; i++)
-          rect(
-            708 + i,
-            101 + Math.round(Math.sin(i * 0.4 + t * 5) * wave * (i / 20)),
-            1,
-            7 - Math.floor(i / 3),
-            i < 7 ? '#efb047' : '#d34f27'
-          )
-        halo(61, 145, 47, '#ffe19113')
+        if (!roadside) {
+          const wave = 2 + Math.sin(t * 3) * 1.4
+          for (let i = 0; i < 20; i++)
+            rect(
+              708 + i,
+              101 + Math.round(Math.sin(i * 0.4 + t * 5) * wave * (i / 20)),
+              1,
+              7 - Math.floor(i / 3),
+              i < 7 ? '#efb047' : '#d34f27'
+            )
+          halo(61, 145, 47, '#ffe19113')
+        }
       }
       if ((exterior || drive || windowView) && weather.precip) {
         const h = drive ? 432 : 303

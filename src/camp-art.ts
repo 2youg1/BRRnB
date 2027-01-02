@@ -217,7 +217,102 @@ function bayObjects(p: Pixels, b: Layout['bays'][number], l: Layout) {
     rect(a - 14, 231, 29, 2, '#ffdf80')
   }
 }
+function backstreetSky(p: Pixels, s: State, day: boolean) {
+  const { fade, rect, line, shape, halo, patch, pick } = p
+  fade(0, 0, 768, 190, day ? '#6788a0' : '#1b2842', day ? '#b5c5cc' : '#466082')
+  CampPixel.district(p, s, 0, -64, 768, 260, day)
+  for (const side of [-1, 1]) {
+    p.ctx.save()
+    if (side > 0) {
+      p.ctx.translate(768, 0)
+      p.ctx.scale(-1, 1)
+    }
+    shape([0, 0, 155, 24, 255, 76, 255, 192, 0, 208], '#38404c')
+    for (let y = 13; y < 190; y += 9)
+      for (let x = 0; x < 253; x += 20) {
+        if (x > 140 + y * 0.8) continue
+        const bx = x + (y % 2 ? 8 : 0)
+        rect(bx, y, 18, 7, pick(['#54494b', '#645052', '#4a444e', '#55515d']))
+      }
+    shape([0, 0, 155, 24, 255, 76, 255, 84, 142, 37, 0, 15], '#162334')
+    line(0, 205, 255, 192, '#9ba9bd', 4)
+    for (const [x, y, w, h] of [
+      [30, 45, 59, 58],
+      [132, 72, 38, 40],
+    ] as const) {
+      rect(x - 4, y - 4, w + 8, h + 8, '#212c39')
+      fade(x, y, w, h, day ? '#8b9a9f' : '#e3b27d', day ? '#b9c0bc' : '#987154')
+      line(x + w / 2, y, x + w / 2, y + h, '#333842', 3)
+      line(x, y + h / 2, x + w, y + h / 2, '#333842', 2)
+      if (!day) halo(x + w / 2, y + h / 2, 50, '#faac5f2a')
+    }
+    rect(37, 118, 60, 78, '#283741')
+    rect(42, 123, 50, 72, '#4f565e')
+    for (let y = 125; y < 195; y += 6) rect(43, y, 48, 2, '#293846')
+    rect(107, 9, 5, 186, '#252d39')
+    rect(108, 9, 2, 185, '#65747e')
+    patch(0, 172, 252, 28, ['#8c99ac24', '#15202d75'], 160, 4)
+    p.ctx.restore()
+  }
+  for (const x of [216, 572]) lamp(p, x, 83, 115)
+  for (let i = 0; i < 3; i++) line(0, 17 + i * 7, 768, 67 + i * 4, '#101c2d', 2)
+}
+function delivery(p: Pixels, x: number, y: number, k: number) {
+  p.placed(x, y, k, () => {
+    const { rect, shape, ellipse, patch, line } = p
+    ellipse(0, -2, 34, 7, '#172133')
+    rect(-26, -52, 48, 47, '#c0bab0')
+    shape([22, -28, 32, -24, 36, -9, 23, -5], '#b7a38a')
+    rect(-23, -48, 42, 35, '#9b9e9a')
+    rect(-22, -47, 40, 2, '#d5d5c7')
+    for (let i = 0; i < 6; i++) line(-18 + i * 7, -46, -18 + i * 7, -14, '#687684')
+    rect(25, -27, 7, 9, '#46647a')
+    rect(-26, -10, 48, 5, '#394350')
+    for (const a of [-17, 26]) {
+      ellipse(a, -5, 7, 7, '#0b1525')
+      ellipse(a, -5, 3, 3, '#687781')
+    }
+    rect(-27, -15, 5, 5, '#ca5940')
+    patch(-24, -50, 44, 5, ['#dce9ed', '#b4c9d8'], 42, 3, 2)
+  })
+}
+function curbObjects(p: Pixels, b: Layout['bays'][number], l: Layout) {
+  const x = bayX(b.id)
+  const { rect, line, shape, patch, ellipse, pick } = p
+  if (b.type === 'wall') {
+    rect(x - 52, 142, 105, 65, '#443b43')
+    for (let row = 0; row < 9; row++)
+      for (let i = 0; i < 8; i++)
+        rect(x - 51 + i * 14 - (row % 2 ? 7 : 0), 144 + row * 7, 13, 6, pick(['#664e4d', '#715654', '#57434b']))
+    snow(p, x - 56, 141, 112, 5)
+  }
+  if (b.type === 'beam') {
+    rect(x - 46, 124, 92, 76, '#4b4651')
+    rect(x - 38, 140, 76, 60, '#293943')
+    for (let y = 142; y < 196; y += 6) rect(x - 36, y, 72, 2, '#55616b')
+    shape([x - 60, 118, x + 48, 118, x + 58, 137, x - 52, 137], '#544445')
+    line(x - 52, 136, x + 58, 136, '#8c7665', 3)
+    snow(p, x - 60, 117, 108)
+    p.label(x, 129, (b.limit / 100).toFixed(2) + ' m', 11, '#d5c6af')
+  }
+  if (b.type === 'bus' && !l.gone) delivery(p, x, 207, 1.4)
+  if (b.type === 'lock') {
+    for (const [dx, y, w] of [
+      [-38, 202, 26],
+      [-10, 191, 29],
+      [20, 207, 26],
+    ] as const) {
+      rect(x + dx, y - 18, w, 18, '#57463c')
+      rect(x + dx + 2, y - 16, w - 4, 13, '#967a58')
+      for (let n = 1; n < w - 2; n += 5) line(x + dx + n, y - 17, x + dx + n, y - 2, '#645042')
+      snow(p, x + dx, y - 18, w, 4)
+    }
+  }
+  patch(x - 40, 209, 80, 16, ['#bbc7d45e', '#5c708c70'], 80, 5, 2)
+  if (b.type !== 'lock') for (const dx of [-34, 33]) ellipse(x + dx, 230, 3, 13, '#1b2d4080')
+}
 function sky(p: Pixels, s: State, day: boolean) {
+  if (s.campShift.kind === 'rough' || s.campShift.kind === 'stealth') return backstreetSky(p, s, day)
   const { line, rect, ellipse, halo, patch, shape } = p
   p.fade(0, 0, 768, 193, day ? '#4e83ac' : '#14224b', day ? '#c1d3d7' : '#516f9f')
   CampPixel.district(p, s, 0, -73, 768, 276, day)
@@ -285,6 +380,22 @@ export function createCampArt(deps: Dependencies) {
       ellipse(x, y, 6 + rand(32), 1 + rand(5), pick(['#6884ae12', '#24385831', '#07102320', '#a9c1da0d']))
     }
     patch(0, 202, 768, 153, ['#8296b12a', '#6a83ab33', '#090f2024', '#a4c2dc20'], 8400, 4, 2)
+    if (deps.Camp.curb(s.campShift.kind)) {
+      for (let i = 0; i < 180; i++) {
+        const x = rand(768),
+          y = 202 + rand(64)
+        ellipse(x, y, 5 + rand(18), 1 + rand(5), pick(['#829ab7', '#a3b6c9', '#596d85']))
+      }
+      for (let i = 0; i < 130; i++) {
+        const x = rand(768),
+          y = 300 + rand(23)
+        line(x, y, x + rand(22), y + 1, '#171f2e66', 2)
+      }
+      const l = deps.Camp.layout(s)
+      for (const b of l.bays) curbObjects(p, b, l)
+      shape([0, 276, 46, 283, 89, 306, 116, 345, 0, 348], '#647c9b')
+      return
+    }
     for (let i = 0; i < 6; i++) {
       const dx = i - 2.5
       const x = 384 + dx * 109
@@ -448,6 +559,6 @@ export function createCampArt(deps: Dependencies) {
     lane(p, s)
     dash(p, s)
   }
-  return Object.freeze({ lot, sky, guard, post, lamp, snow, coach, cluster, dash, bayX, stopX })
+  return Object.freeze({ lot, sky, guard, post, lamp, snow, coach, delivery, cluster, dash, bayX, stopX })
 }
 export type CampArtApi = ReturnType<typeof createCampArt>

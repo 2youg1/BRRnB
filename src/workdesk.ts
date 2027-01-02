@@ -396,6 +396,12 @@ export function createWorkdesk(deps: Dependencies) {
     '</div>'
   const goTrade = (z: number) => 'nav:trade:' + z
   const schedule = (j: Trade) => two(j.start) + '–' + two(j.finish) + ' 时'
+  const qualification = (s: State, j: Trade & { allowed: boolean }) =>
+    !j.need || j.allowed
+      ? ''
+      : j.need === 'experience'
+        ? '资格未满足 · 出工记录 ' + new Set(s.workDays).size + ' / 2 天'
+        : '资格未满足 · ' + j.requirement
   const levels = ['全城', '现结', '可赶到', '免工具']
   let sound: Ui['feedback']
   function filters() {
@@ -438,6 +444,7 @@ export function createWorkdesk(deps: Dependencies) {
         const label = (q.local ? '本区' : trip + ' 分') + ' · ' + street(z)
         const match = (j.delay ? '' : '1') + (!q.notice && q.hiring ? '2' : '') + (j.need === 'tool' ? '' : '3')
         const tags = (j.need ? j.requirement + ' · ' : '') + payday(j.delay)
+        const missing = qualification(s, q.j)
         const flag = q.local
           ? accessible
             ? '可签到'
@@ -458,7 +465,7 @@ export function createWorkdesk(deps: Dependencies) {
             ' · ' +
             tags +
             '</small><small class="wd-stamp">' +
-            (q.notice || flag) +
+            (missing ? missing + (q.notice ? ' · ' + q.notice : '') : q.notice || flag) +
             '</small></span><span class="wd-wage"><small>' +
             status +
             '</small>' +
@@ -597,6 +604,7 @@ export function createWorkdesk(deps: Dependencies) {
     const q = deps.Trades.trip(s, z)
     const { j, post } = q
     const local = 'review' in j
+    const missing = qualification(s, j)
     const card = local ? deps.Admission.card(j.review) : ''
     const head = strip(s, '到岗登记', street(z) + ' · ' + two(z + 1))
     const office = deps.Blocks.hubs[z]?.floors[0]
@@ -636,6 +644,7 @@ export function createWorkdesk(deps: Dependencies) {
       (notice ? '<p>' + notice + '</p>' : '') +
       (q.notice ? '<p class="wd-due">' + q.notice + '</p>' : '') +
       pair('资格', j.requirement) +
+      (missing ? '<p class="wd-due">' + missing + '</p>' : '') +
       (j.agency ? pair('已抵派遣费', '−¥' + j.agency) : '') +
       (j.need === 'tool' ? pair('每五班一套耗材', j.supplies ? '已扣 ¥' + j.supplies : '还有余量') : '') +
       (j.bonusPay ? pair('做过 ' + j.done + ' 班', '含熟手加价 ¥' + j.bonusPay) : '')
@@ -656,6 +665,16 @@ export function createWorkdesk(deps: Dependencies) {
       z === 10 && !s.badge && local && !j.inside
         ? ui.row('badge', '办场内临时证', '实操培训 · 55 分钟', '¥28')
         : ''
+    const wait =
+      local && q.wait > 0 && !q.notice && q.hiring && !missing && !s.shift && !s.bench && !s.job && !s.loaded
+        ? ui.row(
+            'nav:time',
+            '在附近等开门',
+            hm(minute(s) + q.wait) + ' 开放登记 · 看附近休息去处',
+            short(q.wait),
+            'clock'
+          )
+        : ''
     const apply = s.shift
       ? ui.primary('nav:shift', '回到当班')
       : !local
@@ -667,6 +686,7 @@ export function createWorkdesk(deps: Dependencies) {
       'trade',
       form +
         card +
+        wait +
         apply +
         note +
         ui.row('nav:dispatch', '劳务窗口', '工牌、退件和派工联') +

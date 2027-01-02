@@ -101,7 +101,7 @@ type Dependencies = {
   W: {
     zones: readonly (readonly [string, unknown, number, ...unknown[]])[]
     forecast(s: State): { storm: boolean }
-    weather(s: State, t: number, z: number): { temp: number; storm: boolean }
+    weather(s: State, t: number, z: number): { temp: number; storm: boolean; visibility: number; gust: number }
     delayFor(s: State, key: string): { key: string } | null | undefined
     issues(s: State): { key: string; title: string; delay?: number }[]
   }
@@ -421,6 +421,14 @@ export function createTransit(deps: Dependencies) {
       return { issue, blocked, min, slip, extra, name: n === direct ? point.name : detour }
     })
     return { ...point, far, direct, lanes, w, ice, obstacle, chunk }
+  }
+  function familiar(s: State, u = active(s)) {
+    if (u.kind !== 'stroll' || !u.foot || u.pace || u.foot.progress || deps.Frost.canShelter(s)) return false
+    const title = '出门走走 · ' + deps.Streetside.plan(s, u.which).label
+    if (!s.history.some((e) => e.title === title && e.at <= u.started && !e.text.startsWith('风太冷')))
+      return false
+    const c = crossing(s, u)
+    return !c.ice && !c.lanes[c.direct].issue && c.w.visibility >= 2 && c.w.gust < 12
   }
   function elapse(s: State, u: TransitShift, min: number, where: string, api: Actions, z = s.loc, rush = false) {
     if (!min) return true
@@ -789,6 +797,14 @@ export function createTransit(deps: Dependencies) {
         u.hint = u.pace === 1 ? '加快脚步，别踩冰。' : u.pace === -1 ? '收小步子，踩实再走。' : '照常走。'
         return
       }
+      if (a === 'familiar') {
+        api.assert(familiar(s, u) && b === String(u.serial), '先看清脚下，再沿熟路走。')
+        while (s.mode === 'city' && s.transitShift === u && familiar(s, u)) {
+          const c = crossing(s, u)
+          stride(s, u, 'step', c.direct + '-' + u.serial, api)
+        }
+        return
+      }
       return stride(s, u, a, b, api)
     }
     assertRule(u.kind === 'bus')
@@ -1009,6 +1025,7 @@ export function createTransit(deps: Dependencies) {
     service,
     prediction,
     crossing,
+    familiar,
     tea,
     cut,
     stops,
